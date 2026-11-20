@@ -1,43 +1,59 @@
-# Buyer page patterns
+# Buyer bids and results
 
-Buyer pages consume the shared design system. Existing routes, authorization, amounts, operation keys, EN/AR dictionaries and API contracts remain unchanged.
+The buyer workspace uses the canonical PageFrame, PageHeader, Segmented,
+Card, AnimatedList, State, skeletons and controls. One shell owns theme,
+direction, safe areas and page arrival. No local overlay or duration table.
 
-## Shared recipes
+The same mounted workspace keeps the chosen view and page across in-place
+language changes. The maximum form keeps its input, quote, review and exact
+pending operation reference in memory. Identity changes remount private form
+and activity boundaries. No private input is written to browser storage.
 
-- PageLayout and Calm PageHeader own gutters, title/count lines, optional navigation and named control gaps. No feature-specific hero or heading scale.
-- Shared Button, Input, Select and Checkbox own hover, press, focus, disabled and busy states. Select uses a menu with native form-value bridging where required. Compact phone controls paint at 36px within 44px targets; input text is at least 16px.
-- AnimatedList owns keyed exits and reorders. Initial data and pagination appear atomically; only actual live arrivals enter individually.
-- SectionState, State and skeletons cover compact/page empties, locked and failed reads. Independent dependencies remain independent; no sample success replaces a failed money/permission read.
-- Theme, font, direction and page transitions are shell-owned. Layout uses logical axes; `BidiReference` isolates money and opaque identifiers.
+The shared page-read definition uses [L16, buyer-activity, access fingerprint,
+view, cursor] inside the current access scope. Mounted reads use usePageRead and the root page-read scope
+with the shared read definition. The access fingerprint partitions private
+answers; the root clears its cache on access changes. No additional provider is mounted.
+It reads /v1/buyer-workspace/v2 with one source page of 50 and source total.
+Next-page intent warming requires the shared read owner and remains deferred.
+A fresh answer is reused for five seconds; returning visits draw a retained answer in
+the same access partition, and refresh keeps that content visible. First-load
+skeletons appear only without an answer. Shared shell navigation supplies the
+single arrival treatment. Different access partitions never retain each other's
+rows. Revoked reads replace content with denial, including during refresh.
 
-## `/buyer`
+The buyer auction page uses the listing-auction definition in the root page-read
+scope. The watch-detail maximum slot retains a bounded public read without requiring
+a page-read scope until its host adopts the shared provider. Its requests have
+a 600ms deadline and poll after completion, without overlapping requests.
+Stored-ceiling read-back is private, no-store and bound to actor and auction.
+Only USD records expose a bid form. A missing current read is visibly unavailable.
+The owning Auction transaction alone decides current admission and raise-only
+rules; the form cannot decide time priority or a winner.
 
-Two independent dashboard cards hold active bids and reservations, with CardHead title/count rhythm, status badges, aligned facts and quiet sample markings. Desktop has two columns; phone stacks in DOM order. Preserve restoring, unavailable, signed-out and denied states without exposing cached previous-owner data.
+Route intent warming for /buyer, automatic view-visibility refresh beyond the
+existing poll, measured bundle gates, earliest theme/font frame and browser
+arrival behavior require shared-shell integration. The local page does not
+claim those speed methods as proven. The published contract is additive;
+missing v2 providers show unavailable rather than seeded successful activity.
 
-## `/buyer/auctions/[listingId]` and watch-detail maximum slot
+A private ceiling response must match the displayed auction revision before
+preview or submission is enabled. The mounted form survives scheduled/live/ended
+changes for the same auction and access partition. Closing removes new admission
+controls while retaining an uncertain operation reference in memory. Recovery
+reads the actor-bound private receipt with that exact reference; pending or
+unavailable responses keep it pending, without a new bid or operation key.
 
-The detail header and maximum form use shared cards, fields, hints and actions. The route and watch slot share one form. Preserve restoring, unavailable, denied, scheduled/ended, quoting, expiry, stale revision, sending, acknowledgement, uncertain and offline states. Preview and confirm remain separate operations; no new bid engine or modal.
+The buyer detail also reads paged masked history through the shared
+auction-public-history definition, bound to auction revision and sequence.
+Public price, next minimum and lifecycle come from the canonical snapshot.
+The countdown states its basis as the latest server update; it never grants
+admission. Own stored ceiling and active/outbid status remain readable after
+close. A denied fee review clears an unsent auction intent so current access
+can be checked and a fresh preview requested. A submitted uncertain command
+retains its original reference for private receipt recovery.
 
-## `/checkout`
-
-The quote/reference form is the primary card; reservation history is secondary. Notices describe availability, uncertain writes and payment limitations without invented success. Reserve stays disabled until fixed-price availability and quote authority permit it. Preserve independent availability/order failures, denial, uncertainty and retry.
-
-## `/checkout/[id]`
-
-Quiet order reference in the detail header; summary fact rows and keyed history in cards. Existing permission-gated hold/intake forms stay inline. Preserve invalid ID, restoring, outage, denied, sample, payment unknown, expiry, stale revision, uncertain write and saved receipt states. Long references wrap on phone.
-
-## `/prices`
-
-Prices/Inbox/Buying are real locale-aware links with `aria-current`. Quote form and selected quote use balanced cards, shared Select/Input and aligned fee rows. A strong total is separated by the border token. Preserve source verification, sample policy, expiry, commission, quote review, validation and references.
-
-## `/buying`
-
-Readiness, offer editor and keyed draft rows use shared cards/fields/facts. Unreleased payment routes remain visibly disabled. Bound quotes reuse the fee component. Preserve independent source statuses, create/edit validation, revision/reference metadata, saved feedback and no-commitment copy; edit/cancel stays in the current form.
-
-## `/inbox`
-
-A full page with shared header/tabs, soft notice cards, fixed unread indicator and quiet metadata. Required/optional, read state, event time, sample and resource revision remain visible. Read, clear and open remain independent authenticated operations with allowlisted destinations. The optional preference uses Switch with revision/pending/disabled/retry guards. Keyed removal is shared; pagination is atomic. No invented grouping, bulk operations or mark-on-open behavior.
-
-## Verification target
-
-For each route: EN/AR, light/dark, desktop/real 390px viewport; shared header/card/form/list/state geometry, hover/focus/press, keyboard behavior, theme transition, live-list changes and mutation safeguards. See [validation](VALIDATION.md) and [the design contract](../../../docs/design-system.md).
+The private workspace includes a watch-reference checkout form. Its watch_id
+field forwards the selected reference using checkout’s watch query parameter.
+The inbox link shows an accessible unread dot from the canonical inbox read
+in the same private page scope. No dot is shown after a failed read or when
+the confirmed unread count is zero. These controls disappear with buyer access.

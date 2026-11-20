@@ -100,3 +100,101 @@ def calculate(state: dict, command: dict) -> dict:
             kind == 'manual' and winner['bidder_id'] != bidder):
         bids.append({'bidder_id': winner['bidder_id'], 'amount_minor': price, 'automatic': True})
     return {'leader_id': winner['bidder_id'], 'current_minor': price, 'maxima': maxima, 'bids': bids}
+
+
+def calculate_v2(state: dict, command: dict) -> dict:
+    """Pure D27 transition. The caller owns serialized admission and notices.
+
+    The returned maxima are private transaction state. Only bids may be used
+    for public history; a displaced or immediately beaten bidder needs notice.
+    """
+    opening = _integer(state['opening_minor'], minimum=1)
+    current = _integer(state['current_minor'], minimum=opening)
+    sequence = _integer(state['sequence'])
+    receipt = _integer(command['sequence'], minimum=sequence + 1)
+    bidder = _identity(command['bidder_id'])
+    amount = _integer(command['amount_minor'], minimum=opening)
+    kind = command['kind']
+    if kind not in ('manual', 'maximum'):
+        raise ValueError('invalid_bid_kind')
+    bands = state['increment_bands']
+    if not isinstance(bands, list) or not 1 <= len(bands) <= 20:
+        raise ValueError('invalid_increment_bands')
+    threshold = -1
+    for band in bands:
+        start = _integer(band['from_minor'])
+        _integer(band['step_minor'], minimum=1)
+        if start <= threshold:
+            raise ValueError('invalid_increment_bands')
+        threshold = start
+    if bands[0]['from_minor'] != 0:
+        raise ValueError('invalid_increment_bands')
+
+    def step_at(value):
+        return next(row['step_minor'] for row in reversed(bands) if value >= row['from_minor'])
+
+    maxima = deepcopy(state['maxima'])
+    if not isinstance(maxima, list) or len(maxima) > 10000:
+        raise ValueError('proxy_capacity')
+    seen, sequences = set(), set()
+    leader = state['leader_id']
+    active = None
+    for row in maxima:
+        identity = _identity(row['bidder_id'])
+        prior_sequence = _integer(row['sequence'], minimum=1, maximum=sequence)
+        _integer(row['amount_minor'], minimum=opening)
+        if identity in seen or prior_sequence in sequences or type(row['active']) is not bool:
+            raise ValueError('invalid_maxima')
+        seen.add(identity)
+        sequences.add(prior_sequence)
+        if row['active']:
+            if active is not None or identity != leader or row['amount_minor'] < current:
+                raise ValueError('invalid_bid_state')
+            active = row
+    if leader is None:
+        if maxima or sequence != 0 or current != opening:
+            raise ValueError('invalid_bid_state')
+    elif not any(row['bidder_id'] == leader and row['amount_minor'] >= current for row in maxima):
+        raise ValueError('invalid_bid_state')
+    prior = next((row for row in maxima if row['bidder_id'] == bidder), None)
+    if kind == 'maximum' and prior and amount <= prior['amount_minor']:
+        raise ValueError('maximum_must_increase')
+    minimum = opening if leader is None else current + step_at(current)
+    ceiling_only = kind == 'maximum' and bidder == leader
+    if not ceiling_only and amount < minimum:
+        raise ValueError('below_next_bid')
+    may_activate = prior is None or prior['active'] or amount > prior['amount_minor']
+    if prior is None:
+        if len(maxima) == 10000:
+            raise ValueError('proxy_capacity')
+        prior = dict(bidder_id=bidder, amount_minor=amount, sequence=receipt, active=False)
+        maxima.append(prior)
+    elif amount > prior['amount_minor']:
+        prior.update(amount_minor=amount, sequence=receipt)
+    if ceiling_only:
+        prior['active'] = True
+        return dict(leader_id=leader, current_minor=current, maxima=maxima, bids=[])
+    challenge = amount
+    if kind == 'maximum':
+        challenge = opening if leader is None else (max(minimum, min(amount, active['amount_minor'])) if active is not None else minimum)
+    bids = [dict(bidder_id=bidder, amount_minor=challenge, automatic=kind == 'maximum')]
+    price, winner = challenge, bidder
+    if active is not None and leader != bidder:
+        response = challenge + step_at(challenge)
+        if response <= active['amount_minor'] and response <= MAX_MINOR:
+            winner, price = leader, response
+            bids.append(dict(bidder_id=leader, amount_minor=response, automatic=True))
+    for row in maxima:
+        row['active'] = row['bidder_id'] == winner and (winner != bidder or may_activate)
+    return dict(leader_id=winner, current_minor=price, maxima=maxima, bids=bids)
+
+
+def outbid_recipients_v2(state: dict, command: dict, result: dict) -> list[str]:
+    """Canonical admission persists these required recipients in its outbox."""
+    recipients = []
+    old_leader = state['leader_id']
+    if old_leader is not None and old_leader != result['leader_id']:
+        recipients.append(old_leader)
+    if command['bidder_id'] != result['leader_id']:
+        recipients.append(command['bidder_id'])
+    return list(dict.fromkeys(recipients))

@@ -52,3 +52,36 @@ async def compose(owner: UUID, token: str, request_id: str, auction, orders):
             for item in reservations.items]}
     return {'version': 1, 'as_of': datetime.now(timezone.utc).isoformat(),
             'bids': bids, 'reservations': reservations, 'final_results_available': False}
+
+
+async def compose_current(owner, token, request_id, auction, *, view, cursor=None):
+    """Published v2 source contract; an absent producer stays unavailable."""
+    from urllib.parse import urlencode
+    from .models import CurrentBids, CurrentResults
+    if view not in ('leading', 'outbid', 'calendar', 'won', 'lost', 'no_sale', 'unpaid', 'released'):
+        raise ValueError('invalid_view')
+    is_bid = view in ('leading', 'outbid', 'calendar')
+    params = {'limit': 50, 'view': view}
+    if cursor:
+        if len(cursor) > 200:
+            raise ValueError('invalid_cursor')
+        params['cursor'] = cursor
+    path = ('/v2/my-bids?' if is_bid else '/v2/my-results?') + urlencode(params)
+    headers = {'Authorization': 'Bearer ' + token, 'X-Request-ID': request_id}
+    unavailable = dict(schema_version=2, state='unavailable', items=[], total=None, next_cursor=None)
+    try:
+        async with asyncio.timeout(.6):
+            records = await _source(auction, path, CurrentBids if is_bid else CurrentResults, owner, headers)
+    except TimeoutError:
+        return unavailable
+    if isinstance(records, dict):
+        return unavailable
+    if (len(records.items) > params['limit']
+            or len({item.auction_id for item in records.items}) != len(records.items)
+            or records.total < len(records.items) or (records.next_cursor is not None and not records.items)
+            or any((item.status != view if is_bid and view != 'calendar' else
+                    item.state != view if not is_bid else False) for item in records.items)):
+        return unavailable
+    return dict(schema_version=2, state='available', total=records.total,
+                next_cursor=records.next_cursor,
+                items=[item.model_dump(mode='json', exclude={'buyer_id'}) for item in records.items])

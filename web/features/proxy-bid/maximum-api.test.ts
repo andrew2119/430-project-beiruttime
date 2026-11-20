@@ -2,7 +2,7 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {AuctionSnapshot} from '@contracts/contracts-auction/core';
 import type {Quote} from '@contracts/contracts-pricing/quotes';
 import {ApiError} from '@/lib/api/client';
-import {MAX_QUOTE_MINOR,previewMaximum,reviewMaximum,sendMaximum,type MaximumIntent} from './maximum-api';
+import {lookupMaximum,readOwnMaximum,MAX_QUOTE_MINOR,previewMaximum,reviewMaximum,sendMaximum,type MaximumIntent} from './maximum-api';
 const invoke=vi.hoisted(()=>vi.fn());
 vi.mock('./session',()=>({authenticatedRequest:invoke}));
 const owner={subjectId:'00000000-0000-0000-0000-000000000001',accessFingerprint:'scope-6'};
@@ -91,7 +91,7 @@ describe('private maximum transport fencing',()=>{
     const signal=new AbortController().signal;
     await sendMaximum('auction-6',intent,signal);
     const [path,options]=invoke.mock.calls[0];
-    expect(path).toBe('/api/web/v1/auction/v1/auctions/auction-6/maximum');expect(options.signal).toBe(signal);
+    expect(path).toBe('/api/web/v1/auction/v2/auctions/auction-6/maximum');expect(options.signal).toBe(signal);
     expect(options.headers['Idempotency-Key']).toBe(intent.key);
     expect(JSON.parse(options.body)).toEqual({amount_minor:450000,fee_quote_id:'quote-6',expected_revision:4});
     expect(options.accessFingerprint).toBe(intent.owner);
@@ -114,5 +114,36 @@ describe('private maximum transport fencing',()=>{
     }));
     const controller=new AbortController(),request=sendMaximum('auction-6',intent,controller.signal);
     controller.abort();await expect(request).rejects.toMatchObject({name:'AbortError'});
+  });
+});
+
+
+describe('private ceiling read-back',()=>{
+  const stored={schema_version:2,auction_id:auction.id,actor_id:owner.subjectId,revision:4,amount_minor:450000,active:false};
+  it('reads only the authenticated own auction record',async()=>{
+    invoke.mockResolvedValue(stored);
+    expect(await readOwnMaximum(auction.id,owner,new AbortController().signal)).toEqual(stored);
+    expect(invoke.mock.calls[0][1].accessFingerprint).toBe(owner.accessFingerprint);
+  });
+  it.each([{actor_id:'other'},{auction_id:'other'},{revision:0},{amount_minor:Infinity},{amount_minor:0},{amount_minor:null,active:true}])('refuses mismatched or invalid private records %j',async change=>{
+    invoke.mockResolvedValue({...stored,...change});
+    await expect(readOwnMaximum(auction.id,owner,new AbortController().signal)).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+
+describe('closed auction receipt recovery',()=>{
+  const intent={key:'operation-a',amount_minor:450000,fee_quote_id:'quote-a',revision:3,owner:'access-a'};
+  const receipt={schema_version:2,operation_id:intent.key,actor_id:'buyer-a',organization_id:null,subject_id:'auction-a',expected_revision:3,quote_id:'quote-a',revision:4,state:'accepted'};
+  it('uses a private read with the original reference and access partition',async()=>{
+    invoke.mockResolvedValue(receipt);
+    expect(await lookupMaximum('auction-a',intent,'buyer-a',new AbortController().signal)).toEqual(receipt);
+    expect(invoke.mock.calls[0][0]).toBe('/api/web/v1/auction/v2/auctions/auction-a/maximum/operations/operation-a');
+    expect(invoke.mock.calls[0][1].accessFingerprint).toBe('access-a');
+    expect(invoke.mock.calls[0][1].method).toBeUndefined();
+  });
+  it.each([{actor_id:'other'},{operation_id:'other'},{subject_id:'other'},{organization_id:'business'},{expected_revision:2},{quote_id:'other'},{revision:0},{state:'unknown'}])('rejects an unbound receipt %j',async change=>{
+    invoke.mockResolvedValue({...receipt,...change});
+    await expect(lookupMaximum('auction-a',intent,'buyer-a',new AbortController().signal)).rejects.toBeInstanceOf(ApiError);
   });
 });

@@ -72,10 +72,34 @@ export async function reviewMaximum(quote:MaximumQuote,key:string,signal:AbortSi
 }
 
 /** Preserve the immutable body/key and abort signal across uncertain retries. */
-export function sendMaximum(auctionId:string,intent:MaximumIntent,signal:AbortSignal):Promise<AuctionOutcome> {
+export function sendMaximum(auctionId:string,intent:MaximumIntent,signal:AbortSignal):Promise<AuctionOutcome|{operation_id:string;status:'pending';code:string;auction_id:string;revision:number}> {
   signal.throwIfAborted();
-  return authenticatedRequest<AuctionOutcome>(`/api/web/v1/auction/v1/auctions/${encodeURIComponent(auctionId)}/maximum`,{
+  return authenticatedRequest<AuctionOutcome|{operation_id:string;status:'pending';code:string;auction_id:string;revision:number}>(`/api/web/v1/auction/v2/auctions/${encodeURIComponent(auctionId)}/maximum`,{
     signal,accessFingerprint:intent.owner,method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':intent.key},
     body:JSON.stringify({amount_minor:intent.amount_minor,fee_quote_id:intent.fee_quote_id,expected_revision:intent.revision}),
   });
+}
+
+export type OwnMaximum={schema_version:2;auction_id:string;actor_id:string;revision:number;amount_minor:number|null;active:boolean};
+export async function readOwnMaximum(auctionId:string,owner:BuyerScope,signal:AbortSignal):Promise<OwnMaximum> {
+  const result=await authenticatedRequest<OwnMaximum>(`/api/web/v1/auction/v2/auctions/${encodeURIComponent(auctionId)}/maximum`,{
+    signal,accessFingerprint:owner.accessFingerprint,
+  });
+  if(result.schema_version!==2||result.auction_id!==auctionId||result.actor_id!==owner.subjectId||
+    !Number.isSafeInteger(result.revision)||result.revision<1||typeof result.active!=='boolean'||
+    (result.amount_minor!==null&&(!minor(result.amount_minor,9_000_000_000_000_000)||result.amount_minor===0))||
+    (result.active&&result.amount_minor===null)) throw new ApiError(503,'invalid_private_maximum','');
+  return result;
+}
+
+/** Receipt recovery remains available after the scheduled auction end. */
+export async function lookupMaximum(auctionId:string,intent:MaximumIntent,actorId:string,signal:AbortSignal) {
+  const result=await authenticatedRequest<import('@contracts/contracts-auction/proxy').MaximumOperationV2>(
+    `/api/web/v1/auction/v2/auctions/${encodeURIComponent(auctionId)}/maximum/operations/${encodeURIComponent(intent.key)}`,
+    {signal,accessFingerprint:intent.owner});
+  if(result.schema_version!==2||result.operation_id!==intent.key||result.actor_id!==actorId||
+    result.organization_id!==null||result.subject_id!==auctionId||result.expected_revision!==intent.revision||
+    result.quote_id!==intent.fee_quote_id||!Number.isSafeInteger(result.revision)||result.revision<1||
+    !['accepted','denied','stale','pending'].includes(result.state)) throw new ApiError(503,'invalid_operation','');
+  return result;
 }
