@@ -36,37 +36,24 @@ class NativeWalkthroughTests(unittest.TestCase):
         self.addCleanup(client_patch.stop)
         self.walk = module.Walkthrough('http://example.test', 'native', self.run)
         self.walk.state = {'accounts': {
-            name: {'access_token': name + '-private-token'} for name in ('seller', 'dealer')},
-            'businesses': {'dealer': {'id': 'business-reference'}}}
+            name: {'access_token': name + '-private-token'} for name in ('seller', 'dealer', 'brand')},
+            'businesses': {'dealer': {'id': 'business-reference'}, 'brand': {'id': 'brand-reference'}}}
 
     def test_publication_plan_and_real_result_checks(self):
         rows = [{'id': str(number), 'is_demo': True, 'status': 'published'}
                 for number in range(6)]
         with patch.object(self.walk, 'login'), patch.object(self.walk, 'call', side_effect=[
-            {'items': rows[:3]}, {'items': rows[3:]}, {'items': [{'demo': True}]}]), \
-                patch.object(module.subprocess, 'run', return_value=Mock(returncode=0)) as process:
+            {'items': rows[:3]}, {'items': rows[3:5]}, {'items': rows[5:]}, {'items': [{'demo': True}]}]), \
+                patch.object(self.walk, 'prepare_reviewed_stock') as prepare:
             self.walk.publication()
-        args, kwargs = process.call_args
-        command = args[0]
-        self.assertEqual(command[1:], ['-m', 'bt_runtime.fixtures', 'L03.listings', 'demo'])
-        self.assertNotIn('docker', command)
-        self.assertNotIn('private-token', ' '.join(command))
-        self.assertEqual(kwargs['cwd'], self.run)
-        env = kwargs['env']
-        self.assertEqual(env['BT_DEMO_PRIVATE_TOKEN'], 'seller-private-token')
-        self.assertEqual(env['BT_DEMO_IMPORT_ACK'], 'illustrative-stock-only')
-        self.assertEqual(env['BT_MODULES_PATH'], str(module.ROOT / 'services/catalog/modules'))
-        self.assertIn(str(self.run / 'domain-contracts'), env['PYTHONPATH'])
-        self.assertEqual(env['BT_DEMO_ROOT'], str(self.run / 'demo'))
-        self.assertEqual(env['TMPDIR'], str(self.run))
-        self.assertEqual((self.run / 'demo/listings.json').read_bytes(),
-                         (module.ROOT / 'demo/listings.json').read_bytes())
+        prepare.assert_called_once()
+        self.assertEqual(self.walk.state['listings'], rows)
         self.assertEqual(stat.S_IMODE(self.walk.path.stat().st_mode), 0o600)
         self.assertNotIn('private-token', json.dumps(self.walk.evidence))
 
     def test_incomplete_publication_is_rejected(self):
         with patch.object(self.walk, 'login'), patch.object(self.walk, 'call', return_value={'items': []}), \
-                patch.object(module.subprocess, 'run', return_value=Mock(returncode=0)):
+                patch.object(self.walk, 'prepare_reviewed_stock'):
             with self.assertRaises(AssertionError):
                 self.walk.publication()
 
@@ -309,7 +296,7 @@ class NativeWalkthroughTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 self.walk.run_phase('publication')
         process.assert_not_called()
-        self.assertEqual(self.client.request.call_count, 2)
+        self.assertEqual(self.client.request.call_count, 3)
 
     def test_verification_reads_ignore_old_journal_and_check_access(self):
         self.walk.phase = 'publication'
@@ -544,3 +531,51 @@ class NativeWalkthroughTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ListingReviewWalkthroughTests(unittest.TestCase):
+    setUp = NativeWalkthroughTests.setUp
+
+    def test_private_proofs_precede_publication_and_businesses_publish(self):
+        self.walk.state['accounts']['operator'] = {'account': {'id': 'test-reviewer'}}
+        rows, calls = {}, []
+
+        def call(service, method, route, actor=None, body=None, **kwargs):
+            calls.append((service, method, route, actor, body))
+            path = route.split('?')[0]
+            if service == 'pricing':
+                return {'id': 'test-quote', 'schedule_id': 'usd-v2'}
+            if service == 'identity':
+                if path.endswith('/challenges'):
+                    return {'revision': 1, 'challenge_id': 'test-challenge', 'code': '123456'}
+                if path.endswith('/submissions'):
+                    assert actor == 'seller' and body['photo_base64']
+                    return {'revision': 2}
+                if path.endswith('/assignment'):
+                    assert actor == 'operator' and body['reviewer_id'] == 'test-reviewer'
+                    return {'revision': 3, 'assignment_revision': 1}
+                assert actor == 'operator' and body['verdict'] == 'approved'
+                return {'revision': 4}
+            if path == '/v1/seller/listings':
+                assert body['facts']['sale_mode'] in {'auction', 'fixed_price'}
+                identifier = body['demo_key']
+                rows[identifier] = dict(id=identifier, revision=1, status='draft', photo_ids=[], facts=body['facts'])
+                return rows[identifier]
+            identifier = path.split('/')[4]
+            row = rows[identifier]
+            if method == 'GET':
+                return row
+            if path.endswith('/media'):
+                row['photo_ids'] = ['test-photo']
+                return {'listing': row}
+            if kwargs.get('expected') == (503,):
+                return {'error': {'code': 'publication_review_pending'}}
+            row['status'] = 'published'
+            return row
+
+        with patch.object(self.walk, 'login'), patch.object(self.walk, 'call', side_effect=call):
+            self.walk.prepare_reviewed_stock()
+        self.assertEqual(len(rows), 6)
+        self.assertTrue(all(row['status'] == 'published' for row in rows.values()))
+        self.assertEqual(sum(route.endswith('/decision') for _, _, route, _, _ in calls), 3)
+        self.assertTrue(any(actor == 'brand' and '/publish?' in route for _, _, route, actor, _ in calls))
