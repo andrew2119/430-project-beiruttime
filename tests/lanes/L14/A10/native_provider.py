@@ -48,7 +48,7 @@ class Replica:
         local_url(configured['BT_DATABASE_URL'], database=True)
         for key, value in configured.items():
             if key.endswith('_URL') and key != 'BT_DATABASE_URL':
-                local_url(value)
+                local_url(value, database='DATABASE' in key)
         contracts = run_dir / 'domain-contracts'
         if not (contracts / 'bt_contracts').is_dir():
             raise MissingCapability('packaged_contracts')
@@ -57,7 +57,9 @@ class Replica:
         paths += [ROOT / 'packages' / name / 'src'
                   for name in ('runtime', 'contracts-core', 'bulkheads', 'events')]
         self.env = {k: os.environ[k] for k in ('PATH', 'LANG') if k in os.environ}
-        self.env.update(configured)
+        self.env.update({key: value for key, value in configured.items()
+                         if not (key.endswith('_URL') and 'DATABASE' in key)
+                         or key == 'BT_DATABASE_URL'})
         self.env.update(PYTHONPATH=os.pathsep.join(map(str, paths)),
                         PYTHONDONTWRITEBYTECODE='1', BT_SERVICE_NAME='auction',
                         BT_MODULES_PATH=str(source / 'modules'))

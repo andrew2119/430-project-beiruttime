@@ -1,13 +1,13 @@
 """Native request, process ownership and fail-closed report checks."""
 import asyncio
 import json
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
 
 from contract import CASES, Dataset
-from native_provider import MissingCapability, NativeProvider, local_url, private_json
+from native_provider import MissingCapability, NativeProvider, Replica, local_url, private_json
 from run_native import execute
 
 
@@ -47,6 +47,35 @@ def test_private_configuration_permissions(tmp_path):
         private_json(path)
     path.chmod(0o600)
     assert private_json(path) == {}
+
+
+@pytest.mark.parametrize('key', [
+    'BT_DATABASE_OWNER_URL', 'BT_MIGRATION_DATABASE_URL', 'BT_TEST_DATABASE_READ_URL'])
+@pytest.mark.parametrize('value', [
+    'postgresql://test-owner:test-password@127.0.0.1:54329/test',
+    'http://127.0.0.1:54329/test',
+    'postgresql://test-owner:test-password@example.test:54329/test',
+    'postgresql://test-owner:test-password@127.0.0.1:5432/test'])
+def test_replica_database_manifest_urls(tmp_path, monkeypatch, key, value):
+    socket = MagicMock()
+    socket.return_value.__enter__.return_value.getsockname.return_value = ('127.0.0.1', 8104)
+    monkeypatch.setattr('native_provider.socket.socket', socket)
+    database_url = 'postgresql://test-runtime:test-password@127.0.0.1:54329/test'
+    configured = {'BT_DATABASE_URL': database_url, key: value,
+                  'BT_SERVICE_URL': 'http://127.0.0.1:8103'}
+    path = tmp_path / 'native-v1.json'
+    path.write_text(json.dumps({'schema_version': 1, 'services': {
+        'auction': {'env': configured}}}))
+    path.chmod(0o600)
+    (tmp_path / 'domain-contracts' / 'bt_contracts').mkdir(parents=True)
+    if value.startswith('postgresql:') and '127.0.0.1:54329/' in value:
+        replica = Replica(tmp_path)
+        assert replica.env['BT_DATABASE_URL'] == database_url
+        assert key not in replica.env
+        assert replica.env['BT_SERVICE_URL'] == configured['BT_SERVICE_URL']
+    else:
+        with pytest.raises(MissingCapability, match='loopback_provider_configuration'):
+            Replica(tmp_path)
 
 
 def test_missing_setup_writes_every_named_failure(tmp_path):
