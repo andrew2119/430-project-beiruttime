@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "lane": "L20",
+  "contracts": [],
+  "composition": {
+    "schema_version": "l20.registration.v1",
+    "discovery_lanes": {
+      "first": "L00",
+      "last": "L25"
+    },
+    "missing_fragment": "unavailable",
+    "operation_lookup": [
+      {
+        "operation_id": "l20.registration.compose.v1",
+        "kind": "local",
+        "authority": "metadata_only",
+        "schema": "registration_envelope",
+        "fixtures": [
+          "success",
+          "denied",
+          "stale",
+          "lost_response"
+        ]
+      }
+    ],
+    "dependencies": [
+      "C16",
+      "M10",
+      "L11",
+      "S12",
+      "P03",
+      "P04",
+      "T05",
+      "BUSINESS"
+    ],
+    "activation_order": [
+      "validate_discovery_consumers",
+      "validate_metadata",
+      "plan_service_local_migrations",
+      "subscribe_receivers",
+      "enable_outbox_destinations"
+    ],
+    "migration_policy": {
+      "additive": true,
+      "lane_prefixed": true,
+      "edit_applied": false,
+      "cross_service_dependencies": false
+    },
+    "dependency_policy": {
+      "timeout_ms": 2000,
+      "total_budget_ms": 5000,
+      "maximum_attempts": 1,
+      "circuit_failure_threshold": 3,
+      "circuit_reset_ms": 30000,
+      "unknown_result": "pending",
+      "retry": "same_operation_id",
+      "authority": "current_provider"
+    },
+    "states": {
+      "pending": {
+        "en": "The result is pending. Check the same action reference.",
+        "ar": "النتيجة قيد الانتظار. تحقق من مرجع الإجراء نفسه."
+      },
+      "denied": {
+        "en": "Access is denied. Check your current permissions.",
+        "ar": "الوصول مرفوض. تحقق من صلاحياتك الحالية."
+      },
+      "stale": {
+        "en": "The record changed. Review the current version.",
+        "ar": "تغير السجل. راجع النسخة الحالية."
+      },
+      "unavailable": {
+        "en": "This service is unavailable. Try again later.",
+        "ar": "هذه الخدمة غير متاحة. حاول مرة أخرى لاحقاً."
+      }
+    },
+    "schemas": {
+      "registration_envelope": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "operation_id",
+          "subject_id",
+          "watch_id",
+          "actor_id",
+          "organization_id",
+          "expected_revision",
+          "state",
+          "revision",
+          "pending_reason",
+          "next_actor",
+          "next_review_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": "l20.registration.v1"
+          },
+          "operation_id": {
+            "const": "l20.registration.compose.v1"
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "watch_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor_id": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "denied",
+              "stale",
+              "pending"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_actor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_review_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "fixtures": {
+      "success": {
+        "schema_version": "l20.registration.v1",
+        "operation_id": "l20.registration.compose.v1",
+        "subject_id": "synthetic-registration",
+        "watch_id": null,
+        "actor_id": "synthetic-owner",
+        "organization_id": null,
+        "expected_revision": 1,
+        "state": "ready",
+        "revision": 1,
+        "pending_reason": null,
+        "next_actor": null,
+        "next_review_at": null
+      },
+      "denied": {
+        "schema_version": "l20.registration.v1",
+        "operation_id": "l20.registration.compose.v1",
+        "subject_id": "synthetic-registration",
+        "watch_id": null,
+        "actor_id": "synthetic-owner",
+        "organization_id": null,
+        "expected_revision": 1,
+        "state": "denied",
+        "revision": 1,
+        "pending_reason": null,
+        "next_actor": null,
+        "next_review_at": null
+      },
+      "stale": {
+        "schema_version": "l20.registration.v1",
+        "operation_id": "l20.registration.compose.v1",
+        "subject_id": "synthetic-registration",
+        "watch_id": null,
+        "actor_id": "synthetic-owner",
+        "organization_id": null,
+        "expected_revision": 1,
+        "state": "stale",
+        "revision": 2,
+        "pending_reason": null,
+        "next_actor": null,
+        "next_review_at": null
+      },
+      "lost_response": {
+        "schema_version": "l20.registration.v1",
+        "operation_id": "l20.registration.compose.v1",
+        "subject_id": "synthetic-registration",
+        "watch_id": null,
+        "actor_id": "synthetic-owner",
+        "organization_id": null,
+        "expected_revision": 1,
+        "state": "pending",
+        "revision": 1,
+        "pending_reason": "response_unknown",
+        "next_actor": "synthetic-owner",
+        "next_review_at": "2026-11-18T00:00:00Z"
+      }
+    },
+    "discovery_contract": {
+      "schema_version": "l20.discovery.v1",
+      "lane_pattern": "^L(0[0-9]|1[0-9]|2[0-5])$",
+      "activation_requirement": {
+        "all_consumers_required": true,
+        "minimum_lane": "L00",
+        "maximum_lane": "L25",
+        "on_incompatible_consumer": "unavailable"
+      },
+      "consumers": [
+        "web/registry-loader.ts",
+        "web/scripts/generate-nav.mjs"
+      ],
+      "missing_fragment": "unavailable",
+      "generated_indexes": "uncommitted",
+      "connected_proof": "deferred",
+      "fixtures": {
+        "accepted": [
+          "L00",
+          "L11",
+          "L12",
+          "L20",
+          "L25"
+        ],
+        "denied": [
+          "L26",
+          "L99",
+          "L-1",
+          "L1",
+          "L001",
+          "../L20"
+        ]
+      }
+    }
+  }
+}
