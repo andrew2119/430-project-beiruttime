@@ -13,6 +13,14 @@ class Catalog:
         self.public = True
         self.calls = []
         self.broken = False
+        self.access = {}
+        self.publication = None
+
+    async def verify_publication(self, publication):
+        return self.publication is not None and publication.model_dump() == self.publication.model_dump()
+
+    async def verify_handoff(self, publication):
+        return await self.verify_publication(publication)
 
     async def validate(self, criteria):
         if self.broken:
@@ -29,12 +37,22 @@ class Catalog:
     async def visible(self, listing_id, revision):
         return self.public
 
+    async def match_handoff(self, publication, criteria, semantics_revision):
+        return await self.match(publication, criteria, semantics_revision)
+
+    async def buyer_access(self, owner):
+        permitted = self.access.get(owner, True)
+        if permitted is None:
+            raise TimeoutError()
+        return permitted
+
 
 class Store:
     def __init__(self):
         self.searches = {}
         self.operations = {}
         self.deliveries = {}
+        self.publications = {}
         self.notices = {}
         self.now = NOW
 
@@ -77,6 +95,13 @@ class Store:
     async def fetchval(self, sql, *args):
         if sql == 'SELECT clock_timestamp()':
             return self.now
+        if sql.startswith('SELECT publication FROM l22_search_publications'):
+            return next((payload for occurrence, payload in self.publications.values() if occurrence == args[0]), None)
+        if sql.startswith('INSERT INTO l22_search_publications'):
+            occurrence, listing, published_at, payload, _queued = args
+            key = (listing, published_at)
+            prior = self.publications.setdefault(key, (occurrence, payload))
+            return occurrence if prior == (occurrence, payload) else None
         if 'count(*)' in sql:
             rows = self.notices.values() if 'l22_match_notices' in sql else self.searches.values()
             return sum(r['owner_id'] == args[0] and (not r['cleared'] if 'l22_match_notices' in sql else r['state'] == 'saved') for r in rows)
@@ -93,7 +118,7 @@ class Store:
         return rows[:101]
 
     async def execute(self, sql, *args):
-        if sql == "SET LOCAL idle_in_transaction_session_timeout='8000'":
+        if sql.startswith("SET LOCAL idle_in_transaction_session_timeout="):
             return
         if sql.startswith('SELECT pg_advisory_xact_lock'):
             return
@@ -103,6 +128,9 @@ class Store:
         elif sql.startswith('INSERT INTO l22_match_deliveries'):
             owner, identifier, hashed = args
             self.deliveries[owner, identifier] = dict(request_hash=hashed)
+        elif sql.startswith('UPDATE l22_match_deliveries'):
+            owner, identifier, hashed = args
+            self.deliveries[owner, identifier]['request_hash'] = hashed
         elif sql.startswith('INSERT INTO l22_match_notices'):
             identifier, owner, subscription, occurrence, listing, watch, revision, event_time, sample = args
             if not any(r['subscription_id'] == subscription and r['occurrence_id'] == occurrence for r in self.notices.values()):

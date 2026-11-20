@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import datetime
+from bt_contracts.comms.saved_searches.models import PublicationHandoff
 from bt_contracts_core.models import EventEnvelope
 from bt_contracts_core.errors import PublicError
 from bt_events import enqueue
@@ -133,7 +134,24 @@ async def emit(tx, request, row, kind):
         tx,
         event,
         # A new event never enters the legacy receiver's closed allowlist.
-        # Its versioned destination is enabled only after a receiver handoff.
         (["communications-seller-workspace-v2"] if kind == "revised" else ["communications-seller-workspace"])
         + (["auction"] if kind == "published" and unpack(row["facts"])["sale_mode"] == "auction" else []),
     )
+
+    if kind == "published":
+        publication = EventEnvelope(
+            type="catalog.saved-search-publication.v1",
+            source="catalog",
+            subject=str(row["id"]),
+            time=row["published_at"],
+            request_id=request.state.request_id,
+            data=PublicationHandoff(
+                occurrence_id=event.id,
+                listing_id=row["id"],
+                watch_id=row["physical_watch_id"],
+                revision=row["revision"],
+                published_at=row["published_at"],
+                sample=row["is_demo"],
+            ).model_dump(mode="json"),
+        )
+        await enqueue(tx, publication, ["communications-saved-searches"])

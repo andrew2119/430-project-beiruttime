@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "L22.saved-watches",
+  "dependencies": ["asyncpg", "fastapi", "pydantic", "PyJWT"],
+  "routes": ["routes.py:router", "events.py:router"],
+  "migrations": ["postgres/L22_0001_saved_watches.sql", "postgres/L22_0002_price_observations.sql"],
+  "workers": ["native.py:run"]
+}

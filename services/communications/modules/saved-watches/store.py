@@ -19,6 +19,11 @@ class Failure(Exception):
         super().__init__(code)
 
 
+class RecipientAccessUnavailable(Failure):
+    def __init__(self):
+        super().__init__('unavailable')
+
+
 def instant(value):
     try:
         parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
@@ -41,6 +46,9 @@ class Watch:
     occurred_at: str
     cancelled: bool = False
     sample: bool = False
+    withdrawn: bool = False
+    edit_pending: bool = False
+    withdrawal_pending: bool = False
 
     def validate(self):
         if (self.status not in ('available', 'sold', 'unavailable') or type(self.revision) is not int
@@ -49,11 +57,23 @@ class Watch:
                     or not 0 <= self.price_minor <= 9007199254740991))):
             raise Failure('unavailable')
         instant(self.occurred_at)
-        if type(self.cancelled) is not bool or type(self.sample) is not bool:
+        if (type(self.cancelled) is not bool or type(self.sample) is not bool or type(self.withdrawn) is not bool
+                or type(self.edit_pending) is not bool
+                or type(self.withdrawal_pending) is not bool
+                or (self.withdrawn and self.status != 'unavailable')):
             raise Failure('unavailable')
         if self.scheduled_end:
             instant(self.scheduled_end)
         return self
+
+
+def ending_occurrence(source, at):
+    if source.status == 'available' and not source.cancelled and source.scheduled_end:
+        end = instant(source.scheduled_end)
+        opens = end - timedelta(minutes=30)
+        if opens <= at < end:
+            return dict(event_id=source.scheduled_end, kind='ending', revision=source.revision,
+                        sample=source.sample, occurred_at=opens.isoformat())
 
 
 class Providers(Protocol):
@@ -100,19 +120,28 @@ class Store:
         if previous and source.revision < previous['revision']:
             raise Failure('stale')
         if (previous and source.revision == previous['revision']
-                and previous['snapshot'] != json.dumps(source.__dict__, sort_keys=True)):
+                and not self.same_revision(previous['snapshot'], json.dumps(source.__dict__, sort_keys=True))):
             raise Failure('conflict')
         snapshot = json.dumps(source.__dict__, sort_keys=True)
         self.db.execute('''INSERT INTO l22_observed_sources VALUES(?,?,?)
             ON CONFLICT(watch) DO UPDATE SET revision=excluded.revision,snapshot=excluded.snapshot
-            WHERE excluded.revision > l22_observed_sources.revision''',
+            WHERE excluded.revision >= l22_observed_sources.revision''',
                         (watch_id, source.revision, snapshot))
         retained = self.db.execute('SELECT * FROM l22_observed_sources WHERE watch=?', (watch_id,)).fetchone()
         if retained['revision'] > source.revision:
             raise Failure('stale')
-        if retained['snapshot'] != snapshot:
+        if not self.same_revision(retained['snapshot'], snapshot):
             raise Failure('conflict')
         return source
+
+    def same_revision(self, previous, current):
+        before = json.loads(previous)
+        before.setdefault('withdrawn', False)
+        after = json.loads(current)
+        for snapshot in (before, after):
+            snapshot.pop('edit_pending', None)
+            snapshot.pop('withdrawal_pending', None)
+        return before == after
 
     @serialized
     def lookup(self, actor, owner, operation):
@@ -154,7 +183,7 @@ class Store:
                     source_revision = source.revision
                     if source.status != 'available':
                         raise Failure('unavailable')
-                    self.db.execute('INSERT OR IGNORE INTO l22_sources VALUES(?,?,?)',
+                    self.db.execute('INSERT INTO l22_sources VALUES(?,?,?) ON CONFLICT DO NOTHING',
                                     (watch_id, source.revision, json.dumps(source.__dict__, sort_keys=True)))
                 previous_alerts = set(json.loads(row['alerts'])) if row and row['saved'] else set()
                 enabled = set(command['alerts']) if command['saved'] else set()
@@ -175,7 +204,7 @@ class Store:
                     self.db.execute("UPDATE l22_outbox SET delivered=1 WHERE owner=? AND watch=? AND kind='ending' AND delivered=0",
                                     (owner, watch_id))
                 if command['saved'] and 'ending' in command['alerts']:
-                    self.db.execute('INSERT OR IGNORE INTO l22_ending_subscriptions VALUES(?,?,?)',
+                    self.db.execute('INSERT INTO l22_ending_subscriptions VALUES(?,?,?) ON CONFLICT DO NOTHING',
                                     (owner, watch_id, revision + 1))
                 else:
                     self.db.execute('DELETE FROM l22_ending_subscriptions WHERE owner=? AND watch=?',
@@ -184,8 +213,12 @@ class Store:
                               watch_id=watch_id, actor_id=actor, organization_id=None,
                               expected_revision=revision, source_revision=source_revision, state='saved' if command['saved'] else 'removed',
                               revision=revision + 1, pending_reason=None, next_actor=None, next_review_at=None)
-                self.db.execute('INSERT OR REPLACE INTO l22_saves VALUES(?,?,?,?,?)',
-                                (owner, watch_id, revision + 1, command['saved'], json.dumps(command['alerts'])))
+                self.db.execute('''INSERT INTO l22_saves VALUES(?,?,?,?,?)
+                    ON CONFLICT(owner,watch) DO UPDATE SET revision=excluded.revision,
+                    saved=excluded.saved,alerts=excluded.alerts''',
+                                (owner, watch_id, revision + 1, int(command['saved']), json.dumps(command['alerts'])))
+                if 'ending' in added:
+                    self.on_ending_opt_in(owner, source, revision + 1)
                 self.db.execute('INSERT INTO l22_operations VALUES(?,?,?,?)',
                                 (owner, command['operation_id'], request, json.dumps(result)))
             self.db.execute('COMMIT')
@@ -193,6 +226,9 @@ class Store:
         except BaseException:
             self.db.execute('ROLLBACK')
             raise
+
+    def on_ending_opt_in(self, owner, source, revision):
+        pass
 
     @serialized
     def record(self, actor, owner, watch_id):
@@ -231,74 +267,102 @@ class Store:
         return dict(items=items, total=total, offset=offset, limit=limit)
 
     @serialized
-    def observe(self, watch_id, now):
+    def observe(self, watch_id, now, minimum_revision=0, withdrawn=False):
         """Poll canonical facts; an event is only an invalidation, never authority."""
         at = instant(now)
         source = self.source(watch_id)
-        if instant(source.occurred_at) > at:
+        if (source.revision < minimum_revision or instant(source.occurred_at) > at
+                or (withdrawn and not source.withdrawn)):
             raise Failure('unavailable')
         snapshot = json.dumps(source.__dict__, sort_keys=True)
         self.db.execute('BEGIN IMMEDIATE')
         try:
-            previous = self.db.execute('SELECT * FROM l22_sources WHERE watch=?', (watch_id,)).fetchone()
+            previous = self.observation_baseline(watch_id)
             if previous and source.revision < previous['revision']:
                 raise Failure('stale')
-            if previous and source.revision == previous['revision'] and previous['snapshot'] != snapshot:
+            if previous and source.revision == previous['revision'] and not self.same_revision(previous['snapshot'], snapshot):
                 raise Failure('conflict')
-            old = json.loads(previous['snapshot']) if previous else None
+            through = source.revision
             occurrences = []
-            if old and source.revision > old['revision']:
-                batch = self.providers.occurrences(watch_id, old['revision'], source.revision, 200)
-                if (not isinstance(batch, dict) or batch.get('through_revision') != source.revision
+            if previous and source.revision > previous['revision']:
+                after = previous['revision']
+                batch = self.read_activity(watch_id, after, source.revision, 200)
+                through = self.activity_through(batch, after, source.revision)
+                if (through is None
                         or not isinstance(batch.get('items'), list) or len(batch['items']) > 200):
                     raise Failure('unavailable')
                 seen = set()
                 for event in batch['items']:
                     if (set(event) != {'event_id', 'watch_id', 'kind', 'revision', 'occurred_at', 'sample'}
-                            or event['watch_id'] != watch_id or event['kind'] not in KINDS - {'ending'}
+                            or event['watch_id'] != watch_id or event['kind'] not in self.activity_kinds
                             or not isinstance(event['event_id'], str) or not 1 <= len(event['event_id']) <= 128
                             or type(event['revision']) is not int
-                            or not old['revision'] < event['revision'] <= source.revision
+                            or not after < event['revision'] <= through
                             or type(event['sample']) is not bool or instant(event['occurred_at']) > at
                             or event['event_id'] in seen):
                         raise Failure('unavailable')
                     seen.add(event['event_id'])
                     occurrences.append(event)
-            if source.status == 'available' and not source.cancelled and source.scheduled_end:
-                end = instant(source.scheduled_end)
-                if end - timedelta(minutes=30) <= at < end:
-                    occurrences.append(dict(event_id=source.scheduled_end, kind='ending',
-                                            revision=source.revision, sample=source.sample,
-                                            occurred_at=(end - timedelta(minutes=30)).isoformat()))
-            self.db.execute('INSERT OR REPLACE INTO l22_sources VALUES(?,?,?)',
-                            (watch_id, source.revision, snapshot))
-            rows = self.db.execute('SELECT * FROM l22_saves WHERE watch=? AND saved=1', (watch_id,)).fetchall()
-            for row in rows:
-                for event in occurrences:
-                    kind = event['kind']
-                    subscription = self.db.execute(
-                        'SELECT * FROM l22_alert_subscriptions WHERE owner=? AND watch=? AND kind=?',
-                        (row['owner'], watch_id, kind)).fetchone()
-                    if (kind in json.loads(row['alerts']) and subscription
-                            and (kind == 'ending' or event['revision'] > subscription['source_revision'])):
-                        notice_id = json.dumps([row['owner'], watch_id, kind, event['event_id']], separators=(',', ':'))
-                        self.db.execute('INSERT OR IGNORE INTO l22_outbox VALUES(?,?,?,?,?,?,?,?,?,0,0,\'\')',
-                                        (notice_id, row['owner'], watch_id, kind, event['revision'], row['revision'],
-                                         event['occurred_at'], source.scheduled_end if kind == 'ending' else None,
-                                         event['sample']))
+            ending = ending_occurrence(source, at)
+            if ending:
+                occurrences.append(ending)
+            self.retain_observation(source, snapshot, through)
+            self.queue_occurrences(source, occurrences)
             self.db.execute('COMMIT')
         except BaseException:
             self.db.execute('ROLLBACK')
             raise
 
+    activity_kinds = KINDS - {'ending'}
+    activity_revision_field = 'through_revision'
+
+    def activity_through(self, batch, after, through):
+        if isinstance(batch, dict) and batch.get(self.activity_revision_field) == through:
+            return through
+        return None
+
+    def read_activity(self, watch_id, after, through, limit):
+        return self.providers.occurrences(watch_id, after, through, limit)
+
+    def observation_baseline(self, watch_id):
+        return self.db.execute('SELECT * FROM l22_sources WHERE watch=?', (watch_id,)).fetchone()
+
+    def retain_observation(self, source, snapshot, through):
+        self.db.execute('''INSERT INTO l22_sources VALUES(?,?,?) ON CONFLICT(watch)
+            DO UPDATE SET revision=excluded.revision,snapshot=excluded.snapshot''',
+                        (source.watch_id, through, snapshot))
+
+    def queue_occurrences(self, source, occurrences):
+        if not occurrences:
+            return
+        watch_id = source.watch_id
+        rows = self.db.execute('SELECT * FROM l22_saves WHERE watch=? AND saved=1', (watch_id,)).fetchall()
+        for row in rows:
+            for event in occurrences:
+                kind = event['kind']
+                subscription = self.db.execute(
+                    'SELECT * FROM l22_alert_subscriptions WHERE owner=? AND watch=? AND kind=?',
+                    (row['owner'], watch_id, kind)).fetchone()
+                if (kind in json.loads(row['alerts']) and subscription
+                        and (kind == 'ending' or event['revision'] > subscription['source_revision'])):
+                    notice_id = json.dumps([row['owner'], watch_id, kind, event['event_id']], separators=(',', ':'))
+                    self.db.execute('INSERT INTO l22_outbox VALUES(?,?,?,?,?,?,?,?,?,0,0,\'\') ON CONFLICT DO NOTHING',
+                                    (notice_id, row['owner'], watch_id, kind, event['revision'], row['revision'],
+                                     event['occurred_at'], source.scheduled_end if kind == 'ending' else None,
+                                     int(event['sample'])))
+
     @serialized
-    def dispatch(self, now, limit=50):
+    def dispatch(self, now, limit=50, *, owner=None, notice_id=None):
         instant(now)
         if type(limit) is not int or not 1 <= limit <= 50:
             raise Failure('invalid')
+        scope, params = (' AND o.owner=?', (owner,)) if owner is not None else ('', ())
+        if notice_id is not None:
+            scope += ' AND o.notice_id=?'
+            params += (notice_id,)
         unassigned = self.db.execute("""SELECT o.* FROM l22_outbox o LEFT JOIN l22_recovery r
             ON r.notice_id=o.notice_id WHERE o.delivered=0 AND o.attempts>=5 AND r.notice_id IS NULL
-            ORDER BY o.attempted_at,o.notice_id LIMIT ?""", (limit,)).fetchall()
+            """ + scope + " ORDER BY o.attempted_at,o.notice_id LIMIT ?", (*params, limit)).fetchall()
         for row in unassigned:
             try:
                 assignment = self.providers.recovery_assignment(row['notice_id'])
@@ -306,29 +370,18 @@ class Store:
                         or any(not isinstance(value, str) or not 1 <= len(value) <= 128 for value in assignment)):
                     raise Failure('unavailable')
                 at = instant(row['attempted_at'])
-                self.db.execute("""INSERT OR IGNORE INTO l22_recovery
-                    VALUES(?,?,?,'review_delivery',?,?,?,NULL,NULL,'held',1)""",
+                self.db.execute("""INSERT INTO l22_recovery
+                    VALUES(?,?,?,'review_delivery',?,?,?,NULL,NULL,'held',1) ON CONFLICT DO NOTHING""",
                     (row['notice_id'], *assignment, row['attempted_at'],
                      (at + timedelta(hours=24)).isoformat(), (at + timedelta(hours=48)).isoformat()))
             except (Failure, TimeoutError):
                 continue
-        self.advance_recovery(now, limit)
-        if type(limit) is not int or not 1 <= limit <= 50:
-            raise Failure('invalid')
-        rows = self.db.execute("""SELECT * FROM l22_outbox WHERE delivered=0 AND attempts<5
-            ORDER BY attempted_at,notice_id LIMIT ?""", (limit,)).fetchall()
+        if owner is None and notice_id is None:
+            self.advance_recovery(now, limit)
+        rows = self.db.execute("""SELECT o.* FROM l22_outbox o WHERE o.delivered=0 AND o.attempts<5
+            """ + scope + " ORDER BY o.attempted_at,o.notice_id LIMIT ?", (*params, limit)).fetchall()
         pending = delivered = 0
         for row in rows:
-            assignment = None
-            if row['attempts'] == 4:
-                try:
-                    assignment = self.providers.recovery_assignment(row['notice_id'])
-                    if (not isinstance(assignment, tuple) or len(assignment) != 2
-                            or any(not isinstance(value, str) or not 1 <= len(value) <= 128 for value in assignment)):
-                        raise Failure('unavailable')
-                except (Failure, TimeoutError):
-                    pending += 1
-                    continue
             try:
                 self.authorize(row['owner'], row['owner'])
                 source = self.source(row['watch'])
@@ -344,6 +397,12 @@ class Store:
                     subscription = self.db.execute('SELECT since_revision FROM l22_ending_subscriptions WHERE owner=? AND watch=?',
                                                    (row['owner'], row['watch'])).fetchone()
                     valid = (valid and subscription and subscription['since_revision'] <= row['save_revision'])
+                    if (valid and (source.edit_pending or source.withdrawal_pending)
+                            and not source.cancelled
+                            and row['scheduled_end'] and instant(now) < instant(row['scheduled_end'])):
+                        self.defer_delivery(row['notice_id'], now)
+                        pending += 1
+                        continue
                     valid = (valid and source.status == 'available' and not source.cancelled
                              and source.revision >= row['source_revision']
                              and source.scheduled_end == row['scheduled_end']
@@ -351,6 +410,11 @@ class Store:
                 elif row['kind'] == 'sold':
                     valid = valid and source.status == 'sold' and source.revision >= row['source_revision']
                 else:
+                    if (valid and row['kind'] == 'price' and not source.cancelled
+                            and (source.edit_pending or source.withdrawal_pending)):
+                        self.defer_delivery(row['notice_id'], now)
+                        pending += 1
+                        continue
                     valid = (valid and source.status == 'available' and not source.cancelled
                              and source.revision >= row['source_revision'])
                 if valid:
@@ -360,24 +424,31 @@ class Store:
                                                 occurred_at=row['occurred_at'], required=False, sample=bool(row['sample']),
                                                 destination='/watches/' + row['watch']))
                     delivered += 1
-                self.db.execute('BEGIN IMMEDIATE')
-                try:
-                    self.db.execute('UPDATE l22_outbox SET delivered=1 WHERE notice_id=?', (row['notice_id'],))
-                    self.db.execute("UPDATE l22_recovery SET state='resolved',revision=revision+1 WHERE notice_id=? AND state!='resolved'",
-                                    (row['notice_id'],))
-                    self.db.execute('COMMIT')
-                except BaseException:
-                    self.db.execute('ROLLBACK')
-                    raise
+                self.complete_delivery(row['notice_id'])
+            except RecipientAccessUnavailable:
+                self.defer_delivery(row['notice_id'], now)
+                pending += 1
             except (Failure, TimeoutError):
+                assignment = None
+                if row['attempts'] == 4:
+                    # Record the final failure only together with its named recovery assignment.
+                    try:
+                        assignment = self.providers.recovery_assignment(row['notice_id'])
+                        if (not isinstance(assignment, tuple) or len(assignment) != 2
+                                or any(not isinstance(value, str) or not 1 <= len(value) <= 128 for value in assignment)):
+                            raise Failure('unavailable')
+                    except (Failure, TimeoutError):
+                        self.defer_delivery(row['notice_id'], now)
+                        pending += 1
+                        continue
                 self.db.execute('BEGIN IMMEDIATE')
                 try:
                     self.db.execute('UPDATE l22_outbox SET attempted_at=?,attempts=attempts+1 WHERE notice_id=?',
                                     (now, row['notice_id']))
                     if assignment:
                         at = instant(now)
-                        self.db.execute("""INSERT OR IGNORE INTO l22_recovery
-                            VALUES(?,?,?,'review_delivery',?,?,?,NULL,NULL,'held',1)""",
+                        self.db.execute("""INSERT INTO l22_recovery
+                            VALUES(?,?,?,'review_delivery',?,?,?,NULL,NULL,'held',1) ON CONFLICT DO NOTHING""",
                             (row['notice_id'], *assignment, now, (at + timedelta(hours=24)).isoformat(),
                              (at + timedelta(hours=48)).isoformat()))
                     self.db.execute('COMMIT')
@@ -385,9 +456,25 @@ class Store:
                     self.db.execute('ROLLBACK')
                     raise
                 pending += 1
-        held = self.db.execute('SELECT count(*) FROM l22_outbox WHERE delivered=0 AND attempts>=5').fetchone()[0]
+        held = self.db.execute('SELECT count(*) FROM l22_outbox o WHERE o.delivered=0 AND o.attempts>=5' + scope,
+                               params).fetchone()[0]
         return dict(delivered=delivered, pending=pending, held=held,
                     next_actor='communications_support' if held else None)
+
+
+    def complete_delivery(self, notice_id):
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            self.db.execute('UPDATE l22_outbox SET delivered=1 WHERE notice_id=?', (notice_id,))
+            self.db.execute("UPDATE l22_recovery SET state='resolved',revision=revision+1 WHERE notice_id=? AND state!='resolved'",
+                            (notice_id,))
+            self.db.execute('COMMIT')
+        except BaseException:
+            self.db.execute('ROLLBACK')
+            raise
+
+    def defer_delivery(self, notice_id, now):
+        self.db.execute('UPDATE l22_outbox SET attempted_at=? WHERE notice_id=?', (now, notice_id))
 
 
     @serialized
@@ -403,7 +490,7 @@ class Store:
                     next_action='escalated_review',escalated_at=?,state='escalated',revision=revision+1
                     WHERE notice_id=? AND state='held'""", (now, row['notice_id']))
             elif at >= instant(row['response_due']) and row['responded_at'] is None:
-                self.db.execute("UPDATE l22_recovery SET next_action='response_overdue' WHERE notice_id=?",
+                self.db.execute("UPDATE l22_recovery SET next_action='response_overdue' WHERE notice_id=? AND state='held' AND responded_at IS NULL",
                                 (row['notice_id'],))
 
     @serialized

@@ -23,3 +23,65 @@ Every enabled category has an owner-private `alert_subscriptions` entry with `si
 Canonical price, bid and sold activity is read through the retained occurrence operation in `contract.json`. Each occurrence carries its own immutable identity, source revision, UTC event time and sample marker. A complete bounded batch includes all activity after the observation revision through the requested revision, including changes that later reverse. An unavailable or incomplete batch leaves observation unchanged. The latest public snapshot only controls current compatibility; it cannot supply occurrence metadata. Ending occurrences continue to use the canonical fixed scheduled end.
 
 Held notices retain a responsible operator identifier, escalation operator identifier, next action, hold time, 24-hour response deadline and 48-hour escalation deadline. Current scoped permission governs recovery reads and reconciliation. A reconciliation response uses a stable operation reference and expected recovery revision and authorizes a bounded retry cycle of the original notice, never a replacement notice. Unresolved cases escalate at equality with the escalation deadline. Assignment and escalation scheduling are required composition dependencies, not connected proof.
+
+Catalog sends `catalog.listing.price-changed.v1` to
+`POST /internal/v1/saved-watches/price-events` with data containing exactly
+`listing_id` and `revision`. It sends `catalog.listing.withdrawn.v1` to
+`POST /internal/v1/saved-watches/withdrawal-events` with the same fields and
+`seller_id`, nullable `organization_id`, `status: "withdrawn"` and `is_demo`.
+Both subjects equal the listing identifier. The receiver requires a Catalog
+service token with Communications audience. A higher revision for a saved
+listing prompts a fresh source read and a bounded read of retained Catalog
+price occurrences. Orders supplies current availability before dispatch. Retained activity is
+fanned out in pages of at most 32 subscriptions per transaction. Withdrawal
+invalidates availability through the canonical read and leaves allocation and
+buyer duties with their current owners.
+
+The Catalog watch read reports whether the current public listing has an edit
+awaiting reconciliation. Dispatch keeps an opted-in price notice pending
+while that edit is open, preserving its occurrence identity and retry count.
+Dispatch also keeps a price notice pending while withdrawal is unresolved.
+Once either operation resolves, dispatch rechecks current availability and consent.
+While an edit or withdrawal is unresolved, an unexpired ending notice stays
+pending with its original identifier and attempt count. After resolution,
+dispatch checks that the listing is available and its fixed scheduled end is
+unchanged and still in the future. A buyer who opts in during the 30-minute
+window can receive the ending notice after the initial subscriber scan.
+The notice retains the same buyer, listing and scheduled-end deduplication key.
+
+The personal notice read checks the current Identity principal and dispatches
+a bounded batch for that subject before returning the inbox page. This path
+uses the existing live principal check and requires no background access read.
+The buyer gateway must register this path before the deployed buyer surface can call it.
+
+Background notice delivery requires current personal access from Identity.
+Communications calls
+`GET /internal/v1/saved-watches/recipients/{subject_id}/access` with an
+Identity-audience Communications service token. The response contains exactly
+the requested UUID `subject_id` and a boolean `personal_access`. An explicit
+denial withholds delivery and counts as a failed attempt. An unavailable or
+mismatched response leaves the notice pending without consuming a delivery
+attempt. On the fifth attempt, a failed delivery requires a named assignment
+to enter held recovery. A successful delivery needs no assignment. The
+scoped Identity read is an upstream handoff.
+
+Set `BT_SAVED_WATCH_OPERATOR_ID` and `BT_SAVED_WATCH_ESCALATION_OPERATOR_ID`
+to the two distinct operator UUIDs assigned to saved-watch delivery recovery.
+On the fifth failed delivery, the hold retains both assignments and the
+original notice identifier. Missing or invalid assignments leave the notice
+pending at four attempts until the configuration is corrected.
+
+Catalog binds the current auction snapshot to the listing and its timing
+revision. The snapshot supplies the accepted bid sequence and cancellation
+state, and the timing read supplies the fixed scheduled end. The Catalog
+price activity window at `POST /internal/v1/saved-watches/{listing_id}/price-activity`
+reports the inclusive `price_through_revision` of a complete price window.
+It may end before the requested revision when more occurrences remain.
+Communications commits each window with its queued occurrences and resumes
+from that revision during scheduled observation. It records price progress separately from the all-activity cursor so bid and sold occurrences remain
+eligible for catch-up once their owning services supply retained streams.
+
+Communications deployment must supply `BT_SERVICE_AUTH_PRIVATE_KEY` for signed
+Catalog and Identity reads. The corresponding verification key must be active
+at both receivers. Without signing configuration, observation of a saved
+listing returns 503 and the invalidation remains eligible for retry.

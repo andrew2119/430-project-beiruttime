@@ -10,7 +10,8 @@ Personal buyer scope only: current identity, no represented organization. Every 
 | List personal match notices | GET /v1/saved-searches/notices?offset=0&limit=20 |
 | Read or clear a notice separately | POST /v1/saved-searches/notices/{id}/{read\|clear} with expected_revision |
 | Open a notice with current public visibility | GET /v1/saved-searches/notices/{id}/destination |
-| Receive publication | POST /internal/v1/saved-searches/events |
+| Receive targeted publication | POST /internal/v1/saved-searches/events |
+| Receive publication for subscription matching | POST /internal/v1/saved-searches/publications |
 
 `Command` is immutable for an operation reference. Same owner/reference/body returns the original durable receipt; a different body returns 409 operation_conflict. Save creates at revision zero, replaces at the exact current revision, and cannot restore a removed identifier. Removal is a tombstone. At most 100 searches per buyer, 20 per list page. No result count is a save prerequisite. Notifications require explicit opt-in. Stored amounts are integer USD cents; forms accept exact dollars.
 
@@ -18,11 +19,50 @@ Pending means no acknowledgement was received: retain the exact reference and bo
 
 ## Canonical provider boundary
 
-Composition supplies `saved_search_catalog` with asynchronous `validate(criteria) -> Validation`, `match(publication, criteria, semantics_revision) -> Match`, and `visible(listing_id, source_revision) -> bool`. Calls have a 600 ms limit. Matching runs in batches of at most ten concurrent calls, with at most ten batches for 100 subscriptions. The delivery transaction has an eight-second deadline including storage; any timeout rolls back notices and receipt for the same occurrence to retry. Validation returns unchanged criteria and a retained canonical semantics revision. Matching must use Catalog's actual publication facts and canonical aliases, normalization, ranges and sale modes at that revision. It must bind every publication identifier and revision. This module never duplicates matching semantics or reads another service's tables. Missing or malformed provider data is unavailable. No local fixture is a runtime fallback.
+Composition supplies `saved_search_catalog` with asynchronous `validate(criteria) -> Validation`, `match(publication, criteria, semantics_revision) -> Match`, and `visible(listing_id, source_revision) -> bool`. Calls have a 600 ms limit. Native delivery calls the scoped Catalog `POST /internal/v1/saved-searches/match-batch` read with one publication and at most ten criteria and semantics-revision pairs. Catalog returns matches in request order and shares the current availability check within each batch. Delivery needs at most ten batch reads for 100 subscriptions. The delivery transaction has an eight-second deadline including storage; any timeout rolls back notices and receipt for the same occurrence to retry. Validation returns unchanged criteria and a retained canonical semantics revision. Matching must use Catalog's actual publication facts and canonical aliases, normalization, ranges and sale modes at that revision. It must bind every publication identifier and revision. This module never duplicates matching semantics or reads another service's tables. Missing or malformed provider data is unavailable. No local fixture is a runtime fallback.
 
-The authenticated Catalog event is `catalog.listing-published.v1`, subject listing_id, with Publication as data and envelope time equal to published_at. Process at most 100 subscriptions for one explicit recipient per delivery; the producer supplies `recipient_id` in data. This recipient targeting must be produced by a bounded canonical subscription index before connected acceptance. No event may broadcast to every buyer. One occurrence per listing publication and one notice per subscription/occurrence; conflicting replay denies. Occurrences strictly earlier than the save or alert re-enable instant do not notify. Equality is eligible. Changes to criteria reset that instant. Delivery and receipt are atomic. A failed match rolls back the entire bounded delivery for stable retry. No mail/device delivery is claimed.
+The authenticated Catalog event is `catalog.listing-published.v1`, subject listing_id, with Publication as data and envelope time equal to published_at. Process at most 100 subscriptions for one explicit recipient per delivery; the producer supplies `recipient_id` in data. Catalog also emits `catalog.saved-search-publication.v1` to the separate publication receiver with the same subject and time binding and exactly Publication as data. A durable worker selects a bounded page of active, opted-in recipients from the private subscription index and records durable work for each recipient before advancing the page cursor. Each recipient has an independent transaction and retry schedule. A failed recipient remains queued while other recipients progress. The subscription index stays in Communications. Both receivers bind the occurrence ID to the listing ID and canonical publication time. A second occurrence ID for that publication is a conflict. Each subscription can receive one notice per occurrence. Occurrences strictly earlier than the save or alert re-enable instant do not notify. Equality is eligible. Changes to criteria reset that instant. Delivery and receipt are atomic. A failed match rolls back the entire bounded delivery for stable retry. No mail/device delivery is claimed.
 
-Composition and the canonical subscription index remain integration responsibilities. The module supplies its personal inbox for this category because the existing shared inbox category contract does not yet admit new-match notices. The required shared inbox adapter remains owed before connected acceptance.
+Catalog checks current Discovery availability for every sort before confirming
+a match. A completed withdrawal produces no match. While a withdrawal is
+pending or changes during matching, Catalog returns 503 and delivery retries
+with the original occurrence. A denied withdrawal allows the same occurrence
+to be evaluated against the restored listing. Delivery also retries while a
+listing edit awaits reconciliation, including restoration of the auction fence,
+when the current authority cannot be read, or when a published auction awaits
+its timing record.
+
+Before reserving the occurrence for a targeted publication, Communications
+posts the Publication to Catalog's scoped `POST /internal/v1/saved-searches/verify-publication`
+read, even when the recipient has no eligible searches. Catalog returns a
+boolean by checking the original publication event ID and revision against
+its retained publication event and binding the listing, watch, time and sample
+marker. Targeted delivery also supports publications from before the
+subscription-matching handoff was introduced.
+Before reserving a queued occurrence, Communications verifies the retained
+Catalog handoff through `POST /internal/v1/saved-searches/verify-handoff`.
+A failed verification leaves the occurrence slot available. Matching rechecks
+the retained handoff before issuing a notice. Both delivery paths normalize
+publication timestamps to UTC for replay and receipt hashing. A validated legacy
+receipt with an equivalent offset is updated to its UTC digest on replay.
+A subscription write holds the scan boundary through commit, so the recipient
+cursor cannot pass an eligible subscription while its write is still open.
+
+Before writing a notice, Communications checks current personal buyer access
+with an Identity-audience Communications service token at
+`GET /internal/v1/saved-searches/recipients/{subject_id}/access`.
+The response contains exactly the requested UUID `subject_id` and a strict
+boolean `buyer_access`. An explicit denial processes the occurrence without
+writing a notice. An unavailable or malformed response rolls back delivery
+and leaves queued work pending or returns 503 for targeted delivery to retry.
+The scoped Identity read is an upstream handoff.
+
+Communications deployment must supply `BT_SERVICE_AUTH_PRIVATE_KEY` for signed
+Catalog and Identity reads. The corresponding verification key must be active
+at both receivers. Without signing configuration, publication verification
+returns 503 before reserving the occurrence or queuing recipients.
+
+The native module provides a personal inbox for these notices.
 
 ## Page admission dependency
 

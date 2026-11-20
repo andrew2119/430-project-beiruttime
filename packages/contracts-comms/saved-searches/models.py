@@ -1,7 +1,8 @@
 """Saved searches v1. Personal criteria and receipts never enter public events."""
+from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
-from pydantic import AwareDatetime, Field, StrictInt, ValidationError, field_validator, model_validator
+from pydantic import AwareDatetime, Field, StrictBool, StrictInt, ValidationError, field_validator, model_validator
 from bt_contracts_core.models import Contract
 from bt_contracts_core.errors import PublicError
 
@@ -67,6 +68,15 @@ class Publication(Contract):
     revision: StrictInt = Field(ge=1)
     published_at: AwareDatetime
     sample: bool = False
+
+    @field_validator("published_at")
+    @classmethod
+    def utc_publication(cls, value: datetime) -> datetime:
+        return value.astimezone(timezone.utc)
+
+
+class PublicationHandoff(Publication):
+    sample: StrictBool
 
 
 class Validation(Contract):

@@ -59,3 +59,9 @@ that exact operation and body. No automatic retry occurs. Commands are limited t
 results cannot authorize another action. Deterministic fixtures include success,
 denied, stale, lost response and identical duplicate. Source receipt, restart,
 revocation and conflicting-duplicate connected proofs remain deferred.
+
+The versioned endpoint `POST /internal/v2/seller-workspace/events` receives
+`catalog.listing.revised.v1` from Catalog with a Communications service audience.
+The subject equals `listing_id`. Data contains exactly `listing_id`, `revision`,
+`seller_id`, nullable `organization_id`, `status: "published"` and `is_demo`.
+The workspace retains only a higher listing revision.

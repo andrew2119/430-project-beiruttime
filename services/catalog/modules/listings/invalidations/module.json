@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "L15.listing-invalidations",
+  "dependencies": ["fastapi", "PyJWT", "pydantic", "asyncpg"],
+  "routes": ["routes.py:router"],
+  "migrations": ["migrations/L15_0001_invalidation_revisions.sql"],
+  "migration_dependencies": ["L03.listings"]
+}

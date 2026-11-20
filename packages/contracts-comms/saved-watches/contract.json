@@ -20,6 +20,11 @@
       "method": "GET",
       "path": "/v1/saved-watches/operations/{operation_id}"
     },
+    "notices": {
+      "method": "GET",
+      "path": "/v1/saved-watches/notices",
+      "limit": 50
+    },
     "alerts": {
       "kinds": [
         "price",

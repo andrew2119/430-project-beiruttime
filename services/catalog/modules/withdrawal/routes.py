@@ -22,6 +22,30 @@ from service_app.catalog_dependencies import (
 router = APIRouter(tags=["listing-withdrawal-v1"])
 
 
+async def emit_withdrawn(tx, request, row, revision):
+    listing_id = row["id"]
+    await enqueue(
+        tx,
+        EventEnvelope(
+            type="catalog.listing.withdrawn.v1",
+            source="catalog",
+            subject=str(listing_id),
+            request_id=request.state.request_id,
+            data={
+                "listing_id": str(listing_id),
+                "revision": revision,
+                "status": "withdrawn",
+                "seller_id": str(row["owner_subject_id"]),
+                "organization_id": str(row["organization_id"])
+                if row["organization_id"]
+                else None,
+                "is_demo": row["is_demo"],
+            },
+        ),
+        ["communications-listing-withdrawals"],
+    )
+
+
 def unpack(value):
     return json.loads(value) if isinstance(value, str) else value
 
@@ -491,24 +515,5 @@ async def withdraw(listing_id: UUID, body: Withdraw, request: Request):
             revision,
         )
         if status == "succeeded":
-            await enqueue(
-                tx,
-                EventEnvelope(
-                    type="catalog.listing.withdrawn.v1",
-                    source="catalog",
-                    subject=str(listing_id),
-                    request_id=request.state.request_id,
-                    data={
-                        "listing_id": str(listing_id),
-                        "revision": revision,
-                        "status": "withdrawn",
-                        "seller_id": str(row["owner_subject_id"]),
-                        "organization_id": str(row["organization_id"])
-                        if row["organization_id"]
-                        else None,
-                        "is_demo": row["is_demo"],
-                    },
-                ),
-                ["communications-listing-withdrawals"],
-            )
+            await emit_withdrawn(tx, request, row, revision)
         return view(intent)

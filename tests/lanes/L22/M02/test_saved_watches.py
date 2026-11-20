@@ -255,6 +255,39 @@ def test_ending_survives_ordinary_bid_revision_with_immutable_retry(setup):
     assert next(n for n in provider.notices.values() if n['kind'] == 'ending') == ending
 
 
+@pytest.mark.parametrize('pending,outcome', [
+    ('edit_pending', 'unchanged'),
+    ('edit_pending', 'changed'),
+    ('edit_pending', 'elapsed'),
+    ('withdrawal_pending', 'unchanged'),
+    ('withdrawal_pending', 'changed'),
+    ('withdrawal_pending', 'elapsed'),
+    ('withdrawal_pending', 'withdrawn'),
+])
+def test_queued_ending_rechecks_deadline_after_resolution(setup, pending, outcome):
+    store, provider, _ = setup
+    save(store, alerts=['ending'])
+    store.observe('watch-1', '2026-11-17T11:30:00Z')
+    notice_id = store.db.execute('SELECT notice_id FROM l22_outbox').fetchone()[0]
+    published = provider.current
+    provider.current = replace(published, revision=published.revision + 1,
+                               status='unavailable', scheduled_end=None, **{pending: True})
+    assert store.dispatch('2026-11-17T11:30:01Z')['pending'] == 1
+    assert tuple(store.db.execute('SELECT notice_id, delivered, attempts FROM l22_outbox').fetchone()) == (
+        notice_id, 0, 0,
+    )
+
+    end = '2026-11-17T12:05:00Z' if outcome == 'changed' else published.scheduled_end
+    withdrawn = outcome == 'withdrawn'
+    provider.current = replace(published, revision=published.revision + 2, withdrawn=withdrawn,
+                               status='unavailable' if withdrawn else 'available',
+                               scheduled_end=None if withdrawn else end)
+    now = '2026-11-17T12:00:00Z' if outcome == 'elapsed' else '2026-11-17T11:30:02Z'
+    assert store.dispatch(now)['delivered'] == int(outcome == 'unchanged')
+    assert list(provider.notices) == ([notice_id] if outcome == 'unchanged' else [])
+    assert store.dispatch(now)['delivered'] == 0
+
+
 def test_remove_and_resave_uses_owner_private_tombstone(setup):
     store, _, _ = setup
     save(store)
@@ -564,3 +597,92 @@ def test_occurrence_overflow_fails_closed_without_advancing_observation(setup):
         store.observe('watch-1', '2026-11-17T10:00:00Z')
     assert store.db.execute("SELECT revision FROM l22_sources WHERE watch='watch-1'").fetchone()[0] == 3
     assert store.dispatch('2026-11-17T10:00:01Z')['delivered'] == 0
+
+
+def test_withdrawal_waits_for_canonical_unavailability(setup):
+    store, provider, _ = setup
+    save(store)
+    source = provider.current
+    revision = source.revision + 1
+    with pytest.raises(Failure, match='unavailable'):
+        store.observe('watch-1', source.occurred_at, minimum_revision=revision, withdrawn=True)
+    provider.current = replace(source, revision=revision)
+    with pytest.raises(Failure, match='unavailable'):
+        store.observe('watch-1', source.occurred_at, minimum_revision=revision, withdrawn=True)
+    provider.current = replace(provider.current, revision=revision + 1, status='unavailable', title=None)
+    with pytest.raises(Failure, match='unavailable'):
+        store.observe('watch-1', source.occurred_at, minimum_revision=revision, withdrawn=True)
+    provider.current = replace(provider.current, revision=revision + 2, withdrawn=True)
+    store.observe('watch-1', source.occurred_at, minimum_revision=revision, withdrawn=True)
+    assert store.listing('buyer-1', 'buyer-1')['items'][0]['status'] == 'unavailable'
+    assert store.db.execute('SELECT count(*) FROM l22_outbox').fetchone()[0] == 0
+
+
+@pytest.mark.parametrize('attempts', [0, 4])
+def test_access_outage_preserves_original_notice_for_delivery(setup, monkeypatch, attempts):
+    store, provider, _ = setup
+    save(store, alerts=['price'])
+    provider.current = replace(provider.current, revision=4, price_minor=499000)
+    store.observe('watch-1', '2026-11-17T10:01:00Z')
+    store.db.execute('UPDATE l22_outbox SET attempts=?', (attempts,))
+    notice_id = store.db.execute('SELECT notice_id FROM l22_outbox').fetchone()[0]
+    authorize = provider.authorize
+
+    def unavailable(*_args):
+        raise module.RecipientAccessUnavailable()
+
+    def assignment(*_args):
+        pytest.fail('Successful delivery does not require a recovery assignment')
+
+    monkeypatch.setattr(provider, 'authorize', unavailable)
+    monkeypatch.setattr(provider, 'recovery_assignment', assignment)
+    for second in range(6):
+        assert store.dispatch(f'2026-11-17T10:02:0{second}Z')['pending'] == 1
+    assert store.db.execute('SELECT attempts FROM l22_outbox').fetchone()[0] == attempts
+    assert not provider.notices
+    monkeypatch.setattr(provider, 'authorize', authorize)
+    assert store.dispatch('2026-11-17T10:02:06Z')['delivered'] == 1
+    assert list(provider.notices) == [notice_id]
+    assert store.dispatch('2026-11-17T10:02:07Z')['delivered'] == 0
+
+
+@pytest.mark.parametrize('attempts', [0, 4])
+def test_access_denial_retries_original_notice_or_holds_it_for_recovery(setup, monkeypatch, attempts):
+    store, provider, _ = setup
+    save(store, alerts=['price'])
+    provider.current = replace(provider.current, revision=4, price_minor=499000)
+    store.observe('watch-1', '2026-11-17T10:01:00Z')
+    store.db.execute('UPDATE l22_outbox SET attempts=?', (attempts,))
+    notice_id = store.db.execute('SELECT notice_id FROM l22_outbox').fetchone()[0]
+    authorize = provider.authorize
+    monkeypatch.setattr(provider, 'authorize', lambda *_args: False)
+
+    result = store.dispatch('2026-11-17T10:02:00Z')
+    assert (result['delivered'], result['pending'], result['held']) == (0, 1, int(attempts == 4))
+    assert tuple(store.db.execute('SELECT notice_id,delivered,attempts FROM l22_outbox').fetchone()) == (
+        notice_id, 0, attempts + 1,
+    )
+    assert not provider.notices
+
+    recovery = store.db.execute('SELECT notice_id,operator,escalation_operator,state FROM l22_recovery').fetchone()
+    if attempts == 4:
+        assert tuple(recovery) == (notice_id, *provider.recovery_assignment(notice_id), 'held')
+    else:
+        assert recovery is None
+
+    monkeypatch.setattr(provider, 'authorize', authorize)
+    assert store.dispatch('2026-11-17T10:02:01Z')['delivered'] == int(attempts == 0)
+    assert list(provider.notices) == ([notice_id] if attempts == 0 else [])
+
+
+def test_personal_inbox_dispatch_only_processes_that_owner(setup):
+    store, provider, _ = setup
+    save(store, alerts=['price'])
+    store.save('buyer-2', 'buyer-2', 'watch-1', command(alerts=['price']))
+    provider.current = replace(provider.current, revision=4, price_minor=499000)
+    store.observe('watch-1', '2026-11-17T10:01:00Z')
+
+    assert store.dispatch('2026-11-17T10:02:00Z', owner='buyer-2')['delivered'] == 1
+    assert store.dispatch('2026-11-17T10:02:01Z', owner='buyer-2')['delivered'] == 0
+    assert [notice['owner_id'] for notice in provider.notices.values()] == ['buyer-2']
+    assert store.dispatch('2026-11-17T10:02:02Z', owner='buyer-1')['delivered'] == 1

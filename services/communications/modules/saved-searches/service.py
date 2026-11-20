@@ -2,9 +2,15 @@
 import asyncio
 import hashlib
 import json
+from datetime import timedelta, timezone
 from uuid import uuid4
 from bt_contracts_core.errors import PublicError
-from bt_contracts.comms.saved_searches.models import Validation, Match
+from bt_contracts.comms.saved_searches.models import Criteria, Match, Validation
+
+
+MATCH_BATCH_SIZE = 10
+DELIVERY_TIMEOUT = 8
+ELIGIBILITY_LOCK = 'saved-searches:publication-eligibility'
 
 
 def fail(code, status=409):
@@ -62,6 +68,8 @@ async def command(tx, owner, body, provider):
     if not row and body.kind == 'remove':
         fail('not_found', 404)
     semantics = await validate(provider, body.criteria) if body.kind == 'save' else row['semantics_revision']
+    # Keep eligibility timestamps and their committing transactions on the same side of a scan.
+    await tx.execute('SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))', ELIGIBILITY_LOCK)
     if not row:
         count = await tx.fetchval("SELECT count(*) FROM l22_saved_searches WHERE owner_id=$1 AND state='saved'", owner)
         if count >= 100:
@@ -92,12 +100,34 @@ async def command(tx, owner, body, provider):
     return result
 
 
-async def deliver(tx, owner, publication, provider):
+def matches_legacy_receipt(publication, request_hash):
+    # Older receipts kept only a digest of the original timestamp offset.
+    # Try the minute offsets accepted by the original publication serializer.
+    payload = publication.model_dump(mode='json')
+    for minutes in range(-1439, 1440):
+        if minutes == 0:
+            continue
+        offset = timezone(timedelta(minutes=minutes))
+        try:
+            payload['published_at'] = publication.published_at.astimezone(offset).isoformat()
+        except OverflowError:
+            continue
+        if digest(payload) == request_hash:
+            return True
+    return False
+
+
+async def deliver(tx, owner, publication, provider, *, handoff=False):
     hashed = digest(publication.model_dump(mode='json'))
     prior = await tx.fetchrow('SELECT * FROM l22_match_deliveries WHERE owner_id=$1 AND occurrence_id=$2', owner, publication.occurrence_id)
     if prior:
         if prior['request_hash'] != hashed:
-            fail('occurrence_conflict')
+            if not matches_legacy_receipt(publication, prior['request_hash']):
+                fail('occurrence_conflict')
+            await tx.execute(
+                'UPDATE l22_match_deliveries SET request_hash=$3 WHERE owner_id=$1 AND occurrence_id=$2',
+                owner, publication.occurrence_id, hashed,
+            )
         return
     now = await tx.fetchval('SELECT clock_timestamp()')
     if publication.published_at > now:
@@ -105,34 +135,50 @@ async def deliver(tx, owner, publication, provider):
     rows = await tx.fetch("SELECT * FROM l22_saved_searches WHERE owner_id=$1 AND state='saved' AND alerts_enabled ORDER BY id LIMIT 101", owner)
     if len(rows) > 100:
         fail('subscription_limit', 422)
-    from bt_contracts.comms.saved_searches.models import Criteria
-
-    async def matching(row):
-        try:
-            criteria = Criteria.model_validate(decoded(row['criteria']))
-            match = Match.model_validate(await call(provider, 'match', publication, criteria, row['semantics_revision']))
-        except ValueError:
-            fail('unavailable', 503)
-        if any(getattr(match, key) != getattr(publication, key) for key in ('occurrence_id', 'listing_id', 'watch_id', 'revision')) or match.semantics_revision != row['semantics_revision']:
-            fail('unavailable', 503)
-        return match
-
     eligible = [row for row in rows if publication.published_at >= row['eligible_at']]
     matches = []
-    # Ten bounded calls per batch; finish each batch before starting another.
-    # Collect failures too so no dependency call survives a failed batch.
-    for start in range(0, len(eligible), 10):
-        results = await asyncio.gather(*(matching(row) for row in eligible[start:start + 10]), return_exceptions=True)
-        for result in results:
+    for start in range(0, len(eligible), MATCH_BATCH_SIZE):
+        batch = eligible[start:start + MATCH_BATCH_SIZE]
+        matches.extend(await match_batch(provider, publication, batch, handoff))
+    matched = [row for row, match in zip(eligible, matches) if match.matches and match.currently_public]
+    if matched:
+        permitted = await call(provider, 'buyer_access', owner)
+        if type(permitted) is not bool:
+            fail('unavailable', 503)
+        if not permitted:
+            matched = []
+    for row in matched:
+        # This inbox row and delivery receipt share the event transaction.
+        await tx.execute('''INSERT INTO l22_match_notices
+            (id,owner_id,subscription_id,occurrence_id,listing_id,watch_id,source_revision,event_time,sample)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(subscription_id,occurrence_id) DO NOTHING''',
+            uuid4(), owner, row['id'], publication.occurrence_id, publication.listing_id,
+            publication.watch_id, publication.revision, publication.published_at, publication.sample)
+    await tx.execute('INSERT INTO l22_match_deliveries VALUES($1,$2,$3)', owner, publication.occurrence_id, hashed)
+
+
+async def match_batch(provider, publication, rows, handoff):
+    try:
+        searches = [(Criteria.model_validate(decoded(row['criteria'])), row['semantics_revision']) for row in rows]
+        if callable(getattr(provider, 'match_batch', None)):
+            results = await call(provider, 'match_batch', publication, searches, handoff)
+        else:
+            method = 'match_handoff' if handoff else 'match'
+            results = await asyncio.gather(
+                *(call(provider, method, publication, *search) for search in searches), return_exceptions=True,
+            )
+        if not isinstance(results, list) or len(results) != len(searches):
+            fail('unavailable', 503)
+        matches = []
+        for result, (_, semantics) in zip(results, searches):
             if isinstance(result, BaseException):
                 raise result
-        matches.extend(results)
-    for row, match in zip(eligible, matches):
-        if match.matches and match.currently_public:
-            # This inbox row and delivery receipt share the event transaction.
-            await tx.execute('''INSERT INTO l22_match_notices
-                (id,owner_id,subscription_id,occurrence_id,listing_id,watch_id,source_revision,event_time,sample)
-                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(subscription_id,occurrence_id) DO NOTHING''',
-                uuid4(), owner, row['id'], publication.occurrence_id, publication.listing_id,
-                publication.watch_id, publication.revision, publication.published_at, publication.sample)
-    await tx.execute('INSERT INTO l22_match_deliveries VALUES($1,$2,$3)', owner, publication.occurrence_id, hashed)
+            match = Match.model_validate(result)
+            if (match.semantics_revision != semantics or
+                    any(getattr(match, key) != getattr(publication, key)
+                        for key in ('occurrence_id', 'listing_id', 'watch_id', 'revision'))):
+                fail('unavailable', 503)
+            matches.append(match)
+        return matches
+    except ValueError:
+        fail('unavailable', 503)

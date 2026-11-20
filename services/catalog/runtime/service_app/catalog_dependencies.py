@@ -10,13 +10,25 @@ from uuid import UUID
 from bt_runtime.principal import CurrentPrincipal, current_principal, require_scope
 
 
+COMMUNICATIONS_EVENT_CLIENTS = (
+    "communications-saved-watches",
+    "communications-listing-withdrawals",
+    "communications-saved-searches",
+    "communications-seller-workspace-v2",
+)
+
+
 def clients(app):
     if not hasattr(app.state, "catalog_clients"):
+        communications_url = os.getenv("BT_COMMUNICATIONS_URL", os.getenv("COMMUNICATIONS_URL", "http://communications:8000"))
         app.state.catalog_clients = {
             name: DependencyClient(
                 name, os.getenv(f"BT_{name.upper().replace('-', '_')}_URL", os.getenv(f"{name.upper().replace('-', '_')}_URL", f"http://{name}:8000")), timeout=2.5, concurrency=4
             )
             for name in ("identity", "pricing", "orders", "auction", "communications", "trust", "service-operations", "eligibility")
+        } | {
+            name: DependencyClient(name, communications_url, timeout=2.5, concurrency=4)
+            for name in COMMUNICATIONS_EVENT_CLIENTS
         }
     return app.state.catalog_clients
 

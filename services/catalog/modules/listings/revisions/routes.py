@@ -34,6 +34,23 @@ from .eligibility import check_publication
 router = APIRouter()
 
 
+async def emit_price_change(tx, request, row):
+    await enqueue(
+        tx,
+        EventEnvelope(
+            type="catalog.listing.price-changed.v1",
+            source="catalog",
+            subject=str(row["id"]),
+            request_id=request.state.request_id,
+            data={
+                "listing_id": str(row["id"]),
+                "revision": row["revision"],
+            },
+        ),
+        ["communications-saved-watches"],
+    )
+
+
 class Revise(SaveDraft):
     reason: str = Field(min_length=3, max_length=200)
 
@@ -336,20 +353,7 @@ async def resume(request, operation_id):
                 )
                 await emit(tx, request, row, "revised")
                 if old.get("price_minor") != unpack(row["facts"]).get("price_minor"):
-                    await enqueue(
-                        tx,
-                        EventEnvelope(
-                            type="catalog.listing.price-changed.v1",
-                            source="catalog",
-                            subject=str(row["id"]),
-                            request_id=request.state.request_id,
-                            data={
-                                "listing_id": str(row["id"]),
-                                "revision": row["revision"],
-                            },
-                        ),
-                        ["communications-saved-watches"],
-                    )
+                    await emit_price_change(tx, request, row)
                 await tx.execute(
                     "UPDATE catalog_listing_edits SET status='committed' WHERE id=$1",
                     operation_id,

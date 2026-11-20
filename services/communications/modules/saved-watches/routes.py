@@ -1,4 +1,6 @@
 """Additive route boundary; the owning service supplies the private store."""
+import json
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request
@@ -29,9 +31,12 @@ class Command(BaseModel):
 
 def invoke(request, method, *args):
     store = getattr(request.app.state, 'saved_watches', None)
-    if store is None:
-        raise PublicError('unavailable', MESSAGES['unavailable'], status=503)
+    runtime = getattr(request.app.state, 'saved_watches_runtime', None)
     try:
+        if runtime is not None:
+            return runtime.invoke(method, args[0], *args)
+        if store is None:
+            raise Failure('unavailable')
         return getattr(store, method)(*args)
     except Failure as error:
         status = {'denied': 403, 'stale': 409, 'conflict': 409, 'invalid': 422}.get(error.code, 503)
@@ -58,6 +63,20 @@ def lookup(request: Request, operation_id: str = Path(min_length=1, max_length=1
 def save(body: Command, request: Request, watch_id: str = Path(min_length=1, max_length=128, pattern=r'^[A-Za-z0-9-]+$'),
          owner=Depends(actor)):
     return invoke(request, 'save', str(owner), str(owner), str(watch_id), body.model_dump())
+
+
+@router.get('/notices')
+async def notices(request: Request, owner=Depends(actor), offset: int = Query(0, ge=0, le=100000),
+                  limit: int = Query(20, ge=1, le=50)):
+    runtime = getattr(request.app.state, 'saved_watches_runtime', None)
+    if runtime is None:
+        raise PublicError('unavailable', MESSAGES['unavailable'], status=503)
+    await runtime.execute(str(owner), 'dispatch', datetime.now(timezone.utc).isoformat(), min(limit, 4))
+    rows = await request.app.state.pool.fetch(
+        """SELECT payload FROM l22_watch_notices WHERE owner=$1
+        ORDER BY delivered_at DESC,notice_id LIMIT $2 OFFSET $3""", str(owner), limit, offset,
+    )
+    return {'items': [json.loads(row['payload']) for row in rows], 'offset': offset, 'limit': limit}
 
 
 @router.get('/{watch_id}')
