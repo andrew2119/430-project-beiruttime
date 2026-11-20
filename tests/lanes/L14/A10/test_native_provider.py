@@ -2,13 +2,14 @@
 import asyncio
 import json
 from unittest.mock import AsyncMock, MagicMock
+from uuid import UUID
 
 import httpx
 import pytest
 
 from contract import CASES, Dataset
 from native_provider import MissingCapability, NativeProvider, Replica, local_url, private_json
-from run_native import execute
+from run_native import SCENARIOS, execute
 
 
 @pytest.mark.parametrize('error,elapsed', [(False, 10), (True, 10), (False, 30001)])
@@ -47,6 +48,7 @@ def test_request_retries_preserve_command_and_reference():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
             provider = NativeProvider(None, {}, None, client)
             provider.tokens[0] = 'test-token'
+            provider.session_deadlines[0] = float('inf')
             result = await provider.request('auction', 'POST', '/v1/test', actor=0,
                                             body={'amount_minor': 100}, key='test-operation')
             assert result['status'] == 'pending'
@@ -222,33 +224,103 @@ def test_recovery_checks_load_receipts_history_and_winner():
     assert provider.history.await_count == 4
 
 
-def test_preparation_paces_login_batches_and_refreshes_sessions(monkeypatch):
-    provider = NativeProvider(None, {
-        'seller': {'email': 'seller@example.test'},
-        'actors': [{'email': f'buyer{i}@example.test'} for i in range(200)]},
-        None, type('Client', (), {'cookies': type('Cookies', (), {
-            'get': lambda self, name: 'test-refresh-cookie', 'clear': lambda self: None})()})())
-    logins = refreshes = 0
-    async def request(service, method, path, **kwargs):
-        nonlocal logins, refreshes
-        if path.endswith('/login'):
-            logins += 1
-            provider.refresh_cookies[kwargs['session_actor']] = 'test-refresh-cookie'
-            return {'access_token': 'test-token', 'account': {'id': logins}}
-        if path.endswith('/refresh'):
-            refreshes += 1
-            assert kwargs['cookie'] == 'test-refresh-cookie'
-            provider.tokens[kwargs['session_actor']] = 'test-current-token'
-            provider.refresh_cookies[kwargs['session_actor']] = 'test-refresh-cookie'
-            return {'access_token': 'test-current-token'}
-        return {'email_verified': True}
-    provider.request = request
-    sleep = AsyncMock()
-    monkeypatch.setattr('native_provider.asyncio.sleep', sleep)
-    asyncio.run(provider.prepare())
-    assert logins == refreshes == 201
-    assert [call.args for call in sleep.await_args_list] == [(901,)] * 4
-    assert set(provider.tokens.values()) == {'test-current-token'}
+def prepared_input(run_dir):
+    emails = ['seller@example.test', *(f'buyer{i}@example.test' for i in range(200))]
+    inputs = {
+        'seller': {'email': emails[0], 'password': 'test-password'},
+        'actors': [{'email': email, 'password': 'test-password'} for email in emails[1:]],
+        'sessions': {email: {'subject_id': str(UUID(int=i + 1)),
+                             'refresh_cookie': f'test-cookie-{i}'}
+                     for i, email in enumerate(emails)},
+        'listings': {'viewers': 'test-listing'},
+    }
+    path = run_dir / 'a10-input.json'
+    path.touch(mode=0o600)
+    path.write_text(json.dumps(inputs))
+    return path, emails
+
+
+def test_preparation_consumes_all_prepared_sessions(tmp_path):
+    path, emails = prepared_input(tmp_path)
+    refreshes, accounts, contacts = [], [], []
+
+    def handle(request):
+        endpoint = request.url.path
+        if endpoint.endswith('/refresh'):
+            index = len(refreshes)
+            assert request.headers['Cookie'] == f'bt_refresh=test-cookie-{index}'
+            assert private_json(path)['sessions'][emails[index]]['refresh_cookie'] is None
+            refreshes.append(index)
+            return httpx.Response(200, json={'access_token': f'test-token-{index}'},
+                                  headers={'Set-Cookie': f'bt_refresh=test-next-{index}; Path=/'})
+        index = int(request.headers['Authorization'].rsplit('-', 1)[1])
+        assert private_json(path)['sessions'][emails[index]]['refresh_cookie'] == f'test-next-{index}'
+        if endpoint == '/v1/accounts/me':
+            accounts.append(index)
+            return httpx.Response(200, json={'id': str(UUID(int=index + 1)), 'email': emails[index]})
+        assert endpoint == '/v1/contacts'
+        contacts.append(index)
+        return httpx.Response(200, json={'email_verified': True})
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            provider = NativeProvider(tmp_path, private_json(path), None, client)
+            await provider.prepare()
+            assert len(provider.subjects) == 201
+            assert provider.subjects['seller'] == str(UUID(int=1))
+            assert provider.subjects[199] == str(UUID(int=201))
+
+    asyncio.run(scenario())
+    assert refreshes == accounts == list(range(201))
+    assert contacts == list(range(1, 201))
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert private_json(path)['listings'] == {'viewers': 'test-listing'}
+
+
+@pytest.mark.parametrize('failure', ['stale', 'lost_response', 'wrong_subject', 'unverified'])
+def test_unusable_prepared_session_has_no_identity_proof(tmp_path, failure):
+    path, emails = prepared_input(tmp_path)
+    email = emails[1]
+    calls = []
+
+    def handle(request):
+        endpoint = request.url.path
+        calls.append(endpoint)
+        if endpoint.endswith('/refresh'):
+            if failure == 'stale':
+                return httpx.Response(401)
+            if failure == 'lost_response':
+                raise httpx.ReadError('test response loss')
+            return httpx.Response(200, json={'access_token': 'test-renewed-token'},
+                                  headers={'Set-Cookie': 'bt_refresh=test-successor; Path=/'})
+        if endpoint == '/v1/accounts/me':
+            subject = 1 if failure == 'wrong_subject' else 2
+            return httpx.Response(200, json={'id': str(UUID(int=subject)), 'email': email})
+        assert endpoint == '/v1/contacts'
+        return httpx.Response(200, json={'email_verified': False, 'phone_verified': False})
+
+    expected = {'stale': 'identity_http_401', 'lost_response': 'request_transport',
+                'wrong_subject': 'prepared_session_identity_mismatch',
+                'unverified': 'verified_buyer_contacts'}
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            provider = NativeProvider(tmp_path, private_json(path), None, client)
+            provider.session_emails[0] = email
+            with pytest.raises(MissingCapability, match=expected[failure]):
+                await provider.renew_session(0)
+            assert not provider.subjects and not provider.tokens
+            if failure in ('stale', 'lost_response'):
+                resumed = NativeProvider(tmp_path, private_json(path), None, client)
+                resumed.session_emails[0] = email
+                with pytest.raises(MissingCapability, match='refresh_session_cookie'):
+                    await resumed.renew_session(0)
+                assert len(calls) == 1
+
+    asyncio.run(scenario())
+    assert calls.count('/api/web/v1/identity/v1/accounts/refresh') == 1
+    cookie = private_json(path)['sessions'][email]['refresh_cookie']
+    assert cookie == ('test-successor' if failure in ('wrong_subject', 'unverified') else None)
 
 
 def test_quote_request_uses_current_schedule():
@@ -262,10 +334,13 @@ def test_quote_request_uses_current_schedule():
         assert call.kwargs['body']['schedule_id'] == 'usd-v2'
 
 
-def test_session_rotation_is_retained_and_serialized(monkeypatch):
+def test_session_rotation_is_checkpointed_and_serialized(tmp_path, monkeypatch):
+    path, emails = prepared_input(tmp_path)
+    email = emails[1]
     clock = [100.0]
     monkeypatch.setattr('native_provider.time.monotonic', lambda: clock[0])
     cookies = []
+
     async def handle(request):
         if request.url.path.endswith('/refresh'):
             cookies.append(request.headers['Cookie'])
@@ -274,20 +349,65 @@ def test_session_rotation_is_retained_and_serialized(monkeypatch):
                                             'expires_in': 300},
                                   headers={'Set-Cookie': f'bt_refresh=test-rotation-{len(cookies)}; Path=/'})
         assert request.headers['Authorization'] == 'Bearer test-renewed-token'
+        if request.url.path == '/v1/accounts/me':
+            return httpx.Response(200, json={'id': str(UUID(int=2)), 'email': email})
+        if request.url.path == '/v1/contacts':
+            return httpx.Response(200, json={'phone_verified': True})
         return httpx.Response(200, json={})
+
     async def scenario():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
-            provider = NativeProvider(None, {}, None, client)
-            provider.tokens[0] = 'test-old-token'
-            provider.refresh_cookies[0] = 'test-initial-cookie'
-            provider.session_deadlines[0] = 99
+            provider = NativeProvider(tmp_path, private_json(path), None, client)
+            provider.session_emails[0] = email
             await asyncio.gather(*(provider.request('auction', 'GET', '/v1/test', actor=0)
                                    for _ in range(8)))
+            assert cookies == ['bt_refresh=test-cookie-1']
             clock[0] += 600
             await provider.request('auction', 'GET', '/v1/test', actor=0)
-            assert provider.refresh_cookies[0] == 'test-rotation-2'
+            resumed = NativeProvider(tmp_path, private_json(path), None, client)
+            resumed.session_emails[0] = email
+            await resumed.request('auction', 'GET', '/v1/test', actor=0)
+
     asyncio.run(scenario())
-    assert cookies == ['bt_refresh=test-initial-cookie', 'bt_refresh=test-rotation-1']
+    assert cookies == ['bt_refresh=test-cookie-1', 'bt_refresh=test-rotation-1',
+                       'bt_refresh=test-rotation-2']
+    assert private_json(path)['sessions'][email]['refresh_cookie'] == 'test-rotation-3'
+
+
+def test_revocation_consumes_session_after_other_scenarios(tmp_path):
+    path, emails = prepared_input(tmp_path)
+    email = emails[1]
+    calls = []
+
+    def handle(request):
+        endpoint = request.url.path
+        calls.append(endpoint)
+        assert request.headers['Authorization'] == 'Bearer test-verified-token'
+        assert private_json(path)['sessions'][email]['refresh_cookie'] is None
+        if endpoint.endswith('/logout'):
+            assert request.headers['Cookie'] == 'bt_refresh=test-cookie-1'
+            return httpx.Response(200, json={'signed_out': True})
+        assert endpoint.endswith('/bids')
+        return httpx.Response(401, json={})
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            provider = NativeProvider(tmp_path, private_json(path), None, client)
+            provider.session_emails[0] = email
+            provider.tokens[0] = 'test-verified-token'
+            provider.session_deadlines[0] = float('inf')
+            provider.lot = AsyncMock(return_value={'id': 'test-lot'})
+            provider.command = AsyncMock(return_value={'amount_minor': 400000})
+            provider.history = AsyncMock(return_value=[])
+            result = await provider.exercise('revoked_identity', Dataset(bidders=1))
+            assert result.state == 'denied'
+            assert provider.history.await_count == 2
+            assert 0 not in provider.tokens
+
+    asyncio.run(scenario())
+    assert SCENARIOS[-1] == 'revoked_identity'
+    assert calls == ['/api/web/v1/identity/v1/accounts/logout',
+                     '/api/web/v1/auction/v1/auctions/test-lot/bids']
 
 
 def test_notice_measurement_requires_bound_recipient_event_and_public_inbox():

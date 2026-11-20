@@ -7,6 +7,7 @@ import socket
 import signal
 import subprocess
 import sys
+from tempfile import NamedTemporaryFile
 import time
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
@@ -124,7 +125,7 @@ class NativeProvider:
         self.failures = {}
         self.lots = {}
         self.acknowledged = []
-        self.refresh_cookies = {}
+        self.session_emails = {}
         self.session_deadlines = {}
         self.session_locks = {}
         self.replica_writes = asyncio.Condition()
@@ -138,7 +139,7 @@ class NativeProvider:
 
     async def request(self, service, method, path, *, actor=None, body=None,
                       key=None, replica=None, expected=(200, 201, 202), cookie=None,
-                      session_actor=None, lose_response_once=False, owner_read=False):
+                      session_actor=None, bearer=None, lose_response_once=False, owner_read=False):
         if actor is not None:
             await self.renew_session(actor)
         base = self.gateway + '/' + service
@@ -155,74 +156,114 @@ class NativeProvider:
         if cookie is not None:
             headers['Cookie'] = 'bt_refresh=' + cookie
         if actor is not None:
-            headers['Authorization'] = 'Bearer ' + self.tokens[actor]
+            bearer = self.tokens[actor]
+        if bearer is not None:
+            headers['Authorization'] = 'Bearer ' + bearer
         if method != 'GET':
             key = key or str(uuid4())
             headers['Idempotency-Key'] = key
-        attempts = 1 if path == '/v1/accounts/refresh' else 3
+        attempts = 1 if path in ('/v1/accounts/refresh', '/v1/accounts/logout') else 3
         for attempt in range(attempts):
             try:
                 response = await self.client.request(method, base + path, json=body,
                                                      headers=headers, timeout=5)
-                if len(response.content) > 2_000_000:
-                    raise MissingCapability('bounded_response')
                 if response.status_code not in expected:
                     raise MissingCapability(f'{service}_http_{response.status_code}')
-                if lose_response_once and attempt == 0:
-                    raise httpx.ReadError('Response discarded after commit')
-                result = response.json()
                 if session_actor is not None:
                     successor = response.cookies.get('bt_refresh')
-                    if not successor:
-                        raise MissingCapability('refresh_session_cookie')
-                    self.refresh_cookies[session_actor] = successor
-                    self.tokens[session_actor] = result['access_token']
-                    self.session_deadlines[session_actor] = time.monotonic() + min(
-                        result.get('expires_in', 300), 300) - 30
                     self.client.cookies.clear()
-                return result
+                    if not successor or successor == cookie:
+                        raise MissingCapability('refresh_session_cookie')
+                    self.checkpoint_session(session_actor, successor)
+                if len(response.content) > 2_000_000:
+                    raise MissingCapability('bounded_response')
+                if lose_response_once and attempt == 0:
+                    raise httpx.ReadError('Response discarded after commit')
+                return response.json()
             except httpx.TransportError:
                 if attempt == attempts - 1:
                     raise MissingCapability('request_transport') from None
         raise AssertionError('Request attempts exhausted')
 
-    async def renew_session(self, actor, force=False):
+    def session(self, actor):
+        return self.inputs['sessions'][self.session_emails[actor]]
+
+    def checkpoint_session(self, actor, cookie):
+        entry = self.session(actor)
+        path = self.run_dir / 'a10-input.json'
+        previous = entry['refresh_cookie']
+        entry['refresh_cookie'] = cookie
+        try:
+            with NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as stream:
+                temporary = Path(stream.name)
+                try:
+                    json.dump(self.inputs, stream)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                    temporary.replace(path)
+                finally:
+                    temporary.unlink(missing_ok=True)
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        except OSError:
+            entry['refresh_cookie'] = previous
+            raise MissingCapability('private_session_checkpoint') from None
+
+    async def renew_session(self, actor):
         lock = self.session_locks.setdefault(actor, asyncio.Lock())
         async with lock:
-            if not force and time.monotonic() < self.session_deadlines.get(actor, float('inf')):
+            if time.monotonic() < self.session_deadlines.get(actor, 0):
                 return
-            cookie = self.refresh_cookies.pop(actor, None)
+            entry = self.session(actor)
+            cookie = entry['refresh_cookie']
             if not cookie:
                 raise MissingCapability('refresh_session_cookie')
-            # Rotation is single use. An ambiguous response must never be retried.
-            await self.request('identity', 'POST', '/v1/accounts/refresh',
-                               cookie=cookie, session_actor=actor)
+            # A lost response may have consumed this cookie. Invalidate it on disk
+            # before sending the request so a resumed run cannot replay it.
+            self.checkpoint_session(actor, None)
+            result = await self.request('identity', 'POST', '/v1/accounts/refresh',
+                                        cookie=cookie, session_actor=actor)
+            bearer = result['access_token']
+            deadline = time.monotonic() + min(result.get('expires_in', 300), 300) - 30
+            account = await self.request('identity', 'GET', '/v1/accounts/me',
+                                         bearer=bearer, owner_read=True)
+            subject = str(UUID(entry['subject_id']))
+            if account.get('id') != subject or account.get('email') != self.session_emails[actor]:
+                raise MissingCapability('prepared_session_identity_mismatch')
+            if actor != 'seller':
+                contacts = await self.request('identity', 'GET', '/v1/contacts',
+                                              bearer=bearer, owner_read=True)
+                if not (contacts.get('email_verified') or contacts.get('phone_verified')):
+                    raise MissingCapability('verified_buyer_contacts')
+            self.subjects[actor] = subject
+            self.tokens[actor] = bearer
+            self.session_deadlines[actor] = deadline
 
     async def prepare(self):
         actors = self.inputs.get('actors', [])
-        if len(actors) != 200 or len({a['email'] for a in actors}) != 200:
+        if len(actors) != 200:
             raise MissingCapability('200_distinct_authorized_sample_buyers')
-        subjects = set()
-        for index, credentials in enumerate([self.inputs['seller'], *actors]):
-            if index and index % 50 == 0:
-                await asyncio.sleep(901)
-            actor = 'seller' if index == 0 else index - 1
-            result = await self.request('identity', 'POST', '/v1/accounts/login',
-                                        body=credentials, session_actor=actor)
-            self.tokens[actor] = result['access_token']
-            subject = result['account']['id']
-            if subject in subjects:
-                raise MissingCapability('distinct_current_accounts')
-            subjects.add(subject)
-            self.subjects[actor] = subject
-            if actor != 'seller':
-                contacts = await self.request('identity', 'GET', '/v1/contacts', actor=actor)
-                if not (contacts.get('email_verified') or contacts.get('phone_verified')):
-                    raise MissingCapability('verified_buyer_contacts')
+        try:
+            emails = [credentials['email'].strip().lower()
+                      for credentials in [self.inputs['seller'], *actors]]
+            sessions = self.inputs['sessions']
+            subjects = {UUID(sessions[email]['subject_id']) for email in emails}
+            cookies = [sessions[email]['refresh_cookie'] for email in emails]
+        except (KeyError, ValueError, TypeError, AttributeError):
+            raise MissingCapability('prepared_session_input') from None
+        if len(set(emails)) != 201 or len(subjects) != 201:
+            raise MissingCapability('distinct_current_accounts')
+        if any(not isinstance(cookie, str) or not cookie for cookie in cookies):
+            raise MissingCapability('refresh_session_cookie')
+        if len(set(cookies)) != 201:
+            raise MissingCapability('distinct_refresh_sessions')
 
-        # Earlier access tokens may expire while respecting the source login limit.
-        for actor in self.tokens:
-            await self.renew_session(actor, force=True)
+        self.session_emails = dict(zip(['seller', *range(200)], emails))
+        for actor in self.session_emails:
+            await self.renew_session(actor)
 
     async def lot(self, name):
         if name in self.lots:
@@ -503,16 +544,17 @@ class NativeProvider:
             actor = dataset.bidders - 1
             body = await self.command(lot, actor)
             before = await self.history(lot['id'], 0)
-            await self.request('identity', 'POST', '/v1/accounts/logout', actor=actor,
-                               cookie=self.refresh_cookies[actor])
-            self.session_deadlines[actor] = float('inf')
-            try:
-                await self.request('auction', 'POST', f"/v1/auctions/{lot['id']}/bids",
-                                   actor=actor, body=body, expected=(401, 403))
-                assert await self.history(lot['id'], 0) == before
-            finally:
-                await self.request('identity', 'POST', '/v1/accounts/login',
-                                   body=self.inputs['actors'][actor], session_actor=actor)
+            await self.renew_session(actor)
+            bearer = self.tokens[actor]
+            cookie = self.session(actor)['refresh_cookie']
+            self.checkpoint_session(actor, None)
+            await self.request('identity', 'POST', '/v1/accounts/logout',
+                               bearer=bearer, cookie=cookie)
+            self.tokens.pop(actor)
+            self.session_deadlines.pop(actor)
+            await self.request('auction', 'POST', f"/v1/auctions/{lot['id']}/bids",
+                               bearer=bearer, body=body, expected=(401, 403))
+            assert await self.history(lot['id'], 0) == before
             return CaseResult('denied', ())
         body = await self.command(lot, 0)
         key = str(uuid4())

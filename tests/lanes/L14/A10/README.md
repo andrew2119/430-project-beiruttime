@@ -110,10 +110,16 @@ settings cannot enter the summary. Requests disable environment proxy discovery
 and redirects. No deployment or dependency installation occurs.
 
 Provide `RUN/a10-input.json` with mode 0600. This private prerequisite contains
-`seller` and `actors` (exactly 200 distinct buyer objects), each with `email` and
-`password` accepted by the current sign-in endpoint. Buyers must already have
-verified sample contacts and accepted current terms. `listings` maps scenario
-names to distinct fresh, published sample listing ids owned by that seller:
+`seller` and `actors` (exactly 200 distinct buyer objects), each with
+`email` and `password` from stage preparation. A10 uses the email to look up
+the prepared session and leaves the password unused. `sessions` is an object
+keyed by normalized email (trimmed and lowercase), with one entry for the seller
+and each buyer. Each entry contains `subject_id` (the Identity account UUID) and
+`refresh_cookie` (the value of the current `bt_refresh` cookie). The stage
+prepares accounts and sessions through Identity's real flows under the existing
+registration and sign-in limits. Buyers must already have verified sample
+contacts and accepted current terms. `listings` maps scenario names to distinct
+fresh, published sample listing ids owned by that seller:
 `viewers`, `bidders`, `duplicate_command`, `stale_revision`,
 `cross_account_lookup`, `replica_loss_poll_resync`,
 `worker_restart_acknowledged_bids`, `before_end`, `equal_end`, `after_end`,
@@ -123,17 +129,21 @@ names to distinct fresh, published sample listing ids owned by that seller:
 The scope case also requires `scope_organization_id`, a current organization
 represented by the seller; the current principal read verifies that membership
 before an organization-scoped bid must be refused. Missing prerequisites produce
-named failures. No account token or successful outcome is accepted from this
-file. Every sign-in, quote, retained review, auction creation and bid goes through
-the running gateway. Stock must remain isolated from other runs.
+named failures. Stock and the input file must remain exclusive to one run.
 
-Preparation admits batches of fifty logins separated by 901 seconds, respecting
-the source limit without changing identity settings. It takes about one hour.
-Private refresh cookies obtained during those logins renew access after preparation
-and before authenticated requests approach expiry. Rotated cookies are retained
-under a per-session lock;
-refresh requests are never retried after ambiguous transport loss. Use an isolated
-source with no competing sign-ins. The preparation timeout is 4500 seconds.
+A10 refreshes each prepared session through Identity and checks the current
+account against the supplied subject and email. It also reads current contact
+verification for each buyer. It repeats those checks when renewing access during
+a run. The preparation timeout is 4500 seconds.
+
+Before sending a refresh, A10 atomically clears that entry's cookie in the
+private input file. On rotation it atomically checkpoints the successor with mode
+0600 before the current reads. Each session is refreshed under its own lock.
+An ambiguous refresh, interruption before the successor is saved, or rejected
+cookie leaves a null cookie and requires the stage to provide a current session
+for the affected account before a rerun. Use the checkpointed file on resume.
+The revocation case runs last and consumes the final buyer's session. Replenish
+that session through stage preparation before rerunning after revocation.
 
 The bidder auction uses a ten-minute fixed deadline. The owned process (including
 its workers) restarts halfway through acknowledged load. Recovery checks all 200

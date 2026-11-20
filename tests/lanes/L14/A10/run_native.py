@@ -13,7 +13,9 @@ from contract import CASES, Dataset, EXPECTED, INVARIANTS, VERSION
 from harness import summary
 from native_provider import MissingCapability, NativeProvider, Replica, ROOT, private_json
 
-SCENARIOS = ('viewers', 'bidders', 'notices', *CASES)
+# Revocation consumes one prepared session after the other scenarios use it.
+SCENARIOS = ('viewers', 'bidders', 'notices',
+             *(case for case in CASES if case != 'revoked_identity'), 'revoked_identity')
 
 
 async def execute(run_dir):
