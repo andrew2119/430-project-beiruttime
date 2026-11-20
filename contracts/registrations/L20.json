@@ -1,7 +1,22 @@
 {
   "version": 1,
   "lane": "L20",
-  "contracts": [],
+  "contracts": [
+    {
+      "namespace": "eligibility.private-review.v1",
+      "path": "packages/contracts-eligibility/private-review",
+      "fixtures": [
+        "packages/contracts-eligibility/private-review/fixtures.json"
+      ]
+    },
+    {
+      "namespace": "service.appointments.v1",
+      "path": "packages/contracts-service/appointments",
+      "fixtures": [
+        "packages/contracts-service/appointments/fixtures.json"
+      ]
+    }
+  ],
   "composition": {
     "schema_version": "l20.registration.v1",
     "discovery_lanes": {
@@ -59,19 +74,19 @@
     "states": {
       "pending": {
         "en": "The result is pending. Check the same action reference.",
-        "ar": "النتيجة قيد الانتظار. تحقق من مرجع الإجراء نفسه."
+        "ar": "\u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u0642\u064a\u062f \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631. \u062a\u062d\u0642\u0642 \u0645\u0646 \u0645\u0631\u062c\u0639 \u0627\u0644\u0625\u062c\u0631\u0627\u0621 \u0646\u0641\u0633\u0647."
       },
       "denied": {
         "en": "Access is denied. Check your current permissions.",
-        "ar": "الوصول مرفوض. تحقق من صلاحياتك الحالية."
+        "ar": "\u0627\u0644\u0648\u0635\u0648\u0644 \u0645\u0631\u0641\u0648\u0636. \u062a\u062d\u0642\u0642 \u0645\u0646 \u0635\u0644\u0627\u062d\u064a\u0627\u062a\u0643 \u0627\u0644\u062d\u0627\u0644\u064a\u0629."
       },
       "stale": {
         "en": "The record changed. Review the current version.",
-        "ar": "تغير السجل. راجع النسخة الحالية."
+        "ar": "\u062a\u063a\u064a\u0631 \u0627\u0644\u0633\u062c\u0644. \u0631\u0627\u062c\u0639 \u0627\u0644\u0646\u0633\u062e\u0629 \u0627\u0644\u062d\u0627\u0644\u064a\u0629."
       },
       "unavailable": {
         "en": "This service is unavailable. Try again later.",
-        "ar": "هذه الخدمة غير متاحة. حاول مرة أخرى لاحقاً."
+        "ar": "\u0647\u0630\u0647 \u0627\u0644\u062e\u062f\u0645\u0629 \u063a\u064a\u0631 \u0645\u062a\u0627\u062d\u0629. \u062d\u0627\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649 \u0644\u0627\u062d\u0642\u0627\u064b."
       }
     },
     "schemas": {
