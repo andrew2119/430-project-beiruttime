@@ -174,6 +174,25 @@ async def test_pending_retry_same_reference_does_not_seed_success(adapter):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize('use', ['approval', 'execution'])
+async def test_consumption_without_producer_fence_is_retryable_and_writes_nothing(adapter, use):
+    import json
+    from copy import deepcopy
+    from test_decisions import prepared
+    rows, incoming, current = adapter
+    state = prepared(current, rows.consent, use=use)
+    rows.state = json.dumps(state)
+    body = routes.Command.model_validate(make_command('consume', 2, use=use,
+        grant_id=state['grants'][0]['grant_id']))
+    before = deepcopy(rows.__dict__)
+    for _ in range(2):
+        with pytest.raises(HTTPException) as unavailable:
+            await routes.command(body, incoming)
+        assert unavailable.value.status_code == 503
+        assert rows.__dict__ == before
+
+
+@pytest.mark.asyncio
 async def test_failed_outbox_rolls_back_state_and_receipt(adapter, monkeypatch):
     rows, incoming, current = adapter
     async def fail(*args):
@@ -244,3 +263,78 @@ async def test_new_revoke_checks_permission_expiry(adapter, instant, valid):
         assert result['reason_code'] == 'permission_expired'
         assert persisted == state
     assert len(rows.operations) == len(rows.events) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('use', ['approval', 'execution'])
+@pytest.mark.parametrize('changed', [False, True])
+async def test_fenced_consumption_uses_locked_facts_and_replays(adapter, monkeypatch, use, changed):
+    import json
+    from contextlib import asynccontextmanager
+    from copy import deepcopy
+    from test_decisions import prepared
+    rows, incoming, current = adapter
+    state = prepared(current, rows.consent, use=use)
+    rows.state = json.dumps(state)
+    locked = deepcopy(current)
+    locked['commitment_current'] = not changed
+    actor_id = UUID(current['brand_approver_id'] if use == 'approval' else current['reviewer_id'])
+    async def identity(*args):
+        return SimpleNamespace(actor=SimpleNamespace(subject_id=actor_id))
+    monkeypatch.setattr(routes, 'principal', identity)
+    held = []
+    class Provider:
+        async def __call__(self, *args):
+            return current
+
+        @asynccontextmanager
+        async def consumption(self, tx, body, actor, authorization):
+            assert tx is rows and actor == actor_id
+            held.append(True)
+            try:
+                yield locked
+            finally:
+                # All durable command writes precede release.
+                assert len(rows.operations) == len(rows.events) == 1
+                held.pop()
+    incoming.app.state.eligibility_current = Provider()
+    original = routes.unit_of_work
+    @asynccontextmanager
+    async def transaction(*args, **kwargs):
+        async with original(*args, **kwargs) as tx:
+            yield tx
+            assert held == [True]
+    monkeypatch.setattr(routes, 'unit_of_work', transaction)
+    body = routes.Command.model_validate(make_command('consume', 2, use=use,
+        grant_id=state['grants'][0]['grant_id']))
+    result = await routes.command(body, incoming)
+    assert result['state'] == ('denied' if changed else 'consumed')
+    assert bool(json.loads(rows.state)['grants'][0]['consumed_at']) == (not changed)
+    assert not held
+    # Recovery of a committed receipt needs current access, not another fence.
+    monkeypatch.setattr(routes, 'unit_of_work', original)
+    assert await routes.command(body, incoming) == result
+    assert len(rows.operations) == len(rows.events) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('failure', [TimeoutError, ValueError, OSError])
+async def test_fence_acquisition_failure_preserves_operation(adapter, failure):
+    from contextlib import asynccontextmanager
+    from copy import deepcopy
+    rows, incoming, current = adapter
+    class Provider:
+        async def __call__(self, *args):
+            return current
+
+        @asynccontextmanager
+        async def consumption(self, *args):
+            raise failure('test-fence-unavailable')
+            yield
+    incoming.app.state.eligibility_current = Provider()
+    before = deepcopy(rows.__dict__)
+    body = routes.Command.model_validate(make_command('consume', 2, use='execution', grant_id=str(UUID(int=90))))
+    with pytest.raises(HTTPException) as unavailable:
+        await routes.command(body, incoming)
+    assert unavailable.value.status_code == 503
+    assert rows.__dict__ == before

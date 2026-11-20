@@ -99,3 +99,24 @@ class Result(Strict):
     next_review_at: datetime | None
     reason_code: str | None = None
     grant: Grant | None = None
+
+
+class Assignment(Strict):
+    expected_revision: int = Field(strict=True, ge=0)
+    reviewer_id: UUID
+    brand_approver_id: UUID
+    quote_id: UUID
+
+
+class RequestFacts(BaseModel):
+    """Minimal live request projection required before an eligibility decision."""
+    model_config = ConfigDict(extra='ignore')
+    id: UUID
+    buyer_id: UUID
+    brand_id: UUID
+    revision: int = Field(strict=True, ge=1)
+    watch_id: UUID
+    identity_current: StrictBool
+    commitment_current: StrictBool
+    source_facts_current: StrictBool
+    synthetic_identity_pass: StrictBool

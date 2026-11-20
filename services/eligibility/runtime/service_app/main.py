@@ -4,6 +4,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from bt_bulkheads import DependencyClient
 from bt_runtime.app.main import create_app as foundation_app
 from bt_runtime.app.settings import Settings
+from .current import CurrentProvider
 
 
 def create_app(settings=None):
@@ -16,7 +17,7 @@ def create_app(settings=None):
     @asynccontextmanager
     async def lifespan(app):
         async with AsyncExitStack() as resources:
-            for name in ('identity', 'catalog'):
+            for name in ('identity', 'catalog', 'pricing'):
                 client = DependencyClient(
                     name,
                     os.environ.get('BT_' + name.upper() + '_API_URL', 'http://' + name + ':8000'),
@@ -26,6 +27,7 @@ def create_app(settings=None):
                 resources.push_async_callback(client.aclose)
                 setattr(app.state, name, client)
             async with original(app):
+                app.state.eligibility_current = CurrentProvider(app)
                 yield
     app.router.lifespan_context = lifespan
     return app

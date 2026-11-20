@@ -15,3 +15,9 @@ Evidence retrieval is a non-public API. Only a currently assigned reviewer with 
 `GET /v1/consents?page=0` provides `consents`, server `total` and zero-based `page`, with 25 rows ordered by creation time and identifier. Page is bounded to 1,000,000; unpaged callers retain the existing 50-row compatibility response. Identity and access changes clear private retained answers. Language changes preserve the same mounted form, file bytes and action reference in memory.
 
 Private evidence retrieval additionally requires the current provider's independent reviewer and exact subject, organization, request and consent revisions. A missing provider denies retrieval as unavailable; assignment alone cannot establish same-case independence. The provider operation contract is defined in the decisions subtree.
+
+Consent accepts either a current owner-private customization draft or the current
+submitted customization request. A missing draft is resolved through the submitted
+request read; its buyer_id must equal the freshly authenticated subject. The exact
+request identifier, brand and revision are retained. Consent to a draft never
+silently becomes consent to a later submitted request or changed revision.

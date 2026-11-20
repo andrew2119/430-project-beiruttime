@@ -28,6 +28,15 @@ class DraftContext(BaseModel):
     status: str
 
 
+class SubmittedContext(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    id: UUID
+    buyer_id: UUID
+    brand_id: UUID
+    revision: int = Field(ge=1, strict=True)
+    status: str
+
+
 class BrandContext(BaseModel):
     # Identity businesses.v1 is the authority for official onboarding, not a draft option.
     model_config = ConfigDict(extra='ignore')
@@ -143,14 +152,23 @@ async def consent(body: Consent, request: Request):
         headers={'Authorization':request.headers['authorization'],'X-Request-ID':request.state.request_id})
     if isinstance(response, Unavailable):
         raise HTTPException(503)
+    submitted = response.status_code == 404
+    if submitted:
+        response = await request.app.state.catalog.request('GET', f'/v2/customization-requests/{body.request_id}',
+            headers={'Authorization': request.headers['authorization'], 'X-Request-ID': request.state.request_id})
+    if isinstance(response, Unavailable):
+        raise HTTPException(503)
     if response.status_code != 200:
         raise HTTPException(403 if response.status_code in {401,403,404} else 503)
     try:
-        context = DraftContext.model_validate(response.json())
+        context = (SubmittedContext if submitted else DraftContext).model_validate(response.json())
     except (ValidationError, ValueError):
         raise HTTPException(503) from None
-    # The provider's owner-private GET authorizes this exact Bearer subject; no client buyer id is accepted.
-    if context.id != body.request_id or context.brand_id != body.brand_id or context.revision != body.request_revision or context.status != 'draft' or context.kind != 'customization':
+    # Submitted reads also admit businesses; consent remains personal to the buyer.
+    owner_current = (context.buyer_id == buyer and context.status == 'submitted' if submitted
+        else context.status == 'draft' and context.kind == 'customization')
+    if (context.id != body.request_id or context.brand_id != body.brand_id
+            or context.revision != body.request_revision or not owner_current):
         raise PublicError('request_binding_changed','Reload the current brand request.',status=409)
     business = await request.app.state.identity.request('GET',f'/v1/businesses/{body.brand_id}',
         headers={'Authorization':request.headers['authorization'],'X-Request-ID':request.state.request_id})
@@ -218,7 +236,9 @@ async def evidence(consent_id: UUID,evidence_id: UUID,request: Request):
                 raise HTTPException(503)
             try:
                 async with asyncio.timeout(1.2):
-                    current = Current.model_validate(await provider(consent_id, reviewer, request.headers['authorization']))
+                    value = (await provider.load(tx, consent_id, reviewer, request.headers['authorization'])
+                        if hasattr(provider, 'load') else await provider(consent_id, reviewer, request.headers['authorization']))
+                    current = Current.model_validate(value)
                 consent_row = await tx.fetchrow('SELECT * FROM eligibility_consents WHERE id=$1 FOR UPDATE', consent_id)
                 current_time_valid = current.now < current.expires_at
                 current = current.model_dump(mode='json')
