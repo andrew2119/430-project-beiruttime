@@ -1,0 +1,10 @@
+# Extend the existing processes without adding destinations before receivers exist.
+services:
+  identity:
+    environment:
+      BT_SERVICE_NAME: identity
+  eligibility:
+    environment:
+      BT_SERVICE_NAME: eligibility
+      BT_IDENTITY_API_URL: http://identity:8000
+      BT_CATALOG_API_URL: http://catalog:8000

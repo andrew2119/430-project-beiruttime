@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "lane": "L19",
+  "namespace": "runtime.composition.v1",
+  "contracts": [],
+  "schema": {
+    "version": 1,
+    "required": [
+      "schema_version",
+      "operation_id",
+      "subject_id",
+      "watch_id",
+      "actor_id",
+      "organization_id",
+      "expected_revision",
+      "state",
+      "revision",
+      "pending_reason",
+      "next_actor",
+      "next_review_at"
+    ],
+    "states": [
+      "ready",
+      "denied",
+      "stale",
+      "pending"
+    ],
+    "revision_rule": "Current authority and expected revision are checked by the owning service on every read and command.",
+    "retry_rule": "A lost response retains the same operation reference; it never implies success.",
+    "type": "object",
+    "properties": {
+      "schema_version": {
+        "const": 1
+      },
+      "operation_id": {
+        "type": "string"
+      },
+      "subject_id": {
+        "type": "string"
+      },
+      "watch_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "actor_id": {
+        "type": "string"
+      },
+      "organization_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "expected_revision": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "state": {
+        "enum": [
+          "ready",
+          "denied",
+          "stale",
+          "pending"
+        ]
+      },
+      "revision": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "pending_reason": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "next_actor": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "next_review_at": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  },
+  "operations": [
+    {
+      "id": "consent.read.v1",
+      "module": "L01.consent",
+      "service": "eligibility",
+      "path": "/v1/consents",
+      "methods": [
+        "GET"
+      ],
+      "roles": [
+        "buyer"
+      ]
+    },
+    {
+      "id": "contact.read.v1",
+      "module": "L02.contacts",
+      "service": "identity",
+      "path": "/v1/contacts",
+      "methods": [
+        "GET"
+      ],
+      "roles": [
+        "buyer",
+        "private_seller",
+        "dealer",
+        "brand",
+        "operator"
+      ]
+    },
+    {
+      "id": "review.read.v1",
+      "module": "L02.private-review",
+      "service": "identity",
+      "path": "/v1/private-reviews/:id",
+      "methods": [
+        "GET"
+      ],
+      "roles": [
+        "buyer",
+        "private_seller",
+        "operator"
+      ]
+    }
+  ],
+  "budget": {
+    "timeout_seconds": 1.2,
+    "concurrency": 4,
+    "failure_threshold": 3,
+    "cooldown_seconds": 10,
+    "max_body_bytes": 65536,
+    "max_response_bytes": 2097152
+  },
+  "fixtures": [
+    {
+      "schema_version": 1,
+      "operation_id": "l19-read-001",
+      "subject_id": "sample-subject",
+      "watch_id": "sample-watch",
+      "actor_id": "sample-buyer",
+      "organization_id": null,
+      "expected_revision": 2,
+      "state": "ready",
+      "revision": 2,
+      "pending_reason": null,
+      "next_actor": null,
+      "next_review_at": null,
+      "synthetic": true
+    },
+    {
+      "schema_version": 1,
+      "operation_id": "l19-read-001",
+      "subject_id": "sample-subject",
+      "watch_id": "sample-watch",
+      "actor_id": "sample-buyer",
+      "organization_id": null,
+      "expected_revision": 2,
+      "state": "denied",
+      "revision": 2,
+      "pending_reason": null,
+      "next_actor": null,
+      "next_review_at": null,
+      "synthetic": true
+    },
+    {
+      "schema_version": 1,
+      "operation_id": "l19-read-001",
+      "subject_id": "sample-subject",
+      "watch_id": "sample-watch",
+      "actor_id": "sample-buyer",
+      "organization_id": null,
+      "expected_revision": 2,
+      "state": "stale",
+      "revision": 3,
+      "pending_reason": null,
+      "next_actor": null,
+      "next_review_at": null,
+      "synthetic": true
+    },
+    {
+      "schema_version": 1,
+      "operation_id": "l19-read-001",
+      "subject_id": "sample-subject",
+      "watch_id": "sample-watch",
+      "actor_id": "sample-buyer",
+      "organization_id": null,
+      "expected_revision": 2,
+      "state": "pending",
+      "revision": 2,
+      "pending_reason": "response_unknown",
+      "next_actor": "sample-buyer",
+      "next_review_at": "2026-11-18T00:00:00Z",
+      "synthetic": true
+    }
+  ],
+  "destinations": [],
+  "migration_plan": {
+    "services": [
+      "identity",
+      "eligibility"
+    ],
+    "include": "All discovered service-local modules, after core migrations, in stable module and migration order.",
+    "apply": "One service-local transaction under the existing migration lock; retain every applied checksum.",
+    "missing": "An absent optional fragment adds no routes, migrations or destinations."
+  },
+  "states": {
+    "pending": {
+      "en": "The result is pending. Check again using the same action reference.",
+      "ar": "النتيجة قيد الانتظار. تحقق مجددًا باستخدام مرجع الإجراء نفسه."
+    },
+    "denied": {
+      "en": "Access is denied. Ask the responsible operator to review your current permission.",
+      "ar": "الوصول مرفوض. اطلب من المسؤول مراجعة صلاحيتك الحالية."
+    },
+    "stale": {
+      "en": "The record has changed. Review the current version before continuing.",
+      "ar": "تغير السجل. راجع الإصدار الحالي قبل المتابعة."
+    },
+    "unavailable": {
+      "en": "The service is unavailable. Retry using the same action reference.",
+      "ar": "الخدمة غير متاحة. أعد المحاولة باستخدام مرجع الإجراء نفسه."
+    }
+  }
+}
