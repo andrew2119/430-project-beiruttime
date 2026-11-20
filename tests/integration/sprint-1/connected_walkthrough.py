@@ -480,12 +480,21 @@ class Walkthrough:
             results=list(pool.map(reserve,['buyer-a','buyer-b']))
         assert sorted(result['status'] for _,result in results)==['denied','succeeded'],results
         name,winner=next((name,result) for name,result in results if result['status']=='succeeded')
-        assert winner['order']['quote_id']==quotes[name]['id'] and winner['order']['state']=='awaiting_payment'
+        # The order opens awaiting its payment notice; the payment clock starts only once that notice is delivered
+        # (MONEY), so wait, bounded, for the real transition instead of assuming it.
+        assert winner['order']['state'] in ('awaiting_notification','awaiting_payment'), winner['order']['state']
+        deadline=time.monotonic()+60
+        current=winner['order']
+        while current['state']=='awaiting_notification' and time.monotonic()<deadline:
+            time.sleep(0.5)
+            current=self.call('orders','GET','/v1/orders/'+winner['resource_id'],name,durable=False)['order']
+        winner={**winner,'order':current}
+        assert winner['order']['quote_id']==quotes[name]['id'] and winner['order']['state']=='awaiting_payment', winner['order']['state']
         assert winner['order']['total_minor']==quotes[name]['payable_minor'] and winner['order']['payment_authority'] is False
         self.state['reservation']={'winner':name,**winner,'quote':quotes[name]}
         self.save()
         self.call('orders','GET','/v1/orders/'+winner['resource_id'],'buyer-b' if name=='buyer-a' else 'buyer-a',expected=(403,404))
-        self.call('orders','POST','/v1/orders/'+winner['resource_id']+'/transitions',name,{'state':'paid','expected_revision':1,'reason':'Premature payment must be denied'},expected=(403,409,422))
+        self.call('orders','POST','/v1/orders/'+winner['resource_id']+'/transitions',name,{'state':'paid','expected_revision':winner['order']['revision'],'reason':'Premature payment must be denied'},expected=(403,409,422))
         print('Two real buyers raced: exactly one awaiting-payment reservation, retained exact quote, other buyer denied.')
 
     def directory(self):
