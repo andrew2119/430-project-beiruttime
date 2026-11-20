@@ -244,12 +244,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(intake)/business-intake/page.tsx": {
-    "sha256": "a94367297cc6c4f4c965fc23fd8561b9151e7d809c93ae8d2329a2a1be2d35ca",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(listing-editor)/seller/listings/[id]/page.tsx": {
     "sha256": "77ac4b17ca3dd7456fe18964a89e790a468f249eeaa8476d8fb046433169f50d",
     "counts": {

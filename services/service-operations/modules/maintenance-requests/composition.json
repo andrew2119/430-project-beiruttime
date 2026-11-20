@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "L17.maintenance-requests",
+  "dependencies": [
+    "fastapi",
+    "asyncpg"
+  ],
+  "routes": [
+    "routes.py:router"
+  ],
+  "migrations": [
+    "migrations/L17_0001_requests.sql"
+  ]
+}
