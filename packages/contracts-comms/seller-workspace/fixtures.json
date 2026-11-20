@@ -1,0 +1,62 @@
+{
+  "success": {
+    "schema_version": 2,
+    "actor_id": "00000000-0000-4000-8000-000000000003",
+    "organization_id": null,
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "watch_id": "00000000-0000-4000-8000-000000000002",
+        "seller_id": "00000000-0000-4000-8000-000000000003",
+        "organization_id": null,
+        "revision": 1,
+        "title": "Synthetic watch · ساعة تجريبية ⌚",
+        "state": "ready",
+        "tab": "live",
+        "amount_minor": 500000,
+        "currency": "USD",
+        "operation_id": null,
+        "next_review_at": null,
+        "is_demo": true,
+        "pending_reason": null,
+        "next_actor": null
+      }
+    ],
+    "total": 1000,
+    "next_cursor": "00000000-0000-4000-8000-000000000001"
+  },
+  "denied": {
+    "status": 403,
+    "code": "forbidden"
+  },
+  "stale": {
+    "status": 409,
+    "code": "stale_revision"
+  },
+  "lost_response": {
+    "schema_version": 2,
+    "actor_id": "00000000-0000-4000-8000-000000000003",
+    "organization_id": null,
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "watch_id": "00000000-0000-4000-8000-000000000002",
+        "seller_id": "00000000-0000-4000-8000-000000000003",
+        "organization_id": null,
+        "revision": 1,
+        "title": "Synthetic watch · ساعة تجريبية ⌚",
+        "state": "pending",
+        "tab": "live",
+        "amount_minor": 500000,
+        "currency": "USD",
+        "operation_id": "00000000-0000-4000-8000-000000000004",
+        "next_review_at": "2026-11-16T12:00:00Z",
+        "is_demo": true,
+        "pending_reason": "source_pending",
+        "next_actor": "00000000-0000-4000-8000-000000000003"
+      }
+    ],
+    "total": 1000,
+    "next_cursor": "00000000-0000-4000-8000-000000000001"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "route": "/seller/dashboard",
+  "file": "web/app/(seller-dashboard)/seller/dashboard/page.tsx",
+  "view": "web/features/sale-workspace/view.tsx",
+  "kind": "reads",
+  "reason": "Rebuild the scoped personal and business sales workspace.",
+  "content": "Independent listing, bid, offer, question and released-sale summaries with current record actions.",
+  "read": "seller-workspace-v2",
+  "proof": "owed"
+}

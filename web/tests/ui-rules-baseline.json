@@ -310,12 +310,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(seller-dashboard)/seller/dashboard/page.tsx": {
-    "sha256": "253222e96ea5bfff16eadb6d5dca6431dd953c913ae832d1593ea2bddc71766a",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(service-directory)/services/page.tsx": {
     "sha256": "c764e732ad218f4a4a044fc703c74ad7a0ce8c5c7fbb07fcbf5c87e07ef2e7d2",
     "counts": {
