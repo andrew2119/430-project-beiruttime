@@ -391,7 +391,7 @@ class Walkthrough:
         print('Real private open and scheduled auctions created with Orders sale fences.')
 
     def quote(self, name, subject, revision, amount, purpose='bid', source='sample'):
-        body={'subject_id':subject,'subject_revision':revision,'purpose':purpose,'source':source,'schedule_id':'sample-v1','currency':'USD','price_minor':amount}
+        body={'subject_id':subject,'subject_revision':revision,'purpose':purpose,'source':source,'schedule_id':'usd-v2','currency':'USD','price_minor':amount}
         quote=self.call('pricing','POST','/v1/quotes',name,body)
         reviewed=self.call('pricing','POST','/v1/quotes/'+quote['id']+'/review',name,{**body,'quote_revision':quote['revision'],'payable_minor':quote['payable_minor']})
         assert reviewed['reviewed_at']
