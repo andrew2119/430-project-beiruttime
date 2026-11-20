@@ -11,7 +11,8 @@
     "routes.py:router",
     "evidence.py:router",
     "eligibility.py:router",
-    "listing_review.py:router"
+    "listing_review.py:router",
+    "invalidations.py:router"
   ],
   "migrations": [
     "migrations/L02_0001_private_review.sql",

@@ -5,6 +5,7 @@ import os
 from datetime import datetime, timedelta, timezone
 import jwt
 from bt_bulkheads import DependencyClient
+from bt_contracts.catalog.listings.invalidations import CatalogDestination
 from bt_events import OutboxRelay
 
 
@@ -21,13 +22,18 @@ async def run(app, stop):
         await stop.wait()
         return
     source = app.state.settings.service_name
+    catalog_url = os.environ.get("BT_CATALOG_API_URL") or os.environ.get("BT_CATALOG_URL") or "http://catalog:8000"
     clients = {
         "communications-private-review": ReviewClient(
             "communications",
             os.environ.get("BT_COMMUNICATIONS_API_URL", "http://communications:8000"),
             timeout=1.2,
             concurrency=2,
-        )
+        ),
+        "catalog": CatalogDestination(
+            DependencyClient("catalog", catalog_url, timeout=5.0, concurrency=2),
+            "identity",
+        ),
     }
 
     def headers(destination):
@@ -35,7 +41,7 @@ async def run(app, stop):
         token = jwt.encode(
             {
                 "iss": app.state.settings.auth_issuer,
-                "aud": "communications",
+                "aud": "catalog" if destination == "catalog" else "communications",
                 "sub": source,
                 "type": "service",
                 "iat": now,
