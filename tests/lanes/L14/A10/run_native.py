@@ -44,14 +44,16 @@ async def execute(run_dir):
                                                   'notices': (200, 1, 30000)}[name]
                         measured = summary(rows, count, replicas, target)
                         row['measurements'] = measured
-                        assert measured['errors'] == 0 and measured['target_met'] is not False
                         if name == 'viewers':
                             row['observation'] = 'read_visibility_only'
                         if name == 'bidders':
                             row['business_denials'] = dict(provider.failures)
+                        assert measured['errors'] == 0 and measured['target_met'] is not False
                     else:
                         result = await asyncio.wait_for(provider.exercise(name, dataset),
-                                                        1600 if name == 'worker_restart_acknowledged_bids' else 60)
+                                                        1600 if name in ('worker_restart_acknowledged_bids', 'after_end',
+                                                                        'one_winner_allocation_restart',
+                                                                        'outbox_replay_duplicate_notice') else 60)
                         assert result.state == EXPECTED.get(name, 'succeeded')
                         assert set(INVARIANTS.get(name, ())) <= set(result.invariants)
                     row['state'] = 'passed'

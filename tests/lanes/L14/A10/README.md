@@ -116,7 +116,13 @@ verified sample contacts and accepted current terms. `listings` maps scenario
 names to distinct fresh, published sample listing ids owned by that seller:
 `viewers`, `bidders`, `duplicate_command`, `stale_revision`,
 `cross_account_lookup`, `replica_loss_poll_resync`,
-`worker_restart_acknowledged_bids`, and `before_end`. Missing prerequisites produce
+`worker_restart_acknowledged_bids`, `before_end`, `equal_end`, `after_end`,
+`revoked_identity`, `denied_scope`, `lost_response_same_operation`,
+`timeout_pending`, `outbox_replay_duplicate_notice`,
+`one_winner_allocation_restart`, and `private_maximum_redaction`.
+The scope case also requires `scope_organization_id`, a current organization
+represented by the seller; the current principal read verifies that membership
+before an organization-scoped bid must be refused. Missing prerequisites produce
 named failures. No account token or successful outcome is accepted from this
 file. Every sign-in, quote, retained review, auction creation and bid goes through
 the running gateway. Stock must remain isolated from other runs.
@@ -144,20 +150,35 @@ is the current commit; run from a clean candidate checkout for release proof.
 
 Viewer observations cover all 50 signed-in readers through the gateway, with additional reads on each real replica after admission.
 The measured interval starts before submission, conservatively including request
-latency; it proves read visibility only. All bidder commands pass concurrently through the gateway, retain their keys across transport retries, and count business
+latency; it proves read visibility only. Bidder commands alternate between the gateway and the owned writer, retain their keys across transport retries, and count business
 denials as failures. Up to eight buyers contend concurrently. A durable stale-revision denial
 starts a new command with a fresh snapshot, quote, review and key; transport
 retries preserve the submitted body and key. Other business denials fail the case. Request completion order
 is never used as canonical bid order. Recovery reads verify ordered history and
 snapshots from both database-backed processes after terminating the owned child.
 
-Connected acceptance remains deferred for exact server-time boundary control,
-identity revocation and scope-denial setup, pending transactions, response loss
-after commit, relay crashes, allocation crashes, and full-step v2 public history. These cases currently
-fail with explicit capability names. Gateway traffic reaches the original replica; receipt lookups on the owned replica precede its mid-load restart.
-Rendered-viewer acceptance remains deferred. This implementation
-cannot produce a passing release summary until these controls and journeys are
-implemented; fixture outcomes never substitute for them.
+The equality journey reads the seller-private deadline boundary, which evaluates
+the production admission window rule at the stored deadline. It then submits a
+real bid after the authoritative clock reaches that deadline and verifies denial
+and empty history on both replicas. The boundary read is a policy evaluation;
+it does not claim an HTTP request arrived at an exact timestamp.
+The pending journey holds the real Orders commitment response, reads the retained
+pending operation and empty history, then releases and retries the identical key
+and body. The relay journey suspends the owned process after real event ingestion,
+waits for the recipient's durable Inbox binding, kills that process and replays
+the captured authenticated event unchanged. The allocation journey suspends and
+kills the owned process after Orders has committed the allocation but before
+Auction can acknowledge it; recovery compares the winner, order and physical
+watch binding. These controls change transport and process lifetime only.
+They never insert or update domain rows. If another process claims a delivery
+before the owned process, the required interruption is unobserved and the case
+fails; an ordinary successful delivery cannot count as crash proof.
+The scope, revocation, post-commit response-loss, after-end, and full-step v2
+journeys issue real requests and require connected execution. No local unit
+result establishes connected acceptance. Rendered-viewer acceptance also remains
+deferred. Commands reach both writers; the owned writer restarts after its own
+acknowledged mutations. Recovery compares both replicas' receipts and snapshots,
+then the winner's order and the physical watch's retained availability binding.
 
 Focused checks, without a running stack:
 
@@ -173,7 +194,9 @@ before bid submission and ends after the notice can be opened and its bound
 record is visible in the public inbox, a conservative
 upper bound on commit-to-visibility time. It includes polling and durable binding
 checks rather than treating an event timestamp as a commit clock. The existing
-30-second target applies to every measured upper bound. Read-only
-database queries correlate the auction outbox event by auction and accepted
-sequence with the notice's event, recipient, kind and deterministic identifier.
-Missing observations or unavailable database bindings fail the notice scenario.
+30-second target applies to every measured upper bound. Authenticated owner receipt reads correlate the durable source event by auction
+and accepted sequence with the recipient notice and committed Inbox identifier.
+These reads use the owners directly on the local native ports and add no gateway
+route. Missing observations or unavailable receipt bindings fail the scenario.
+Participant request failures remain measured error samples; successful samples
+retain their latency percentiles even when other participants fail.
