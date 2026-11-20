@@ -1,0 +1,1 @@
+{"version":1,"id":"L17.brand-assessment","dependencies":["fastapi","asyncpg"],"routes":["transport.py:router"],"migrations":["migrations/L17_0001_assessment.sql"]}

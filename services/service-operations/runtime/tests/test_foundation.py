@@ -2,26 +2,23 @@ import asyncio
 import asyncpg
 import pytest
 from httpx import ASGITransport, AsyncClient
-from fastapi.testclient import TestClient
-from bt_runtime.app.main import create_app
+from service_app.main import create_app
 from bt_runtime.app.settings import Settings
 from bt_runtime.app import db
 from bt_events import EventEnvelope, enqueue, consume
 
 
-def test_live_and_error_contract_without_storage():
+@pytest.mark.asyncio
+async def test_live_and_error_contract_without_storage():
     app = create_app(Settings(database_url='postgresql://unused/unused'))
-    client = TestClient(app, raise_server_exceptions=False)
-    try:
-        response = client.get('/health/live', headers={'X-Request-ID': 'proof-123'})
+    async with AsyncClient(transport=ASGITransport(app=app, raise_app_exceptions=False), base_url='http://test') as client:
+        response = await client.get('/health/live', headers={'X-Request-ID': 'proof-123'})
         assert response.status_code == 200
         assert response.headers['x-request-id'] == 'proof-123'
-        missing = client.get('/missing', headers={'X-Request-ID': '<invalid>'})
+        missing = await client.get('/missing', headers={'X-Request-ID': '<invalid>'})
         assert missing.status_code == 404
         assert missing.json()['error']['code'] == 'not_found'
         assert '<' not in missing.headers['x-request-id']
-    finally:
-        client.close()
 
 
 @pytest.mark.asyncio

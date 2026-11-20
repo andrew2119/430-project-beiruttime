@@ -13,6 +13,8 @@ COPY packages /tmp/repository/packages
 COPY contracts /tmp/repository/contracts
 COPY infra/foundation/discover-contracts.py infra/foundation/package-contracts.py /tmp/repository/infra/foundation/
 RUN python /tmp/repository/infra/foundation/package-contracts.py /opt/domain-contracts
+COPY services/service-operations/runtime/service_app/package_service_contracts.py /tmp/package_service_contracts.py
+RUN python /tmp/package_service_contracts.py /tmp/repository/packages/contracts-service /opt/domain-contracts
 
 FROM python:3.11.14-slim AS base
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/domain-contracts
@@ -31,6 +33,7 @@ COPY tests/foundation /foundation-tests
 COPY tests/lanes /lane-tests
 COPY contracts /contracts
 COPY web/registrations/L23.ts /web/registrations/L23.ts
+COPY web/features/authorized-work/ar.json web/features/authorized-work/en.json /web/features/authorized-work/
 USER app
 CMD ["python", "/app/run_tests.py"]
 

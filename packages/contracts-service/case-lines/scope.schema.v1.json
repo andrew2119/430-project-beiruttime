@@ -26,7 +26,7 @@
           "type": "boolean"
         },
         "amount_minor": {
-          "maximum": 999999999999,
+          "maximum": 9000000000000,
           "minimum": 0,
           "title": "Amount Minor",
           "type": "integer"

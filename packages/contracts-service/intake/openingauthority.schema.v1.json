@@ -100,6 +100,27 @@
       "const": "USD",
       "title": "Currency",
       "type": "string"
+    },
+    "reservation_input_watch_revision": {
+      "anyOf": [
+        {"type": "integer", "minimum": 1},
+        {"type": "null"}
+      ],
+      "default": null,
+      "title": "Reservation Input Watch Revision"
+    },
+    "maintenance_request_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Maintenance Request Id"
     }
   },
   "required": [

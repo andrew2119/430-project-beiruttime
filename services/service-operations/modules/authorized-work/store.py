@@ -7,6 +7,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from datetime import timedelta
 
+CUSTODY_ONLY_KINDS = ('loss', 'damage')
+HOLD_KINDS = (*CUSTODY_ONLY_KINDS, 'material_change')
+WAITING_KINDS = ('waiting_parts', 'waiting_customer')
+
+
 # Composition supplies the versioned contract rather than importing another service.
 def load_contract(path):
     spec = importlib.util.spec_from_file_location('work_contract_v1', path)
@@ -46,26 +51,24 @@ class Store:
         if (command.actor_id, command.organization_id) != (actor, organization):
             raise Rejected('denied')
         try:
-            if command.kind in ('loss', 'damage'):
-                value = await asyncio.wait_for(
-                    self.provider.context(command.subject_id, actor, organization, now), 2)
+            if command.kind in CUSTODY_ONLY_KINDS:
+                read = getattr(self.provider, 'incident_scope', self.provider.context)
+                value = await asyncio.wait_for(read(command.subject_id, actor, organization, now), 2)
             else:
                 value = await asyncio.wait_for(self.provider.authorize(command, actor, organization, now), 2)
             auth = self.contract.Authority.model_validate(value)
         except Exception:
             raise Rejected('unavailable') from None
         for name in ('actor_id', 'organization_id', 'subject_id', 'watch_id', 'source_revision',
-                     'quote_id', 'quote_revision', 'policy_revision'):
+                     'quote_id', 'quote_revision', 'policy_revision', 'scope_revision', 'assignment_revision'):
             if getattr(auth, name) != getattr(command, name):
                 raise Rejected('stale')
         if auth.valid_until <= now or auth.state == 'denied':
             raise Rejected('denied')
-        if command.kind in ('loss', 'damage'):
-            pass
-        elif command.kind == 'declined_return':
+        if command.kind == 'declined_return':
             if auth.state != 'declined':
                 raise Rejected('denied')
-        elif auth.state != 'authorized' or auth.payment_state != 'paid_held':
+        elif command.kind not in CUSTODY_ONLY_KINDS and (auth.state != 'authorized' or auth.payment_state != 'paid_held'):
             raise Rejected('denied')
         if command.next_actor != auth.responsible_actor_id:
             raise Rejected('responsible_actor')
@@ -105,7 +108,7 @@ class Store:
         with self.connect() as db:
             retained = db.execute('SELECT * FROM l19_work_operations WHERE operation=?',
                                   (str(command.operation_id),)).fetchone()
-        reconcile = retained is not None and command.kind in ('loss', 'damage', 'material_change')
+        reconcile = retained is not None and command.kind in HOLD_KINDS
         try:
             if reconcile:
                 if (command.actor_id, command.organization_id) != (actor, organization):
@@ -132,7 +135,7 @@ class Store:
             raise
         encoded = command.model_dump_json()
         op, subject = str(command.operation_id), str(command.subject_id)
-        hold = command.kind in ('loss', 'damage', 'material_change')
+        hold = command.kind in HOLD_KINDS
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             previous = db.execute('SELECT * FROM l19_work_operations WHERE operation=?', (op,)).fetchone()
@@ -153,7 +156,11 @@ class Store:
                 if command.expected_revision != revision:
                     self.reject_before_write(db, op, encoded, 'stale')
                 if job and job['paused'] and not hold:
-                    self.reject_before_write(db, op, encoded, 'paused')
+                    latest = db.execute("""SELECT json_extract(body, '$.kind')
+                        FROM l19_work_operations WHERE subject=?
+                        AND json_extract(result, '$.revision')=?""", (subject, revision)).fetchone()
+                    if command.kind not in ('progress', *WAITING_KINDS) or latest is None or latest[0] not in WAITING_KINDS:
+                        self.reject_before_write(db, op, encoded, 'paused')
                 revision += 1
                 state = 'pending' if hold else ('recorded' if command.kind == 'progress' else 'paused')
                 result = dict(schema_version='authorized-work.v1', operation_id=op, subject_id=subject,
@@ -165,14 +172,14 @@ class Store:
                     source_revision=command.source_revision, quote_id=str(command.quote_id),
                     quote_revision=command.quote_revision, policy_revision=command.policy_revision)
                 db.execute('INSERT INTO l19_work_jobs VALUES (?,?,?) ON CONFLICT(subject) DO UPDATE SET revision=excluded.revision, paused=excluded.paused',
-                    (subject, revision, int(hold or command.kind == 'declined_return')))
+                    (subject, revision, int(command.kind != 'progress')))
                 db.execute('INSERT INTO l19_work_operations VALUES (?,?,?,?,?,?)',
                     (op, subject, str(actor), str(organization), encoded, json.dumps(result)))
         if hold and result['state'] == 'pending' and result['pending_reason'] != 'hold_conflict':
             try:
                 raw = await asyncio.wait_for(self.provider.hold(command), 2)
                 receipt = self.contract.HoldReceipt.model_validate(raw)
-                for name in ('operation_id', 'subject_id', 'watch_id', 'source_revision', 'actor_id', 'organization_id', 'quote_id', 'quote_revision', 'policy_revision'):
+                for name in ('operation_id', 'subject_id', 'watch_id', 'source_revision', 'actor_id', 'organization_id', 'quote_id', 'quote_revision', 'policy_revision', 'scope_revision', 'assignment_revision'):
                     if getattr(receipt, name) != getattr(command, name):
                         raise ValueError('scope')
             except Exception:

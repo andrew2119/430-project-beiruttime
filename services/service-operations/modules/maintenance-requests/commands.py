@@ -3,7 +3,12 @@ import asyncio
 import hashlib
 import json
 from uuid import uuid4
+from pydantic import Field, StrictInt
 from bt_contracts.service.maintenance.v1 import RequestAuthority
+
+class AdmissionSnapshot(RequestAuthority):
+    live_capability_revision: StrictInt | None = Field(default=None, ge=1)
+
 
 class Rejected(ValueError):
     pass
@@ -22,7 +27,7 @@ async def submit(body, *, actor_id, provider, transaction):
     except (TimeoutError, ConnectionError):
         raise Rejected('pending') from None
     try:
-        facts = RequestAuthority.model_validate(facts).model_dump()
+        facts = AdmissionSnapshot.model_validate(facts).model_dump()
     except ValueError:
         raise Rejected('pending') from None
     if not all(facts.get(k) is True for k in ('identity_current','watch_owned','business_active',
@@ -38,6 +43,9 @@ async def submit(body, *, actor_id, provider, transaction):
             if prior['request_hash'] != digest:
                 raise Rejected('operation_conflict')
             return json.loads(prior['result'])
+        live_revision = facts['live_capability_revision']
+        if live_revision is not None and live_revision != facts['capability_revision']:
+            raise Rejected('stale')
         if (facts.get('watch_revision'), facts.get('capability_revision'), facts.get('policy_revision')) != (body.watch_revision, body.capability_revision, body.policy_revision):
             raise Rejected('stale')
         request_id = uuid4()
@@ -55,9 +63,10 @@ async def submit(body, *, actor_id, provider, transaction):
             body.operation_id, body.actor_id, body.organization_id, digest, json.dumps(result))
         return result
 
-async def lookup(operation_id, *, actor_id, organization_id, current_permission, tx):
-    if not current_permission:
-        raise Rejected('denied')
-    row = await tx.fetchrow('SELECT result FROM maintenance_request_operations WHERE operation_id=$1 AND actor_id=$2 AND organization_id=$3',
+async def lookup(operation_id, *, actor_id, organization_id, tx):
+    return await tx.fetchrow(
+        """SELECT receipt.result, request.watch_id, request.private_request->>'intervention' AS intervention
+           FROM maintenance_request_operations receipt
+           JOIN maintenance_requests request USING (operation_id, actor_id, organization_id)
+           WHERE receipt.operation_id=$1 AND receipt.actor_id=$2 AND receipt.organization_id=$3""",
         operation_id, actor_id, organization_id)
-    return json.loads(row['result']) if row else None

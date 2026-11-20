@@ -8,22 +8,35 @@ from fastapi.responses import JSONResponse
 from .store import Rejected
 
 
+# A JSON escape sequence can occupy 12 bytes per character. Allow the
+# full observations, parts, readings and command metadata in one submission.
+MAX_COMMAND_BYTES = 80 * 1024 * 1024
+
+
+async def read_command_body(request, *, max_bytes=None, timeout=10):
+    if max_bytes is None:
+        max_bytes = MAX_COMMAND_BYTES
+    chunks = bytearray()
+    try:
+        async with asyncio.timeout(timeout):
+            async for chunk in request.stream():
+                if len(chunks) + len(chunk) > max_bytes:
+                    raise HTTPException(413)
+                chunks.extend(chunk)
+    except TimeoutError:
+        raise HTTPException(408) from None
+    return chunks
+
+
 class BoundedRoute(APIRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
+
         async def bounded(request: Request):
             if request.method == 'POST':
-                chunks = bytearray()
-                try:
-                    async with asyncio.timeout(2):
-                        async for chunk in request.stream():
-                            if len(chunks) + len(chunk) > 131072:
-                                raise HTTPException(413)
-                            chunks.extend(chunk)
-                except TimeoutError:
-                    raise HTTPException(408) from None
-                request._body = bytes(chunks)
+                request._body = bytes(await read_command_body(request, max_bytes=131072, timeout=2))
             return await handler(request)
+
         return bounded
 
 

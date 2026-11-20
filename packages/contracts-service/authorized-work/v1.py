@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, AwareDatetime, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, AwareDatetime, StrictInt, field_validator, model_validator
 
 class Contract(BaseModel):
     model_config = ConfigDict(extra='forbid', frozen=True)
@@ -24,6 +24,21 @@ class Reading(Contract):
     seconds_per_day: StrictInt = Field(ge=-86400, le=86400)
     method: str = Field(min_length=1, max_length=160)
 
+class LineObservation(Contract):
+    line_id: UUID
+    tests: dict[str, str] = Field(min_length=1, max_length=30)
+    fit: str = Field(min_length=1, max_length=2000, pattern=r'^\S.*')
+    returned_parts: str = Field(min_length=1, max_length=2000, pattern=r'^\S.*')
+
+    @field_validator('tests')
+    @classmethod
+    def bounded_tests(cls, value):
+        if any(not key.strip() or len(key) > 120 or not actual or
+               actual[0].isspace() or len(actual) > 2000 for key, actual in value.items()):
+            raise ValueError('invalid_test_observation')
+        return value
+
+
 class Command(Contract):
     schema_version: Literal['authorized-work.v1']
     operation_id: UUID
@@ -32,6 +47,8 @@ class Command(Contract):
     actor_id: UUID
     organization_id: UUID
     expected_revision: StrictInt = Field(ge=0)
+    scope_revision: StrictInt = Field(default=1, ge=1)
+    assignment_revision: StrictInt = Field(default=1, ge=1)
     source_revision: StrictInt = Field(ge=1)
     quote_id: UUID
     quote_revision: StrictInt = Field(ge=1)
@@ -40,17 +57,30 @@ class Command(Contract):
     line_ids: tuple[UUID, ...] = Field(max_length=100)
     parts: tuple[Part, ...] = Field(max_length=100)
     readings: tuple[Reading, ...] = Field(max_length=20)
+    observations: tuple[LineObservation, ...] = Field(default=(), max_length=100)
     note: str = Field(min_length=1, max_length=2000)
     observed_at: AwareDatetime
     next_actor: UUID
     next_action: str = Field(min_length=1, max_length=500)
     next_review_at: AwareDatetime
 
+    @model_validator(mode='after')
+    def observation_scope(self):
+        observed = {line.line_id for line in self.observations}
+        if len(observed) != len(self.observations) or not observed <= set(self.line_ids):
+            raise ValueError('invalid_observation_scope')
+        if self.observations and self.kind != 'progress':
+            raise ValueError('unexpected_observations')
+        return self
+
+
 class Authority(Contract):
     actor_id: UUID
     organization_id: UUID
     subject_id: UUID
     watch_id: UUID
+    scope_revision: StrictInt = Field(default=1, ge=1)
+    assignment_revision: StrictInt = Field(default=1, ge=1)
     source_revision: StrictInt
     quote_id: UUID
     quote_revision: StrictInt
@@ -80,6 +110,8 @@ class HoldReceipt(Contract):
     operation_id: UUID
     subject_id: UUID
     watch_id: UUID
+    scope_revision: StrictInt = Field(ge=1)
+    assignment_revision: StrictInt = Field(ge=1)
     source_revision: StrictInt
     state: Literal['held']
     work_held: Literal[True]
@@ -105,6 +137,8 @@ class Operation(Contract):
     actor_id: UUID
     organization_id: UUID
     expected_revision: StrictInt = Field(ge=0)
+    scope_revision: StrictInt = Field(default=1, ge=1)
+    assignment_revision: StrictInt = Field(default=1, ge=1)
     source_revision: StrictInt = Field(ge=1)
     quote_id: UUID
     quote_revision: StrictInt = Field(ge=1)
@@ -117,5 +151,7 @@ class Operation(Contract):
     recorded_at: AwareDatetime
     since: AwareDatetime
     escalation_at: AwareDatetime
+    next_action: str | None = Field(default=None, max_length=500)
+    missing_observation_line_ids: tuple[UUID, ...] = Field(default=(), max_length=100)
     release_eligible: Literal[False]
     hold_revision: StrictInt | None = Field(default=None, ge=1)

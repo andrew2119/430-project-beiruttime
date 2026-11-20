@@ -1,28 +1,22 @@
-import importlib.util
 from pathlib import Path
 from datetime import timedelta
 from uuid import UUID
 import pytest
+from bt_contracts.service.quality import fixtures, v1 as c
+from service_app.modules import discover
 
-ROOT = Path(__file__).resolve().parents[4]
-
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, ROOT / path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-core = load('quality_core', 'services/service-operations/modules/quality/core.py')
-fixtures = load('quality_fixtures', 'packages/contracts-service/quality/fixtures.py')
-c = core.contract
+MODULES = Path('/app/modules')
+if not MODULES.is_dir():
+    MODULES = Path(__file__).resolve().parents[4] / 'services/service-operations/modules'
+module = next(item for item in discover(MODULES) if item.id == 'L17.quality')
+store_type = module.load('core.py:LocalStore')
+Refused = module.load('core.py:Refused')
 
 
 @pytest.fixture
 def sample(tmp_path):
     command, current, now = fixtures.fixture()
-    store = core.LocalStore(tmp_path / 'quality.db')
+    store = store_type(tmp_path / 'quality.db')
     yield store, c.Record(**command), c.Current(**current), now
     store.close()
 
@@ -42,7 +36,7 @@ def test_positive_duplicate_restart(sample, tmp_path):
     assert receipt['policy_revision'] == command.policy_revision
     assert store.handover(command, current, now)
     assert store.record(command, current, now) == receipt
-    second = core.LocalStore(tmp_path / 'quality.db')
+    second = store_type(tmp_path / 'quality.db')
     assert second.operation(command.operation_id, current, now) == receipt
     assert second.record(command, current, now) == receipt
     assert second.db.execute('SELECT count(*) FROM quality_outbox').fetchone()[0] == 1
@@ -60,7 +54,7 @@ def test_positive_duplicate_restart(sample, tmp_path):
 ])
 def test_denied_and_stale(sample, field, value):
     store, command, current, now = sample
-    with pytest.raises(core.Refused):
+    with pytest.raises(Refused):
         store.record(command, changed(current, **{field: value}), now)
     assert store.db.execute('SELECT count(*) FROM quality_operations').fetchone()[0] == 0
 
@@ -71,7 +65,7 @@ def test_time_boundaries(sample, delta, allowed):
     if allowed:
         store.record(command, current, now + timedelta(seconds=delta))
     else:
-        with pytest.raises(core.Refused):
+        with pytest.raises(Refused):
             store.record(command, current, now + timedelta(seconds=delta))
 
 
@@ -86,13 +80,13 @@ def test_failure_rework_then_current_check(sample, field):
     failed = changed(command, lines=[line])
     assert store.record(failed, current, now)['state'] == 'rework'
     assert not store.handover(failed, current, now)
-    with pytest.raises(core.Refused, match='new_work_required'):
+    with pytest.raises(Refused, match='new_work_required'):
         store.record(changed(command, operation_id=UUID(int=54), expected_revision=1), current, now)
     updated = changed(current, work_revision=2)
     passed = changed(command, operation_id=UUID(int=55), work_revision=2, expected_revision=1)
     assert store.record(passed, updated, now)['revision'] == 2
     assert store.handover(passed, updated, now)
-    with pytest.raises(core.Refused):
+    with pytest.raises(Refused):
         store.handover(passed, changed(updated, incident_open=True), now)
 
 
@@ -100,11 +94,11 @@ def test_conflict_stale_missing_and_revoked_lookup(sample):
     store, command, current, now = sample
     store.record(command, current, now)
     for candidate in [changed(command, expected_revision=1), changed(command, operation_id=UUID(int=66))]:
-        with pytest.raises(core.Refused):
+        with pytest.raises(Refused):
             store.record(candidate, current, now)
-    with pytest.raises(core.Refused):
+    with pytest.raises(Refused):
         store.operation(command.operation_id, changed(current, permitted=False), now)
-    with pytest.raises(core.Refused):
+    with pytest.raises(Refused):
         store.operation(UUID(int=999), current, now)
 
 
@@ -123,7 +117,7 @@ def test_fixtures():
 def test_missing_applicable_test(sample):
     store, command, current, now = sample
     plan = {command.lines[0].line_id: {'actual', 'pressure'}}
-    with pytest.raises(core.Refused, match='required_tests'):
+    with pytest.raises(Refused, match='required_tests'):
         store.record(command, changed(current, required_tests=plan), now)
 
 
@@ -140,12 +134,12 @@ def test_atomic_rollback(sample):
 
 def test_timeout_retains_operation(sample):
     import asyncio
-    adapter_module = load('quality_adapter', 'services/service-operations/modules/quality/adapter.py')
+    adapter_type = module.load('adapter.py:Adapter')
     store, command, current, now = sample
     class Provider:
         async def current(self, principal, job_id, organization_id):
             raise TimeoutError()
-    adapter = adapter_module.Adapter(store, Provider())
+    adapter = adapter_type(store, Provider())
     result = asyncio.run(adapter.record(command, object()))
     assert result['state'] == 'pending'
     assert result['operation_id'] == str(command.operation_id)

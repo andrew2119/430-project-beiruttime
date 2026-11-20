@@ -1,13 +1,8 @@
 """Private quality evaluation. Persistence callers supply fresh trusted source facts."""
 import json
 import sqlite3
-from pathlib import Path
-import importlib.util
 
-_contract_path = Path(__file__).resolve().parents[4] / 'packages/contracts-service/quality/v1.py'
-_spec = importlib.util.spec_from_file_location('quality_contract_v1', _contract_path)
-contract = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(contract)
+from bt_contracts.service.quality import v1 as contract
 
 
 class Refused(ValueError):
@@ -15,11 +10,13 @@ class Refused(ValueError):
 
 
 def authorize(command, current, now):
+    if not contract.reviewer_permitted(command.actor_id, current):
+        raise Refused('denied')
     if not contract.current_matches(command, current, now):
-        raise Refused('denied_or_stale_source')
+        raise Refused('stale_revision')
 
 
-def evaluate(command, current):
+def evaluate(command, current, *, verify_observations=False):
     if {line.line_id for line in command.lines} != current.required_line_ids:
         raise Refused('required_lines')
     if any({test.key for test in line.tests} != current.required_tests[line.line_id] for line in command.lines):
@@ -29,6 +26,12 @@ def evaluate(command, current):
     if not (current.custody_current and current.payment_held and current.commitment_current
             and current.accepted_current) or current.incident_open:
         raise Refused('service_hold')
+    if verify_observations:
+        for line in command.lines:
+            digest = contract.observation_digest(
+                {test.key: test.actual for test in line.tests}, line.fit.actual, line.returned_parts.actual)
+            if current.observation_digests.get(line.line_id) != digest:
+                raise Refused('work_observation_mismatch')
     return 'satisfactory' if all(check.satisfactory for line in command.lines
         for check in (*line.tests, line.condition, line.fit, line.returned_parts)) else 'rework'
 

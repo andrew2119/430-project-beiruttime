@@ -1,5 +1,46 @@
 {
   "$defs": {
+    "LineObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "line_id": {
+          "format": "uuid",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "tests": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "maxProperties": 30,
+          "minProperties": 1,
+          "title": "Tests",
+          "type": "object"
+        },
+        "fit": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "^\\S.*",
+          "title": "Fit",
+          "type": "string"
+        },
+        "returned_parts": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "^\\S.*",
+          "title": "Returned Parts",
+          "type": "string"
+        }
+      },
+      "required": [
+        "line_id",
+        "tests",
+        "fit",
+        "returned_parts"
+      ],
+      "title": "LineObservation",
+      "type": "object"
+    },
     "Part": {
       "additionalProperties": false,
       "properties": {
@@ -116,6 +157,18 @@
       "title": "Expected Revision",
       "type": "integer"
     },
+    "scope_revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Scope Revision",
+      "type": "integer"
+    },
+    "assignment_revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Assignment Revision",
+      "type": "integer"
+    },
     "source_revision": {
       "minimum": 1,
       "title": "Source Revision",
@@ -172,6 +225,15 @@
       },
       "maxItems": 20,
       "title": "Readings",
+      "type": "array"
+    },
+    "observations": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/LineObservation"
+      },
+      "maxItems": 100,
+      "title": "Observations",
       "type": "array"
     },
     "note": {

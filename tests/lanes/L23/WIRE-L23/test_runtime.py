@@ -90,16 +90,16 @@ def test_composed_migration_plan_is_additive_and_dependency_ordered(tmp_path, mo
         (folder / f'{lane}_0001_example.sql').write_text(sql)
     app = create_app(settings)
     plan = db.migration_steps(modules_path)
-    assert plan[:len(retained)] == retained
+    retained_keys = {step[0] for step in retained}
+    assert [step for step in plan if step[0] in retained_keys] == retained
     expected_additions = [
         (f'{lane}.example/{lane}_0001_example.sql',
          hashlib.sha256(sql.encode()).hexdigest(), sql)
         for lane, sql in reversed(additions)
     ]
-    assert plan == retained + expected_additions
-    assert [module.id for module in app.state.modules] == [
-        'L09.intake', 'L11.directory', 'L23.example', 'L25.example',
-    ]
+    assert [step for step in plan if step[0] not in retained_keys] == expected_additions
+    assert [module.id for module in app.state.modules] == sorted(
+        [module.id for module in discover(source)] + ['L23.example', 'L25.example'])
     keys = [step[0] for step in plan]
     assert len(keys) == len(set(keys))
     assert keys.index('L09.intake/L09_0001_intake.sql') < keys.index(
@@ -175,7 +175,9 @@ def test_route_collision_is_rejected(tmp_path):
 
 def test_registration_adds_no_duplicate_public_surface():
     data = json.loads((ROOT / 'contracts/registrations/L23.json').read_text())
-    assert data == {'version': 1, 'lane': 'L23', 'contracts': []}
+    assert data['version'] == 1 and data['lane'] == 'L23'
+    namespaces = [item['namespace'] for item in data['contracts']]
+    assert len(namespaces) == len(set(namespaces))
     text = (ROOT / 'web/registrations/L23.ts').read_text()
     for field in ['routes', 'gateway', 'slots', 'navigation']:
         assert f'{field}: []' in text

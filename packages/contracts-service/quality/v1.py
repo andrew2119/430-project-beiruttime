@@ -1,6 +1,8 @@
 """Versioned private quality boundary."""
 from datetime import datetime
-from typing import Literal
+from hashlib import sha256
+import json
+from typing import Annotated, Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, AwareDatetime, model_validator
 
@@ -55,8 +57,25 @@ class Record(Binding):
         return self
 
 
+def observation_digest(tests: dict[str, str], fit: str, returned_parts: str) -> str:
+    body = json.dumps(dict(tests=tests, fit=fit, returned_parts=returned_parts), sort_keys=True)
+    return sha256(body.encode()).hexdigest()
+
+
+class RepairScope(Model):
+    case_id: UUID
+    assessment_id: UUID
+    buyer_id: UUID
+
+
 class Current(Binding):
     actor_id: UUID
+    source_revision: StrictInt | None = Field(default=None, ge=1)
+    custody_order_id: UUID | None = None
+    custody_received_at: AwareDatetime | None = None
+    custody_receipt_id: UUID | None = None
+    custody_revision: StrictInt | None = Field(default=None, ge=1)
+    repair_scope: RepairScope | None = Field(default=None, exclude=True)
     assessor_id: UUID
     approver_id: UUID
     performer_ids: frozenset[UUID]
@@ -68,6 +87,8 @@ class Current(Binding):
     seller_type: Literal['brand', 'dealer']
     required_line_ids: frozenset[UUID] = Field(min_length=1, max_length=1000)
     completed_line_ids: frozenset[UUID]
+    observation_digests: dict[UUID, Annotated[str, Field(pattern=r'^[a-f0-9]{64}$')]] = Field(
+        default_factory=dict, max_length=1000)
     required_tests: dict[UUID, frozenset[str]] = Field(min_length=1, max_length=1000)
     custody_current: StrictBool
     payment_held: StrictBool
@@ -86,10 +107,14 @@ class Current(Binding):
         return self
 
 
-def current_matches(record: Record, current: Current, now: datetime):
-    return (now.tzinfo is not None and current.checked_at <= now < current.valid_until
-            and all(getattr(record, key) == getattr(current, key) for key in Binding.model_fields)
-            and record.actor_id == current.actor_id == current.quality_reviewer_id
+def reviewer_permitted(actor_id: UUID, current: Current):
+    return (actor_id == current.actor_id == current.quality_reviewer_id
             and current.permitted and current.qualified and current.assessor_qualified and current.approver_qualified
             and len({current.assessor_id, current.approver_id, current.quality_reviewer_id}) == 3
             and current.quality_reviewer_id not in current.performer_ids)
+
+
+def current_matches(record: Record, current: Current, now: datetime):
+    return (reviewer_permitted(record.actor_id, current)
+            and now.tzinfo is not None and current.checked_at <= now < current.valid_until
+            and all(getattr(record, key) == getattr(current, key) for key in Binding.model_fields))

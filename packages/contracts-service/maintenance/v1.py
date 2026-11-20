@@ -78,7 +78,7 @@ class Photo(Contract):
     content_base64: str = Field(min_length=4,max_length=349528)
     safe_photo_declared: StrictBool
 
-class RequestAuthority(Contract):
+class AdmissionAuthority(Contract):
     actor_id: UUID
     subject_id: UUID
     watch_id: UUID
@@ -94,4 +94,7 @@ class RequestAuthority(Contract):
     business_active: StrictBool
     assessment_supported: StrictBool
     commitment_available: StrictBool
+
+
+class RequestAuthority(AdmissionAuthority):
     private_refs_current: StrictBool

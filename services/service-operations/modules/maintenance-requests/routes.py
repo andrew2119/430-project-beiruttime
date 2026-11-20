@@ -1,17 +1,19 @@
 """Request transport. Composition supplies the current-authority provider."""
 import asyncio
+import json
 from uuid import UUID
 from fastapi import APIRouter, Depends, Request, HTTPException
 from bt_contracts.service.maintenance.v1 import Request as MaintenanceRequest, Context, Photo
 from bt_runtime.app.db import unit_of_work
 from .commands import submit, lookup, Rejected
+from .provider import Provider, identity as current_identity
 
 router = APIRouter(prefix='/v1/maintenance', tags=['maintenance requests'])
 
 async def identity(request: Request):
     resolver = getattr(request.app.state, 'maintenance_identity', None)
     if resolver is None:
-        raise HTTPException(503)
+        resolver = current_identity
     try:
         return await asyncio.wait_for(resolver(request), timeout=1.2)
     except (TimeoutError, ConnectionError):
@@ -19,7 +21,7 @@ async def identity(request: Request):
 
 @router.post('/requests', status_code=201)
 async def create(body: MaintenanceRequest, request: Request, actor_id=Depends(identity)):
-    provider = getattr(request.app.state, 'maintenance_provider', None)
+    provider = getattr(request.app.state, 'maintenance_provider', None) or Provider(request)
     if provider is None:
         raise HTTPException(503)
     def transaction(operation_id):
@@ -33,26 +35,25 @@ async def create(body: MaintenanceRequest, request: Request, actor_id=Depends(id
 
 @router.get('/operations/{operation_id}')
 async def operation(operation_id: UUID, organization_id: UUID, request: Request, actor_id=Depends(identity)):
-    provider = getattr(request.app.state, 'maintenance_provider', None)
+    provider = getattr(request.app.state, 'maintenance_provider', None) or Provider(request)
     if provider is None:
         raise HTTPException(503)
+    async with request.app.state.pool.acquire() as tx:
+        row = await lookup(operation_id, actor_id=actor_id, organization_id=organization_id, tx=tx)
+    if row is None:
+        raise HTTPException(404)
     try:
-        allowed = await asyncio.wait_for(provider.operation_access(actor_id, organization_id, operation_id), timeout=1.2)
+        allowed = await asyncio.wait_for(provider.operation_access(
+            actor_id, organization_id, operation_id, row['watch_id'], row['intervention']), timeout=1.2)
     except (TimeoutError, ConnectionError):
         raise HTTPException(503) from None
-    async with request.app.state.pool.acquire() as tx:
-        try:
-            result = await lookup(operation_id, actor_id=actor_id, organization_id=organization_id,
-                current_permission=allowed is True, tx=tx)
-        except Rejected:
-            raise HTTPException(403) from None
-    if result is None:
-        raise HTTPException(404)
-    return result
+    if allowed is not True:
+        raise HTTPException(403)
+    return json.loads(row['result'])
 
 @router.get('/context/{watch_id}', response_model=Context)
 async def context(watch_id: UUID, request: Request, actor_id=Depends(identity)):
-    provider = getattr(request.app.state, 'maintenance_provider', None)
+    provider = getattr(request.app.state, 'maintenance_provider', None) or Provider(request)
     if provider is None:
         raise HTTPException(503)
     try:
@@ -78,7 +79,7 @@ async def photo(body: Photo, request: Request, actor_id=Depends(identity)):
         'image/webp': content.startswith(b'RIFF') and content[8:12] == b'WEBP'}
     if not 1 <= len(content) <= 262144 or not signatures[body.media_type]:
         raise HTTPException(422)
-    provider = getattr(request.app.state, 'maintenance_provider', None)
+    provider = getattr(request.app.state, 'maintenance_provider', None) or Provider(request)
     if provider is None:
         raise HTTPException(503)
     # The provider atomically rechecks scope, strips metadata, enforces ten files

@@ -9,7 +9,7 @@ class CaseLine(Contract):
     kind: str = Field(min_length=1, max_length=80, pattern=r"^[a-z][a-z0-9_.-]*$")
     description: str = Field(min_length=1, max_length=2000)
     required: StrictBool
-    amount_minor: StrictInt = Field(ge=0, le=999999999999)
+    amount_minor: StrictInt = Field(ge=0, le=9_000_000_000_000)
     currency: Literal['USD'] = 'USD'
     assessment_id: UUID
     assessment_revision: StrictInt = Field(ge=1)
@@ -35,6 +35,23 @@ class Scope(Contract):
             raise ValueError('Every mandatory line requires explicit acceptance')
         return sum(line.amount_minor for line in self.lines if line.line_id in self.accepted_line_ids)
 
+def accepted_payable(quote, line_subtotal: int) -> int:
+    """Verify the acknowledged USD payable against the selected work and fee."""
+    decision = quote['decision']
+    fee = quote['assessment_fee_minor']
+    amounts = decision['amounts']
+    payable = amounts['payable_minor']
+    if (type(line_subtotal) is not int or line_subtotal < 0
+            or type(fee) is not int or fee < 0
+            or type(amounts['assessment_fee_minor']) is not int
+            or amounts['assessment_fee_minor'] != fee
+            or (fee and decision['accepted_fee_lines']['assessment'] is not True)
+            or type(payable) is not int or payable <= 0
+            or payable != line_subtotal + fee):
+        raise ValueError('invalid_accepted_payable')
+    return payable
+
+
 class ScopeReceipt(Contract):
     schema_version: Literal['service.case-lines.v1'] = 'service.case-lines.v1'
     operation_id: UUID
@@ -53,6 +70,9 @@ class ScopeReceipt(Contract):
     pending_reason: str | None = None
     next_actor: Literal['customer','business','support']
     next_review_at: AwareDatetime | None = None
+    case_id: UUID | None = None
+    assessment_id: UUID | None = None
+    assessment_revision: StrictInt | None = Field(default=None, ge=1)
 
 OPERATIONS = {
     'current': ('GET', '/v1/case-lines/{request_id}'),

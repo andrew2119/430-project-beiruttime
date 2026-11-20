@@ -36,6 +36,18 @@
       "title": "Expected Revision",
       "type": "integer"
     },
+    "scope_revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Scope Revision",
+      "type": "integer"
+    },
+    "assignment_revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Assignment Revision",
+      "type": "integer"
+    },
     "source_revision": {
       "minimum": 1,
       "title": "Source Revision",
@@ -109,6 +121,29 @@
       "format": "date-time",
       "title": "Escalation At",
       "type": "string"
+    },
+    "next_action": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Next Action"
+    },
+    "missing_observation_line_ids": {
+      "default": [],
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "maxItems": 100,
+      "title": "Missing Observation Line Ids",
+      "type": "array"
     },
     "release_eligible": {
       "const": false,

@@ -6,7 +6,12 @@ import unittest
 from PIL import Image, PngImagePlugin
 from bt_contracts_core.errors import PublicError
 
-spec = importlib.util.spec_from_file_location('intake_photo', Path(__file__).resolve().parents[4] / 'services/service-operations/modules/intake/photo.py')
+MODULES = Path('/app/modules')
+if not MODULES.is_dir():
+    MODULES = Path(__file__).resolve().parents[4] / 'services/service-operations/modules'
+
+
+spec = importlib.util.spec_from_file_location('intake_photo', MODULES / 'intake/photo.py')
 photo = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(photo)
 
@@ -15,7 +20,7 @@ class PrivatePhotos(unittest.TestCase):
     def test_declared_image_dependency_is_discoverable(self):
         import json
         from bt_runtime.modules import discover
-        manifest = Path(__file__).resolve().parents[4] / 'services/service-operations/modules/intake/module.json'
+        manifest = MODULES / 'intake/module.json'
         dependencies = json.loads(manifest.read_text())['dependencies']
         self.assertIn('Pillow', dependencies)
         self.assertEqual([module.id for module in discover(manifest.parent)], ['L09.intake'])

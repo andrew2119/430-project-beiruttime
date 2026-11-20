@@ -26,6 +26,8 @@ class OpeningAuthority(Contract):
     quote_revision: StrictInt = Field(ge=1)
     accepted_fee_minor: StrictInt = Field(ge=0,le=999999999999)
     currency: Literal['USD']
+    maintenance_request_id: UUID | None = None
+    reservation_input_watch_revision: StrictInt | None = Field(default=None, ge=1)
 
 class RecordAccess(Contract):
     actor_id: UUID

@@ -104,3 +104,36 @@ through the private operation lookup, without reconstructing a command after rem
 Correction admission requires a qualified responsible person from assign_followup;
 a missing or invalid assignment returns unavailable and rolls back all local changes.
 The follow-up provider must verify current qualification before returning a reference.
+
+The registered PostgreSQL module mounts claim, command, read and operation routes, plus the authenticated producer `GET /internal/v1/brand-assessments/{assessment_id}/current` for Pricing and Catalog. The assessment form retains the full parts, limitations and lead-time findings. Quote scope requires assessor-supplied assessed lines and a technical summary. A feasible decision submitted without both scope fields retains its assessment acknowledgement and reports `quote_ready: false`. Earlier acknowledgements with generated scope stay recoverable and are ineligible for quote export. Private parts notes, limitations and lead-time basis stay in the private record. A submission with only one scope field returns 422 with code `assessment_scope_required` and leaves the claim revision and operation history unchanged. The current response supplies `id`, `revision`, `request_id`, `request_revision`, watch, business, buyer, assignment and capability bindings, `status: feasible`, `current: true`, USD, assessed lines and exact line identifiers.
+
+The authenticated Catalog read `GET /internal/v2/customization-requests/{request_id}` must supply the current request, brand, buyer, configuration and option revisions. Independent qualification supplied through `assessment_qualification` binds the canonical watch identifier and revision to the same request revision. Any watch fields supplied by Catalog must agree with that binding. The separate `assessment_followup` dependency supplies current responsible-operator authority for correction. Unavailable qualification withholds claim and export, and unavailable follow-up withholds correction.
+
+PostgreSQL correction recovery uses `POST /v1/brand-assessments/{subject_id}/operations/{operation_id}/recovery` with current business write permission and the original claimant. Each invocation reserves at most one of five delivery attempts before sending. The delay after each reservation increases by 30 seconds. The final reservation puts the retained responsible operator in charge of follow-up. Delivery uses the published `POST /v2/customization-requests/{request_id}/corrections?organization_id={brand_id}` with the retained revision and five option selections, original idempotency key, signed service provenance and current human authority. Completion binds the durable acknowledgement to the original operation through the authenticated correction exchange and checks the canonical watch against current qualification for the next request revision. The acknowledgement must also match the request, buyer, brand and configuration. The original local operation acknowledgement is immutable. The current assessment record reports recovery progress.
+
+Correction submission attempts delivery after committing the local operation. Operation lookup can retry a due delivery and reports the retained correction's progress. Submission, lookup and explicit recovery share the same retry schedule and attempt limit.
+
+`authority.py` defines the authenticated authority operations and strict response shapes. The local claim revision and the source assignment revision are retained separately. Current assessment uses one authority snapshot for verification and output, including the current option set. Previously retained assessments without a source assignment binding require renewed assessment.
+
+Operation lookup projects a redacted `revised` summary when the current claimant's source bindings have changed. The original acknowledgement remains immutable in storage.
+
+The private current assessment exposes `quote_ready`. A feasible record needs assessed lines and a technical summary to become quote-ready. Earlier records without scope require a new assessment operation. The current route publishes the complete assessed scope, including optional lines, and preserves each line’s `mandatory` flag for quote validation. The claimant can submit revised findings with a new assessment operation against the current record revision.
+
+New command acknowledgements retain `quote_ready` as of submission. For a feasible assessment, the form submits the assessor's `technical_summary` and `lines` in the same command and uses the acknowledgement to distinguish saved findings from a quote-ready assessment. Each assessed line has a stable UUID, label, kind and mandatory flag. Use the private current read to check live readiness after recovering a historic acknowledgement.
+
+When the source assignment advances, the newly qualified assignee can read the record and claim revisions needed to replace the stale claim. The reassignment view withholds the previous claimant's findings and receipts. A pending correction retains its existing recovery process.
+
+Correction operation IDs must use ASCII letters, digits, underscores, hyphens, colons or periods. An invalid ID is rejected before the correction or its delivery is recorded.
+
+An assessor can complete an earlier feasible assessment through `POST /v1/brand-assessments/{subject_id}/commands`. Read the current claim, send a new `assess` operation with its revisions, and submit the feasible decision with its technical basis. Supply the assessed lines and technical summary together to make the assessment eligible for a quote. Use the assessment ID from the new acknowledgement for the quote. Retry an uncertain submission with the original operation ID.
+
+The internal current producer exposes only assessed scope, identifiers, revisions and approval authority needed by the consuming services. The claimant reads private findings and recovery through the scoped assessment routes.
+
+The current claimant can reassign to an independently qualified replacement. The signed eligibility read checks the replacement and binds the current source assignee and assignment revision. The handoff advances the local claim and operation revisions in one transaction. The replacement can continue under that local claim while the source assignment remains current. The original claimant can recover the handoff acknowledgement under the original operation reference. Writes recheck the authority deadline after replacement eligibility or correction follow-up is resolved.
+
+Pricing's quote path requires the authenticated Catalog current request DTO to include
+`watch_id` as a canonical UUID string for the requested revision. It compares that
+field with the current assessment's `watch_id`. Both values must resolve to the
+same canonical watch bound by current qualification. The request's free-text
+`watch_reference` is private and carries no authority for this comparison. Connected
+quote proof depends on Catalog publishing this binding.

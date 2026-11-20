@@ -1,5 +1,22 @@
 from typing import Annotated, Literal
-from pydantic import BaseModel, ConfigDict, Field
+from uuid import UUID
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class AssessedLine(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    id: str = Field(min_length=1, max_length=100)
+    label: str = Field(min_length=1, max_length=160)
+    kind: Literal['part', 'labor']
+    mandatory: bool
+    part_reference: str | None = Field(default=None, max_length=100)
+
+    @field_validator('id')
+    @classmethod
+    def valid_uuid(cls, value: str) -> str:
+        UUID(value)
+        # Preserve the submitted spelling in operation digests and receipts.
+        return value
 
 
 class Command(BaseModel):
@@ -20,4 +37,12 @@ class Command(BaseModel):
     parts: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field(default_factory=list, max_length=50)
     limitations: str = Field(default='', max_length=4000)
     lead_time_basis: str = Field(default='', max_length=2000)
+    lines: list[AssessedLine] = Field(default_factory=list, max_length=40)
+    technical_summary: str = Field(default='', max_length=2000)
     reason: str = Field(default='', max_length=2000)
+
+    @model_validator(mode='after')
+    def unique_line_ids(self):
+        if len({UUID(line.id) for line in self.lines}) != len(self.lines):
+            raise ValueError('duplicate_line')
+        return self
