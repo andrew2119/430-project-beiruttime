@@ -9,12 +9,18 @@ import shutil
 import secrets
 import stat
 import subprocess
-import tempfile
 import time
 from urllib.parse import unquote, urlsplit
 
+from byte_backup import ByteBackupError, export_bytes, metadata, restore_bytes
+from current_authority import check_unaffected, reconcile_identity
+from handoff import publish, workspace
 from fixtures import DOMAINS
+from privacy_watermarks import check_current, from_rows
 from restore import CONTRACT, digest
+from producer_reads import PRODUCER_READS, ProvenanceError, validate_provenance
+from recovery_cases import recovery_cases
+from recovery_runtime import open_runtime
 
 ROOT = Path(__file__).resolve().parents[4]
 INVARIANTS = {
@@ -25,7 +31,7 @@ INVARIANTS = {
 }
 # Only reviewed, versioned producer reads belong here. Run input cannot add reads.
 # Each entry must check durable operation provenance as well as current facts.
-PRODUCER_READS = {}
+
 
 CASES = ('nine_database_restore', 'migration', 'I07', 'O08', 'S11', 'A10', 'file_store')
 
@@ -74,7 +80,7 @@ def producer_read(specification, name):
 
 def validated_operation_ids(specification, name):
     operations = specification.get('operation_ids')
-    if (not isinstance(operations, list) or not operations
+    if (not isinstance(operations, list) or not operations or len(operations) > 10
             or any(not isinstance(value, str) or not value.strip() for value in operations)
             or len(set(operations)) != len(operations)):
         raise CapabilityError('connected_operation_inputs:' + name)
@@ -150,10 +156,20 @@ async def inventory(connection):
     return result
 
 
+def verify_saved_inventory(before, restored, domain):
+    # Privacy reconciliation cannot repair a damaged backup into passing proof.
+    if restored != before:
+        raise CapabilityError('restored_rows_mismatch:' + domain)
+
+
 async def probe(connection, specification, name):
     # Read-only transactions prohibit producer queries from creating results.
     async with connection.transaction(readonly=True):
         rows = await connection.fetch(producer_read(specification, name), specification['operation_ids'])
+    try:
+        validate_provenance([dict(row) for row in rows], specification['operation_ids'], name)
+    except ProvenanceError as failure:
+        raise CapabilityError(str(failure)) from None
     if (len(rows) != len(specification['operation_ids'])
             or {row['operation_id'] for row in rows} != set(specification['operation_ids'])
             or any(row['passed'] is not True or any(row[field] is not True for field in INVARIANTS[name])
@@ -228,14 +244,46 @@ def files_restore(specification, target):
         raise CapabilityError('restored_tombstones')
 
 
-async def connected(run, port, record):
+def checked_file_rows(rows, specification):
+    rows = [dict(row) for row in rows]
+    try:
+        metadata(rows)
+    except ByteBackupError as failure:
+        raise CapabilityError(str(failure)) from None
+    requested = validated_operation_ids(specification, 'file_store')
+    try:
+        validate_provenance(rows, requested, 'file_store')
+    except ProvenanceError as failure:
+        raise CapabilityError(str(failure)) from None
+    if (len(rows) != len(requested)
+            or {row['operation_id'] for row in rows} != set(requested)):
+        raise CapabilityError('file_operation_provenance')
+    return rows
+
+
+def export_producer_bytes(rows, specification, target):
+    try:
+        return export_bytes(checked_file_rows(rows, specification), target)
+    except ByteBackupError as failure:
+        raise CapabilityError(str(failure)) from None
+
+
+def restore_producer_bytes(manifest, rows, specification, source, target):
+    try:
+        return restore_bytes(manifest, checked_file_rows(rows, specification), source, target)
+    except ByteBackupError as failure:
+        raise CapabilityError(str(failure)) from None
+
+
+async def connected(run, port, record, backup=None, retain=None, recovery_provider=None):
     import asyncpg
     urls, inputs = load_inputs(run)
     for binary in ('initdb', 'pg_ctl', 'pg_dump', 'pg_restore'):
         if not shutil.which(binary) or ' 17.' not in execute([binary, '--version']):
             raise CapabilityError('postgresql_17:' + binary)
-    with tempfile.TemporaryDirectory(prefix='e04-', dir=run) as temporary:
-        work = Path(temporary)
+    operations = summary_operation_ids(run)
+    recovered_operations = set()
+    with workspace(run, backup, record['source_revision'], operations) as (work, saved):
         cluster = work / 'cluster'
         password = secrets.token_hex(24)
         password_file = work / 'password'
@@ -258,28 +306,54 @@ async def connected(run, port, record):
                     source = await asyncpg.connect(urls[domain])
                     destination = None
                     try:
-                        async with source.transaction(isolation='repeatable_read', readonly=True):
-                            if not 170000 <= int(await source.fetchval('SHOW server_version_num')) < 180000:
-                                raise CapabilityError('source_postgresql_17')
-                            snapshot = await source.fetchval('SELECT pg_export_snapshot()')
-                            before = await inventory(source)
-                            expected = {}
-                            for name, spec in inputs['probes'].items():
-                                if spec['domain'] == domain:
-                                    expected[name] = await probe(source, spec, name)
-                            dump = work / (domain + '.dump')
-                            command, env = database_plan(urls[domain], 'pg_dump', '--format=custom', '--no-owner', '--no-acl', '--snapshot=' + snapshot, '--file=' + str(dump))
-                            await asyncio.to_thread(execute, command, env)
+                        if not 170000 <= int(await source.fetchval('SHOW server_version_num')) < 180000:
+                            raise CapabilityError('source_postgresql_17')
+                        if saved is None:
+                            async with source.transaction(isolation='repeatable_read', readonly=True):
+                                snapshot = await source.fetchval('SELECT pg_export_snapshot()')
+                                before = await inventory(source)
+                                expected = {}
+                                for name, spec in inputs['probes'].items():
+                                    if spec['domain'] == domain:
+                                        expected[name] = await probe(source, spec, name)
+                                dump = work / (domain + '.dump')
+                                command, env = database_plan(urls[domain], 'pg_dump', '--format=custom', '--no-owner', '--no-acl', '--snapshot=' + snapshot, '--file=' + str(dump))
+                                await asyncio.to_thread(execute, command, env)
+                        else:
+                            before = saved['domains'][domain]['inventory']
+                            current_inventory = await inventory(source)
+                            current_schema = {name: value for name, value in current_inventory.items()
+                                              if 'migration_ledger' in name}
+                            if current_schema != saved['domains'][domain]['schema_revision']:
+                                raise CapabilityError('backup_schema_revision_mismatch')
+                            dump = backup / (domain + '.dump')
+                            expected = {name: await probe(source, spec, name)
+                                        for name, spec in inputs['probes'].items()
+                                        if spec['domain'] == domain}
                         database = 'e04_' + str(index)
                         await admin.execute('CREATE DATABASE ' + quote(database))
                         await asyncio.to_thread(execute, ['pg_restore', '--host=127.0.0.1', '--port=' + str(port), '--username=e04_owner', '--dbname=' + database, '--no-owner', '--no-acl', '--exit-on-error', str(dump)], private_env)
                         private_url = f'postgresql://e04_owner:{password}@127.0.0.1:{port}/{database}'
                         destination = await asyncpg.connect(private_url)
-                        if await inventory(destination) != before:
-                            raise CapabilityError('restored_rows_mismatch:' + domain)
+                        verify_saved_inventory(before, await inventory(destination), domain)
+                        if domain == 'identity':
+                            # Read revisions and authority from one current source snapshot.
+                            async with source.transaction(isolation='repeatable_read', readonly=True):
+                                expected = {name: await probe(source, spec, name)
+                                            for name, spec in inputs['probes'].items()
+                                            if spec['domain'] == domain}
+                                watermarks = from_rows(expected.get('I07', []), operations)
+                                if saved is not None:
+                                    check_current(saved['privacy_watermarks'], watermarks, operations)
+                                authority = await reconcile_identity(source, destination)
+                            check_unaffected(before, await inventory(destination))
+                            record['identity_authority'] = authority
+                            record['privacy_watermarks'] = watermarks
                         for name, expected_rows in expected.items():
-                            if await probe(destination, inputs['probes'][name], name) != expected_rows:
+                            restored_rows = await probe(destination, inputs['probes'][name], name)
+                            if restored_rows != expected_rows:
                                 raise CapabilityError('restored_invariant_mismatch:' + name)
+                            recovered_operations.update(row['operation_id'] for row in restored_rows)
                         await migration(destination, private_url, domain)
                         record['databases'][domain] = before
                     finally:
@@ -289,12 +363,30 @@ async def connected(run, port, record):
                 file_spec = inputs['file_store']
                 current = await asyncpg.connect(urls[file_spec['domain']])
                 try:
+                    if saved is None:
+                        async with current.transaction(isolation='repeatable_read', readonly=True):
+                            rows = await current.fetch(producer_read(file_spec, 'file_store'), file_spec['operation_ids'])
+                            manifest = export_producer_bytes(rows, file_spec, work / 'backup-files')
+                    else:
+                        manifest = saved['files']
+                    # Fresh authority is intentionally outside the backup snapshot.
                     async with current.transaction(isolation='repeatable_read', readonly=True):
-                        rows = await current.fetch(producer_read(file_spec, 'file_store'), file_spec['operation_ids'])
-                        if not rows or any(row['current'] is not True for row in rows):
-                            raise CapabilityError('current_file_provider_facts')
-                        files_restore({'root': file_spec['root'], 'files': [dict(row) for row in rows]},
-                                      work / 'restored-files')
+                        rows = await current.fetch(producer_read(file_spec, 'file_store'),
+                                                   file_spec['operation_ids'])
+                        file_result = restore_producer_bytes(
+                            manifest, rows, file_spec,
+                            (backup if saved else work) / 'backup-files', work / 'restored-files')
+                        recovered_operations.update(row['operation_id'] for row in rows)
+                        record['file_authority'] = file_result
+                    record['restored_domains'] = len(record['databases'])
+                    acknowledged = {value for values in operations.values() for value in values}
+                    record['lost_acknowledged_operations'] = sorted(acknowledged - recovered_operations)
+                    if record['lost_acknowledged_operations']:
+                        raise CapabilityError('lost_acknowledged_operations')
+                    record['current_authority_applied'] = 'identity_authority' in record
+                    record['recovery_cases'] = await recovery_cases(recovery_provider, operations)
+                    if retain is not None:
+                        publish(retain, work, record, operations, manifest)
                 finally:
                     await current.close()
             finally:
@@ -304,16 +396,32 @@ async def connected(run, port, record):
                 execute(['pg_ctl', '-D', str(cluster), '-m', 'immediate', '-w', 'stop'])
 
 
+async def invoke(run, port, record, backup=None, retain=None, runtime=None):
+    if runtime is None:
+        await connected(run, port, record, backup, retain)
+        return
+    async with open_runtime(runtime, run, summary_operation_ids(run)) as provider:
+        await connected(run, port, record, backup, retain, recovery_provider=provider)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('--run-dir', required=True, type=Path)
     parser.add_argument('--restore-port', type=int, default=55439)
+    parser.add_argument('--recovery-runtime', metavar='MODULE:FACTORY',
+                        help='installed owning recovery runtime context factory')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--retain-backup', type=Path)
+    mode.add_argument('--consume-backup', type=Path)
     args = parser.parse_args(argv)
     if not 1024 <= args.restore_port <= 65535 or args.restore_port in (54329, 3000, *range(8101, 8110)):
         parser.error('a separate private restore port is required')
     run = args.run_dir.resolve()
     if run == ROOT or ROOT in run.parents:
         parser.error('run directory must be outside the checkout')
+    for artifact in (args.retain_backup, args.consume_backup):
+        if artifact is not None and (artifact.resolve() == ROOT or ROOT in artifact.resolve().parents):
+            parser.error('backup directory must be outside the checkout')
     output = run / 'scenarios' / 'e04'
     output.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(output, 0o700)
@@ -322,7 +430,8 @@ def main(argv=None):
     start = time.monotonic()
     error = None
     try:
-        asyncio.run(connected(run, args.restore_port, record))
+        asyncio.run(invoke(run, args.restore_port, record,
+                           args.consume_backup, args.retain_backup, args.recovery_runtime))
     except CapabilityError as failure:
         error = str(failure)
     except Exception as failure:

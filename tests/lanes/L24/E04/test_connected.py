@@ -1,7 +1,6 @@
 """Command and failure checks without opening a connection."""
 import json
 import os
-from pathlib import Path
 
 import pytest
 
@@ -115,6 +114,8 @@ async def test_producer_invariant_cannot_be_missing_or_false(monkeypatch):
 
     connection = Connection()
     connection.row = {'operation_id': 'test-operation', 'passed': True,
+                      'producer': 'O08', 'source_revision': 1, 'authority_revision': 1,
+                      'durable': True, 'seeded': False, 'synthetic': False, 'authorized': True,
                       **{field: True for field in INVARIANTS['O08']}}
     specification = {'query_id': 'test-read-v1', 'domain': 'identity',
                      'operation_ids': ['test-operation']}
@@ -133,7 +134,7 @@ def register_test_reads(monkeypatch):
 
 def test_unavailable_verified_reads_fail_closed(tmp_path):
     inputs(tmp_path)
-    with pytest.raises(CapabilityError, match='verified_producer_read_unavailable:I07'):
+    with pytest.raises(CapabilityError, match='unverified_producer_read:I07'):
         load_inputs(tmp_path)
 
 
@@ -184,7 +185,7 @@ def test_failed_read_keeps_each_scenarios_operation_ids(tmp_path, monkeypatch):
     expected.update(nine_database_restore=combined, migration=combined)
     assert {row['id']: row['operation_ids'] for row in summary['scenarios']} == expected
     assert all(row['state'] == 'failed' and
-               row['missing_capability'] == 'verified_producer_read_unavailable:I07'
+               row['missing_capability'] == 'unverified_producer_read:I07'
                for row in summary['scenarios'])
     assert summary['connected'] is False
 
@@ -204,3 +205,21 @@ def test_summary_excludes_invalid_ids_without_discarding_other_inputs(tmp_path, 
     assert result['O08'] == ['test-operation']
     assert result['file_store'] == ['test-file-operation']
     assert result['migration'] == ['test-operation', 'test-file-operation']
+
+
+@pytest.mark.parametrize('damage', ['missing_row', 'checksum', 'missing_table'])
+def test_identity_backup_integrity_precedes_authority_repair(damage):
+    from connected import verify_saved_inventory
+
+    table = '"public"."identity_private_evidence"'
+    before = {table: {'rows': 1, 'sha256': 'test-original'}}
+    restored = {table: dict(before[table])}
+    verify_saved_inventory(before, restored, 'identity')
+    if damage == 'missing_row':
+        restored[table]['rows'] = 0
+    elif damage == 'checksum':
+        restored[table]['sha256'] = 'test-corruption'
+    else:
+        restored.clear()
+    with pytest.raises(CapabilityError, match='restored_rows_mismatch:identity'):
+        verify_saved_inventory(before, restored, 'identity')
