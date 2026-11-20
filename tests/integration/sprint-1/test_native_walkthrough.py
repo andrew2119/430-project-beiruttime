@@ -437,6 +437,65 @@ class NativeWalkthroughTests(unittest.TestCase):
                 self.walk.run_phase('onboard')
         pending.assert_not_called()
 
+    def test_authority_rejection_renews_named_actor_and_retries_once(self):
+        for refresh_cookie in (None, 'seller-refresh'):
+            for retry_status in (200, 401):
+                with self.subTest(refresh_cookie=bool(refresh_cookie), retry_status=retry_status):
+                    self.walk.state = {'accounts': {
+                        'seller': {'access_token': 'old-token', 'refresh_cookie': refresh_cookie},
+                        'dealer': {'access_token': 'dealer-token'}}}
+                    self.walk.evidence = []
+                    self.client.cookies.clear.reset_mock()
+                    self.client.cookies.set.reset_mock()
+                    self.client.cookies.get.return_value = 'renewed-refresh'
+                    calls = []
+                    renewed = {'access_token': 'new-token', 'account': {'id': 'seller'}}
+
+                    def request(method, route, **kwargs):
+                        calls.append((method, route, {**kwargs, 'headers': dict(kwargs['headers'])}))
+                        status = 401 if len(calls) == 1 else 200 if len(calls) == 2 else retry_status
+                        response = Mock(status_code=status, headers={})
+                        response.json.return_value = dict(renewed) if len(calls) == 2 else {'email_verified': True}
+                        return response
+
+                    self.client.request.side_effect = request
+                    if retry_status == 401:
+                        with self.assertRaises(AssertionError):
+                            self.walk.call('identity', 'GET', '/v1/contacts', 'seller')
+                    else:
+                        self.assertEqual(self.walk.call('identity', 'GET', '/v1/contacts', 'seller'),
+                                         {'email_verified': True})
+                    self.assertEqual(len(calls), 3)
+                    endpoint = 'refresh' if refresh_cookie else 'login'
+                    self.assertEqual(calls[1][:2], ('POST', '/api/web/v1/identity/v1/accounts/' + endpoint))
+                    self.assertNotIn('Authorization', calls[1][2]['headers'])
+                    self.assertEqual(calls[1][2]['json'], None if refresh_cookie else {
+                        'email': 'seller.s1@example.test', 'password': module.PASSWORD})
+                    self.client.cookies.clear.assert_called_once_with()
+                    if refresh_cookie:
+                        self.client.cookies.set.assert_called_once_with('bt_refresh', refresh_cookie)
+                    else:
+                        self.client.cookies.set.assert_not_called()
+                    self.assertEqual(calls[2][:2], calls[0][:2])
+                    original, retried = calls[0][2], calls[2][2]
+                    self.assertEqual(original['headers']['Authorization'], 'Bearer old-token')
+                    self.assertEqual(retried['headers']['Authorization'], 'Bearer new-token')
+                    original['headers']['Authorization'] = retried['headers']['Authorization']
+                    self.assertEqual(retried, original)
+                    self.assertEqual(self.walk.state['accounts']['seller']['access_token'], 'new-token')
+                    self.assertEqual(self.walk.state['accounts']['seller']['refresh_cookie'], 'renewed-refresh')
+                    self.assertEqual(self.walk.state['accounts']['dealer']['access_token'], 'dealer-token')
+                    self.assertEqual(json.loads(self.walk.path.read_text())['accounts'], self.walk.state['accounts'])
+                    self.assertEqual([row['status'] for row in self.walk.evidence], [401, 200, retry_status])
+
+    def test_unauthenticated_rejection_is_not_retried(self):
+        self.client.request.side_effect = None
+        self.client.request.return_value = Mock(status_code=401, headers={})
+        with self.assertRaises(AssertionError):
+            self.walk.call('identity', 'GET', '/v1/contacts')
+        self.client.request.assert_called_once()
+        self.client.cookies.clear.assert_not_called()
+
     def test_order(self):
         phases = ['accounts', 'bootstrap', 'onboard', 'contacts', 'publication',
                   'auctions', 'bids', 'purchases', 'directory', 'request']

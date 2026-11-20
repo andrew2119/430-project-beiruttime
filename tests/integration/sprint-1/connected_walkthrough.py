@@ -258,6 +258,22 @@ class Walkthrough:
             h['Authorization'] = 'Bearer ' + self.state['accounts'][actor]['access_token']
         response = self.client.request(method, f'/api/web/v1/{service}'+route, json=body, content=content, headers=h)
         self.evidence.append({'service':service,'method':method,'route':route.split('?')[0],'status':response.status_code,'request_id':response.headers.get('x-request-id')})
+        if response.status_code == 401 and actor:
+            # Current authority can invalidate even an unexpired access token.
+            self.client.cookies.clear()
+            refresh_cookie = self.state['accounts'][actor].get('refresh_cookie')
+            if refresh_cookie:
+                self.client.cookies.set('bt_refresh', refresh_cookie)
+                result = self.call('identity', 'POST', '/v1/accounts/refresh')
+            else:
+                result = self.call('identity', 'POST', '/v1/accounts/login',
+                                   body={'email':actor+'.s1@example.test','password':PASSWORD})
+            result['refresh_cookie'] = self.client.cookies.get('bt_refresh')
+            self.state['accounts'][actor] = result
+            self.save()
+            h['Authorization'] = 'Bearer ' + result['access_token']
+            response = self.client.request(method, f'/api/web/v1/{service}'+route, json=body, content=content, headers=h)
+            self.evidence.append({'service':service,'method':method,'route':route.split('?')[0],'status':response.status_code,'request_id':response.headers.get('x-request-id')})
         assert response.status_code in expected, (service,method,route.split('?')[0],response.status_code)
         result = response.json()
         if entry is not None:
