@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {PassThrough} from 'node:stream';
 import {connectedCases, validateRecipe, executeCase, run} from './runner.mjs';
+import {open, readMessages} from './page.mjs';
 const row = connectedCases[0];
 const recipe = {
   boundary:'connected',journey:row.journey,scenario:'positive',steps:[{action:'navigate',path:'/account'},
@@ -23,6 +26,61 @@ function page(change = {}) {
 test('phone matrix includes every language, theme, journey and scenario',()=>{
   assert.equal(connectedCases.length,640);
   assert.equal(new Set(connectedCases.map(row=>row.id)).size,640);
+});
+
+test('a reset on either browser pipe preserves the matrix and lets the next cell run', {timeout:5000}, async () => {
+  const directory = await mkdtemp(join(tmpdir(),'bt-e08-test-'));
+  const rows = connectedCases.filter(row => row.language === 'en' && row.theme === 'light' && row.scenario === 'positive').slice(0,3);
+  const cases = Object.fromEntries(rows.map(row => [row.id,{...recipe,journey:row.journey}]));
+  try {
+    for (const resetPipe of [0,1]) {
+      let opened = 0;
+      let closed = 0;
+      const result = await run({runDir:directory,sourceRevision:'b'.repeat(40),bindings:{cases}},{
+        open: options => {
+          opened++;
+          if (opened === 3) {
+            const stub = page();
+            const receipt = stub.receipt;
+            return {...stub,receipt:async () => {
+              const value = await receipt();
+              return {...value,body:{...value.body,journey:rows[2].journey}};
+            }};
+          }
+          const resetMethod = opened === 1 ? 'Target.createTarget' : 'Emulation.resetPageScaleFactor';
+          return open(options, () => {
+            const command = new PassThrough(), response = new PassThrough();
+            const child = Object.assign(new EventEmitter(),{
+              stdio:[null,null,null,command,response],pid:1,exitCode:null,signalCode:null,
+              kill() {
+                closed++;
+                command.destroy();
+                response.destroy();
+                setImmediate(() => child.emit('exit'));
+              },
+            });
+            readMessages(command, ({id,method}) => {
+              if (method === resetMethod) {
+                [command,response][resetPipe].destroy(Object.assign(Error('test pipe reset'),{code:'ECONNRESET'}));
+              } else {
+                response.write(JSON.stringify({id,result:{targetId:'test-target',sessionId:'test-session'}})+'\0');
+              }
+            });
+            return child;
+          });
+        },
+      });
+      assert.equal(opened,3);
+      assert.equal(closed,2);
+      assert.equal(result.scenarios.length,640);
+      assert.deepEqual(rows.map(row => {
+        const {state,reason} = result.scenarios.find(entry => entry.id === row.id);
+        return [state,reason];
+      }),[['failed','installed-browser-unavailable'],['failed','browser-closed'],['passed',undefined]]);
+    }
+  } finally {
+    await rm(directory,{recursive:true,force:true});
+  }
 });
 test('positive case correlates a new mutation and uncached durable read',async()=>{
   const result = await executeCase(page(),row,recipe);
@@ -103,7 +161,7 @@ test('runner uses four isolated cells and rejects absent scenario actions',async
   } finally { await rm(directory,{recursive:true,force:true}); }
 });
 
-test('all scenario phases execute and reject missing producer observations',async()=>{
+test('legacy phases reject missing producer observations and require typed binding for keyboard and privacy',async()=>{
   const {scenarioRules} = await import('./scenarios.mjs');
   const observations = {
     denied:{allowed:false,state:'denied',mutation_count:0}, stale:{stale:true,state:'denied',mutation_count:0},
@@ -137,6 +195,10 @@ test('all scenario phases execute and reject missing producer observations',asyn
       if (phase?.name === 'logout') signedIn = false;
       return phase ? {...value,body:{...value.body,actor_id:currentActor,signed_in:signedIn,facts:observations[phase.name]}}:value;
     };
+    if (['private-language-retention','keyboard-focus','logout','cross-account'].includes(scenario)) {
+      await assert.rejects(executeCase(stub,{...row,scenario},binding),/scenario-actions-missing/);
+      continue;
+    }
     const result=await executeCase(stub,{...row,scenario},binding);
     assert.match(result.operation_id,/^e08-/);
     if (names.includes('purged')) assert.ok(seen.includes('purged'));
@@ -230,4 +292,32 @@ test('phase receipts preserve the established account and revision across recove
   const logout = [phase('logout',{signed_in:'signed_in'}),phase('purged',{private_state_count:'private_state_count'})];
   await check(logout,{'/logout':{signed_in:false},'/purged':{signed_in:false,private_state_count:0}});
   await assert.rejects(check(logout,{'/logout':{signed_in:false},'/purged':{private_state_count:0}}),/deadline/);
+});
+
+test('a timed-out cell closes its page before the next cell starts in the same group', async () => {
+  const directory = await mkdtemp(join(tmpdir(),'bt-e08-test-'));
+  const [first,second] = connectedCases.filter(row => row.language === 'en' && row.theme === 'light' && row.scenario === 'positive');
+  const events = [];
+  try {
+    const result = await run({runDir:directory,sourceRevision:'b'.repeat(40),timeoutMs:100,
+      bindings:{cases:{[first.id]:recipe,[second.id]:{...recipe,journey:second.journey}}}}, {
+      open:async () => {
+        const current = events.length ? second : first;
+        events.push('open ' + current.id);
+        const stub = page({close:async () => {events.push('close ' + current.id);}});
+        const receipt = stub.receipt;
+        stub.receipt = current === first ? async () => null : async () => {
+          const value = await receipt();
+          return {...value,body:{...value.body,journey:current.journey}};
+        };
+        return stub;
+      },
+    });
+    assert.equal(result.scenarios.length,640);
+    assert.equal(result.scenarios.find(row => row.id === first.id).reason,'observation-deadline');
+    assert.equal(result.scenarios.find(row => row.id === second.id).state,'passed');
+    assert.deepEqual(events,[`open ${first.id}`,`close ${first.id}`,`open ${second.id}`,`close ${second.id}`]);
+  } finally {
+    await rm(directory,{recursive:true,force:true});
+  }
 });
