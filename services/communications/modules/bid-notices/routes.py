@@ -6,10 +6,13 @@ from bt_contracts.comms.bid_notices.receipts import BidNoticeReceipt
 from bt_contracts_core.errors import PublicError
 from bt_runtime.event_http import build_event_router
 from bt_runtime.principal import current_principal
-from .events import accepted
+from .events import accepted, bid_outbid
 
 router = APIRouter()
-router.include_router(build_event_router('L05.bid-notices', {'auction.bid-accepted.v1': ('auction', accepted)}))
+router.include_router(build_event_router('L05.bid-notices', {
+    'auction.bid-accepted.v1': ('auction', accepted),
+    'auction.bid-outbid.v2': ('auction', bid_outbid),
+}))
 
 
 def clients(request):
