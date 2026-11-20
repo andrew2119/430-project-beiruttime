@@ -15,14 +15,29 @@ class SavedSimulatedRecipient(Contract):
     owner_id: UUID
     organization_id: UUID | None
     revision: Minor = Field(ge=1)
-    route: Literal['card', 'whish', 'omt']
-    reference: str = Field(pattern=r'^SIM-RECIPIENT-[0-9a-f-]{36}$')
+    route: Literal['card', 'bank', 'whish', 'omt']
+    reference: str = Field(pattern=r'^(SIM-RECIPIENT-[0-9a-f-]{36}|synthetic_[a-zA-Z0-9_-]{1,64})$')
 
     @model_validator(mode='after')
     def exact_reference(self):
-        if self.reference != 'SIM-RECIPIENT-' + str(self.id):
+        if self.reference.startswith('SIM-RECIPIENT-') and self.reference != 'SIM-RECIPIENT-' + str(self.id):
             raise ValueError('Use the exact saved simulated recipient')
         return self
+
+
+class VerifiedPayoutRecipient(SavedSimulatedRecipient):
+    """Current recipient authority from the private payout recipient boundary."""
+
+    route: Literal['bank', 'whish', 'omt']
+    reference: str = Field(pattern=r'^synthetic_[a-zA-Z0-9_-]{1,64}$')
+
+
+class PayoutTransferBinding(Contract):
+    """Acknowledgement from the private recipient boundary for one journal transfer."""
+
+    schema_version: Literal[1] = 1
+    transfer_id: UUID
+    recipient: VerifiedPayoutRecipient
 
 
 class ReleaseAmounts(Contract):
@@ -69,6 +84,8 @@ class Movement(Contract):
             raise ValueError('Collection alone requires a saved simulated method')
         if (self.kind in {'refund', 'release'}) != (self.destination is not None):
             raise ValueError('Outgoing funds require an immutable saved recipient')
+        if self.kind == 'refund' and (self.destination.route == 'bank' or self.destination.reference.startswith('synthetic_')):
+            raise ValueError('Refund requires the original simulated payment route')
         if (self.kind == 'refund') != (self.original_payment_attempt_id is not None):
             raise ValueError('Refund binds the original confirmed payment attempt')
         if (self.kind == 'release') != (self.release_amounts is not None):

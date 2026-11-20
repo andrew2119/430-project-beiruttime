@@ -24,8 +24,11 @@ async def test_internal_routes_pass_authenticated_producer(modules, monkeypatch)
     async def transaction(pool):
         yield tx
 
-    async def reserve(connection, command, policy, reference, *, producer):
+    async def reserve(connection, command, policy, reference, *, producer, release_guard, bind_refund_custody, bind_release_transfer):
         assert (connection, command, policy, reference, producer) == (tx, body, reader, 'route-check', 'trust')
+        assert release_guard is route.unavailable_release_authority
+        assert bind_refund_custody is True
+        assert callable(bind_release_transfer)
         return {'state': 'pending'}
 
     async def lookup(connection, command, policy, *, producer):

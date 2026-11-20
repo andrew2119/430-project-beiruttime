@@ -37,6 +37,11 @@ class Line(Record):
     unused_returnable: StrictBool
 
 
+class ReturnApproval(Record):
+    operation_id: UUID
+    revision: StrictInt = Field(ge=1)
+
+
 class Facts(Record):
     """Read inside the Orders journal fence, never from a view or cache."""
     subject_id: UUID
@@ -62,6 +67,7 @@ class Facts(Record):
     business_fee_minor: Money = Field(ge=0, le=MAX_MINOR)
     custody_transferred: StrictBool
     controlled_return_received: StrictBool
+    return_approval: ReturnApproval | None = None
     recorded_failure_exception: StrictBool
     private_sale: StrictBool
     failed_inspection: StrictBool

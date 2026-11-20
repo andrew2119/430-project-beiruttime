@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+from service_app.payment_clock import can_initiate, initiated_until, deadline_for
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Header, Request
 from bt_contracts.orders.payments import StartPayment, SelectPaymentMethod, Simulate, PaymentCallback
@@ -14,9 +16,17 @@ financial_readiness = Module(
     id='L13.journal', root=Path(__file__).resolve().parents[1] / 'journal',
     routes=(), migrations=(), authorization=None, fixtures={}, hooks={}, workers=(),
 ).load('movements.py:financial_readiness')
-from service_app.payment_clock import can_initiate, initiated_until, deadline_for
 
-router = APIRouter(tags=["simulated-payments-v1"])
+
+@asynccontextmanager
+async def orders_lifespan(app):
+    from service_app.bootstrap import configure_orders
+
+    configure_orders(app)
+    yield
+
+
+router = APIRouter(tags=["simulated-payments-v1"], lifespan=orders_lifespan)
 
 
 def owner(actor, order):
@@ -88,7 +98,7 @@ async def select_method(
     async def apply(tx):
         order = await lock_order(tx, order_id)
         owner(actor, order)
-        if await tx.fetchval("SELECT 1 FROM l13_money_reconciliations WHERE order_id=$1", order_id):
+        if await tx.fetchval("SELECT 1 FROM l13_money_reconciliations_active WHERE order_id=$1", order_id):
             return {"status": "pending", "code": "reconciliation_required"}
         if order["revision"] != body.expected_revision:
             return {"status": "denied", "code": "stale_revision"}
@@ -130,7 +140,7 @@ async def start(
     async def apply(tx):
         order = await lock_order(tx, order_id)
         owner(actor, order)
-        if await tx.fetchval("SELECT 1 FROM l13_money_reconciliations WHERE order_id=$1", order_id):
+        if await tx.fetchval("SELECT 1 FROM l13_money_reconciliations_active WHERE order_id=$1", order_id):
             return {"status": "pending", "code": "reconciliation_required"}
         existing = await tx.fetchrow(
             "SELECT * FROM l13_payment_attempts WHERE order_id=$1 AND state IN ('pending','confirmed','held')",
@@ -275,8 +285,15 @@ async def simulate(
             sequence=attempt["sequence"] + 1,
         )
         raw = callback.model_dump_json().encode()
-        verified = verify(raw, sign(raw))
-        return await process(tx, verified, request.state.request_id)
+        signature = sign(raw)
+        verified = verify(raw, signature)
+        result = await process(tx, verified, request.state.request_id)
+        if getattr(request.app.state, 'native_callback_capture_enabled', False):
+            await tx.execute(
+                'INSERT INTO l13_simulator_callback_captures(event_id,attempt_id,payload,signature) VALUES($1,$2,$3,$4)',
+                callback.event_id, attempt_id, raw, signature,
+            )
+        return result
 
     value = await command(
         request.app.state.pool,
@@ -292,3 +309,39 @@ async def simulate(
         order = await lock_order(tx, current['id'])
         owner(actor, order)
         return await current_payment_result(tx, current['id'], value)
+
+
+@router.get('/internal/v1/payment-attempts/{attempt_id}/simulator-callbacks/{event_id}')
+async def captured_callback(attempt_id: UUID, event_id: UUID, request: Request):
+    from base64 import b64encode
+    from service_app.orders_dependencies import service
+
+    service(request, {'orders'})
+    if not getattr(request.app.state, 'native_callback_capture_enabled', False):
+        raise PublicError('capture_unavailable', 'Callback capture is unavailable.', status=404)
+    row = await request.app.state.pool.fetchrow(
+        'SELECT payload,signature FROM l13_simulator_callback_captures WHERE attempt_id=$1 AND event_id=$2',
+        attempt_id, event_id,
+    )
+    if row is None:
+        raise PublicError('capture_unknown', 'The original simulator event is required.', status=404)
+    from fastapi.responses import JSONResponse
+    return JSONResponse({'schema_version': 1, 'simulated': True, 'attempt_id': str(attempt_id),
+                         'event_id': str(event_id), 'body_base64': b64encode(row['payload']).decode('ascii'),
+                         'signature': row['signature']}, headers={'Cache-Control': 'no-store'})
+
+
+@router.get('/internal/v1/payment-attempts/{attempt_id}/simulator-callbacks')
+async def captured_callback_ids(attempt_id: UUID, request: Request):
+    from service_app.orders_dependencies import service
+    from fastapi.responses import JSONResponse
+
+    service(request, {'orders'})
+    if not getattr(request.app.state, 'native_callback_capture_enabled', False):
+        raise PublicError('capture_unavailable', 'Callback capture is unavailable.', status=404)
+    rows = await request.app.state.pool.fetch(
+        'SELECT event_id FROM l13_simulator_callback_captures WHERE attempt_id=$1 ORDER BY created_at DESC,event_id DESC LIMIT 20',
+        attempt_id,
+    )
+    return JSONResponse({'schema_version': 1, 'simulated': True, 'event_ids': [str(row['event_id']) for row in rows]},
+                        headers={'Cache-Control': 'no-store'})

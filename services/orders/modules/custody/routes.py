@@ -8,21 +8,22 @@ from fastapi.responses import JSONResponse
 from .adapter import Adapter
 
 
+async def decode_command(request):
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > 16384:
+            return None
+    try:
+        value = json.loads(body)
+        return value if isinstance(value, dict) else None
+    except (ValueError, UnicodeError):
+        return None
+
+
 def build_router(custody, authenticated_context):
     router = APIRouter()
     adapter = Adapter(custody)
-
-    async def decode(request):
-        body = bytearray()
-        async for chunk in request.stream():
-            body.extend(chunk)
-            if len(body) > 16384:
-                return None
-        try:
-            value = json.loads(body)
-            return value if isinstance(value, dict) else None
-        except (ValueError, UnicodeError):
-            return None
 
     @router.get("/v1/custody/{order_id}")
     def read(order_id: str, context=Depends(authenticated_context)):
@@ -42,7 +43,7 @@ def build_router(custody, authenticated_context):
     @router.post("/internal/v1/custody/commands")
     @router.post("/v1/custody/{order_id}/buyer-receipts")
     async def command(request: Request, order_id: str | None = None, context=Depends(authenticated_context)):
-        body = await decode(request)
+        body = await decode_command(request)
         if body is None or (order_id is not None and (
             body.get("action") != "buyer_receipt" or body.get("subject_id") != order_id
         )):

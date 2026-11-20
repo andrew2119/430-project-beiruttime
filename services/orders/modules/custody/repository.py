@@ -50,7 +50,15 @@ class Custody:
                 now = self.clock()
                 if now.tzinfo is None or now.utcoffset() != timezone.utc.utcoffset(now):
                     raise CustodyError("unavailable")
-                result = transition(command, facts, json.loads(row[0]) if row else None, now)
+                previous = json.loads(row[0]) if row else None
+                intake = None
+                if previous and facts.route == "job" and command["action"] == "buyer_receipt":
+                    operation = db.execute(
+                        "SELECT result FROM l24_custody_operations WHERE order_id=? AND operation_id=?",
+                        (facts.order_id, previous.get("job_intake_receipt_id")),
+                    ).fetchone()
+                    intake = json.loads(operation[0]) if operation else None
+                result = transition(command, facts, previous, now, job_intake=intake)
                 result.update({key: command[key] for key in (
                     "schema_version", "operation_id", "subject_id", "watch_id", "actor_id",
                     "organization_id", "expected_revision", "source_revision", "quote_id",

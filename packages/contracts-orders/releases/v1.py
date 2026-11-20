@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_serializer, model_validator
 
 Minor = Annotated[int, Field(strict=True, ge=0, le=9_007_199_254_740_991)]
 Revision = Annotated[int, Field(strict=True, ge=1)]
@@ -35,16 +35,20 @@ class Receipt(Model):
     order_id: UUID
     watch_id: UUID
     watch_revision: Revision
-    authorized_recipient: UUID
-    recipient: UUID
+    authorized_recipient: UUID | Annotated[str, Field(min_length=1, max_length=1000)]
+    buyer_id: UUID | None = None
+    recipient: UUID | Annotated[str, Field(min_length=1, max_length=1000)]
     kind: Literal["buyer_acknowledgement", "approved_handoff", "dispatch"]
     approved: StrictBool
     received_at: datetime
+    source_id: UUID | None = None
+    source_revision: Revision | None = None
+    dispute_deadline: datetime | None = None
 
-    @field_validator("received_at")
+    @field_validator("received_at", "dispute_deadline")
     @classmethod
     def utc(cls, value):
-        if value.tzinfo is None or value.utcoffset() != timedelta(0):
+        if value is not None and (value.tzinfo is None or value.utcoffset() != timedelta(0)):
             raise ValueError("utc_required")
         return value
 
@@ -65,6 +69,8 @@ class Snapshot(Model):
     principal_minor: Minor
     buyer_fee_minor: Minor
     business_fee_minor: Minor
+    shipping_minor: Minor = 0
+    tax_minor: Minor = 0
     total_minor: Minor
     accepted_economics: StrictBool
     accepted_fee_line: StrictBool
@@ -102,13 +108,13 @@ class Snapshot(Model):
 
     @model_validator(mode="after")
     def exact_totals(self):
-        if self.total_minor != self.principal_minor + self.buyer_fee_minor:
+        if self.total_minor != self.principal_minor + self.buyer_fee_minor + self.shipping_minor + self.tax_minor:
             raise ValueError("invalid_total")
         if self.business_fee_minor > self.principal_minor:
             raise ValueError("invalid_fee")
         if self.refund_reserved_minor + self.refunded_minor > self.principal_minor:
             raise ValueError("invalid_refund")
-        if self.kind in ("service", "customization") and self.buyer_fee_minor != 0:
+        if self.kind in ("service", "customization") and (self.buyer_fee_minor or self.shipping_minor or self.tax_minor):
             raise ValueError("invalid_job_surcharge")
         return self
 
@@ -121,14 +127,22 @@ Condition = Literal[
 ]
 
 
+class SignedCompletion(Model):
+    body_base64: Annotated[str, Field(min_length=1, max_length=10924)]
+    signature: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
 class Operation(Command):
     state: Literal["denied", "pending", "paid_out", "unavailable"]
     revision: Revision
     missing: tuple[Condition, ...] = ()
-    pending_reason: Literal["transfer_pending", "transfer_failed", "response_unknown", "dependency_unavailable"] | None = None
+    pending_reason: Literal["transfer_pending", "transfer_failed", "response_unknown", "dependency_unavailable", "investigation"] | None = None
     next_actor: Literal["operator", "payout_operator"]
     responsible_operator_id: UUID | None
     responsibility_revision: Revision | None
+    recovered_by: UUID | None = None
+    signed_completion: SignedCompletion | None = None
+    order_investigation: StrictBool = False
     next_action: Literal["review_conditions", "reconcile_transfer", "complete"]
     next_review_at: datetime
     gross_minor: Minor | None = None
@@ -161,3 +175,12 @@ class Preview(Model):
     missing: tuple[Condition, ...]
     closes_at: datetime | None
     simulated: Literal[True] = True
+
+    @model_serializer(mode="wrap")
+    def omit_receipt_evidence(self, serialize):
+        value = serialize(self)
+        receipt = value.get("snapshot", {}).get("receipt")
+        if receipt is not None:
+            receipt.pop("source_id", None)
+            receipt.pop("source_revision", None)
+        return value

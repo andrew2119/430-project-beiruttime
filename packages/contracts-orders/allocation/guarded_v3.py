@@ -9,6 +9,12 @@ from bt_contracts.orders.journal.v2 import AcceptedMoney
 
 Revision = StrictInt
 
+# The same typed transport serves customization and service allocations.
+ALLOCATION_TRANSPORT = {
+    "command": "/internal/v3/job-allocations",
+    "lookup": "/internal/v3/job-allocations/operations/{operation}",
+}
+
 
 class Binding(Contract):
     schema_version: Literal["orders-commitment.v3"] = "orders-commitment.v3"
@@ -26,6 +32,8 @@ class Binding(Contract):
 
 
 class JobBinding(Binding):
+    """For service jobs, source_id and source_revision identify the accepted service scope."""
+
     kind: Literal["job"] = "job"
     order_kind: Literal["service_job", "customization_job"]
     buyer_id: UUID

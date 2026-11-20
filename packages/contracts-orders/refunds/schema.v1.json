@@ -272,6 +272,17 @@
           "title": "Controlled Return Received",
           "type": "boolean"
         },
+        "return_approval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReturnApproval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "recorded_failure_exception": {
           "title": "Recorded Failure Exception",
           "type": "boolean"
@@ -550,6 +561,27 @@
         "next_review_at"
       ],
       "title": "Plan",
+      "type": "object"
+    },
+    "ReturnApproval": {
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "format": "uuid",
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "operation_id",
+        "revision"
+      ],
+      "title": "ReturnApproval",
       "type": "object"
     }
   },

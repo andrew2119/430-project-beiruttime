@@ -103,10 +103,14 @@ async def process_receipt(tx, body, request_id):
         attempt["id"],
     )
     review = await tx.fetchval(
-        'SELECT 1 FROM l13_money_reconciliations WHERE order_id=$1', order['id'])
+        'SELECT 1 FROM l13_money_reconciliations_active WHERE order_id=$1', order['id'])
     conflicting = body.outcome != 'declined' and (
         attempt['state'] == 'declined' or newer or order['state'] == 'expired_released')
-    if conflicting and not review:
+    confirmed_posting = None
+    if conflicting and not await tx.fetchval(
+        'SELECT 1 FROM l13_money_reconciliations_active WHERE order_id=$1 AND attempt_id=$2',
+        order['id'], attempt['id'],
+    ):
         operator = await recovery_operator(tx, order)
         await tx.execute(
             """INSERT INTO l13_money_reconciliations(event_id,attempt_id,order_id,buyer_contact_id,next_actor,next_action)
@@ -144,7 +148,7 @@ async def process_receipt(tx, body, request_id):
         ):
             state = "held"
         if state == "confirmed":
-            group_id = uuid4()
+            group_id = confirmed_posting = uuid4()
             await tx.execute(
                 """INSERT INTO l13_journal_groups(id,order_id,attempt_id,currency,total_minor)
                 VALUES($1,$2,$3,$4,$5)""",
@@ -228,6 +232,11 @@ async def process_receipt(tx, body, request_id):
         digest,
         json.dumps(result),
     )
+    if confirmed_posting is not None:
+        await tx.execute(
+            'INSERT INTO l13_payment_origins(posting_id,confirmation_event_id) VALUES($1,$2)',
+            confirmed_posting, body.event_id,
+        )
     return result
 
 
@@ -236,8 +245,8 @@ async def current_payment_result(tx, order_id, value):
     changed = await tx.fetchval(
         """SELECT EXISTS(SELECT 1 FROM l13_money_operations WHERE order_id=$1
         AND kind IN ('refund','release') AND state<>'declined') OR EXISTS(
-        SELECT 1 FROM l13_money_reconciliations WHERE order_id=$1)""", order_id)
-    review = await tx.fetchval('SELECT 1 FROM l13_money_reconciliations WHERE order_id=$1', order_id)
+        SELECT 1 FROM l13_money_reconciliations_active WHERE order_id=$1)""", order_id)
+    review = await tx.fetchval('SELECT 1 FROM l13_money_reconciliations_active WHERE order_id=$1', order_id)
     return value | ({'status': 'pending', 'code': 'reconciliation_required'} if review else {}) | {'paid': bool(value.get('paid')) and order['state'] == 'paid_held' and not changed,
                     'payment_revision': order['revision'] + order.get('financial_revision', 0)}
 

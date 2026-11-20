@@ -33,6 +33,10 @@ def pytest_fixture_setup(fixturedef, request):
         async def current_execute(sql, *args):
             if 'INSERT INTO l13_money_reconciliations' in sql:
                 state['reconciliations'].append(args)
+            elif 'INSERT INTO l13_payment_origins' in sql:
+                posting, confirmation = args
+                assert posting == state['journals'][-1][0]
+                assert state['callbacks'][confirmation]['outcome']['paid'] is True
             elif sql.startswith('UPDATE l08_orders SET financial_revision'):
                 order['financial_revision'] = order.get('financial_revision', 0) + 1
             else:

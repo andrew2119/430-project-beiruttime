@@ -35,7 +35,9 @@ class Refunds:
                     if prior is not None:
                         return prior
                     facts = await tx.facts(command)
-                    return await tx.reserve(plan(command, facts, await tx.authority(command), self.clock()))
+                    authority = await tx.authority(command)
+                    now = await tx.now() if hasattr(tx, 'now') else self.clock()
+                    return await tx.reserve(plan(command, facts, authority, now))
         except (TimeoutError, ConnectionError):
             # The caller must look up/retry this exact immutable command. No new action is created.
             raise Refused('pending') from None

@@ -1,0 +1,1 @@
+{"version":1,"id":"L24.refunds","dependencies":["fastapi","asyncpg"],"migration_dependencies":["L13.payments","L24.custody"],"workers":["dispatch.py:run"],"routes":["routes.py:router"],"migrations":["migrations/L24_0001_refunds.sql","migrations/L24_0002_refund_delivery.sql","migrations/L24_0003_refund_recovery.sql","migrations/L24_0004_refund_delivery_operations.sql"]}

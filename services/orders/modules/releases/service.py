@@ -15,6 +15,10 @@ class Denied(Exception):
     """Current authority is absent, or the stable operation has conflicting content."""
 
 
+class UnknownOperation(Exception):
+    """No release was recorded for this operation key."""
+
+
 class ReleaseJournal(Protocol):
     """All methods enforce current scope. Reserve is one canonical transaction.
 
@@ -64,7 +68,8 @@ class Releases:
         return result
 
     def _scoped_result(self, result, context, operation_id):
-        if (result.operation_id != operation_id or result.actor_id != context.actor_id
+        if (result.operation_id != operation_id
+                or context.actor_id not in (result.actor_id, result.responsible_operator_id)
                 or result.organization_id != context.organization_id):
             raise ConnectionError("invalid_operation_binding")
         return result
@@ -75,4 +80,9 @@ class Releases:
 
     async def recover(self, context, operation_id):
         result = await self._call(self.journal.reconcile(context, operation_id))
-        return self._scoped_result(result, context, operation_id)
+        if (result.operation_id != operation_id or result.organization_id != context.organization_id
+                or (result.actor_id != context.actor_id and (
+                    result.recovered_by != context.actor_id or result.responsible_operator_id != context.actor_id
+                ))):
+            raise ConnectionError("invalid_operation_binding")
+        return result

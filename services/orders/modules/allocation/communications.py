@@ -14,6 +14,27 @@ class InboxDestination:
     async def request(self, method, path, **options):
         if method != "POST" or path != "/internal/v1/events":
             raise ValueError("Only the fixed outbox receiver path may be adapted")
+        event = options.get("json", {})
+        if event.get("type") == "orders.payment-action-required.v3":
+            data = event["data"]
+            if data["sample"] is False:
+                payment = {**event, "data": {
+                    "order_id": data["order_id"],
+                    "buyer_id": data["buyer_id"],
+                    "revision": data["revision"],
+                    "sample": data["sample"],
+                }}
+                return await self.dependency.request(
+                    method, "/internal/v1/inbox/events", **(options | {"json": payment}),
+                )
+            payment = {**event, "data": {
+                "order_id": data["order_id"],
+                "buyer_id": data["buyer_id"],
+                "order_revision": data["revision"],
+            }}
+            return await self.dependency.request(
+                method, "/internal/v3/payment-events", **(options | {"json": payment}),
+            )
         return await self.dependency.request(method, "/internal/v1/inbox/events", **options)
 
 

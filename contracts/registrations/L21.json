@@ -8,6 +8,16 @@
       "fixtures": [
         "packages/contracts-service/cleaning/fixtures.json"
       ]
+    },
+    {
+      "namespace": "orders.brand-jobs.v1",
+      "path": "packages/contracts-orders/brand-jobs",
+      "fixtures": [
+        "packages/contracts-orders/brand-jobs/fixtures/authorized.v1.json",
+        "packages/contracts-orders/brand-jobs/fixtures/denied.v1.json",
+        "packages/contracts-orders/brand-jobs/fixtures/pending.v1.json",
+        "packages/contracts-orders/brand-jobs/fixtures/stale.v1.json"
+      ]
     }
   ],
   "schema_version": "l21.registration.v1",

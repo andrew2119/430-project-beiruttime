@@ -6,10 +6,10 @@ import pytest
 from services.orders.modules.custody.adapter import Adapter
 from services.orders.modules.custody.domain import Facts
 from services.orders.modules.custody.repository import Custody
-from test_custody import CONTEXT, NOW, Provider
+from .test_custody import CONTEXT, NOW, Provider
 
 
-ROOT = Path("packages/contracts-orders/custody")
+ROOT = Path(__file__).resolve().parents[4] / "packages/contracts-orders/custody"
 FIXTURES = json.loads((ROOT / "fixtures" / "cases.json").read_text())["cases"]
 
 

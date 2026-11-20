@@ -1,11 +1,15 @@
 """Versioned private authorization boundary. Facts come from current providers."""
 from dataclasses import dataclass
 from typing import Literal
+from uuid import UUID
+
+from pydantic import StrictInt
 
 VERSION = 'orders.brand-jobs.v1'
 OPERATIONS = {
     'authorize': ('POST', '/internal/v1/brand-jobs'),
     'lookup': ('GET', '/internal/v1/brand-jobs/operations/{operation_id}'),
+    'recover': ('POST', '/internal/v1/brand-jobs/operations/{operation_id}/recover'),
     'service': ('POST', '/internal/v1/service-jobs/paid-scope'),
 }
 
@@ -16,17 +20,19 @@ class Command:
     watch_id: str
     actor_id: str
     organization_id: str
-    expected_revision: int
+    expected_revision: StrictInt
     quote_id: str
-    quote_revision: int
-    policy_revision: int
+    quote_revision: StrictInt
+    policy_revision: StrictInt
     kind: Literal['customization', 'repair'] = 'customization'
 
     service_acceptance_id: str | None = None
     service_order_id: str | None = None
-    service_total_minor: int | None = None
+    service_total_minor: StrictInt | None = None
     service_payment_operation_id: str | None = None
-    service_payment_revision: int | None = None
+    service_payment_revision: StrictInt | None = None
+    execution_grant_id: str | None = None
+    execution_grant_revision: StrictInt | None = None
 
     def __post_init__(self):
         for value in (self.operation_id, self.subject_id, self.watch_id, self.actor_id,
@@ -44,6 +50,12 @@ class Command:
                 raise ValueError('invalid_revision')
         if self.kind not in ('customization', 'repair'):
             raise ValueError('invalid_kind')
+        grant_id, revision = self.execution_grant_id, self.execution_grant_revision
+        if grant_id is not None or revision is not None:
+            if (self.kind != 'customization' or not isinstance(grant_id, str)
+                    or len(grant_id) != 36 or str(UUID(grant_id)) != grant_id
+                    or type(revision) is not int or revision < 1):
+                raise ValueError('invalid_execution_grant')
 
 @dataclass(frozen=True)
 class Scope:
@@ -75,6 +87,8 @@ class Scope:
     service_acceptance_id: str | None = None
     payment_operation_id: str | None = None
     payment_revision: int | None = None
+    execution_grant_id: str | None = None
+    execution_grant_revision: StrictInt | None = None
 
 @dataclass(frozen=True)
 class ServiceAcceptance:

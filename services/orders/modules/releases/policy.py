@@ -4,10 +4,14 @@ from .contracts import Command, Snapshot, Preview
 
 
 def closes_at(source: Snapshot):
-    return source.receipt.received_at + timedelta(hours=source.dispute_window_hours) if source.receipt else None
+    if source.receipt is None:
+        return None
+    current_deadline = source.receipt.received_at + timedelta(hours=source.dispute_window_hours)
+    return max(current_deadline, source.receipt.dispute_deadline or current_deadline)
 
 
-def conditions(source: Snapshot, now: datetime, command: Command | None = None) -> tuple[str, ...]:
+def conditions(source: Snapshot, now: datetime, command: Command | None = None, *,
+               allow_confirmed_partial_refund: bool = False) -> tuple[str, ...]:
     if now.tzinfo is None or now.utcoffset() != timedelta(0):
         raise ValueError("utc_required")
     missing = []
@@ -29,11 +33,16 @@ def conditions(source: Snapshot, now: datetime, command: Command | None = None) 
         missing.append("economics_unaccepted")
     if source.payment_state != "paid_held" or not source.payment_operation_id or not source.payment_revision:
         missing.append("payment_not_held")
-    if source.held_principal_minor != source.principal_minor:
+    required_principal = source.principal_minor
+    if allow_confirmed_partial_refund:
+        required_principal -= source.refunded_minor
+    if source.held_principal_minor != required_principal or (
+        allow_confirmed_partial_refund and required_principal == 0
+    ):
         missing.append("principal_unavailable")
-    if source.refund_reserved_minor or source.refunded_minor:
+    if source.refund_reserved_minor or (source.refunded_minor and not allow_confirmed_partial_refund):
         missing.append("refund_active")
-    if not source.recipient_verified or source.recipient_owner_id != source.seller_id:
+    if not source.recipient_verified or source.recipient_owner_id != (source.organization_id or source.seller_id):
         missing.append("recipient_unverified")
     if source.kind == "private_watch":
         if not all((source.inspection_current, source.inspection_pass, source.inspection_independent,
@@ -53,8 +62,11 @@ def conditions(source: Snapshot, now: datetime, command: Command | None = None) 
         receipt.order_id == source.subject_id,
         receipt.watch_id == source.watch_id,
         receipt.watch_revision == source.watch_revision,
-        receipt.authorized_recipient == source.buyer_id,
-        receipt.recipient == receipt.authorized_recipient,
+        str(receipt.authorized_recipient) == str(source.buyer_id) or (
+            receipt.kind == "approved_handoff" and receipt.buyer_id == source.buyer_id
+            and receipt.source_id is not None and receipt.source_revision is not None
+        ),
+        str(receipt.recipient) == str(receipt.authorized_recipient),
         receipt.kind != "dispatch",
         receipt.approved,
         receipt.received_at <= now,

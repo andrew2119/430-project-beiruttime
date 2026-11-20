@@ -5,7 +5,7 @@ import sqlite3
 from .domain import CustodyError
 
 
-STATUS = {"invalid": 422, "denied": 403, "conflict": 409, "stale": 409,
+STATUS = {"invalid": 422, "denied": 403, "not_found": 404, "conflict": 409, "stale": 409,
           "held": 409, "pending": 202, "unavailable": 503}
 
 

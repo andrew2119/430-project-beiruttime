@@ -14,7 +14,7 @@ from bt_contracts.orders.allocation.guarded_v3 import (
     Binding, CurrentDecision, CustodyCommand, FinancialCommand, GuardedResult,
 )
 from bt_contracts_core.errors import PublicError
-from service_app.orders_kernel import command, lock_order, operation, paid_fact
+from service_app.orders_kernel import command, dispute_held, lock_order, operation, paid_fact
 
 
 class CurrentAuthority(Protocol):
@@ -84,6 +84,8 @@ async def execute(pool, binding, *, request_id, authority, boundary, responsible
         if boundary is None:
             raise PendingBoundary()
         if isinstance(binding, FinancialCommand):
+            if binding.kind == "release" and await dispute_held(tx, binding.order_id):
+                raise PendingBoundary()
             fact = await paid_fact(tx, binding.order_id, version=2)
             money = fact.get("retained_economics")
             if (not fact["paid"] or money is None or fact["quote_revision"] != binding.quote_revision):

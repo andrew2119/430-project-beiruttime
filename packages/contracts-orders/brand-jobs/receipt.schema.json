@@ -94,6 +94,14 @@
     "permitted_start_state": {
       "const": "requires_current_start_check"
     },
+    "payment_operation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payment_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
     "recovery": {
       "type": "object",
       "additionalProperties": false,
@@ -135,6 +143,10 @@
         }
       }
     }
+  },
+  "dependentRequired": {
+    "payment_operation_id": ["payment_revision"],
+    "payment_revision": ["payment_operation_id"]
   },
   "allOf": [
     {

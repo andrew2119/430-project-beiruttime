@@ -6,7 +6,7 @@ from starlette.requests import Request
 
 from services.orders.modules.custody.domain import Context
 from services.orders.modules.custody.routes import build_router
-from test_custody import command, custody as make_custody, proof
+from .test_custody import command, custody as make_custody, proof
 
 
 @pytest.fixture
@@ -78,3 +78,33 @@ def test_provider_timeout_never_confirms(custody):
     custody.provider.unavailable = True
     response = request(custody, "POST", "/internal/v1/custody/commands", json=command())
     assert response.status_code == 503 and result(response)["retry_same_operation"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('error', 'status', 'state'), [
+    (TimeoutError(), 503, 'unavailable'),
+    (ConnectionError(), 503, 'unavailable'),
+    ('unavailable', 503, 'unavailable'),
+    ('pending', 202, 'pending'),
+])
+async def test_mounted_command_requests_retry_of_original_operation(monkeypatch, error, status, state):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from services.orders.modules.custody.domain import CustodyError
+    from services.orders.modules.custody.native_routes import execute, PostgresCustody
+
+    body = json.dumps(command()).encode()
+
+    async def receive():
+        return {'type': 'http.request', 'body': body, 'more_body': False}
+
+    scope = {'type': 'http', 'method': 'POST', 'path': '/internal/v1/custody/commands', 'headers': [],
+             'app': SimpleNamespace(state=SimpleNamespace(pool=None))}
+    actor = SimpleNamespace(actor=SimpleNamespace(subject_id='buyer', organization_id=None))
+    effect = AsyncMock(side_effect=CustodyError(error) if isinstance(error, str) else error)
+    monkeypatch.setattr(PostgresCustody, 'execute', effect)
+    response = await execute(Request(scope, receive), actor=actor)
+    assert response.status_code == status
+    assert result(response) == {'schema_version': 'custody.v1', 'state': state, 'retry_same_operation': True}
+    effect.assert_awaited_once_with(Context('buyer', None), command=command())

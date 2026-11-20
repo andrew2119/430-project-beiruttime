@@ -70,12 +70,29 @@ async def expire(pool):
         return len(rows)
 
 
+class PaymentNoticeDestination(InboxDestination):
+    async def request(self, method, path, **options):
+        event = options.get("json", {})
+        if (
+            method == "POST"
+            and path == "/internal/v1/events"
+            and event.get("type") == "orders.payment-action-required.v3"
+        ):
+            # The scoped receiver validates the original envelope and its complete intent.
+            return await self.dependency.request(method, "/internal/v3/payment-events", **options)
+        return await super().request(method, path, **options)
+
+
 def allocation_relay(app, dependencies):
+    return _allocation_relay(app.state.pool, dependencies)
+
+
+def _allocation_relay(pool, dependencies):
     return OutboxRelay(
-        app.state.pool,
+        pool,
         {
             "catalog": CatalogDestination(dependencies["catalog"], "orders"),
-            "communications": InboxDestination(dependencies["communications"]),
+            "communications": PaymentNoticeDestination(dependencies["communications"]),
         },
         headers=delivery_headers,
         batch_size=10,
@@ -83,17 +100,30 @@ def allocation_relay(app, dependencies):
     )
 
 
+def outbox_relays(pool, dependencies):
+    operational = _allocation_relay(pool, dependencies)
+    timeline = OutboxRelay(
+        pool,
+        {"communications-order-timeline": dependencies["communications"]},
+        headers=lambda _: delivery_headers("communications"),
+        batch_size=10,
+        concurrency=2,
+    )
+    return operational, timeline
+
+
 async def run(app, stop):
     dependencies = clients(app)
     try:
-        relay = allocation_relay(app, dependencies)
+        operational, timeline = outbox_relays(app.state.pool, dependencies)
         while not stop.is_set():
             async with unit_of_work(app.state.pool) as tx:
                 await recover_releases(tx)
             await recover_notices(app.state.pool)
             await expire(app.state.pool)
             await relay_commitments(app.state.pool, dependencies["pricing"])
-            await relay.tick()
+            await operational.tick()
+            await timeline.tick()
             try:
                 await asyncio.wait_for(stop.wait(), timeout=2)
             except TimeoutError:

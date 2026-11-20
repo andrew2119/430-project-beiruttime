@@ -2,11 +2,14 @@ import json
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
 from services.orders.modules.custody.adapter import Adapter
-from services.orders.modules.custody.domain import ACTIONS, Context, CustodyError, Facts, proof_digest, window_open
+from services.orders.modules.custody.domain import (
+    ACTIONS, ApprovedReturn, Context, CustodyError, Facts, JobAuthorization, proof_digest, window_open,
+)
 from services.orders.modules.custody.repository import Custody
 
 
@@ -26,7 +29,7 @@ class Provider:
         if self.unavailable:
             raise TimeoutError
         staff = context.actor_id == "staff" and context.organization_id == self.facts.job_organization_id
-        if not self.allowed or not (staff or context == CONTEXT):
+        if not self.allowed or not (staff or context == CONTEXT or context == Context(self.facts.expert_id, None)):
             raise CustodyError("denied")
         if order_id != self.facts.order_id:
             raise CustodyError("denied")
@@ -77,9 +80,104 @@ def test_dispatch_never_receives(custody):
     assert result["dispute_deadline"] is None
 
 
-@pytest.mark.parametrize("route,hours", [("private", 72), ("dealer", 168), ("brand", 168), ("job", 168)])
-def test_actual_receipt_windows(custody, route, hours):
-    custody.provider.facts = replace(custody.provider.facts, route=route, quality_current_pass=True)
+def test_signed_buyer_handoff_cannot_predate_dispatch(custody):
+    custody.provider.facts = replace(
+        custody.provider.facts, paid_held_at=(NOW - timedelta(hours=2)).isoformat(),
+    )
+    custody.execute(CONTEXT, command())
+    dispatched = custody.execute(CONTEXT, command("dispatch", 1, "dispatch"))
+    value = {
+        **proof(), "source": "approved_proof",
+        "received_at": (NOW - timedelta(hours=1)).isoformat(),
+    }
+    body = command("buyer_receipt", 2, "buyer-receipt", proof=value)
+    custody.provider.facts = replace(
+        custody.provider.facts, approved_proof_operation="buyer-receipt",
+        approved_proof_digest=proof_digest(value),
+    )
+
+    assert_error("stale", lambda: custody.execute(CONTEXT, body))
+    current = custody.read(CONTEXT, "order")
+    assert (current["state"], current["revision"]) == ("in_transit", dispatched["revision"])
+    assert current["dispute_deadline"] is None
+
+    value["received_at"] = dispatched["dispatched_at"]
+    custody.provider.facts = replace(custody.provider.facts, approved_proof_digest=proof_digest(value))
+    receipt = custody.execute(CONTEXT, body)
+    assert receipt["dispute_deadline"] == (NOW + timedelta(hours=168)).isoformat()
+    assert custody.execute(CONTEXT, body) == receipt
+
+
+def test_buyer_acknowledgement_cannot_transfer_custody_to_delegate(custody):
+    custody.execute(CONTEXT, command())
+    body = command("buyer_receipt", 1, "delegate-receipt", proof={**proof(), "recipient": "delegate"})
+    assert_error("denied", lambda: custody.execute(CONTEXT, body))
+    current = custody.read(CONTEXT, "order")
+    assert current["custodian"] == "seller"
+    assert current["dispute_deadline"] is None
+
+    received = custody.execute(CONTEXT, command("buyer_receipt", 1, "buyer-receipt", proof=proof()))
+    assert received["custodian"] == "buyer"
+    assert received["dispute_deadline"] == (NOW + timedelta(hours=168)).isoformat()
+
+
+
+def test_approved_delegate_handoff_is_the_final_delivery_receipt(custody):
+    value = {**proof(), "recipient": "delegate", "source": "approved_proof"}
+    custody.provider.facts = replace(
+        custody.provider.facts, approved_proof_operation="delegate-receipt",
+        approved_proof_digest=proof_digest(value), accepted_window_hours=168,
+    )
+    body = command("buyer_receipt", operation="delegate-receipt", proof=value)
+    received = custody.execute(CONTEXT, body)
+    assert received["state"] == "received"
+    assert received["custodian"] == "delegate"
+    assert received["dispute_deadline"] == (NOW + timedelta(hours=168)).isoformat()
+    assert custody.execute(CONTEXT, body) == received
+
+
+@pytest.mark.parametrize("prepared", [False, True])
+def test_signed_buyer_handoff_cannot_predate_payment(custody, prepared):
+    if prepared:
+        custody.execute(CONTEXT, command())
+    value = {**proof(), "source": "approved_proof",
+             "received_at": (NOW - timedelta(days=9)).isoformat()}
+    custody.provider.facts = replace(
+        custody.provider.facts, approved_proof_operation="buyer-receipt",
+        approved_proof_digest=proof_digest(value), accepted_window_hours=168,
+    )
+    body = command("buyer_receipt", int(prepared), "buyer-receipt", proof=value)
+    assert_error("stale", lambda: custody.execute(CONTEXT, body))
+
+    value["received_at"] = NOW.isoformat()
+    custody.provider.facts = replace(custody.provider.facts, approved_proof_digest=proof_digest(value))
+    receipt = custody.execute(CONTEXT, body)
+    assert receipt["dispute_deadline"] == (NOW + timedelta(hours=168)).isoformat()
+
+
+def test_paid_custody_incident_and_resolution_during_financial_review(custody):
+    custody.execute(CONTEXT, command())
+    provider = custody.provider
+    provider.facts = replace(provider.facts, paid_held=False, incident_allowed_during_money_hold=True)
+    assert_error("pending", lambda: custody.execute(CONTEXT, command("dispatch", 1, "dispatch")))
+
+    reported = custody.execute(CONTEXT, command("incident", 1, "damage", reason="damage"))
+    assert reported["held"] and reported["state"] == "investigation"
+    resolution = command("resolve_incident", 2, "resolution")
+    assert_error("denied", lambda: custody.execute(CONTEXT, resolution))
+
+    provider.facts = replace(provider.facts, incident_resolved_revision=reported["incident_revision"])
+    resolved = custody.execute(CONTEXT, resolution)
+    assert not resolved["held"] and resolved["state"] == "prepared"
+    assert_error("pending", lambda: custody.execute(CONTEXT, command("dispatch", 3, "dispatch")))
+
+
+@pytest.mark.parametrize("route,minimum", [("private", 72), ("dealer", 168), ("brand", 168), ("job", 168)])
+@pytest.mark.parametrize("extension", [0, 24])
+def test_actual_receipt_windows(custody, route, minimum, extension):
+    hours = minimum + extension
+    custody.provider.facts = replace(custody.provider.facts, route=route, quality_current_pass=True,
+                                     accepted_window_hours=hours)
     revision = 0
     if route == "job":
         job_intake(custody)
@@ -89,8 +187,13 @@ def test_actual_receipt_windows(custody, route, hours):
         custody.provider.facts = replace(custody.provider.facts, inspection="passed", inspection_current=True,
                                          expert_receipt_id="expert")
         revision = 1
-    state = custody.execute(CONTEXT, command("buyer_receipt", revision, "receipt", proof=proof()))
-    assert state["window_hours"] == hours
+    body = command("buyer_receipt", revision, "receipt", proof=proof())
+    for invalid_hours in (minimum - 1, 8761, float(hours), True):
+        custody.provider.facts = replace(custody.provider.facts, accepted_window_hours=invalid_hours)
+        assert_error("unavailable", lambda: custody.execute(CONTEXT, body))
+    custody.provider.facts = replace(custody.provider.facts, accepted_window_hours=hours)
+    state = custody.execute(CONTEXT, body)
+    assert state["window_hours"] == state["accepted_window_hours"] == hours
     deadline = NOW + timedelta(hours=hours)
     assert state["dispute_deadline"] == deadline.isoformat()
     assert window_open(state, deadline - timedelta(microseconds=1))
@@ -99,22 +202,105 @@ def test_actual_receipt_windows(custody, route, hours):
 
 
 def expert_receipt(custody):
-    custody.provider.facts = replace(custody.provider.facts, route="private", expert_id="buyer",
+    custody.provider.facts = replace(custody.provider.facts, route="private", expert_id="expert-person",
                                      expert_independent=True, approved_proof_operation="expert")
     value = proof()
-    value["source"] = "approved_proof"
+    value.update(source="approved_proof", recipient="expert-person")
     custody.provider.facts = replace(custody.provider.facts, approved_proof_digest=proof_digest(value))
-    return custody.execute(CONTEXT, command("expert_receipt", operation="expert", proof=value))
+    return custody.execute(Context("expert-person", None),
+                           command("expert_receipt", operation="expert", proof=value) | {"actor_id": "expert-person"})
+
+
+def test_existing_buyer_custody_cannot_start_a_receipt_window(custody):
+    custody.provider.facts = replace(custody.provider.facts, custodian="buyer")
+    custody.execute(CONTEXT, command())
+    assert_error("denied", lambda: custody.execute(
+        CONTEXT, command("buyer_receipt", 1, "self-handoff", proof=proof()),
+    ))
+    current = custody.read(CONTEXT, "order")
+    assert current["buyer_received_at"] is None
+    assert current["dispute_deadline"] is None
+
+
+def test_approved_post_delivery_return_retains_both_handoffs(custody):
+    buyer = custody.execute(CONTEXT, command("buyer_receipt", operation="buyer-receipt", proof=proof()))
+    value = {**proof(), "recipient": "seller", "source": "approved_proof"}
+    body = command("return_receipt", 1, "actual-return", proof=value)
+    custody.provider.facts = replace(custody.provider.facts, custodian="buyer",
+                                     approved_proof_operation="actual-return", approved_proof_digest=proof_digest(value))
+    assert_error("denied", lambda: custody.execute(CONTEXT, body))
+    custody.provider.facts = replace(custody.provider.facts, approved_return=ApprovedReturn("return-case", 2, "seller"))
+    returned = custody.execute(CONTEXT, body)
+    assert returned["state"] == "returned"
+    assert (returned["from_actor"], returned["custodian"]) == ("buyer", "seller")
+    assert returned["approved_return_operation_id"] == "return-case"
+    assert returned["approved_return_revision"] == 2
+    assert returned["dispute_deadline"] == buyer["dispute_deadline"]
+    assert custody.lookup(CONTEXT, "order", "buyer-receipt") == buyer
+    assert custody.execute(CONTEXT, body) == returned
+
+
+
+def test_approved_return_in_transit_never_starts_buyer_window(custody):
+    custody.execute(CONTEXT, command())
+    custody.execute(CONTEXT, command("dispatch", 1, "dispatch"))
+    value = {**proof(), "recipient": "receiving-operator", "source": "approved_proof"}
+    body = command("return_receipt", 2, "actual-return", proof=value)
+    provider = custody.provider
+    provider.facts = replace(provider.facts, approved_proof_operation="actual-return",
+                             approved_proof_digest=proof_digest(value))
+    assert_error("denied", lambda: custody.execute(CONTEXT, body))
+
+    provider.facts = replace(provider.facts, approved_return=ApprovedReturn("return-case", 2, "receiving-operator"))
+    returned = custody.execute(CONTEXT, body)
+    assert returned["state"] == "returned"
+    assert (returned["from_actor"], returned["custodian"]) == ("seller", "receiving-operator")
+    assert (returned["approved_return_operation_id"], returned["approved_return_revision"]) == ("return-case", 2)
+    assert returned["buyer_received_at"] is None
+    assert returned["dispute_deadline"] is None
+    assert custody.lookup(CONTEXT, "order", "actual-return") == returned
+    assert custody.execute(CONTEXT, body) == returned
 
 
 def job_intake(custody):
     value = {**proof(), "recipient": "business-intake", "source": "approved_proof"}
     custody.provider.facts = replace(custody.provider.facts, route="job", job_organization_id="business",
                                      intake_recipient="business-intake", job_intake_receipt_id="intake",
+                                     job_authorization=JobAuthorization("test-job", "staff", 1),
                                      approved_proof_operation="intake", approved_proof_digest=proof_digest(value))
     body = command("job_intake", operation="intake", proof=value)
     body.update(actor_id="staff", organization_id="business")
     return custody.execute(Context("staff", "business"), body)
+
+
+@pytest.mark.parametrize("with_intake", [False, True])
+def test_approved_job_return_before_outbound_dispatch(custody, with_intake):
+    if with_intake:
+        intake = job_intake(custody)
+    else:
+        custody.provider.facts = replace(custody.provider.facts, route="job")
+    provider = custody.provider
+    value = {**proof(), "source": "approved_proof"}
+    body = command("return_receipt", int(with_intake), "job-return", proof=value)
+    provider.facts = replace(
+        provider.facts, custodian=intake["custodian"] if with_intake else "seller",
+        approved_proof_operation="job-return", approved_proof_digest=proof_digest(value),
+    )
+    assert_error("denied", lambda: custody.execute(CONTEXT, body))
+    provider.facts = replace(provider.facts, approved_return=ApprovedReturn("return-case", 2, "buyer"))
+    if not with_intake:
+        assert_error("denied", lambda: custody.execute(CONTEXT, body))
+        return
+
+    returned = custody.execute(CONTEXT, body)
+    assert returned["state"] == "returned"
+    assert (returned["from_actor"], returned["custodian"]) == ("business-intake", "buyer")
+    assert (returned["approved_return_operation_id"], returned["approved_return_revision"]) == ("return-case", 2)
+    assert returned["buyer_received_at"] is None
+    assert returned["dispute_deadline"] is None
+    assert custody.lookup(Context("staff", "business"), "order", "intake") == intake
+    assert custody.lookup(CONTEXT, "order", "job-return") == returned
+    assert custody.execute(CONTEXT, body) == returned
 
 
 @pytest.mark.parametrize("result,current", [("missing", False), ("failed", True),
@@ -177,15 +363,37 @@ def test_failed_charge_unknown_blocks_return(custody, confirmed, instruction):
     assert result["buyer_received_at"] is None
 
 
-def test_confirmed_failed_return(custody):
+@pytest.mark.parametrize("refund_started", [False, True])
+def test_confirmed_failed_return(custody, refund_started):
     expert_receipt(custody)
     custody.provider.facts = replace(custody.provider.facts, inspection="failed", inspection_current=True,
                                      expert_receipt_id="expert", collection_confirmed=True,
-                                     return_instruction=True, approved_proof_operation="return")
+                                     return_instruction=True, approved_proof_operation="return",
+                                     paid_held=not refund_started, refunded_return_allowed=refund_started)
+    if refund_started:
+        assert_error("pending", lambda: custody.execute(CONTEXT, command("buyer_receipt", 1, "buyer")))
     value = {**proof(), "recipient": "seller", "source": "approved_proof"}
     custody.provider.facts = replace(custody.provider.facts, approved_proof_digest=proof_digest(value))
     result = custody.execute(CONTEXT, command("return_receipt", 1, "return", proof=value))
     assert result["state"] == "returned" and result["buyer_received_at"] is None
+
+
+@pytest.mark.parametrize("changed", [{"watch_revision": 2}, {"assignment_revision": 2}, {"expert_id": "new-expert"}])
+def test_failed_return_requires_current_expert_receipt_binding(custody, changed):
+    receipt = expert_receipt(custody)
+    value = {**proof(), "recipient": "seller", "source": "approved_proof"}
+    provider = custody.provider
+    provider.facts = replace(
+        provider.facts, custodian=receipt["custodian"], inspection="failed", inspection_current=True,
+        expert_receipt_id="expert", collection_confirmed=True, return_instruction=True,
+        approved_proof_operation="return", approved_proof_digest=proof_digest(value), **changed,
+    )
+    body = command("return_receipt", 1, "return", proof=value) | {"watch_revision": provider.facts.watch_revision}
+
+    assert_error("denied", lambda: custody.execute(CONTEXT, body))
+    current = custody.read(CONTEXT, "order")
+    assert current["custodian"] == receipt["custodian"]
+    assert current["revision"] == receipt["revision"]
 
 
 def test_job_final_handover_needs_current_quality(custody):
@@ -290,8 +498,8 @@ def test_atomic_rollback(custody):
 
 
 def test_no_seeded_acceptance_in_fixtures():
-    from pathlib import Path
-    fixtures = json.loads(Path("packages/contracts-orders/custody/fixtures/cases.json").read_text())
+    root = Path(__file__).resolve().parents[4]
+    fixtures = json.loads((root / "packages/contracts-orders/custody/fixtures/cases.json").read_text())
     assert fixtures["synthetic"] is True
     assert {row["name"] for row in fixtures["cases"]} == {"success", "denied", "stale", "lost_response", "timeout"}
 
@@ -337,12 +545,28 @@ def test_history_true_total_and_pagination(custody):
     assert_error("denied", lambda: custody.history(CONTEXT, "order"))
 
 
-def test_job_intake_is_scoped_and_does_not_complete(custody):
-    state = job_intake(custody)
-    assert state["state"] == "job_received" and state["custodian"] == "business-intake"
-    assert state["buyer_received_at"] is None and state["dispute_deadline"] is None
-    assert state["job_intake_receipt_id"] == "intake"
-    assert_error("denied", lambda: custody.execute(CONTEXT, command("buyer_receipt", 1, proof=proof())))
+def test_job_intake_and_buyer_receipt_are_distinct_and_recoverable(custody):
+    intake = job_intake(custody)
+    assert intake["state"] == "job_received" and intake["custodian"] == "business-intake"
+    assert intake["buyer_received_at"] is None and intake["dispute_deadline"] is None
+    assert intake["job_intake_receipt_id"] == "intake"
+
+    handback = command("buyer_receipt", intake["revision"], "buyer-handback", proof=proof())
+    assert_error("denied", lambda: custody.execute(CONTEXT, handback))
+    custody.provider.facts = replace(
+        custody.provider.facts, custodian=intake["custodian"], quality_current_pass=True,
+    )
+    receipt = custody.execute(CONTEXT, handback)
+    assert receipt["state"] == "received" and receipt["custodian"] == "buyer"
+    assert receipt["from_actor"] == intake["custodian"]
+    assert receipt["job_intake_receipt_id"] == intake["receipt_id"]
+    assert receipt["receipt_id"] != intake["receipt_id"]
+    assert receipt["dispute_deadline"] == (NOW + timedelta(hours=168)).isoformat()
+
+    assert custody.lookup(Context("staff", "business"), "order", "intake") == intake
+    assert custody.lookup(CONTEXT, "order", "buyer-handback") == receipt
+    assert custody.execute(CONTEXT, handback) == receipt
+    assert custody.history(CONTEXT, "order")["total"] == 2
 
 
 def test_quality_without_intake_denied(custody):
@@ -441,3 +665,65 @@ def test_successive_incidents_keep_received_lifecycle(custody):
     resolved = custody.execute(CONTEXT, command("resolve_incident", 3, "resolve"))
     assert resolved["state"] == "received" and not resolved["held"]
     assert resolved["dispute_deadline"] == receipt["dispute_deadline"]
+
+
+@pytest.mark.parametrize("collection,instruction", [(False, True), (True, False), (True, True)])
+def test_failed_private_return_keeps_collection_controls_after_buyer_receipt(custody, collection, instruction):
+    expert_receipt(custody)
+    provider = custody.provider
+    provider.facts = replace(provider.facts, custodian="expert-person", inspection="passed",
+                             inspection_current=True, expert_receipt_id="expert")
+    buyer = custody.execute(CONTEXT, command("buyer_receipt", 1, "buyer-receipt", proof=proof()))
+    value = {**proof(), "recipient": "seller", "source": "approved_proof"}
+    provider.facts = replace(
+        provider.facts, custodian="buyer", inspection="failed", collection_confirmed=collection,
+        return_instruction=instruction, approved_return=ApprovedReturn("return-case", 2, "seller"),
+        approved_proof_operation="actual-return", approved_proof_digest=proof_digest(value),
+    )
+    returned = custody.execute(CONTEXT, command("return_receipt", 2, "actual-return", proof=value))
+    assert returned["dispute_deadline"] == buyer["dispute_deadline"]
+    if collection and instruction:
+        assert returned["state"] == "returned"
+        assert returned["custodian"] == "seller"
+        assert returned["collection_operation_id"] == provider.facts.collection_operation_id
+        assert returned["approved_return_operation_id"] == "return-case"
+    else:
+        assert returned["custodian"] == "buyer"
+        assert returned["pending_reason"] == ("return_instruction_pending" if collection else "collection_pending")
+
+
+def test_job_handoff_requires_the_original_intake_watch_revision(custody):
+    intake = job_intake(custody)
+    provider = custody.provider
+    provider.facts = replace(provider.facts, watch_revision=2, quality_current_pass=True,
+                             custodian=intake["custodian"])
+
+    # An intervening command updates the current record but cannot refresh intake.
+    custody.execute(CONTEXT, command("ready", 1, "job-ready") | {"watch_revision": 2})
+    body = command("buyer_receipt", 2, "job-delivery", proof=proof()) | {"watch_revision": 2}
+    assert_error("denied", lambda: custody.execute(CONTEXT, body))
+    assert custody.read(CONTEXT, "order")["dispute_deadline"] is None
+    assert custody.lookup(CONTEXT, "order", "intake") == intake
+
+
+def test_stale_failed_inspection_keeps_private_return_pending(custody):
+    expert_receipt(custody)
+    provider = custody.provider
+    provider.facts = replace(provider.facts, custodian="expert-person", inspection="passed",
+                             inspection_current=True, expert_receipt_id="expert")
+    dispatched = custody.execute(CONTEXT, command("dispatch", 1, "dispatch"))
+    value = {**proof(), "recipient": "seller", "source": "approved_proof"}
+    body = command("return_receipt", 2, "actual-return", proof=value)
+    provider.facts = replace(
+        provider.facts, inspection="failed", inspection_current=False, collection_confirmed=False,
+        approved_return=ApprovedReturn("return-case", 2, "seller"),
+        approved_proof_operation="actual-return", approved_proof_digest=proof_digest(value),
+    )
+
+    assert_error("pending", lambda: custody.execute(CONTEXT, body))
+    current = custody.read(CONTEXT, "order")
+    assert current["revision"] == dispatched["revision"]
+    assert current["custodian"] == "expert-person"
+
+    provider.facts = replace(provider.facts, inspection_current=True)
+    assert custody.execute(CONTEXT, body)["pending_reason"] == "collection_pending"

@@ -91,10 +91,12 @@ class Coordinator:
             if not reason and outcome is None:
                 receipt = await asyncio.wait_for(self.provider.lookup_operation(command), 2)
                 if receipt is None and create:
-                    receipt = await asyncio.wait_for(self.provider.authorize_once(command, scope), 2)
-                if (receipt and receipt.get('state') == 'authorized' and receipt.get('job_id')
-                        and receipt.get('assignee_id') and receipt.get('binding') == asdict(command)
-                        and receipt.get('source_revision') == scope.source_revision):
+                    receipt = await asyncio.wait_for(
+                        authorize_once(self.provider.authorize_once, command, scope), 2,
+                    )
+                elif not matches_receipt(receipt, command, scope):
+                    receipt = None
+                if receipt:
                     outcome = self.result(command, 'authorized') | {
                         'job_id': receipt['job_id'], 'assignee_id': receipt['assignee_id'],
                         'permitted_start_state': 'requires_current_start_check'}
@@ -120,6 +122,18 @@ class Coordinator:
         with self.db:
             self.db.execute('UPDATE receipts SET result=? WHERE operation=?', (json.dumps(result), command.operation_id))
         return result
+
+
+async def authorize_once(authorize, command, scope):
+    """Run the canonical effect for a validated scope and accept its bound receipt."""
+    receipt = await authorize(command, scope)
+    return receipt if matches_receipt(receipt, command, scope) else None
+
+
+def matches_receipt(receipt, command, scope):
+    return (receipt and receipt.get('state') == 'authorized' and receipt.get('job_id')
+            and receipt.get('assignee_id') and receipt.get('binding') == asdict(command)
+            and receipt.get('source_revision') == scope.source_revision)
 
 
 def validate(command, scope):

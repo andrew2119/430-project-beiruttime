@@ -225,8 +225,20 @@ async def fence(watch_id: UUID, body: FenceWatch, request: Request, idempotency_
 
 @router.get("/v1/operations/{operation_id}")
 async def operation(operation_id: UUID, request: Request, actor=Depends(principal)):
+    # Typed job receipts require current organization and job authority.
     value = await request.app.state.pool.fetchval(
-        "SELECT result FROM l08_operations WHERE id=$1 AND actor_key=$2", operation_id, user_key(actor)
+        """SELECT op.result FROM l08_operations op
+           WHERE op.id=$1 AND op.actor_key=$2
+           AND NOT EXISTS (
+               SELECT 1 FROM l13_job_bindings job
+               WHERE job.order_id=(op.result #>> '{order,id}')::uuid
+               AND job.binding->>'operation_key'=op.idempotency_key
+               AND 'user:' || (job.binding->>'actor_id')=op.actor_key
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM l13_job_denial_bindings job WHERE job.operation_id=op.id
+           )""",
+        operation_id, user_key(actor),
     )
     if value is None:
         raise HTTPException(404)

@@ -13,10 +13,12 @@ export type Command = {
 };
 export type Operation = Command & {
   state:'denied'|'pending'|'paid_out'|'unavailable'; revision:number; missing:Condition[];
-  pending_reason:'transfer_pending'|'transfer_failed'|'response_unknown'|'dependency_unavailable'|null;
+  pending_reason:'transfer_pending'|'transfer_failed'|'response_unknown'|'dependency_unavailable'|'investigation'|null;
   next_actor:'operator'|'payout_operator'; responsible_operator_id:string|null; responsibility_revision:number|null;
   next_action:'review_conditions'|'reconcile_transfer'|'complete'; next_review_at:string;
-  gross_minor:number|null; fee_minor:number|null; net_minor:number|null; simulated:true;
+  order_investigation?:boolean;
+  signed_completion?:{body_base64:string;signature:string}|null;
+  recovered_by?:string|null; gross_minor:number|null; fee_minor:number|null; net_minor:number|null; simulated:true;
 };
 export type Snapshot = {
   subject_id:string; watch_id:string; organization_id:string|null; revision:number;

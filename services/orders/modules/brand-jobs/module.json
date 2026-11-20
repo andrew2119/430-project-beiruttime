@@ -1,0 +1,1 @@
+{"version":1,"id":"L21.brand-jobs","dependencies":["fastapi","asyncpg"],"migration_dependencies":["L13.allocation","L13.payments"],"routes":["native_routes.py:router"],"migrations":["migrations/L21_0001_brand_jobs.sql","migrations/L21_0002_pending_job_reason.sql","migrations/L21_0003_stale_receipts.sql","migrations/L21_0004_execution_grant_redemptions.sql"]}

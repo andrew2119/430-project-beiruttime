@@ -22,6 +22,12 @@ export type BrandJobReceipt = {
   };
   job_id?: string;
   assignee_id?: string;
+  payment_operation_id?: string;
+  payment_revision?: number;
+  binding?: {
+    execution_grant_id?: string | null;
+    execution_grant_revision?: number | null;
+  };
   permitted_start_state?: 'requires_current_start_check';
 };
 export type ServicePaidScope = {

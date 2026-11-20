@@ -2,8 +2,12 @@
 
 import importlib.util
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
+from importlib import import_module
 from pathlib import Path
+from subprocess import run
+from types import ModuleType
 
 import pytest
 
@@ -33,6 +37,26 @@ def test_all_lane_boundaries_and_missing_fragments(tmp_path):
         discover(tmp_path)
 
 
+@pytest.fixture
+def orders_namespaces(monkeypatch):
+    monkeypatch.syspath_prepend(str(RUNTIME))
+    for name, relative in (
+        ("bt_contracts", "packages"),
+        ("bt_contracts.orders", "packages/contracts-orders"),
+        ("bt_contracts.catalog", "packages/contracts-catalog"),
+        ("service_app", "services/orders/runtime/service_app"),
+    ):
+        try:
+            namespace = import_module(name)
+        except ModuleNotFoundError as exc:
+            if exc.name != name:
+                raise
+            namespace = ModuleType(name)
+            namespace.__path__ = []
+            monkeypatch.setitem(sys.modules, name, namespace)
+        monkeypatch.setattr(namespace, "__path__", [*namespace.__path__, str(ROOT / relative)])
+
+
 def test_duplicate_module_denied(tmp_path):
     for name in ("first", "second"):
         leaf = tmp_path / name
@@ -53,12 +77,13 @@ def test_full_additive_migration_plan():
     assert names.index("L13.allocation/L13_0003_notified_windows.sql") < names.index(
         "L13.allocation/L13_0004_quote_commitments.sql"
     )
-    assert {"L08.allocation", "L13.allocation", "L13.journal", "L13.payments"} <= {
-        module.id for module in discover(modules_path)
+    assert {module.id for module in discover(modules_path)} == {
+        "L08.allocation", "L13.allocation", "L13.journal", "L13.payments", "L13.cancellations",
+        "L21.brand-jobs", "L24.custody", "L24.refunds", "L24.releases",
     }
 
 
-def test_service_identity_and_empty_application(tmp_path):
+def test_service_identity_and_empty_application(tmp_path, orders_namespaces):
     app = bootstrap.create_app(Settings(database_url="unused", service_name="orders", modules_path=tmp_path))
     assert app.state.modules == []
     with pytest.raises(ValueError, match="service identity"):
@@ -73,7 +98,7 @@ def test_public_gateway_remains_bounded_and_internal_receipts_private():
     assert source.count("id:'l13-auction-winner'") == 1
 
 
-def test_service_identity_and_empty_app(tmp_path):
+def test_service_identity_and_empty_app(tmp_path, orders_namespaces):
     app = bootstrap.create_app(Settings(service_name="orders", database_url="unused", modules_path=tmp_path))
     assert app.state.settings.service_name == "orders"
     assert app.state.modules == []
@@ -105,10 +130,16 @@ async def test_dependency_timeout_and_circuit_remain_unavailable(dependency):
         await client.aclose()
 
 
-def test_contract_packaging_accepts_all_fragments_and_rejects_escape(tmp_path):
-    spec = importlib.util.spec_from_file_location("orders_packaging", RUNTIME / "package_contracts.py")
-    packaging = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(packaging)
+@pytest.fixture
+def discover_contracts():
+    discovery_file = ROOT / "infra/foundation/discover-contracts.py"
+    spec = importlib.util.spec_from_file_location("contract_discovery", discovery_file)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.discover
+
+
+def test_contract_discovery_accepts_all_lanes_and_rejects_invalid_registrations(tmp_path, discover_contracts):
     registrations = tmp_path / "contracts/registrations"
     registrations.mkdir(parents=True)
     source = tmp_path / "packages/contracts-orders/allocation"
@@ -117,30 +148,96 @@ def test_contract_packaging_accepts_all_fragments_and_rejects_escape(tmp_path):
     for lane in range(26):
         data = {"version": 1, "lane": f"L{lane:02}", "contracts": []}
         (registrations / f"L{lane:02}.json").write_text(json.dumps(data))
-    data["contracts"] = [{"namespace": "orders.sample.v3", "path": "packages/contracts-orders/allocation"}]
+    data["contracts"] = [{"namespace": "orders.sample-contract.v3", "path": "packages/contracts-orders/allocation"}]
     (registrations / "L25.json").write_text(json.dumps(data))
-    destination = tmp_path / "output"
-    packaging.package(tmp_path, destination)
-    assert (destination / "bt_contracts/orders/allocation/v3.py").read_text() == 'VERSION = 3\n'
+    found = discover_contracts(tmp_path)
+    assert [(entry["lane"], entry["namespace"], tmp_path / entry["path"]) for entry in found] == [
+        ("L25", "orders.sample-contract.v3", source),
+    ]
+    sample_namespace = data["contracts"][0]["namespace"]
+    data["contracts"].append(data["contracts"][0].copy())
+    (registrations / "L25.json").write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="[Dd]uplicate contract namespace"):
+        discover_contracts(tmp_path)
+    data["contracts"].pop()
+    for invalid_namespace in ("orders.sample-contract.v0", "orders.sample-contract.v_1"):
+        data["contracts"][0]["namespace"] = invalid_namespace
+        (registrations / "L25.json").write_text(json.dumps(data))
+        with pytest.raises(ValueError):
+            discover_contracts(tmp_path)
+    data["contracts"][0]["namespace"] = sample_namespace
     data["contracts"][0]["path"] = "../outside"
     (registrations / "L25.json").write_text(json.dumps(data))
     with pytest.raises(ValueError):
-        packaging.discover(tmp_path)
+        discover_contracts(tmp_path)
 
 
-def test_actual_routes_are_registered_once(monkeypatch):
-    import sys
-    from types import ModuleType
+def test_contract_discovery_accepts_and_deduplicates_brand_jobs_namespace(tmp_path, discover_contracts):
+    registrations = tmp_path / "contracts/registrations"
+    registrations.mkdir(parents=True)
+    source = "packages/contracts-orders/brand-jobs"
+    (tmp_path / source).mkdir(parents=True)
+    contract = {"namespace": "orders.brand-jobs.v1", "path": source}
+    (registrations / "L21.json").write_text(json.dumps({
+        "version": 1, "lane": "L21", "contracts": [contract],
+    }))
+    assert discover_contracts(tmp_path) == [{**contract, "lane": "L21"}]
 
-    for name, relative in (
-        ("bt_contracts", "packages"),
-        ("bt_contracts.orders", "packages/contracts-orders"),
-        ("bt_contracts.catalog", "packages/contracts-catalog"),
-        ("service_app", "services/orders/runtime/service_app"),
-    ):
-        namespace = ModuleType(name)
-        namespace.__path__ = [str(ROOT / relative)]
-        monkeypatch.setitem(sys.modules, name, namespace)
+    (registrations / "L22.json").write_text(json.dumps({
+        "version": 1, "lane": "L22", "contracts": [contract],
+    }))
+    with pytest.raises(ValueError, match="[Dd]uplicate contract namespace"):
+        discover_contracts(tmp_path)
+
+
+@pytest.mark.parametrize("namespace", [
+    "orders.brand_jobs.v1", "_orders.brand-jobs.v1", "orders.brand-jobs.v0", "orders.brand-jobs.v_1",
+])
+def test_contract_discovery_rejects_invalid_brand_jobs_namespace(
+    tmp_path, discover_contracts, namespace,
+):
+    registrations = tmp_path / "contracts/registrations"
+    registrations.mkdir(parents=True)
+    source = "packages/contracts-orders/brand-jobs"
+    (tmp_path / source).mkdir(parents=True)
+    (registrations / "L21.json").write_text(json.dumps({
+        "version": 1, "lane": "L21",
+        "contracts": [{"namespace": namespace, "path": source}],
+    }))
+    with pytest.raises(ValueError):
+        discover_contracts(tmp_path)
+
+
+def test_brand_jobs_registration_lists_all_fixtures():
+    source = ROOT / "packages/contracts-orders/brand-jobs"
+    contracts = json.loads((ROOT / "contracts/registrations/L21.json").read_text())["contracts"]
+    source_path = source.relative_to(ROOT).as_posix()
+    registration, = [entry for entry in contracts if entry["path"] == source_path]
+    assert registration["namespace"] == "orders.brand-jobs.v1"
+    assert sorted(registration["fixtures"]) == sorted(
+        path.relative_to(ROOT).as_posix() for path in (source / "fixtures").glob("*.json")
+    )
+
+
+def test_shared_bundle_includes_registered_brand_jobs_contract_and_fixtures(tmp_path):
+    packager = ROOT / "infra/foundation/package-contracts.py"
+    run([sys.executable, str(packager), str(tmp_path)], check=True)
+    source = ROOT / "packages/contracts-orders/brand-jobs"
+    packaged = tmp_path / "bt_contracts/orders/brand_jobs"
+    assert (packaged / "contract.py").read_bytes() == (source / "contract.py").read_bytes()
+    run([
+        sys.executable, "-c",
+        "from pathlib import Path\n"
+        "from bt_contracts.orders.brand_jobs import contract\n"
+        "assert contract.VERSION == 'orders.brand-jobs.v1'\n"
+        "assert Path(contract.__file__).resolve() == "
+        "Path('bt_contracts/orders/brand_jobs/contract.py').resolve()\n",
+    ], cwd=tmp_path, check=True)
+    for fixture in (source / "fixtures").glob("*.json"):
+        assert (packaged / fixture.relative_to(source)).read_bytes() == fixture.read_bytes()
+
+
+def test_actual_routes_are_registered_once(orders_namespaces):
     app = bootstrap.create_app(Settings(service_name="orders", database_url="unused",
                                         modules_path=ROOT / "services/orders/modules"))
     routes = [(method, route.path) for route in app.routes for method in getattr(route, "methods", [])]
@@ -181,7 +278,38 @@ def test_operation_lookup_and_deterministic_outcomes():
     assert cases[-1]["result"]["state"] == "pending"
     assert cases[-1]["result"]["next_actor"] == "operator"
     assert manifest["runtime"]["operations"]["payment_notice"]["producer"] == "communications"
-    assert "communications-order-timeline" not in manifest["runtime"]["destinations"]["enabled"]
+
+
+@pytest.mark.asyncio
+async def test_order_timeline_relay_uses_communications_service_audience(monkeypatch, orders_namespaces):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    allocation = next(module for module in discover(ROOT / "services/orders/modules") if module.id == "L08.allocation")
+    workers = allocation.load("workers.py:outbox_relays")
+    calls = []
+
+    def headers(audience):
+        calls.append(audience)
+        return {"Authorization": "Bearer test-" + audience}
+
+    monkeypatch.setitem(workers.__globals__, "delivery_headers", headers)
+    dependencies = {name: SimpleNamespace(timeout=1) for name in ("catalog", "communications")}
+    dependencies["catalog"].request = AsyncMock()
+    operational, timeline = workers(None, dependencies)
+    assert set(operational.clients) == {"catalog", "communications"}
+    assert timeline.clients == {"communications-order-timeline": dependencies["communications"]}
+    assert timeline.headers("communications-order-timeline") == {"Authorization": "Bearer test-communications"}
+
+    event = {"source": "orders", "type": "orders.reserved.v1"}
+    await operational.clients["catalog"].request(
+        "POST", "/internal/v1/events", json=event, headers=operational.headers("catalog"),
+    )
+    dependencies["catalog"].request.assert_awaited_once_with(
+        "POST", "/internal/v1/listing-invalidations/events", json=event,
+        headers={"Authorization": "Bearer test-catalog"},
+    )
+    assert calls == ["communications", "catalog"]
 
 
 def test_duplicate_route_rejected(tmp_path):
@@ -199,24 +327,16 @@ def test_duplicate_route_rejected(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_payment_notice_subscription_preserves_producer_envelope(monkeypatch):
+@pytest.mark.parametrize("sample", [False, True])
+async def test_payment_notice_subscription_preserves_producer_envelope(monkeypatch, orders_namespaces, sample):
     import httpx
-    import sys
-    from types import ModuleType, SimpleNamespace
+    from types import SimpleNamespace
     from unittest.mock import AsyncMock
     from uuid import uuid4
 
-    monkeypatch.syspath_prepend(str(RUNTIME))
-    for name, relative in (
-        ("bt_contracts", "packages"),
-        ("bt_contracts.orders", "packages/contracts-orders"),
-    ):
-        namespace = ModuleType(name)
-        namespace.__path__ = [str(ROOT / relative)]
-        monkeypatch.setitem(sys.modules, name, namespace)
     from service_app import orders_dependencies, payment_notices
 
-    order = {"id": uuid4(), "buyer_id": uuid4(), "revision": 2, "is_demo": False}
+    order = {"id": uuid4(), "buyer_id": uuid4(), "revision": 2, "is_demo": sample}
     event_id = uuid4()
     enqueue = AsyncMock()
     monkeypatch.setattr(payment_notices, "enqueue", enqueue)
@@ -230,31 +350,39 @@ async def test_payment_notice_subscription_preserves_producer_envelope(monkeypat
     assert envelope.data == {
         "order_id": str(order["id"]), "buyer_id": str(order["buyer_id"]),
         "recipient_id": str(order["buyer_id"]), "revision": 2,
-        "required": True, "sample": False, "simulated": True,
+        "required": True, "sample": sample, "simulated": True,
     }
 
-    app = SimpleNamespace(state=SimpleNamespace())
+    app = SimpleNamespace(state=SimpleNamespace(pool=None))
     dependencies = orders_dependencies.clients(app)
     client = dependencies["communications"]
+    allocation = next(module for module in discover(ROOT / "services/orders/modules") if module.id == "L08.allocation")
+    relay, _ = allocation.load("workers.py:outbox_relays")(app.state.pool, dependencies)
+    destination = relay.clients["communications"]
     sent = []
 
     async def receive(request):
+        assert request.headers["X-Request-ID"] == envelope.request_id
         sent.append((request.url.path, json.loads(request.content), request.headers["Authorization"]))
         return httpx.Response(403 if len(sent) == 1 else 200)
 
     await client.client.aclose()
     client.client = httpx.AsyncClient(base_url="http://communications", transport=httpx.MockTransport(receive))
     event = envelope.model_dump(mode="json")
-    headers = {"Authorization": "Bearer synthetic-service-test"}
+    headers = {"Authorization": "Bearer synthetic-service-test", "X-Request-ID": envelope.request_id}
     inbox = "/internal/v1/inbox/events"
     try:
         denied = await client.request("POST", inbox, json=event, headers=headers)
         assert denied.status_code == 403
         retried = await client.request("POST", inbox, json=event, headers=headers)
         assert retried.status_code == 200
+        delivered = await destination.request("POST", "/internal/v1/events", json=event, headers=headers)
+        assert delivered.status_code == 200
         reservation = {"type": "orders.reservation-created.v1"}
-        assert (await client.request("POST", inbox, json=reservation, headers=headers)).status_code == 200
+        response = await destination.request("POST", "/internal/v1/events", json=reservation, headers=headers)
+        assert response.status_code == 200
         assert sent == [
+            ("/internal/v3/payment-events", event, headers["Authorization"]),
             ("/internal/v3/payment-events", event, headers["Authorization"]),
             ("/internal/v3/payment-events", event, headers["Authorization"]),
             (inbox, reservation, headers["Authorization"]),
@@ -262,3 +390,49 @@ async def test_payment_notice_subscription_preserves_producer_envelope(monkeypat
     finally:
         for dependency in dependencies.values():
             await dependency.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sample", [False, True])
+async def test_payment_notice_routes_to_durable_receiver(sample, orders_namespaces):
+    import httpx
+    from bt_bulkheads import DependencyClient
+
+    client = DependencyClient("communications", "http://communications")
+    allocation = next(module for module in discover(ROOT / "services/orders/modules") if module.id == "L08.allocation")
+    adapter = allocation.load("communications.py:InboxDestination")(client)
+    sent = []
+    headers = {"Authorization": "Bearer service-test"}
+    data = {"order_id": "test-order", "buyer_id": "test-buyer", "revision": 3, "required": True, "sample": sample}
+    event = {"id": "test-stable-notice-reference", "type": "orders.payment-action-required.v3", "data": data}
+    expected = {"order_id": "test-order", "buyer_id": "test-buyer"}
+    if sample:
+        path = "/internal/v3/payment-events"
+        expected["order_revision"] = 3
+    else:
+        path = "/internal/v1/inbox/events"
+        expected.update(revision=3, sample=False)
+    delivery = (path, {**event, "data": expected})
+
+    async def receive(request):
+        sent.append((request.url.path, json.loads(request.content)))
+        assert request.headers["Authorization"] == headers["Authorization"]
+        return httpx.Response(200)
+
+    await client.client.aclose()
+    client.client = httpx.AsyncClient(base_url="http://communications", transport=httpx.MockTransport(receive))
+    try:
+        for _ in range(2):
+            result = await adapter.request("POST", "/internal/v1/events", json=event, headers=headers)
+            assert result.status_code == 200
+        assert event["data"] == data
+        old_event = {"type": "orders.reservation-created.v1"}
+        result = await adapter.request("POST", "/internal/v1/events", json=old_event, headers=headers)
+        assert result.status_code == 200
+        assert sent == [
+            delivery,
+            delivery,
+            ("/internal/v1/inbox/events", old_event),
+        ]
+    finally:
+        await client.aclose()

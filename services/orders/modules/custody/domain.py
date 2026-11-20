@@ -31,6 +31,20 @@ class Context:
 
 
 @dataclass(frozen=True)
+class ApprovedReturn:
+    operation_id: str
+    revision: int
+    recipient: str
+
+
+@dataclass(frozen=True)
+class JobAuthorization:
+    job_id: str
+    assignee_id: str
+    source_revision: int
+
+
+@dataclass(frozen=True)
 class Facts:
     order_id: str
     watch_id: str
@@ -78,6 +92,11 @@ class Facts:
     principal_minor: int = 0
     seller_commission_minor: int = 0
     return_trip_minor: int = 0
+    refunded_return_allowed: bool = False
+    incident_allowed_during_money_hold: bool = False
+    approved_return: ApprovedReturn | None = None
+    accepted_window_hours: int | None = None
+    job_authorization: JobAuthorization | None = None
 
 
 ACTIONS = frozenset({"prepare", "dispatch", "ready", "expert_receipt", "job_intake", "buyer_receipt",
@@ -92,14 +111,18 @@ def proof_digest(proof: dict) -> str:
     return hashlib.sha256(json.dumps(proof, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
 
 
-def current_private_pass(facts: Facts, state: dict) -> bool:
-    return bool(facts.inspection == "passed" and facts.inspection_current and facts.expert_independent
-                and facts.expert_id and facts.expert_id != facts.seller_id
-                and facts.inspection_revision is not None and facts.assignment_revision is not None
+def matches_expert_receipt(facts: Facts, state: dict) -> bool:
+    return bool(facts.expert_id and facts.assignment_revision is not None
                 and state["expert_receipt_id"] and facts.expert_receipt_id == state["expert_receipt_id"]
                 and state.get("expert_custodian") == facts.expert_id
                 and state.get("expert_watch_revision") == facts.watch_revision
                 and state.get("expert_assignment_revision") == facts.assignment_revision)
+
+
+def current_private_pass(facts: Facts, state: dict) -> bool:
+    return (facts.inspection == "passed" and facts.inspection_current and facts.expert_independent
+            and facts.expert_id != facts.seller_id and facts.inspection_revision is not None
+            and matches_expert_receipt(facts, state))
 
 
 def expert_deadline(received: datetime) -> datetime:
@@ -172,11 +195,21 @@ def check_facts(command: dict, facts: Facts) -> None:
     amounts = (facts.principal_minor, facts.seller_commission_minor, facts.return_trip_minor)
     if facts.currency != "USD" or any(type(n) is not int or not 0 <= n <= 2**53 - 1 for n in amounts):
         raise CustodyError("unavailable")
-    if not facts.paid_held:
+    action = command["action"]
+    incident_allowed = action in {"incident", "resolve_incident"} and (
+        facts.incident_allowed_during_money_hold
+        or (facts.refunded_return_allowed and (
+            action == "resolve_incident"
+            or (facts.route == "private" and facts.inspection_current and facts.inspection == "failed")
+        ))
+    )
+    return_allowed = action == "return_receipt" and facts.refunded_return_allowed
+    if not (facts.paid_held or incident_allowed or return_allowed):
         raise CustodyError("pending")
 
 
-def transition(command: dict, facts: Facts, previous: dict | None, now: datetime) -> dict:
+def transition(command: dict, facts: Facts, previous: dict | None, now: datetime, *,
+               job_intake: dict | None = None) -> dict:
     action = command["action"]
     revision = previous["revision"] if previous else 0
     if command["expected_revision"] != revision:
@@ -213,9 +246,10 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
         state["held"] = False
         if action != "incident":
             state.pop("pre_incident_state", None)
-    if state["buyer_received_at"] or state["state"] == "returned":
-        if action != "incident":
-            raise CustodyError("denied")
+    if state["state"] == "returned" and action != "incident":
+        raise CustodyError("denied")
+    if state["buyer_received_at"] and action not in {"incident", "return_receipt"}:
+        raise CustodyError("denied")
     state.update(revision=revision + 1, pending_reason=None, next_actor=None, next_review_at=None)
 
     def hold(reason: str) -> dict:
@@ -284,8 +318,15 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
     elif (facts.approved_proof_operation != command["operation_id"]
           or facts.approved_proof_digest != proof_digest(proof)):
         raise CustodyError("denied")
+    if facts.paid_held_at is None:
+        raise CustodyError("unavailable")
+    if received < instant(facts.paid_held_at):
+        raise CustodyError("stale")
+    approved_return = None
     if action == "job_intake":
+        job = facts.job_authorization
         if (facts.route != "job" or not facts.job_organization_id or not facts.intake_recipient
+                or job is None or command["actor_id"] != job.assignee_id
                 or command["organization_id"] != facts.job_organization_id or state["job_intake_receipt_id"]):
             raise CustodyError("denied")
         recipient = facts.intake_recipient
@@ -297,18 +338,43 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
             raise CustodyError("denied")
         recipient = facts.expert_id
     elif action == "return_receipt":
-        if facts.route != "private" or facts.inspection != "failed" or not facts.inspection_current:
+        failed_private = facts.route == "private" and facts.inspection == "failed"
+        if failed_private:
+            if not facts.inspection_current:
+                raise CustodyError("pending")
+            if not matches_expert_receipt(facts, state):
+                raise CustodyError("denied")
+            if not facts.collection_confirmed:
+                return hold("collection_pending")
+            if not facts.collection_operation_id or facts.collection_revision is None:
+                raise CustodyError("unavailable")
+            if not facts.return_instruction:
+                return hold("return_instruction_pending")
+        job_in_custody = (
+            facts.route == "job"
+            and state["job_intake_receipt_id"] is not None
+            and state["job_intake_receipt_id"] == state.get("receipt_id")
+            and state.get("last_receipt_at") is not None
+        )
+        if state["buyer_received_at"] or job_in_custody or (state.get("dispatched_at") and not failed_private):
+            approved_return = facts.approved_return
+            if (approved_return is None or not approved_return.operation_id or type(approved_return.revision) is not int
+                    or approved_return.revision < 1 or not approved_return.recipient
+                    or approved_return.recipient == state["custodian"]
+                    or (failed_private and approved_return.recipient != facts.seller_id)):
+                raise CustodyError("denied")
+            if (not state["buyer_received_at"] and state.get("dispatched_at")
+                    and received < instant(state["dispatched_at"])):
+                raise CustodyError("stale")
+            recipient = approved_return.recipient
+        elif failed_private:
+            recipient = facts.seller_id
+        else:
             raise CustodyError("denied")
-        if not state["expert_receipt_id"] or facts.expert_receipt_id != state["expert_receipt_id"]:
-            raise CustodyError("denied")
-        if not facts.collection_confirmed:
-            return hold("collection_pending")
-        if not facts.collection_operation_id or facts.collection_revision is None:
-            raise CustodyError("unavailable")
-        if not facts.return_instruction:
-            return hold("return_instruction_pending")
-        recipient = facts.seller_id
     else:
+        dispatched_at = state.get("dispatched_at")
+        if dispatched_at and received < instant(dispatched_at):
+            raise CustodyError("stale")
         if facts.route == "private" and not current_private_pass(facts, state):
             raise CustodyError("denied")
         if facts.route in {"dealer", "brand"} and not facts.business_assurance_current:
@@ -317,13 +383,21 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
             people = (facts.quality_reviewer_id, facts.assessor_id, facts.approver_id)
             if (not facts.quality_current_pass or facts.quality_revision is None or not all(people)
                     or len(set(people)) != 3 or not state["job_intake_receipt_id"]
-                    or facts.job_intake_receipt_id != state["job_intake_receipt_id"]):
+                    or facts.job_intake_receipt_id != state["job_intake_receipt_id"]
+                    or job_intake is None or job_intake.get("state") != "job_received"
+                    or job_intake.get("receipt_id") != state["job_intake_receipt_id"]
+                    or job_intake.get("watch_id") != facts.watch_id
+                    or job_intake.get("watch_revision") != facts.watch_revision):
                 raise CustodyError("denied")
         recipient = proof["recipient"] if proof["recipient"] in facts.recipients else None
     if proof["watch_id"] != facts.watch_id:
         return hold("wrong_watch")
     if proof["recipient"] != recipient:
         return hold("wrong_recipient")
+    if proof["source"] == "buyer_acknowledgement" and recipient != facts.buyer_id:
+        raise CustodyError("denied")
+    if recipient == state["custodian"]:
+        raise CustodyError("denied")
     if set(accessories) != set(facts.accessories):
         return hold("missing_accessories")
     if proof["condition"] != facts.condition:
@@ -353,11 +427,21 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
         state.update(state="job_received", job_intake_receipt_id=command["operation_id"])
     elif action == "return_receipt":
         state["state"] = "returned"
-        state["restrict_new_private_publication"] = False
-        state["collection_operation_id"] = facts.collection_operation_id
-        state["collection_revision"] = facts.collection_revision
+        if approved_return is not None:
+            state["approved_return_operation_id"] = approved_return.operation_id
+            state["approved_return_revision"] = approved_return.revision
+        if failed_private:
+            state["restrict_new_private_publication"] = False
+            state["collection_operation_id"] = facts.collection_operation_id
+            state["collection_revision"] = facts.collection_revision
     else:
-        hours = 72 if facts.route == "private" else 168
+        minimum_hours = 72 if facts.route == "private" else 168
+        hours = minimum_hours
+        if facts.accepted_window_hours is not None:
+            hours = facts.accepted_window_hours
+            if type(hours) is not int or not minimum_hours <= hours <= 8760:
+                raise CustodyError("unavailable")
+            state["accepted_window_hours"] = hours
         state.update(state="received", buyer_received_at=received.isoformat(), window_hours=hours,
                      dispute_deadline=(received + timedelta(hours=hours)).isoformat())
     return state

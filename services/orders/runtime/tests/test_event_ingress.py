@@ -18,7 +18,7 @@ async def test_event_ingress_requires_service_purpose_audience_and_producer(data
         .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
         .decode()
     )
-    settings = Settings(database_url=database_url, service_auth_public_key=public)
+    settings = Settings(service_name="orders", database_url=database_url, service_auth_public_key=public)
     app = create_app(settings)
     calls = []
 
