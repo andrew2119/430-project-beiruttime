@@ -1,4 +1,5 @@
 import os
+from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 from bt_bulkheads import DependencyClient, Unavailable
 from bt_runtime.principal import current_principal, require_scope
@@ -38,14 +39,14 @@ async def principal(request:Request):
     return p
 
 
-async def read_queue(key,request,p):
+async def read_queue(key,request,p,offset=0):
     definition=QUEUES[key]
-    base={'id':key,'route':definition['route'],'commands':False,'items':[],'prerequisites':definition.get('prerequisites',[])}
+    base={'id':key,'route':definition['route'],'commands':False,'items':[],'prerequisites':definition.get('prerequisites',[]),'total':None,'next_offset':None}
     if definition['permission'] not in p.permissions:
         return {**base,'state':'denied'}
     if definition['release']=='awaiting_prerequisite':
         return {**base,'state':'awaiting_prerequisite'}
-    response=await clients(request.app)[definition['service']].request('GET',definition['path'],headers={'Authorization':'Bearer '+bearer(request),'X-Request-ID':request.state.request_id})
+    response=await clients(request.app)[definition['service']].request('GET',definition['path']+'?offset='+str(offset),headers={'Authorization':'Bearer '+bearer(request),'X-Request-ID':request.state.request_id})
     if not isinstance(response,Unavailable) and response.status_code==401:
         raise HTTPException(401)
     if isinstance(response,Unavailable) or response.status_code not in (200,403):
@@ -53,7 +54,14 @@ async def read_queue(key,request,p):
     if response.status_code==403:
         return {**base,'state':'denied'}
     try:
-        items=response.json()['items']
+        payload=response.json()
+        items=payload['items']
+        total=payload.get('total')
+        next_offset=payload.get('next_offset')
+        if total is not None and (type(total) is not int or total<offset+len(items)):
+            raise ValueError('Invalid total')
+        if next_offset is not None and (type(next_offset) is not int or next_offset<=offset or next_offset>10000):
+            raise ValueError('Invalid page')
         if not isinstance(items,list) or len(items)>100:
             raise ValueError('Invalid queue contract')
         # Queue previews never contain evidence, identity documents or decision notes.
@@ -61,12 +69,15 @@ async def read_queue(key,request,p):
         for item in items:
             if not isinstance(item,dict) or 'id' not in item or 'revision' not in item:
                 raise ValueError('Invalid queue contract')
+            UUID(str(item['id']))
+            if type(item['revision']) is not int or item['revision']<1:
+                raise ValueError('Invalid revision')
             safe.append({'id':item['id'],'revision':item['revision'],
                 'status':item.get('status',item.get('state','unknown')),
-                **({'created_at':item['created_at']} if 'created_at' in item else {})})
+                **({field:item[field] for field in ('created_at','responsible_operator','next_action','first_response_due_at','escalation_at') if field in item})})
     except (ValueError,KeyError,TypeError):
         return {**base,'state':'unavailable'}
-    return {**base,'state':'ready' if safe else 'empty','items':safe,'commands':key in ('verification','moderation')}
+    return {**base,'state':'ready' if safe else 'empty','items':safe,'total':total,'next_offset':next_offset,'commands':key in ('verification','moderation')}
 
 
 @router.get('/queues')
@@ -75,11 +86,13 @@ async def queues(request:Request,p=Depends(principal)):
 
 
 @router.get('/queues/{key}')
-async def detail(key:str,request:Request,p=Depends(principal)):
+async def detail(key:str,request:Request,p=Depends(principal),offset:int=0):
+    if offset<0 or offset>10000:
+        raise HTTPException(422)
     if key not in QUEUES:
         raise HTTPException(404)
     require_scope(p,QUEUES[key]['permission'])
-    return await read_queue(key,request,p)
+    return await read_queue(key,request,p,offset)
 
 
 async def run(app,stop):
