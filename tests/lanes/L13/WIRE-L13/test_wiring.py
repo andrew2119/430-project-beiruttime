@@ -135,6 +135,7 @@ def test_actual_routes_are_registered_once(monkeypatch):
     for name, relative in (
         ("bt_contracts", "packages"),
         ("bt_contracts.orders", "packages/contracts-orders"),
+        ("bt_contracts.catalog", "packages/contracts-catalog"),
         ("service_app", "services/orders/runtime/service_app"),
     ):
         namespace = ModuleType(name)
@@ -150,6 +151,7 @@ def test_actual_routes_are_registered_once(monkeypatch):
         ("GET", "/v1/orders/{order_id}/checkout"),
         ("POST", "/v1/reservations"),
         ("GET", "/v1/operations/{operation_id}"),
+        ("GET", "/internal/v1/listing-invalidations/orders/{order_id}"),
     ):
         assert routes.count((method, path)) == 1
 

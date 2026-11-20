@@ -1,5 +1,6 @@
 import asyncio
 from bt_runtime.app.db import unit_of_work
+from bt_contracts.catalog.listings.invalidations import CatalogDestination
 from bt_contracts_core.models import EventEnvelope
 from bt_events import OutboxRelay, enqueue
 from .dependencies import clients, delivery_headers
@@ -69,16 +70,23 @@ async def expire(pool):
         return len(rows)
 
 
-async def run(app, stop):
-    dependencies = clients(app)
-    relay = OutboxRelay(
+def allocation_relay(app, dependencies):
+    return OutboxRelay(
         app.state.pool,
-        {"catalog": dependencies["catalog"], "communications": InboxDestination(dependencies["communications"])},
+        {
+            "catalog": CatalogDestination(dependencies["catalog"], "orders"),
+            "communications": InboxDestination(dependencies["communications"]),
+        },
         headers=delivery_headers,
         batch_size=10,
         concurrency=2,
     )
+
+
+async def run(app, stop):
+    dependencies = clients(app)
     try:
+        relay = allocation_relay(app, dependencies)
         while not stop.is_set():
             async with unit_of_work(app.state.pool) as tx:
                 await recover_releases(tx)
