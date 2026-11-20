@@ -18,7 +18,7 @@ export type WatchDetail = WatchSummary & {
   seller: { id?: string | null; city?: string | null; display_name: string; kind: 'private' | 'dealer' | 'brand'; completed_sales: number | null; joined_at: string | null; review_distribution?: number[] | null };
   assurance: { kind: 'private_inspection' | 'official_business'; status: 'pending' | 'passed' | 'failed' | 'inconclusive' | 'onboarded' | 'unavailable' };
 };
-export type SearchPage = { total?: number | null; items: WatchSummary[]; next_cursor: string | null; server_time: string };
+export type SearchPage = { partial?: boolean; total?: number | null; items: WatchSummary[]; next_cursor: string | null; server_time: string };
 export type PublicBid = { sequence: number; bidder_label: string; amount: Money; accepted_at: string };
 export type AuctionSnapshot = {
   auction_id: string; listing_id: string; revision: number; last_sequence: number;

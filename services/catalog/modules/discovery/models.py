@@ -2,7 +2,7 @@
 import re
 from decimal import Decimal
 from typing import Literal
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_validator
 from bt_contracts_core.models import Money
 
 MAX_MINOR = 9_000_000_000_000_000
@@ -136,6 +136,7 @@ class WatchDetail(WatchSummary):
         return self
 
 class SearchPage(PublicModel):
+    partial: StrictBool = False
     total: StrictInt | None = Field(default=None, ge=0, le=MAX_MINOR)
     items: list[WatchSummary]
     next_cursor: str | None
