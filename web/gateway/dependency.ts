@@ -1,4 +1,5 @@
 export type Unavailable = { kind: 'unavailable'; dependency: string };
+const credentialPaths = new Set(['login', 'register', 'reauthenticate', 'password', 'reset', 'refresh'].map(operation => `/v1/accounts/${operation}`));
 // Independent per-dependency budgets; bounded body/deadline, no retry or waiting queue.
 export class Dependency {
   active = 0; failures = 0; openedAt = 0; probing = false;
@@ -11,7 +12,10 @@ export class Dependency {
     try {
       const headers = new Headers(options.headers); headers.set('X-Request-ID',requestId);
       const {maxResponseBytes=2*1024*1024,...requestOptions}=options;
-      const response = await fetch(new URL(path, this.origin), { method, ...requestOptions, signal: AbortSignal.timeout(this.timeoutMs), redirect: 'error', headers, cache: 'no-store' });
+      const url = new URL(path, this.origin);
+      // Password hashing needs a separate bounded budget, including during busy periods.
+      const timeoutMs = this.name === 'identity' && method === 'POST' && credentialPaths.has(url.pathname) ? 8000 : this.timeoutMs;
+      const response = await fetch(url, { method, ...requestOptions, signal: AbortSignal.timeout(timeoutMs), redirect: 'error', headers, cache: 'no-store' });
       if (response.status >= 500 || response.status === 429) { await response.body?.cancel(); throw new Error('upstream'); }
       const reader = response.body?.getReader(); const chunks: Uint8Array[] = []; let size=0;
       if (reader) while (true) { const next=await reader.read(); if(next.done) break; size+=next.value.byteLength; if(size>maxResponseBytes) { await reader.cancel(); throw new Error('upstream budget'); } chunks.push(next.value); }
