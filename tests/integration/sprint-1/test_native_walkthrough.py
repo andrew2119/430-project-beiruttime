@@ -6,6 +6,7 @@ import stat
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+from urllib.parse import parse_qs
 
 spec = importlib.util.spec_from_file_location(
     'connected_walkthrough', Path(__file__).with_name('connected_walkthrough.py'))
@@ -38,6 +39,65 @@ class NativeWalkthroughTests(unittest.TestCase):
         self.walk.state = {'accounts': {
             name: {'access_token': name + '-private-token'} for name in ('seller', 'dealer', 'brand')},
             'businesses': {'dealer': {'id': 'business-reference'}, 'brand': {'id': 'brand-reference'}}}
+
+    def test_reviewed_stock_media_request_survives_gateway_and_refresh(self):
+        for actor, listing_key in (('seller', 'DEMO-WATCH-01'),
+                                   ('dealer', 'DEMO-WATCH-02'), ('brand', 'DEMO-WATCH-06')):
+            with self.subTest(actor=actor):
+                root = self.run / actor
+                (root / 'demo').mkdir(parents=True)
+                (root / 'web/public/demo/watches').mkdir(parents=True)
+                asset = 'fixture asset&1'
+                content = b'fixture-image-bytes'
+                (root / 'web/public/demo/watches/fixture.jpg').write_bytes(content)
+                (root / 'demo/images-manifest.json').write_text(json.dumps({'assets': [
+                    {'id': asset, 'file': 'fixture.jpg'}]}))
+                (root / 'demo/listings.json').write_text(json.dumps({'listings': [{
+                    'id': listing_key, 'seller_type': 'private' if actor == 'seller' else 'dealer',
+                    'brand': 'Fixture', 'model': 'Fixture', 'condition': 'Fixture condition',
+                    'location': 'Beirut', 'sale_mode': 'fixed-price', 'price_minor': 100,
+                    'image_ids': [asset]}]}))
+                row = {'id': 'fixture-listing', 'status': 'draft', 'revision': 7, 'photo_ids': [], 'facts': {'price_minor': 100}}
+                self.walk.state['accounts'][actor]['refresh_cookie'] = 'test-refresh-cookie'
+                refreshed = {'access_token': 'test-refreshed-token'}
+                self.client.cookies.get.return_value = 'test-refresh-cookie'
+                self.client.request.side_effect = [
+                    module.httpx.Response(401),
+                    module.httpx.Response(201, json={'listing': {**row, 'revision': 8}})]
+                original_call = self.walk.call
+                def command(service, method, route, *args, **kwargs):
+                    if service == 'pricing':
+                        raise StopIteration
+                    if route.endswith('/refresh'):
+                        return refreshed
+                    if '/media?' in route:
+                        return original_call(service, method, route, *args, **kwargs)
+                    return row
+                with patch.object(module, 'ROOT', root), patch.object(self.walk, 'login'), \
+                        patch.object(self.walk, 'call', side_effect=command):
+                    with self.assertRaises(StopIteration):
+                        self.walk.prepare_reviewed_stock()
+                first, retry = self.client.request.call_args_list[-2:]
+                self.assertEqual(first.args[:1], ('POST',))
+                route, query = first.args[1].split('?')
+                self.assertEqual(route, '/api/web/v1/catalog/v1/seller/listings/fixture-listing/media')
+                expected = {'kind': ['public_photo'], 'public_safe': ['true'], 'demo_asset': [asset]}
+                if actor != 'seller':
+                    expected['organization_id'] = [self.walk.state['businesses'][actor]['id']]
+                self.assertEqual(parse_qs(query), expected)
+                self.assertEqual(first.kwargs['content'], content)
+                self.assertIsNone(first.kwargs['json'])
+                # These are the headers the gateway forwards to catalog.
+                forwarded = {key: value for key, value in retry.kwargs['headers'].items()
+                             if key in ('Authorization', 'Content-Type', 'Idempotency-Key', 'If-Match')}
+                self.assertEqual(forwarded, retry.kwargs['headers'])
+                self.assertEqual(forwarded['Content-Type'], 'application/octet-stream')
+                self.assertEqual(forwarded['If-Match'], '7')
+                self.assertTrue(forwarded['Idempotency-Key'])
+                self.assertEqual(first.kwargs['headers']['Idempotency-Key'], forwarded['Idempotency-Key'])
+                self.assertEqual(forwarded['Authorization'], 'Bearer test-refreshed-token')
+                self.assertEqual(retry.args, first.args)
+                self.assertEqual(retry.kwargs['content'], content)
 
     def test_publication_plan_and_real_result_checks(self):
         rows = [{'id': str(number), 'is_demo': True, 'status': 'published'}

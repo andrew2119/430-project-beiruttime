@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 from uuid import uuid4
+from urllib.parse import urlencode
 
 import httpx
 
@@ -553,9 +554,11 @@ class Walkthrough:
             if not row['photo_ids']:
                 asset = assets[item['image_ids'][0]]
                 content = (ROOT / 'web/public/demo/watches' / Path(asset['file']).name).read_bytes()
-                row = self.call('catalog', 'POST', path + '/media' + selected, name,
-                                headers={'If-Match': str(row['revision']), 'Content-Type': 'application/octet-stream',
-                                         'X-Media-Kind': 'public_photo', 'X-Public-Safe': 'true', 'X-Demo-Asset': asset['id']},
+                # The gateway forwards query parameters but drops media-specific headers.
+                media_route = path + '/media' + (selected + '&' if selected else '?') + urlencode({
+                    'kind': 'public_photo', 'public_safe': 'true', 'demo_asset': asset['id']})
+                row = self.call('catalog', 'POST', media_route, name,
+                                headers={'If-Match': str(row['revision']), 'Content-Type': 'application/octet-stream'},
                                 content=content, durable=False)['listing']
             quote = self.call('pricing', 'POST', '/v1/quotes', name,
                               dict(subject_id=row['id'], subject_revision=row['revision'], purpose='purchase',
