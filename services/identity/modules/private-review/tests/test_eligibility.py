@@ -159,3 +159,78 @@ async def test_service_guard_without_storage():
     with pytest.raises(HTTPException) as error:
         await guard(Request(dict(type='http', app=app, headers=[])))
     assert error.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_persisted_review_and_duplicate_admission(scenario):
+    import json
+    from dataclasses import asdict
+    from uuid import UUID
+    app, _, binding, _ = scenario
+    module = next(m for m in discover(MODULES) if m.id == 'L02.private-review')
+    provider = module.load('listing_review.py:ReviewProvider')()
+    transitions = module.load('listing_review.py:possession')
+    make_facts = module.load('listing_review.py:facts')
+    async with app.state.pool.acquire() as tx:
+        async with tx.transaction():
+            assert (await provider.validate(tx, binding))['state'] == 'pending'
+            now = datetime.now(timezone.utc)
+            challenge = uuid4()
+            facts = make_facts(binding)
+            proof = transitions.issue(facts, facts.seller_id, challenge, '123456', now)
+            proof = transitions.submit(proof, facts, facts.seller_id, 1, challenge, '123456', uuid4(), now, evidence_owned=True)
+            reviewer = uuid4()
+            proof = transitions.assign(proof, facts, 2, reviewer, operator_permitted=True, reviewer_qualified=True)
+            proof = transitions.decide(proof, facts, reviewer, 3, 1, 'approved', 'Test photo inspected', reviewer_qualified=True)
+            await tx.execute('UPDATE l02_listing_reviews SET proof=$2::jsonb WHERE listing_id=$1', UUID(binding['listing_id']), json.dumps(asdict(proof), default=str))
+            approved = await provider.validate(tx, binding)
+            assert PublicationEligibility.model_validate(approved).state == 'eligible'
+            other = dict(binding, listing_id=str(uuid4()))
+            other['subject_id'] = other['listing_id']
+            assert (await provider.validate(tx, other))['state'] == 'denied'
+            changed = dict(binding, identity_digest='1' * 64)
+            assert (await provider.validate(tx, changed))['state'] == 'denied'
+            assert await tx.fetchval("SELECT count(*) FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='advisory' AND granted") >= 3
+
+
+@pytest.mark.asyncio
+async def test_revised_stock_reservations_persist(scenario):
+    app, _, binding, _ = scenario
+    module = next(m for m in discover(MODULES) if m.id == 'L02.private-review')
+    provider = module.load('listing_review.py:ReviewProvider')()
+    binding = dict(binding, organization_id=str(uuid4()))
+    async with app.state.pool.acquire() as tx:
+        async with tx.transaction():
+            assert (await provider.validate(tx, binding))['state'] == 'eligible'
+            revised = dict(binding, identity_digest='1' * 64, watch_id=str(uuid4()))
+            assert (await provider.validate(tx, revised))['state'] == 'denied'
+            assert (await provider.validate(tx, revised))['state'] == 'eligible'
+            for admitted in (binding, revised):
+                duplicate = dict(admitted, listing_id=str(uuid4()))
+                duplicate['subject_id'] = duplicate['listing_id']
+                assert (await provider.validate(tx, duplicate))['state'] == 'denied'
+
+
+@pytest.mark.asyncio
+async def test_distinct_matching_models_use_persisted_clearance(scenario):
+    import json
+    from uuid import UUID
+    app, _, binding, _ = scenario
+    module = next(m for m in discover(MODULES) if m.id == 'L02.private-review')
+    provider = module.load('listing_review.py:ReviewProvider')()
+    first = dict(binding, organization_id=str(uuid4()))
+    second = dict(first, listing_id=str(uuid4()), watch_id=str(uuid4()))
+    second['subject_id'] = second['listing_id']
+    async with app.state.pool.acquire() as tx:
+        async with tx.transaction():
+            assert (await provider.validate(tx, first))['state'] == 'eligible'
+            assert (await provider.validate(tx, second))['state'] == 'pending'
+            clearance = dict(matches=[first['listing_id']], verdict='distinct')
+            await tx.execute('UPDATE l02_listing_reviews SET stock_clearance=$2::jsonb WHERE listing_id=$1',
+                             UUID(second['listing_id']), json.dumps(clearance))
+            assert (await provider.validate(tx, second))['state'] == 'eligible'
+            assert await tx.fetchval('SELECT count(*) FROM l02_listing_stock WHERE identity_digest=$1',
+                                     binding['identity_digest']) == 2
+            revised = dict(second, expected_revision=2)
+            assert (await provider.validate(tx, revised))['state'] == 'denied'
+            assert (await provider.validate(tx, revised))['state'] == 'pending'
