@@ -72,4 +72,6 @@ The `auction-timing-v2` destination uses audience `auction` and accepts
 `auction.listing-edit-aborted.v3` from service subject `auction`. The receiver
 reconciles the canonical lot or edit record. Event values never set the schedule
 or admit bids. The `catalog` destination uses audience `catalog` and the scoped
-`POST /internal/v1/auction/events` receiver for the two public snapshots above.
+`POST /internal/v1/listing-invalidations/events` receiver for the two public
+snapshots above. The envelope subject and snapshot ID bind the auction, and
+the snapshot carries the listing ID, revision and server time.

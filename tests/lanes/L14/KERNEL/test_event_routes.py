@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -9,12 +10,14 @@ from uuid import uuid4
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, MockTransport, Response
 import jwt
 import pytest
 
+from bt_bulkheads import DependencyClient
 from bt_contracts_core.errors import PublicError
-from bt_contracts_core.models import Actor
+from bt_contracts_core.models import Actor, EventEnvelope
+from bt_events import enqueue
 from bt_runtime.app.main import create_app
 from bt_runtime.app.settings import Settings
 from bt_runtime.modules import discover
@@ -83,6 +86,7 @@ def request_for(store, **state):
 async def publish(store, listing, seller):
     repository = load('catalog_listing_repository', 'services/catalog/runtime/service_app/listing_repository.py')
     await repository.emit(store, request_for(store), dict(id=listing, revision=2, owner_subject_id=seller,
+                          published_at=datetime.now(timezone.utc), physical_watch_id=uuid4(),
                           organization_id=None, status='published', is_demo=False, facts={'sale_mode': 'auction'}),
                           'published')
 
@@ -239,3 +243,87 @@ async def test_invalidation_contract(kind, destination, source, tmp_path, monkey
             with pytest.raises(PublicError, match='listing_changed'):
                 await AuctionEngine.require_current_publication(store, listing, 1)
             await AuctionEngine.require_current_publication(store, listing, 2)
+
+
+@pytest.mark.asyncio
+async def test_worker_delivers_catalog_snapshots_to_scoped_receiver(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / 'services/auction/runtime'))
+    from service_app.engine import public_lot
+
+    worker = load('auction_rules_worker', 'services/auction/modules/rules/workers.py')
+    stop = asyncio.Event()
+    deliveries = []
+    acknowledged = set()
+
+    class RelayStore(Store):
+        async def fetch(self, sql, limit, lease, duration, destinations):
+            return [
+                dict(id=body['id'], destination=destination, envelope=body, attempts=1)
+                for (_, destination), body in self.outbox.items() if destination in destinations
+            ][:limit]
+
+        async def execute(self, sql, *args):
+            if sql.startswith('UPDATE outbox'):
+                assert 'SET delivered_at=now()' in sql
+                acknowledged.add(args[0])
+                return 'UPDATE 1'
+            return await super().execute(sql, *args)
+
+    store = RelayStore()
+    now = datetime.now(timezone.utc)
+    auction, listing = uuid4(), uuid4()
+    lot = dict(id=auction, listing_id=listing, currency='USD', opening_minor=400000,
+               current_minor=None, increment_bands=[dict(up_to_minor=None, step_minor=1000)],
+               starts_at=now, ends_at=now + timedelta(hours=1), revision=1, accepted_sequence=0,
+               rules_version='ordinary.v1', extension_policy='none.v1', high_value_minor=1000000,
+               reserve_minor=None, leader_id=None)
+    expected = {}
+    for kind, destination, audience, path, data in [
+        ('auction.opened.v1', 'catalog', 'catalog', '/internal/v1/listing-invalidations/events',
+         public_lot(lot, now)),
+        ('auction.rules-updated.v1', 'catalog', 'catalog', '/internal/v1/listing-invalidations/events',
+         public_lot({**lot, 'revision': 2, 'ends_at': now + timedelta(hours=2)}, now + timedelta(seconds=1))),
+        ('auction.bid-accepted.v1', 'communications', 'communications', '/internal/v1/events', {}),
+        ('auction.bid-outbid.v2', 'bid-notices-v2', 'communications', '/internal/v1/events', {}),
+        ('auction.timing-updated.v2', 'auction-timing-v2', 'auction', '/internal/v1/events', {}),
+    ]:
+        event = EventEnvelope(type=kind, source='auction', subject=str(auction),
+                              time=data.get('server_time', now), request_id='test-auction-relay', data=data)
+        await enqueue(store, event, [destination])
+        expected[kind] = (audience, path, event.model_dump(mode='json'))
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                            serialization.NoEncryption()).decode()
+    monkeypatch.setenv('BT_SERVICE_AUTH_PRIVATE_KEY', pem)
+    issuer = 'test-auction-issuer'
+
+    async def receive(request):
+        deliveries.append(request)
+        if len(deliveries) == len(expected):
+            stop.set()
+        return Response(200)
+
+    original_init = DependencyClient.__init__
+
+    def use_local_transport(client, destination, base_url, **kwargs):
+        original_init(client, destination, base_url, transport=MockTransport(receive), **kwargs)
+
+    monkeypatch.setattr(DependencyClient, '__init__', use_local_transport)
+    for audience in ('catalog', 'communications', 'auction'):
+        monkeypatch.setenv(audience.upper() + '_URL', f'http://{audience}.test')
+    app = SimpleNamespace(state=SimpleNamespace(pool=store, settings=SimpleNamespace(auth_issuer=issuer)))
+    await asyncio.wait_for(worker.relay(app, stop), timeout=2)
+
+    for request in deliveries:
+        body = json.loads(request.content)
+        audience, path, envelope = expected[body['type']]
+        assert request.method == 'POST'
+        assert request.url.host == f'{audience}.test'
+        assert request.url.path == path
+        assert request.headers['X-Request-ID'] == envelope['request_id']
+        assert body == envelope
+        claims = jwt.decode(request.headers['Authorization'].removeprefix('Bearer '), key.public_key(),
+                            algorithms=['RS256'], issuer=issuer, audience=audience)
+        assert (claims['sub'], claims['type'], claims['aud']) == ('auction', 'service', audience)
+    assert acknowledged == {envelope['id'] for _, _, envelope in expected.values()}
