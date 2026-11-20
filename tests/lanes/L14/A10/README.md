@@ -24,8 +24,8 @@ python -m ruff check tests/lanes/L14/A10
 
 ## Separate-machine adapter contract
 
-No connected adapter is supplied or implied. After explicit separate-release
-clearance, supply the `Provider` interface and call
+The native provider below supplies a partial connected implementation. For a
+separate implementation, after explicit separate-release clearance, call
 `await run(provider, clearance=True, connected=True, connection=description)`.
 The non-private description states the dataset connection and network conditions.
 Without the connected flag the result is always synthetic preparation, and every
@@ -93,3 +93,87 @@ No page changes are included. EN/AR, RTL, themes, keyboard, actual 390 by 844
 viewport with `window.innerWidth === 390`, screenshots and physical-phone feel
 remain owed wherever the connected viewer journey is claimed. Read visibility
 alone must never be reported as completed rendered-viewer acceptance.
+
+## Native connected entry point
+
+From the repository root, using the installed project environment:
+
+```
+python tests/lanes/L14/A10/run_native.py --run-dir "$RUN"
+```
+
+The command consumes the suite's private `RUN/native-v1.json` service environment
+and existing `RUN/domain-contracts`. It launches one owned auction child on a free
+loopback port with the auction runtime database settings unchanged. It never
+stops the suite's original process. Child output is discarded so private runtime
+settings cannot enter the summary. Requests disable environment proxy discovery
+and redirects. No deployment or dependency installation occurs.
+
+Provide `RUN/a10-input.json` with mode 0600. This private prerequisite contains
+`seller` and `actors` (exactly 200 distinct buyer objects), each with `email` and
+`password` accepted by the current sign-in endpoint. Buyers must already have
+verified sample contacts and accepted current terms. `listings` maps scenario
+names to distinct fresh, published sample listing ids owned by that seller:
+`viewers`, `bidders`, `duplicate_command`, `stale_revision`,
+`cross_account_lookup`, `replica_loss_poll_resync`,
+`worker_restart_acknowledged_bids`, and `before_end`. Missing prerequisites produce
+named failures. No account token or successful outcome is accepted from this
+file. Every sign-in, quote, retained review, auction creation and bid goes through
+the running gateway. Stock must remain isolated from other runs.
+
+Preparation admits batches of fifty logins separated by 901 seconds, respecting
+the source limit without changing identity settings. It takes about one hour.
+Private refresh cookies obtained during those logins renew access after preparation
+and before authenticated requests approach expiry. Rotated cookies are retained
+under a per-session lock;
+refresh requests are never retried after ambiguous transport loss. Use an isolated
+source with no competing sign-ins. The preparation timeout is 4500 seconds.
+
+The bidder auction uses a ten-minute fixed deadline. The owned process (including
+its workers) restarts halfway through acknowledged load. Recovery checks all 200
+receipts by their retained keys on both replicas, exact ordered history, and the
+real close worker's final winner and price, then restarts again and compares the
+durable result and history. Load is bounded to 480 seconds and recovery to 1600.
+
+The command writes `RUN/scenarios/a10/summary.json`, never a repository artifact.
+Every required scenario has `state`, `operation_ids`, `measured_seconds`, and
+`source_revision`. Missing capabilities are named and exit status is nonzero;
+zero requires every connected case to pass. Exception messages, actor identities,
+credentials, request bodies and private responses are excluded. Source revision
+is the current commit; run from a clean candidate checkout for release proof.
+
+Viewer observations cover all 50 signed-in readers through the gateway, with additional reads on each real replica after admission.
+The measured interval starts before submission, conservatively including request
+latency; it proves read visibility only. All bidder commands pass concurrently through the gateway, retain their keys across transport retries, and count business
+denials as failures. Up to eight buyers contend concurrently. A durable stale-revision denial
+starts a new command with a fresh snapshot, quote, review and key; transport
+retries preserve the submitted body and key. Other business denials fail the case. Request completion order
+is never used as canonical bid order. Recovery reads verify ordered history and
+snapshots from both database-backed processes after terminating the owned child.
+
+Connected acceptance remains deferred for exact server-time boundary control,
+identity revocation and scope-denial setup, pending transactions, response loss
+after commit, relay crashes, allocation crashes, and full-step v2 public history. These cases currently
+fail with explicit capability names. Gateway traffic reaches the original replica; receipt lookups on the owned replica precede its mid-load restart.
+Rendered-viewer acceptance remains deferred. This implementation
+cannot produce a passing release summary until these controls and journeys are
+implemented; fixture outcomes never substitute for them.
+
+Focused checks, without a running stack:
+
+```
+PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider tests/lanes/L14/A10
+python -m ruff check tests/lanes/L14/A10
+python -c "import ast,pathlib; ast.parse(pathlib.Path('tests/lanes/L14/A10/run_native.py').read_text())"
+```
+
+Notice timing observes each of the 200 admitted bidders through the authenticated
+bid-notice gateway endpoint while load runs. The interval starts immediately
+before bid submission and ends after the notice can be opened and its bound
+record is visible in the public inbox, a conservative
+upper bound on commit-to-visibility time. It includes polling and durable binding
+checks rather than treating an event timestamp as a commit clock. The existing
+30-second target applies to every measured upper bound. Read-only
+database queries correlate the auction outbox event by auction and accepted
+sequence with the notice's event, recipient, kind and deterministic identifier.
+Missing observations or unavailable database bindings fail the notice scenario.
