@@ -19,7 +19,7 @@ export async function loadFeatures() {
   if(new Set(features.map(item=>item.feature_id)).size!==features.length)throw new Error('Duplicate feature');
   return features;
 }
-export async function writeFeature({runDir,cell,mapping,manifest,revision,feature,ctx,write=writeFile}) {
+export async function writeFeature({runDir,cell,mapping,manifest,revision,feature,ctx,setupError,write=writeFile}) {
   const scenarios={journey:'failed',negative:'failed',recovery:'failed'};
   const record={schema_version:1,boundary:'connected',state:'failed',signed_in:false,...mapping,
     manifest_revision:manifest.revision,cell:cell.key,provider_revision:revision,scenarios};
@@ -29,11 +29,11 @@ export async function writeFeature({runDir,cell,mapping,manifest,revision,featur
     try {
       if(!feature)throw new Error('not built');
       if(feature.proof_id!==mapping.proof_id || feature.proof_revision!==mapping.proof_revision)throw new Error('Proof revision differs');
-      if(!ctx)throw new Error('Context unavailable');
+      if(!ctx)throw setupError ?? new Error('Context unavailable');
       const result=await feature[scenario](ctx);
       if(!reference(result?.operation_id)||!reference(result?.actor_id)||(ctx.isActor && !ctx.isActor(result.actor_id)))throw new Error('Invalid operation reference');
       results[scenario]=result; scenarios[scenario]='passed';
-    } catch {reason=feature?'Scenario failed':'not built';}
+    } catch {reason ??= !feature ? 'not built' : !ctx ? setupError?.message || 'Context unavailable' : 'Scenario failed';}
   }
   if(!reason && reference(revision)) {
     Object.assign(record,{operation_id:results.journey.operation_id,actor_id:results.journey.actor_id,state:'passed',signed_in:true});
@@ -92,24 +92,25 @@ export async function run(options, dependencies={}) {
   if(!cells.length)throw new Error('Unknown cell');
   const features=await (dependencies.loadFeatures ?? loadFeatures)();
   const revision=dependencies.revision ?? execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
-  let prepared=true;
-  if(features.length)try {await (dependencies.prepare ?? prepare)({...options,revision});}catch {prepared=false;}
+  let setupError;
+  if(features.length)try {await (dependencies.prepare ?? prepare)({...options,revision});}catch(error) {setupError=error;}
   const results=[];
   for(const raw of cells) {
     const cell={...raw,locale:raw.language};
     await mkdir(join(options.runDir,'n09-evidence',cell.key),{recursive:true,mode:0o700});
     for(const name of ['page','observation'])await rm(join(options.runDir,'n09-evidence',cell.key,`${name}.json`),{force:true});
     let session,ctx;
+    let cellError=setupError;
     try {
-      if(prepared && features.length) {
+      if(!setupError && features.length) {
         try {
           session=await (dependencies.browser ?? browser)({browserPath:process.env.BT_NATIVE_BROWSER,origin:options.origin,cell});
           await session.page.goto('/');
           ctx=context({page:session.page,origin:options.origin,cell,revision});
-        } catch {ctx=undefined;}
+        } catch(error) {ctx=undefined;cellError=error;}
       }
       for(const mapping of manifest.features.filter(item=>!selected || selected.includes(item.feature_id))) {
-        results.push(await writeFeature({runDir:options.runDir,cell,mapping,manifest,revision,ctx,feature:features.find(item=>item.feature_id===mapping.feature_id)}));
+        results.push(await writeFeature({runDir:options.runDir,cell,mapping,manifest,revision,ctx,setupError:cellError,feature:features.find(item=>item.feature_id===mapping.feature_id)}));
       }
       const proofs=await (dependencies.prerequisites ?? prerequisites)({runDir:options.runDir,cell,revision,ctx});
       if(ctx && proofs.N01.state==='passed') {
@@ -120,7 +121,21 @@ export async function run(options, dependencies={}) {
           await session.detach();
         }
       }
-    } finally {await session?.close();}
+    } catch(error) {
+      for(const record of results.filter(item=>item.cell===cell.key)) {
+        record.state='failed';record.error ??= error.message || 'Cell preparation failed';
+        await writeFile(join(options.runDir,'n09-evidence',cell.key,`${record.feature_id}.json`),JSON.stringify(record,null,2)+'\n',{mode:0o600});
+      }
+    } finally {
+      try {await session?.close();}
+      catch {
+        const failed=results.filter(item=>item.cell===cell.key);
+        for(const record of failed) {
+          record.state='failed';record.error ??= 'Session cleanup failed';record.cleanup='failed';
+          await writeFile(join(options.runDir,'n09-evidence',cell.key,`${record.feature_id}.json`),JSON.stringify(record,null,2)+'\n',{mode:0o600});
+        }
+      }
+    }
   }
   return results;
 }

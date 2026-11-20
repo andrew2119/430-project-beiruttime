@@ -85,7 +85,7 @@ test('invalid scenario identities and unavailable browser setup produce failed r
   const result=await writeFeature({runDir,cell,mapping:manifest.features[0],manifest,revision,feature,ctx:{isActor:()=>false}});
   assert.equal(result.state,'failed');assert.equal(result.signed_in,false);
   const results=await run({origin:'http://localhost:3000',runDir,features:'F1',cells:cell.key},{loadFeatures:async()=>[feature],revision,prepare:async()=>{},browser:async()=>{throw Error('test-launch-failed');}});
-  assert.equal(results[0].state,'failed');assert.equal(results[0].error,'Scenario failed');
+  assert.equal(results[0].state,'failed');assert.equal(results[0].error,'test-launch-failed');
 }));
 
 test('prerequisites bind current authority, live processes and walkthrough scenarios',async()=>{
@@ -276,3 +276,26 @@ test('context dispatches published public and internal gateway paths with stable
   await assert.rejects(ctx.api('../identity','GET','/v1/accounts'),/Invalid service request/);
   assert.equal(calls.length,2);
 });
+
+test('first setup error survives every scenario and close failure allows the next cell',async()=>temporary(async runDir=>{
+  const cells=plan(matrix).slice(0,2), opened=[];
+  const feature={...manifest.features[0],journey:()=>assert.fail(),negative:()=>assert.fail(),recovery:()=>assert.fail()};
+  const results=await run({origin:'http://localhost:3000',runDir,features:'F1',cells:cells.map(cell=>cell.key).join(',')},{
+    revision,loadFeatures:async()=>[feature],prepare:async()=>{},
+    browser:async({cell})=>{
+      opened.push(cell.key);
+      return {page:{goto:async()=>{throw Error('test-navigation-failed');}},close:async()=>{
+        if(cell.key===cells[0].key)throw Error('test-close-failed');
+      }};
+    },prerequisites:async()=>({N01:{state:'failed'}}),
+  });
+  assert.deepEqual(opened,cells.map(cell=>cell.key));
+  for(const result of results) {
+    assert.equal(result.error,'test-navigation-failed');
+    assert.equal(result.state,'failed');assert.equal(result.signed_in,false);
+    assert.deepEqual(result.scenarios,{journey:'failed',negative:'failed',recovery:'failed'});
+    const saved=JSON.parse(await readFile(join(runDir,'n09-evidence',result.cell,'F1.json'),'utf8'));
+    assert.deepEqual(saved,result);
+  }
+  assert.equal(results[0].cleanup,'failed');assert.equal(results[1].cleanup,undefined);
+}));

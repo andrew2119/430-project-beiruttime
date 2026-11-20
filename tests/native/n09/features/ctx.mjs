@@ -9,6 +9,28 @@ import {randomUUID} from 'node:crypto';
 import {constants} from 'node:fs';
 
 const pause = ms => new Promise(done => setTimeout(done, ms));
+export function navigationMatches(actual, expected) {
+  const current = new URL(actual), target = new URL(expected);
+  const canonical = path => /^\/(en|ar)\/$/.test(path) ? path.slice(0,-1) : path;
+  return current.origin === target.origin && current.search === target.search
+    && current.hash === target.hash && canonical(current.pathname) === canonical(target.pathname);
+}
+export async function navigate(page, path, {origin, cell}, call) {
+  const url = new URL(path,origin);
+  if (url.origin !== origin) throw new Error('Page must use configured origin');
+  if (!/^\/(en|ar)(\/|$)/.test(url.pathname)) url.pathname = `/${cell.locale ?? cell.language}${url.pathname}`;
+  if (/^\/(en|ar)\/$/.test(url.pathname)) url.pathname = url.pathname.slice(0,-1);
+  const result = await call('Page.navigate',{url:url.href});
+  if (result.errorText) throw new Error('Navigation failed');
+  const end = Date.now()+12000;
+  while (Date.now()<end) {
+    const state = await page.evaluate(()=>({href:location.href,ready:document.readyState}));
+    if (state.ready === 'complete' && navigationMatches(state.href,url.href)) return;
+    await pause(50);
+  }
+  throw new Error('Navigation timed out');
+}
+
 async function localBrowser({browserPath, origin, cell, signal}) {
   if (!browserPath || !isAbsolute(browserPath) || signal?.aborted) throw new Error('Installed browser required');
   await access(browserPath,constants.X_OK);
@@ -67,16 +89,7 @@ async function localBrowser({browserPath, origin, cell, signal}) {
         if (result.exceptionDetails) throw new Error('Page evaluation failed');
         return result.result.value;
       },
-      async goto(path) {
-        const url = new URL(path,origin);
-        if (url.origin !== origin) throw new Error('Page must use configured origin');
-        if (!/^\/(en|ar)(\/|$)/.test(url.pathname)) url.pathname = `/${cell.locale ?? cell.language}${url.pathname}`;
-        const result = await call('Page.navigate',{url:url.href});
-        if (result.errorText) throw new Error('Navigation failed');
-        const end=Date.now()+12000;
-        while(Date.now()<end) {if(await page.evaluate(href=>location.href===href && document.readyState==='complete',url.href)) return; await pause(50);}
-        throw new Error('Navigation timed out');
-      },
+      goto:path=>navigate(page,path,{origin,cell},call),
       async click(selector) {const point=await page.evaluate(selector=>{const el=document.querySelector(selector);if(!el)throw Error();el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};},selector);await call('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});await call('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});},
       async fill(selector,value) {await page.evaluate((selector,value)=>{const el=document.querySelector(selector);if(!el)throw Error();el.focus();const setter=Object.getOwnPropertyDescriptor(el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));},selector,value);},
       async select(selector,value) {await page.evaluate((selector,value)=>{const el=document.querySelector(selector);if(!el)throw Error();el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},selector,value);},
@@ -88,7 +101,7 @@ async function localBrowser({browserPath, origin, cell, signal}) {
       async reload() {await page.goto(await page.url());},
     };
     return {page,call,close,async screenshot(path){const result=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(path,Buffer.from(result.data,'base64'));}};
-  } catch(error) {await close();throw error;}
+  } catch(error) {await close().catch(()=>{});throw error;}
 }
 
 export const preparationProgram = `
@@ -173,7 +186,7 @@ export async function connectSession(socket, {signal,connect=createConnection}={
     while((end=buffer.indexOf('\n'))>=0) {
       const message=JSON.parse(buffer.slice(0,end));buffer=buffer.slice(end+1);
       const item=pending.get(message.id);if(!item)continue;pending.delete(message.id);
-      message.error?item.reject(new Error('Prepared page command failed')):item.resolve(message.value);
+      message.error?item.reject(new Error(typeof message.error==='string' && ['Navigation failed','Navigation timed out','Page must use configured origin','Browser closed','Browser command timed out','Session cleanup failed'].includes(message.error) ? message.error : 'Prepared page command failed')):item.resolve(message.value);
     }
   });
   function call(method,args=[],closing=false) {
@@ -232,7 +245,7 @@ export async function serveSession({config,socket,directory}, launch=localBrowse
               else if(['goto','click','fill','select','press','text','exists','waitFor','url','reload'].includes(method))value=await session.page[method](...args);
               else throw new Error('Unknown page command');
               connection.write(JSON.stringify({id:message.id,value})+'\n');
-            }catch{connection.write(JSON.stringify({id:message?.id,error:true})+'\n');}
+            }catch(error){connection.write(JSON.stringify({id:message?.id,error:['Navigation failed','Navigation timed out','Page must use configured origin','Browser closed','Browser command timed out'].includes(error.message) ? error.message : message?.method==='close' ? 'Session cleanup failed' : true})+'\n');}
           });
         }
       });

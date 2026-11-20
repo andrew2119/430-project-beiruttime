@@ -83,7 +83,7 @@ test('configured feature evidence cannot replace a screenshot or confirmed clean
     if(options.cleanup===false)assert.ok(report.required.includes(`${report.cells[0].key}: session cleanup`));
     assert.ok(report.required.includes('physical-device'));
     assert.equal(report.required.includes('feature-manifest'),false);
-    assert.equal(stub.closed(),options.cleanup===false?1:8);
+    assert.equal(stub.closed(),8);
   }
 });
 test('physical proof leaves an explicitly absent manifest required',async()=>{
@@ -138,8 +138,8 @@ test('unsettled observations and refused cleanup keep explicit absent coverage r
     };
     const report=await run({...matrix,feature_manifest:null},{runDir:'test-output',timeoutMs:5},stub.adapter,stub.io);
     assert.equal(report.complete,false);
-    assert.deepEqual(report.required,['feature-manifest','desktop-en-light: session cleanup','physical-device']);
-    assert.equal(stub.closed(),1);
+    assert.deepEqual(report.required,['feature-manifest',...plan(matrix).map(cell=>`${cell.key}: session cleanup`),'physical-device']);
+    assert.equal(stub.closed(),8);
     assert.ok(!JSON.stringify(report).includes('test-cleanup-failed'));
   }
 });
@@ -154,4 +154,21 @@ test('unsettled physical record reads preserve explicit absent coverage and fini
   assert.ok(report.cells.every(cell=>cell.state==='passed'));
   assert.equal(stub.closed(),8);
   assert.ok(stub.files.has(resolve('test-output','native-browser.json')));
+});
+
+test('one refused close marks its cell incomplete and later cells still pass',async()=>{
+  const stub=fixture();const open=stub.adapter.open;let opened=0;
+  stub.adapter.open=async config=>{
+    opened++;
+    const session=await open(config);
+    if(opened===1)session.close=async()=>{throw Error('test-close-failed');};
+    return session;
+  };
+  const report=await run(matrix,{runDir:'test-output'},stub.adapter,stub.io);
+  assert.equal(opened,8);
+  assert.equal(report.complete,false);
+  assert.equal(report.cells[0].state,'incomplete');
+  assert.equal(report.cells[0].reason,'cleanup-unconfirmed');
+  assert.ok(report.required.includes(`${report.cells[0].key}: session cleanup`));
+  assert.ok(report.cells.slice(1).every(cell=>cell.state==='passed'));
 });
