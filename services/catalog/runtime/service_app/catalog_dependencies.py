@@ -3,9 +3,13 @@
 import os
 import asyncio
 import time
+from hashlib import sha256
 import jwt
 from bt_bulkheads import DependencyClient, Unavailable
 from bt_contracts_core.errors import AccessDenied, PublicError
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from uuid import UUID
 from bt_runtime.principal import CurrentPrincipal, current_principal, require_scope
 
@@ -100,9 +104,33 @@ def assert_owner(row, person):
         raise AccessDenied("Listing ownership differs")
 
 
-async def service_request(request, dependency, method, path, **kwargs):
-    signing = os.getenv("BT_SERVICE_AUTH_PRIVATE_KEY")
+def _service_signing_key(app):
+    signing = os.getenv("BT_SERVICE_AUTH_PRIVATE_KEY", "")
     if not signing:
+        return None
+
+    try:
+        pem = signing.encode()
+    except UnicodeEncodeError:
+        return None
+    fingerprint = sha256(pem).digest()
+    cached = getattr(app.state, "catalog_service_signing", None)
+    if cached is None:
+        try:
+            parsed = load_pem_private_key(pem, password=None)
+        except (ValueError, TypeError, UnsupportedAlgorithm):
+            parsed = None
+        cached = (fingerprint, parsed if isinstance(parsed, RSAPrivateKey) else None)
+        app.state.catalog_service_signing = cached
+
+    # Keep the signing identity pinned for this application's lifetime.
+    configured_fingerprint, key = cached
+    return key if fingerprint == configured_fingerprint else None
+
+
+async def service_request(request, dependency, method, path, **kwargs):
+    signing = _service_signing_key(request.app)
+    if signing is None:
         raise PublicError(
             f"{dependency}_unavailable",
             "A required service is temporarily unavailable. Retry this operation.",
