@@ -8,11 +8,15 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
+import service_app
 from pydantic import BaseModel, Field, field_validator
 
 from test_business_policies import c
 
-ROOT = Path(__file__).resolve().parents[4]
+RUNTIME = Path(service_app.__file__).resolve().parent.parent
+MODULES = RUNTIME / 'modules'
+if not MODULES.is_dir():
+    MODULES = RUNTIME.parent / 'modules'
 BUSINESS, OPERATOR, CONFIRMATION = [UUID(int=i) for i in range(20, 23)]
 
 
@@ -64,7 +68,7 @@ def boundary(tx, permitted=True):
     async def noop(*args):
         pass
 
-    tree = ast.parse((ROOT / 'services/identity/modules/businesses/routes.py').read_text())
+    tree = ast.parse((MODULES / 'businesses/routes.py').read_text())
     names = {'Onboard', 'Change', 'operation', 'onboard', 'change', 'public', 'require_activation'}
     nodes = [node for node in tree.body if getattr(node, 'name', '') in names]
     for node in nodes:

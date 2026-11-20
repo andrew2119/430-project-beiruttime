@@ -1,5 +1,8 @@
 """Composition boundary: authenticated scope and server time are supplied upstream."""
-from store import token
+if __package__:
+    from .store import token
+else:
+    from store import token
 
 
 class Adapter:

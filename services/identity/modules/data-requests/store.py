@@ -3,8 +3,27 @@ import json
 import re
 import sqlite3
 from datetime import datetime, timedelta
-from policy import DOMAINS, REASONS, instant, stamp
+if __package__:
+    from .policy import DOMAINS, REASONS, instant, stamp
+else:
+    from policy import DOMAINS, REASONS, instant, stamp
 
+# A retained audit receipt is settled only after its source has finished removal.
+# Remote audit-only receipts attest that only audit records remain. Identity's
+# membership receipt can arrive earlier, so it needs a separate confirmation.
+def settled_deletion_sql():
+    domains = []
+    for domain in DOMAINS:
+        state = f"json_extract(body, '$.domains.{domain}.state')"
+        reasons = f"json_extract(body, '$.domains.{domain}.reasons')"
+        audit = f"""{state} = 'retained' AND {reasons} = '["audit"]'"""
+        if domain == 'identity':
+            audit += " AND json_extract(body, '$._identity_removal') = 'settled'"
+        domains.append(f"coalesce(({state} IN ('deleted', 'redacted') OR ({audit})), false)")
+    return ' AND '.join(domains)
+
+
+TERMINAL_RECEIPTS = {'deleted', 'redacted', 'exported'}
 TOKEN = re.compile(r'^[a-zA-Z0-9_-]{1,96}$')
 
 
@@ -31,6 +50,10 @@ class Store:
         CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY, scope TEXT NOT NULL, body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY, operation TEXT NOT NULL, domain TEXT NOT NULL, command_revision INTEGER NOT NULL DEFAULT 1, attempts INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS inbox(id TEXT PRIMARY KEY, operation TEXT NOT NULL, body TEXT NOT NULL);
+        INSERT OR IGNORE INTO outbox(id,operation,domain,command_revision)
+        SELECT r.id || ':' || d.key,r.id,d.key,json_extract(d.value,'$.expected_revision')
+        FROM requests r, json_each(r.body,'$.domains') d
+        WHERE json_extract(d.value,'$.state') IN ('deleted','redacted','exported');
         ''')
 
     def close(self):
@@ -78,7 +101,13 @@ class Store:
                 if old['scope'] != scope or body['kind'] != kind:
                     raise ValueError('conflict')
                 return body
-            count = self.db.execute("SELECT count(*) FROM requests WHERE scope=? AND json_extract(body, '$.state') != 'complete'", (scope,)).fetchone()[0]
+            count = self.db.execute(f"""SELECT count(*) FROM requests
+                WHERE scope=? AND json_extract(body, '$.state') != 'complete'
+                AND NOT (json_extract(body, '$.kind') = 'delete' AND {settled_deletion_sql()})
+                AND (json_extract(body, '$.kind') != 'export'
+                     OR replace(coalesce(json_extract(body, '$.export_expires_at'),
+                                         json_extract(body, '$.due_at')), 'Z', '') > ?)""",
+                (scope, stamp(now).removesuffix('Z'))).fetchone()[0]
             if count >= 100:
                 raise ValueError('limit')
             body = dict(schema_version='data-requests.v1', operation_id=operation, subject_id=subject,
@@ -89,19 +118,25 @@ class Store:
                         submitted_at=stamp(now), due_at=stamp(now + timedelta(days=7 if kind == 'export' else 30)),
                         pending_reason='domain_acknowledgements', next_action='await_domains', next_actor='domain', next_review_at=stamp(now + timedelta(hours=24)),
                         domains={}, export_available=False, export_expires_at=None)
-            self.db.execute('INSERT INTO requests VALUES(?,?,?)', (operation, scope, json.dumps(body)))
+            self.db.execute('INSERT INTO requests(id,scope,body) VALUES(?,?,?)', (operation, scope, json.dumps(body)))
             for domain in DOMAINS:
                 self.db.execute('INSERT INTO outbox(id,operation,domain) VALUES(?,?,?)', (operation + ':' + domain, operation, domain))
             return body
-        return self._public(self._atomic(action))
+        return self._current(self._atomic(action), now)
 
     def lookup(self, operation, actor, subject, organization, now):
         body = self._load(operation, self._scope(actor, subject, organization))
-        instant(now)
-        if body['export_expires_at'] and instant(now) >= parse(body['export_expires_at']):
+        return self._current(body, now)
+
+    def _current(self, body, now):
+        now = instant(now)
+        if body['export_expires_at'] and now >= parse(body['export_expires_at']):
+            cleanup_pending = body['export_available'] and body.get('_files')
             body['export_available'] = False
-            if body.get('_files'):
+            if cleanup_pending:
                 body.update(state='partial', next_actor='operator', pending_reason='file_cleanup', next_action='remove_export_files')
+        if export_closed(body, now) and not body.get('_files') and body['state'] != 'complete':
+            body.update(state='partial', next_actor=None, pending_reason=None, next_action=None, next_review_at=None)
         return self._public(body)
 
     def page(self, actor, subject, organization, now, page=0, page_size=20):
@@ -121,7 +156,10 @@ class Store:
             rows = self.db.execute('SELECT * FROM outbox WHERE operation=? AND attempts<5 ORDER BY domain LIMIT 9', (operation,)).fetchall()
             commands = []
             for row in rows:
-                self.db.execute('UPDATE outbox SET attempts=attempts+1 WHERE id=?', (row['id'],))
+                if body['domains'].get(row['domain'], {}).get('state') in TERMINAL_RECEIPTS:
+                    continue
+                if not getattr(self, 'delivery_counts_attempts', False):
+                    self.db.execute('UPDATE outbox SET attempts=attempts+1 WHERE id=?', (row['id'],))
                 commands.append(dict(command_id=row['id'], operation_id=operation, domain=row['domain'],
                                      actor_id=actor, subject_id=subject, organization_id=organization,
                                      kind=body['kind'], expected_revision=row['command_revision'], policy_revision='D31.v1'))
@@ -195,12 +233,15 @@ class Store:
             if previous and previous['reasons'] and state != 'failed' and closed is None and (
                     state != 'retained' or not set(previous['reasons']).issubset(reasons)):
                 raise ValueError('invalid')
+            if body['kind'] == 'export' and body['export_available'] and state != 'exported':
+                body['export_available'] = False
+                body['export_expires_at'] = stamp(min(now, parse(body['export_expires_at'])))
             body['domains'][producer] = receipt.copy()
-            if state == 'failed' and previous and previous['reasons']:
+            if state == 'failed' and previous and previous['reasons'] and closed is None:
                 body['domains'][producer].update(reasons=previous['reasons'], next_review_at=previous['next_review_at'])
             self.db.execute('INSERT INTO inbox VALUES(?,?,?)', (receipt['receipt_id'], operation, encoded))
-            if state in ('deleted', 'redacted', 'exported'):
-                self.db.execute('DELETE FROM outbox WHERE id=?', (operation + ':' + producer,))
+            if state in TERMINAL_RECEIPTS:
+                self.db.execute('UPDATE outbox SET attempts=0 WHERE id=?', (operation + ':' + producer,))
             body['revision'] += 1
             self._state(body)
             self._save(body)
@@ -254,7 +295,8 @@ class Store:
 
     def download_refs(self, operation, actor, subject, organization, now):
         body = self._load(operation, self._scope(actor, subject, organization))
-        if not body['export_available'] or not body['export_expires_at'] or instant(now) >= parse(body['export_expires_at']):
+        if (body['state'] != 'complete' or not body['export_available'] or not body['export_expires_at']
+                or instant(now) >= parse(body['export_expires_at'])):
             raise ValueError('denied')
         return body['_files']
 
@@ -296,6 +338,10 @@ class Store:
         public = {k: v for k, v in body.items() if not k.startswith('_')}
         public['domains'] = {domain: dict(state=value['state'], reasons=value['reasons']) for domain, value in body['domains'].items()}
         return public
+
+
+def export_closed(body, now):
+    return body['kind'] == 'export' and now >= parse(body['export_expires_at'] or body['due_at'])
 
 
 def parse(value):

@@ -1,14 +1,21 @@
 """Acknowledged cleanup of private evidence and minimal audit references."""
 import json
-from policy import cleanup_due, removable, instant, stamp, REASONS
-from store import token, integer, parse
+if __package__:
+    from .policy import cleanup_due, removable, instant, stamp, REASONS
+else:
+    from policy import cleanup_due, removable, instant, stamp, REASONS
+if __package__:
+    from .store import token, integer, parse
+else:
+    from store import token, integer, parse
 
 
 class Retention:
     def __init__(self, store, current_facts):
         self.store = store
         self.current_facts = current_facts
-        store.db.execute('''CREATE TABLE IF NOT EXISTS retention(
+        if not getattr(store.db, 'schema_managed', False):
+            store.db.execute('''CREATE TABLE IF NOT EXISTS retention(
             id TEXT PRIMARY KEY, scope TEXT NOT NULL, body TEXT NOT NULL)''')
 
     def register(self, ref, actor, subject, organization, kind, created_at):

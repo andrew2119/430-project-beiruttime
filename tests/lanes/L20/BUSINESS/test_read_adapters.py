@@ -6,8 +6,12 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
+import service_app
 
-ROOT = Path(__file__).resolve().parents[4]
+RUNTIME = Path(service_app.__file__).resolve().parent.parent
+MODULES = RUNTIME / 'modules'
+if not MODULES.is_dir():
+    MODULES = RUNTIME.parent / 'modules'
 SUBJECT = UUID(int=1)
 
 
@@ -50,7 +54,7 @@ def boundary(module, names, tx, *, permitted=True):
     async def application(*args):
         return {"revision": 4}
 
-    tree = ast.parse((ROOT / f"services/identity/modules/{module}/routes.py").read_text())
+    tree = ast.parse((MODULES / f"{module}/routes.py").read_text())
     functions = [node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name in names]
     for node in functions:
         node.decorator_list = []

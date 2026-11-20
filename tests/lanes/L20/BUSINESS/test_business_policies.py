@@ -1,4 +1,5 @@
 import importlib.util
+from importlib.resources import files
 import sys
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -6,22 +7,30 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+import service_app
 
-ROOT = Path(__file__).resolve().parents[4]
+RUNTIME = Path(service_app.__file__).resolve().parent.parent
+MODULES = RUNTIME / 'modules'
+if not MODULES.is_dir():
+    ROOT = RUNTIME.parents[2]
+    MODULES = RUNTIME.parent / 'modules'
+    CONTRACTS = ROOT / 'packages/contracts-identity/businesses'
+else:
+    CONTRACTS = files('bt_contracts.identity.businesses')
 
 
-def load(name, relative):
-    spec = importlib.util.spec_from_file_location(name, ROOT / relative)
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
 
-p = load("possession_policy", "services/identity/modules/private-review/possession.py")
-s = load("staff_policy", "services/identity/modules/membership/administration.py")
-c = load("capability_policy", "services/identity/modules/businesses/capabilities.py")
-v = load("business_contract_v2", "packages/contracts-identity/businesses/current_v2.py")
+p = load("possession_policy", MODULES / "private-review/possession.py")
+s = load("staff_policy", MODULES / "membership/administration.py")
+c = load("capability_policy", MODULES / "businesses/capabilities.py")
+v = load("business_contract_v2", CONTRACTS / "current_v2.py")
 SELLER, WATCH, REVIEWER, OTHER, BUSINESS, ADMIN, CHALLENGE, PHOTO = [UUID(int=i) for i in range(1, 9)]
 NOW = datetime(2026, 11, 17, tzinfo=timezone.utc)
 FACTS = p.ListingFacts(SELLER, WATCH, 1, 1, True)
@@ -193,7 +202,7 @@ def test_contract_normalization_and_unknown_fields():
                        organization_id=BUSINESS, expected_revision=0, kind="grant", reason="     ")
 
 
-r = load("business_receipts", "services/identity/modules/membership/command_receipts.py")
+r = load("business_receipts", MODULES / "membership/command_receipts.py")
 
 
 class ReceiptTx:
@@ -288,7 +297,7 @@ def test_command_requires_operation_fields(kind, fields):
 
 def test_deterministic_contract_fixtures():
     import json
-    fixtures = json.loads((ROOT / "packages/contracts-identity/businesses/fixtures/commands.v2.json").read_text())
+    fixtures = json.loads((CONTRACTS / "fixtures/commands.v2.json").read_text())
     assert {row["name"] for row in fixtures} == {"success", "denied", "stale", "lost-response", "timeout"}
     for row in fixtures:
         assert row["synthetic"] is True

@@ -6,9 +6,17 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import service_app
 
-ROOT = Path(__file__).resolve().parents[4]
-MODULE = ROOT / 'services/identity/modules/data-requests'
+RUNTIME = Path(service_app.__file__).resolve().parent.parent
+MODULES = RUNTIME / 'modules'
+if not MODULES.is_dir():
+    ROOT = RUNTIME.parents[2]
+    MODULES = RUNTIME.parent / 'modules'
+    FIXTURES = ROOT / 'packages/contracts-identity/data-requests/fixtures'
+else:
+    FIXTURES = RUNTIME / 'test-contracts/data-requests/fixtures'
+MODULE = MODULES / 'data-requests'
 sys.path.insert(0, str(MODULE))
 Store = importlib.import_module("store").Store
 policy = importlib.import_module("policy")
@@ -62,6 +70,26 @@ def test_domain_failure_never_complete(store):
     assert ack(store, DOMAINS[-1], 10)['state'] == 'complete'
 
 
+def test_current_hold_updates_a_settled_command_after_restart(store):
+    start(store)
+    command = next(item for item in store.dispatch('request-1', *ARGS) if item['domain'] == 'orders')
+    assert ack(store, 'orders', 1)['state'] == 'partial'
+    assert all(item['domain'] != 'orders' for item in store.dispatch('request-1', *ARGS))
+    # Simulate a store written before settled command bindings were preserved.
+    store.db.execute('DELETE FROM outbox WHERE id=?', (command['command_id'],))
+    path = store.db.execute('PRAGMA database_list').fetchone()[2]
+    restarted = Store(path, store.authority, store.responsible_operator)
+    try:
+        held = ack(restarted, 'orders', 2, 'retained', reasons=['custody'],
+                   next_review_at='2026-11-18T00:00:00Z')
+        assert held['state'] == 'held'
+        assert held['domains']['orders']['reasons'] == ['custody']
+        retry = next(item for item in restarted.dispatch('request-1', *ARGS) if item['domain'] == 'orders')
+        assert retry == command
+    finally:
+        restarted.close()
+
+
 @pytest.mark.parametrize('reason', ['active_sale','custody','payout','dispute','financial','audit','active_case'])
 def test_reasoned_holds_preserve_obligations(store, reason):
     start(store)
@@ -80,6 +108,18 @@ def test_closed_obligation_moves_due_date(store):
     value['obligations_closed_at'] = '2026-12-01T00:00:00Z'
     result = store.acknowledge('request-1', *ARGS, 'orders', value, NOW + timedelta(days=14))
     assert result['due_at'] == '2026-12-31T00:00:00Z'
+
+
+def test_explicit_case_closure_clears_hold_while_removal_is_pending(store):
+    start(store)
+    ack(store, 'identity', 1, 'retained', reasons=['active_case'], next_review_at='2026-11-18T00:00:00Z')
+    closed_at = NOW + timedelta(days=31)
+    closed = {**receipt('identity', 2, 'failed'), 'obligations_closed_at': policy.stamp(closed_at)}
+    result = store.acknowledge('request-1', *ARGS, 'identity', closed, closed_at)
+    assert result['domains']['identity']['reasons'] == []
+    assert result['state'] == 'partial'
+    assert result['due_at'] == policy.stamp(closed_at + timedelta(days=30))
+    assert store.acknowledge('request-1', *ARGS, 'identity', closed, closed_at) == result
 
 
 def test_duplicate_stale_conflict_and_denial(store):
@@ -192,7 +232,7 @@ def test_export_size_and_limits(store):
 
 
 def test_contract_fixture_and_adapter(store):
-    fixtures = ROOT / 'packages/contracts-identity/data-requests/fixtures'
+    fixtures = FIXTURES
     scope = SimpleNamespace(actor_id=ARGS[0], subject_id=ARGS[1], organization_id=None)
     adapter = Adapter(store, lambda: NOW)
     result = adapter.command(scope, dict(schema_version='data-requests.v1',operation_id='request-1',kind='delete',expected_revision=0))
@@ -212,7 +252,7 @@ def test_parallel_domain_bindings_and_success_fixture(store):
         if index == 0:
             for retry in store.dispatch('request-1', *ARGS):
                 assert retry == next(item for item in commands if item['domain'] == retry['domain'])
-    fixture = ROOT / 'packages/contracts-identity/data-requests/fixtures/success.v1.json'
+    fixture = FIXTURES / 'success.v1.json'
     assert result == json.loads(fixture.read_text())
 
 
@@ -254,8 +294,11 @@ def test_export_public_projection_and_fractional_expiry(store):
     store.assemble('request-1', *ARGS, 10, [dict(ref='private-file',size=1)], NOW)
     assert '_files' not in start(store,'export')
     boundary = NOW+timedelta(hours=24,microseconds=1)
-    assert not store.lookup('request-1', *ARGS, boundary)['export_available']
-    assert store.lookup('request-1', *ARGS, boundary)['state'] == 'partial'
+    retry = store.create('request-1', *ARGS, 'export', 0, boundary)
+    assert retry == store.lookup('request-1', *ARGS, boundary)
+    assert retry['operation_id'] == 'request-1'
+    assert not retry['export_available']
+    assert retry['state'] == 'partial'
     first = store.remove_file_ack('request-1', *ARGS, 'private-file', True, boundary)
     assert store.remove_file_ack('request-1', *ARGS, 'private-file', True, boundary) == first
 
@@ -387,3 +430,25 @@ def test_completed_export_cannot_be_reassembled_after_cleanup(store):
         assert not restarted.lookup('request-1', *ARGS, expiry)['export_available']
     finally:
         restarted.close()
+
+
+@pytest.mark.parametrize('state', ['failed', 'retained'])
+def test_newer_receipt_retires_an_assembled_export(store, state):
+    start(store, 'export')
+    for domain in DOMAINS:
+        ack(store, domain, 1, 'exported')
+    store.assemble('request-1', *ARGS, 10, [{'ref': 'test-export', 'size': 1}], NOW)
+    later = NOW + timedelta(minutes=1)
+    assert store.download_refs('request-1', *ARGS, later)
+
+    update = receipt('catalog', 2, state)
+    if state == 'retained':
+        update.update(reasons=['audit'], next_review_at=policy.stamp(later + timedelta(days=1)))
+    result = store.acknowledge('request-1', *ARGS, 'catalog', update, later)
+    assert result['state'] == ('partial' if state == 'failed' else 'held')
+    assert not result['export_available']
+    assert store.lookup('request-1', *ARGS, later) == result
+    assert store.acknowledge('request-1', *ARGS, 'catalog', update, later) == result
+    with pytest.raises(ValueError, match='denied'):
+        store.download_refs('request-1', *ARGS, later)
+    assert store.expired_files('request-1', *ARGS, later) == [{'ref': 'test-export', 'size': 1}]

@@ -10,8 +10,12 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
+import service_app
 
-ROOT = Path(__file__).resolve().parents[4]
+RUNTIME = Path(service_app.__file__).resolve().parent.parent
+MODULES = RUNTIME / 'modules'
+if not MODULES.is_dir():
+    MODULES = RUNTIME.parent / 'modules'
 
 
 class PublicError(Exception):
@@ -63,7 +67,7 @@ async def test_committed_verification_replay_conflict_and_current_access():
     async def enqueue(*args):
         events.append(args)
 
-    tree = ast.parse((ROOT / 'services/identity/modules/contacts/routes.py').read_text())
+    tree = ast.parse((MODULES / 'contacts/routes.py').read_text())
     nodes = [n for n in tree.body if getattr(n, 'name', '') in {'verify', 'digest', 'contact'}]
     for node in nodes:
         if isinstance(node, ast.AsyncFunctionDef):

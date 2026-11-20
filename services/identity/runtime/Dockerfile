@@ -27,6 +27,7 @@ COPY services/identity/runtime/requirements-dev.txt /tmp/requirements-dev.txt
 RUN pip install --no-cache-dir -r /tmp/requirements-dev.txt
 COPY ${SERVICE_PATH}/runtime /app
 COPY ${SERVICE_PATH}/modules /app/modules
+COPY packages/contracts-identity/data-requests/fixtures /app/test-contracts/data-requests/fixtures
 COPY tests/foundation /foundation-tests
 COPY tests/lanes /lane-tests
 COPY contracts /contracts
