@@ -201,7 +201,6 @@ async def test_payment_notice_subscription_gate(monkeypatch):
     import httpx
     import sys
     from types import ModuleType, SimpleNamespace
-    from bt_bulkheads import Unavailable
 
     monkeypatch.syspath_prepend(str(RUNTIME))
     for name, relative in (
@@ -219,7 +218,7 @@ async def test_payment_notice_subscription_gate(monkeypatch):
     sent = []
 
     async def receive(request):
-        sent.append(json.loads(request.content))
+        sent.append((request.url.path, json.loads(request.content)))
         return httpx.Response(200)
 
     await client.client.aclose()
@@ -228,13 +227,13 @@ async def test_payment_notice_subscription_gate(monkeypatch):
     try:
         for _ in range(2):
             result = await client.request("POST", "/internal/v1/inbox/events", json=event)
-            assert isinstance(result, Unavailable)
-        assert sent == []
+            assert result.status_code == 200
+        assert sent == [("/internal/v3/payment-events", event)] * 2
         assert event["id"] == "stable-notice-reference"
         old_event = {"type": "orders.reservation-created.v1"}
         result = await client.request("POST", "/internal/v1/inbox/events", json=old_event)
         assert result.status_code == 200
-        assert sent == [old_event]
+        assert sent[2:] == [("/internal/v1/inbox/events", old_event)]
         manifest = json.loads((ROOT / "contracts/registrations/L13.json").read_text())
         assert "communications:orders.payment-action-required.v3" in manifest["runtime"]["destinations"]["pending"]
     finally:
