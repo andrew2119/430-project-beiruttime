@@ -58,8 +58,8 @@ async def main():
         if row['status'] != 'published':
             if 'quote' not in retained:
                 retained['quote'] = await request('pricing','POST','/v1/quotes',body={
-                    'subject_id':row['id'],'subject_revision':row['revision'],'purpose':'business_quote',
-                    'source':'sample','schedule_id':'sample-v1','price_minor':row['facts']['price_minor'],
+                    'subject_id':row['id'],'subject_revision':row['revision'],'purpose':'purchase',
+                    'source':'sample','schedule_id':'usd-v2','price_minor':row['facts']['price_minor'],
                     'currency':row['facts']['currency']},stage='quote')
                 save()
             row = await request('catalog','POST',path+'/publish'+scope,body={

@@ -182,9 +182,11 @@ async def api(database_url, monkeypatch):
                         "kind": "brand",
                         "status": "valid",
                         "accepted_at": datetime.now(timezone.utc).isoformat(),
-                        "schedule_id": "sample-v1",
-                        "policy_revision": 1,
+                        "schedule_id": "usd-job-v2",
+                        "policy_revision": 2,
                         "rounding": "half_up",
+                        "economics": "committed",
+                        "execution_authority": "not_granted",
                     }
                 if kind == "assessment" and value:
                     value = {

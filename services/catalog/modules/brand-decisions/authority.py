@@ -43,7 +43,7 @@ def check_scope(value, row, *, kind):
 
 
 async def current(request, row, intent=None):
-    """Pricing uses frozen pricing-current/v2; other adapters await their freeze.
+    """Read current accepted job economics; this read grants no execution authority.
 
     Readiness discovers the exact quote through its scoped grant, never a raw-ID
     form or a stale dashboard flag. Commands additionally compare the retained IDs.
@@ -71,20 +71,25 @@ async def current(request, row, intent=None):
         request,
         "pricing",
         "GET",
-        f"/internal/v2/quotes/{quote_id}/validation",
+        f"/internal/v3/quotes/{quote_id}/validation",
         params={"buyer_id": str(row["buyer_id"])},
     )
     if (
         not isinstance(raw_quote, dict)
-        or raw_quote.get("schedule_id") != "sample-v1"
+        or raw_quote.get("schedule_id") != "usd-job-v2"
         or type(raw_quote.get("policy_revision")) is not int
-        or raw_quote.get("policy_revision") != 1
+        or raw_quote.get("policy_revision") != 2
         or raw_quote.get("rounding") != "half_up"
+        or raw_quote.get("execution_authority") != "not_granted"
+        or "expires_at" not in raw_quote
     ):
         unavailable()
     if (
         raw_quote.get("kind") != "brand"
         or raw_quote.get("status") != "valid"
+        or raw_quote.get("currency") != "USD"
+        or raw_quote.get("economics") != "committed"
+        or raw_quote["expires_at"] is not None
         or not raw_quote.get("accepted_at")
     ):
         raise PublicError(
@@ -163,7 +168,7 @@ def bind(values, row, intent, approver_id):
         or quote.get("assessment_revision") != assessment["revision"]
         or type(quote.get("total_minor")) is not int
         or not 1 <= quote["total_minor"] <= 18_000_000_000_000
-        or quote.get("currency") not in ("USD", "LBP")
+        or quote.get("currency") != "USD"
     ):
         raise PublicError(
             "quote_required",
@@ -192,17 +197,17 @@ def bind(values, row, intent, approver_id):
         raise AccessDenied("An independent reviewer is required") from None
     if reviewer_id in (str(approver_id), str(row["buyer_id"])):
         raise AccessDenied("An independent reviewer is required")
-    for value in (quote, grant):
-        try:
-            expires = datetime.fromisoformat(value["expires_at"].replace("Z", "+00:00"))
-            if expires.tzinfo is None:
-                unavailable()
-            if expires <= datetime.now(timezone.utc):
-                raise PublicError(
-                    "scope_expired", "Current approval scope has expired.", status=409
-                )
-        except (ValueError, TypeError, KeyError, AttributeError):
+    # Committed quote economics have no expiry; the grant still must be current.
+    try:
+        expires = datetime.fromisoformat(grant["expires_at"].replace("Z", "+00:00"))
+        if expires.tzinfo is None:
             unavailable()
+        if expires <= datetime.now(timezone.utc):
+            raise PublicError(
+                "scope_expired", "Current approval scope has expired.", status=409
+            )
+    except (ValueError, TypeError, KeyError, AttributeError):
+        unavailable()
     return {
         "request_id": str(row["id"]),
         "request_revision": row["revision"],

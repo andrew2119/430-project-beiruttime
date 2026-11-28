@@ -36,9 +36,9 @@ async def request_scope(api):
         "assessment_revision": 1,
         "status": "accepted",
         "buyer_id": str(api.owner),
-        "total_minor": 515000,
+        "total_minor": 500000,
         "currency": "USD",
-        "expires_at": expiry,
+        "expires_at": None,
     }
     grant = {
         **base,
@@ -50,7 +50,7 @@ async def request_scope(api):
         "subject_id": str(api.owner),
         "purpose": "brand_approval",
         "reviewer_id": str(uuid4()),
-        "amount_minor": 515000,
+        "amount_minor": 500000,
         "currency": "USD",
         "expires_at": expiry,
     }
@@ -125,7 +125,7 @@ async def test_pending_before_http_lost_consume_reply_and_reconciliation(api):
         "assessment_qualification_absent",
         "assessment_revision_changed",
         "grant_not_current",
-        "quote_expired",
+        "quote_has_preview_expiry",
         "quote_unaccepted",
         "amount_boolean",
         "unsupported_currency",
@@ -159,7 +159,7 @@ async def test_stale_or_self_review_never_approves(api, condition):
         api.authority["assessment"]["revision"] = 2
     elif condition == "grant_not_current":
         api.authority["grant"]["current"] = False
-    elif condition == "quote_expired":
+    elif condition == "quote_has_preview_expiry":
         api.authority["quote"]["expires_at"] = datetime.now(timezone.utc).isoformat()
     elif condition == "quote_unaccepted":
         api.authority["quote_projection"] = {"accepted_at": None}
@@ -226,7 +226,7 @@ async def test_optional_readiness_outage_is_not_an_approval_or_catalog_failure(a
     available = await api.client.get(url+'/decision-readiness',headers=headers('brand'))
     assert available.status_code == 200 and available.json()['status'] == 'available', available.text
     assert available.json()['execution_authority'] is False
-    assert available.json()['bindings']['amount_minor'] == 515000
+    assert available.json()['bindings']['amount_minor'] == 500000
     api.fail['eligibility'] = True
     unavailable = await api.client.get(url+'/decision-readiness',headers=headers('brand'))
     assert unavailable.status_code == 200 and unavailable.json() == {
