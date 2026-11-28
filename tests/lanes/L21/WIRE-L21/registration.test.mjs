@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import ts from '../../../../web/node_modules/typescript/lib/typescript.js';
 
 const source = await readFile(new URL('../../../../web/registrations/L21.ts', import.meta.url), 'utf8');
@@ -117,13 +117,31 @@ test('manifest does not invent executable operations or successful provider resu
   assert.equal(manifest.activation, 'unavailable');
   assert.deepEqual(manifest.fixtures.map(item => item.state), ['unavailable', 'denied', 'stale', 'pending']);
   assert.equal(manifest.fixtures.at(-1).operation_id, 'fixture-4');
-  assert.deepEqual(manifest.contracts, []);
+  assert.deepEqual(manifest.contracts, [{
+    namespace: 'service.cleaning.v1',
+    path: 'packages/contracts-service/cleaning',
+    fixtures: ['packages/contracts-service/cleaning/fixtures.json'],
+  }]);
+  const root = new URL('../../../../', import.meta.url);
+  for (const contract of manifest.contracts) {
+    assert.ok((await stat(new URL(contract.path, root))).isDirectory());
+    for (const fixture of contract.fixtures) assert.ok((await stat(new URL(fixture, root))).isFile());
+  }
   assert.equal(manifest.adapter, 'web/registrations/L21.ts:createOutcomeAdapter');
 });
 
-const dependencySource = await readFile(new URL('../../../../web/gateway/dependency.ts', import.meta.url), 'utf8');
-const dependencyCompiled = ts.transpileModule(dependencySource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { Dependency } = await import(`data:text/javascript;base64,${Buffer.from(dependencyCompiled.outputText).toString('base64')}`);
+const compilerOptions = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 };
+const gateway = new URL('../../../../web/gateway/', import.meta.url);
+const routeBudgetsSource = await readFile(new URL('route-budgets.ts', gateway), 'utf8');
+const routeBudgets = ts.transpileModule(routeBudgetsSource, { compilerOptions }).outputText;
+const routeBudgetsURL = `data:text/javascript;base64,${Buffer.from(routeBudgets).toString('base64')}`;
+const dependencySource = await readFile(new URL('dependency.ts', gateway), 'utf8');
+const dependencyCompiled = ts.transpileModule(dependencySource, { compilerOptions }).outputText;
+const routeBudgetsImport = /^(import \{ publicationPath, routeBudget \} from )(['"])\.\/route-budgets\2;$/gm;
+assert.equal([...dependencyCompiled.matchAll(routeBudgetsImport)].length, 1);
+const isolatedDependency = dependencyCompiled.replace(routeBudgetsImport, `$1'${routeBudgetsURL}';`);
+assert.notEqual(isolatedDependency, dependencyCompiled);
+const { Dependency } = await import(`data:text/javascript;base64,${Buffer.from(isolatedDependency).toString('base64')}`);
 
 test('dependency timeout aborts once and retains the pending operation reference', async (t) => {
   let calls = 0;
