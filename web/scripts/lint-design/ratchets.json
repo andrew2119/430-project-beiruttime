@@ -38,9 +38,6 @@
       "packages/ui/src/foundation/layout.tsx": {
         "flat-action": 1
       },
-      "packages/ui/src/foundation/toaster.tsx": {
-        "flat-action": 2
-      },
       "packages/ui/src/header-tabs.tsx": {
         "raw-button": 1
       },
@@ -570,9 +567,6 @@
       },
       "web/shell/theme-switch.tsx": {
         "flat-action": 1
-      },
-      "web/shell/toaster.tsx": {
-        "root-import": 1
       },
       "web/styles/mobile.css": {
         "dashed-button": 1
