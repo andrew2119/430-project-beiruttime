@@ -79,9 +79,6 @@
       "web/app/internal/error.tsx": {
         "flat-action": 1
       },
-      "web/features/auction-exceptions/view.tsx": {
-        "flat-action": 4
-      },
       "web/features/auction-management/bid-slot.tsx": {
         "flat-action": 4,
         "root-import": 1
@@ -99,7 +96,7 @@
         "root-import": 1
       },
       "web/features/auction-policy/panel.tsx": {
-        "flat-action": 2,
+        "flat-action": 1,
         "root-import": 1
       },
       "web/features/auction-policy/prebid-slot.tsx": {
