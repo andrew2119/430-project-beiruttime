@@ -15,3 +15,14 @@ PRODUCERS = {
     'catalog.movement-published.v1': 'catalog',
     'catalog.movement-selected.v1': 'catalog',
 }
+
+
+class BusinessChoiceEventData(CareEventData):
+    """Care event data V2: the V1 references plus the chosen business, the only recipient. Never a customer detail."""
+    organization_id: UUID
+
+
+# V2 is delivered to the business notice receiver; V1 stays a valid receipt for events already queued.
+BUSINESS_NOTICE_PRODUCERS = {
+    'service.directory-choice-saved.v2': 'service-operations',
+}
