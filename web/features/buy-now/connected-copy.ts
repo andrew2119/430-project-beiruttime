@@ -1,1 +1,52 @@
-export const connectedCopy={en:{title:'Checkout',intro:'Choose a watch from the marketplace, review its exact quote and reserve it for simulated payment.',selected:'Selected watch',review:'Get current exact quote',accept:'Accept exact quote and reserve',terms:'I accept this exact USD quote and non-refundable collected fees for this watch and revision.',empty:'Choose a watch to begin',missing:'This watch is not currently available for a fixed-price purchase.',ready:'Exact quote ready for review',newQuote:'Review a new quote',pending:'Result unknown. Retry the same operation; do not make a competing reservation.',fees:'Buyer fee 3%; seller commission 5%. Collected fees are never refunded; a permitted refund covers watch price only.',price:'Watch price',fee:'Buyer fee',shipping:'Shipping',tax:'Tax',total:'Exact total',expired:'Quote expired. Reload the watch and review a new quote.',unavailable:'Current checkout source unavailable. Nothing is confirmed.',denied:'The current watch, quote or access no longer permits this purchase.',retry:'Retry the same operation',reload:'Reload',browse:'Browse watches',loading:'Checking current state…',orders:'Your reservations',signIn:'Sign in or create a free account',sample:'Sample watch content. The reservation and simulated payment use real stored operations.',open:'Continue to simulated payment',noOrders:'No reservations yet'},ar:{title:'إتمام الشراء',intro:'اختر ساعة من السوق وراجع عرض سعرها الدقيق ثم احجزها للدفع التجريبي.',selected:'الساعة المختارة',review:'احصل على عرض سعر دقيق حالي',accept:'اقبل العرض الدقيق واحجز',terms:'أوافق على عرض السعر الدقيق بالدولار والرسوم المحصّلة غير القابلة للاسترداد لهذه الساعة ونسختها.',empty:'اختر ساعة للبدء',missing:'هذه الساعة غير متاحة حالياً للشراء بسعر ثابت.',ready:'عرض سعر دقيق جاهز للمراجعة',newQuote:'راجع عرض سعر جديداً',pending:'النتيجة غير معروفة. أعد العملية نفسها ولا تنشئ حجزاً منافساً.',fees:'رسم المشتري ٣٪ وعمولة البائع ٥٪. لا تُردّ الرسوم المحصّلة؛ يقتصر الاسترداد المسموح على سعر الساعة.',price:'سعر الساعة',fee:'رسم المشتري',shipping:'الشحن',tax:'الضريبة',total:'المجموع الدقيق',expired:'انتهت صلاحية العرض. أعد تحميل الساعة وراجع عرضاً جديداً.',unavailable:'مصدر الدفع الحالي غير متاح. لم يتأكد أي إجراء.',denied:'الساعة أو العرض أو الصلاحية الحالية لا تسمح بالشراء.',retry:'أعد العملية نفسها',reload:'أعد التحميل',browse:'تصفّح الساعات',loading:'جارٍ التحقق من الحالة…',orders:'حجوزاتك',signIn:'سجّل الدخول أو أنشئ حساباً مجانياً',sample:'محتوى ساعة نموذجي. يستخدم الحجز والدفع التجريبي عمليات محفوظة فعلية.',open:'تابع إلى الدفع التجريبي',noOrders:'لا حجوزات بعد'}};
+/** Checkout and Reservations wording; Arabic carries exactly the English keys. */
+const en={
+  title:'Checkout',intro:'See the full price with fees, then reserve the watch while you pay.',
+  selected:'Your watch',review:'See the total with fees',accept:'Reserve this watch',
+  terms:'I accept this total of {amount}. Fees are not refundable.',
+  empty:'Choose a watch to begin',emptyBody:'Open a watch with a fixed price and choose Reserve your watch.',
+  missing:'This watch cannot be bought at a fixed price right now.',missingBody:'It may already be reserved by someone else, sold, or sold only by auction.',
+  ready:'Your total',validUntil:'This quote is valid until {time}.',newQuote:'Get a new quote',
+  acceptFirst:'Tick the box above to reserve this watch.',
+  pending:'We could not confirm your reservation yet. Try again; the watch is never reserved twice.',
+  fees:'The buyer fee is 3% of the watch price. Fees are not refundable.',feesLink:'How fees work',
+  price:'Watch price',listPrice:'Listing price',fee:'Buyer fee',shipping:'Shipping',tax:'Tax',total:'Total',
+  expired:'This quote has expired. Get a new quote to see the current total.',
+  unavailable:'Checkout is not available right now. Nothing was reserved.',unavailableBody:'Try again in a moment.',
+  denied:'This watch can no longer be reserved at this price.',deniedBody:'Reload to see what you can do now.',
+  retry:'Try again',reload:'Reload',browse:'Browse watches',loading:'Loading…',orders:'Reservations',
+  signIn:'Sign in to continue',signInBody:'Sign in to see your reservations and reserve a watch.',
+  sample:'This is a demo watch. No real money moves.',open:'Pay now',view:'View reservation',
+  noOrders:'No reservations yet',noOrdersBody:'Watches you reserve stay here until you pay for them.',
+  reserved:'{watch} is reserved for you. Pay by {time}.',reservedOpen:'{watch} is reserved for you.',
+  yours:'You reserved this watch.',openOrder:'Open your reservation',more:'Show more',payBy:'Pay by {time}',
+  state_awaiting_notification:'Reserved',state_awaiting_payment:'Awaiting payment',state_payment_unknown:'Checking payment',
+  watchFallback:'Watch',zone:'Beirut',
+  listUnavailable:'Your reservations could not load.',listUnavailableBody:'Try again in a moment. Nothing about your reservations changed.',
+};
+const ar:typeof en={
+  title:'إتمام الشراء',intro:'اطّلع على السعر الكامل مع الرسوم، ثم احجز الساعة ريثما تدفع.',
+  selected:'ساعتك',review:'اعرض المجموع مع الرسوم',accept:'احجز هذه الساعة',
+  terms:'أوافق على هذا المجموع البالغ {amount}. الرسوم غير قابلة للاسترداد.',
+  empty:'اختر ساعة للبدء',emptyBody:'افتح ساعة بسعر ثابت واختر «احجز ساعتك».',
+  missing:'لا يمكن شراء هذه الساعة بسعر ثابت الآن.',missingBody:'قد يكون شخص آخر حجزها، أو بيعت، أو تُباع بالمزاد فقط.',
+  ready:'مجموعك',validUntil:'هذا العرض صالح حتى {time}.',newQuote:'احصل على عرض جديد',
+  acceptFirst:'ضع علامة في المربع أعلاه لتحجز هذه الساعة.',
+  pending:'لم نتمكن من تأكيد حجزك بعد. حاول مرة أخرى؛ لن تُحجز الساعة مرتين.',
+  fees:'رسم المشتري ٣٪ من سعر الساعة. الرسوم غير قابلة للاسترداد.',feesLink:'كيف تعمل الرسوم',
+  price:'سعر الساعة',listPrice:'سعر العرض',fee:'رسم المشتري',shipping:'الشحن',tax:'الضريبة',total:'المجموع',
+  expired:'انتهت صلاحية هذا العرض. احصل على عرض جديد لترى المجموع الحالي.',
+  unavailable:'إتمام الشراء غير متاح الآن. لم يُحجز شيء.',unavailableBody:'حاول مرة أخرى بعد قليل.',
+  denied:'لم يعد بالإمكان حجز هذه الساعة بهذا السعر.',deniedBody:'أعد التحميل لترى ما يمكنك فعله الآن.',
+  retry:'حاول مرة أخرى',reload:'أعد التحميل',browse:'تصفّح الساعات',loading:'جارٍ التحميل…',orders:'الحجوزات',
+  signIn:'سجّل الدخول للمتابعة',signInBody:'سجّل الدخول لترى حجوزاتك وتحجز ساعة.',
+  sample:'هذه ساعة تجريبية. لا تُنقل أموال حقيقية.',open:'ادفع الآن',view:'اعرض الحجز',
+  noOrders:'لا حجوزات بعد',noOrdersBody:'تبقى الساعات التي تحجزها هنا حتى تدفع ثمنها.',
+  reserved:'{watch} محجوزة لك. ادفع بحلول {time}.',reservedOpen:'{watch} محجوزة لك.',
+  yours:'لقد حجزت هذه الساعة.',openOrder:'افتح حجزك',more:'اعرض المزيد',payBy:'ادفع بحلول {time}',
+  state_awaiting_notification:'محجوزة',state_awaiting_payment:'بانتظار الدفع',state_payment_unknown:'جارٍ التحقق من الدفع',
+  watchFallback:'ساعة',zone:'بيروت',
+  listUnavailable:'تعذّر تحميل حجوزاتك.',listUnavailableBody:'حاول مرة أخرى بعد قليل. لم يتغيّر شيء في حجوزاتك.',
+};
+export const connectedCopy={en,ar};
+/** Fill each {name} in a sentence; an unknown name stays visible so a missing value is caught in review. */
+export function fill(template:string,values:Record<string,string>){return template.replace(/\{(\w+)\}/g,(match,name:string)=>values[name]??match);}

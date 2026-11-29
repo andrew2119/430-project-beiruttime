@@ -3,10 +3,9 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
-import { useSession, useSessionState, refreshSession } from '@/features/identity/session';
-import { SignInWall, type WallPurpose } from './shared';
+import { useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
-import { BidiReference, Button, Card, HeaderTabs, LoadingRows, Notice, Select, State } from '@beirut-time/ui';
+import { BidiReference, Button, ButtonLink, Card, HeaderTabs, LoadingRows, Notice, Select, State } from '@beirut-time/ui';
 import en from './s2-en.json';
 import ar from './s2-ar.json';
 export function useQuoteCopy(){ const locale=useLocale();return {locale,t:locale==='ar'?ar:en}; }
@@ -15,12 +14,11 @@ export function QuoteDesk({kind,children,refresh}:{kind:'offers'|'brand-quotes'|
  const titles={'offers':t.offers,'brand-quotes':t.brandQuotes,'repair-quotes':t.repairQuotes};
  return <PageLayout className="l14-desk"><PageHeader title={titles[kind]} count={t.intro} actions={refresh?[{id:'refresh',label:t.refresh,icon:RefreshCw,onSelect:refresh}]:[]} nav={<HeaderTabs nav label={t.review} value={kind} onChange={()=>{}} items={Object.entries(titles).map(([id,label])=>({id,label,href:`/${locale}/${id}`}))}/>}/>{children}</PageLayout>;
 }
-export function QuoteGate({children,next,purpose='quotes',listing}:{children:React.ReactNode;next:string;purpose?:WallPurpose;listing?:string}){
- const session=useSession(),state=useSessionState(),{t}=useQuoteCopy();
+export function QuoteGate({children,next}:{children:React.ReactNode;next:string}){
+ const session=useSession(),state=useSessionState(),{locale,t}=useQuoteCopy();
  if(session)return children;
  if(state==='restoring')return <Card><LoadingRows label={t.loading}/></Card>;
- if(state!=='unavailable')return <SignInWall next={next} purpose={purpose} listing={listing}/>;
- return <Card><State kind="error" title={t.signIn} body={t.unavailable}><Button onClick={()=>void refreshSession().catch(()=>null)}>{t.retry}</Button></State></Card>;
+ return <Card><State kind={state==='unavailable'?'error':'empty'} title={t.signIn} body={state==='unavailable'?t.unavailable:t.signInBody}>{state==='unavailable'?<Button onClick={()=>void refreshSession().catch(()=>null)}>{t.retry}</Button>:<ButtonLink href={signInHref(next,locale)}>{t.signIn}</ButtonLink>}</State></Card>;
 }
 export function QuoteFailure({error,retry}:{error:unknown;retry?:()=>void}){
  const {t}=useQuoteCopy();if(!error)return null;const e=error instanceof ApiError?error:null;

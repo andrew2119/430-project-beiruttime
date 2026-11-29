@@ -11,7 +11,7 @@ os.environ['CHROME_DEVTOOLS_AXI_CHROME_ARGS']=((previous or '')+' --force-prefer
 try:
     chrome(session,'open','http://localhost:3044/en/watches/'+listing_id())
     chrome(session,'emulate','--viewport','390x844x3,mobile,touch')
-    result=chrome(session,'eval',"async () => {for(let i=0;i<40;i++){const bid=document.querySelector('.live-auction-history li');if(bid)return {width:innerWidth,height:innerHeight,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,animation:getComputedStyle(bid).animationName,announcement:document.querySelector('.live-auction .sr-only')?.getAttribute('role')};await new Promise(resolve=>setTimeout(resolve,100));}return null;}")
+    result=chrome(session,'eval',"async () => {for(let i=0;i<40;i++){const bid=document.querySelector('.live-auction-history [role=listitem]');if(bid)return {width:innerWidth,height:innerHeight,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,animation:getComputedStyle(bid).animationName,announcement:document.querySelector('.live-auction .sr-only')?.getAttribute('role')};await new Promise(resolve=>setTimeout(resolve,100));}return null;}")
     print(json.dumps(result))
     check(result and result['width']==390 and result['height']==844,'actual phone viewport')
     check(result['reduced'] and result['animation']=='none','reduced-motion bid highlight must be disabled')

@@ -5,7 +5,7 @@ import jwt
 from fastapi import HTTPException, Request
 from bt_bulkheads import DependencyClient, Unavailable
 from bt_contracts_core.errors import AccessDenied, PublicError
-from bt_runtime.principal import current_principal, CurrentPrincipal
+from bt_runtime.principal import current_principal, require_scope, CurrentPrincipal
 from bt_contracts.orders.allocation import ValidatedQuote
 
 
@@ -74,6 +74,19 @@ async def principal(request: Request):
     if isinstance(value, Unavailable):
         raise PublicError("identity_unavailable", "Current permissions are unavailable.", status=503)
     return value
+
+
+def require_order_read(actor: CurrentPrincipal, organization_id: UUID | None):
+    """Authorize reading orders that the caller did not buy or sell personally.
+
+    Staff of the selected business read its own reservations with ``business.records.read``.
+    An explicit ``orders.read`` grant remains supported, and neither crosses businesses.
+    """
+    explicit = organization_id is None or any(
+        grant.organization_id == organization_id and "orders.read" in grant.permissions
+        for grant in actor.organization_grants
+    )
+    require_scope(actor, "orders.read" if explicit else "business.records.read", organization_id)
 
 
 def service(request: Request, expected: str | set[str]):

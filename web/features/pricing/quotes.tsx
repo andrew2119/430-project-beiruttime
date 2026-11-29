@@ -38,6 +38,5 @@ function Prices({initialId}:{initialId?:string}) {
 }
 export default function PricingPage({initialId}:{initialId?:string}) {
   const {t}=useCopy(),session=useSession();
-  const next=initialId?`/prices?${new URLSearchParams({quote_id:initialId})}`:'/prices';
-  return <Desk title={t.pricesTitle} intro={t.pricesIntro} current="prices"><PrivateGate purpose="prices" next={next}>{session&&<Prices key={session.access_fingerprint} initialId={initialId}/>}</PrivateGate></Desk>;
+  return <Desk title={t.pricesTitle} intro={t.pricesIntro} current="prices"><PrivateGate next="/prices">{session&&<Prices key={session.access_fingerprint} initialId={initialId}/>}</PrivateGate></Desk>;
 }

@@ -1,6 +1,5 @@
 'use client';
 import { useRef, useState } from 'react';
-import Link from 'next/link';
 import { usePageRead } from '@/lib/page-speed/read';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { ApiError } from '@/lib/api/client';
@@ -8,7 +7,6 @@ import { sellerApplicationRead } from './reads';
 import { Button, Card, Input, State, StatusBadge, formatNumber } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { PossessionForm } from './possession-view';
-import { GuestWall } from '../pricing/shared';
 import './rebuilt.css';
 import type { PrivateApplication } from '@contracts/contracts-identity/accounts';
 import { authenticatedRequest, useSession } from './session';
@@ -19,7 +17,7 @@ export default function SellerView() {
   const session = useSession();
   const { t } = useIdentityCopy();
   return <PageFrame><PageHeader lead={t.privateSelling} title={t.sellerTitle} count={t.sellerSubtitle}/>
-    <PageBody>{!session ? <GuestWall next="/seller/verification" purpose="seller"><Card><SessionPrompt next="/seller/verification"/></Card></GuestWall> : <SellerForm key={session.access_fingerprint} fingerprint={session.access_fingerprint}/>}
+    <PageBody>{!session ? <Card><SessionPrompt next="/seller/verification"/></Card> : <SellerForm key={session.access_fingerprint} fingerprint={session.access_fingerprint}/>}
   </PageBody></PageFrame>;
 }
 function SellerForm({ fingerprint }: { fingerprint: string }) {
@@ -70,7 +68,7 @@ function SellerForm({ fingerprint }: { fingerprint: string }) {
       {editable&&<SellerApplicationForm application={application} pending={pending} onSubmit={submit}/>}
 
     </AnswerArrival>}{answer && !!readError && <><ErrorNotice error={readError}/><Button onClick={()=>void refetch()}>{t.retry}</Button></>}<ErrorNotice error={error}/>{application?.status==='approved'&&<PossessionForm fingerprint={fingerprint}/>}
-  </Card></div><aside className="account-stack"><div className="identity-demo">{t.demo}</div><Card><h2>{t.contactsTitle}</h2><p><Link className="font-semibold text-primary-ink underline underline-offset-4" href={`/${locale}/account#contact-details`}>{t.verifyContact}</Link></p></Card><Card><h2>{t.privacy}</h2><p>{t.noEvidencePublic}</p></Card></aside></div>;
+  </Card></div><aside className="account-stack"><div className="identity-demo">{t.demo}</div><Card><h2>{t.privacy}</h2><p>{t.noEvidencePublic}</p></Card></aside></div>;
 }
 
 export function SellerApplicationForm({application,pending,onSubmit}: {application?:PrivateApplication|null;pending:boolean;onSubmit:(event:React.FormEvent<HTMLFormElement>)=>void}) {

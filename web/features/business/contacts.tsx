@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useBusinessRead, contactsRead } from "./reads";
-import { Button, ButtonLink, Card, State, StatusBadge } from "@beirut-time/ui/foundation";
+import { Button, Card, StatusBadge } from "@beirut-time/ui/foundation";
 import { normalizeDigits } from "@beirut-time/i18n";
 import type {
   Contacts,
@@ -21,32 +21,8 @@ import {
   useCopy,
   Workspace,
 } from "./components";
-import { useIdentityCopy } from "@/features/identity/shared";
 
-/** Contact verification now lives on the person's own account page. */
 export default function ContactDetails() {
-  const t = useCopy(),
-    { locale, t: own } = useIdentityCopy();
-  return (
-    <Workspace title={t.contacts} intro={t.contactIntro}>
-      <State title={own.contactsMoved} body={own.contactsMovedBody}>
-        <ButtonLink href={`/${locale}/account#contact-details`}>{own.openContacts}</ButtonLink>
-      </State>
-    </Workspace>
-  );
-}
-
-/** The challenge deadline in Beirut time, in the reader's own digits. */
-function ExpiresAt({ dateTime: value }: { dateTime: string }) {
-  const { locale, t } = useIdentityCopy();
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return <bdi dir="ltr">{value}</bdi>;
-  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Beirut", numberingSystem: locale === "ar" ? "arab" : "latn" }).format(date);
-  return <time dateTime={value}>{t.expiresAt.replace("{time}", time)}</time>;
-}
-
-/** The person's own email and phone verification, shown on the account page. */
-export function ContactDetailsPanel() {
   const t = useCopy(),
     access = useAccessContext(),
     action = useAction();
@@ -106,13 +82,18 @@ export function ContactDetailsPanel() {
       throw error;
     }
   };
-  const unreadable = !contacts && !verifying && !creating;
-  return !contacts && query.isPending && !creating ? (
+  return (
+    <Workspace title={t.contacts} intro={t.contactIntro}>
+      {!contacts && query.isPending && !creating ? (
         <BusinessLoading />
+      ) : !contacts && !verifying && !creating ? (
+        <>
+          <Feedback error={verificationDenial ?? query.error} />
+          <Button onClick={() => void reloadContacts()}>{t.retry}</Button>
+        </>
       ) : (
         <>
-          {(unreadable || query.isError || !!verificationDenial) && <><Feedback error={verificationDenial ?? query.error} /><Button onClick={() => void reloadContacts()}>{t.retry}</Button></>}
-          {!unreadable && <>
+          {(query.isError || verificationDenial) && <><Feedback error={verificationDenial ?? query.error} /><Button onClick={() => void reloadContacts()}>{t.retry}</Button></>}
           {contacts && <div className="business-grid">
             {(["email", "phone"] as const).map((channel) => (
               <Card key={channel}>
@@ -208,7 +189,10 @@ export function ContactDetailsPanel() {
             {challenge && (
               <div className="business-proof">
                 <p>
-                  <ExpiresAt dateTime={challenge.expires_at} />
+                  {t.codeExpiry}:{" "}
+                  <time dateTime={challenge.expires_at}>
+                    <bdi dir="ltr">{challenge.expires_at}</bdi>
+                  </time>
                 </p>
                 {challenge.delivery_mode === "sample_simulator" ? (
                   <>
@@ -292,7 +276,8 @@ export function ContactDetailsPanel() {
             )}
             <Feedback error={action.error} success={action.success} />
           </Card>
-          </>}
         </>
-      );
+      )}
+    </Workspace>
+  );
 }
