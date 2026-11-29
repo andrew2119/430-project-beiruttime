@@ -10,6 +10,7 @@ import type { AuctionMyBidV1, AuctionMyBidsV1 } from '@contracts/contracts-aucti
 import en from './en.json';
 import ar from './ar.json';
 import { useOperationScope } from './operation-scope';
+import { heldCopy } from './held';
 
 // Refresh every second only while the watch has an auction that is running or about to start
 // and still open to bids or to a pending change; any other watch, including one with no auction
@@ -91,10 +92,10 @@ export default function BidSlot({resourceId,locale}:SlotContext) {
   const session=useSession(); const sessionState=useSessionState();
   return <BidView key={`${session?.access_fingerprint??'signed-out'}:${resourceId??''}`} resourceId={resourceId} locale={locale} session={session} sessionState={sessionState}/>;
 }
-function BidView({resourceId,locale,session,sessionState}:SlotContext&{session:ReturnType<typeof useSession>;sessionState:ReturnType<typeof useSessionState>}) {
+function BidView({resourceId,locale,session,sessionState}:Pick<SlotContext,'resourceId'|'locale'>&{session:ReturnType<typeof useSession>;sessionState:ReturnType<typeof useSessionState>}) {
   const owner=session?.access_fingerprint; const t=locale==='ar'?ar:en; const cache=useQueryClient(); const operationScope=useOperationScope();
   const lots=useQuery(listingAuctionQuery(resourceId));
-  const lot=lots.data?.items[0]; const held=!!lot?.mode&&lot.mode!=='bidding'; const [amount,setAmount]=useState(''); const [savedQuote,setQuote]=useState<QuotePreview|null>(null);
+  const lot=lots.data?.items[0]; const held=!!lot?.mode&&lot.mode!=='bidding'; const closed=heldCopy(lot?.mode,t); const [amount,setAmount]=useState(''); const [savedQuote,setQuote]=useState<QuotePreview|null>(null);
   const quote=savedQuote?.auction_revision===lot?.revision?savedQuote:null;
   const [reviewed,setReviewed]=useState(false); const [message,setMessage]=useState(''); const [pending,setPending]=useState(false); const [uncertain,setUncertain]=useState(false);
   const attempt=useRef<{key:string;reviewKey:string;body:{amount_minor:number;fee_quote_id:string;expected_revision:number};after:number;quote:QuotePreview;phase:'review'|'bid'}|null>(null);
@@ -163,11 +164,11 @@ function BidView({resourceId,locale,session,sessionState}:SlotContext&{session:R
   if(!lot) return lots.isPending?<Card className="auction-feature"><p role="status">{t.loadingAuction}</p></Card>:null;
   const money=(value:number)=>bidMoney(value,locale,lot.currency);
   const timing=(lot.status==='scheduled'?t.starting:lot.status==='ended'?t.finished:t.started).replace('{start}',beirutTime(lot.starts_at,locale)).replace('{end}',beirutTime(lot.ends_at,locale));
-  return <Card className="auction-feature auction-bid-panel"><div className="auction-row"><h2>{t.bid}</h2><StatusBadge hue={held?'orange':lot.status==='live'?'green':lot.status==='scheduled'?'blue':'neutral'}>{held?t.heldStatus:t[lot.status]}</StatusBadge></div>
+  return <Card className="auction-feature auction-bid-panel"><div className="auction-row"><h2>{t.bid}</h2><StatusBadge hue={held?closed.hue:lot.status==='live'?'green':lot.status==='scheduled'?'blue':'neutral'}>{held?closed.status:t[lot.status]}</StatusBadge></div>
     <div className="auction-price"><span>{t.current}</span><strong>{money(lot.current_minor||lot.opening_minor)}</strong><small>{t.next}: {money(lot.next_minimum_minor)}</small></div>
     <details><summary>{t.rules}</summary><p>{timing}</p><p>{lot.reserve_set?t.reserveSet:t.reserveNone} · {t.extension}</p><p>{t.highValue} {money(lot.high_value_minor)}</p>
       <dl>{lot.increment_bands.map(b=><div key={b.from_minor}><dt>{t.bidStep}</dt><dd>{t.bidStepRule.replace('{amount}',money(b.from_minor)).replace('{step}',money(b.step_minor))}</dd></div>)}</dl></details>
-    {!session?sessionState==='restoring'?<p role="status">{t.loadingAuction}</p>:sessionState==='unavailable'?<div><p>{t.unavailable}</p><Button chonk size="sm" onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></div>:<p>{t.signinBuyer} <a href={signInHref(`/watches/${resourceId}`,locale)}>{t.signin}</a></p>:held?<p role="status">{t.saleHeld}</p>:<form onSubmit={submit} className="auction-bid-form"><label>{t.amount}<Input ref={amountInput} value={amount} inputMode="decimal" autoComplete="off" required disabled={pending||uncertain} aria-invalid={!!amountError} aria-describedby={amountError?errorId:undefined}
+    {!session?sessionState==='restoring'?<p role="status">{t.loadingAuction}</p>:sessionState==='unavailable'?<div><p>{t.unavailable}</p><Button chonk size="sm" onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></div>:<p>{t.signinBuyer} <a href={signInHref(`/watches/${resourceId}`,locale)}>{t.signin}</a></p>:held?<p role="status">{closed.body}</p>:<form onSubmit={submit} className="auction-bid-form"><label>{t.amount}<Input ref={amountInput} value={amount} inputMode="decimal" autoComplete="off" required disabled={pending||uncertain} aria-invalid={!!amountError} aria-describedby={amountError?errorId:undefined}
         onChange={e=>{setAmount(e.target.value);setQuote(null);setReviewed(false);setAmountError('');}}
         onKeyDown={e=>{if(e.key!=='Enter'||quote||uncertain) return; e.preventDefault(); if(lot.status==='live') void preview();}} /></label>
       {amountError&&<p id={errorId} role="alert">{amountError}</p>}

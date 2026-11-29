@@ -1,7 +1,7 @@
 'use client';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Button as RootButton, Card as RootCard, State as RootState } from '@beirut-time/ui';
-import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, Skeleton, State } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, RowSkeleton, Skeleton, State } from '@beirut-time/ui/foundation';
 import type { SlotContext } from '@/registry-types';
 import { useSession, useSessionState } from '@/features/identity/session';
 import { readLots, type Auction } from '@/features/auction-management/api';
@@ -38,7 +38,7 @@ export function EarlierPurchases({lots,locale}:{lots:readonly Auction[];locale:'
   const retry=()=>Promise.all(failed.map(record=>record.refetch()));
   if(!owner||!recorded.length&&!failed.length)return null;
   if(!recorded.length)return <Failed title={t.earlierTitle} body={t.earlierUnavailable} retry={retry} t={t}/>;
-  return <Card className="auction-policy-panel"><CardHead title={t.earlierTitle}/><p className="bt-description">{t.earlierBody}</p>
+  return <Card className="auction-policy-panel"><h2 className="bt-card-title">{t.earlierTitle}</h2><p className="bt-description">{t.earlierBody}</p>
     <AnimatedList scopeKey={owner} items={recorded} getKey={lot=>lot.id}>{lot=><div className="auction-policy-item"><p className="bt-text"><WatchName listingId={lot.listing_id} t={t}/></p>
       <div className="auction-policy-actions"><ButtonLink raised variant="outline" size="sm" href={`/${locale}/auction-policy?listing_id=${encodeURIComponent(lot.listing_id)}`}>{t.purchaseStatus}</ButtonLink></div></div>}</AnimatedList>
     {failed.length>0&&<div className="auction-policy-actions"><p role="status" className="bt-description">{t.earlierPartial}</p><Button raised variant="outline" size="sm" onClick={()=>void retry()}>{t.retry}</Button></div>}
@@ -57,7 +57,7 @@ export default function PrebidSlot({resourceId,locale,standalone=false}:PrebidPr
   if(standalone){
     const failed=lots.isError?lots:owner&&mine.isError?mine:null;
     const signedOut=state==='signed-out'||state==='unavailable';
-    return <Card className="auction-policy-panel"><CardHead title={<WatchName listingId={resourceId} t={t}/>}/>
+    return <Card className="auction-policy-panel"><h2 className="bt-card-title"><WatchName listingId={resourceId} t={t}/></h2>
       {failed?<Failed headingLevel={3} title={t.history} body={t.outcomeUnavailable} retry={failed.refetch} t={t}/>
         :lots.isPending||!session&&!signedOut?loading
         :!lot?<p>{t.outcomeNone}</p>

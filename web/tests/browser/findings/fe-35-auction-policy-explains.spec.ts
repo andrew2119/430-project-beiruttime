@@ -111,7 +111,7 @@ for(const {locale,theme} of PREFERENCES){
   await page.goto(`/${locale}/auction-policy`);
   const open=page.getByRole('region',{name:t.openTitle});
   await expect(open.getByText(t.listLoading,{exact:true})).toBeVisible();
-  await expect(open.locator('.bt-card .bt-placeholder').first()).toBeVisible();
+  await expect(open.locator('.bt-card .bt-skeleton').first()).toBeVisible();
   release();
   await expect(open.getByText(t.listUnavailable,{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{level:2,name:t.howTitle}),'the explainer stays through a failed list').toBeVisible();

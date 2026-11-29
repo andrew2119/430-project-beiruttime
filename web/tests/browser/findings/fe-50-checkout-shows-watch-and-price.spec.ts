@@ -58,7 +58,7 @@ for(const {locale,theme} of PREFERENCES){
       const review=panel.getByRole('button',{name:w.review});
       await expect(review).toBeVisible();
       await expect(review).toBeEnabled();
-      await expect(panel.locator('.bt-placeholder:visible')).toHaveCount(0);
+      await expect(panel.locator('.bt-skeleton:visible')).toHaveCount(0);
       expect(quotes,'no price is fetched until the buyer asks').toEqual([]);
     });
   });

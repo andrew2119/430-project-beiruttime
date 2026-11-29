@@ -1,12 +1,21 @@
 'use client';
-import type { ReactNode } from 'react';
-import { ImageFrame as FoundationImageFrame } from './foundation/image-frame';
+/* eslint @next/next/no-img-element: "error" */
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { cn } from './utils';
 
-/** A catalog photo frame: with `width` and `height` it reserves the picture's
- * own geometry; without them it fills the box its parent already reserved.
- * Either way only decoded pixels replace the placeholder. */
-export function ImageFrame({ src, alt, width, height, placeholder, fallback, className, priority = false }: { src?: string | null; alt: string; width?: number; height?: number; placeholder: ReactNode; fallback?: ReactNode; className?: string; priority?: boolean }) {
-  return width !== undefined && height !== undefined
-    ? <FoundationImageFrame src={src} alt={alt} width={width} height={height} placeholder={placeholder} fallback={fallback} className={className} priority={priority} />
-    : <FoundationImageFrame src={src} alt={alt} fill placeholder={placeholder} fallback={fallback} className={className} priority={priority} />;
+/** Reserve marketplace photo geometry and reveal only decoded pixels.
+ * Photo source selection remains the caller's existing catalog policy. */
+export function ImageFrame({ src, alt, width, height, placeholder, fallback, className, priority = false, ...props }: Omit<ComponentProps<'img'>, 'placeholder' | 'onLoad' | 'onError'> & { placeholder: ReactNode; fallback?: ReactNode; priority?: boolean }) {
+  const [result, setResult] = useState<{ src: typeof src; state: 'loaded' | 'error' } | null>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const state = !src ? 'placeholder' : result?.src === src ? result.state : 'loading';
+  return <span className={cn('ui-image-frame', className)} data-image-state={state} data-image-reveal="late" style={{ aspectRatio: width && height ? `${width}/${height}` : undefined }}>
+    {/* eslint-disable-next-line @next/next/no-img-element -- This shared frame owns reserved geometry and decode-gated catalog images. */}
+    {src && <img {...props} ref={image} src={src} alt={alt} aria-hidden={state!=='loaded'||undefined} width={width} height={height} className="ui-image-frame-img" loading={priority ? 'eager' : 'lazy'} decoding="async" onLoad={async event => {
+      const node = event.currentTarget;
+      try { await node.decode(); if (image.current === node) setResult({ src, state: 'loaded' }); }
+      catch { if (image.current === node) setResult({ src, state: 'error' }); }
+    }} onError={() => setResult({ src, state: 'error' })} />}
+    <span className="ui-image-frame-placeholder" aria-hidden={state === 'loaded' || undefined} role={state !== 'loaded' && alt ? 'img' : undefined} aria-label={state !== 'loaded' && alt ? alt : undefined}>{state === 'error' ? fallback ?? placeholder : placeholder}</span>
+  </span>;
 }

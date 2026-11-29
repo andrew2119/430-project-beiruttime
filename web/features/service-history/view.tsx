@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useReducer } from 'react';
-import { Button, Card, Checkbox, Input, RowSkeleton, State, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Card, Checkbox, Input, RowSkeleton, State, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
@@ -49,7 +49,7 @@ function HistoryContent({fingerprint}:{fingerprint:string}) {
   const data=result.isError?undefined:result.data;
   const state=!fingerprint?'denied':result.isError?(result.error instanceof ApiError&&[401,403].includes(result.error.status)?'denied':'unavailable'):data?.state;
   const move=(page:number, rev=selection?.revision??0)=>{if(selection&&!locked)setSelection({...selection,page,revision:rev,operation:crypto.randomUUID()});};
-  const date=(value:string)=>new Intl.DateTimeFormat(locale==='ar'?'ar-LB-u-nu-arab':'en-US-u-nu-latn',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(value))+' UTC';
+  const date=(value:string)=>formatDateTime(value,locale);
   return <PageFrame><PageHeader title={t.title} count={t.intro}/>
     <form className="history-form" onSubmit={event=>{event.preventDefault();if(locked)return;const valid=validSelection(watch,revision);setInvalid(!valid);if(valid){setSelected([]);setPublication(null);setSelection({watch,revision:Number(revision),page:0,operation:crypto.randomUUID()});}}}>
       <Input label={t.watch} value={watch} onValueChange={setWatch} required/>

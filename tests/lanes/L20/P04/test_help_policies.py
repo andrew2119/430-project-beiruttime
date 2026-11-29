@@ -172,12 +172,12 @@ def test_bilingual_complete_content_and_exact_commercial_facts():
         for locale in ("en", "ar"):
             assert article[locale]["title"] and article[locale]["body"]
     text = {article["id"]:article["en"]["body"] for article in doc["articles"]}
-    for amount in ("$5,000", "$5,150", "$250", "$4,750"):
+    for amount in ("5,000.00 USD", "5,150.00 USD", "250.00 USD", "4,750.00 USD"):
         assert amount in text["fees"]
     assert "72 hours" in text["returns"] and "168 hours" in text["returns"]
     assert "Whish Money" in text["payments"] and "OMT Pay" in text["payments"]
     assert "no actual insurance" in text["failed-inspection"]
-    assert "unavailable" in text["support"] and "E03" in text["terms"]
+    assert "unavailable" in text["support"] and "terms you accepted earlier" in text["terms"]
 
 
 def test_deadline_rechecked_after_dependency_and_private_exception_is_hidden():

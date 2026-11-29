@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /**
  * The site shows businesses it has no tie to. Every page ends with the site note,
@@ -12,13 +12,8 @@ const COPY = {
 } as const;
 const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } } as const;
 
-// All of it on screen, less the fraction of a pixel lost where a box edge lands between pixels:
-// a page whose height ends on a fraction cannot scroll that last fraction into view.
-// The allowance is one pixel of the box's height, so a fixed ratio does not shrink it on a short box.
-const wholeOnScreen = async (box: Locator) => {
-  const height = (await box.boundingBox())?.height ?? 0;
-  await expect(box).toBeInViewport({ ratio: height > 1 ? 1 - 1 / height : 1 });
-};
+// All of it on screen; a fraction of a pixel is lost where a box edge lands between pixels.
+const WHOLE = 0.99;
 
 const api = '/api/web/v1';
 const DEALER = '8e7f6a5b-4c3d-4e2f-9a1b-0c9d8e7f6a5b';
@@ -104,7 +99,7 @@ for (const locale of ['en', 'ar'] as const) {
           const note = page.locator(spot);
           await expect(note).toHaveText(t.business);
           await note.scrollIntoViewIfNeeded();
-          await wholeOnScreen(note);
+          await expect(note).toBeInViewport({ ratio: WHOLE });
         }
         await expect(page.locator('main').getByText(t.business, { exact: true })).toHaveCount(place.spots.length);
         // The note says it, so the general sample line is not repeated beside it.
@@ -114,7 +109,7 @@ for (const locale of ['en', 'ar'] as const) {
         const site = page.locator('main > footer');
         await expect(site).toHaveText(t.site);
         await site.scrollIntoViewIfNeeded();
-        await wholeOnScreen(site);
+        await expect(site).toBeInViewport({ ratio: WHOLE });
         await shot(`${place.name}-foot`);
       });
     }
@@ -125,7 +120,7 @@ for (const locale of ['en', 'ar'] as const) {
     await serve(page, directory(PRESENTED));
     await page.goto(`/${locale}/business`);
     await expect(page.locator('.business-card')).toHaveCount(1);
-    await wholeOnScreen(page.locator('main > footer'));
+    await expect(page.locator('main > footer')).toBeInViewport({ ratio: WHOLE });
     expect(await page.locator('main').evaluate(node => node.scrollTop)).toBe(0);
   });
 

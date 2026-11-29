@@ -6,18 +6,13 @@ import { cn } from '../utils';
 import { scrollRegionKey } from './scroll-keys';
 /* eslint jsx-a11y/no-noninteractive-element-interactions: "error" */
 
-/** Overscroll is contained only when the box actually has somewhere to scroll.
- * A box with rows waiting past its top or bottom edge marks that edge
- * (`data-edge-start`, `data-edge-end`) for the box that holds it to draw;
- * the scroll box draws a flat hairline there, never a fade. Its height is the
- * `--bt-scroll-max` the section sets. */
-export function ScrollRegion({label,children,className,id,axis = 'vertical'}: {label:string;children:ReactNode;className?:string;id?:string;axis?:'vertical'|'horizontal'|'both'}) {
+/** Overscroll is contained only when the box actually has somewhere to scroll. */
+export function ScrollRegion({label,children,className,axis = 'vertical'}: {label:string;children:ReactNode;className?:string;axis?:'vertical'|'horizontal'|'both'}) {
   const attach = useCallback((node:HTMLDivElement | null) => {
     if (!node) return;
     const measure = () => {
       const down = axis !== 'horizontal' && node.scrollHeight > node.clientHeight+1, across = axis !== 'vertical' && node.scrollWidth > node.clientWidth+1;
       node.toggleAttribute('data-overflow',down || across);node.toggleAttribute('data-overflow-y',down);node.toggleAttribute('data-overflow-x',across);
-      node.toggleAttribute('data-edge-start',down && node.scrollTop > 1);node.toggleAttribute('data-edge-end',down && node.scrollTop+node.clientHeight < node.scrollHeight-1);
       node.tabIndex = down || across ? 0 : -1;
     };
     measure();
@@ -25,11 +20,10 @@ export function ScrollRegion({label,children,className,id,axis = 'vertical'}: {l
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     if (node.firstElementChild) observer.observe(node.firstElementChild);
-    node.addEventListener('scroll',measure,{passive:true});
-    return () => {observer.disconnect();node.removeEventListener('scroll',measure);};
+    return () => observer.disconnect();
   }, [axis]);
   // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- This named overflow viewport handles portable scroll keys only when it owns focus; it is not a button.
-  return <div ref={attach} id={id} role="region" aria-label={label} data-axis={axis} onKeyDown={scrollRegionKey} className={cn('bt-scroll-region', className)}><div className="bt-scroll-content">{children}</div></div>;
+  return <div ref={attach} role="region" aria-label={label} data-axis={axis} onKeyDown={scrollRegionKey} className={cn('bt-scroll-region', className)}><div className="bt-scroll-content">{children}</div></div>;
 }
 
 export function Fold({label, open, onOpenChange, children}: {label:string; open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode}) {
