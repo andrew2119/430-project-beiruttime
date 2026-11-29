@@ -15,7 +15,7 @@ class Commitment(Contract):
     listing_revision: StrictInt = Field(ge=1)
     expected_revision: StrictInt = Field(ge=1)
     source_id: UUID
-    kind: Literal["auction_open", "first_bid", "withdraw", "edit"]
+    kind: Literal["auction_open", "first_bid", "auction_release", "withdraw", "edit"]
     reason: str = Field(min_length=1, max_length=200)
 
 

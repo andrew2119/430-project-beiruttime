@@ -21,9 +21,8 @@ vi.mock('@/shell/locale-context',()=>({useLocale:()=>hooks.locale}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:'private-1'})}));
 vi.mock('@/features/identity/session',()=>({authenticatedRequest:(...args:unknown[])=>hooks.send(...args)}));
 vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams()}));
-vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:hooks.review,error:hooks.error,isFetching:hooks.fetching,refetch:vi.fn()})}));
-vi.mock('@/shell/foundation/page',()=>({PageBody:'div',PageFrame:'section',PageHeader:'header'}));
-vi.mock('@beirut-time/ui/foundation',()=>({Button:'button',ButtonLink:'a',Card:'article',State:'aside',Textarea:'textarea'}));
+vi.mock('@tanstack/react-query',()=>({useQuery:()=>({data:hooks.review,error:hooks.error,isFetching:hooks.fetching,refetch:vi.fn()})}));
+vi.mock('@beirut-time/ui',()=>({Button:'button',ButtonLink:'a',Card:'article',State:'aside',BidiReference:'bdi',Textarea:'textarea'}));
 import { Review } from './view';
 function render(operation?:string){hooks.index=0;return Review({subject:'job-1',organization:'brand-1',operation});}
 function nodes(value:unknown):ReactElement<Record<string,unknown>>[]{
@@ -36,14 +35,14 @@ beforeEach(()=>{hooks.index=0;hooks.slots=[];hooks.locale='en';hooks.fetching=fa
 it('clears private scope and draft immediately after a command denies access',async()=>{
  let tree=render();
  const input=nodes(tree).find(node=>node.type==='textarea')!;
- (input.props.onValueChange as (value:string)=>void)('Private reason');
+ (input.props.onChange as (e:{target:{value:string}})=>void)({target:{value:'Private reason'}});
  tree=render();hooks.send.mockRejectedValue(new ApiError(403,'denied',''));
  await (button(tree,en.start).props.onClick as ()=>Promise<void>)();
  tree=render();expect(tree.props.body).toBe(en.denied);expect(JSON.stringify(tree)).not.toContain('Private scope');expect(hooks.slots).not.toContain('Private reason');
 });
 it('retains typed reason and exact uncertain command across a language change',async()=>{
  let tree=render();
- (nodes(tree).find(node=>node.type==='textarea')!.props.onValueChange as (value:string)=>void)('Long عربي Latin 😀 reason');
+ (nodes(tree).find(node=>node.type==='textarea')!.props.onChange as (e:{target:{value:string}})=>void)({target:{value:'Long عربي Latin 😀 reason'}});
  tree=render();hooks.send.mockRejectedValue(new ApiError(503,'unavailable',''));
  await (button(tree,en.start).props.onClick as ()=>Promise<void>)();
  const first=hooks.send.mock.calls[0];hooks.locale='ar';tree=render();
@@ -61,7 +60,7 @@ it('shows unavailable for incomplete review responses',()=>{
 });
 it('hides a retained command result when a later read denies access',async()=>{
  let tree=render();
- (nodes(tree).find(node=>node.type==='textarea')!.props.onValueChange as (value:string)=>void)('Changed movement');
+ (nodes(tree).find(node=>node.type==='textarea')!.props.onChange as (e:{target:{value:string}})=>void)({target:{value:'Changed movement'}});
  tree=render();hooks.send.mockResolvedValue(fixture.responses.lost_hold_response);
  await (button(tree,en.start).props.onClick as ()=>Promise<void>)();
  expect(JSON.stringify(render())).toContain('change-1');
@@ -74,7 +73,7 @@ it('hides a retained command result when a later read denies access',async()=>{
 it('keeps the reason and review content visible during refresh in both languages',()=>{
  let tree=render();
  const reason='Long عربي Latin 😀 reason';
- (nodes(tree).find(node=>node.type==='textarea')!.props.onValueChange as (value:string)=>void)(reason);
+ (nodes(tree).find(node=>node.type==='textarea')!.props.onChange as (e:{target:{value:string}})=>void)({target:{value:reason}});
  hooks.fetching=true;
  for(const locale of ['en','ar']){
   hooks.locale=locale;tree=render();
@@ -98,7 +97,7 @@ it('retains the exact command after malformed or mismatched responses for hold a
    hooks.review={change:fixture.change,scope:{en:'Scope',ar:'نطاق'},terms:{en:'Terms',ar:'شروط'},approval:operation?fixture.approval:null};
    let tree=render(operation);
    if(!operation){
-    (nodes(tree).find(node=>node.type==='textarea')!.props.onValueChange as (value:string)=>void)('Changed movement');
+    (nodes(tree).find(node=>node.type==='textarea')!.props.onChange as (e:{target:{value:string}})=>void)({target:{value:'Changed movement'}});
     tree=render(operation);
    }
    hooks.send.mockResolvedValue(update===null?null:Object.keys(update).length===0?{}:{...fixture.responses.success,...update});

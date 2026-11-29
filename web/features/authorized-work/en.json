@@ -1,9 +1,5 @@
 {
   "title": "Authorized work",
-  "intro": "Jobs your business has accepted. Open one to see its handover and payout.",
-  "listUnavailable": "Your job list is not available yet",
-  "listUnavailableBody": "Until it is, open a job by the reference on its job record.",
-  "find": "Find a job by reference",
   "notice": "Record only accepted work. Incidents remain pending until a durable work, handover and payout hold is confirmed. Next review is due within one hour.",
   "job": "Job reference",
   "load": "Load current authorization",

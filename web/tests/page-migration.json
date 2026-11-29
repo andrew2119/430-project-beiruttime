@@ -4,6 +4,7 @@
     {"file":"web/app/(accounts)/account/page.tsx","route":"/account","sha256":"f561493c3acae1e6c90994c30d320a1ef38dda24cb0bfa4c4bb488f7cfe378c3"},
     {"file":"web/app/(auction-management)/seller/auctions/page.tsx","route":"/seller/auctions","sha256":"73527d3b5a7d632e7f0e8a4c769e6ad8bea361fc18835850989e3bb503c35add"},
     {"file":"web/app/(auction-policy)/auction-policy/page.tsx","route":"/auction-policy","sha256":"52ef20574df9053fbc432aa09ef4b9cd0d3bd9c693b7ee8be84a3d85442724cb"},
+    {"file":"web/app/(brand-decisions)/business/customizations/page.tsx","route":"/business/customizations","sha256":"7afe14a8dafdc94c8e13816a228c82c141206d44157a6e1f5898d0c0a849adc8"},
     {"file":"web/app/(brand-options)/customize/page.tsx","route":"/customize","sha256":"7d3870135843a4edfc99178c05fd0aa4ceca3e430325802df703e87d51adc6a7"},
     {"file":"web/app/(brand-quotes)/brand-quotes/page.tsx","route":"/brand-quotes","sha256":"a2e0e25e179f1da2776c747ee77c3e67c6777cf67d703331aea9b29c6aad933c"},
     {"file":"web/app/(brand-requests)/custom-requests/page.tsx","route":"/custom-requests","sha256":"454de3c8d79ccda62fcaac21f45bbc109e446d52adbf7ff61750b9029419db51"},
@@ -54,12 +55,12 @@
   "composition": {
     "reason": "These registered routes do not yet render the shared page composition or share the read definition; each waits at its exact bytes for its scheduled rebuild.",
     "pages": [
-      {"file":"web/app/(auction-exceptions)/operations/auction-exceptions/page.tsx","sha256":"c507152e314d63be06bf0f9f198a9d1cfc2fa67dfd1a14d576d755447c8d58a6","view":"web/features/auction-exceptions/view.tsx","viewSha256":"26420470c07fc9f5e2c1b49cf7763d77810aa70d3d51eac9695c02d02841ebfc"},
       {"file":"web/app/(business)/business/contacts/page.tsx","sha256":"87f1addd20455235a735da48fa24a6faeb67aee4d47686ca731aa230234d0391","view":"web/features/business/contacts.tsx","viewSha256":"259d104ef99506c7f56f3bda13a05381a4f89aba4a9fc7f0df616adde6e2eb85"},
       {"file":"web/app/(business)/business/membership/page.tsx","sha256":"d6d7a9c72b206b37ebc27fd59bdef905102caf80fe184d51d9d8ef480bbb71a6","view":"web/features/business/membership.tsx","viewSha256":"38bd5461cf14b92746a71750b01ed7583bf6773357c17aa446a58d8046e03f80"},
       {"file":"web/app/(business)/business/page.tsx","sha256":"5fdab66ddb313b28a58ad856a80a565dad023637053ef01d8344cad7c48ae839","view":"web/features/business/directory.tsx","viewSha256":"fda932793f26872e9cc2d686b39678ae584afec113e81003db254f94e8dfb308"},
       {"file":"web/app/(business)/business/review-history/page.tsx","sha256":"82dea774a25c79823eedab837e44194577cb904759dba8b864874a835ec132e7","view":"web/features/business/review-history.tsx","viewSha256":"37780e1e4fade6b90f05e848a38b1235475a49f4a885cdc90cee85d44336f20f"},
       {"file":"web/app/(cancellations)/cancellations/page.tsx","sha256":"2cdb5f0314cd4f0451a44c724c3efa2cef32b608017ec0400a46f9ef4545e2e0","view":"web/features/cancellations/page.tsx","viewSha256":"5cb18b59e5281fb5bb7bd32b2b4c53afb99dc819618898dd1a4c00fd783e1668"},
+      {"file":"web/app/(job-changes)/business/job-changes/page.tsx","sha256":"4f268c82e0bcef18baa7ce09e78935608755f39b6c5f1942af86c31a7a71fa52","view":"web/features/job-changes/view.tsx","viewSha256":"60a41861b6cdee857fab83dc0e6321bf85922e0148ad639e1f5a6f136b396b44"},
       {"file":"web/app/(listing-lifecycle)/seller/lifecycle/page.tsx","sha256":"56b9b3150fed4ef5ab984152a7b44011dbe546732167d1c056697d77951bb34f","view":"web/features/listing-lifecycle/view.tsx","viewSha256":"8bd34bbea0e431ff63eeb17a312c244e1ff3a675cee34c44db32fadc0e30ffe8"},
       {"file":"web/app/(passports)/passports/[passport_id]/page.tsx","sha256":"af473c75fef7164a901970e0abd476ebccf6619d5c668a7540ee54055e32c9c6","view":"web/features/passports/view.tsx","viewSha256":"cb9fc32a484a1b0e0c9702f64d579ab06c1a1d636b54c58202488f98b1498ce2"},
       {"file":"web/app/(payout-recipients)/seller/payout-recipient/page.tsx","sha256":"5bab7c992f91dabf6369e816e3880d438ea2f429a3640713ef4080d72073c3d5","view":"web/features/payout-recipients/page.tsx","viewSha256":"5ffee74aa1dbd6dd3bdd8d88f5937e7c8d00f483b44d74d1f3bb31449444b610"},

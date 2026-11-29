@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Button, ButtonLink, Input, Skeleton, State } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Input, Skeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
 import type { Command, Context, Result } from '@contracts/contracts-trust/disputes/v1';
 import { useSession, refreshSession } from '@/features/identity/session';
 import { useLocale } from '@/shell/locale-context';
@@ -42,7 +42,7 @@ function PrivateForm({scope,onDenied}:{scope:string;onDenied:(reference?:string)
  useEffect(()=>{if(query.error instanceof ApiError&&(query.error.status===403||query.error.code==='denied'))onDenied(fixed?.operation_id??result?.operation_id);},[query.error,onDenied,fixed,result]);
  const context=query.isError?undefined:query.data;
  const current=context?.case&&(!result||context.case.revision>result.revision)?context.case:result??context?.case;
- const formatDate=(date:string)=>new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut'}).format(new Date(date));
+ const formatDate=(date:string)=>formatDateTime(date,locale);
  const failure=(cause:unknown)=>cause instanceof ApiError&&['denied','stale','conflict','late','prerequisites','evidence','invalid'].includes(cause.code)?cause.code:cause instanceof Error&&cause.message==='evidence'?'evidence':'unavailable';
  async function act() {
   const signal=lifetime.current?.signal;

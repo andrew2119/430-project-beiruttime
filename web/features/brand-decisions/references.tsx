@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
-import { Button, Skeleton } from '@beirut-time/ui/foundation';
+import { Button, Skeleton } from '@beirut-time/ui';
 import { requestBlob, ApiError } from '@/lib/api/client';
 import { useSession, refreshSession } from '@/features/identity/session';
 import { useLocale } from '@/shell/locale-context';
@@ -24,5 +24,5 @@ export default function References({requestId,ids,organization}:{requestId:strin
  },[session,requestId,organization,ids,scope]);
  if(!ids.length)return null;
  const label=locale==='ar'?'المراجع الخاصة':'Private references',error=locale==='ar'?'تعذر تحميل المراجع الخاصة':'Private references unavailable';
- return <section className="bd-form" aria-label={label}><h3 className="bt-heading">{label}</h3>{result?.scope===scope?result.failed?<><p className="bt-text" role="status">{error}</p><div className="bd-actions"><Button raised variant="outline" onClick={()=>setAttempt(v=>v+1)}>{locale==='ar'?'إعادة المحاولة':'Retry'}</Button></div></>:<div className="bd-actions">{result.images.map((src,i)=><Image unoptimized key={ids[i]} src={src} className="bd-private-reference" width={120} height={120} alt={`${label} ${i+1}`}/>)}</div>:<div role="status" aria-label={label}><Skeleton size="card"/></div>}</section>;
+ return <section aria-label={label}><h3>{label}</h3>{result?.scope===scope?result.failed?<><p role="status">{error}</p><Button variant="outline" onClick={()=>setAttempt(v=>v+1)}>{locale==='ar'?'إعادة المحاولة':'Retry'}</Button></>:<div className="bd-actions">{result.images.map((src,i)=><Image unoptimized key={ids[i]} src={src} className="bd-private-reference" width={120} height={120} alt={`${label} ${i+1}`}/>)}</div>:<Skeleton label={label}/>}</section>;
 }
