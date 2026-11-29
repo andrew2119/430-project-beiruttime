@@ -27,7 +27,11 @@
     ]
   },
   "oneSystem": {
-    "strict": [],
+    "strict": [
+      "web/app/(auction-policy)/auction-policy/page.tsx",
+      "web/features/auction-policy/page.tsx",
+      "web/features/auction-policy/styles.css"
+    ],
     "files": {
       "packages/ui/src/dialog.tsx": {
         "raw-button": 1
@@ -83,7 +87,6 @@
         "flat-action": 4
       },
       "web/features/auction-management/bid-slot.tsx": {
-        "flat-action": 4,
         "root-import": 1
       },
       "web/features/auction-management/notices-slot.tsx": {
@@ -94,16 +97,11 @@
         "flat-action": 8,
         "root-import": 1
       },
-      "web/features/auction-policy/page.tsx": {
-        "flat-action": 3,
-        "root-import": 1
-      },
       "web/features/auction-policy/panel.tsx": {
         "flat-action": 2,
         "root-import": 1
       },
       "web/features/auction-policy/prebid-slot.tsx": {
-        "flat-action": 2,
         "root-import": 1
       },
       "web/features/audit-references/screen.tsx": {
@@ -199,7 +197,6 @@
         "root-import": 1
       },
       "web/features/buy-now/winner-slot.tsx": {
-        "flat-action": 3,
         "root-import": 1
       },
       "web/features/cancellations/page.tsx": {
@@ -234,7 +231,6 @@
         "root-import": 1
       },
       "web/features/discovery/history.tsx": {
-        "flat-action": 3,
         "root-import": 1
       },
       "web/features/discovery/photo.tsx": {
@@ -435,7 +431,6 @@
         "root-import": 1
       },
       "web/features/proxy-bid/proxy-bid.tsx": {
-        "flat-action": 1,
         "root-import": 1
       },
       "web/features/quality/view.tsx": {

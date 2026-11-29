@@ -49,7 +49,8 @@ for(const locale of [await page.eval(()=>document.documentElement.lang)]) {
   await enter('.proxy-panel input','5000.00');await page.click('.proxy-panel button[type="submit"]');await page.wait('.proxy-quote');
   const preview=await page.eval(()=>document.querySelector('.proxy-quote').textContent);
   await page.click('.proxy-panel button[type="submit"]');
-  await until(`document.querySelector('.proxy-panel input')?.value==='' && !document.querySelector('.proxy-quote')`);
+  // An accepted maximum replaces the form with the saved amount.
+  await until(`!document.querySelector('.proxy-panel input') && !document.querySelector('.proxy-quote') && !!document.querySelector('.proxy-panel [role="status"]')`);
   const feedback=await page.eval(()=>document.querySelector('.proxy-panel [role="status"]').textContent);
   if(!feedback)throw new Error('Missing maximum acknowledgement');return {reviewed:true,preview,feedback};
  });
