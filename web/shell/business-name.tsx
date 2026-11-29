@@ -15,15 +15,16 @@ const NOTE = { en: 'Demo profile, not affiliated', ar: 'ملف تجريبي، ب
 
 type Name = string | null | undefined;
 
-/** True for a name that carries the note, so a screen can drop its own general sample line there. */
-export const hasBusinessNote = (name: Name) => !!name && PRESENTED.has(name.trim());
-
 /**
- * For places that take plain text only, such as a choice in a list or a short message.
- * `stored` is the name on record when the printed one is a translation of it.
+ * True for a name that carries the note, so a screen can drop its own general sample line there.
+ * A listing stores a sample business as "Demonstration" and its name, and a watch page prints that
+ * when the business record cannot be read.
  */
-export function businessLabel(name: string, locale: Locale, stored: string = name) {
-  return hasBusinessNote(stored) ? `${name} (${NOTE[locale]})` : name;
+export const hasBusinessNote = (name: Name) => !!name && PRESENTED.has(name.replace(/^Demonstration /, ''));
+
+/** For places that take plain text only, such as a choice in a list or a short message. */
+export function businessLabel(name: string, locale: Locale) {
+  return hasBusinessNote(name) ? `${name} (${NOTE[locale]})` : name;
 }
 
 /** The note on its own line, for a name printed inside a sentence. */
@@ -32,7 +33,7 @@ export function BusinessNote({ name }: { name: Name }) {
   return hasBusinessNote(name) ? <small className="bt-micro bt-demo-business">{NOTE[locale]}</small> : null;
 }
 
-/** A business or seller name as a heading, with its note under it. */
-export function BusinessName({ name, as: Heading = 'h2', className }: { name: string; as?: 'h2' | 'h3'; className?: string }) {
-  return <><Heading className={className}><bdi>{name}</bdi></Heading><BusinessNote name={name}/></>;
+/** A business or seller name as a heading, with its note under it. A person never carries one. */
+export function BusinessName({ name, person = false, as: Heading = 'h2', className }: { name: string; person?: boolean; as?: 'h2' | 'h3'; className?: string }) {
+  return <><Heading className={className}><bdi>{name}</bdi></Heading>{!person && <BusinessNote name={name}/>}</>;
 }
