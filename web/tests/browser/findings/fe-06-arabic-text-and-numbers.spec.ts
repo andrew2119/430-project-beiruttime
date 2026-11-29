@@ -26,7 +26,8 @@ for (const { locale, theme } of PREFERENCES.filter((preference) => preference.lo
 for (const { locale, theme } of PREFERENCES) {
   test(`typed text keeps its own direction in ${locale} (${theme})`, async ({ page, context, baseURL }) => {
     await chooseTheme(context, baseURL!, theme);
-    await openForReading(page, localePath(locale, '/internal/components'));
+    // The gallery keeps loading placeholders on show for good, so this waits for its scripts instead.
+    await page.goto(localePath(locale, '/internal/components'), { waitUntil: 'networkidle' });
     const fields = page.locator('#main-content').locator('input.bt-input:is([type="text"],[type="search"],[type="email"],[type="tel"],[type="url"],[type="password"]), textarea.bt-textarea');
     expect(await fields.count()).toBeGreaterThan(0);
     expect(await fields.evaluateAll((nodes) => nodes.filter((node) => node.getAttribute('dir') !== 'auto').map((node) => node.outerHTML.slice(0, 120))), 'every typed field follows its own text').toEqual([]);
