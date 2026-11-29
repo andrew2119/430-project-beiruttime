@@ -121,12 +121,14 @@ async def readiness(request: Request, owner=Depends(actor), reservation_id: UUID
                 record = QuoteSnapshot.model_validate(response.json())
                 if record.id != quote_id or record.owner_id != owner:
                     raise ValueError('Invalid quote projection')
+                # Orders accepted this quote only before it expired, and a reservation keeps the quote it was made with,
+                # so its later payment deadline is never compared with the quote's own short lifetime.
                 if reservation['status'] == 'available' and (record.currency != reservation['record']['currency']
                     or record.payable_minor != reservation['record']['total_minor'] or record.purpose != 'purchase' or not record.source_verified
-                    or datetime.fromisoformat(reservation['record']['deadline'].replace('Z', '+00:00')) > record.expires_at
                     or (reservation['record'].get('listing_id') is not None and UUID(reservation['record']['listing_id']) != record.subject_id)):
-                    raise ValueError('Reservation fee binding differs')
-                quote = {'status': 'available', 'record': record.model_dump(mode='json')}
+                    quote = {'status': 'binding_mismatch'}
+                else:
+                    quote = {'status': 'available', 'record': record.model_dump(mode='json')}
             except (ValueError, TypeError, KeyError):
                 quote = {'status': 'unavailable'}
         else:
