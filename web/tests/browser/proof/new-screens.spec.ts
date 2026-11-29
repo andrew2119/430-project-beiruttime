@@ -105,7 +105,14 @@ async function picture(browser: Browser, baseURL: string, info: TestInfo, name: 
     await expect(page.locator('main').first()).toBeVisible();
     await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
     await page.evaluate(() => document.fonts.ready);
-    await page.evaluate(() => Promise.all([...document.images].map((image) => image.complete ? null : new Promise((done) => { image.onload = image.onerror = done; }))));
+    // Photos further down load lazily and may never start, so only the ones on screen are awaited, for a bounded time.
+    await page.evaluate(() => Promise.race([
+      Promise.all([...document.images].filter((image) => {
+        const box = image.getBoundingClientRect();
+        return !image.complete && box.bottom > 0 && box.top < window.innerHeight && box.width > 0;
+      }).map((image) => new Promise((done) => { image.addEventListener('load', done, { once: true }); image.addEventListener('error', done, { once: true }); }))),
+      new Promise((done) => setTimeout(done, 10_000)),
+    ]));
     await page.waitForTimeout(1_500);
     const file = info.outputPath(`new-${name}-${size.name}.png`);
     await page.screenshot({ path: file, animations: 'disabled' });

@@ -8,7 +8,7 @@ from bt_contracts_core.errors import PublicError
 from .dependencies import clients
 
 KINDS = {"color", "material", "dial", "sophistication"}
-COMPONENTS = {"case", "bezel", "dial", "hands", "markers", "strap", "bracelet", "package"}
+COMPONENTS = {"case", "bezel", "crystal", "dial", "hands", "markers", "crown", "strap", "bracelet", "package"}
 
 
 async def snapshot(request, configuration_id, revision):
