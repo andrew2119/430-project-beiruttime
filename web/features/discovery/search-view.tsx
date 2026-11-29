@@ -16,28 +16,12 @@ import { discoveryApi } from './api';
 import { auctionLine, beirutTime, boundedValue, cleanedSearch, defaults, exactMoney, fill, readSearch, saleModes, saleStateLabel, searchRangeError, sellerLine, sorts, writeSearch, type SearchState } from './url-state';
 import { Comparison, toggleComparison } from './compare';
 import { PublicPhoto } from './photo';
-import { useSessionState } from '@/features/identity/session';
 import en from './en.json';
 import ar from './ar.json';
 
 type Copy = typeof en;
 type Locale = 'en'|'ar';
 const formId = 'discovery-search';
-
-/** What a guest needs before the first watch: who sells here, what the site
- * does and does not do, and the four steps of buying, each opening its part of Help. */
-const GUEST = {
-  en:{title:'Who sells here',body:'Private sellers, dealers and brands sell here. Beirut Time does not sell watches itself.',know:'Each watch shows who sells it, its condition and its terms, so you know them before you commit.',how:'How buying works',sell:'Sell your watch',
-    steps:[['Find a watch','buyer'],['Reserve it or make an offer','auction'],['Pay','payments'],['Authentication and handover','authentication']] as const},
-  ar:{title:'من يبيع هنا',body:'يبيع هنا بائعون أفراد وتجار وعلامات تجارية. بيروت تايم لا تبيع الساعات بنفسها.',know:'تعرض كل ساعة من يبيعها وحالتها وشروطها، لتعرفها قبل أن تلتزم.',how:'كيف يتم الشراء',sell:'بِع ساعتك',
-    steps:[['اعثر على ساعة','buyer'],['احجزها أو قدّم عرضاً','auction'],['ادفع','payments'],['التوثيق والتسليم','authentication']] as const},
-} as const;
-function GuestIntro({locale}:{locale:'en'|'ar'}) {
-  const g=GUEST[locale];
-  return <Card className="discovery-guest"><div className="discovery-guest-head"><h2 id="discovery-guest">{g.title}</h2><Link className="discovery-text-link" href={`/${locale}/sell`}>{g.sell}</Link></div><p className="discovery-help">{g.body}</p><p className="discovery-help discovery-desktop-only">{g.know}</p>
-    <nav aria-labelledby="discovery-how"><h3 id="discovery-how">{g.how}</h3><ol className="discovery-steps">{g.steps.map(([label,section])=><li key={label}><Link className="discovery-text-link" href={`/${locale}/help#help-${section}`}>{label}</Link></li>)}</ol></nav>
-  </Card>;
-}
 
 /** One clock for every auction line on the page, moving on the half minute. */
 const clock = {listeners:new Set<()=>void>(), timer:undefined as ReturnType<typeof setInterval>|undefined};
@@ -141,7 +125,6 @@ export default function SearchView() {
   const cache=useQueryClient();
   const warm=(id:string)=>{void cache.prefetchQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),staleTime:10000});};
   const locale=useLocale(),t=locale==='ar'?ar:en;
-  const guest=useSessionState()==='signed-out';
   const params=useSearchParams(),router=useRouter(),pathname=usePathname();
   const state=readSearch(params),key=writeSearch(state),invalid=searchRangeError(state);
   const criteriaKey=writeSearch({...state,cursor:''});
@@ -189,7 +172,6 @@ export default function SearchView() {
       <div className="discovery-refine"><SaleFields draft={draft} edit={edit} t={t}/><FilterFields draft={draft} edit={edit} t={t}/>
         <div className="discovery-refine-actions"><Button type="submit" form={formId}>{t.showResults}</Button><Link className="discovery-text-link" href={pathname} onClick={()=>{clearDraft();setRefine(false);}}>{t.reset}</Link></div></div>
     </SheetContent></Sheet>
-    {guest&&<GuestIntro locale={locale}/>}
     <section aria-labelledby="discovery-results">
       <div className="discovery-results-head"><h2 id="discovery-results">{t.results}</h2>
         <p className="discovery-help" role="status">{!invalid&&query.data?.total!=null?`${t.total}: ${new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(query.data.total)}`:null}</p>

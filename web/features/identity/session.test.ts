@@ -14,8 +14,9 @@ describe('safe intended destination',()=>{
     const {safeReturnPath,signInHref}=await import('./session');
     for(const bad of ['https://evil.test','//evil.test','/\\evil.test','/admin','/watches/../../operations/dashboard','/watches/%2e%2e/%2e%2e/operations','/watches/%5cevil','/account#secret','/api/web/v1/identity','javascript:alert(1)'])expect(safeReturnPath(bad)).toBe('/account');
     expect(safeReturnPath('/ar/watches/sample?mode=auction')).toBe('/watches/sample?mode=auction');
-    for(const page of ['/help','/about','/sell','/settings','/auction-policy?listing_id=sample','/offers'])expect(safeReturnPath('/en'+page)).toBe(page);
     expect(signInHref('/buyer','ar')).toBe('/ar/account?next=%2Fbuyer');
+    for(const care of ['/care/cleaning','/care/fit','/care/reduction','/care/enlargement'])expect(safeReturnPath(`/en${care}`)).toBe(care);
+    expect(safeReturnPath('/careers')).toBe('/account');
     expect(signInHref('/operations/verification','ar')).toBe('/ar/account?next=%2Foperations%2Fverification');
     expect(safeReturnPath('/watches/%2e%2e/operations/dashboard')).toBe('/account');
   });

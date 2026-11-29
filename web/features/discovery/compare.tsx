@@ -2,7 +2,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQueries } from '@tanstack/react-query';
-import { Badge, Button, Card, Dialog, DialogContent, ScrollRegion } from '@beirut-time/ui/foundation';
+import { Badge, Button, Card, Dialog, DialogContent, ScrollRegion, formatNumber } from '@beirut-time/ui/foundation';
 import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
 import { useLocale } from '@/shell/locale-context';
 import { BusinessNote } from '@/shell/business-name';
@@ -17,7 +17,7 @@ export function toggleComparison(ids: string[], id: string): string[] {
 
 type Copy = typeof en;
 const rows:{label:(t:Copy)=>string; value:(watch:WatchDetail,t:Copy,locale:'en'|'ar')=>ReactNode}[] = [
-  {label:t=>t.year, value:(watch,t,locale)=>watch.year!=null?new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US',{useGrouping:false}).format(watch.year):t.notStated},
+  {label:t=>t.year, value:(watch,t,locale)=>watch.year!=null?formatNumber(watch.year,locale,{useGrouping:false}):t.notStated},
   {label:t=>t.reference, value:(watch,t)=>watch.reference||t.notStated},
   {label:t=>t.condition, value:(watch,t)=>watch.condition||t.notStated},
   {label:t=>t.documents, value:(watch,t)=>watch.no_documents===true?t.noDocuments:watch.no_documents===false?t.papers:t.documentsUnknown},
@@ -32,7 +32,7 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
   const chosen=ids.slice(0,3);
   const queries=useQueries({queries:chosen.map(id=>({queryKey:['discovery','public','watch',id],queryFn:({signal}:{signal:AbortSignal})=>discoveryApi.detail(id,signal),retry:false,staleTime:0,refetchInterval:open?15000:false as const}))});
   if(!chosen.length)return null;
-  const count=new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(chosen.length);
+  const count=formatNumber(chosen.length,locale);
   return <section className="discovery-compare-dock" aria-label={t.compare}><Card className="discovery-compare-tray">
     <p role="status">{fill(t.compareCount,{count})}</p>
     <div className="discovery-compare-actions">
