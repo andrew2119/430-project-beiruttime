@@ -68,6 +68,10 @@
   /* The page inset: the pinned header's own top air on top (sticky.css --sx-gap, so it
      rests where it pins), the list-page inset on the sides and the end. */
   :where(.bt-page) { min-inline-size: 0; min-block-size: 100%; padding: var(--sx-gap) var(--bt-page-inset-inline, calc(var(--bt-space-6) + var(--bt-space-1))) var(--bt-page-inset-end, calc(var(--bt-space-6) + var(--bt-space-1))); }
+  /* The site note closes every page. The page frame gives it its room, so a short page shows it without scrolling. */
+  :where(.bt-shell-content) > .bt-demo-footer { display: flex; align-items: center; justify-content: center; min-block-size: var(--bt-space-8); padding: var(--bt-space-2) var(--bt-space-4); text-align: center; }
+  .bt-shell-content > .bt-page { min-block-size: calc(100% - var(--bt-space-8)); }
+  :where(.bt-demo-business) { display: block; }
   /* Trim the sticky strip at the page edges without creating a scroll container. */
   :where(.bt-page:has([data-sx-root])) { overflow-x: clip; }
   :where(.bt-page-header:not(.hx-wrap)) { display: grid; gap: var(--bt-space-4); min-inline-size: 0; padding: var(--bt-pad-header-block) var(--bt-pad-header-inline); border-block-end: var(--bt-border-width) solid var(--bt-border); }
@@ -99,6 +103,9 @@
     :where(.bt-shell) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--bt-space-2); padding-block: max(var(--bt-space-2), env(safe-area-inset-top)) 0; padding-left: max(var(--bt-space-2), env(safe-area-inset-left)); padding-right: max(var(--bt-space-2), env(safe-area-inset-right)); }
     :where(.bt-shell-rail) { display: none; }
     :where(.bt-page) { --bt-page-inset-inline: var(--bt-phone-gutter); --bt-page-inset-end: var(--bt-phone-gutter); }
+    /* The site note takes two lines on a phone. */
+    :where(.bt-shell-content) > .bt-demo-footer { min-block-size: var(--bt-space-12); }
+    .bt-shell-content > .bt-page { min-block-size: calc(100% - var(--bt-space-12)); }
     :where(.bt-shell-topbar) { grid-row: 1; display: flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; min-block-size: var(--bt-space-12); padding-inline: var(--bt-space-1) var(--bt-space-3); border-radius: var(--bt-radius-xl); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-low); }
     :where(.bt-shell-topbar .bt-shell-brand) { min-block-size: var(--bt-touch-target); padding-block-start: 0; font-weight: var(--bt-weight-heavy); }
     .bt-shell-content.pg-tray { grid-row: 2; }
