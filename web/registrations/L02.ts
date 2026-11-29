@@ -33,6 +33,14 @@ export default {
       area: "storefront",
       roles: ["public"],
     },
+    {
+      id: "operations-verification",
+      href: "/operations/verification",
+      label: { en: "Verification", ar: "التحقق" },
+      order: 71,
+      area: "operator",
+      roles: ["operator"],
+    },
   ],
   gateway: [
     {
