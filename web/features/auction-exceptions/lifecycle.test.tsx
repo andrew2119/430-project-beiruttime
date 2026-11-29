@@ -20,7 +20,7 @@ vi.mock('react', async importOriginal => ({
   useEffect: () => {},
 }));
 vi.mock('@/shell/locale-context', () => ({ useLocale: () => hooks.locale }));
-vi.mock('@/features/identity/session', () => ({ useSession: () => ({ access_fingerprint: hooks.fingerprint }) }));
+vi.mock('@/features/identity/session', () => ({ useSession: () => ({ access_fingerprint: hooks.fingerprint, principal: { roles: ['operator'] } }) }));
 import AuctionExceptions, { type Connection } from './view';
 
 // Exercise component state and keyed reconciliation without a browser environment.

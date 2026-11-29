@@ -81,7 +81,7 @@
         "flat-action": 1
       },
       "web/features/auction-exceptions/view.tsx": {
-        "flat-action": 4
+        "flat-action": 3
       },
       "web/features/auction-management/bid-slot.tsx": {
         "root-import": 1

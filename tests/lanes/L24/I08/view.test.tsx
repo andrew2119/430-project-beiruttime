@@ -41,7 +41,7 @@ describe('private audit filters and bilingual states',()=>{
     it(`${locale}: denies ordinary users without private rows`,()=>{
       current.locale=locale;signIn(principal({roles:['buyer'],selected:draft.organization}));
       const html=renderToStaticMarkup(<AuditScreen/>);
-      expect(html).toContain(copy[locale].denied);expect(html).not.toContain(fixture.success.items[0].operation_id);
+      expect(html).toContain(copy[locale].noAccess);expect(html).not.toContain(fixture.success.items[0].operation_id);
     });
     it(`${locale}: renders the same labeled filter identity`,()=>{
       current.locale=locale;signIn(principal({selected:draft.organization,organizations:[draft.organization],grants:[draft.organization]}));
@@ -54,7 +54,7 @@ describe('private audit filters and bilingual states',()=>{
       current.result={isPending:false,isError:false,data:[{id:draft.organization,public_name:'Cedar Hours'},{id:other,public_name:'Harbour Time'}],refetch:vi.fn()};
       const html=renderToStaticMarkup(<AuditScreen/>);
       expect(html).toContain(copy[locale].business);expect(html).toContain(copy[locale].businessHint);expect(html).toContain('Cedar Hours');
-      expect(html).not.toContain(copy[locale].denied);expect(html.match(/<input/g)).toHaveLength(5);
+      expect(html).not.toContain(copy[locale].noAccess);expect(html.match(/<input/g)).toHaveLength(5);
     });
     it(`${locale}: a platform reader waits for the business list without a choice`,()=>{
       current.locale=locale;signIn(principal({permissions:[read]}));
@@ -78,7 +78,7 @@ describe('private audit filters and bilingual states',()=>{
     it(`${locale}: a grant for a business the reader does not belong to is denied`,()=>{
       current.locale=locale;signIn(principal({grants:[draft.organization]}));
       const html=renderToStaticMarkup(<AuditScreen/>);
-      expect(html).toContain(copy[locale].denied);expect(html).not.toContain(copy[locale].search);
+      expect(html).toContain(copy[locale].noAccess);expect(html).not.toContain(copy[locale].search);
     });
     it(`${locale}: shows owner totals and revision links without evidence`,()=>{
       current.locale=locale;current.result={isPending:false,isError:false,isFetching:false,data:{results:[{source:'trust',state:'ready',page:fixture.success}]},refetch:vi.fn()};

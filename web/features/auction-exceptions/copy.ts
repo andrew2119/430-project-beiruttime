@@ -1,6 +1,6 @@
 export const copy = {
   en: {
-    title: 'Auction exceptions', intro: 'Record an independent reason. Closed sales require a coordinated order exception.',
+    title: 'Auction exceptions', intro: 'For operators. An auction exception is a seller cancelling their own auction, or ending it early, while nobody has bid on it. No bid is changed from this page.',
     action: 'Exceptional action', cancel: 'Cancel auction', retract: 'Retract ceiling', remove_bid: 'Remove bid', seller_end: 'End without bids',
     newRequest: 'Prepare new request',
     error: 'Request needs correction', errorBody: 'The request was rejected before application. Prepare a new request and correct the reason or affected bidder reference.',
@@ -8,13 +8,13 @@ export const copy = {
     pending: 'Outcome pending', pendingBody: 'Keep the same action reference. Watch and money remain held until the responsible operator records the coordinated outcome.',
     denied: 'Request denied', deniedBody: 'Review current permission, assignment and auction revision before preparing a new request.',
     acknowledged: 'Change acknowledged', acknowledgedBody: 'The current authority recorded the result. Review the affected auction or order.',
-    unavailable: 'Temporarily unavailable', unavailableBody: 'Current auction authority is unavailable. Contact operations support; no change is confirmed.',
+    unavailable: 'Cancelled and early-ended auctions are not listed here yet', unavailableBody: 'Retracting a ceiling and removing a bid are not available, because both change bids that other people placed. For a problem with a bid or a closed sale, contact operations support.',
     empty: 'Choose an auction', emptyBody: 'Open an assigned auction to review its current revision and affected result.',
     loading: 'Checking current access', loadingBody: 'Wait for current permission and auction details.',
     reference: 'Action reference', owner: 'Responsible operator', review: 'Next review (UTC)', support: 'Operations support',
   },
   ar: {
-    title: 'استثناءات المزاد', intro: 'سجّل سبباً مستقلاً. تتطلب المبيعات المغلقة استثناءً منسقاً على الطلب.',
+    title: 'استثناءات المزاد', intro: 'للمشغّلين. استثناء المزاد هو أن يلغي البائع مزاده، أو ينهيه مبكراً، ما دام لم يزايد عليه أحد. لا تتغير أي مزايدة من هذه الصفحة.',
     action: 'الإجراء الاستثنائي', cancel: 'إلغاء المزاد', retract: 'سحب الحد الأقصى', remove_bid: 'إزالة المزايدة', seller_end: 'إنهاء دون مزايدات',
     newRequest: 'إعداد طلب جديد',
     error: 'الطلب يحتاج إلى تصحيح', errorBody: 'رُفض الطلب قبل تطبيقه. أعدّ طلباً جديداً وصحّح السبب أو مرجع المزايد المتأثر.',
@@ -22,7 +22,7 @@ export const copy = {
     pending: 'النتيجة قيد الانتظار', pendingBody: 'احتفظ بمرجع الإجراء نفسه. تبقى الساعة والأموال محجوزة حتى يسجل المسؤول النتيجة المنسقة.',
     denied: 'رُفض الطلب', deniedBody: 'راجع الصلاحية والتكليف ومراجعة المزاد الحالية قبل إعداد طلب جديد.',
     acknowledged: 'تم تأكيد التغيير', acknowledgedBody: 'سجلت الجهة المختصة الحالية النتيجة. راجع المزاد أو الطلب المتأثر.',
-    unavailable: 'غير متاح مؤقتاً', unavailableBody: 'جهة المزاد الحالية غير متاحة. تواصل مع دعم العمليات؛ لم يتم تأكيد أي تغيير.',
+    unavailable: 'المزادات الملغاة أو المنتهية مبكراً غير مدرجة هنا بعد', unavailableBody: 'سحب الحد الأقصى وإزالة المزايدة غير متاحين، لأن كليهما يغيّر مزايدات قدّمها أشخاص آخرون. لأي مشكلة في مزايدة أو بيع مغلق، تواصل مع دعم العمليات.',
     empty: 'اختر مزاداً', emptyBody: 'افتح مزاداً مكلّفاً به لمراجعة نسخته الحالية والنتيجة المتأثرة.',
     loading: 'جارٍ التحقق من الوصول الحالي', loadingBody: 'انتظر التحقق من الصلاحية وتفاصيل المزاد الحالية.',
     reference: 'مرجع الإجراء', owner: 'المسؤول المكلّف', review: 'المراجعة التالية (التوقيت العالمي)', support: 'دعم العمليات',

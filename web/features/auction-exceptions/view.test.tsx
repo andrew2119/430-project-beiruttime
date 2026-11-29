@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({locale:'en' as 'en'|'ar', signedIn:true}));
 vi.mock('@/shell/locale-context', () => ({useLocale:() => state.locale}));
 vi.mock('@/features/identity/session', () => ({
-  useSession:() => state.signedIn ? {access_fingerprint:'current-access'} : null,
+  useSession:() => state.signedIn ? {access_fingerprint:'current-access', principal:{roles:['operator']}} : null,
   useSessionState:() => state.signedIn ? 'authenticated' : 'signed-out',
   signInHref:(next:string, locale:'en'|'ar' = 'en') => `/${locale}/account?next=${encodeURIComponent(next)}`,
   refreshSession:vi.fn(),
