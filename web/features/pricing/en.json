@@ -93,5 +93,5 @@
   "page": "Page",
   "notificationPending": "Payment notification pending. No payment clock is confirmed. Contact support if this remains unresolved for 24 hours.",
   "deadlineUnavailable": "The payment deadline is unavailable. Reload the current order before continuing.",
-  "paymentClock": "Payment time starts with the durable buyer notice: 24 hours for simulated card; 48 hours for Whish Money, OMT Pay or no selection. Switching method keeps the same start time. Unknown payment remains held for review."
+  "paymentClock": "The time to pay starts once the payment notice is in the buyer's inbox: 24 hours for simulated card; 48 hours for Whish Money, OMT Pay or no selection. Switching method keeps the same start time. If a payment result is unclear, nothing is released until support checks it."
 }
