@@ -54,14 +54,14 @@ test('temporary root mutation fails; a copied new file receives no font allowanc
 test('only fixed root debt retires; provenance and every surviving hash/count remain exact',()=>{
   const ledger = JSON.parse(readFileSync(join(ROOT,'web/tests/ui-rules-baseline.json'),'utf8')), {initial} = committedHistory(ROOT);
   assert.equal(Object.keys(initial).length,92);assert.equal(Object.values(initial).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0),324);
-  assert.equal(Object.keys(ledger).length,86);assert.equal(Object.values(ledger).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0),315);
+  assert.equal(Object.keys(ledger).length,80);assert.equal(Object.values(ledger).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0),199);
   assert.equal(ledger[rootFile],undefined);for (const [file,value] of Object.entries(ledger)) assert.deepEqual(value,{...initial[file],sha256:cleanupBoundaryHash(file,initial[file].sha256)});
   const source = root.replace('<body>','<body className="text-red-500">'), counts = inspectSource(rootFile,source);
   assert.ok(regressions({...ledger,[rootFile]:{sha256:hash(source),counts}},ledger).some(line=>line.includes('bt-palette-inline')));
   assert.ok(ledgerRegressions({...ledger,[rootFile]:initial[rootFile]},ledger).length);
 });
 test('the exact shell cleanup does not allow a later edit or a forged migration digest',()=>temporaryCandidate(candidate=>{
-  const manifest = join(candidate,'web/tests/page-migration.json'), sourcePath = 'web/shell/page-header.tsx', file = join(candidate,sourcePath);
+  const manifest = join(candidate,'web/tests/page-migration.json'), sourcePath = 'web/shell/navigation.tsx', file = join(candidate,sourcePath);
   const original = readFileSync(file,'utf8'), saved = readFileSync(manifest,'utf8');
   assert.deepEqual(pageContractIssues(candidate),[]);
   try {

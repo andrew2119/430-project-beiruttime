@@ -49,12 +49,6 @@
       "bt-style-opaque": 5
     }
   },
-  "packages/ui/src/header-tabs.tsx": {
-    "sha256": "49979506dc7bcaf790d0799e1639fc47b6f0cfc5adbbc5eddac9138439f4cc19",
-    "counts": {
-      "bt-style-opaque": 2
-    }
-  },
   "packages/ui/src/index.tsx": {
     "sha256": "481d1926d5764b2f9e551a100f48cd1a997bb7cb1d9bb7f09c7e465115828a14",
     "counts": {
@@ -421,24 +415,10 @@
       "bt-style-opaque": 1
     }
   },
-  "web/shell/page-header.tsx": {
-    "sha256": "ef8464183b18e485e3af4f53d20b06dd2ea6a3462841e1fbb99a54356c8fffc5",
-    "counts": {
-      "bt-loop-detour": 1,
-      "bt-style-opaque": 1
-    }
-  },
   "web/shell/route-icon.tsx": {
     "sha256": "b4506cd05af9d05776355e9282568730f9a99edb1db0603fe5af97300bdd98c6",
     "counts": {
       "bt-style-opaque": 1
-    }
-  },
-  "web/shell/sticky-header.tsx": {
-    "sha256": "2969ef32534ae35a8c72f8fd1cdeb71eb2c8a097d392358af43b3cbf9a9bfc62",
-    "counts": {
-      "bt-force-priority": 1,
-      "bt-style-opaque": 23
     }
   },
   "web/styles/ar.css": {
@@ -490,14 +470,6 @@
       "bt-touch-hover": 3
     }
   },
-  "web/styles/page-header.css": {
-    "sha256": "52eec6b10f486a6cc3ac5eaea6b481230fec50fcc4d3b5565105019f332e2217",
-    "counts": {
-      "bt-force-priority": 4,
-      "bt-reflow-motion": 1,
-      "bt-stack-escape": 3
-    }
-  },
   "web/styles/settings.css": {
     "sha256": "9d9f06766e959413b873861deeae41e7c0287df4bebb5994acd7535e6b913259",
     "counts": {
@@ -526,24 +498,6 @@
       "bt-force-priority": 2,
       "bt-motion-owner": 4,
       "bt-slow-start": 1
-    }
-  },
-  "web/styles/sticky.css": {
-    "sha256": "0457f5bfd52f36db287ff72384281c50381bc3b1dee8efc7fef2b60fc6b7b1a3",
-    "counts": {
-      "bt-force-priority": 3,
-      "bt-motion-owner": 6,
-      "bt-stack-escape": 9,
-      "bt-motion-literal": 13
-    }
-  },
-  "web/styles/tabs.css": {
-    "sha256": "8bb40b3b96c2dc789180002848e813f21c3b40029142bd55c6794435ee3e3eeb",
-    "counts": {
-      "bt-force-priority": 1,
-      "bt-stack-escape": 7,
-      "bt-reflow-motion": 20,
-      "bt-motion-literal": 21
     }
   },
   "web/styles/ui.css": {
