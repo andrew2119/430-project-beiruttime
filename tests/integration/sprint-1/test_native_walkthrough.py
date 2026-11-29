@@ -115,6 +115,50 @@ class NativeWalkthroughTests(unittest.TestCase):
                    'failure_category': 'timeout', 'http_status': None, 'upstream': None},
         })
 
+    def test_a_listing_waiting_for_its_review_is_the_expected_publication_step(self):
+        tag = module.PUBLICATION_FAILURE_PREFIX
+        waiting = tag + b'{"category":"publication_review_pending","http_status":409,"upstream":"identity"}\n'
+        outage = tag + b'{"category":"publication_review_pending","http_status":503,"upstream":"identity"}\n'
+        with patch.object(self.walk, 'login'), patch.object(self.walk, 'call') as http, \
+                patch('builtins.print') as printed, \
+                patch.object(module, 'run_publication_child',
+                             side_effect=[(1, waiting), (1, outage), (1, waiting), (1, waiting)]):
+            with self.assertRaises(Exception) as held:
+                self.walk.run_phase('publication')
+            self.assertEqual(type(held.exception).__name__, 'PublicationWaiting', held.exception)
+            self.assertIn('listing possession review', str(held.exception))
+            self.assertNotIn('publication', self.walk.state.get('completed_phases', []))
+            with self.assertRaisesRegex(RuntimeError, '^Local command failed;'):
+                self.walk.publication()
+            with patch.object(module, 'Walkthrough', return_value=self.walk), \
+                    patch.object(module.sys, 'argv', ['walkthrough', 'publication', '--backend',
+                                                     'native', '--run-dir', str(self.run)]):
+                with self.assertRaises(SystemExit) as stopped:
+                    module.main()
+            self.assertEqual(stopped.exception.code, module.REVIEW_WAITING_EXIT)
+            self.assertEqual(module.REVIEW_WAITING_EXIT, 3)
+            # The all command stops at the waiting listing with the same status and never runs later phases.
+            real_phase, ran = self.walk.run_phase, []
+            def phase(name):
+                ran.append(name)
+                if name == 'publication':
+                    real_phase(name)
+            with patch.object(module, 'Walkthrough', return_value=self.walk), \
+                    patch.object(self.walk, 'run_phase', side_effect=phase), \
+                    patch.object(module.sys, 'argv', ['walkthrough', 'all', '--backend',
+                                                     'native', '--run-dir', str(self.run)]):
+                with self.assertRaises(SystemExit) as stopped:
+                    module.main()
+            self.assertEqual(stopped.exception.code, module.REVIEW_WAITING_EXIT)
+            self.assertEqual(ran, ['accounts', 'bootstrap', 'onboard', 'contacts', 'publication'])
+        http.assert_not_called()
+        self.assertEqual(printed.call_count, 2)
+        for call in printed.call_args_list:
+            self.assertIn('rerun publication', call.args[0].args[0])
+        self.assertNotIn('publication', self.walk.state.get('completed_phases', []))
+        kinds = sorted(json.loads(path.read_text())['exception_type'] for path in self.run.glob('publication-child-*.json'))
+        self.assertEqual(kinds, ['PublicationUnavailable'] + ['PublicationWaiting'] * 3)
+
     def test_bootstrap_fresh_login_and_checkpoint(self):
         events = []
         def login(name):
