@@ -2,6 +2,8 @@
 # Real Identity and Pricing empty/private states, not populated journey acceptance.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
+. tests/browser/bundled-browser.sh
+browser=$(bt_test_browser)
 export CHROME_DEVTOOLS_AXI_SESSION=bt-s2-l14
 export CHROME_DEVTOOLS_AXI_BROWSER_URL='http://127.0.0.1:19614'
 base="${BT_BROWSER_ORIGIN:-http://127.0.0.1:3610}"
@@ -18,7 +20,9 @@ cleanup(){
   rm -rf -- "$profile"
 }
 trap cleanup EXIT
-'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --headless=new --disable-gpu --hide-scrollbars --no-first-run --remote-debugging-address=127.0.0.1 --remote-debugging-port=19614 --user-data-dir="$profile" about:blank > tests/lanes/L14/.local/chrome.log 2>&1 &
+trap 'exit 130' INT
+trap 'exit 143' TERM
+"$browser" --headless=new --disable-gpu --hide-scrollbars --use-mock-keychain --password-store=basic --no-first-run --remote-debugging-address=127.0.0.1 --remote-debugging-port=19614 --user-data-dir="$profile" about:blank > tests/lanes/L14/.local/chrome.log 2>&1 &
 chrome_pid=$!
 python3 - <<'PY'
 import time,urllib.request
