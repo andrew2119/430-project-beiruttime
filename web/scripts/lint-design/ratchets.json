@@ -161,7 +161,7 @@
         "flat-action": 1
       },
       "web/features/business/membership.tsx": {
-        "flat-action": 2
+        "flat-action": 1
       },
       "web/features/business/pagination.tsx": {
         "flat-action": 2
@@ -284,29 +284,22 @@
         "root-import": 1
       },
       "web/features/listing-editor/components.tsx": {
-        "flat-action": 4,
         "root-import": 1
       },
       "web/features/listing-editor/credits.tsx": {
         "root-import": 1
       },
       "web/features/listing-editor/dashboard.tsx": {
-        "flat-action": 1,
         "root-import": 1
       },
       "web/features/listing-editor/editor.tsx": {
-        "flat-action": 23,
         "root-import": 1
       },
       "web/features/listing-editor/list-view.tsx": {
-        "flat-action": 1,
         "root-import": 1
       },
       "web/features/listing-editor/row-skeleton.tsx": {
         "root-import": 1
-      },
-      "web/features/listing-editor/styles.css": {
-        "dashed-button": 1
       },
       "web/features/listing-lifecycle/view.tsx": {
         "flat-action": 5,

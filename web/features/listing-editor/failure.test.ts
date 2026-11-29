@@ -44,8 +44,8 @@ it.each(['en','ar'] as const)('says the seller acts next on a listing waiting fo
   expect(html).toContain(t.waitingForSeller);
   expect(html).toContain(t.startPossessionProof);
   expect(html).toContain(`/${locale}/seller/verification?listing=00000000-0000-4000-8000-000000000001#possession`);
-  expect(html).toContain(t.checkAgain);
-  for (const stale of [t.errorTitle, t.retry, t.publicationReviewPending]) expect(html).not.toContain(stale);
+  // The seller is the next actor, so checking again would change nothing: the proof is the only action.
+  for (const stale of [t.errorTitle, t.retry, t.checkAgain, t.publicationReviewPending]) expect(html).not.toContain(stale);
 });
 
 it.each(['en','ar'] as const)('says who reviews next and when in %s', locale => {
@@ -71,9 +71,7 @@ it.each(['en','ar'] as const)('asks a person in two selling businesses which one
   const html = renderToStaticMarkup(createElement(Failure,{locale,t,error,retry:()=>{}}));
   expect(html).toContain(t.sellerScopeTitle);
   expect(html).toContain(t.sellerScopeRequired);
-  for (const business of [first, second]) {
-    expect(html).toContain(`href="/en/seller/listings/sample?organization_id=${business}"`);
-    expect(html).toContain(business);
-  }
+  // The business is picked by name in "Selling as"; a raw id never reaches the page.
+  for (const business of [first, second]) expect(html).not.toContain(business);
   for (const stale of [t.errorTitle, t.error, t.retry]) expect(html).not.toContain(stale);
 });
