@@ -162,7 +162,7 @@ def test_ids_are_pinned_for_the_sign_in_allowlist():
     # The sample data layer and the sign-in links read these too.
     assert str(demo_seed.ACTOR) == "96403f23-f325-5330-83cc-1762a35304f1"
     assert {item.sample_set: (str(item.id), str(item.membership_id)) for item in demo_seed.businesses()} == {
-        "demo": ("392b6fec-314f-59b9-b572-43ff7ff349bd", "04f5c081-49f9-5ce4-b5f4-3f547b303b1a"),
+        "demo": ("5a39864f-1ad9-5383-9a7b-d4f2e2425f0e", "b9112267-4028-5c9a-b2cc-2e1042de5aa1"),
         "click-test": ("fe3eea0b-92f2-5c16-9b01-9a0fd0e54f13", "01750097-71ac-5258-9f56-d0ddf7b9574e"),
     }
     assert {(item.sample_set, item.item): str(item.id) for item in demo_seed.listings()} == {
@@ -178,11 +178,14 @@ def test_ids_are_pinned_for_the_sign_in_allowlist():
 def test_each_set_has_its_own_sample_business_and_drafts():
     found = demo_seed.businesses()
     assert [item.sample_set for item in found] == ["demo", "click-test"]
-    assert [item.public_name for item in found] == ["Zayzafoun Watch House", "Sanawbar Watch House"]
+    assert [item.public_name for item in found] == ["Watch Me Lebanon", "Sanawbar Watch House"]
+    assert [item.key for item in found] == ["DEMO-SEED-DEMO-BUSINESS-WATCHME", "DEMO-SEED-CLICK-TEST-BUSINESS-DEALER"]
+    # The demo staff keeps its earlier membership; the one at Watch Me Lebanon has a key of its own.
+    assert [item.membership_key for item in found] == ["DEMO-SEED-DEMO-MEMBERSHIP-STAFF-WATCHME",
+                                                      "DEMO-SEED-CLICK-TEST-MEMBERSHIP-STAFF"]
     for item in found:
-        assert item.key == f"DEMO-SEED-{item.sample_set.upper()}-BUSINESS-DEALER"
+        assert (item.kind, item.capabilities) == ("dealer", ("sales",))
         assert item.id == demo_seed.seed_id(item.key)
-        assert item.membership_key == f"DEMO-SEED-{item.sample_set.upper()}-MEMBERSHIP-STAFF"
         assert item.membership_id == demo_seed.seed_id(item.membership_key)
         assert "demo" not in item.public_name.lower() and item.public_name.isascii()
         assert 2 <= len(item.public_name) <= 120
@@ -339,3 +342,30 @@ def test_the_supervisor_stops_a_stalled_seed_and_ignores_a_failed_one(tmp_path, 
         assert demo_seed_deadline.supervise(environ) is None
         assert time.monotonic() - started < 10
         assert line in capfd.readouterr().err
+
+
+def test_the_demo_set_profiles_are_the_listed_businesses_only():
+    found = demo_seed.profiles()
+    assert {item.sample_set for item in found} == {"demo"}
+    # Pinned with the business list's ids and exact public names; the two left out stay out.
+    assert {item.public_name: str(item.id) for item in found} == {
+        "A&S Chronora": "d1d52f75-2e12-5f79-a912-bd1817a0b9f2",
+        "Boutique961": "4d55a3ed-99d8-5bac-b9be-761ec63bda3d",
+        "Avant Watch Gallery": "ce1cc689-2509-583c-b68c-43957df9c247",
+        "Maison Cadrans": "cf8cd6ed-2807-5d90-9845-0eb928288245",
+        "Atamian": "3bc6d4da-795f-5563-be56-ae7b8bddc58a",
+        "H.G. Yessayan & Co.": "8eea7aea-2b4b-5f71-9cbc-28928cd0d61f",
+        "Cartier boutique, AISHTI by the Sea": "493775f6-96bf-53eb-997a-fd55be2bab31",
+        "Chronaq": "fa7a47ed-a18a-555f-8703-3b0cbaeaadff",
+        "Tedoro": "888d75c9-affa-5c3e-a4f6-c16de7206926",
+        "Maison Tabbah": "86f00473-c270-5372-91a3-daffdf452178",
+        "Mouawad": "e78a5679-b3ac-5b41-a23a-429c8fcf621b",
+    }
+    staff = {item.id for item in demo_seed.businesses()}
+    for item in found:
+        assert item.id == demo_seed.seed_id(item.key) and item.id not in staff
+        assert item.kind in ("dealer", "brand") and set(item.capabilities) <= {"sales", "customization", "servicing"}
+        assert not (item.kind == "dealer" and "customization" in item.capabilities)
+    # Care jobs go to Maison Cadrans; only Chronaq offers customization.
+    assert [item.public_name for item in found if "customization" in item.capabilities] == ["Chronaq"]
+    assert "servicing" in next(item for item in found if item.public_name == "Maison Cadrans").capabilities

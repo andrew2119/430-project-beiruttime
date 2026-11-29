@@ -23,7 +23,7 @@ from modules.listings.repository import emit
 from .images import MAX_BYTES, attribution_matches, embed_attribution, normalize
 
 # The repository's illustrative photo for each seed watch (the same pairing as its DEMO-WATCH fixtures).
-PHOTOS = {"auction": "IMG-03", "buy-now": "IMG-01", "spare": "IMG-02"}
+PHOTOS = {"auction": "IMG-03", "buy-now": "IMG-05", "spare": "IMG-10"}
 UNTOUCHED = """SELECT * FROM catalog_listings WHERE id=$1 AND demo_key=$2 AND is_demo AND status='draft'
     AND revision=1 AND cardinality(photo_ids)=0"""
 

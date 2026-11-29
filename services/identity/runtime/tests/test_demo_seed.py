@@ -98,14 +98,14 @@ HANDOFF_PRIVATE, HANDOFF_PUBLIC = key_pair()
 FIRST_RUN = {
     "L01.accounts": {"created": 10, "kept": 0, "foreign": 0},
     "L01.private-seller": seller_counts(created=2),
-    "L02.businesses": {"created": 2, "kept": 0, "foreign": 0},
+    "L02.businesses": {"created": 13, "kept": 0, "foreign": 0},
     "L02.membership": membership_counts(created=2, handoff_sent=4),
 }
 # A healthy rerun writes nothing but four fresh handoffs.
 LATER_RUN = {
     "L01.accounts": {"created": 0, "kept": 10, "foreign": 0},
     "L01.private-seller": seller_counts(kept=2),
-    "L02.businesses": {"created": 0, "kept": 2, "foreign": 0},
+    "L02.businesses": {"created": 0, "kept": 13, "foreign": 0},
     "L02.membership": membership_counts(kept=2, handoff_sent=4),
 }
 HANDOFF_KEYS = {demo_seed.handoff_key(sample_set, holder) for sample_set in demo_seed.SETS
@@ -115,6 +115,7 @@ SEED_KEYS = (
     | {demo_seed.demo_key(item.sample_set, "application", "seller") for item in demo_seed.accounts("seller")}
     | {item.key for item in demo_seed.businesses()}
     | {item.membership_key for item in demo_seed.businesses()}
+    | {item.key for item in demo_seed.profiles()}
     | HANDOFF_KEYS
 )
 HANDOFFS = "SELECT envelope::text AS envelope FROM outbox WHERE destination=$1 ORDER BY id"
@@ -400,6 +401,15 @@ async def test_every_row_it_inserts_is_recorded_and_a_rerun_only_renews_the_hand
             assert (member["business_id"], member["subject_id"], member["state"]) == (
                 business.id, demo_seed.account(business.sample_set, "staff").id, "active")
             assert member["capabilities"] == list(demo_seed.STAFF_CAPABILITIES)
+        # The demo set's profile businesses: their own kind and capabilities, and no member at all.
+        for business in demo_seed.profiles():
+            company = await conn.fetchrow("SELECT * FROM l02_businesses WHERE id=$1", business.id)
+            assert (company["public_name"], company["legal_name"], company["kind"], company["capabilities"]) == (
+                business.public_name, business.public_name, business.kind, list(business.capabilities))
+            assert (company["sample"], company["state"], company["created_by"]) == (True, "active", demo_seed.ACTOR)
+            assert await conn.fetchval("SELECT count(*) FROM l02_memberships WHERE business_id=$1", business.id) == 0
+            assert await conn.fetchval(
+                "SELECT count(*) FROM identity_access_grants WHERE organization_id=$1", business.id) == 0
     # Visible text carries made-up names, never a seed label; the record marks seed rows.
     visible = [*loaded("L01.private-seller", "deploy_seed.py:EVIDENCE").values(),
                loaded("L02.businesses", "deploy_seed.py:REASON"),
@@ -431,7 +441,7 @@ async def test_pinned_ids_and_addresses_it_did_not_create_are_skipped(database_o
     first = {
         "L01.accounts": {"created": 6, "kept": 0, "foreign": 4},
         "L01.private-seller": seller_counts(no_account=2),
-        "L02.businesses": {"created": 1, "kept": 0, "foreign": 1},
+        "L02.businesses": {"created": 12, "kept": 0, "foreign": 1},
         "L02.membership": membership_counts(foreign=1, no_account=1, handoff_waiting=4),
     }
     assert await demo_seed.apply(seed_settings(database_owner_url)) == first
@@ -456,7 +466,7 @@ async def test_pinned_ids_and_addresses_it_did_not_create_are_skipped(database_o
     later = {
         **first,
         "L01.accounts": {"created": 0, "kept": 6, "foreign": 4},
-        "L02.businesses": {"created": 0, "kept": 1, "foreign": 1},
+        "L02.businesses": {"created": 0, "kept": 12, "foreign": 1},
     }
     assert await demo_seed.apply(seed_settings(database_owner_url)) == later
     assert await contents(database_owner_url) == after
@@ -499,7 +509,7 @@ async def test_replay_never_revokes_a_session_or_grant_it_did_not_create(
     expected = {
         "L01.accounts": {"created": 0, "kept": 10, "foreign": 0},
         "L01.private-seller": seller_counts(created=1, foreign=1),
-        "L02.businesses": {"created": 0, "kept": 2, "foreign": 0},
+        "L02.businesses": {"created": 0, "kept": 13, "foreign": 0},
         "L02.membership": membership_counts(in_use=2, handoff_sent=2, handoff_waiting=2),
     }
     assert await demo_seed.apply(seed_settings(database_owner_url)) == expected
@@ -523,6 +533,41 @@ async def test_replay_never_revokes_a_session_or_grant_it_did_not_create(
     assert await demo_seed.apply(seed_settings(database_owner_url)) == later
     renewed(after, await contents(database_owner_url), 2)
     assert vouched(await handoffs(database_owner_url)) == sorted(sellers * 2)
+
+
+async def test_the_demo_staff_keeps_an_earlier_membership_and_gains_a_second_at_its_staff_business(
+    database_owner_url, seeding
+):
+    modules = {item.id: item for item in discover(seed_settings(database_owner_url).modules_path)}
+    for module_id in ("L01.accounts", "L02.businesses"):
+        await demo_seed.entry(modules[module_id], seed_settings(database_owner_url))
+    staff, business = demo_seed.account("demo", "staff"), demo_seed.business("demo")
+    # As the first demo deploy left it: the demo staff's membership of an earlier shop, under the earlier
+    # key, with its live grant.
+    earlier, earlier_member = uuid4(), demo_seed.seed_id(demo_seed.demo_key("demo", "membership", "staff"))
+    assert earlier_member != business.membership_id
+    member_row = "SELECT t::text FROM l02_memberships t WHERE id=$1"
+    grant_row = "SELECT t::text FROM identity_access_grants t WHERE subject_id=$1 AND organization_id=$2"
+    async with owner_connection(database_owner_url) as conn:
+        await insert_business(conn, earlier, demo_seed.ACTOR)
+        await insert_membership(conn, earlier_member, earlier, staff.id)
+        await insert_grant(conn, staff.id, earlier)
+        before = (await conn.fetchval(member_row, earlier_member), await conn.fetchval(grant_row, staff.id, earlier))
+    result = await demo_seed.apply(seed_settings(database_owner_url))
+    assert result["L02.membership"] == membership_counts(created=2, handoff_sent=4)
+    async with owner_connection(database_owner_url) as conn:
+        # The earlier membership and its grant are exactly as they were.
+        assert (await conn.fetchval(member_row, earlier_member),
+                await conn.fetchval(grant_row, staff.id, earlier)) == before
+        members = await conn.fetch("SELECT id,business_id FROM l02_memberships WHERE subject_id=$1 AND state='active'",
+                                   staff.id)
+        assert {(row["id"], row["business_id"]) for row in members} == {
+            (earlier_member, earlier), (business.membership_id, business.id)}
+        grant = await conn.fetchval("""SELECT permissions FROM identity_access_grants
+            WHERE subject_id=$1 AND organization_id=$2 AND revoked_at IS NULL""", staff.id, business.id)
+        assert sorted(grant) == sorted(STAFF_PERMISSIONS)
+    assert vouched(await handoffs(database_owner_url)) == sorted(
+        (sample_set, holder, "ready") for sample_set, holder in ALL_HOLDERS)
 
 
 async def test_seed_accounts_refuse_every_password_path_and_ordinary_accounts_keep_them(
@@ -758,7 +803,7 @@ async def test_a_locked_table_never_holds_up_the_pre_deploy_step(database_owner_
     for line in (
         "DEMO SEED L01.accounts: skipped=busy",
         "DEMO SEED L01.private-seller: skipped=busy",
-        "DEMO SEED L02.businesses: created=2 foreign=0 kept=0",
+        "DEMO SEED L02.businesses: created=13 foreign=0 kept=0",
         "DEMO SEED L02.membership: skipped=busy",
     ):
         assert line + "\n" in step.stderr
@@ -776,7 +821,7 @@ async def test_a_locked_table_never_holds_up_the_pre_deploy_step(database_owner_
     for line in (
         "DEMO SEED L01.accounts: created=10 foreign=0 kept=0",
         "DEMO SEED L01.private-seller: busy=0 created=2 foreign=0 kept=0 no_account=0",
-        "DEMO SEED L02.businesses: created=0 foreign=0 kept=2",
+        "DEMO SEED L02.businesses: created=0 foreign=0 kept=13",
         "DEMO SEED L02.membership: busy=0 created=2 foreign=0 handoff_busy=0 handoff_sent=4 handoff_unsigned=0"
         " handoff_waiting=0 handoff_withdrawn=0 in_use=0 kept=0 no_account=0 no_business=0",
         "DEMO SEED seed: complete",
