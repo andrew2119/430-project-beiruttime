@@ -163,7 +163,7 @@
         "flat-action": 1
       },
       "web/features/business/membership.tsx": {
-        "flat-action": 4
+        "flat-action": 2
       },
       "web/features/business/pagination.tsx": {
         "flat-action": 2
@@ -417,7 +417,7 @@
         "root-import": 1
       },
       "web/features/private-inspection/view.tsx": {
-        "flat-action": 12
+        "flat-action": 11
       },
       "web/features/proxy-bid/buyer-workspace.tsx": {
         "flat-action": 6,
