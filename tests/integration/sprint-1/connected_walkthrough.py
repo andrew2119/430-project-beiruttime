@@ -1,7 +1,7 @@
 """Fresh, explicitly synthetic course walkthrough against real composed services.
 
-Run accounts, bootstrap the registered operator with Identity's local CLI, then
-run onboard and publication. No SQL grants, request stubs or fabricated outcomes.
+Run accounts, bootstrap the registered operator and mark the sample-lot bidders
+with Identity's local CLIs, then run onboard and publication. No SQL grants, request stubs or fabricated outcomes.
 Local session evidence is ignored and mode 0600; public evidence omits credentials.
 """
 import argparse
@@ -27,6 +27,9 @@ ROOT = Path(__file__).resolve().parents[3]
 STATE = ROOT / 'artifacts/accept'
 PASSWORD = 'Course-demo-passphrase!'
 ACCOUNTS = ['operator', 'seller', 'dealer', 'brand', 'colleague', 'buyer-a', 'buyer-b']
+# Bidders on DEMO-WATCH-01, a labelled sample lot that takes bids from sample bidders only.
+SAMPLE_BIDDERS = ['buyer-a', 'buyer-b']
+SAMPLE_BIDDER = 'sample_bidder'
 
 
 PUBLICATION_FAILURE_PREFIX = b'BT_PUBLICATION_FAILURE_V1 '
@@ -223,6 +226,10 @@ class Walkthrough:
     def bootstrap(self):
         if self.backend != 'native':
             raise ValueError('Bootstrap requires native execution')
+        self.bootstrap_operator()
+        self.mark_sample_bidders()
+
+    def bootstrap_operator(self):
         def fresh_authority():
             self.state.get('accounts', {}).pop('operator', None)
             self.client.cookies.clear()
@@ -248,6 +255,27 @@ class Walkthrough:
         self.state['operator_bootstrapped'] = True
         self.state.pop('operator_bootstrap_pending', None)
         self.save()
+
+    def is_sample_bidder(self, name):
+        # A fresh sign-in reads the current roles, never a list cached before the mark.
+        self.state.get('accounts', {}).pop(name, None)
+        self.client.cookies.clear()
+        return SAMPLE_BIDDER in self.login(name)['principal']['roles']
+
+    def mark_sample_bidders(self):
+        """Mark each bidder on a sample lot as a sample bidder with Identity's local CLI.
+
+        Marking is idempotent, so a resumed run repeats the command safely; a fresh
+        sign-in confirms the current role before and after each command.
+        """
+        for name in SAMPLE_BIDDERS:
+            if self.is_sample_bidder(name):
+                continue
+            command, env = self.native_plan('identity', [
+                'service_app.mark_sample_bidder', '--email', name + '.s1@example.test'])
+            self.execute(command, env)
+            if not self.is_sample_bidder(name):
+                raise RuntimeError('Sample bidder mark unresolved; connected proof incomplete')
 
     def run_phase(self, phase):
         """Resume the private call journal; completed phases are checkpoints only.
@@ -528,8 +556,8 @@ class Walkthrough:
         raise RuntimeError('Auction remains scheduled; connected proof incomplete')
 
     def bids(self):
-        for name in ['buyer-a','buyer-b']:
-            self.login(name)
+        for name in SAMPLE_BIDDERS:
+            assert self.is_sample_bidder(name), 'Run Identity sample-bidder CLI first'
         auction=self.state['auctions']['DEMO-WATCH-01']
         # The call journal resumes an interrupted competition with the same keys.
         # Equal maximums follow the full-step proxy rule: the later equal maximum takes the lead.
@@ -862,13 +890,13 @@ class Walkthrough:
         for name in ['seller','dealer']:
             org='?organization_id='+self.state['businesses']['dealer']['id'] if name=='dealer' else ''
             listings.extend(item for item in self.call('catalog','GET','/v1/seller/listings'+org,name)['items'] if item['is_demo'])
-        assert len(listings)==6 and all(item['status']=='published' for item in listings)
+        assert len(listings)==8 and all(item['status']=='published' for item in listings)
         self.verify_reviewed_publication(listings)
         self.state['listings']=listings
         discovery=self.call('catalog','GET','/v1/discovery/watches')
         assert discovery['items'] and all(item['demo'] for item in discovery['items'])
         self.save()
-        print('Six labeled sample listings published; auctions enter browse after scheduling.')
+        print('Eight labeled sample listings published; auctions enter browse after scheduling.')
 
 
 def main():

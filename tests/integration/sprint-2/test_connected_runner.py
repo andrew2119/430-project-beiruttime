@@ -165,7 +165,8 @@ class ConnectedRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             walk = SimpleNamespace(state={'listings': [{'id': 'test-listing',
                 'facts': {'reference': 'DEMO-WATCH-01'}}]}, save=Mock(),
-                quote=Mock(return_value={'id': 'test-quote'}))
+                quote=Mock(return_value={'id': 'test-quote'}),
+                is_sample_bidder=Mock(return_value=True))
             runner = Runner(folder, walk, 'test-revision')
             runner.payment = Mock()
             runner.call = Mock(side_effect=[
@@ -177,6 +178,7 @@ class ConnectedRunnerTests(unittest.TestCase):
                 {'order': {'total_minor': 412000}, 'quote': {'price_minor': 400000}},
             ])
             runner.auction()
+            walk.is_sample_bidder.assert_called_once_with('buyer-a')
             self.assertEqual(runner.call.call_args_list[3].args[:4],
                 ('auction', 'POST', '/v1/auctions/test-auction/bids', 'buyer-a'))
             runner.payment.assert_called_once_with({'winner': 'buyer-a',
@@ -292,18 +294,41 @@ class ConnectedRunnerTests(unittest.TestCase):
                 'listings': [{'id': 'test-listing', 'facts': {'reference': 'DEMO-WATCH-01'}}],
                 'e06_auction': {'created': {'auction_id': 'test-auction'},
                                 'bid_request': bid},
-                'e06_keys': {'auction-bid': 'test-original-operation'}}, save=Mock())
+                'e06_keys': {'auction-bid': 'test-original-operation'}}, save=Mock(),
+                is_sample_bidder=Mock(return_value=True))
             runner = Runner(folder, walk, 'test-revision')
             runner.payment = Mock()
             runner.call = Mock(side_effect=[{'status': 'succeeded'},
                 {'won': True, 'order_id': 'test-order', 'closing_minor': 400000},
                 {'order': {'total_minor': 412000}, 'quote': {'price_minor': 400000}}])
             runner.auction()
+            walk.is_sample_bidder.assert_called_once_with('buyer-a')
             self.assertEqual(runner.call.call_args_list[0].args,
                 ('auction', 'POST', '/v1/auctions/test-auction/bids', 'buyer-a', bid))
             self.assertEqual(runner.call.call_args_list[0].kwargs['key'],
                              'test-original-operation')
             runner.payment.assert_called_once()
+
+    def test_unmarked_sample_bidder_stops_the_auction_before_its_bid(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bid = {'amount_minor': 400000, 'fee_quote_id': 'test-quote',
+                   'expected_revision': 2}
+            walk = SimpleNamespace(state={
+                'listings': [{'id': 'test-listing', 'facts': {'reference': 'DEMO-WATCH-01'}}],
+                'e06_auction': {'created': {'auction_id': 'test-auction'},
+                                'bid_request': bid}}, save=Mock(),
+                is_sample_bidder=Mock(return_value=False))
+            runner = Runner(folder, walk, 'test-revision')
+            runner.payment = Mock()
+            runner.call = Mock()
+            with self.assertRaises(MissingCapability) as error:
+                runner.auction()
+            self.assertEqual(error.exception.names, ['auction.sample_bidder_mark'])
+            walk.is_sample_bidder.assert_called_once_with('buyer-a')
+            runner.call.assert_not_called()
+            runner.payment.assert_not_called()
+            self.assertEqual(walk.state['e06_auction'], {
+                'created': {'auction_id': 'test-auction'}, 'bid_request': bid})
 
     def test_release_without_acknowledgment_resolves_original_transfer(self):
         with tempfile.TemporaryDirectory() as folder:
