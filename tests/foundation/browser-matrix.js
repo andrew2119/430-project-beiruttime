@@ -3,6 +3,11 @@ const checks = [];
 const origin = 'http://localhost:3000';
 const menuTrigger = '.bt-shell-topbar button[aria-haspopup="dialog"]';
 const openMenu = '.bt-navigation-sheet[role="dialog"][data-state="open"]';
+// The bare language address has no page of its own; Watches is the front, and each page names its own heading.
+const routes = [
+  { route: '/watches', heading: '#main-content .pg-list-page h1' },
+  { route: '/about', heading: '#main-content .bt-page h1' },
+];
 
 async function waitFor(read, accepts, message) {
   let actual;
@@ -14,10 +19,11 @@ async function waitFor(read, accepts, message) {
   throw new Error(message + ': ' + JSON.stringify(actual));
 }
 
-async function waitForFrame() {
-  await page.wait('#main-content .bt-page h1');
+async function waitForFrame(heading) {
+  await page.wait(heading);
   await waitFor(() => innerWidth <= 850
-    ? !document.querySelector('.bt-shell-rail') && !!document.querySelector('.bt-shell-topbar button[aria-haspopup="dialog"]')
+    ? !document.querySelector('.bt-shell-rail') && !!document.querySelector('.bt-shell-topbar button[aria-haspopup="dialog"]') &&
+      !!document.querySelector('.bt-shell-dock .bt-shell-dock-menu[aria-haspopup="dialog"]')
     : !!document.querySelector('.bt-shell-rail .bt-shell-navigation'), Boolean, 'Navigation did not settle');
   await page.eval(async () => { await document.fonts.ready; return true; });
 }
@@ -28,9 +34,10 @@ async function measureFrame() {
     const main = document.querySelector('#main-content.bt-shell-content');
     const phone = innerWidth <= 850;
     const topbar = document.querySelector('.bt-shell-topbar'), rail = document.querySelector('.bt-shell-rail');
+    const dock = document.querySelector('.bt-shell-dock');
     const navigation = phone ? topbar : rail;
-    if (!shell || !main || !navigation || !topbar) throw new Error('Foundation frame is missing');
-    const rect = main.getBoundingClientRect(), nav = navigation.getBoundingClientRect();
+    if (!shell || !main || !navigation || !topbar || !dock) throw new Error('Foundation frame is missing');
+    const rect = main.getBoundingClientRect(), nav = navigation.getBoundingClientRect(), bottom = dock.getBoundingClientRect();
     const visible = node => {
       if (!node) return false;
       const box = node.getBoundingClientRect(), style = getComputedStyle(node);
@@ -40,13 +47,16 @@ async function measureFrame() {
       path: location.pathname, width: innerWidth, height: innerHeight, dpr: devicePixelRatio,
       locale: root.lang, dir: root.dir, shellLocale: shell.lang, shellDir: shell.dir, theme: root.dataset.theme,
       heading: main.querySelector('h1')?.textContent.trim(), mainCount: document.querySelectorAll('main').length, phone,
-      overflow: [root, document.body, shell, main, navigation].some(node => node.scrollWidth > node.clientWidth),
-      navVisible: visible(navigation) && !!navigation.querySelector(phone ? 'button[aria-haspopup="dialog"]' : '.bt-shell-navigation'),
-      responsive: phone ? visible(topbar) && !visible(rail) : !visible(topbar) && visible(rail),
-      separated: phone ? nav.bottom <= rect.top : nav.right <= rect.left || rect.right <= nav.left,
+      overflow: [root, document.body, shell, main, navigation, ...(phone ? [dock] : [])].some(node => node.scrollWidth > node.clientWidth),
+      navVisible: visible(navigation) && !!navigation.querySelector(phone ? 'button[aria-haspopup="dialog"]' : '.bt-shell-navigation') &&
+        (!phone || visible(dock) && !!dock.querySelector('a[href]') && !!dock.querySelector('.bt-shell-dock-menu[aria-haspopup="dialog"]')),
+      responsive: phone ? visible(topbar) && visible(dock) && !visible(rail) : !visible(topbar) && !visible(dock) && visible(rail),
+      separated: phone ? nav.bottom <= rect.top && rect.bottom <= bottom.top : nav.right <= rect.left || rect.right <= nav.left,
       withinViewport: rect.left >= -1 && rect.right <= innerWidth + 1 && rect.top >= -1 && rect.bottom <= innerHeight + 1,
-      preferencesVisible: !!navigation.querySelector('.bt-locale-control') && (phone || !!navigation.querySelector('.bt-theme-switch')),
-      targetSizes: [...navigation.querySelectorAll('a,button'), ...main.querySelectorAll('a,button')].filter(visible).map(node => {
+      // On a phone the preferences live in the menu; checkNavigation opens it and checks them there.
+      preferencesVisible: phone ? !!topbar.querySelector('button[aria-haspopup="dialog"]')
+        : !!rail.querySelector('.bt-locale-control') && !!rail.querySelector('.bt-theme-switch'),
+      targetSizes: [...navigation.querySelectorAll('a,button'), ...(phone ? dock.querySelectorAll('a,button') : []), ...main.querySelectorAll('a,button')].filter(visible).map(node => {
         const box = node.getBoundingClientRect();
         return { label: node.getAttribute('aria-label') || node.textContent.trim(), w: box.width, h: box.height };
       }),
@@ -125,14 +135,19 @@ async function checkNavigation(locale, theme, phone) {
     path: location.pathname, closed: !document.querySelector('.bt-navigation-sheet'), sameDocument: window.btMatrixSameDocument === true,
   }), state => state.path === `/${locale}/about` && state.closed, 'Navigation did not reach the about page');
   if (!arrived.sameDocument) throw new Error('Navigation link loaded a whole new page: ' + JSON.stringify(arrived));
+  // A new page announces itself by its main heading: focus lands on the first heading in main.
   await waitFor(() => {
     const active = document.activeElement;
     const classes = typeof active?.className === 'string' ? active.className.trim().split(/\s+/).filter(Boolean) : [];
-    return { focus: active?.id, active: active ? [active.tagName.toLowerCase(), ...classes].join('.') : null };
-  }, state => state.focus === 'main-content', 'Route focus was not handed to main');
+    return { heading: !!active && active === document.querySelector('#main-content h1'), active: active ? [active.tagName.toLowerCase(), ...classes].join('.') : null };
+  }, state => state.heading, 'Route focus was not handed to the main heading');
 
   const other = locale === 'en' ? 'ar' : 'en';
-  await page.click(`${phone ? '.bt-shell-topbar' : '.bt-shell-rail'} .bt-locale-control`);
+  if (phone) {
+    await page.click(menuTrigger);
+    await waitForMenuFocus();
+  }
+  await page.click(`${phone ? openMenu : '.bt-shell-rail'} .bt-locale-control`);
   await waitFor(() => ({
     path: location.pathname, locale: document.documentElement.lang, dir: document.documentElement.dir,
     shellLocale: document.querySelector('.bt-shell')?.lang, shellDir: document.querySelector('.bt-shell')?.dir,
@@ -143,21 +158,33 @@ async function checkNavigation(locale, theme, phone) {
   checks.push({ locale, theme, phone, navigation: phone ? 'dialog focus, Escape and destination focus passed' : 'destination focus passed', localeSwitch: 'route, direction and theme preserved' });
 }
 
+// The bare language address must lead to Watches in that language, by an HTTP redirect or an
+// HTML refresh; fetch reads the answer without leaving the page.
+async function frontDoor(locale) {
+  const answer = await page.eval(`fetch('/${locale}').then(async response => ({
+    status: response.status, redirected: response.redirected, url: new URL(response.url).pathname,
+    refresh: new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('meta[http-equiv="refresh" i]')?.content ?? null,
+  }))`);
+  const target = answer.redirected ? answer.url : /^\s*\d+\s*;\s*url=(\S+)\s*$/i.exec(answer.refresh ?? '')?.[1];
+  if (answer.status !== 200 || target !== `/${locale}/watches`) throw new Error(`Front door /${locale}: ` + JSON.stringify(answer));
+  return target;
+}
+
 // Establish the origin before setting preference cookies, and reject a clamped viewport.
-const initial = await page.open(`${origin}/en`);
+const initial = await page.open(`${origin}/en${routes[0].route}`);
 if (initial.status !== 200) throw new Error('Unexpected initial page status: ' + initial.status);
-await waitForFrame();
+await waitForFrame(routes[0].heading);
 const expectedWidth = await page.eval(() => innerWidth);
 if (![390, 1440].includes(expectedWidth)) throw new Error('Expected a 390 or 1440 pixel viewport, got ' + expectedWidth);
 
 for (const locale of ['en', 'ar']) for (const theme of ['light', 'dark']) {
   await page.eval(`document.cookie='bt-theme=${theme}; Path=/; SameSite=Lax'`);
-  for (const route of ['', '/about']) {
+  for (const { route, heading } of routes) {
     const result = await page.open(`${origin}/${locale}${route}`);
     if (result.status !== 200) throw new Error(`Unexpected page status ${locale}/${theme}/${route}: ${result.status}`);
-    await waitForFrame();
-    if (!route) await page.wait('#main-content .bt-home-link');
+    await waitForFrame(heading);
     const check = await measureFrame();
+    if (route === routes[0].route) check.frontDoor = await frontDoor(locale);
     await reportOverflow(check);
     if (check.path !== `/${locale}${route}` || check.width !== expectedWidth || check.locale !== locale || check.shellLocale !== locale ||
         check.theme !== theme || check.dir !== (locale === 'ar' ? 'rtl' : 'ltr') || check.shellDir !== check.dir || check.overflow || !check.heading || check.mainCount !== 1) {
@@ -167,7 +194,7 @@ for (const locale of ['en', 'ar']) for (const theme of ['light', 'dark']) {
       throw new Error('Shell geometry: ' + JSON.stringify(check));
     }
     checks.push(check);
-    if (!route) await checkNavigation(locale, theme, check.phone);
+    if (route === routes[0].route) await checkNavigation(locale, theme, check.phone);
   }
 }
 console.log(JSON.stringify(checks, null, 2));
