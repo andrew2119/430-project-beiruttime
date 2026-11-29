@@ -45,9 +45,6 @@
       "packages/ui/src/header-tabs.tsx": {
         "raw-button": 1
       },
-      "web/app/(brand-decisions)/business/customizations/page.tsx": {
-        "root-import": 1
-      },
       "web/app/(browse)/watches/page.tsx": {
         "root-import": 1
       },
@@ -64,9 +61,6 @@
       },
       "web/app/(inspections)/operations/inspections/error.tsx": {
         "flat-action": 2
-      },
-      "web/app/(job-changes)/business/job-changes/page.tsx": {
-        "root-import": 1
       },
       "web/app/(reduction)/care/reduction/error.tsx": {
         "flat-action": 2
@@ -104,20 +98,8 @@
       "web/features/audit-references/screen.tsx": {
         "flat-action": 7
       },
-      "web/features/authorized-work/view.tsx": {
-        "flat-action": 6
-      },
       "web/features/brand-assessment/view.tsx": {
         "flat-action": 6
-      },
-      "web/features/brand-decisions/references.tsx": {
-        "flat-action": 1,
-        "root-import": 1
-      },
-      "web/features/brand-decisions/view.tsx": {
-        "flat-action": 12,
-        "hand-built-card": 1,
-        "root-import": 1
       },
       "web/features/brand-jobs/status.tsx": {
         "flat-action": 1
@@ -150,9 +132,6 @@
       },
       "web/features/business/contacts.tsx": {
         "flat-action": 4
-      },
-      "web/features/business/directory.tsx": {
-        "flat-action": 1
       },
       "web/features/business/form-select.tsx": {
         "root-import": 1
@@ -278,10 +257,6 @@
       },
       "web/features/inbox/content.tsx": {
         "flat-action": 10
-      },
-      "web/features/job-changes/view.tsx": {
-        "flat-action": 7,
-        "root-import": 1
       },
       "web/features/listing-editor/components.tsx": {
         "flat-action": 4,
