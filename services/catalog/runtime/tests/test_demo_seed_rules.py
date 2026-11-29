@@ -27,6 +27,8 @@ from modules.media.images import attribution_matches, embed_attribution, normali
 
 LISTINGS = Path(__file__).resolve().parents[2] / "modules" / "listings"
 RECEIPT = LISTINGS / "migrations" / "L03_0003_demo_seed.sql"
+# The step that replaced the receipt function in place when the demo staff business changed.
+REPINNED = LISTINGS / "migrations" / "L03_0004_demo_seed_staff_business.sql"
 
 
 def key_pair():
@@ -77,10 +79,10 @@ def test_every_seed_watch_is_complete_once_its_photo_is_attached():
         value = drafts.facts(listing)
         assert incomplete(value, 1) == []
         assert incomplete(value, 0) == ["photos"]
-        assert value.currency == "USD" and value.reference.startswith("DEMO-WATCH-0")
+        assert value.currency == "USD" and re.fullmatch(r"DEMO-WATCH-\d{2}", value.reference)
         assert value.location == ("Achrafieh, Beirut" if listing.seller == "private" else "Hamra, Beirut")
     buy_now = drafts.facts(next(item for item in demo_seed.listings() if item.item == "buy-now"))
-    assert (buy_now.reference, buy_now.sale_mode, buy_now.price_minor) == ("DEMO-WATCH-02", "fixed_price", 18000)
+    assert (buy_now.reference, buy_now.sale_mode, buy_now.price_minor) == ("DEMO-WATCH-02", "fixed_price", 24000)
     assert drafts.facts(demo_seed.listings()[0]).sale_mode == "auction"
     assert set(drafts.WATCHES) == set(photos.PHOTOS)
 
@@ -88,16 +90,18 @@ def test_every_seed_watch_is_complete_once_its_photo_is_attached():
 def test_seed_text_is_labeled_plain_and_named_like_a_real_shop():
     labels = {(item.sample_set, item.item): drafts.label(item) for item in demo_seed.listings()}
     assert labels[("demo", "auction")] == labels[("click-test", "auction")] == "Demonstration private seller"
-    assert labels[("demo", "buy-now")] == labels[("demo", "spare")] == "Demonstration Zayzafoun Watch House"
+    assert labels[("demo", "buy-now")] == labels[("demo", "spare")] == "Demonstration Watch Me Lebanon"
     assert labels[("click-test", "buy-now")] == "Demonstration Sanawbar Watch House"
-    texts = [drafts.CONDITION, *labels.values()]
+    texts = [*labels.values()]
     for listing in demo_seed.listings():
         value = drafts.facts(listing)
-        texts += [value.brand, value.model, value.reference, value.location, *value.component_wear.values()]
+        texts += [value.brand, value.model, value.reference, value.location, value.condition,
+                  *value.component_wear.values()]
     assert all(text.isascii() for text in texts)
-    assert "illustrative" in drafts.CONDITION
-    # Visible names carry no seed label; the ownership record marks seed rows instead.
-    assert all("DEMO" not in text for text in [drafts.CONDITION, *labels.values()])
+    # Visible text carries no seed or sample label; the ownership record marks seed rows instead.
+    shown = [*labels.values(), *(text for watch in drafts.WATCHES.values()
+                                 for text in (watch["condition"], watch["case_wear"]))]
+    assert all("DEMO" not in text and "sample" not in text.lower() for text in shown)
 
 
 def test_drafts_belong_to_the_seed_s_own_sellers():
@@ -381,13 +385,23 @@ def test_the_ingress_stores_only_identitys_signed_handoff_for_the_pinned_four(mo
 
 def test_the_receipt_function_pins_exactly_the_seed_s_four_handoffs():
     text = RECEIPT.read_text()
-    pinned = re.findall(r"\('([a-z-]+)', '([a-z]+)', '([0-9a-f-]{36})'::uuid, (NULL|'[0-9a-f-]{36}')::uuid\)", text)
+    tuples = r"\('([a-z-]+)', '([a-z]+)', '([0-9a-f-]{36})'::uuid, (NULL|'[0-9a-f-]{36}')::uuid\)"
     expected = set()
     for sample_set in demo_seed.SETS:
         for holder in demo_seed.HOLDERS.values():
             subject, business = demo_seed.handoff_ids(sample_set, holder)
             expected.add((sample_set, holder, str(subject), "NULL" if business is None else f"'{business}'"))
+    # The newest definition is the one in force: it pins exactly the seed's four handoffs, and it is the first
+    # definition's body word for word apart from the pinned tuples, under CREATE OR REPLACE.
+    repinned = REPINNED.read_text()
+    pinned = re.findall(tuples, repinned)
     assert len(pinned) == 4 and set(pinned) == expected
+    body = text[text.index("CREATE FUNCTION demo_seed_receive("):]
+    body = body[:body.index("END $$;") + len("END $$;")]
+    assert (re.sub(tuples, "PIN", "CREATE OR REPLACE " + body.removeprefix("CREATE "))
+            == re.sub(tuples, "PIN", repinned[repinned.index("CREATE OR REPLACE FUNCTION"):].strip()))
+    assert repinned.count("CREATE OR REPLACE FUNCTION demo_seed_receive(") == 1 and "DROP" not in repinned
+    assert len(re.findall(tuples, text)) == 4
     # It records its receipts in the very form born() compares, under the key admitted() looks for, and only for
     # the ingress entry of the consumer whose route registers the handoff.
     assert text.count(demo_seed.BORN_FORMAT) == 2

@@ -153,9 +153,9 @@ def demo_root(path):
     root = path / "demo"
     (root / "watches").mkdir(parents=True)
     assets = []
-    for number, colour in ((1, (140, 90, 60)), (2, (60, 90, 140)), (3, (90, 140, 60))):
+    for number, colour in ((3, (140, 90, 60)), (5, (60, 90, 140)), (10, (90, 140, 60))):
         asset = {
-            "id": f"IMG-0{number}",
+            "id": f"IMG-{number:02d}",
             "file": f"watch-{number}.jpg",
             "author": "Fixture author",
             "credit": "Synthetic image fixture, CC0 1.0",
@@ -360,7 +360,7 @@ async def test_every_row_it_inserts_is_recorded_and_a_rerun_writes_nothing(datab
                     "DEMO-WATCH-02",
                     "fixed_price",
                     "USD",
-                    18000,
+                    24000,
                 )
             media = await conn.fetchrow("SELECT * FROM catalog_media WHERE id=$1", listing.photo_id)
             assert (media["listing_id"], media["kind"], media["private_bytes"]) == (listing.id, "public_photo", None)

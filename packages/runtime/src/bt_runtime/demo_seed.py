@@ -82,8 +82,31 @@ PEOPLE = {
     'click-test': {'buyer': 'Rania Moussa', 'seller': 'Fadi Najjar', 'rival': 'Hiba Tannous',
                    'operator': 'Samir Azar', 'staff': 'Joelle Ghanem'},
 }
-# Made-up shop names; each row is also marked sample=true and created by the seed's actor.
-BUSINESS_NAMES = {'demo': 'Zayzafoun Watch House', 'click-test': 'Sanawbar Watch House'}
+# Each set's staff business, by its key item and exact public name. Tuesday's demo uses a real Lebanese dealer
+# as a demo profile, shown everywhere with a "Demo profile, not affiliated" note keyed on this exact name; the
+# click test keeps a made-up shop. Each row is also marked sample=true and created by the seed's actor.
+STAFF_BUSINESSES = {'demo': ('watchme', 'Watch Me Lebanon'), 'click-test': ('dealer', 'Sanawbar Watch House')}
+# Each set's staff membership key item. The demo set's staff first joined an earlier made-up shop; that
+# membership stays as it is, so the membership at Watch Me Lebanon is a second one under a key of its own.
+STAFF_MEMBERSHIPS = {'demo': 'staff-watchme', 'click-test': 'staff'}
+# The demo set's other real businesses: profile rows only, with their exact public names, kinds and
+# capabilities. No member, stock, price or activity is seeded for any of them.
+PROFILES = {
+    'demo': (
+        ('boutique961', 'Boutique961', 'dealer', ('sales',)),
+        ('maisoncadrans', 'Maison Cadrans', 'dealer', ('sales', 'servicing')),
+        ('chronora', 'A&S Chronora', 'dealer', ('sales', 'servicing')),
+        ('avant', 'Avant Watch Gallery', 'dealer', ('sales',)),
+        ('atamian', 'Atamian', 'dealer', ('sales',)),
+        ('yessayan', 'H.G. Yessayan & Co.', 'dealer', ('servicing',)),
+        ('cartieraishti', 'Cartier boutique, AISHTI by the Sea', 'brand', ('servicing',)),
+        ('chronaq', 'Chronaq', 'brand', ('sales', 'customization')),
+        ('tedoro', 'Tedoro', 'brand', ('sales',)),
+        ('maisontabbah', 'Maison Tabbah', 'brand', ('sales',)),
+        ('mouawad', 'Mouawad', 'brand', ('sales',)),
+    ),
+    'click-test': (),
+}
 # What that staff membership may do: save, open and publish the business's stock and read its records.
 STAFF_CAPABILITIES = ('business.stock.write', 'business.records.read')
 LISTINGS = {'auction': 'private', 'buy-now': 'dealer', 'spare': 'dealer'}
@@ -154,6 +177,18 @@ class Business:
     public_name: str
     membership_key: str
     membership_id: UUID
+    kind: str = 'dealer'
+    capabilities: tuple[str, ...] = ('sales',)
+
+
+@dataclass(frozen=True)
+class Profile:
+    sample_set: str
+    key: str
+    id: UUID
+    public_name: str
+    kind: str
+    capabilities: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -185,10 +220,23 @@ def account(sample_set: str, role: str) -> Account:
 def businesses() -> list[Business]:
     found = []
     for sample_set in SETS:
-        key = demo_key(sample_set, 'business', 'dealer')
-        membership = demo_key(sample_set, 'membership', 'staff')
-        found.append(Business(sample_set, key, seed_id(key), BUSINESS_NAMES[sample_set], membership,
-                              seed_id(membership)))
+        item, public_name = STAFF_BUSINESSES[sample_set]
+        key = demo_key(sample_set, 'business', item)
+        membership = demo_key(sample_set, 'membership', STAFF_MEMBERSHIPS[sample_set])
+        found.append(Business(sample_set, key, seed_id(key), public_name, membership, seed_id(membership)))
+    return found
+
+
+def profiles() -> list[Profile]:
+    """The profile-only businesses: no membership, grant, handoff or stock."""
+    found = []
+    for sample_set in SETS:
+        for item, public_name, kind, capabilities in PROFILES[sample_set]:
+            # The app's own onboarding refuses customization for a dealer; the seed keeps the same rule.
+            if kind not in ('dealer', 'brand') or (kind == 'dealer' and 'customization' in capabilities):
+                raise ValueError('A profile business has an unsupported kind or capability')
+            key = demo_key(sample_set, 'business', item)
+            found.append(Profile(sample_set, key, seed_id(key), public_name, kind, capabilities))
     return found
 
 
