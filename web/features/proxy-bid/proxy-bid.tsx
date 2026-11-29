@@ -13,6 +13,14 @@ import {formatMinor,parseMaximum} from './money';
 import en from './en.json';
 import ar from './ar.json';
 
+/** A definite refusal ends the attempt; anything else keeps the exact request for an explicit retry. */
+export function sendFailure(error:unknown):'sampleReserved'|'stale'|'denied'|'uncertain' {
+  if(!(error instanceof ApiError)) return 'uncertain';
+  if(error.code==='sample_lot_reserved') return 'sampleReserved';
+  if([409,412].includes(error.status)) return 'stale';
+  return [400,401,403,404,422].includes(error.status)?'denied':'uncertain';
+}
+
 type FormProps={auctionId:string;revision:number;currency:'USD'|'LBP';locale:'en'|'ar';onRefresh:()=>void;signInNext?:string;getQuote?:(amount:number,signal:AbortSignal)=>Promise<MaximumQuote>};
 export function MaximumForm(props:FormProps) {
   const session=useBuyerSession();
@@ -22,7 +30,7 @@ function MaximumFormForBuyer({auctionId,revision,currency,locale,onRefresh,getQu
   const t=locale==='ar'?ar:en;
   const [value,setValue]=useState(''),[savedQuote,setQuote]=useState<MaximumQuote|null>(null);
   const quote=savedQuote?.auction_revision===revision?savedQuote:null;
-  const [state,setState]=useState<'idle'|'quoting'|'quoted'|'quoteUnavailable'|'quoteExpired'|'sending'|'acknowledged'|'invalidAmount'|'denied'|'stale'|'uncertain'|'offline'>('idle');
+  const [state,setState]=useState<'idle'|'quoting'|'quoted'|'quoteUnavailable'|'quoteExpired'|'sending'|'acknowledged'|'invalidAmount'|'denied'|'sampleReserved'|'stale'|'uncertain'|'offline'>('idle');
   const intent=useRef<MaximumIntent|null>(null),generation=useRef(0),cancellation=useRef<AbortController|null>(null);
   const review=useRef<{key:string;quote:MaximumQuote;acknowledged:boolean}|null>(null);
   const allowed=Boolean(session.state==='authenticated'&&session.signedIn&&session.subjectId&&session.fingerprint&&!session.organizationId&&session.roles.includes('buyer'));
@@ -69,9 +77,9 @@ function MaximumFormForBuyer({auctionId,revision,currency,locale,onRefresh,getQu
       else setState('uncertain');
     } catch(error) {
       if(epoch!==generation.current) return;
-      if(error instanceof ApiError&&[409,412].includes(error.status)) {intent.current=null;review.current=null;setQuote(null);setState('stale');}
-      else if(error instanceof ApiError&&[400,401,403,404,422].includes(error.status)) {intent.current=null;review.current=null;setQuote(null);setState('denied');}
-      else setState('uncertain');
+      const next=sendFailure(error);
+      if(next!=='uncertain') {intent.current=null;review.current=null;setQuote(null);}
+      setState(next);
     }
   }
   const frozen=state==='sending'||state==='uncertain'||state==='quoting';

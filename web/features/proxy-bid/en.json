@@ -59,5 +59,6 @@
   "revision": "Auction revision",
   "offline": "You are offline. Bids cannot be placed or queued.",
   "unknownTotal": "Total not yet confirmed",
-  "unknownExpiry": "Expiry not yet confirmed"
+  "unknownExpiry": "Expiry not yet confirmed",
+  "sampleReserved": "This is a sample listing. Bids on it are open to sample bidders only, so your maximum was not set."
 }
