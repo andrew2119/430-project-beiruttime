@@ -62,14 +62,10 @@ async def replay(tx, actor, command, key, body):
     return digest, None
 
 
-async def record(tx, request, actor, command, key, digest, result, kind, recipient=False):
+async def record(tx, request, actor, command, key, digest, result, kind):
     await tx.execute('INSERT INTO directory_commands(actor_id,command,key,digest,result) VALUES($1,$2,$3,$4,$5::jsonb)', actor, command, key, digest, json.dumps(result))
-    data = {'resource_id': result.get('id', result.get('organization_id')), 'revision': result['revision']}
-    # A choice names the chosen business as its only recipient; never the customer.
-    if recipient:
-        data['organization_id'] = result['organization_id']
     await enqueue(tx, EventEnvelope(type=kind, source='service-operations', subject=result.get('organization_id', str(actor)), request_id=request.state.request_id,
-        data=data), ['business-notices' if recipient else 'communications'])
+        data={'resource_id': result.get('id', result.get('organization_id')), 'revision': result['revision']}), ['communications'])
 
 
 @router.get('/operations/{operation_id}')
@@ -236,5 +232,5 @@ async def choose(body: Choice, request: Request, actor=Depends(principal), idemp
             VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(actor_id) DO UPDATE SET organization_id=$3,capability=$4,purpose=$5,revision=$6,profile_revision=$7,updated_at=now() RETURNING *''',
             actor.actor.subject_id, row['id'] if row else uuid4(), body.organization_id, body.capability, body.purpose, body.expected_revision + 1, body.profile_revision)
         result = choice_result(row)
-        await record(tx, request, actor.actor.subject_id, 'choose', idempotency_key, digest, result, 'service.directory-choice-saved.v2', recipient=True)
+        await record(tx, request, actor.actor.subject_id, 'choose', idempotency_key, digest, result, 'service.directory-choice-saved.v1')
         return result

@@ -290,8 +290,7 @@ def main():
                 "items"
             ]
             rows = [row for row in personal + dealer if row["is_demo"]]
-            expected = len(json.loads((ROOT / "demo/listings.json").read_text())["listings"])
-            assert len(rows) == expected and all(row["status"] == "published" and row["photo_ids"] for row in rows)
+            assert len(rows) == 8 and all(row["status"] == "published" and row["photo_ids"] for row in rows)
             snapshots.append(sorted(row["id"] for row in rows))
         assert snapshots[0] == snapshots[1]
         for listing_id in snapshots[0]:
