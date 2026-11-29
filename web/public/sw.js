@@ -1,6 +1,8 @@
 /* Public assets only. Never cache HTML, API, RSC or credentials. */
 const CACHE = 'bt-public-v2';
 const LIMIT = 160;
+// Device notices: the worker shows one generic notice that opens the inbox.
+if (typeof importScripts === 'function') importScripts('/push-events.js');
 // The self-contained offline face intentionally uses a platform font: no network required.
 const OFFLINE_HTML = `<!doctype html>
 <html lang="en">

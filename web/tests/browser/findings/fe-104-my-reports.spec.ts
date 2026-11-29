@@ -1,0 +1,55 @@
+import {expect,test,type Page} from '@playwright/test';
+import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
+import en from '../../../features/inbox/en.json';
+import ar from '../../../features/inbox/ar.json';
+
+/*
+ * The inbox has a "My reports" section. Each report's status and the decision
+ * notice wait on the server, so until then it says a notice arrives here when
+ * a report is decided.
+ */
+
+const NOW=new Date('2026-11-28T10:00:00Z');
+const api='/api/web/v1',inbox=`${api}/communications/v1/inbox`;
+const BUYER='4d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d';
+const session={access_token:'test-token',token_type:'Bearer',expires_in:900,account:{id:BUYER,email:'buyer@example.test',display_name:'Test Buyer'},principal:{actor:{subject_id:BUYER,session_id:'session-1',organization_id:null},roles:['buyer','private_seller'],permissions:[],organizations:[],organization_grants:[]},access_fingerprint:'fingerprint-1'};
+const notice=(id:string,kind:string,destination:string|null)=>({id,kind,resource_id:`raw-reference-${id}`,resource_revision:3,event_time:'2026-11-28T09:00:00Z',read_at:null,cleared_at:null,revision:1,required:kind!=='quote_ready',sample:false,destination});
+const outage={status:503,body:{error:{code:'unavailable',request_id:'inbox-test'}}};
+type Answer={status?:number;body:unknown};
+/** Signs the buyer in and answers the inbox's own reads; each notice's destination answers its url; anything else is an outage. */
+async function serve(page:Page,{items,extra}:{items:ReturnType<typeof notice>[];extra?:(key:string,address:URL)=>Answer|undefined}){
+ await page.clock.setFixedTime(NOW);
+ await page.route('**/api/**',async route=>{
+  const request=route.request(),address=new URL(request.url()),key=`${request.method()} ${address.pathname}`;
+  const opened=address.pathname.match(/^\/api\/web\/v1\/communications\/v1\/inbox\/([^/]+)\/destination$/)?.[1];
+  const target=items.find(item=>item.id===opened)?.destination;
+  const answer:Answer=extra?.(key,address)
+   ??(key===`POST ${api}/identity/v1/accounts/refresh`?{body:session}
+   :key===`GET ${inbox}`?{body:{items,unread_count:items.length,total_count:items.length,next_cursor:null}}
+   :key===`GET ${inbox}/preferences`?{body:{optional_enabled:true,revision:1}}
+   :opened&&target?{body:{url:target}}
+   :outage);
+  await route.fulfill({status:answer.status??200,contentType:'application/json',body:JSON.stringify(answer.body)});
+ });
+}
+
+for(const {locale,theme} of PREFERENCES){
+ const t=locale==='ar'?ar:en;
+ test(`shows My reports with its interim line in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await serve(page,{items:[notice('4e5f6071-0000-4000-8000-000000000001','outbid','/watches/2b3c4d5e-6f70-4a81-9b2c-3d4e5f6a7b8c')]});
+  await page.goto(`/${locale}/inbox`);
+  const reports=page.getByRole('region',{name:t.myReports});
+  await expect(reports.getByRole('heading',{level:2,name:t.myReports})).toBeVisible();
+  await expect(reports.getByText(t.myReportsBody,{exact:true})).toBeVisible();
+  await expect(reports.getByRole('button'),'nothing to press until reports are listed').toHaveCount(0);
+ });
+
+ test(`keeps My reports on an empty inbox in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await serve(page,{items:[]});
+  await page.goto(`/${locale}/inbox`);
+  await expect(page.getByText(t.emptyInboxBody,{exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:t.myReports})).toBeVisible();
+ });
+}
