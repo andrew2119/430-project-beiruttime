@@ -156,6 +156,8 @@
   :where(.bt-image-pixels[data-instant], .bt-image-placeholder[data-instant]) { transition: none; }
   :where(.bt-row-motion[data-enter] .bt-image-pixels[data-instant], .bt-row-motion[data-enter] .bt-image-placeholder[data-instant]) { transition: opacity var(--bt-motion-image) var(--bt-ease-out); }
   :where(:where(.bt-placeholder)) { background: var(--bt-muted); animation: bt-placeholder-pulse var(--bt-motion-pulse) var(--bt-ease-colour) infinite; }
+  /* A waiting notice's mark turns once per unfinished-wait period. */
+  :where(.bt-toast-wait) { animation: bt-icon-wind var(--bt-motion-pulse) var(--bt-ease-constant) infinite; }
 
   :where(:where(.bt-nav-icon)) { position: relative; display: inline-grid; place-items: center; inline-size: 1.25rem; block-size: 1.25rem; flex: none; }
   :where(:where(.bt-nav-icon))::before { content: ""; position: absolute; inset: -0.25rem; border-radius: var(--bt-radius-pill); background: color-mix(in oklab, var(--bt-primary) 11%, transparent); opacity: 0; transition: opacity var(--bt-motion-fast) var(--bt-ease-colour); pointer-events: none; }
@@ -211,7 +213,7 @@
   :where(.bt-arrive[data-bt-arrival], .bt-section-arrive[data-bt-arrival], .bt-row-motion[data-enter]) { --bt-motion-kept-animation: var(--bt-motion-gentle); animation-name: bt-fade-in; transform: none; }
   :where(.bt-fold) { transition: none; }
   :where(.bt-pressable) { transform: none; }
-  :where(.bt-placeholder, .bt-nav-glyph) { animation: none; transform: none; opacity: 1; }
+  :where(.bt-placeholder, .bt-nav-glyph, .bt-toast-wait) { animation: none; transform: none; opacity: 1; }
   :where(.bt-nav-icon)::before { transition: none; }
   :where(.bt-row-motion[data-reorder], .bt-row-motion[data-resume]) { transition: none; transform: none; }
   :where(.bt-image-pixels, .bt-image-placeholder, .bt-segment-thumb) { transition: none; }
