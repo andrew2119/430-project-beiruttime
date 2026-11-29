@@ -54,6 +54,10 @@ async def option_receipt(tx, event):
     # Brand option events are receipt-only for the same reason.
     option_events.OptionEventData.model_validate(event.data)
 
+# Receipt-only types: accepted once, with or without the notice receipt tables, and never turned into a notice.
+RECEIPT_ONLY = {*CARE_PRODUCERS, *option_events.EVENT_TYPES}
+
+
 def handlers():
     return {'pricing.quote-created.v1': ('pricing', insert_notice),
             'pricing.quote-reviewed.v1': ('pricing', reviewed),
@@ -82,6 +86,11 @@ def authorize(request, source):
             raise HTTPException(403)
     except jwt.InvalidTokenError:
         raise HTTPException(401) from None
+
+
+def invalid_notice():
+    return PublicError('invalid_notice', 'Notice fields are invalid.', status=422,
+        details={'en': 'Reload the current record.', 'ar': 'أعد تحميل السجل الحالي.'})
 
 
 def conflict():
@@ -152,9 +161,14 @@ async def receive(event: EventEnvelope, request: Request):
     fingerprint = hashlib.sha256(json.dumps(facts, sort_keys=True).encode()).hexdigest()
     async with unit_of_work(request.app.state.pool, lock_key='notice-events') as tx:
         if not await receipt_schema_ready(tx):
-            if event.type not in {*NOTICE_TYPES, 'pricing.quote-reviewed.v1'}:
+            if event.type not in {*NOTICE_TYPES, 'pricing.quote-reviewed.v1', *RECEIPT_ONLY}:
                 raise HTTPException(503)
-            accepted = await consume(tx, 'L07.inbox', event, registration[1])
+            try:
+                accepted = await consume(tx, 'L07.inbox', event, registration[1])
+            except ValidationError:
+                if event.type not in RECEIPT_ONLY:
+                    raise
+                raise invalid_notice() from None
             return {'accepted': accepted}
         prior = await tx.fetchval('SELECT request_hash FROM l22_notice_events WHERE event_id=$1', event.id)
         if prior and prior != fingerprint:
@@ -163,8 +177,7 @@ async def receive(event: EventEnvelope, request: Request):
             try:
                 result = await registration[1](tx, event)
             except ValidationError:
-                raise PublicError('invalid_notice', 'Notice fields are invalid.', status=422,
-                    details={'en': 'Reload the current record.', 'ar': 'أعد تحميل السجل الحالي.'}) from None
+                raise invalid_notice() from None
             await tx.execute('INSERT INTO l22_notice_events VALUES($1,$2)', event.id, fingerprint)
         elif event.type == 'orders.payment-action-required.v3':
             result = await payment_required(tx, event)

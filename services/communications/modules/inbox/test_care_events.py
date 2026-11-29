@@ -30,8 +30,10 @@ RECEIPT_EVENTS = [CARE_FIXTURES / (name + '.v1.json') for name in
 
 
 class Connection:
-    def __init__(self):
+    def __init__(self, ready=True):
         self.statements = []
+        self.ready = ready
+        self.received = set()
 
     @asynccontextmanager
     async def transaction(self, **_):
@@ -41,12 +43,21 @@ class Connection:
         self.statements.append(' '.join(sql.split()))
 
     async def fetchval(self, sql, *args):
-        return True if 'to_regclass' in sql else None
+        if 'to_regclass' in sql:
+            return self.ready
+        if sql.lstrip().startswith('INSERT INTO inbox'):
+            # The shared event receipt: a repeated event ID is not newly accepted.
+            self.statements.append(' '.join(sql.split()))
+            if args[1] in self.received:
+                return None
+            self.received.add(args[1])
+            return args[1]
+        return None
 
 
 class Pool:
-    def __init__(self):
-        self.connection = Connection()
+    def __init__(self, ready=True):
+        self.connection = Connection(ready)
 
     @asynccontextmanager
     async def acquire(self, **_):
@@ -70,11 +81,11 @@ def envelope(fixture, **data):
     return {**event, 'id': str(uuid4()), 'data': {**event['data'], **data}}
 
 
-async def deliver(event, source=None):
+async def deliver(event, source=None, pool=None):
     app = FastAPI()
     app.include_router(inbox_events_router())
     app.state.settings = SimpleNamespace(service_auth_public_key=PUBLIC, auth_issuer=ISSUER)
-    app.state.pool = Pool()
+    app.state.pool = pool or Pool()
 
     @app.exception_handler(PublicError)
     async def public_error(request, error):
@@ -100,6 +111,19 @@ def test_care_and_brand_option_events_are_received_not_refused():
             ['INSERT INTO l22_notice_events VALUES($1,$2)'], name
 
 
+def test_care_and_brand_option_events_are_received_without_the_notice_receipt_tables():
+    # Regression: where the notice receipt tables are not set up, a receipt-only event was answered 503 and retried forever.
+    for fixture in RECEIPT_EVENTS:
+        pool, event = Pool(ready=False), envelope(fixture)
+        first, _ = asyncio.run(deliver(event, pool=pool))
+        again, _ = asyncio.run(deliver(event, pool=pool))
+        assert (first.status_code, first.json()) == (200, {'accepted': True}), fixture.name
+        assert (again.status_code, again.json()) == (200, {'accepted': False}), fixture.name
+        assert {str(item) for item in pool.connection.received} == {event['id']}, fixture.name
+        # Only the shared receipt is written; no notice row is created for anyone.
+        assert not any('l22_' in statement or 'l07_notices' in statement for statement in pool.connection.statements), fixture.name
+
+
 def test_care_event_from_another_service_is_still_refused():
     for fixture, other in ((RECEIPT_EVENTS[0], 'catalog'), (RECEIPT_EVENTS[-1], 'service-operations')):
         response, statements = asyncio.run(deliver({**envelope(fixture), 'source': other}))
@@ -110,7 +134,8 @@ def test_care_event_from_another_service_is_still_refused():
 @pytest.mark.parametrize('fixture', [RECEIPT_EVENTS[1], RECEIPT_EVENTS[5]], ids=lambda fixture: fixture.stem)
 @pytest.mark.parametrize('data', [{'recipient_id': str(uuid4())}, {'revision': 0}, {'revision': True},
                                   {'resource_id': 'not-a-reference'}])
-def test_care_event_with_a_recipient_or_invalid_reference_is_refused(fixture, data):
-    response, statements = asyncio.run(deliver(envelope(fixture, **data)))
+@pytest.mark.parametrize('ready', [True, False], ids=['receipt-tables', 'shared-receipt'])
+def test_care_event_with_a_recipient_or_invalid_reference_is_refused(fixture, data, ready):
+    response, statements = asyncio.run(deliver(envelope(fixture, **data), pool=Pool(ready)))
     assert response.status_code == 422
     assert not any('l22_notice_events' in statement or 'l07_notices' in statement for statement in statements)
