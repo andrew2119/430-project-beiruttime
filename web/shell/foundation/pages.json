@@ -2,10 +2,9 @@
   {
     "route": "/",
     "file": "web/app/(home)/page.tsx",
-    "view": "web/shell/foundation/home.tsx",
-    "kind": "static",
-    "reason": "Navigation labels and current access visibility only; no market answer is fabricated.",
-    "content": "[data-page-answer]",
+    "kind": "redirect",
+    "reason": "The bare address has no page of its own; it leads to Watches, the first page, in the reader's language.",
+    "content": "none",
     "read": "none",
     "proof": "owed"
   },
