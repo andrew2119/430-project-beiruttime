@@ -31,7 +31,9 @@ const LOOK: Record<WatchPart, T.MeshPhysicalMaterialParameters> = {
 
 // Sizes in centimetres. The dial faces +Z, 12 o'clock is +Y and 3 o'clock (the crown) is +X.
 const CASE_R = 2.0, CASE_BACK = -0.55, CASE_TOP = 0.32, BEZEL_IN = 1.7, BEZEL_TOP = 0.52;
-const STRAP_W = 1.76, STRAP_T = 0.16, LUG_END = 2.5, LUG_Z = -0.15;
+const STRAP_W = 1.76, STRAP_T = 0.16, LUG_END = 2.5, LUG_Z = -0.24;
+// The wrist the strap wraps round: an oval behind the case, as wide as the lugs reach and as deep as a real wrist.
+const WRIST = { y: 3.0, z: 2.0, centre: -2.45 };
 const TIME = { hour: 10, minute: 10, second: 35 };
 
 export type WatchModel = {
@@ -111,19 +113,23 @@ export function buildWatch(THREE: typeof import('three')): WatchModel {
   // Sapphire crystal: a shallow dome that lets the light through.
   add('crystal', lathe([[0, 0.58], [0.6, 0.575], [1.2, 0.555], [1.6, 0.53], [BEZEL_IN, 0.5]]));
 
-  // Strap: two leather halves leaving the lugs and curving round behind the case, open at the bottom like a watch on a stand.
-  const centre = -2.3, radius = Math.hypot(LUG_END, LUG_Z - centre), start = Math.atan2(LUG_END, LUG_Z - centre);
+  // Strap: one leather band, worn as on a wrist. Each half starts inside the case between its two lugs, runs out to the lug tips,
+  // bends down and wraps round the wrist behind the case; the halves meet underneath at a buckle in the case's metal.
   const band = new THREE.Shape();
   const w = STRAP_W / 2, t = STRAP_T / 2, round = 0.06;
   band.moveTo(-w + round, -t).lineTo(w - round, -t).quadraticCurveTo(w, -t, w, -t + round).lineTo(w, t - round).quadraticCurveTo(w, t, w - round, t)
     .lineTo(-w + round, t).quadraticCurveTo(-w, t, -w, t - round).lineTo(-w, -t + round).quadraticCurveTo(-w, -t, -w + round, -t);
-  for (const [from, to] of [[start, 2.45], [Math.PI * 2 - 2.45, Math.PI * 2 - start]]) {
-    const points = Array.from({ length: 33 }, (_, i) => {
-      const phi = from + ((to - from) * i) / 32;
-      return new THREE.Vector3(0, radius * Math.sin(phi), centre + radius * Math.cos(phi));
-    });
-    add('strap', new THREE.ExtrudeGeometry(band, { steps: 96, bevelEnabled: false, extrudePath: new THREE.CatmullRomCurve3(points) }));
+  const wrist = (phi: number): [number, number] => [WRIST.y * Math.sin(phi), WRIST.centre + WRIST.z * Math.cos(phi)];
+  const from = 1.45;
+  const path: [number, number][] = [[1.85, -0.17], [LUG_END, LUG_Z], [2.82, -0.7], [2.96, -1.3]];
+  for (let i = 0; i <= 12; i += 1) path.push(wrist(from + ((Math.PI - from) * i) / 12));
+  for (const side of [1, -1]) {
+    const points = path.map(([y, z]) => new THREE.Vector3(0, side * y, z));
+    add('strap', new THREE.ExtrudeGeometry(band, { steps: 160, bevelEnabled: false, extrudePath: new THREE.CatmullRomCurve3(points, false, 'centripetal') }));
   }
+  const under = WRIST.centre - WRIST.z, bar = 0.07;
+  for (const y of [-0.32, 0.32]) add('strap', new THREE.BoxGeometry(STRAP_W + 0.24, bar, bar).translate(0, y, under - t - bar / 2), materials.case);
+  for (const x of [-1, 1]) add('strap', new THREE.BoxGeometry(bar, 0.64 + bar, STRAP_T + 2 * bar).translate(x * (w + 0.05 + bar / 2), 0, under - bar / 2), materials.case);
 
   // Engraving: a circle on the case back whose letters are cut into the metal.
   const canvas = document.createElement('canvas');

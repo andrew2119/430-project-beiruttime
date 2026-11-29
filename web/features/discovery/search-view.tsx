@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, Select, Sheet, SheetContent, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, FoldPanel, Input, Select, Sheet, SheetContent, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
@@ -141,7 +142,7 @@ export default function SearchView() {
   const draft=draftState.key===criteriaKey?draftState.value:state;
   const edit=(field:keyof SearchState,value:string)=>setDraftState(current=>({...current,value:{...current.value,[field]:boundedValue(field,value)}}));
   const narrowed=(['brand','model','location','min_price','max_price'] as const).filter(field=>state[field]).length;
-  const [more,setMore]=useState(narrowed>0);
+  const [more,setMore]=useState(narrowed>0), moreId=useId();
   const [refine,setRefine]=useState(false);
   const refineButton=useRef<HTMLButtonElement>(null);
   const [comparison,setComparison]=useState<string[]>([]);
@@ -185,8 +186,10 @@ export default function SearchView() {
       <PageHeader title={t.title} count={t.intro} tools={<div className="discovery-filter-content">
         <div className="discovery-search-row"><Input className="discovery-search" label={t.search} name="q" type="search" value={draft.q} onValueChange={value=>edit('q',value)} placeholder={t.searchPlaceholder}/><Button type="submit">{t.apply}</Button></div>
         <div className="discovery-phone-only"><Button ref={refineButton} variant="outline" aria-haspopup="dialog" aria-expanded={refine} onClick={()=>setRefine(true)}>{t.filters}</Button></div>
-        <div className="discovery-sort-row discovery-desktop-only"><SaleFields draft={draft} edit={edit} t={t}/>{(!browsing||writeSearch(draft)!=='')&&<Link className="discovery-more" href={pathname} onClick={clearDraft}>{t.reset}</Link>}</div>
-        <div className="discovery-desktop-only"><Fold label={t.moreFilters} open={more} onOpenChange={setMore}><FilterFields draft={draft} edit={edit} t={t}/></Fold></div>
+        <div className="discovery-sort-row discovery-desktop-only"><SaleFields draft={draft} edit={edit} t={t}/>
+          <Button id={`${moreId}-trigger`} variant="outline" className="discovery-more-filters" aria-controls={moreId} aria-expanded={more} onClick={()=>setMore(!more)}>{t.moreFilters}<ChevronDown aria-hidden="true"/></Button>
+          {(!browsing||writeSearch(draft)!=='')&&<Link className="discovery-more" href={pathname} onClick={clearDraft}>{t.reset}</Link>}</div>
+        <FoldPanel id={moreId} labelledBy={`${moreId}-trigger`} open={more} className="discovery-desktop-only"><FilterFields draft={draft} edit={edit} t={t}/></FoldPanel>
       </div>}/>
     </form>
     <Sheet open={refine} onOpenChange={setRefine}><SheetContent form="bottom" title={t.filters} closeLabel={t.closeFilters} onCloseAutoFocus={event=>{event.preventDefault();refineButton.current?.focus({preventScroll:true});}}>

@@ -11,14 +11,14 @@ import manifest from '../../../demo/images-manifest.json';
  */
 export default function ImageCredits() {
   const locale=useLocale(),t=copy(locale);
-  return <PageFrame><PageHeader title={t.credits} lead={t.creditsIntro}/><PageBody>
+  return <PageFrame><PageHeader title={t.credits} count={t.creditsIntro}/><PageBody>
     <ul className="discovery-similar-list">{manifest.assets.map(asset=><li key={asset.id} id={`credit-${asset.id}`}><Card className="discovery-similar-item">
       <ImageFrame className="discovery-credit-frame" src={asset.local_url} alt={locale==='ar'?asset.alt_ar:asset.alt_en} width={asset.local_dimensions[0]!} height={asset.local_dimensions[1]!} placeholder={<span>{asset.title}</span>}/>
       <Badge>{t.demo}</Badge>
       <h2 className="discovery-subtitle"><bdi>{asset.title}</bdi></h2>
       <p className="discovery-credit"><bdi>{asset.author}</bdi> · <bdi>{asset.license}</bdi></p>
       <p className="discovery-help">{t.changes}</p>
-      <p className="discovery-header-links"><a className="discovery-text-link discovery-link-target" href={asset.source_url} target="_blank" rel="noreferrer">{t.source}</a><a className="discovery-text-link discovery-link-target" href={asset.license_url} target="_blank" rel="noreferrer">{t.license}</a></p>
+      <p className="discovery-header-links discovery-credit-links"><a className="discovery-text-link discovery-link-target" href={asset.source_url} target="_blank" rel="noreferrer">{t.source}</a><a className="discovery-text-link discovery-link-target" href={asset.license_url} target="_blank" rel="noreferrer">{t.license}</a></p>
     </Card></li>)}</ul>
   </PageBody></PageFrame>;
 }

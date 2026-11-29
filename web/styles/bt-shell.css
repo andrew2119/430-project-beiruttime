@@ -41,6 +41,8 @@
   :where(.bt-profile-name, .bt-profile-detail) { margin: 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :where(.bt-profile-name) { color: var(--bt-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-medium); line-height: 1rem; }
   :where(.bt-profile-detail) { color: var(--bt-muted-foreground); font-size: var(--bt-text-label, 0.625rem); line-height: 0.875rem; }
+  /* An email may be cut short; the guest line is written to fit and wraps rather than ever being cut. */
+  :where(.bt-profile-detail[data-wrap]) { white-space: normal; text-overflow: clip; }
   :where(.bt-profile-identity) :where(.bt-profile-action, .bt-theme-switch) { inline-size: 1.75rem; block-size: 1.75rem; min-inline-size: 1.75rem; min-block-size: 1.75rem; padding: 0; border-radius: var(--bt-radius-md); color: var(--bt-muted-foreground); transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
   :where(.bt-profile-action svg) { inline-size: 1rem; block-size: 1rem; }
   :where(.bt-profile-identity .bt-profile-action[aria-current="page"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); }
