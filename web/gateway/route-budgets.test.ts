@@ -81,6 +81,17 @@ it('budgets private-seller evidence submission and live application reads', () =
 });
 
 it.each([
+  ['/v1/businesses/manage/records', '/v2/businesses/manage/records'],
+  ['/v1/businesses/test-record/memberships', '/v2/businesses/test-record/memberships'],
+  ['/v1/private-reviews', '/v2/private-reviews'],
+  ['/v1/private-reviews/mine', '/v2/private-reviews/mine'],
+  ['/v1/private-reviews/test-record', '/v2/private-reviews/test-record'],
+  ['/v1/businesses', '/v2/businesses'],
+])('gives the v2 twin of %s the same route budget', (v1, v2) => {
+  expect(routeBudget('identity', 'GET', v2)).toBe(routeBudget('identity', 'GET', v1));
+});
+
+it.each([
   ['POST', '/v1/businesses', 59200],
   ['PATCH', '/v1/businesses/test-record', 298800],
   ['GET', '/v1/businesses/test-record', undefined],
