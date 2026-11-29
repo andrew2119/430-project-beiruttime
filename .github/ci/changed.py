@@ -11,7 +11,7 @@ each of the nine services, and the sprint-1 integration lanes. The first matchin
 Shared code, lockfiles, the workflow and CI files, and every path no rule knows reach every
 light suite, so an unmapped change can never shrink the check. Paths that only the full suite
 covers (documentation, image and Compose files) reach none, and the change is then checked by
-the plan alone; the full Tests run on a group pull request or on main still covers them.
+the plan alone; the full Tests run on every push and pull request still covers them.
 
 Writes services (a JSON list), web and lanes (true or false) and plan (the whole result as
 JSON) to GITHUB_OUTPUT when that is set, and a table of reasons to the job summary.
