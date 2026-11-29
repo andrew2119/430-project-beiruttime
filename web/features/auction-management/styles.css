@@ -19,7 +19,7 @@
 .auction-form + [role="status"] { margin-block-start:var(--ds-space-3); font-size:.75rem; }
 .auction-form + [role="status"]:empty { display:none; }
 .auction-list { display:grid; gap:var(--ds-space-4); min-inline-size:0; }
-.auction-list .bt-row-motion { margin-block-end:var(--ds-space-4); }
+.auction-list .pg-list-item { margin-block-end:var(--ds-space-4); }
 .auction-organization { inline-size:100%; max-inline-size:32rem; }
 .auction-organization .ui-select-value { direction:ltr; text-align:start; }
 .auction-row { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-space-3); flex-wrap:wrap; }
