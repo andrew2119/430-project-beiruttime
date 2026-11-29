@@ -228,12 +228,6 @@
       "bt-title-format": 2
     }
   },
-  "web/app/(image-credits)/image-credits/page.tsx": {
-    "sha256": "7a60d5ba1591214a26b86142c4f04ff5fd3c8d76d2d6ca4ae513e2230ffc7c68",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(intake)/business-intake/page.tsx": {
     "sha256": "a94367297cc6c4f4c965fc23fd8561b9151e7d809c93ae8d2329a2a1be2d35ca",
     "counts": {
@@ -365,12 +359,6 @@
     "sha256": "0d26cc68f3c609640935afbcaade7a4b1a4ada6e0cf209d17f4a8a4a9767f42b",
     "counts": {
       "bt-style-opaque": 2
-    }
-  },
-  "web/features/discovery/photo.tsx": {
-    "sha256": "d454e7a7c2949e0a9c4adb529176161a2f1836c876538370039cb1baa39105d8",
-    "counts": {
-      "jsx-a11y": 1
     }
   },
   "web/features/identity/styles.css": {

@@ -8,6 +8,7 @@ const sessionSlot=/^[A-Za-z0-9_-]{22}$/;
 function error(status: number, code: string, id: string) {
   return Response.json({ error: { code, message: status===503 ? 'Service is temporarily unavailable.' : 'The request could not be completed.', request_id:id, details:{} } },{status,headers:privateHeaders(id)});
 }
+const entityTag=/^(?:W\/)?"[\x21\x23-\x7e]{1,200}"$/;
 export function pathMatches(pattern: string, parts: string[]) {
   const expected=pattern.split('/').slice(1);
   return parts.length===expected.length && parts.every((part,i)=>/^[A-Za-z0-9_.-]{1,200}$/.test(part) && part!=='.' && part!=='..' && (expected[i].startsWith(':') || part===expected[i]));
@@ -40,7 +41,7 @@ export async function forward(request: Request, context: { params: Promise<{ ser
   const headers=new Headers();
   // Identity's own CSRF guard must receive the browser origin already validated here.
   if(validatedOrigin) headers.set('Origin',validatedOrigin);
-  for(const key of ['Authorization','Content-Type','Idempotency-Key','If-Match','Accept-Language']) { const value=request.headers.get(key); if(value) headers.set(key,value); }
+  for(const key of ['Authorization','Content-Type','Idempotency-Key','If-Match','If-None-Match','Accept-Language']) { const value=request.headers.get(key); if(value) headers.set(key,value); }
   if(service==='identity' && endpoint.forwardCookies?.length) {
     // A sample tab names its session slot; only that slot's refresh cookie travels with it.
     const slot=request.headers.get('X-BT-Session-Slot');
@@ -61,6 +62,9 @@ export async function forward(request: Request, context: { params: Promise<{ ser
   if(!(upstream instanceof Response)) return error(503,'unavailable',id);
   const responseHeaders=new Headers(privateHeaders(id));
   responseHeaders.set('Content-Type',upstream.headers.get('Content-Type')??'application/json');
+  // A list read the server can validate keeps its validator, so a revisit can ask whether it changed.
+  const etag=upstream.headers.get('ETag');
+  if(etag && entityTag.test(etag)) responseHeaders.set('ETag',etag);
   if(service==='identity' && endpoint.forwardCookies?.length) for(const cookie of upstream.headers.getSetCookie()) responseHeaders.append('Set-Cookie',cookie);
   return new Response(upstream.body,{status:upstream.status,headers:responseHeaders});
 }
