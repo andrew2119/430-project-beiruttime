@@ -83,7 +83,7 @@ def validate_step(step):
             raise EvidenceError("invalid_race_contract")
         if any(
             s.get("method") != "POST"
-            or s.get("path") != "/api/web/v1/orders/v1/reservations"
+            or s.get("path") != "/api/web/v1/orders/v1/exact-reservations"
             or not s.get("actor")
             or not s.get("operation_key")
             or not s.get("body", {}).get("watch_id")
@@ -333,8 +333,9 @@ class Runner:
                         expected_buyer = self.context["actors"][candidates[winner_index]["actor"]]["id"]
                         order = winner["order"]
                         if (
-                            loser.get("payment_authority") is not False
-                            or order["state"] != "awaiting_payment"
+                            loser.get("payment_authority", False) is not False
+                            or "order" in loser
+                            or order["state"] != "awaiting_notification"
                             or order.get("payment_authority") is not False
                             or order.get("watch_id") != first["watch_id"]
                             or order.get("buyer_id") != expected_buyer
@@ -345,7 +346,7 @@ class Runner:
                             or type(order.get("total_minor")) is not int
                             or not 0 <= order["total_minor"] <= 9000000000000000
                             or order.get("currency") not in ("USD", "LBP")
-                            or loser.get("code") != "watch_unavailable"
+                            or loser.get("code") != "watch_committed"
                         ):
                             raise AssertionError("Race granted invalid authority")
                         payload = {"winner": winner, "loser": loser}

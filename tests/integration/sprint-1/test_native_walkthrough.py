@@ -327,7 +327,7 @@ class NativeWalkthroughTests(unittest.TestCase):
 
     def test_pending_mutations_reuse_exact_command_after_restart(self):
         for service, route in (('auction', '/v1/auctions/lot/bids'),
-                               ('orders', '/v1/reservations')):
+                               ('orders', '/v1/exact-reservations')):
             with self.subTest(service=service):
                 self.walk.state = {'accounts': {'buyer-a': {'access_token': 'private-token'}}}
                 self.walk.phase = 'bids' if service == 'auction' else 'purchases'

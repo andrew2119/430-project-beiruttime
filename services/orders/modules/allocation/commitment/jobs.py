@@ -7,7 +7,7 @@ from bt_contracts.orders.allocation.guarded_v3 import CurrentJobDecision, JobBin
 from bt_contracts_core.errors import PublicError
 from service_app.orders_kernel import command, lock_watch, order_fact, audit
 from service_app.exact_quote import retain
-from service_app.payment_notices import ensure_payment_notice
+from service_app.payment_notices import assign_payment_recovery, ensure_payment_notice
 
 
 PROVIDER_TIMEOUT_SECONDS = 2
@@ -63,6 +63,7 @@ async def allocate_job(pool, binding: JobBinding, *, request_id, authority):
             """UPDATE l08_watches SET status='reserved',source_id=$2,source_kind=$3,
             revision=revision+1 WHERE id=$1""", binding.watch_id, binding.order_id, binding.order_kind,
         )
+        await assign_payment_recovery(tx, order)
         await ensure_payment_notice(tx, order, request_id)
         await audit(tx, binding.order_id, "user:" + str(binding.actor_id), "allocate-job",
                     "Exact accepted job scope and retained economics", order["revision"])

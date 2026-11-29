@@ -67,6 +67,7 @@ async def market(database_url, monkeypatch):
     )
     monkeypatch.setenv("BT_SERVICE_AUTH_PRIVATE_KEY", private)
     monkeypatch.setenv("BT_AUTH_ISSUER", "beirut-time-identity")
+    monkeypatch.setenv("BT_PAYMENT_RECOVERY_OPERATOR_ID", str(uuid4()))
     app = create_app(
         Settings(
             database_url=database_url,

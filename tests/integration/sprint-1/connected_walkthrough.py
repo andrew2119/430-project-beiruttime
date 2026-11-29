@@ -578,7 +578,7 @@ class Walkthrough:
         quotes={name:self.quote(name,listing['id'],listing['revision'],listing['facts']['price_minor'],'purchase','listing') for name in ['buyer-a','buyer-b']}
         available=self.call('orders','GET','/v1/listings/'+listing['id']+'/availability')
         def reserve(name):
-            return name,self.call('orders','POST','/v1/reservations',name,{'watch_id':listing['physical_watch_id'],'quote_id':quotes[name]['id'],'expected_revision':available['revision']})
+            return name,self.call('orders','POST','/v1/exact-reservations',name,{'watch_id':listing['physical_watch_id'],'quote_id':quotes[name]['id'],'expected_revision':available['revision']})
         with ThreadPoolExecutor(max_workers=2) as pool:
             results=list(pool.map(reserve,['buyer-a','buyer-b']))
         assert sorted(result['status'] for _,result in results)==['denied','succeeded'],results
