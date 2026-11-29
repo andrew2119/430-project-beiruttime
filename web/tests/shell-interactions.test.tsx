@@ -49,6 +49,6 @@ it('real profile/navigation props receive schema-limit, Arabic, emoji, whitespac
 });
 it('the real profile holds its pending target and offers revocation retry after local session clearing',async()=>{
   state.session={account:{display_name:'نور الهدى عبد الرحمن'}};let fail!:(reason:Error)=>void;signOut.mockImplementationOnce(()=>{state.session=null;return new Promise((_resolve,reject)=>{fail=reject;});}).mockResolvedValueOnce(undefined);
-  const profile=()=>render(()=>ShellProfile({locale:'en',path:'/internal/page'})), action=()=>elements(profile()).find(node=>node.type === Button && node.props.children === 'Sign out')!;
+  const profile=()=>render(()=>ShellProfile({locale:'en',path:'/internal/page'})), action=()=>elements(profile()).find(node=>node.type === Button && [node.props.children].flat().includes('Sign out'))!;
   const request=(action().props.onClick as ()=>Promise<void>)();expect(action()).toBeDefined();expect(action().props.busy).toBe(true);fail(new Error('offline'));await request;expect(action().props.busy).toBe(false);expect(action()).toBeDefined();await (action().props.onClick as ()=>Promise<void>)();expect(action()).toBeUndefined();expect(signOut).toHaveBeenCalledTimes(2);
 });
