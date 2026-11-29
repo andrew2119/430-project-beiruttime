@@ -9,5 +9,6 @@
 "refunded":"A simulated principal refund is confirmed. Collected fees are not refunded. Reload for the current remaining funds status.",
 "release_pending":"Simulated release pending. Reconcile the original operation with support; no payout is confirmed.",
 "released":"Simulated release confirmed. These funds are no longer held for checkout.",
-"reconciliation":"Money reconciliation requires support. No new payment or release is authorized. Reload the current status."
+"reconciliation":"Money reconciliation requires support. No new payment or release is authorized. Reload the current status.",
+"notStarted":"We could not start the payment. Nothing was charged."
 }
