@@ -18,7 +18,7 @@ PRODUCERS = {
     'approval': ('catalog', '/v2/customization-requests/{subject}/decisions', '/v2/brand-decision-operations/{operation}', 'approved'),
     'authorization': ('orders', '/internal/v1/brand-jobs', '/internal/v1/brand-jobs/operations/{operation}', 'authorized'),
     'repair_authorization': ('orders', '/internal/v1/service-jobs/paid-scope', '/internal/v1/brand-jobs/operations/{operation}', 'authorized'),
-    'work': ('service-operations', '/internal/v1/authorized-work/commands', '/internal/v1/authorized-work/operations/{operation}', 'recorded'),
+    'work': ('service-operations', '/v1/authorized-work/commands', '/v1/authorized-work/operations/{operation}', 'recorded'),
     'quality': ('service-operations', '/internal/v1/quality/records', '/internal/v1/quality/operations/{operation}', 'satisfactory'),
     'custody': ('orders', '/internal/v1/custody/commands', '/internal/v1/custody/{subject}/operations/{operation}', 'received'),
 }
