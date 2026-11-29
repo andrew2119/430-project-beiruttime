@@ -14,7 +14,7 @@ import { authenticatedRequest, useBuyerSession } from '@/features/proxy-bid/sess
 import { formatMinor } from '@/features/proxy-bid/money';
 import { discoveryApi } from './api';
 import { BrowseSections, useBrowse } from './browse';
-import { auctionLine, beirutTime, boundedValue, cleanedSearch, defaults, exactMoney, fill, readSearch, saleModes, saleStateLabel, searchRangeError, sellerLine, sorts, writeSearch, type SearchState } from './url-state';
+import { assuranceLine, auctionLine, beirutTime, boundedValue, cleanedSearch, defaults, exactMoney, fill, readSearch, saleModes, saleStateLabel, searchRangeError, sellerLine, sorts, writeSearch, type SearchState } from './url-state';
 import { Comparison, toggleComparison } from './compare';
 import { PublicPhoto } from './photo';
 import en from './en.json';
@@ -53,9 +53,15 @@ export function AuctionSummary({id,className,bidHref}:{id:string;className?:stri
 }
 
 /** Who is selling, read from the watch's own record until the list carries it. */
-function SellerSummary({id,t}:{id:string;t:Copy}) {
+/** What a buyer needs before opening the watch: its condition, what was checked, and who sells it. */
+function ListingFacts({id,t}:{id:string;t:Copy}) {
   const detail=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),retry:false,staleTime:60000});
-  return <p className="discovery-listing-seller" aria-busy={detail.isPending||undefined}>{detail.data?sellerLine(detail.data.seller,t):detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>;
+  const watch=detail.data;
+  return <div className="discovery-listing-facts" aria-busy={detail.isPending||undefined}>
+    {watch&&<p className="discovery-listing-condition">{t.condition} · {watch.condition||t.notStated}</p>}
+    {watch&&<p className="discovery-listing-assurance">{assuranceLine(watch.assurance,t)}</p>}
+    <p className="discovery-listing-seller">{watch?sellerLine(watch.seller,t):detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>
+  </div>;
 }
 
 type Reservation = BuyerWorkspace['reservations']['items'][number];
@@ -96,7 +102,7 @@ function WatchCard({watch,eager,locale,t,warm,compare,reservation}:{watch:WatchS
         <div className="discovery-listing-meta"><span>{watch.brand}</span><Badge>{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</div>
         <h3>{watch.title}</h3>
         <p><bdi dir="ltr">{watch.model}</bdi> · {watch.location}</p>
-        <SellerSummary id={watch.id} t={t}/>
+        <ListingFacts id={watch.id} t={t}/>
         {watch.sale_mode==='auction'?<AuctionSummary id={watch.id}/>:<div><small className="discovery-help">{t.listingPrice}</small><strong className="discovery-listing-price">{watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):t.listingPriceUnstated}</strong></div>}
       </div>
     </Link>

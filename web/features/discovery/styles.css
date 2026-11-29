@@ -144,6 +144,8 @@
 .discovery-listing-meta>span { margin-inline-end:auto; min-inline-size:0; overflow-wrap:anywhere; }
 .discovery-listing-copy h3 { font-size:0.875rem; line-height:1.4; font-weight:var(--ds-weight-strong); overflow-wrap:anywhere; }
 .discovery-listing-copy p { font-size:var(--ds-control-text); color:var(--muted-foreground); overflow-wrap:anywhere; }
+.discovery-listing-facts { display:grid; gap:var(--ds-gap-title); min-inline-size:0; }
+.discovery-listing-copy .discovery-listing-condition { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 .discovery-listing-seller,.discovery-listing-line { min-block-size:1lh; }
 .discovery-listing-line { color:var(--foreground); font-variant-numeric:tabular-nums; }
 .discovery-listing-price { display:block; font-size:0.875rem; font-weight:var(--ds-weight-heavy); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
