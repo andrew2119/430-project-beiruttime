@@ -47,7 +47,7 @@ export function Workspace({
   ].filter(item => item.visible).map(item => ({ ...item, href: `/${locale}${item.id}` }));
   return (
     <PageFrame>
-      <PageHeader title={title} lead={intro} tabs={<nav className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
+      <PageHeader title={title} count={intro} tabs={<nav className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
       <PageBody><div className="business-content">{children}</div></PageBody>
     </PageFrame>
   );
