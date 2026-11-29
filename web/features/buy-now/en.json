@@ -13,7 +13,7 @@
   "reload": "Reload current state",
   "loading": "Checking current state…",
   "signIn": "Sign in to continue",
-  "signInBody": "Your reservations and private requests belong only to your signed-in profile.",
+  "signInBody": "Create a free account or sign in to see your orders and reservations.",
   "available": "Available for a fixed-price reservation",
   "reserved": "This watch already has a commitment",
   "fenced": "This watch is fenced against another sale",
