@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { request } from '@/lib/api/client';
 import type { SlotContext } from '@/registry-types';
 import { ButtonLink } from '@beirut-time/ui/foundation';
-import { useQuoteCopy } from '@/features/pricing/s2-shared';
+import { useQuoteCopy } from '@/features/pricing/quote-shared';
 import en from '@/features/discovery/en.json';
 import ar from '@/features/discovery/ar.json';
 export default function WatchOffer({resourceId,locale}:SlotContext){
