@@ -3,7 +3,7 @@
     "route": "/",
     "file": "web/app/(home)/page.tsx",
     "kind": "redirect",
-    "reason": "The bare address has no page of its own; the landing rule in web/shell/foundation/landing.ts sends each person to the page they work from, in the reader's language, and a guest to Watches.",
+    "reason": "The bare address has no page of its own; the server sends a guest to Watches, and the landing rule in web/shell/foundation/landing.ts sends each signed-in person to the page they work from, in the reader's language.",
     "content": "none",
     "read": "none",
     "proof": "owed"
