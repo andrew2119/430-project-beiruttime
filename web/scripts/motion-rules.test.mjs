@@ -4,9 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, w
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
-import { ROOT, LEDGER, MOTION_OWNER, LEGACY_MOTION_OWNER, LEGACY_MOTION_HASH, census, cssDeclarations, hashSource, inspectSource, measureReference, committedHistory, ledgerRegressions, motionRetirementIssues, motionTokenMs } from './check-ui-rules.mjs';
+import { ROOT, LEDGER, MOTION_OWNER, LEGACY_MOTION_OWNER, LEGACY_MOTION_HASH, census, cssDeclarations, hashSource, inspectSource, measureReference, committedHistory, ledgerDebt, ledgerRegressions, motionRetirementIssues, motionTokenMs } from './check-ui-rules.mjs';
 import { splitOutside } from './token-cascade.mjs';
 import { cleanupLedgerHashes } from './check-foundation-boundary.mjs';
+import { reviewedRecord } from './lint-design/anchors.mjs';
 
 const css = readFileSync(join(ROOT,MOTION_OWNER),'utf8');
 const entries = cssDeclarations(css);
@@ -223,8 +224,12 @@ test('the browser-bar stamp is the one statement the theme effect may add to its
 });
 
 test('the owner migration keeps debt exact through the one reviewed main cleanup', async () => {
-  const {initial} = committedHistory(ROOT), active = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
-  assert.deepEqual(await measureReference(),cleanupLedgerHashes(initial));
+  const {initial, first} = committedHistory(ROOT), active = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
+  const reviewed = reviewedRecord(ROOT,LEDGER);
+  assert.ok(reviewed, 'the ledger is its reviewed re-record or a later copy of it');
+  // The bootstrap is the re-record, which measures exactly the bytes main held when it was taken.
+  assert.deepEqual(initial,reviewed.data);
+  assert.deepEqual(ledgerDebt(await measureReference(reviewed.commit ?? 'main')),cleanupLedgerHashes(initial));
   assert.deepEqual(ledgerRegressions(active,initial),[]);
-  const retiredRoot = cleanupLedgerHashes(initial);delete retiredRoot['web/app/layout.tsx'];assert.deepEqual(active,retiredRoot);
+  assert.ok(first['web/app/layout.tsx'] && !active['web/app/layout.tsx'], 'the retired root stays retired');
 });

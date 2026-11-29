@@ -5,20 +5,18 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { cleanupBoundaryHash } from './check-foundation-boundary.mjs';
+import { predates, reviewedRecord } from './lint-design/anchors.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 export const PAGE_TABLE = 'web/lib/page-speed/pages.json';
 export const PUBLIC_PAGE_TABLE = 'web/shell/foundation/pages.json';
 const PUBLIC_VIEWS = Object.freeze({
-  'web/app/(home)/page.tsx':'web/shell/foundation/home.tsx',
   'web/app/(home)/about/page.tsx':'web/shell/foundation/about.tsx',
   'web/app/(settings)/settings/page.tsx':'web/shell/settings.tsx',
 });
 const SHELL_REBUILDS = Object.freeze({
-  'web/shell/shell.tsx':'web/shell/shell-view.tsx',
   'web/shell/preferences.tsx':'web/shell/foundation/locale-control.tsx',
   'web/shell/profile-block.tsx':'web/shell/foundation/profile.tsx',
   'web/shell/providers.tsx':'web/shell/foundation/providers.tsx',
-  'web/shell/route-focus.tsx':'web/shell/foundation/route-focus.tsx',
 });
 export const MIGRATION = 'web/tests/page-migration.json';
 const hash = value=>createHash('sha256').update(value).digest('hex');
@@ -39,10 +37,11 @@ export function validatePageTable(table, featureOwners = new Map()) {
     if (feature && (typeof page.view !== 'string' || !page.view.startsWith(`${feature}/`) || !/^web\/features\/[a-z0-9-]+\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.tsx$/.test(page.view))) errors.push(`${page.route}: view must live in its feature folder`);
     if (PUBLIC_VIEWS[page.file] && (page.view !== PUBLIC_VIEWS[page.file] || page.kind !== 'static' || page.read !== 'none')) errors.push(`${page.route}: public composition and read policy must match the owned rebuild`);
     if (files.has(page.file) || routes.has(page.route)) errors.push(`Duplicate page ${page.route}`);files.add(page.file);routes.add(page.route);
-    if (!['static','reads'].includes(page.kind) || (page.kind === 'static' ? page.read !== 'none' : feature ? typeof page.read !== 'string' || !page.read.trim() || page.read === 'none' : page.read !== 'page-demo')) errors.push(`${page.route}: unreviewed read policy`);
+    if (page.kind === 'redirect' && (feature || Object.hasOwn(page,'view') || page.read !== 'none' || page.content !== 'none')) errors.push(`${page.route}: a redirect row names no view, no read and no content`);
+    if (!['static','reads','redirect'].includes(page.kind) || (page.kind !== 'reads' ? page.read !== 'none' : feature ? typeof page.read !== 'string' || !page.read.trim() || page.read === 'none' : page.read !== 'page-demo')) errors.push(`${page.route}: unreviewed read policy`);
     if (typeof page.reason !== 'string' || !page.reason.trim() || typeof page.content !== 'string' || !page.content.trim() || page.proof !== 'owed') errors.push(`${page.route}: missing reason/content or unmeasured verdict`);
-    if (!page.view && page.file !== 'web/app/internal/components/page.tsx') errors.push(`${page.route}: shared page view is required`);
-    if (!feature && page.view && (typeof page.view !== 'string' || !(/^(?:web\/internal\/[a-z0-9-]+\/view|web\/shell\/foundation\/(?:home|about)|web\/shell\/settings)\.tsx$/.test(page.view)))) errors.push(`${page.route}: invalid view source`);
+    if (!page.view && page.kind !== 'redirect' && page.file !== 'web/app/internal/components/page.tsx') errors.push(`${page.route}: shared page view is required`);
+    if (!feature && page.view && (typeof page.view !== 'string' || !(/^(?:web\/internal\/[a-z0-9-]+\/view|web\/shell\/foundation\/about|web\/shell\/settings)\.tsx$/.test(page.view)))) errors.push(`${page.route}: invalid view source`);
   }
   return errors;
 }
@@ -95,6 +94,22 @@ function rendersDeclaredView(file, source, view) {
   const walk = node=>{if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && names.has(node.tagName.getText(tree))) found = true;ts.forEachChild(node,walk);};
   walk(tree);return found;
 }
+/** A redirect row's page draws nothing: its default export only calls the
+ * router's redirect, and the file holds no markup a reader could ever see. */
+export function redirectsOnly(source) {
+  const tree = ts.createSourceFile('page.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX), names = new Set();
+  for (const node of tree.statements) if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier) && node.moduleSpecifier.text === 'next/navigation') {
+    const bindings = node.importClause?.namedBindings;
+    if (bindings && ts.isNamedImports(bindings)) for (const binding of bindings.elements) if ((binding.propertyName ?? binding.name).text === 'redirect') names.add(binding.name.text);
+  }
+  let markup = false;
+  const walk = node=>{if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) markup = true;ts.forEachChild(node,walk);};
+  walk(tree);
+  const page = tree.statements.find(node=>ts.isFunctionDeclaration(node) && node.modifiers?.some(mod=>mod.kind === ts.SyntaxKind.DefaultKeyword));
+  const body = page?.body?.statements ?? [];
+  const call = body.length === 1 && ts.isExpressionStatement(body[0]) ? body[0].expression : null;
+  return !markup && !!call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && names.has(call.expression.text);
+}
 export function featurePageContracts(root=ROOT) {
   const entries = [], owners = new Map();
   const directory = join(root,'web/features');
@@ -107,6 +122,31 @@ export function featurePageContracts(root=ROOT) {
   }
   return {entries,owners};
 }
+/**
+ * Composition debt: a registered page, or its declared view, that does not yet render the shared
+ * composition or share the read definition. Each entry holds the page and its view at their exact
+ * bytes, and while both match, the row's composition checks wait for its rebuild. A changed page
+ * or view must meet them: its entry no longer matches and must go. Like the frozen pages, the list
+ * can only shrink against the accepted record; no entry can be added or rehashed.
+ * @returns {Set<string>} the page files whose composition checks wait
+ */
+function compositionDebt(root,migration,accepted,registered,readOwned,errors) {
+  const held = new Set(), seen = new Set(), debt = migration.composition;
+  if (debt === undefined) return held;
+  if (!debt || typeof debt !== 'object' || !debt.reason?.trim() || !Array.isArray(debt.pages)) {errors.push('Composition debt needs its reason and exact pages');return held;}
+  for (const entry of debt.pages) {
+    const page = registered.get(entry?.file);
+    if (!page || page.view !== entry.view) {errors.push(`${entry?.file}: composition debt names no registered page and view`);continue;}
+    if (seen.has(entry.file)) {errors.push(`${entry.file}: duplicate composition debt entry`);continue;}
+    seen.add(entry.file);
+    const before = accepted?.composition?.pages?.find(prior=>prior.file === entry.file), atMain = (file,digest)=>{const main = optionalGit(root,'main',file);return main != null && hash(main) === digest;};
+    if (accepted ? !before || JSON.stringify(before) !== JSON.stringify(entry) : !atMain(entry.file,entry.sha256) || !atMain(entry.view,entry.viewSha256)) {errors.push(`${entry.file}: composition debt cannot grow or be rehashed`);continue;}
+    const source = readOwned(entry.file), view = readOwned(entry.view);
+    if (source == null || view == null || hash(source) !== entry.sha256 || hash(view) !== entry.viewSha256) {errors.push(`${entry.file}: page or view changed, so it must meet the shared composition; remove its composition debt entry`);continue;}
+    held.add(entry.file);
+  }
+  return held;
+}
 export function pageContractIssues(root=ROOT) {
   let features;
   try {features = featurePageContracts(root);} catch {return ['Invalid feature delivery contract'];}
@@ -114,7 +154,9 @@ export function pageContractIssues(root=ROOT) {
   if (errors.length) return errors;
   const readOwned = file=>{try {const actual = realpathSync(join(root,file)), path = relative(realpathSync(root),actual);if (path === '..' || path.startsWith('../') || isAbsolute(path)) throw new Error('outside');return readFileSync(actual,'utf8');} catch {errors.push(`${file}: source is missing or outside this checkout`);return null;}};
   if (!migration.reason?.trim() || !Array.isArray(migration.pages)) return [...errors,'Migration debt needs its reason and exact pages'];
-  const acceptedText = optionalGit(root,'HEAD',MIGRATION), accepted = acceptedText ? JSON.parse(acceptedText) : null;
+  // HEAD's copy is the accepted record; one taken before the reviewed re-record is read as it.
+  const acceptedText = optionalGit(root,'HEAD',MIGRATION), reviewed = reviewedRecord(root,MIGRATION);
+  const accepted = acceptedText && predates(root,reviewed,'HEAD') ? reviewed.data : acceptedText ? JSON.parse(acceptedText) : null;
   const frozen = new Map(migration.pages.map(page=>[page.file,page]));
   if (frozen.size !== migration.pages.length) errors.push('Duplicate migration entry');
   for (const page of migration.pages) {
@@ -133,17 +175,15 @@ export function pageContractIssues(root=ROOT) {
     const source = readOwned(file), rebuilt = SHELL_REBUILDS[file];
     if (rebuilt) {
       if (source == null || !rendersDeclaredView(file,source,rebuilt)) errors.push(`${file}: shell rebuild must render its shared composition`);
-      if (file === 'web/shell/shell.tsx') {
-        const view = readOwned(rebuilt);
-        if (view == null || !rendersDeclaredView(rebuilt,view,'web/shell/shell-boundary.tsx')) errors.push(`${file}: shell rebuild must use the single boundary`);
-      }
     } else if (source == null || hash(source) !== digest) errors.push(`${file}: frozen shell changed`);
   }
   const registered = new Map(table.map(page=>[page.file,page]));
   for (const file of pagesIn(root)) if (!registered.has(file) && !frozen.has(file)) errors.push(`${file}: page has no delivery contract or frozen-debt reason`);
+  const held = compositionDebt(root,migration,accepted,registered,readOwned,errors);
   for (const page of table) {
     if (readOwned(page.file) == null) errors.push(`${page.file}: page contract has no owned page`);
-    if (page.view) {
+    if (page.kind === 'redirect' && !redirectsOnly(readOwned(page.file) ?? '')) errors.push(`${page.file}: a redirect row must only redirect`);
+    if (page.view && !held.has(page.file)) {
       const entry = readOwned(page.file) ?? '';
       if (!rendersDeclaredView(page.file,entry,page.view)) errors.push(`${page.file}: page must render its declared view`);
       const source = readOwned(page.view) ?? '';

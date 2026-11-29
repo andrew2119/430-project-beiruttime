@@ -18,7 +18,25 @@ From the repository root, with the pinned package manager:
 - `pnpm --filter beirut-time-web one-system` audits buttons, cards, chips, tabs and toggles across every page and shared sheet (BT-UI-73 to BT-UI-78).
 - `pnpm --filter beirut-time-web docs:components` checks that every public foundation component has its usage doc (BT-UI-72).
 - `pnpm --filter beirut-time-web test:design-rules` tests the `bt-design` lint rules, the one-system audit and the component docs check.
+- `pnpm --filter beirut-time-web test:scripts` runs every node test in `web/scripts`, and `test` runs it after the unit and feature tests.
 - `pnpm --filter beirut-time-web test:e2e` runs the browser checks in `web/tests/browser`, and `pnpm --filter beirut-time-web a11y` runs only their accessibility scan. They run on the continuous integration browser job, not as a quick local check.
+
+### Browser floors
+
+The marketplace supports the browsers below at the version shown and newer.
+`browserslist` in `web/package.json` lists the same floors, so the build compiles for them and no older browser.
+Grid, oklch colours, colour mixing and container queries carry layout and colour with no fallback, and every floor supports all four.
+The browser suite runs Chromium and WebKit only, in the projects each row names; every run records its engine, its version and those four features, and a run without them fails (`web/tests/browser/a11y/axe.spec.ts`).
+Firefox is supported at its floor and is not run in the browser suite.
+`web/scripts/browser-projects.test.mjs` holds this table, the browser list and the suite's projects to one another.
+
+| Browser | Oldest supported | Browser list entry | Run in the browser suite |
+|---|---|---|---|
+| Chrome | 119 | `Chrome >= 119` | `desktop-chromium`, `phone-chromium`, `reduced-motion` |
+| Edge | 119 | `Edge >= 119` | `desktop-chromium`, `phone-chromium`, `reduced-motion` |
+| Firefox | 128 | `Firefox >= 128` |  |
+| Safari | 16.4 | `Safari >= 16.4` | `phone-webkit`, `desktop-webkit` |
+| iOS | 16.4 | `iOS >= 16.4` | `phone-webkit`, `desktop-webkit` |
 
 ### Recorded debt
 
@@ -190,6 +208,8 @@ Focused tests assert both languages' exact parts, negative, zero, one, large, de
 
 The audit reads every page and shared component in `web/` and `packages/ui/src/`, skipping tests, scripts and fixtures.
 A raised Button is one that asks for the raised look; a Button inside a pop-up's close part and a ButtonLink drawn as an inline link are the flat exceptions BT-UI-75 allows.
+A row of the shell's navigation is a destination, not an action, so it stays outside the `flat-action` count: a foundation Button, ButtonLink or PopoverTrigger in `web/shell/foundation/` or any folder inside it, whose class list always holds the exact token `bt-destination`.
+"Always" means every class value the expression can give holds it: a plain string, the fixed text of a template, or every branch of a condition; a token reached only through `&&`, `||`, an object key or a call argument does not count.
 The controls' own internals draw their native buttons and stay outside the button counts: the Button, Switch, Select, select menu and select option parts, and the Segmented switch and its thumb.
 The offline page in `web/public/sw.js` is a plain document outside the app and is not audited.
 The design redlines overlay drawn under `[data-redlines]` outlines components on purpose and is not a button outline.

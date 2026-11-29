@@ -1,0 +1,75 @@
+import { test, expect } from '@playwright/test';
+import { readFocusIndicator } from '../helpers/focus-indicator';
+
+/**
+ * A new page announces itself by its heading: client navigation moves focus to the first h1
+ * without a ring and without scrolling the page past it, the skip link reaches the content,
+ * and a language-only change keeps focus and scroll where the reader left them.
+ */
+
+test('the skip link reaches the main content', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/en/watches');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+});
+
+for (const locale of ['en', 'ar'] as const) {
+  test(`client navigation in ${locale} focuses the destination heading with no ring`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${locale}/watches`);
+    const documents: string[] = [];
+    page.on('request', request => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents.push(request.url());
+    });
+    const about = page.locator('.bt-shell-rail').getByRole('link', { name: locale === 'en' ? 'Our perspective' : 'رؤيتنا', exact: true });
+    await about.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/${locale}/about$`));
+    const heading = page.locator('main h1');
+    await expect(heading).toBeFocused();
+    const indicator = (await heading.evaluate(readFocusIndicator))!;
+    expect(indicator.ratio, 'a heading that only receives focus paints no ring').toBe(1);
+    expect(indicator.rings).toEqual([]);
+    expect(await page.locator('main').evaluate(node => node.scrollTop)).toBe(0);
+    expect(documents).toEqual([]);
+  });
+}
+
+test('a language-only change keeps focus on the language row and the scroll where it was', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/en/watches');
+  await page.locator('main').evaluate(node => node.scrollTo({ top: 200, behavior: 'instant' }));
+  const before = await page.locator('main').evaluate(node => node.scrollTop);
+  const language = page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' });
+  await language.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/ar\/watches$/);
+  await expect(page.locator('main h1')).not.toBeFocused();
+  const row = page.locator('.bt-shell-rail').getByRole('button', { name: 'English' });
+  await expect(row).toBeFocused();
+  expect(await page.locator('main').evaluate(node => node.scrollTop)).toBeCloseTo(before, -1);
+});
+
+test('the language switch cross-fades once and settles in the new direction', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/en/watches');
+  await page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-bt-theme-transition', '');
+  await expect(page.locator('html')).not.toHaveAttribute('data-bt-theme-transition', '', { timeout: 2000 });
+  await expect(page.locator('.bt-shell')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('.bt-shell')).toHaveAttribute('lang', 'ar');
+});
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('the language switch changes in place without a cross-fade', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/en/watches');
+    await page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' }).click();
+    await expect(page.locator('.bt-shell')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('html')).not.toHaveAttribute('data-bt-theme-transition', '');
+  });
+});

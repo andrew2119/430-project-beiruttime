@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from 'next/link';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { readMotionToken, markMotionInput } from '@beirut-time/ui/motion';
+import { readMotionToken } from '@beirut-time/ui/motion';
 import { NavigationIcon, type NavigationDestination } from '@/shell/navigation-icon';
 import { usePageWarmingRunning } from '@/lib/page-speed/running';
 import { delayedPending } from '@/lib/page-speed/delay';
@@ -20,14 +20,16 @@ function DestinationIcon({id,active,path,owner}: {id:NavigationDestination;activ
   const {pending} = useLinkStatus();
   return pending ? <DelayedIcon key={path} id={id} active={active} owner={owner}/> : <NavigationIcon id={id} active={active}/>;
 }
+/** One destination recipe: rail rows, page tabs, the phone dock and the 28px footer rows. */
+type Appearance = 'row'|'tab'|'dock'|'foot';
 /** Full-route prefetch remains until the lazy warmer has installed listeners.
  * Registered destinations share route intent. Native links keep new-tab and
  * modified-click behavior; pending feedback never replaces or moves the label. */
-export function DestinationLink({href,label,icon,active=false,disabled=false,path,appearance='row'}: {href:string;label:string;icon:NavigationDestination;active?:boolean;disabled?:boolean;path:string;appearance?:'row'|'tab'}) {
+export function DestinationLink({href,label,icon,active=false,disabled=false,path,appearance='row'}: {href:string;label:string;icon:NavigationDestination;active?:boolean;disabled?:boolean;path:string;appearance?:Appearance}) {
   const running = usePageWarmingRunning(), owner = useRef<HTMLAnchorElement|null>(null);
   return <Link ref={owner} href={href} prefetch={disabled ? false : pageFor(href) && running ? false : true} aria-current={active ? 'page' : undefined} aria-disabled={disabled || undefined} tabIndex={disabled ? -1 : undefined}
-    className={appearance === 'tab' ? 'bt-destination bt-destination-tab bt-pressable' : 'bt-destination bt-pressable'}
-    onClick={event=>{if (disabled) event.preventDefault();}} onPointerDown={event=>markMotionInput(event.currentTarget,'pointer')} onKeyDown={event=>{markMotionInput(event.currentTarget,'keyboard');if (disabled && ['Enter',' '].includes(event.key)) event.preventDefault();}} onFocus={event=>{if (event.currentTarget.matches(':focus-visible')) markMotionInput(event.currentTarget,'keyboard');}}>
+    className={appearance === 'tab' ? 'bt-destination bt-destination-tab bt-pressable' : appearance === 'dock' ? 'bt-destination bt-destination-dock bt-pressable' : appearance === 'foot' ? 'bt-destination bt-destination-foot bt-pressable' : 'bt-destination bt-pressable'}
+    onClick={event=>{if (disabled) event.preventDefault();}} onKeyDown={event=>{if (disabled && ['Enter',' '].includes(event.key)) event.preventDefault();}}>
     <DestinationIcon id={icon} active={active} path={path} owner={owner}/><span className="bt-destination-label">{label}</span>
   </Link>;
 }
