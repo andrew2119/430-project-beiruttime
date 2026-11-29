@@ -5,7 +5,7 @@ import { validateProfile } from '../../../../web/features/seller-profile/validat
 const mounted=vi.hoisted(()=>({locale:'en',query:{data:undefined as unknown,error:undefined as unknown,isPending:false,isFetching:false,isError:false,refetch:()=>{}}}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>mounted.locale}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>mounted.query}));
-vi.mock('@/features/seller-profile/read',()=>({useSellerRefresh:()=>{},useSellerRead:()=>mounted.query}));
+vi.mock('@/features/seller-profile/read',()=>({useSellerRefresh:()=>{},useSellerRead:()=>mounted.query,useOpenCases:()=>[]}));
 import SellerProfile from '../../../../web/features/seller-profile/view';
 import { ApiError } from '../../../../web/lib/api/client';
 
@@ -47,20 +47,21 @@ describe('public seller response boundary',()=>{
   mounted.query={...mounted.query,error:undefined,isError:false,isPending:false,isFetching:false,data:{...source,listings:{state:'ready',items:[{id:'watch-1',title:'ساعة Watch ⌚'}],total:1,page:1,page_size:20}}};
   expect(renderToStaticMarkup(<SellerProfile id="seller-1"/>)).toContain(`href="/${locale}/watches/watch-1"`);
  });
- it.each(['en','ar'])('keeps header controls focusable through waiting and failure in %s',locale=>{
+ it.each(['en','ar'])('puts listing page controls under the list and offers to try again only in the error box in %s',locale=>{
   mounted.locale=locale;
-  for (const status of [
-   {data:source,error:undefined,isPending:false,isFetching:false,isError:false},
-   {data:undefined,error:undefined,isPending:true,isFetching:true,isError:false},
-   {data:undefined,error:new ApiError(503,'unavailable','read-1'),isPending:false,isFetching:false,isError:true},
-  ]) {
-   mounted.query={...mounted.query,...status};
-   const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
-   const header=html.slice(html.indexOf('<header'),html.indexOf('</header>'));
-   expect(header.match(/<button /g)).toHaveLength(3);
-   expect(header).not.toMatch(/<button[^>]*\sdisabled=/);
-
-  }
+  const t=locale==='ar'?{retry:'حاول مجدداً',previous:'الصفحة السابقة',next:'الصفحة التالية'}:{retry:'Try again',previous:'Previous page',next:'Next page'};
+  mounted.query={...mounted.query,data:{...source,listings:{state:'ready',items:[{id:'watch-1',title:'Watch'}],total:45,page:1,page_size:20}},error:undefined,isPending:false,isFetching:false,isError:false};
+  let html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
+  expect(html.slice(html.indexOf('<header'),html.indexOf('</header>'))).not.toContain('<button');
+  expect(html.indexOf(t.previous)).toBeGreaterThan(html.indexOf('watch-1'));
+  expect(html).toContain(t.next);
+  expect(html).not.toContain(t.retry);
+  expect(html).not.toMatch(/<button[^>]*\sdisabled=/);
+  mounted.query={...mounted.query,data:undefined,error:new ApiError(503,'unavailable','read-1'),isPending:false,isFetching:false,isError:true};
+  html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
+  expect(html).toContain(locale==='ar'?'صفحة هذا البائع غير متاحة بعد':'This seller page is not available yet');
+  expect(html.match(/<button /g)).toHaveLength(1);
+  expect(html.slice(html.indexOf('role="alert"'))).toContain(t.retry);
  });
  it('renders stale response and pending reference',()=>{
   mounted.locale='en';

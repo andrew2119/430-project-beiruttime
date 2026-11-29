@@ -57,10 +57,6 @@
       "web/app/(fit-measurement)/care/fit/error.tsx": {
         "flat-action": 1
       },
-      "web/app/(image-credits)/image-credits/page.tsx": {
-        "hand-built-card": 1,
-        "root-import": 1
-      },
       "web/app/(inspections)/operations/inspections/error.tsx": {
         "flat-action": 2
       },
@@ -92,10 +88,6 @@
       },
       "web/features/auction-management/studio.tsx": {
         "flat-action": 8,
-        "root-import": 1
-      },
-      "web/features/auction-policy/page.tsx": {
-        "flat-action": 3,
         "root-import": 1
       },
       "web/features/auction-policy/panel.tsx": {
@@ -230,38 +222,28 @@
         "flat-action": 6
       },
       "web/features/discovery/compare.tsx": {
-        "flat-action": 3,
-        "root-import": 1
+        "flat-action": 3
       },
       "web/features/discovery/history.tsx": {
-        "flat-action": 3,
-        "root-import": 1
+        "flat-action": 3
       },
       "web/features/discovery/photo.tsx": {
-        "flat-action": 2,
-        "hand-built-toggle": 1,
-        "raw-button": 2,
-        "root-import": 1
+        "flat-action": 1
       },
       "web/features/discovery/search-view.tsx": {
-        "flat-action": 6,
-        "hand-built-card": 2,
-        "root-import": 1
+        "flat-action": 6
       },
       "web/features/discovery/seller-view.tsx": {
-        "flat-action": 5,
-        "root-import": 1
+        "flat-action": 4
       },
       "web/features/discovery/similar.tsx": {
-        "flat-action": 3,
-        "root-import": 1
+        "flat-action": 1
       },
       "web/features/discovery/styles.css": {
-        "family-redraw": 10
+        "family-redraw": 4
       },
       "web/features/discovery/watch-view.tsx": {
-        "flat-action": 2,
-        "root-import": 1
+        "flat-action": 2
       },
       "web/features/disputes/fields.tsx": {
         "flat-action": 1
@@ -343,9 +325,6 @@
       },
       "web/features/listing-questions/view.tsx": {
         "flat-action": 18
-      },
-      "web/features/live-bids/live-auction.tsx": {
-        "root-import": 1
       },
       "web/features/message-photos/view.tsx": {
         "flat-action": 12
@@ -481,7 +460,7 @@
         "flat-action": 12
       },
       "web/features/seller-profile/view.tsx": {
-        "flat-action": 4
+        "flat-action": 3
       },
       "web/features/service-directory/auth-action.tsx": {
         "flat-action": 2
@@ -543,9 +522,6 @@
       },
       "web/internal/page/view.tsx": {
         "flat-action": 2
-      },
-      "web/shell/foundation/about.tsx": {
-        "flat-action": 1
       },
       "web/shell/foundation/profile.tsx": {
         "flat-action": 1
