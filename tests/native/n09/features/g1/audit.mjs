@@ -104,7 +104,7 @@ async function audit(ctx,mode) {
   if(mode==='negative') {
     const other=await ctx.actor('buyer');
     await ctx.signIn('buyer'); await ctx.page.goto('/operations/audit');
-    await visible(ctx,ar?'رُفض الوصول الخاص':'Private access denied');
+    await visible(ctx,ar?'لا توجد صلاحية تدقيق لهذا الحساب':'This account has no audit access');
     const denied=await ctx.api('communications','GET',`/v1/audit-references?${new URLSearchParams({
       schema_version:'audit-references.v1',source:'trust',operation_id:id,organization_id:organization,
       after:started.toISOString(),before:end.toISOString(),offset:'0',limit:'20',
