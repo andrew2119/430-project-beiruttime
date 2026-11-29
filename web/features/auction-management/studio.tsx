@@ -10,6 +10,7 @@ import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState, refreshSession, authenticatedRequest, signInHref } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
 import { readNonSecretDraft, saveNonSecretDraft } from '@/shell/private-state';
+import { useBusinessLabel } from '@/features/business/mine';
 import { auctionBase, Auction, command, displayMinor, errorCopy, incrementBands, minor, Outcome, reviewSchedule, type ScheduleReview } from './api';
 import en from './en.json';
 import ar from './ar.json';
@@ -26,10 +27,11 @@ function StudioScope({session,locale,sessionState}:{session:ReturnType<typeof us
   const permitted=session?.principal.organization_grants.filter(grant=>grant.permissions.includes('identity.listings.publish'))??[];
   const [choice,setChoice]=useState(()=>owner?readNonSecretDraft(owner,'auction-organization')??session?.principal.actor.organization_id??'':'');
   const organization=permitted.some(grant=>grant.organization_id===choice)?choice:'';
+  const businessLabel=useBusinessLabel(permitted.length>0);
   const control=permitted.length?<label className="auction-organization">{t.organization}<Select aria-label={t.organization} value={organization} onValueChange={next=>{
     setChoice(next);
     if(owner) { try { saveNonSecretDraft(owner,'auction-organization',next); } catch { /* Optional convenience only. */ } }
-  }} options={[{value:'',label:t.individual},...permitted.map(grant=>({value:grant.organization_id,label:grant.organization_id}))]}/></label>:null;
+  }} options={[{value:'',label:t.individual},...permitted.map(grant=>({value:grant.organization_id,label:businessLabel(grant.organization_id)}))]}/></label>:null;
   return <AuctionStudioView key={organization||'individual'} session={session} locale={locale} organization={organization} organizationControl={control} sessionState={sessionState}/>;
 }
 function AuctionStudioView({session,locale,organization,organizationControl,sessionState}:{session:ReturnType<typeof useSession>;locale:'en'|'ar';organization:string;organizationControl:React.ReactNode;sessionState:ReturnType<typeof useSessionState>}) {
