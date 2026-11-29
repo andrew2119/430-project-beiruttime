@@ -37,6 +37,13 @@ PUBLICATION_CATEGORIES = frozenset({
 })
 PUBLICATION_UPSTREAMS = frozenset({'identity', 'pricing', 'orders'})
 PUBLICATION_STDERR_LIMIT = 4096
+# Exit status kept only for "waiting for a review": an unfinished run, never a success (0),
+# a failure (1) or a usage error (2).
+REVIEW_WAITING_EXIT = 3
+
+
+class PublicationWaiting(Exception):
+    """Publication waits for a person's listing review: the expected next step, not a failure."""
 
 
 def publication_failure(stderr_tail):
@@ -176,10 +183,13 @@ class Walkthrough:
         if status == 0:
             return
         diagnostic = publication_failure(stderr_tail)
+        # Only Catalog's 409 says a listing waits for its review; a 503 stays an outage.
+        waiting = status is not None and diagnostic is not None and (
+            diagnostic['category'], diagnostic['http_status']) == ('publication_review_pending', 409)
         record = {
             'exit_code': status,
             'timed_out': status is None,
-            'exception_type': ('TimeoutExpired' if status is None else
+            'exception_type': ('TimeoutExpired' if status is None else 'PublicationWaiting' if waiting else
                                'PublicationUnavailable' if diagnostic else 'ChildProcessError'),
             'failure_category': diagnostic['category'] if diagnostic else ('timeout' if status is None else None),
             'http_status': diagnostic['http_status'] if diagnostic else None,
@@ -190,6 +200,9 @@ class Walkthrough:
             json.dump(record, stream)
         if status is None:
             raise RuntimeError('Local command timed out; connected proof incomplete') from None
+        if waiting:
+            raise PublicationWaiting('Publication is waiting for a listing possession review. Take the listing-review '
+                                     'steps for the next private demo listing, then rerun publication.')
         raise RuntimeError('Local command failed; private diagnostic review required')
 
     def execute(self, command, env):
@@ -884,6 +897,10 @@ def main():
             walk.listing_review(args.listing_reference, args.review_action, args.review_file, args.reviewer_credentials)
         else:
             walk.run_phase(args.phase)
+    except PublicationWaiting as waiting:
+        # The publication phase stays unfinished, so the same command resumes it after the review.
+        print(waiting)
+        raise SystemExit(REVIEW_WAITING_EXIT) from None
     finally:
         try:
             (walk.run_dir/(args.phase+'-evidence.json')).write_text(json.dumps(walk.evidence,indent=2))
