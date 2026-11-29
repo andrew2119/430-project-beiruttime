@@ -68,7 +68,7 @@ describe('Buyer-area presentation contract',()=>{
         currency:'USD',amount_minor:50000,revision:1,updated_at:'2030-01-01T00:00:00Z',status:'draft'}],
     });
     const html=render(<BuyingPage/>);
-    expect(html).toContain('pg-list-item');expect(html).toContain('ui-select');
+    expect(html).toContain('bt-row-motion');expect(html).toContain('ui-select');
     expect(html).toContain(draftSubject);expect(html).toContain(buyingCopy.draft);
     expect(button(html,buyingCopy.edit)).not.toContain('disabled=""');
     expect(button(html,buyingCopy.sendOffer)).toContain('disabled=""');
@@ -109,7 +109,7 @@ describe('Buyer-area presentation contract',()=>{
     client.setQueryData(['l13-context',owner,listingId],{watch,listing:{id:listingId,revision:2,
       physical_watch_id:watch.watch_id,is_demo:true,facts:{brand:'Test Brand',model:'Selected Model',currency:'USD',price_minor:500000}}});
     const html=render(<Checkout watchId={watch.watch_id}/>);
-    expect(html).toContain('hx-head');expect(html).toContain('ui-card');expect(html).toContain('pg-list-item');
+    expect(html).toContain('hx-head');expect(html).toContain('ui-card');expect(html).toContain('bt-row-motion');
     expect(html).toContain(`href="/en/checkout/${id}"`);
     expect(html).toContain('Test Brand Selected Model');expect(html).not.toContain('name="watch_id"');
     expect(button(html,connectedCopy.en.review)).not.toContain('disabled=""');
@@ -118,7 +118,7 @@ describe('Buyer-area presentation contract',()=>{
     client.setQueryData(['l08-order','visual-owner',id,null],{order,history:[{action:'reserve',revision:1,occurred_at:'2030-01-01T00:00:00Z'}]});
     const html=render(<OrderDetail id={id}/>);
     expect(html).toContain('name="reason"');expect(html).toContain('name="actual_watch"');
-    expect(html).toContain('ui-textarea');expect(html).toContain('pg-list-item');
+    expect(html).toContain('ui-textarea');expect(html).toContain('bt-row-motion');
     expect(html).toContain('<bdi dir="ltr">');
   });
 });
