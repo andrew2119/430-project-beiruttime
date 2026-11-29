@@ -13,7 +13,12 @@
     "new:page": "node scripts/new-page.mjs",
     "size:measure": "node scripts/check-page-size.mjs measure",
     "size:compare": "node scripts/check-page-size.mjs compare",
-    "test:ui-rules": "node --test scripts/check-ui-rules.test.mjs && vitest run tests/worst-case.test.ts --maxWorkers 1"
+    "test:ui-rules": "node --test scripts/check-ui-rules.test.mjs && vitest run tests/worst-case.test.ts --maxWorkers 1",
+    "test:e2e": "playwright test",
+    "a11y": "playwright test tests/browser/a11y",
+    "docs:components": "node scripts/component-docs.mjs",
+    "one-system": "node scripts/one-system.mjs",
+    "test:design-rules": "node --test scripts/component-docs.test.mjs scripts/one-system.test.mjs scripts/lint-design/rules.test.mjs"
   },
   "dependencies": {
     "@beirut-time/contracts-core": "workspace:*",
@@ -28,6 +33,8 @@
     "tailwind-merge": "3.5.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@playwright/test": "1.61.1",
     "@tailwindcss/postcss": "4.3.4",
     "@types/node": "22.19.0",
     "@types/react": "19.2.2",
