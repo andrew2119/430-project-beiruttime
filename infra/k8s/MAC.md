@@ -13,8 +13,8 @@ When it finishes, the site is at http://127.0.0.1:3000 on that Mac only, and `in
 
 ## Every download, with its size
 
-These sizes were measured by `infra/k8s/downloads.sh` in the GitHub run below, from registry manifests and HTTP headers only.
-They are the arm64 sizes a Mac downloads for minikube v1.39.0 with Kubernetes v1.37.0, the versions that run used.
+These sizes were read by `infra/k8s/downloads.sh` in the GitHub run below, from registry manifests, the Homebrew formula API and HTTP headers, without downloading any listed item.
+They are the arm64 sizes a Mac downloads for minikube v1.39.0 with Kubernetes v1.37.0 on containerd, the versions that run used.
 Anything Docker or Homebrew already has is not downloaded again.
 
 | What | From | Size |
@@ -28,13 +28,13 @@ Anything Docker or Homebrew already has is not downloaded again.
 | minikube node image | `gcr.io/k8s-minikube/kicbase:v0.0.51` | 470.5 MiB |
 | Kubernetes v1.37.0 images (minikube preload) | `storage.googleapis.com/minikube-preloaded-volume-tarballs`, containerd arm64 | 311.7 MiB |
 | Base image for the site | `node:22.21.1-alpine` | 55.0 MiB |
-| Base image for the site build | `node:22.21.1-bookworm-slim` | 75.8 MiB |
 | Base image for the services | `python:3.11.14-slim` | 43.6 MiB |
 | Database image | `postgres:17.6-alpine` | 101.6 MiB |
 
-Total: 1.64 GiB, or 1.11 GiB when Docker Desktop is already installed.
-The image builds also fetch the Python and Node packages the services and the site need; their size is not in this table.
-`downloads.sh` prints the same table for the current versions at any time and downloads nothing.
+Total of the listed items: 1.57 GiB, or 1.03 GiB when Docker Desktop is already installed.
+The image builds also fetch the Python and Node packages the services and the site depend on.
+No registry states their size in advance; the run below measured them together with the base images (see the next section).
+`downloads.sh` prints the same table for the current versions at any time, without downloading any listed item.
 
 ## What one full run took
 
@@ -43,16 +43,17 @@ They show the order of size; a Mac's own times depend on its chip, its network a
 
 | Step | Time on the runner |
 | --- | --- |
-| Check the manifests | 4 s |
-| Build the ten images | 98 s |
-| Start the cluster and load the images | 128 s |
+| Check the manifests | 6 s |
+| Build the ten images | 100 s |
+| Start the cluster and load the images | 130 s |
 | Migrations | 15 s |
-| Deploy | 11 s |
-| Smoke check | 5 s |
+| Deploy | 10 s |
+| Smoke check | 6 s |
 
-- Downloaded in total: 3.63 GiB, of which 0.94 GiB during the image builds (base images and packages) and the rest while the cluster started and the images loaded.
-- Most disk in use at once: 7.6 GiB, still in use until `demo.sh down`.
-- Memory the cluster used with everything running: 1.36 GiB.
+- Received from the network in total: 1.35 GiB, counted on the runner's own network interface only (loading the built images into the cluster downloads nothing and is not counted).
+  Of that, 0.47 GiB came during the image builds (the base images and the Python and Node packages) and 0.88 GiB while the cluster started (the node image and the Kubernetes images), all for linux/amd64.
+- Most disk in use at once: 7.7 GiB, still in use until `demo.sh down`.
+- Memory the cluster used with everything running: 1.38 GiB.
   minikube shares Docker's memory with no cap of its own, so Docker Desktop's memory setting is the limit.
 
-Source: run https://github.com/andrew2119/430-project-beiruttime/actions/runs/46293782535, where all eleven workloads became ready and every smoke step passed.
+Source: run https://github.com/andrew2119/430-project-beiruttime/actions/runs/46295994895, where all eleven workloads became ready and every smoke step passed, including the site answering at its in-cluster address.
