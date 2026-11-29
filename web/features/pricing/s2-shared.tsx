@@ -5,6 +5,7 @@ import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
+import { useBusinessLabel } from '@/features/business/mine';
 import { BidiReference, Button, ButtonLink, Card, HeaderTabs, LoadingRows, Notice, Select, State } from '@beirut-time/ui';
 import en from './s2-en.json';
 import ar from './s2-ar.json';
@@ -38,8 +39,8 @@ export function useQuoteScope(){
   asBusiness:!!organization};
 }
 export function QuoteScope({value,onChange}:{value:string;onChange:(v:string)=>void}){
- const session=useSession(),{t}=useQuoteCopy();const orgs=session?.principal.organizations??[];
- return <label className="l14-scope">{t.scope}<Select aria-label={t.scope} value={value} onValueChange={onChange} options={[{value:'',label:t.personal},...orgs.map(id=>({value:id,label:`${t.business} · ${id.slice(0,8)}`}))]}/></label>;
+ const session=useSession(),{t}=useQuoteCopy();const orgs=session?.principal.organizations??[];const businessLabel=useBusinessLabel(orgs.length>0);
+ return <label className="l14-scope">{t.scope}<Select aria-label={t.scope} value={value} onValueChange={onChange} options={[{value:'',label:t.personal},...orgs.map(id=>({value:id,label:businessLabel(id)}))]}/></label>;
 }
 export function SamplePolicy(){const {t}=useQuoteCopy();return <Notice>{t.sample}</Notice>;}
 export const quoteBase='/api/web/v1/pricing/v1';
