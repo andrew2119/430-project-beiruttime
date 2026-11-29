@@ -193,7 +193,7 @@ const FAMILIES = [
   ['bt-surface-panel', of('Dialog', 'Sheet')],
   ['ui-dialog-title', of('Dialog')],
   ['bt-sheet-handle', of('Sheet')],
-  ['bt-toast-action', of('Toaster')],
+  ['bt-toast-card', of('Toaster')],
   ['bt-card', of('Card')],
   ['bt-badge', of('Badge', 'StatusBadge')],
   ['ui-badge', of('Badge', 'StatusBadge')],

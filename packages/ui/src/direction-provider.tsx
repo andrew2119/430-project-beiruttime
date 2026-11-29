@@ -1,2 +1,2 @@
 'use client';
-export { DirectionProvider } from './foundation/direction';
+export { DirectionProvider } from '@radix-ui/react-direction';

@@ -5,25 +5,37 @@
   --bt-motion-reduced: 0.001ms;
   --bt-motion-press: 130ms;
   --bt-motion-fast: 150ms;
-  --bt-motion-popover: 180ms;
+  --bt-motion-popover: 200ms;
   --bt-motion-menu: 200ms;
-  --bt-motion-overlay: 250ms;
-  --bt-motion-exit: 120ms;
+  --bt-motion-overlay: 300ms;
+  /* Every close, and every fade reduced motion keeps, runs on the fast step;
+     the gentle step matches it. Both are written out so each reads as a time. */
+  --bt-motion-exit: 150ms;
   /* Feedback waits, never navigation. Commit cancels this pending indication. */
   --bt-motion-pending: 120ms;
   --bt-motion-image: 180ms;
-  --bt-motion-gentle: 120ms;
+  --bt-motion-gentle: 150ms;
   /* Occasional document crossfade, never a delay before accepting input. */
   --bt-motion-theme: 450ms;
-  /* Opt-in, occasional pointer arrival only; never keyboard or hover replay. */
+  /* Occasional single-play arrival, the same for every input. */
   --bt-motion-icon: 600ms;
   /* Loading-placeholder/unfinished-wait period, not interaction latency. */
   --bt-motion-pulse: 1600ms;
   --bt-motion-safety: 5000ms;
+  /* A colour-only highlight on what just changed; it never moves anything. */
+  --bt-motion-highlight: 1.8s;
+  /* Occasional single-play rise of a first arrival. */
+  --bt-motion-rise: 0.6s;
+  /* The language switch shares the theme's one document crossfade. */
+  --bt-locale-fade: var(--bt-motion-theme);
   --bt-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --bt-ease-travel: cubic-bezier(0.77, 0, 0.175, 1);
   --bt-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --bt-ease-colour: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --bt-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --bt-ease-overshoot: cubic-bezier(0.175, 0.885, 0.32, 1.1);
+  --bt-ease-settle: cubic-bezier(0.17, 0.03, 0.04, 1.02);
+  --bt-ease-soft: cubic-bezier(0, 0, 0.2, 1);
   --bt-ease-constant: linear;
 }
 
@@ -88,52 +100,63 @@
   70% { transform: scaleY(1.06) translateY(-1px); }
 }
 @keyframes bt-icon-confirm { 0%, 100% { transform: none; } 45% { transform: scale(1.14); } }
-@keyframes bt-icon-wait { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+/* A wait still under way: the glyph swells a little and dims, then rests. */
+@keyframes bt-icon-wait {
+  0%, 100% { transform: none; opacity: 1; }
+  50% { transform: scale(1.08); opacity: 0.72; }
+}
+/* One full turn, for the waiting spinner and a turning glyph that waits. */
+@keyframes bt-spin { to { transform: rotate(360deg); } }
 
 @layer components {
   /* Shared presence holds exiting surfaces through completion and cancels the
-     hold on reopen. No restart-from-zero surface keyframes. */
-  :where(.bt-popover, .bt-menu, .bt-window) { opacity: 0; transition: opacity var(--bt-motion-overlay) var(--bt-ease-out), transform var(--bt-motion-overlay) var(--bt-ease-out); }
-  :where(.bt-popover, .bt-menu) { transform: translateY(4px) scale(0.96); transform-origin: var(--radix-popper-transform-origin); transition-duration: var(--bt-motion-popover); }
-  :where(.bt-window) { transform: scale(0.96); transform-origin: center; }
+     hold on reopen. No restart-from-zero surface keyframes: each state sets
+     its own pacing, so a reversal retargets from wherever the surface is. */
+  :where(.bt-popover, .bt-menu) { opacity: 0; transform: translateY(4px) scale(0.98); transform-origin: var(--radix-popper-transform-origin); transition: opacity var(--bt-motion-popover) var(--bt-ease-overshoot), transform var(--bt-motion-popover) var(--bt-ease-overshoot); }
+  :where(.bt-window) { opacity: 0; transform: scale(0.96); transform-origin: center; transition: opacity var(--bt-motion-overlay) var(--bt-ease-settle), transform var(--bt-motion-overlay) var(--bt-ease-settle); }
   :where(.bt-popover[data-state="open"], .bt-menu[data-state="open"], .bt-window[data-state="open"]) { opacity: 1; transform: none; }
-  :where(.bt-popover[data-state="closed"], .bt-menu[data-state="closed"], .bt-window[data-state="closed"]) { opacity: 0; transition-duration: var(--bt-motion-exit); pointer-events: none; }
-  :where(.bt-window[data-state="closed"]) { transform: scale(0.975); }
-  :where(.bt-shade) { opacity: 0; transition: opacity var(--bt-motion-overlay) var(--bt-ease-out); }
+  /* A pop-up or menu closes as a fade in place: it keeps the open shape. */
+  :where(.bt-popover[data-state="closed"], .bt-menu[data-state="closed"]) { opacity: 0; transform: none; transition-duration: var(--bt-motion-exit); transition-timing-function: var(--bt-ease-out); pointer-events: none; }
+  :where(.bt-window[data-state="closed"]) { opacity: 0; transform: scale(0.975); transition-duration: var(--bt-motion-exit); transition-timing-function: var(--bt-ease-out); pointer-events: none; }
+  :where(.bt-shade) { opacity: 0; transition: opacity var(--bt-motion-overlay) var(--bt-ease-soft); }
   :where(.bt-shade[data-state="open"]) { opacity: 1; }
-  :where(.bt-shade[data-state="closed"]) { opacity: 0; transition-duration: var(--bt-motion-exit); pointer-events: none; }
-  :where(.bt-sheet-bottom, .bt-sheet-responsive, .bt-sheet-phone) { --bt-sheet-from: translateY(1.5rem); --bt-sheet-to: translateY(1rem); }
+  :where(.bt-shade[data-state="closed"]) { opacity: 0; transition-duration: var(--bt-motion-exit); transition-timing-function: var(--bt-ease-out); pointer-events: none; }
+  /* Four sheet forms: the bottom edge, the inline end, the bottom on a phone
+     and the inline end wider (responsive and end-wide), and a window that is
+     a bottom sheet only on a phone. Each rises 1.5rem in and sinks 1rem out. */
+  :where(.bt-sheet-bottom, .bt-sheet-responsive, .bt-sheet-end-wide, .bt-sheet-phone) { --bt-sheet-from: translateY(1.5rem); --bt-sheet-to: translateY(1rem); }
   :where(.bt-sheet-end) { --bt-sheet-from: translateX(1.5rem); --bt-sheet-to: translateX(1rem); }
   :where(.bt-sheet-end:dir(rtl)) { --bt-sheet-from: translateX(-1.5rem); --bt-sheet-to: translateX(-1rem); }
-  @media (min-width: 851px) {
-    :where(.bt-sheet-responsive) { --bt-sheet-from: translateX(1.5rem); --bt-sheet-to: translateX(1rem); }
-    :where(.bt-sheet-responsive:dir(rtl)) { --bt-sheet-from: translateX(-1.5rem); --bt-sheet-to: translateX(-1rem); }
+  @media (min-width: 641px) {
+    :where(.bt-sheet-responsive, .bt-sheet-end-wide) { --bt-sheet-from: translateX(1.5rem); --bt-sheet-to: translateX(1rem); }
+    :where(.bt-sheet-responsive:dir(rtl), .bt-sheet-end-wide:dir(rtl)) { --bt-sheet-from: translateX(-1.5rem); --bt-sheet-to: translateX(-1rem); }
   }
-  :where(.bt-sheet-bottom, .bt-sheet-end, .bt-sheet-responsive) { opacity: 0; transform: var(--bt-sheet-from); transition: opacity var(--bt-motion-overlay) var(--bt-ease-out), transform var(--bt-motion-overlay) var(--bt-ease-out); }
-  :where(.bt-sheet-bottom[data-state="open"], .bt-sheet-end[data-state="open"], .bt-sheet-responsive[data-state="open"]) { opacity: 1; transform: none; }
-  :where(.bt-sheet-bottom[data-state="closed"], .bt-sheet-end[data-state="closed"], .bt-sheet-responsive[data-state="closed"]) { opacity: 0; transform: var(--bt-sheet-to); transition-duration: var(--bt-motion-exit); pointer-events: none; }
-  @media (max-width: 850px) {
-    :where(.bt-sheet-phone) { opacity: 0; transform: var(--bt-sheet-from); transition: opacity var(--bt-motion-overlay) var(--bt-ease-out), transform var(--bt-motion-overlay) var(--bt-ease-out); }
+  :where(.bt-sheet-bottom, .bt-sheet-end, .bt-sheet-responsive, .bt-sheet-end-wide) { opacity: 0; transform: var(--bt-sheet-from); transition: opacity var(--bt-motion-overlay) var(--bt-ease-settle), transform var(--bt-motion-overlay) var(--bt-ease-settle); }
+  :where(.bt-sheet-bottom[data-state="open"], .bt-sheet-end[data-state="open"], .bt-sheet-responsive[data-state="open"], .bt-sheet-end-wide[data-state="open"]) { opacity: 1; transform: none; }
+  :where(.bt-sheet-bottom[data-state="closed"], .bt-sheet-end[data-state="closed"], .bt-sheet-responsive[data-state="closed"], .bt-sheet-end-wide[data-state="closed"]) { opacity: 0; transform: var(--bt-sheet-to); transition-duration: var(--bt-motion-exit); transition-timing-function: var(--bt-ease-out); pointer-events: none; }
+  @media (max-width: 640px) {
+    :where(.bt-sheet-phone) { opacity: 0; transform: var(--bt-sheet-from); transition: opacity var(--bt-motion-overlay) var(--bt-ease-settle), transform var(--bt-motion-overlay) var(--bt-ease-settle); }
     :where(.bt-sheet-phone[data-state="open"]) { opacity: 1; transform: none; }
-    :where(.bt-sheet-phone[data-state="closed"]) { opacity: 0; transform: var(--bt-sheet-to); transition-duration: var(--bt-motion-exit); pointer-events: none; }
+    :where(.bt-sheet-phone[data-state="closed"]) { opacity: 0; transform: var(--bt-sheet-to); transition-duration: var(--bt-motion-exit); transition-timing-function: var(--bt-ease-out); pointer-events: none; }
   }
   @starting-style {
-    :where(.bt-popover[data-state="open"], .bt-menu[data-state="open"]) { opacity: 0; transform: translateY(4px) scale(0.96); }
+    :where(.bt-popover[data-state="open"], .bt-menu[data-state="open"]) { opacity: 0; transform: translateY(4px) scale(0.98); }
     :where(.bt-window[data-state="open"]) { opacity: 0; transform: scale(0.96); }
     :where(.bt-shade[data-state="open"]) { opacity: 0; }
-    :where(.bt-sheet-bottom[data-state="open"], .bt-sheet-end[data-state="open"], .bt-sheet-responsive[data-state="open"]) { opacity: 0; transform: var(--bt-sheet-from); }
+    :where(.bt-sheet-bottom[data-state="open"], .bt-sheet-end[data-state="open"], .bt-sheet-responsive[data-state="open"], .bt-sheet-end-wide[data-state="open"]) { opacity: 0; transform: var(--bt-sheet-from); }
   }
-  @media (max-width: 850px) {
+  @media (max-width: 640px) {
     @starting-style { :where(.bt-sheet-phone[data-state="open"]) { opacity: 0; transform: var(--bt-sheet-from); } }
   }
   /* First-frame fallback for an engine without starting-style; set/remove once,
      never as a per-frame animation driver. */
-  :where(.bt-popover[data-starting], .bt-menu[data-starting]) { opacity: 0; transform: translateY(4px) scale(0.96); }
+  :where(.bt-popover[data-starting], .bt-menu[data-starting]) { opacity: 0; transform: translateY(4px) scale(0.98); }
   :where(.bt-window[data-starting]) { opacity: 0; transform: scale(0.96); }
   :where(.bt-shade[data-starting]) { opacity: 0; }
-  :where(.bt-sheet-bottom[data-starting], .bt-sheet-end[data-starting], .bt-sheet-responsive[data-starting]) { opacity: 0; transform: var(--bt-sheet-from); }
-  @media (max-width: 850px) { :where(.bt-sheet-phone[data-starting]) { opacity: 0; transform: var(--bt-sheet-from); } }
-  :where(.bt-sheet-bottom[data-drag-leave][data-state="closed"], .bt-sheet-end[data-drag-leave][data-state="closed"], .bt-sheet-responsive[data-drag-leave][data-state="closed"], .bt-sheet-phone[data-drag-leave][data-state="closed"], .bt-shade[data-drag-leave][data-state="closed"]) { transition-duration: var(--bt-motion-overlay); transition-timing-function: var(--bt-ease-drawer); }
+  :where(.bt-sheet-bottom[data-starting], .bt-sheet-end[data-starting], .bt-sheet-responsive[data-starting], .bt-sheet-end-wide[data-starting]) { opacity: 0; transform: var(--bt-sheet-from); }
+  @media (max-width: 640px) { :where(.bt-sheet-phone[data-starting]) { opacity: 0; transform: var(--bt-sheet-from); } }
+  /* A sheet a drag let go of finishes over the longer step on the same close curve. */
+  :where(.bt-sheet-bottom[data-drag-leave][data-state="closed"], .bt-sheet-end[data-drag-leave][data-state="closed"], .bt-sheet-responsive[data-drag-leave][data-state="closed"], .bt-sheet-end-wide[data-drag-leave][data-state="closed"], .bt-sheet-phone[data-drag-leave][data-state="closed"], .bt-shade[data-drag-leave][data-state="closed"]) { transition-duration: var(--bt-motion-overlay); }
 
   /* The sole layout-motion exception: a reversible 0fr/1fr fold, never auto. */
   :where(:where(.bt-fold)) { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--bt-motion-menu) var(--bt-ease-out); }
@@ -141,29 +164,40 @@
   :where(:where(.bt-fold) > :where(.bt-fold-content)) { min-block-size: 0; overflow: hidden; }
   :where(.bt-segment-thumb) { transition: transform var(--bt-motion-popover) var(--bt-ease-travel); }
   :where(:where(.bt-pressable)) { transition: transform var(--bt-motion-press) var(--bt-ease-out); }
-  :where(:where(.bt-pressable):active:not(:focus-visible)) { transform: scale(0.97); }
+  /* A select is drawn as a field, so its trigger takes no press. */
+  :where(:where(.bt-pressable):not(.bt-select-trigger):active:not(:focus-visible)) { transform: scale(0.97); }
   :where(:where(.bt-pressable):focus-visible) { transition-duration: var(--bt-motion-none); transform: none; }
+  :where(.bt-select-caret) { transition: transform var(--bt-motion-fast) var(--bt-ease-standard); }
+  /* An icon button's glyph gives a little on press and lifts on a mouse hover. */
+  :where(.bt-icon-press svg) { transition: transform var(--bt-motion-fast) var(--bt-ease-overshoot); }
+  :where(.bt-icon-press:active svg) { transform: scale(0.96); }
+  /* The raised button: its face and label stand lifted, rise a little more
+     under a mouse and sink flat on press. */
+  :where(.bt-raised)::after,
+  :where(.bt-raised > span) { transform: translateY(calc(var(--bt-raised-lift) * -1)); transition: transform var(--bt-motion-press) var(--bt-ease-standard); }
+  :where(.bt-raised:active)::after,
+  :where(.bt-raised:active > span) { transform: translateY(calc(var(--bt-raised-lift-press) * -1)); }
+  /* The one turning mark for a wait still under way. */
+  :where(.bt-spin) { animation: bt-spin calc(var(--bt-motion-icon) * 1.5) var(--bt-ease-constant) infinite; }
+  @media (hover: hover) and (pointer: fine) {
+    :where(.bt-icon-press:hover:not(:active) svg) { transform: translateY(-1px) scale(1.08); }
+    :where(.bt-raised:hover:not(:active))::after,
+    :where(.bt-raised:hover:not(:active) > span) { transform: translateY(calc(var(--bt-raised-lift-hover) * -1)); }
+  }
   /* Arrival is opt-in and plays once per real answer, never on every render. */
-  :where(:where(.bt-arrive)[data-bt-arrival]) { animation: bt-fade-in var(--bt-motion-fast) var(--bt-ease-out) backwards; }
-  :where(:where(.bt-section-arrive)[data-bt-arrival]) { animation: bt-section-in var(--bt-motion-overlay) var(--bt-ease-out) backwards; }
-  :where(.bt-row-motion) { display: block; min-inline-size: 0; opacity: 1; transition: opacity var(--bt-motion-fast) var(--bt-ease-out); }
+  :where(:where(.bt-arrive)[data-bt-arrival]) { animation: bt-fade-in var(--bt-motion-fast) var(--bt-ease-soft) backwards; }
+  :where(:where(.bt-section-arrive)[data-bt-arrival]) { animation: bt-section-in var(--bt-motion-overlay) var(--bt-ease-soft) backwards; }
+  :where(.bt-row-motion) { display: block; min-inline-size: 0; opacity: 1; transition: opacity var(--bt-motion-exit) var(--bt-ease-out); }
   :where(.bt-row-grid > .bt-row-motion) { display: grid; }
-  :where(.bt-row-motion[data-enter]) { animation: bt-row-in var(--bt-motion-image) var(--bt-ease-out) backwards; }
-  :where(.bt-row-motion[data-exit]) { opacity: 0; transition-duration: var(--bt-motion-exit); pointer-events: none; }
-  :where(.bt-row-motion[data-reorder]) { transition: transform var(--bt-motion-popover) var(--bt-ease-travel), opacity var(--bt-motion-fast) var(--bt-ease-out); }
-  :where(.bt-row-motion[data-resume]) { transition: transform var(--bt-motion-popover) var(--bt-ease-out), opacity var(--bt-motion-fast) var(--bt-ease-out); }
+  :where(.bt-row-motion[data-enter]) { animation: bt-row-in var(--bt-motion-image) var(--bt-ease-soft) backwards; }
+  :where(.bt-row-motion[data-exit]) { opacity: 0; pointer-events: none; }
+  :where(.bt-row-motion[data-reorder]) { transition: transform var(--bt-motion-popover) var(--bt-ease-settle), opacity var(--bt-motion-fast) var(--bt-ease-out); }
+  :where(.bt-row-motion[data-resume]) { transition: transform var(--bt-motion-popover) var(--bt-ease-settle), opacity var(--bt-motion-fast) var(--bt-ease-out); }
   :where(:where(.bt-image-pixels, .bt-image-placeholder)) { transition: opacity var(--bt-motion-image) var(--bt-ease-out); }
   :where(.bt-image-pixels[data-instant], .bt-image-placeholder[data-instant]) { transition: none; }
-  :where(.bt-row-motion[data-enter] .bt-image-pixels[data-instant], .bt-row-motion[data-enter] .bt-image-placeholder[data-instant]) { transition: opacity var(--bt-motion-image) var(--bt-ease-out); }
+  :where(.bt-row-motion[data-enter] .bt-image-pixels[data-instant], .bt-row-motion[data-enter] .bt-image-placeholder[data-instant]) { transition: opacity var(--bt-motion-image) var(--bt-ease-soft); }
   :where(:where(.bt-placeholder)) { background: var(--bt-muted); animation: bt-placeholder-pulse var(--bt-motion-pulse) var(--bt-ease-colour) infinite; }
-  /* A waiting notice's mark turns once per unfinished-wait period. */
-  :where(.bt-toast-wait) { animation: bt-icon-wind var(--bt-motion-pulse) var(--bt-ease-constant) infinite; }
 
-  :where(:where(.bt-nav-icon)) { position: relative; display: inline-grid; place-items: center; inline-size: 1.25rem; block-size: 1.25rem; flex: none; }
-  :where(:where(.bt-nav-icon))::before { content: ""; position: absolute; inset: -0.25rem; border-radius: var(--bt-radius-pill); background: color-mix(in oklab, var(--bt-primary) 11%, transparent); opacity: 0; transition: opacity var(--bt-motion-fast) var(--bt-ease-colour); pointer-events: none; }
-  :where(:where(.bt-nav-icon)[data-active])::before { opacity: 1; }
-  :where(.bt-nav-icon[data-pending])::before { opacity: 0.6; }
-  :where(:where(.bt-nav-glyph)) { inline-size: 1rem; block-size: 1rem; color: var(--bt-primary-ink); transform-origin: center; }
   :where(:where(.bt-nav-icon)[data-motion="greet"]) { --bt-icon-frame: bt-icon-greet; }
   :where(:where(.bt-nav-icon)[data-motion="notice"]) { --bt-icon-frame: bt-icon-notice; }
   :where(:where(.bt-nav-icon)[data-motion="adjust"]) { --bt-icon-frame: bt-icon-adjust; }
@@ -176,31 +210,39 @@
   :where(:where(.bt-nav-icon)[data-motion="balance"]) { --bt-icon-frame: bt-icon-balance; }
   :where(:where(.bt-nav-icon)[data-motion="confirm"]) { --bt-icon-frame: bt-icon-confirm; }
   :where(:where(.bt-nav-icon)[data-motion="notice"] :where(.bt-nav-glyph)) { transform-origin: 20% 80%; }
-  :where(:where(.bt-nav-icon)[data-active][data-bt-animate="pointer"] :where(.bt-nav-glyph)) { animation: var(--bt-icon-frame) var(--bt-motion-icon) var(--bt-ease-out) 1; }
-  :where(:where(.bt-nav-icon)[data-pending][data-bt-animate="pointer"] :where(.bt-nav-glyph)) { animation: bt-icon-wait var(--bt-motion-pulse) var(--bt-ease-colour) infinite; }
-  @media (hover: hover) and (pointer: fine) {
-    :where(:where(.bt-nav-icon):hover)::before { opacity: 0.6; }
-    :where(:where(.bt-nav-icon)[data-active]:hover)::before { opacity: 1; }
-  }
+  :where(:where(.bt-nav-icon)[data-active] :where(.bt-nav-glyph)) { animation: var(--bt-icon-frame) var(--bt-motion-icon) var(--bt-ease-settle) 1; }
+  :where(:where(.bt-nav-icon)[data-pending] :where(.bt-nav-glyph)) { animation: bt-icon-wait calc(var(--bt-motion-icon) * 2) var(--bt-ease-standard) infinite; }
+  :where(:where(.bt-nav-icon)[data-motion="wind"][data-pending] :where(.bt-nav-glyph)) { animation: bt-spin calc(var(--bt-motion-icon) * 2) var(--bt-ease-constant) infinite; }
   :where(:where(.bt-theme-switch)) { position: relative; }
   :where(:where(.bt-theme-switch-glyph)) { inline-size: 1rem; block-size: 1rem; }
+
+  /* Document crossfade gate: while the snapshots run, the body's and the
+     cards' own colour transitions would animate underneath the new snapshot;
+     the crossfade owns that moment alone. Nothing else pauses. */
+  :where(:root:active-view-transition :is(body, .bt-card)) { transition: none; }
 }
 
-/* Only the new switch opts into this snapshot pacing. Existing controls retain
-   their original provider path and do not acquire this attribute. */
+/* Only the switches that start the document crossfade opt into this snapshot
+   pacing; the theme and the language share it. */
 :root[data-bt-theme-transition]::view-transition-old(root),
 :root[data-bt-theme-transition]::view-transition-new(root) {
   animation-duration: var(--bt-motion-theme);
-  animation-timing-function: var(--bt-ease-colour);
+  animation-timing-function: var(--bt-ease-standard);
 }
-:root[data-bt-theme-transition] * { transition: none; }
 
-/* Each named gentle exception belongs to that part, never its descendants. */
+/* ============================================================================
+   The one reduced-motion baseline (unlayered on purpose, so it outranks every
+   layered declaration). Reduced motion takes away movement, not every change:
+   the named parts below keep a short fade or their colour change on the fast
+   step, and nothing slides, rises, pops or scales. A named part sets its own
+   keep length; each is registered without inheritance, so its children still
+   take the instant step. The compatibility sheet names its own older parts
+   the same way.
+   ========================================================================== */
 @property --bt-motion-kept-animation { syntax: "*"; inherits: false; }
 @property --bt-motion-kept-transition { syntax: "*"; inherits: false; }
 @property --bt-motion-kept-iterations { syntax: "*"; inherits: false; }
 @media (prefers-reduced-motion: reduce) {
-  /* The default matches the frozen sheet exactly; only new named parts opt in. */
   *, *::before, *::after {
     animation-duration: var(--bt-motion-kept-animation, var(--bt-motion-reduced));
     animation-delay: var(--bt-motion-none);
@@ -209,23 +251,36 @@
     transition-delay: var(--bt-motion-none);
     scroll-behavior: auto;
   }
-  :where(.bt-popover, .bt-menu, .bt-window, .bt-shade, .bt-sheet-bottom, .bt-sheet-end, .bt-sheet-responsive, .bt-sheet-phone, .bt-row-motion) { --bt-motion-kept-transition: var(--bt-motion-gentle); transition-property: opacity; transform: none; }
-  :where(.bt-arrive[data-bt-arrival], .bt-section-arrive[data-bt-arrival], .bt-row-motion[data-enter]) { --bt-motion-kept-animation: var(--bt-motion-gentle); animation-name: bt-fade-in; transform: none; }
-  :where(.bt-fold) { transition: none; }
-  :where(.bt-pressable) { transform: none; }
-  :where(.bt-placeholder, .bt-nav-glyph, .bt-toast-wait) { animation: none; transform: none; opacity: 1; }
+  /* Pictures, placeholders, the press, the fold, the halo and the thumb land
+     at once; document snapshots stop in styles/motion.css. The raised button
+     keeps its resting lift on hover, so the hover rise lands at once, and a
+     press still sinks it. */
+  :where(.bt-image-pixels, .bt-image-placeholder, .bt-segment-thumb, .bt-fold) { transition: none; }
+  :where(.bt-placeholder) { animation: none; }
+  :where(.bt-pressable, .bt-icon-press:active svg) { transform: none; }
+  :where(.bt-nav-icon:not([data-motion="wind"][data-pending]) .bt-nav-glyph) { animation: none; transform: none; opacity: 1; }
   :where(.bt-nav-icon)::before { transition: none; }
+  /* Hover moves exist only for a mouse, so their reset sits behind the same query. */
+  @media (hover: hover) and (pointer: fine) {
+    :where(.bt-icon-press:hover svg) { transform: none; }
+    :where(.bt-raised:hover:not(:active))::after,
+    :where(.bt-raised:hover:not(:active) > span) { transform: translateY(calc(var(--bt-raised-lift) * -1)); }
+  }
+  /* List rows enter, leave and move at once; the primitive also skips the
+     exit hold and the travel. */
+  :where(.bt-row-motion) { transition: none; }
+  :where(.bt-row-motion[data-enter]) { animation: none; }
   :where(.bt-row-motion[data-reorder], .bt-row-motion[data-resume]) { transition: none; transform: none; }
-  :where(.bt-image-pixels, .bt-image-placeholder, .bt-segment-thumb) { transition: none; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
-}
-/* Keyboard/high-frequency entry points opt out without changing geometry. */
-:where([data-bt-motion-input="keyboard"], [data-bt-motion="off"]),
-:where([data-bt-motion-input="keyboard"], [data-bt-motion="off"])::before,
-:where([data-bt-motion-input="keyboard"], [data-bt-motion="off"])::after,
-:where([data-bt-motion-input="keyboard"], [data-bt-motion="off"]) *,
-:where([data-bt-motion-input="keyboard"], [data-bt-motion="off"]) *::before,
-:where([data-bt-motion-input="keyboard"], [data-bt-motion="off"]) *::after {
-  animation: none;
-  transition-duration: var(--bt-motion-none);
+  /* Pop-ups, menus, windows, sheets and the shade fade in and out in place. */
+  :where(.bt-popover, .bt-menu, .bt-window, .bt-shade, .bt-sheet-bottom, .bt-sheet-end, .bt-sheet-responsive, .bt-sheet-end-wide, .bt-sheet-phone) { --bt-motion-kept-transition: var(--bt-motion-fast); transition-property: opacity; transform: none; }
+  /* An arrival keeps its plain fade and drops its rise. */
+  :where(.bt-arrive[data-bt-arrival], .bt-section-arrive[data-bt-arrival]) { --bt-motion-kept-animation: var(--bt-motion-fast); animation-name: bt-fade-in; transform: none; }
+  /* Colour-only and opacity-only changes keep their length. A control that
+     also moves drops the moving property, so its colour eases and its move is
+     instant. */
+  :where(.transition-colors, .transition-opacity) { transition-duration: var(--tw-duration, var(--bt-motion-fast)); }
+  :where(.bt-button, .bt-check-control, .bt-check-drawing, .bt-destination, .bt-destination-foot, .bt-destination-dock) { transition-property: background-color, box-shadow, color, opacity; }
+  :where(.bt-button, .bt-check-control, .bt-check-drawing, .bt-field, .bt-input, .bt-textarea, .bt-menu-item, .bt-select-trigger, .bt-select-option, .bt-scroll-region, .bt-destination, .bt-destination-foot, .bt-destination-dock) { --bt-motion-kept-transition: var(--bt-motion-fast); }
+  /* A wait still under way keeps turning, slower, instead of freezing. */
+  :where(.bt-spin, .bt-nav-icon[data-motion="wind"][data-pending] .bt-nav-glyph) { animation-duration: calc(var(--bt-motion-pulse) * 1.5); --bt-motion-kept-iterations: infinite; }
 }

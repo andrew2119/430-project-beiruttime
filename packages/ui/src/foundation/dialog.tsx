@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react';
+import { useId, useRef, type ComponentProps, type ReactNode } from 'react';
 import * as Primitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '../utils';
@@ -14,41 +14,9 @@ import { useSurfaceFocus } from './surface-focus';
 import { useDirection } from './direction';
 import { useSurfaceScroll } from './surface-scroll';
 
-/** A window with its own address over the page under it. Opening writes one
- * history entry carrying this document's mark, so Back closes the window and
- * the page underneath never remounts. A shared link or a reload starts a new
- * document, so its entry is replaced by the page's address on close instead. */
-const WINDOW_ENTRY = 'btWindow';
-let documentMark:string|undefined;
-const ownMark = () => documentMark ??= Math.random().toString(36).slice(2);
-const openedHere = () => (history.state as Record<string,unknown>|null)?.[WINDOW_ENTRY] === ownMark();
-export type WindowAddress = {href:string; page:string};
-export function isWindowEntry(state:unknown = history.state):boolean {return !!state && typeof state === 'object' && WINDOW_ENTRY in state;}
-export function openWindowAddress(href:string) {
-  const state = {[WINDOW_ENTRY]:ownMark()};
-  if (openedHere()) history.replaceState(state,'',href);else history.pushState(state,'',href);
-}
-export function closeWindowAddress(page:string) {
-  if (openedHere()) history.back();else history.replaceState(null,'',page);
-}
-const showing = (href:string) => new URL(href,location.href).href === location.href;
-
-type RootProps = {open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode; address?:WindowAddress};
+type RootProps = {open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode};
 function DialogRoot({children}: {children:ReactNode}) {const state = useSurface(); return <Primitive.Root open={state.open} onOpenChange={state.change}>{children}</Primitive.Root>;}
-export function Dialog({open,onOpenChange,address,children}:RootProps) {
-  const href = address?.href, page = address?.page, fromHistory = useRef(false);
-  const change = useCallback((next:boolean)=>{
-    if (!next && page !== undefined && !fromHistory.current) closeWindowAddress(page);
-    fromHistory.current = false;onOpenChange(next);
-  },[page,onOpenChange]);
-  useEffect(()=>{
-    if (!open || href === undefined) return;
-    if (!showing(href)) openWindowAddress(href);
-    const back = () => {if (isWindowEntry()) return;fromHistory.current = true;change(false);};
-    window.addEventListener('popstate',back);return ()=>window.removeEventListener('popstate',back);
-  },[open,href,change]);
-  return <SurfaceProvider open={open} onOpenChange={change}><DialogRoot>{children}</DialogRoot></SurfaceProvider>;
-}
+export function Dialog({open,onOpenChange,children}:RootProps) {return <SurfaceProvider open={open} onOpenChange={onOpenChange}><DialogRoot>{children}</DialogRoot></SurfaceProvider>;}
 export function DialogTrigger({children, label}: {children:ReactNode; label?:string}) {
   const state = useSurface();
   return <Primitive.Trigger type="button" aria-label={label} className="bt-button bt-pressable" data-variant="outline"
@@ -61,60 +29,40 @@ export function DialogClose({children, label}: {children:ReactNode; label?:strin
     onPointerDown={event=>{state.mark('pointer'); markMotionInput(event.currentTarget,'pointer');}}
     onKeyDown={event=>{state.mark('keyboard'); markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Close>;
 }
-export function DialogTitle({children,className}: {children:ReactNode; className?:string}) {return <Primitive.Title className={cn('bt-heading bt-surface-title',className)}>{children}</Primitive.Title>;}
-export function DialogDescription({children,className}: {children:ReactNode; className?:string}) {return <Primitive.Description className={cn('bt-surface-description',className)}>{children}</Primitive.Description>;}
-/** The row of answers at the foot of a window, primary last. */
-export function DialogActions({children}: {children:ReactNode}) {return <div className="bt-surface-actions">{children}</div>;}
+export function DialogTitle({children}: {children:ReactNode}) {return <Primitive.Title className="bt-heading bt-surface-title">{children}</Primitive.Title>;}
+export function DialogDescription({children}: {children:ReactNode}) {return <Primitive.Description className="bt-surface-description">{children}</Primitive.Description>;}
 
 type NativeContent = ComponentProps<typeof Primitive.Content>;
-/** The window scale: a yes-or-no question, a short form, reading, and wide work. */
-export type WindowSize = 'confirm'|'form'|'read'|'wide';
-type Guards = {onOpenAutoFocus?:NativeContent['onOpenAutoFocus']; onCloseAutoFocus?:NativeContent['onCloseAutoFocus']; onPointerDownOutside?:NativeContent['onPointerDownOutside']; onInteractOutside?:NativeContent['onInteractOutside']; onEscapeKeyDown?:NativeContent['onEscapeKeyDown']};
-export type SurfaceContentProps = Guards & {title:string; description?:string; closeLabel:string; children:ReactNode; size?:WindowSize; className?:string; role?:'dialog'|'alertdialog'};
+export type SurfaceContentProps = {title:string; description?:string; closeLabel:string; children:ReactNode; size?:'read'|'wide'; className?:string; onOpenAutoFocus?:NativeContent['onOpenAutoFocus']; onCloseAutoFocus?:NativeContent['onCloseAutoFocus']; onPointerDownOutside?:NativeContent['onPointerDownOutside']; onInteractOutside?:NativeContent['onInteractOutside']; onEscapeKeyDown?:NativeContent['onEscapeKeyDown']};
 export type SheetForm = 'bottom'|'end'|'responsive'|'phone';
-type FrameProps = Guards & {children:ReactNode; form?:SheetForm; size?:WindowSize; className?:string; role?:'dialog'|'alertdialog'; describedBy:string|undefined; free?:boolean; id?:string};
 
-/** Only a given role or id is passed on: an empty one would erase the window's own
- * dialog role and the id its trigger points at. */
-export function panelIdentity(role?:'dialog'|'alertdialog',id?:string) {
-  return {...(role ? {role} : {}),...(id ? {id} : {})};
-}
-/** Every modal form shares presence, focus, outside guards and touch ownership. */
-export function SurfaceFrame({children,form,size = 'read',className,role,describedBy,free,id,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside,onEscapeKeyDown}:FrameProps) {
+/** Both modal forms share presence, focus, outside guards and touch ownership. */
+export function SurfaceContent({title,description,closeLabel,children,size = 'read',className,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside,onEscapeKeyDown,form}: SurfaceContentProps & {form?:SheetForm}) {
   const state = useSurface(), panel = useRef<HTMLDivElement|null>(null), shade = useRef<HTMLDivElement|null>(null);
   const focus = useSurfaceFocus(panel,onOpenAutoFocus,onCloseAutoFocus);
   useSurfaceScroll(state.open);
   const present = useSurfacePresence(state.open,state.input,panel,state.skipExit);
-  const direction = useDirection();
+  const descriptionId = useId(), direction = useDirection();
   const attach = useSurfaceGesture(panel,shade,{onPointerDownOutside,onInteractOutside});
   if (!present) return null;
   const motion = form === 'bottom' ? 'bt-sheet-bottom' : form === 'end' ? 'bt-sheet-end' : form === 'responsive' ? 'bt-sheet-responsive' : form === 'phone' ? 'bt-window bt-sheet-phone' : 'bt-window';
   return <Primitive.Portal forceMount><div className="bt-surface-stage" data-form={form} dir={direction.dir} lang={direction.lang}>
     <div ref={shade} aria-hidden="true" inert={state.open ? undefined : true} data-state={state.open ? 'open' : 'closed'} className="bt-shade bt-surface-shade" data-bt-motion-input={state.input}/>
-    <Primitive.Content forceMount ref={attach} {...panelIdentity(role,id)} className={cn('bt-surface-panel',motion,className)} data-form={form} data-size={size} data-free={free ? '' : undefined} data-dismiss-side={!form || form === 'bottom' || form === 'phone' ? 'down' : undefined}
-      data-bt-motion-input={state.input} aria-describedby={describedBy} inert={state.open ? undefined : true}
+    <Primitive.Content forceMount ref={attach} className={cn('bt-surface-panel',motion,className)} data-form={form} data-size={size} data-dismiss-side={!form || form === 'bottom' || form === 'phone' ? 'down' : undefined}
+      data-bt-motion-input={state.input} aria-describedby={description ? descriptionId : undefined} inert={state.open ? undefined : true}
       onPointerDownCapture={()=>state.mark('pointer')} onKeyDownCapture={()=>state.mark('keyboard')}
       onOpenAutoFocus={focus.capture} onCloseAutoFocus={focus.restore} onFocusCapture={focus.reveal}
       onPointerDownOutside={event=>{keepToastPress(event); onPointerDownOutside?.(event);}}
       onInteractOutside={event=>{keepToastPress(event); onInteractOutside?.(event);}}
       onEscapeKeyDown={event=>{state.mark('keyboard'); onEscapeKeyDown?.(event);}}>
-      {form && form !== 'end' && <span className="bt-sheet-handle" data-bt-drag-handle="" aria-hidden="true"/>}
-      {children}
+      {form && <span className="bt-sheet-handle" data-bt-drag-handle="" aria-hidden="true"/>}
+      <header className="bt-surface-header"><div className="bt-surface-heading"><DialogTitle>{title}</DialogTitle>{description && <Primitive.Description id={descriptionId} className="bt-surface-description">{description}</Primitive.Description>}</div>
+        <Primitive.Close asChild><Button variant="ghost" size="icon" aria-label={closeLabel}><X aria-hidden="true"/></Button></Primitive.Close>
+      </header>
+      <ScrollRegion label={title} className="bt-surface-body">{children}</ScrollRegion>
     </Primitive.Content>
   </div></Primitive.Portal>;
 }
-/** The pop-up close X: flat, at the window's top end corner. */
-export function SurfaceCloseX({label,className}: {label:string; className?:string}) {
-  return <Primitive.Close asChild><Button variant="ghost" size="icon" aria-label={label} className={className}><X aria-hidden="true"/></Button></Primitive.Close>;
+export function DialogContent({title,description,closeLabel,children,size,className,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside,onEscapeKeyDown}:SurfaceContentProps) {
+  return <SurfaceContent title={title} description={description} closeLabel={closeLabel} size={size} className={className} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside} onEscapeKeyDown={onEscapeKeyDown}>{children}</SurfaceContent>;
 }
-
-export function SurfaceContent({title,description,closeLabel,children,form,...frame}: SurfaceContentProps & {form?:SheetForm}) {
-  const descriptionId = useId();
-  return <SurfaceFrame {...frame} form={form} describedBy={description ? descriptionId : undefined}>
-    <header className="bt-surface-header"><div className="bt-surface-heading"><DialogTitle>{title}</DialogTitle>{description && <Primitive.Description id={descriptionId} className="bt-surface-description">{description}</Primitive.Description>}</div>
-      <SurfaceCloseX label={closeLabel}/>
-    </header>
-    <ScrollRegion label={title} className="bt-surface-body">{children}</ScrollRegion>
-  </SurfaceFrame>;
-}
-export function DialogContent(props:SurfaceContentProps) {return <SurfaceContent {...props}/>;}

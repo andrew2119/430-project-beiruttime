@@ -1,5 +1,4 @@
 'use client';
-import type { RefObject } from 'react';
-import { Toaster } from '@beirut-time/ui/foundation';
-/** The one notice outlet for a page outside the app frame. */
-export function AppToaster({label,dismissLabel,contentRef}: {label:string; dismissLabel:string; contentRef:RefObject<HTMLElement|null>}) {return <Toaster label={label} dismissLabel={dismissLabel} contentRef={contentRef}/>;}
+import { Toaster } from '@beirut-time/ui';
+import { useTheme } from './theme-provider';
+export function AppToaster({ locale }: { locale: 'en' | 'ar' }) { const { theme }=useTheme(); return <Toaster theme={theme} dir={locale==='ar'?'rtl':'ltr'}/>; }

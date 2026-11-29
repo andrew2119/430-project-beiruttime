@@ -7,7 +7,7 @@ import { ESLint } from 'eslint';
 import { cleanupBoundaryHash, isCleanupBlob, legacyUiIssues } from './check-foundation-boundary.mjs';
 import { acceptedOneSystem, audit, oneSystemIssues } from './one-system.mjs';
 import { componentDocsIssues } from './component-docs.mjs';
-import { acceptedCeilings, anchoredCopies, git as gitAt, mainBases, sourcesAt } from './lint-design/anchors.mjs';
+import { acceptedCeilings, anchoredCopies, git as gitAt, mainBases, predates, reviewedRecord, sourcesAt } from './lint-design/anchors.mjs';
 import { acceptedRecord, recordCeilingIssues } from './lint-design/census.mjs';
 import { readRecorded } from './lint-design/index.mjs';
 import { INTERFACE_CHECKS, RATCHET_CHECKS, SEMANTIC_PLUGIN, SEMANTIC_RULES, TOKEN_OWNER, LEGACY_MOTION_OWNER, declaredLayers, inspectSource } from './ui-source.mjs';
@@ -99,6 +99,15 @@ export async function measureReference(ref = 'main', root = ROOT) {
   }
   return result;
 }
+/** The hash-ledger part of a measurement: every check but the ratchets, which keep their own ceilings. */
+export function ledgerDebt(measured) {
+  const result = {};
+  for (const [file, { sha256, counts }] of Object.entries(measured)) {
+    const kept = Object.fromEntries(Object.entries(counts).filter(([check]) => !RATCHET_CHECKS.includes(check)));
+    if (Object.keys(kept).length) result[file] = { sha256, counts: kept };
+  }
+  return result;
+}
 /** Hash-ledger debt lapses on any edit; ratchet debt is a per-file ceiling that only goes down. */
 export function regressions(current, ledger = {}, strict = false, ratchets = {}) {
   const failures = [];
@@ -154,12 +163,19 @@ export function ledgerRegressions(candidate, accepted) {
   }
   return failures;
 }
+/**
+ * The two committed ceilings of the ledger: `initial`, the copy that first held it, and
+ * `accepted`, HEAD's copy. Each copy taken before the ledger's reviewed re-record is read as the
+ * re-record (lint-design/anchors.mjs), so the re-record is the initial ceiling from then on;
+ * `first` keeps the copy the ledger was first added with, as its provenance.
+ */
 export function committedHistory(root = ROOT) {
-  const initial = git(root, ['log', '--reverse', '--diff-filter=A', '--format=%H', '--', LEDGER]).trim().split('\n')[0];
-  if (!initial) return null;
+  const added = git(root, ['log', '--reverse', '--diff-filter=A', '--format=%H', '--', LEDGER]).trim().split('\n')[0];
+  if (!added) return null;
+  const reviewed = reviewedRecord(root, LEDGER), first = JSON.parse(git(root, ['show', `${added}:${LEDGER}`]));
   let accepted = {};
   try { accepted = JSON.parse(git(root, ['show', `HEAD:${LEDGER}`])); } catch { /* A committed deletion is an empty ceiling, never a reset. */ }
-  return { initial: JSON.parse(git(root, ['show', `${initial}:${LEDGER}`])), accepted };
+  return { initial: predates(root, reviewed, added) ? reviewed.data : first, accepted: predates(root, reviewed, 'HEAD') ? reviewed.data : accepted, first };
 }
 export function verifyMeasurements(current, ledger, { initial, accepted }, strict = false, ratchets = {}) {
   return [...regressions(current, ledger, strict, ratchets), ...ledgerRegressions(ledger, initial), ...ledgerRegressions(ledger, accepted)];

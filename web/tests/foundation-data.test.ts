@@ -4,18 +4,12 @@ import { filterSelectOptions, matchingChoice } from '../../packages/ui/src/found
 import { createSelectRuntime } from '../../packages/ui/src/foundation/select-runtime';
 import { decodeFrame, type FrameAnswer } from '../../packages/ui/src/foundation/image-decode';
 import { formatAmount, formatCount } from '@beirut-time/ui/foundation';
-import { clearToasts, mountToastOutlet, toast } from '../../packages/ui/src/foundation/toast-store';
+import { currentToasts, clearToasts, closeToast, finishToast, mountToastOutlet, pauseToast, setToastVisibility, subscribeToasts, toast } from '../../packages/ui/src/foundation/toast-store';
 import { COPY } from '../internal/components/copy';
 import { DATA_MODES, boardData, pageOf, reviewLocale, reviewMode } from '../internal/components/model';
 const key = (item:{id:string})=>item.id;
 const first = {id:'a'}, second = {id:'b'}, added = {id:'c'};
-const notices = vi.hoisted(()=>Object.assign(vi.fn(),{info:vi.fn(),success:vi.fn(),warning:vi.fn(),error:vi.fn(),loading:vi.fn(),dismiss:vi.fn()}));
-// The ui package resolves the library from its own folder.
-vi.mock('../../packages/ui/node_modules/sonner',()=>({toast:notices,Toaster:()=>null}));
-type Sent = {id:string; duration:number; description?:string; onDismiss:(item:{id:string|number})=>void; onAutoClose:(item:{id:string|number})=>void};
-function sent(kind:'info'|'success'|'warning'|'error'|'loading') {return (notices[kind] as ReturnType<typeof vi.fn>).mock.calls as [string,Sent][];}
-let outlet:(()=>void)|undefined;
-afterEach(()=>{outlet?.();outlet = undefined;clearToasts();vi.clearAllMocks();vi.useRealTimers();vi.unstubAllGlobals();});
+afterEach(()=>{clearToasts();setToastVisibility(false);vi.useRealTimers();vi.unstubAllGlobals();});
 describe('live keyed data ownership',()=>{
   it('paints initial data steadily and rejects ambiguous keys',()=>{
     const list = initialList([first,second],key);expect([...list.phases.values()]).toEqual(['steady','steady']);
@@ -80,53 +74,42 @@ describe('decoded pixels belong to the current image element',()=>{
     expect(settle.mock.calls).toEqual([[{src:'/zero.webp',state:'error'}],[{src:'/bad.webp',state:'error'}]]);
   });
 });
-describe('canonical notification pass-through',()=>{
-  it('owns only one outlet and forgets every repeat identity on release',()=>{
-    outlet = mountToastOutlet();expect(()=>mountToastOutlet()).toThrow(/only once/);
-    const first = toast.info('private');outlet();outlet();outlet = mountToastOutlet();
-    expect(toast.info('private')).not.toBe(first);
+describe('canonical notification queue lifecycle',()=>{
+  it('owns only one outlet and clears privacy data on release',()=>{
+    vi.useFakeTimers();const release = mountToastOutlet();expect(()=>mountToastOutlet()).toThrow(/only once/);toast.info('private');release();release();expect(currentToasts()).toEqual([]);expect(vi.getTimerCount()).toBe(0);
   });
-  it('holds calls made before the outlet and sends only the newest per id once it mounts',()=>{
-    toast.error('Unavailable',{id:'request',description:'Try again'});toast.error('Unavailable',{id:'request',description:'Later'});
-    expect(notices.error).not.toHaveBeenCalled();
-    outlet = mountToastOutlet();
-    expect(sent('error')).toEqual([['Unavailable',expect.objectContaining({id:'request',description:'Later',duration:5000})]]);
+  it('shares snapshots, not records, and only removes a matching revision',()=>{
+    vi.useFakeTimers();const release = mountToastOutlet(), changed = vi.fn(), stop = subscribeToasts(changed);
+    const action = {label:'Keep',run:()=>false}, id = toast.loading('Pending',{id:'request',action});const old = currentToasts()[0];action.label = 'Changed';expect(old.action?.label).toBe('Keep');
+    toast.success('Ready',{id});finishToast(id,old.revision);expect(currentToasts()[0].title).toBe('Ready');closeToast(id,false,old.revision);expect(currentToasts()[0].phase).toBe('open');
+    closeToast(id);expect(currentToasts()[0].phase).toBe('closed');finishToast(id,currentToasts()[0].revision);expect(currentToasts()).toEqual([]);expect(changed).toHaveBeenCalledTimes(4);stop();release();
   });
-  it('refreshes an identical still-open implicit no-action notice under the same id',()=>{
-    outlet = mountToastOutlet();const first = toast.error('Unavailable',{description:'Try again'});
-    expect(toast.error('Unavailable',{description:'Try again'})).toBe(first);
-    expect(sent('error').map(([,data])=>data.id)).toEqual([first,first]);
+  it('pauses lifetime for combined hover/focus/hidden ownership without losing remaining time',()=>{
+    vi.useFakeTimers();vi.setSystemTime(0);const release = mountToastOutlet(), id = toast.info('Read',{durationMs:1000});vi.advanceTimersByTime(400);pauseToast(id,'hover',true);pauseToast(id,'focus',true);vi.advanceTimersByTime(5000);pauseToast(id,'hover',false);vi.advanceTimersByTime(5000);expect(currentToasts()[0].phase).toBe('open');pauseToast(id,'focus',false);vi.advanceTimersByTime(300);setToastVisibility(true);vi.advanceTimersByTime(5000);setToastVisibility(false);vi.advanceTimersByTime(299);expect(currentToasts()[0].phase).toBe('open');vi.advanceTimersByTime(1);expect(currentToasts()[0].phase).toBe('closed');release();
+  });
+  it('pending lifetimes are stable; reduced/keyboard dismiss and unmounted dismiss are atomic',()=>{
+    vi.useFakeTimers();vi.stubGlobal('window',{matchMedia:()=>({matches:true})});const release = mountToastOutlet(), id = toast.loading('Pending');vi.advanceTimersByTime(100000);expect(currentToasts()).toHaveLength(1);closeToast(id);expect(currentToasts()).toEqual([]);toast.info('Keyboard',{id:'key'});closeToast('key',true);expect(currentToasts()).toEqual([]);release();toast.info('Unmounted',{id:'none'});closeToast('none');expect(currentToasts()).toEqual([]);
+  });
+  it('refreshes an identical still-open implicit no-action notice, with a new revision and no duplicate',()=>{
+    vi.useFakeTimers();const release = mountToastOutlet(), first = toast.error('Unavailable',{description:'Try again'}), revision = currentToasts()[0].revision;
+    expect(toast.error('Unavailable',{description:'Try again'})).toBe(first);expect(toast.error('Unavailable',{description:'Try again'})).toBe(first);expect(currentToasts()).toHaveLength(1);expect(currentToasts()[0].revision).toBeGreaterThan(revision);finishToast(first,revision);expect(currentToasts()).toHaveLength(1);release();
   });
   it('keeps kind/title/description differences, actions and explicit update streams independent',()=>{
-    outlet = mountToastOutlet();
-    const ids = [toast.error('Unavailable',{description:'Try again'}),toast.warning('Unavailable',{description:'Try again'}),toast.error('Other',{description:'Try again'}),toast.error('Unavailable',{description:'Later'}),toast.error('Unavailable')];
-    expect(new Set(ids).size).toBe(5);
-    const action = {label:'Undo',run:()=>{}}, a = toast.error('Unavailable',{description:'Try again',action}), b = toast.error('Unavailable',{description:'Try again',action});
-    expect(a).not.toBe(b);expect(ids).not.toContain(a);
-    expect(toast.error('Unavailable',{id:'owned',description:'Try again'})).toBe('owned');
-    expect(toast.error('Unavailable',{description:'Try again'})).toBe(ids[0]);
-    toast.success('Done',{id:'owned'});
-    expect(sent('success')).toEqual([['Done',expect.objectContaining({id:'owned'})]]);
+    vi.useFakeTimers();const release = mountToastOutlet();toast.error('Unavailable',{description:'Try again'});toast.warning('Unavailable',{description:'Try again'});toast.error('Other',{description:'Try again'});toast.error('Unavailable',{description:'Other'});expect(currentToasts()).toHaveLength(4);
+    const action = {label:'Undo',run:()=>{}};const a = toast.error('Unavailable',{description:'Try again',action}), b = toast.error('Unavailable',{description:'Try again',action});expect(a).not.toBe(b);expect(currentToasts()).toHaveLength(6);
+    toast.error('Unavailable',{id:'owned',description:'Try again'});toast.error('Unavailable',{description:'Try again'});expect(currentToasts()).toHaveLength(7);toast.success('Done',{id:'owned'});expect(currentToasts().find(entry=>entry.id === 'owned')?.kind).toBe('success');release();
   });
-  it('never reuses a repeat identity once its notice closed',()=>{
-    outlet = mountToastOutlet();
-    const dismissed = toast.error('Unavailable');sent('error')[0][1].onDismiss({id:dismissed});
-    const expired = toast.error('Unavailable');expect(expired).not.toBe(dismissed);sent('error')[1][1].onAutoClose({id:expired});
-    const closed = toast.error('Unavailable');expect(closed).not.toBe(expired);toast.dismiss(closed);
-    expect(notices.dismiss).toHaveBeenCalledWith(closed);
-    expect(toast.error('Unavailable')).not.toBe(closed);
+  it('never reuses a closed repeat identity and stale close cannot remove its new notice',()=>{
+    vi.useFakeTimers();const release = mountToastOutlet(), old = toast.error('Unavailable'), revision = currentToasts()[0].revision;closeToast(old);const next = toast.error('Unavailable');expect(next).not.toBe(old);expect(currentToasts()).toHaveLength(2);finishToast(old,revision);expect(currentToasts().map(entry=>entry.id)).toEqual([next]);release();
   });
-  it('an invalid repeat update throws and leaves the shown notice alone',()=>{
-    outlet = mountToastOutlet();const id = toast.error('Unavailable',{durationMs:1000});
-    expect(()=>toast.error('Unavailable',{durationMs:Number.NaN})).toThrow(RangeError);
-    expect(sent('error')).toHaveLength(1);expect(notices.dismiss).not.toHaveBeenCalled();
-    expect(toast.error('Unavailable')).toBe(id);
+  it('restarts readability time on refresh and retains active pause/hidden ownership',()=>{
+    vi.useFakeTimers();vi.setSystemTime(0);const release = mountToastOutlet(), id = toast.error('Unavailable',{durationMs:1000});vi.advanceTimersByTime(800);toast.error('Unavailable',{durationMs:1000});vi.advanceTimersByTime(999);expect(currentToasts()[0].phase).toBe('open');vi.advanceTimersByTime(1);expect(currentToasts()[0].phase).toBe('closed');finishToast(id,currentToasts()[0].revision);
+    const paused = toast.error('Unavailable',{durationMs:1000});pauseToast(paused,'hover',true);setToastVisibility(true);toast.error('Unavailable',{durationMs:1000});vi.advanceTimersByTime(5000);setToastVisibility(false);vi.advanceTimersByTime(5000);expect(currentToasts()[0].phase).toBe('open');pauseToast(paused,'hover',false);vi.advanceTimersByTime(999);expect(currentToasts()[0].phase).toBe('open');vi.advanceTimersByTime(1);expect(currentToasts()[0].phase).toBe('closed');release();
   });
-  it('rejects invalid lifetimes and keeps a dismissible loading notice until it is replaced',()=>{
-    expect(()=>toast.info('Invalid',{durationMs:Number.NaN})).toThrow(RangeError);expect(()=>toast.info('Invalid',{durationMs:-1})).toThrow(RangeError);
-    outlet = mountToastOutlet();const id = toast.loading('Pending',{durationMs:10});
-    expect(notices.mock.calls).toEqual([['Pending',expect.objectContaining({id,duration:Infinity,icon:expect.anything()})]]);expect(notices.loading).not.toHaveBeenCalled();
+  it('an invalid repeat update does not cancel the existing notice lifetime',()=>{
+    vi.useFakeTimers();const release = mountToastOutlet();toast.error('Unavailable',{durationMs:1000});expect(()=>toast.error('Unavailable',{durationMs:NaN})).toThrow(RangeError);vi.advanceTimersByTime(1000);expect(currentToasts()[0].phase).toBe('closed');release();
   });
+  it('rejects invalid lifetimes instead of leaving an unbounded invisible task',()=>{expect(()=>toast.info('Invalid',{durationMs:NaN})).toThrow(RangeError);expect(()=>toast.info('Invalid',{durationMs:-1})).toThrow(RangeError);});
 });
 describe('exact numbers and complete local drawing-board pagination',()=>{
   it('formats decimal strings without floating point rounding and validates missing/unsafe values',()=>{

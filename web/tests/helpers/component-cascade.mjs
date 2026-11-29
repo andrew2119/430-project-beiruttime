@@ -18,10 +18,9 @@ function matches(selector,node) {
   return splitOutside(selector.slice(7,-1),/,/).some(branch=>{
     if (/\s/.test(branch)) return false;
     const classes = [...branch.matchAll(/\.([\w-]+)/g)].map(match=>match[1]);
-    const absent = [...branch.matchAll(/:not\(\[([\w-]+)\]\)/g)].map(match=>match[1]), rest = branch.replace(/:not\(\[([\w-]+)\]\)/g,'');
-    const attrs = [...rest.matchAll(/\[([\w-]+)="([^"]*)"\]/g)], present = [...rest.matchAll(/\[([\w-]+)\]/g)].map(match=>match[1]);
-    assert.ok(rest.replace(/\.([\w-]+)/g,'').replace(/\[([\w-]+)(?:="([^"]*)")?\]/g,'') === '',branch);
-    return classes.every(name=>node.classes.includes(name)) && attrs.every(match=>node.attrs[match[1]] === match[2]) && present.every(name=>name in node.attrs) && absent.every(name=>!(name in node.attrs));
+    const attrs = [...branch.matchAll(/\[([\w-]+)="([^"]*)"\]/g)];
+    assert.ok(branch.replace(/\.([\w-]+)/g,'').replace(/\[([\w-]+)="([^"]*)"\]/g,'') === '',branch);
+    return classes.every(name=>node.classes.includes(name)) && attrs.every(match=>node.attrs[match[1]] === match[2]);
   });
 }
 
@@ -38,9 +37,8 @@ export function surfaceStyle(classes,state,form,width = 1200) {
     if (!entry.context.includes('@layer components')) continue;
     let active = true;
     for (const condition of entry.context.filter(part=>part.startsWith('@media'))) {
-      const match = /^@media \((max|min)-width: (\d+(?:\.\d+)?)(px|rem)\)$/.exec(condition);assert.ok(match,condition);
-      const edge = Number(match[2])*(match[3] === 'rem' ? 16 : 1);
-      active &&= match[1] === 'max' ? width <= edge : width >= edge;
+      const match = /^@media \((max|min)-width: (\d+)px\)$/.exec(condition);assert.ok(match,condition);
+      active &&= match[1] === 'max' ? width <= Number(match[2]) : width >= Number(match[2]);
     }
     if (active && matches(entry.context.at(-1),node)) result.push(entry);
   }

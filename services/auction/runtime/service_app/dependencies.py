@@ -99,11 +99,13 @@ class Dependencies:
                     or UUID(registration['listing_id']) != listing_id
                     or registration['sale_mode'] != 'auction'
                     or publication['facts']['sale_mode'] != 'auction'
-                    or publication['facts']['currency'] != 'USD'):
+                    or publication['facts']['currency'] != 'USD'
+                    or type(publication['is_demo']) is not bool):
                 raise ValueError()
             return {'id':str(listing_id), 'watch_id':str(watch_id),
                 'seller_id':str(seller_id), 'seller_organization_id':organization,
-                'status':publication['status'], 'revision': publication['revision']}
+                'status':publication['status'], 'revision': publication['revision'],
+                'is_demo': publication['is_demo']}
         except (KeyError, TypeError, ValueError):
             raise PublicError('catalog_unavailable', 'The listing cannot currently be verified.', status=503) from None
 
