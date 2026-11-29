@@ -1,3 +1,4 @@
+import { formatMoney } from '@beirut-time/ui/foundation';
 import { request, ApiError } from '@/lib/api/client';
 import { authenticatedRequest } from '@/features/identity/session';
 import type { QuoteInput } from '@contracts/contracts-pricing/quotes';
@@ -75,11 +76,7 @@ export function incrementBands(step:string,extra:readonly {from:string;step:stri
 }
 export function displayMinor(value:number,currency:string,locale:string) {
   if(currency!=='USD'||!Number.isSafeInteger(value)||value<0||value>9000000000000000) throw new Error('invalid_minor_units');
-  const language=locale==='ar'?'ar-LB':'en-US'; const exact=BigInt(value);
-  const fraction=new Intl.NumberFormat(language,{useGrouping:false,minimumIntegerDigits:2,maximumFractionDigits:0}).format(exact%100n);
-  // Format the integer and replace only its fraction: no binary floating-point cent rounding.
-  return new Intl.NumberFormat(language,{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:2})
-    .formatToParts(exact/100n).map(part=>part.type==='fraction'?fraction:part.value).join('');
+  return formatMoney(value,currency,locale==='ar'?'ar':'en');
 }
 export function errorCopy(error:unknown,t:Record<string,string>) {
   if(error instanceof ApiError) return t[error.code]??(error.status===403?t.denied:error.status===401?t.signin:error.status>=500?t.unavailable:t.invalid);
