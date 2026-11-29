@@ -62,7 +62,7 @@
 .discovery-detail-section dd { margin:0; overflow-wrap:anywhere; }
 .discovery-detail-section ul { list-style:disc; padding-inline-start:var(--ds-space-5); font-size:0.8125rem; }
 .discovery-actions { border-block-start:1px solid var(--border); padding-block:var(--ds-space-4); display:grid; gap:var(--ds-gap-content); }
-.discovery-zoom.ui-dialog { inline-size:calc(100vw - var(--ds-space-8)); max-inline-size:72rem; max-block-size:calc(100dvh - var(--ds-space-8)); }
+.discovery-zoom { inline-size:calc(100vw - var(--ds-space-8)); max-inline-size:72rem; max-block-size:calc(100dvh - var(--ds-space-8)); }
 .discovery-zoom-controls { display:flex; flex-wrap:wrap; gap:var(--ds-gap-group); margin-block:var(--ds-space-3); }
 .discovery-zoom-scroll { overflow:auto; max-block-size:calc(100dvh - 12rem); }
 .discovery-zoom-scroll>.discovery-photo { inline-size:1400px; block-size:1400px; max-inline-size:none; }
@@ -108,7 +108,8 @@
  .discovery-service-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .live-auction-history-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-gap-group); }
  .live-auction-history time { grid-column:1/-1; }
- .discovery-zoom.ui-dialog { inline-size:calc(100vw - var(--ds-space-6)); }
+ /* The window is wider than the stage's padded box, so its margin box is pulled back to that box and the window sits centred. */
+ .discovery-zoom { inline-size:calc(100vw - var(--ds-space-6)); margin-inline:calc(var(--ds-space-3) - var(--bt-space-4)); }
 }
 @media (prefers-reduced-motion:reduce) { .discovery-photo img { transition:none; } }
 
