@@ -186,7 +186,7 @@
         "flat-action": 5
       },
       "web/features/cleaning/view.tsx": {
-        "flat-action": 8
+        "flat-action": 7
       },
       "web/features/comparison/view.tsx": {
         "flat-action": 5,
@@ -250,7 +250,7 @@
         "flat-action": 12
       },
       "web/features/fit-measurement/view.tsx": {
-        "flat-action": 4
+        "flat-action": 3
       },
       "web/features/fraud-signals/view.tsx": {
         "flat-action": 4
@@ -404,7 +404,7 @@
         "flat-action": 7
       },
       "web/features/reduction/view.tsx": {
-        "flat-action": 7
+        "flat-action": 6
       },
       "web/features/refunds/view.tsx": {
         "flat-action": 7

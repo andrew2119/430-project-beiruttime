@@ -127,7 +127,7 @@ export function safeReturnPath(value: string | null): string {
   try { parsed = new URL(value, 'https://beirut-time.invalid'); } catch { return '/account'; }
   if (parsed.origin !== 'https://beirut-time.invalid' || /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(parsed.pathname)) return '/account';
   const path = (parsed.pathname.replace(/^\/(en|ar)(?=\/|$)/, '') || '/') + parsed.search;
-  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/cancellations','/custom-requests','/consent','/account','/inbox','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
+  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/cancellations','/custom-requests','/care','/consent','/account','/inbox','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
   return allowed.some(prefix => path === prefix || path.startsWith(prefix + '/') || path.startsWith(prefix + '?')) ? path : '/account';
 }
 export function signInHref(next: string, locale: 'en' | 'ar' = 'en') { return `/${locale}/account?next=${encodeURIComponent(safeReturnPath(next))}`; }
