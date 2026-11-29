@@ -75,6 +75,22 @@ for(const {locale,theme} of PREFERENCES){
     await expect(page.getByRole('link',{name:t.openRequest})).toHaveAttribute('href',`/${locale}/consent?request=${REQUEST}`);
   });
 
+  test(`focus reaches the answer even when the saved record is drawn late in ${locale} ${theme}`,async({page,context,baseURL})=>{
+    await chooseTheme(context,baseURL!,theme);await serve(page);
+    await page.goto(`/${locale}/consent?request=${REQUEST}`);
+    const notNow=page.getByRole('button',{name:t.notNow,exact:true});
+    await expect(notNow).toBeVisible();
+    // From here React and the query cache draw late, so the saved record appears well after the next animation frame.
+    await page.evaluate(()=>{
+      const later=window.setTimeout.bind(window) as unknown as (handler:TimerHandler,delay?:number,...rest:unknown[])=>number;
+      Object.assign(window,{setTimeout:(handler:TimerHandler,delay?:number,...rest:unknown[])=>later(handler,delay||150,...rest)});
+      const post=MessagePort.prototype.postMessage as unknown as (this:MessagePort,...args:unknown[])=>void;
+      Object.assign(MessagePort.prototype,{postMessage(this:MessagePort,...args:unknown[]){later(()=>post.apply(this,args),150);}});
+    });
+    await notNow.click();
+    await expect(page.locator('#consent-status')).toBeFocused();
+  });
+
   test(`a presented business asking for consent says it is not affiliated in ${locale} ${theme}`,async({page,context,baseURL})=>{
     await chooseTheme(context,baseURL!,theme);await serve(page);
     const presented={...readiness,brand:{status:'available',data:{...readiness.brand.data,name:'Atamian'}}};
