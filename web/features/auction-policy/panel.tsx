@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Button, ButtonLink, Card, RowSkeleton, State, StatusBadge } from '@beirut-time/ui';
@@ -7,6 +8,8 @@ import type { PolicySnapshot, SellerPolicySnapshot } from '@contracts/contracts-
 import { readPolicy, readSellerPolicy } from './api';
 import en from './en.json';
 import ar from './ar.json';
+/** Every auction's rules link to the Help section that explains auctions. */
+const HOW_AUCTIONS={en:'How auctions work',ar:'كيف تعمل المزادات'} as const;
 export function PolicyPanel({id,locale,editable=false,organization='',heading}:{id:string;locale:'en'|'ar';editable?:boolean;organization?:string;currency?:string;heading?:ReactNode}){
   const session=useSession();const t=locale==='ar'?ar:en;
   const policy=useQuery<PolicySnapshot|SellerPolicySnapshot>({queryKey:['auction-policy',id,session?.access_fingerprint,organization,editable],enabled:!editable||!!session,queryFn:({signal})=>editable?readSellerPolicy(id,session!.access_fingerprint,signal,organization):readPolicy(id,signal),retry:false,refetchInterval:5000});
@@ -15,6 +18,7 @@ export function PolicyPanel({id,locale,editable=false,organization='',heading}:{
   if(policy.isError)return <State kind="error" title={t.title} body={t.unavailable}><Button onClick={()=>policy.refetch()}>{t.retry}</Button></State>;
   return <Card className="auction-policy-panel"><PolicyFacts policy={policy.data} locale={locale} heading={heading}/>
     {editable&&'cancellation_eligible' in policy.data&&policy.data.cancellation_eligible&&<ButtonLink href={`/${locale}/seller/listings`}>{t.cancelLink}</ButtonLink>}
+    <p><Link href={`/${locale}/help#help-auction`}>{HOW_AUCTIONS[locale]}</Link></p>
   </Card>;
 }
 export function PolicyFacts({policy,locale,heading}:{policy:PolicySnapshot|SellerPolicySnapshot;locale:'en'|'ar';currency?:string;heading?:ReactNode}){const t=locale==='ar'?ar:en;return <>
