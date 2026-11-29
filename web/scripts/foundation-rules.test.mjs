@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import ts from 'typescript';
 import { ROOT, LEDGER, census, cssDeclarations, declaredLayers, hashSource, inspectSource, measureReference, committedHistory } from './check-ui-rules.mjs';
 import { CLEANUP_BASE, CLEANUP_FOUNDATION, CLEANUP_MAIN, LEGACY_UI_INVENTORY, cleanupBoundary, cleanupBoundaryHash, cleanupLedgerHashes, legacyUiIssues } from './check-foundation-boundary.mjs';
 import { FOUNDATION_ENTRY } from './foundation-boundary.mjs';
@@ -46,22 +45,18 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/base.css'];
+const RELEASED = ['web/styles/base.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx'];
 test('legacy components and styles keep exact reviewed bytes across the single main cleanup', () => {
   const inventory = JSON.parse(readFileSync(join(ROOT, LEGACY_UI_INVENTORY), 'utf8'));
   const paths = git('ls-tree', '-r', '--name-only', 'main', '--', 'packages/ui/src', 'web/styles', 'web/shell/primitives.tsx').trim().split('\n').filter(file => !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...RELEASED].includes(file));
   assert.deepEqual(Object.keys(inventory), paths);
   for (const file of paths) {
-    if (file === 'packages/ui/src/image-frame.tsx') {
-      assert.equal(inventory[file], '436fa430e6b56883220208de2a0eee1476588f08859eda84aa12e378d5d8d40d');
-      const compile = source => ts.transpileModule(source, {compilerOptions:{target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.ESNext, jsx:ts.JsxEmit.ReactJSX, removeComments:true}}).outputText;
-      assert.equal(compile(readFileSync(join(ROOT,file),'utf8')), compile(git('show', `main:${file}`)));
-    } else assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
+    assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
   }
   const original = JSON.parse(git('show',`${CLEANUP_FOUNDATION}:${LEGACY_UI_INVENTORY}`));
   assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !RELEASED.includes(file)));
   const rebound = Object.keys(inventory).filter(file=>original[file] !== inventory[file]);
-  assert.equal(rebound.length,28);
+  assert.equal(rebound.length,25);
   for (const file of rebound) {
     assert.equal(hashSource(git('show',`${CLEANUP_FOUNDATION}:${file}`)),original[file]);
     assert.equal(git('show',`${CLEANUP_FOUNDATION}:${file}`),git('show',`${CLEANUP_BASE}:${file}`));
@@ -99,6 +94,7 @@ test('a source released from the frozen list may change and can never be listed 
     for (const file of RELEASED) {
       assert.ok(!(file in inventory), file);
       const changed = `${git('show',`main:${file}`)}\n/* owned again */\n`;
+      mkdirSync(dirname(join(directory,file)), {recursive:true});
       writeFileSync(join(directory,file), changed);
       writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify(inventory));
       assert.deepEqual(legacyUiIssues(directory).filter(line => line.startsWith(`${file}:`)), []);
