@@ -63,10 +63,12 @@ render() {
 }
 
 # The merged Compose stack as Compose resolves it with its own defaults: every variable the Compose files
-# read is unset first, so no key or password this shell holds is written out or compared.
+# read is unset first and no .env file is read, so no key or password this machine holds for the local
+# stack is written out or compared.
 compose_config() {
   (
     umask 077
+    export COMPOSE_DISABLE_ENV_FILE=1
     for name in $(grep -ohE '[$][{][A-Za-z_][A-Za-z0-9_]*' infra/compose/*.yaml | cut -c3- | sort -u); do
       unset "$name"
     done
