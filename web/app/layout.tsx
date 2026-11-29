@@ -14,7 +14,7 @@ const lexendDeca = localFont({ src: './fonts/lexend-deca.ttf', variable: '--font
 const arabic = localFont({ src: './fonts/noto-sans-arabic.ttf', variable: '--font-arabic', weight: '100 900', display: 'swap', preload: false });
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
-  return { title: { default: locale==='ar'?'للوقت حُسن الاختيار · بيروت تايم':'Time well chosen · Beirut Time', template: locale==='ar'?'%s · بيروت تايم':'%s · Beirut Time' }, description: SITE_COPY[locale].description, applicationName: 'Beirut Time', appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Beirut Time' }, formatDetection: { telephone: false } };
+  return { title: { default: locale==='ar'?'للوقت حُسن الاختيار · بيروت تايم':'Time well chosen · Beirut Time', template: locale==='ar'?'%s · بيروت تايم':'%s · Beirut Time' }, description: SITE_COPY[locale].description, applicationName: SITE_COPY.en.name, appleWebApp: { capable: true, statusBarStyle: 'default', title: SITE_COPY.en.name }, formatDetection: { telephone: false } };
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 // The install manifest, the icons and the browser bar colour live in the root
