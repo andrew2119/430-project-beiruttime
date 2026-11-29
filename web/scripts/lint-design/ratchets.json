@@ -180,27 +180,12 @@
       "web/features/business/verification.tsx": {
         "flat-action": 5
       },
-      "web/features/buy-now/checkout.tsx": {
-        "flat-action": 11,
-        "root-import": 1
-      },
-      "web/features/buy-now/hold-control.tsx": {
-        "root-import": 1
-      },
-      "web/features/buy-now/order-detail.tsx": {
-        "flat-action": 3,
-        "root-import": 1
-      },
       "web/features/buy-now/watch-slot.tsx": {
         "flat-action": 1,
         "root-import": 1
       },
       "web/features/buy-now/winner-slot.tsx": {
         "flat-action": 3,
-        "root-import": 1
-      },
-      "web/features/cancellations/page.tsx": {
-        "flat-action": 6,
         "root-import": 1
       },
       "web/features/care-progress/view.tsx": {
@@ -396,10 +381,6 @@
       },
       "web/features/passports/view.tsx": {
         "flat-action": 1
-      },
-      "web/features/payments/checkout-payment.tsx": {
-        "flat-action": 6,
-        "root-import": 1
       },
       "web/features/payout-recipients/page.tsx": {
         "flat-action": 3,
