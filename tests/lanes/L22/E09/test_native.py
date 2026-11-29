@@ -944,6 +944,26 @@ def test_journey_uses_product_admission_to_start_payment(tmp_path, assigned):
         connect.assert_not_called()
 
 
+def test_journey_names_a_payment_start_refused_for_a_missing_recovery_operator(tmp_path):
+    execution = ExecutionTests().execution(tmp_path)
+    order_id = '00000000-0000-4000-8000-000000000001'
+    execution.participants['buyer'] = ('test-buyer', 'test-token', 'test-refresh', 'test-origin')
+    execution.product_results['order'] = {'id': order_id, 'revision': 5}
+    execution.settings['e09_journey'] = [
+        dict(id='attempt', service='orders', path=['/v1/orders/', {'$result': 'order/id'}, '/payment-attempts'],
+             headers={'Authorization': {'$bearer': 'buyer'}, 'Idempotency-Key': 'test-attempt'},
+             body={'expected_revision': {'$result': 'order/revision'}}, expect={'status': 'succeeded'}),
+    ]
+    connection = Mock()
+    connection.getresponse.return_value = Mock(status=200, read=Mock(
+        return_value=b'{"status":"denied","code":"recovery_assignment_missing"}'))
+    with patch('native.http.client.HTTPConnection', return_value=connection), \
+            pytest.raises(Unavailable, match='orders-payment-recovery-assignment-missing'):
+        execution.prepare_products()
+    assert connection.request.call_count == 1
+    assert 'attempt' not in execution.product_results
+
+
 @pytest.mark.parametrize('changed_input', [
     'orders', 'module', 'manifest', 'tests', 'test-runner', 'test-config', 'packaging',
     'shared', 'contracts', 'dependencies', 'catalog',
