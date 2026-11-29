@@ -18,12 +18,31 @@ from bt_runtime import demo_seed
 from .handoff import REASONS, admitted
 from .repository import emit
 
-CONDITION = "Sample description for the demonstration; the photo is illustrative, not evidence of this watch."
-# Same brand, model, sale mode and price as the repository's DEMO-WATCH-05, -02 and -04 fixtures.
+# Each slot is one watch of the repository's 16-watch list (demo/listings.json), with the same facts: the
+# private seller's auction watch DEMO-WATCH-05, and the business's Buy Now watch DEMO-WATCH-02 and spare
+# DEMO-WATCH-10 (the watch the rival reserves).
 WATCHES = {
-    "auction": ("Seiko", "5 Automatic", "DEMO-WATCH-05", "auction", 22000),
-    "buy-now": ("Seiko", "5 Automatic", "DEMO-WATCH-02", "fixed_price", 18000),
-    "spare": ("Omega", "X33 Mk1", "DEMO-WATCH-04", "fixed_price", 210000),
+    "auction": {
+        "brand": "Seiko", "model": "Automatic 21 Jewels", "reference": "DEMO-WATCH-05", "year": 1974,
+        "sale_mode": "auction", "price_minor": 22000,
+        "condition": "A 1970s automatic inherited from the family. Runs and winds; the day-date changes at"
+                     " midnight. Strap is aftermarket.",
+        "case_wear": "Patina on the dial edge and light scratches on the case.",
+    },
+    "buy-now": {
+        "brand": "Seiko", "model": "5 Sports SNZH53", "reference": "DEMO-WATCH-02", "year": 2016,
+        "sale_mode": "fixed_price", "price_minor": 24000,
+        "condition": "Automatic movement running well. Original bracelet sized for a 19 cm wrist with two spare"
+                     " links.",
+        "case_wear": "Small scratch on the left lug; crystal clear.",
+    },
+    "spare": {
+        "brand": "Casio", "model": "G-Shock DW-5600", "reference": "DEMO-WATCH-10", "year": 2021,
+        "sale_mode": "fixed_price", "price_minor": 9500,
+        "condition": "The square G-Shock, barely worn. Light, alarm and stopwatch all work; resin strap still"
+                     " supple.",
+        "case_wear": "Resin case clean with no cracks.",
+    },
 }
 LOCATIONS = {"private": "Achrafieh, Beirut", "dealer": "Hamra, Beirut"}
 PRIVATE_LABEL = "Demonstration private seller"
@@ -52,23 +71,23 @@ def seller(listing):
 
 
 def facts(listing) -> WatchFacts:
-    brand, model, reference, sale_mode, price = WATCHES[listing.item]
+    watch = WATCHES[listing.item]
     value = WatchFacts(
-        brand=brand,
-        model=model,
-        reference=reference,
-        year=2020,
-        condition=CONDITION,
-        component_wear={"case": "Sample condition; the photo is illustrative only."},
+        brand=watch["brand"],
+        model=watch["model"],
+        reference=watch["reference"],
+        year=watch["year"],
+        condition=watch["condition"],
+        component_wear={"case": watch["case_wear"]},
         location=LOCATIONS[listing.seller],
         included=[],
         no_documents=True,
         modified=False,
         modifications=[],
         ownership_confirmed=True,
-        sale_mode=sale_mode,
+        sale_mode=watch["sale_mode"],
         currency="USD",
-        price_minor=price,
+        price_minor=watch["price_minor"],
     )
     # Complete once its one photo is attached, so Publish is the only step left for the seller.
     if incomplete(value, 1):

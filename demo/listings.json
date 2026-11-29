@@ -39,7 +39,7 @@
     {
       "id": "DEMO-WATCH-02",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "watch-me-lebanon",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Seiko",
@@ -49,7 +49,7 @@
       "currency": "USD",
       "price_minor": 24000,
       "sale_mode": "fixed-price",
-      "condition": "Automatic movement running well after a recent clean. Original bracelet sized for a 19 cm wrist with two spare links.",
+      "condition": "Automatic movement running well. Original bracelet sized for a 19 cm wrist with two spare links.",
       "modified_disclosure": "No modifications declared by the seller.",
       "location": "Hamra, Beirut",
       "image_ids": [
@@ -79,7 +79,7 @@
       "sale_mode": "auction",
       "condition": "Quartz multifunction watch with every chronograph, alarm and second-time-zone function working. New battery fitted this month.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Jounieh, Mount Lebanon",
+      "location": "Achrafieh, Beirut",
       "image_ids": [
         "IMG-02"
       ],
@@ -100,7 +100,7 @@
     {
       "id": "DEMO-WATCH-04",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "boutique961",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Patek Philippe",
@@ -110,7 +110,7 @@
       "currency": "USD",
       "price_minor": 1480000,
       "sale_mode": "fixed-price",
-      "condition": "Hand-wound dress watch in gold on a fresh leather strap. Dial is clean with no spotting; serviced in 2022 with paperwork from the workshop.",
+      "condition": "Hand-wound dress watch in gold on a fresh leather strap. Dial is clean with no spotting.",
       "modified_disclosure": "No modifications declared by the seller.",
       "location": "Beirut Souks, Downtown Beirut",
       "image_ids": [
@@ -140,7 +140,7 @@
       "sale_mode": "auction",
       "condition": "A 1970s automatic inherited from the family. Runs and winds; the day-date changes at midnight. Strap is aftermarket.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Tripoli, North Lebanon",
+      "location": "Achrafieh, Beirut",
       "image_ids": [
         "IMG-03"
       ],
@@ -161,7 +161,7 @@
     {
       "id": "DEMO-WATCH-06",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "watch-me-lebanon",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Citizen",
@@ -173,7 +173,7 @@
       "sale_mode": "fixed-price",
       "condition": "Solar-powered diver rated to 200 metres, charged and holding power. Comes with the original rubber strap.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Saida, South Lebanon",
+      "location": "Hamra, Beirut",
       "image_ids": [
         "IMG-07"
       ],
@@ -189,7 +189,7 @@
     {
       "id": "DEMO-WATCH-07",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "boutique961",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Rolex",
@@ -199,9 +199,9 @@
       "currency": "USD",
       "price_minor": 990000,
       "sale_mode": "offer",
-      "condition": "White dial with the orange 24-hour hand, full set with box and card. Open to reasonable offers from serious buyers.",
+      "condition": "White dial with the orange 24-hour hand, full set with box and card.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Verdun, Beirut",
+      "location": "Beirut Souks, Downtown Beirut",
       "image_ids": [
         "IMG-08"
       ],
@@ -217,7 +217,7 @@
     {
       "id": "DEMO-WATCH-08",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "watch-me-lebanon",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Seiko",
@@ -229,7 +229,7 @@
       "sale_mode": "auction",
       "condition": "The classic automatic diver, all original including the bezel insert. Running a little fast at about eight seconds a day.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Byblos, Mount Lebanon",
+      "location": "Hamra, Beirut",
       "image_ids": [
         "IMG-09"
       ],
@@ -252,7 +252,7 @@
     {
       "id": "DEMO-WATCH-09",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "maison-cadrans",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Seiko",
@@ -262,9 +262,9 @@
       "currency": "USD",
       "price_minor": 15500,
       "sale_mode": "fixed-price",
-      "condition": "An everyday automatic with a clear case back and a day-date window. Recently regulated and running strong.",
+      "condition": "An everyday automatic with a clear case back and a day-date window. Running strong.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Zahle, Bekaa",
+      "location": "Downtown Beirut",
       "image_ids": [
         "IMG-01"
       ],
@@ -280,7 +280,7 @@
     {
       "id": "DEMO-WATCH-10",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "watch-me-lebanon",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Casio",
@@ -292,7 +292,7 @@
       "sale_mode": "fixed-price",
       "condition": "The square G-Shock, barely worn. Light, alarm and stopwatch all work; resin strap still supple.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Mar Mikhael, Beirut",
+      "location": "Hamra, Beirut",
       "image_ids": [
         "IMG-10"
       ],
@@ -308,7 +308,7 @@
     {
       "id": "DEMO-WATCH-11",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "watch-me-lebanon",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Casio",
@@ -320,7 +320,7 @@
       "sale_mode": "offer",
       "condition": "Solar and radio-controlled diver with the tide and moon graph. Kept for collecting and hardly worn in the water.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Batroun, North Lebanon",
+      "location": "Hamra, Beirut",
       "image_ids": [
         "IMG-11"
       ],
@@ -336,7 +336,7 @@
     {
       "id": "DEMO-WATCH-12",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "watch-me-lebanon",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Casio",
@@ -348,7 +348,7 @@
       "sale_mode": "fixed-price",
       "condition": "The simple classic digital watch, working with a long-life battery. A good first watch or a spare for the gym.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Baabda, Mount Lebanon",
+      "location": "Hamra, Beirut",
       "image_ids": [
         "IMG-12"
       ],
@@ -364,7 +364,7 @@
     {
       "id": "DEMO-WATCH-13",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "watch-me-lebanon",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Casio",
@@ -376,7 +376,7 @@
       "sale_mode": "fixed-price",
       "condition": "Solar chronograph that sets itself from a phone over Bluetooth. Full steel bracelet with all links included.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Jdeideh, Metn",
+      "location": "Hamra, Beirut",
       "image_ids": [
         "IMG-13"
       ],
@@ -392,7 +392,7 @@
     {
       "id": "DEMO-WATCH-14",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "watch-me-lebanon",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Casio",
@@ -402,9 +402,9 @@
       "currency": "USD",
       "price_minor": 140000,
       "sale_mode": "offer",
-      "condition": "Titanium Japan-market model, solar and radio-controlled. Very light on the wrist and keeps exact time. Offers considered.",
+      "condition": "Titanium Japan-market model, solar and radio-controlled. Very light on the wrist and keeps exact time.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Broummana, Metn",
+      "location": "Hamra, Beirut",
       "image_ids": [
         "IMG-14"
       ],
@@ -420,7 +420,7 @@
     {
       "id": "DEMO-WATCH-15",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "watch-me-lebanon",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Citizen",
@@ -432,7 +432,7 @@
       "sale_mode": "fixed-price",
       "condition": "Light-powered watch with automatic time setting, charged and running. No battery changes ever needed.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Sin el Fil, Metn",
+      "location": "Hamra, Beirut",
       "image_ids": [
         "IMG-15"
       ],
@@ -448,7 +448,7 @@
     {
       "id": "DEMO-WATCH-16",
       "is_demo": true,
-      "seller": "dealer-demo-1",
+      "seller": "maison-cadrans",
       "seller_type": "dealer",
       "onboarding": "synthetic operator-onboarded authenticated dealer",
       "brand": "Seiko",
@@ -460,7 +460,7 @@
       "sale_mode": "fixed-price",
       "condition": "Solar hybrid diver with analog hands and a digital display. Both displays and the backlight work as they should.",
       "modified_disclosure": "No modifications declared by the seller.",
-      "location": "Tyre, South Lebanon",
+      "location": "Downtown Beirut",
       "image_ids": [
         "IMG-16"
       ],
