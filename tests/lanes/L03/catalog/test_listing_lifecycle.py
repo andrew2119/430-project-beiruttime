@@ -21,6 +21,7 @@ from bt_runtime.app.main import create_app
 from bt_runtime.app.settings import Settings
 
 _paths = runpy.run_path(str(Path(__file__).resolve().parents[2] / "L04/browser_fixture.py"))
+ELIGIBLE = json.loads((Path(__file__).resolve().parents[4] / "packages/contracts-catalog/listings/fixtures/eligibility-v1.json").read_text())["success"]
 
 
 def catalog_modules():
@@ -111,6 +112,15 @@ async def api(database_url, monkeypatch):
                         "independent_watch_authentication_required": False,
                     },
                 )
+            if request.url.path == "/internal/v1/listing-eligibility/validate":
+                binding = json.loads(request.content)
+                # The listing's possession and duplicate-stock review are both already settled.
+                return httpx.Response(200, json={
+                    **ELIGIBLE, **binding,
+                    "proof_listing_id": binding["listing_id"], "proof_watch_id": binding["watch_id"],
+                    "proof_identity_digest": binding["identity_digest"], "proof_revision": binding["expected_revision"],
+                    "revision": binding["expected_revision"],
+                })
             name = request.headers.get("Authorization", "")[7:]
             return httpx.Response(200, json=tokens[name]) if name in tokens else httpx.Response(401)
         if dependency == "pricing":
@@ -259,10 +269,10 @@ def quote_snapshot(api, row, token="seller", quote_id=None):
         "revision": 1,
         "subject_id": row["id"],
         "subject_revision": row["revision"],
-        "purpose": "business_quote",
+        "purpose": "purchase",
         "source": "sample",
         "source_verified": False,
-        "schedule_id": "sample-v1",
+        "schedule_id": "usd-v2",
         "currency": "USD",
         "price_minor": 18000,
         "minor_unit_exponent": 2,
@@ -277,6 +287,7 @@ def quote_snapshot(api, row, token="seller", quote_id=None):
         "fx": None,
         "commission_basis": "price_excluding_buyer_fee_shipping_tax",
         "policy": {
+            "revision": 2,
             "buyer_fee_bps": 300,
             "seller_commission_bps": 500,
             "shipping": "sample_zero",
@@ -301,7 +312,7 @@ async def ready(api):
 async def publish(api, row, key=None, token="seller"):
     return await api.client.post(
         f"/v1/seller/listings/{row['id']}/publish",
-        json={"fee_quote_id": str(api.quote_id), "rules_version": "sample-v1"},
+        json={"fee_quote_id": str(api.quote_id), "rules_version": "usd-v2"},
         headers=headers(token, row["revision"], key),
     )
 

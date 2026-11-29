@@ -68,6 +68,8 @@
 .discovery-zoom-scroll>.discovery-photo { inline-size:1400px; block-size:1400px; max-inline-size:none; }
 .discovery-text-link { color:var(--primary-ink); }
 .discovery-text-link:hover { text-decoration:underline; }
+/* The credits link stands alone under the results, so it keeps a full touch target. */
+.discovery-help>.discovery-text-link { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); }
 .live-auction-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-space-4); }
 .live-auction-heading h2 { font-size:1rem; }
 .live-auction-stats { display:flex; flex-wrap:wrap; gap:var(--ds-space-6); align-items:center; margin-block:var(--ds-space-4); }
@@ -99,7 +101,8 @@
  .discovery-search-row { flex-wrap:wrap; }
  .discovery-search { flex-basis:100%; }
  .discovery-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .discovery-filter :is(input,.ui-select) { font-size:1rem; }
+ .discovery-filter input { font-size:1rem; }
+ .discovery-field .ui-select { font-size:var(--text-sm,0.875rem); font-weight:var(--font-weight-medium,500); }
  .discovery-results-head { flex-direction:column; gap:var(--ds-gap-group); }
  .discovery-detail-grid,.discovery-dashboard-grid { grid-template-columns:minmax(0,1fr); gap:var(--ds-gap-content); }
  .discovery-service-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -108,3 +111,6 @@
  .discovery-zoom.ui-dialog { inline-size:calc(100vw - var(--ds-space-6)); }
 }
 @media (prefers-reduced-motion:reduce) { .discovery-photo img { transition:none; } }
+
+.discovery-watch-card:has(>.discovery-card-copy) { display:flex; flex-direction:column; }
+.discovery-watch-card:has(>.discovery-card-copy)>.discovery-card-link { block-size:auto; flex:1; }

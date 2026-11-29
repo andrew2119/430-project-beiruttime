@@ -5,11 +5,17 @@ import { BidiReference, Button, Card, Checkbox, Input, StatusBadge } from '@beir
 import type { SlotContext } from '@/registry-types';
 import { request, ApiError } from '@/lib/api/client';
 import { authenticatedRequest, useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
-import { auctionBase, command, displayMinor, errorCopy, minor, Outcome, quotePreview, QuotePreview, readLots } from './api';
+import { auctionBase, bidQuoteRequest, command, displayMinor, errorCopy, minor, Outcome, quotePreview, QuotePreview, readLots } from './api';
 import en from './en.json';
 import ar from './ar.json';
 import { useOperationScope } from './operation-scope';
 
+// Refresh every second only while the watch has an auction that is running or about to start
+// and still open to bids or to a pending change; any other watch, including one with no auction
+// or whose auction ended, closed or was cancelled, is read once.
+const openModes:readonly (string|undefined)[]=[undefined,'bidding','first_bid_pending','listing_edit_pending','prebid_pending','prebid_reserved','cancellation_pending'];
+export const listingAuctionQuery=(resourceId?:string)=>({queryKey:['listing-auction',resourceId],enabled:!!resourceId,queryFn:({signal}:{signal:AbortSignal})=>readLots(resourceId,signal),retry:false as const,
+  refetchInterval:(query:{state:{data?:Awaited<ReturnType<typeof readLots>>}})=>{const lot=query.state.data?.items?.[0];return lot&&(lot.status==='live'||lot.status==='scheduled')&&openModes.includes(lot.mode)?1000:false;}});
 type History={items:{sequence:number;bidder:string;amount_minor:number;received_at:string}[]};
 export default function BidSlot(props:SlotContext) {
   const session=useSession(); const sessionState=useSessionState();
@@ -17,18 +23,18 @@ export default function BidSlot(props:SlotContext) {
 }
 function BidView({resourceId,locale,session,sessionState}:SlotContext&{session:ReturnType<typeof useSession>;sessionState:ReturnType<typeof useSessionState>}) {
   const owner=session?.access_fingerprint; const t=locale==='ar'?ar:en; const cache=useQueryClient(); const operationScope=useOperationScope();
-  const lots=useQuery({queryKey:['listing-auction',resourceId],enabled:!!resourceId,queryFn:({signal})=>readLots(resourceId,signal),refetchInterval:1000,retry:false});
+  const lots=useQuery(listingAuctionQuery(resourceId));
   const lot=lots.data?.items[0]; const held=!!lot?.mode&&lot.mode!=='bidding'; const [amount,setAmount]=useState(''); const [savedQuote,setQuote]=useState<QuotePreview|null>(null);
   const quote=savedQuote?.auction_revision===lot?.revision?savedQuote:null;
   const [reviewed,setReviewed]=useState(false); const [message,setMessage]=useState(''); const [pending,setPending]=useState(false); const [uncertain,setUncertain]=useState(false); const [outcome,setOutcome]=useState<Outcome|null>(null);
   const attempt=useRef<{key:string;reviewKey:string;body:unknown;quote:QuotePreview;phase:'review'|'bid'}|null>(null);
   const history=useQuery({queryKey:['auction-history',lot?.id,lot?.revision],enabled:!!lot,queryFn:({signal})=>request<History>(`${auctionBase}/auctions/${lot!.id}/history?limit=10`,{signal}),retry:false});
   async function preview() {
-    if(!lot||!session||!owner||pending||uncertain) return;
+    if(!lot||lot.currency!=='USD'||!session||!owner||pending||uncertain) return;
     const scope=operationScope(); setPending(true); setQuote(null);setReviewed(false);
     try {
       const amount_minor=minor(amount);
-      const result=await authenticatedRequest<unknown>('/api/web/v1/pricing/v1/quotes',{method:'POST',signal:scope.controller.signal,accessFingerprint:owner,headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({subject_id:lot.id,subject_revision:lot.revision,purpose:'bid',currency:lot.currency,price_minor:amount_minor,schedule_id:'sample-v1',source:'sample'})});
+      const result=await authenticatedRequest<unknown>('/api/web/v1/pricing/v1/quotes',{method:'POST',signal:scope.controller.signal,accessFingerprint:owner,headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(bidQuoteRequest(lot.id,lot.revision,amount_minor))});
       if(!scope.active) return;
       setQuote(quotePreview(result,amount_minor,lot.revision,lot.id,session.principal.actor.subject_id,lot.currency));setMessage('');
     } catch(error) {if(scope.active) setMessage(errorCopy(error,t));}

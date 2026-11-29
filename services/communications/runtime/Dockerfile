@@ -31,6 +31,8 @@ COPY ${SERVICE_PATH}/modules /app/modules
 COPY tests/foundation /foundation-tests
 COPY tests/lanes /lane-tests
 COPY contracts /contracts
+COPY compose.yaml /app/compose.yaml
+COPY infra/compose /app/infra/compose
 USER app
 CMD ["python", "/app/run_tests.py"]
 

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from bt_contracts.pricing.quotes import models as quote_models
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 import httpx
 import jwt
@@ -221,7 +221,8 @@ async def test_l05_bridge_authenticated_durable_dedupe_and_canonical_destination
 async def test_actual_order_wrapper_exact_quote_binding_and_buyer_scope(api):
     app, client, _ = api
     snapshot = json.loads((Path(quote_models.__file__).parent / 'fixtures/sample-quote.v1.json').read_text())
-    snapshot.update(id=str(uuid4()), owner_id=str(ALICE), source='listing', source_verified=True)
+    snapshot.update(id=str(uuid4()), owner_id=str(ALICE), source='listing', source_verified=True,
+                    schedule_id='usd-v2', policy={**snapshot['policy'], 'revision': 2})
     order = {'id': str(uuid4()), 'buyer_id': str(ALICE), 'state': 'awaiting_payment', 'quote_id': snapshot['id'],
         'currency': 'USD', 'total_minor': 515000, 'revision': 1, 'deadline': snapshot['expires_at'], 'payment_authority': False}
     await app.state.orders.aclose()
@@ -235,7 +236,31 @@ async def test_actual_order_wrapper_exact_quote_binding_and_buyer_scope(api):
     assert 'history' not in result['reservation']['record'] and 'buyer_id' not in result['reservation']['record']
     assert (await client.get(path + '&quote_id=' + str(uuid4()), headers=headers())).status_code == 409
     order['total_minor'] = 1
-    assert (await client.get(path, headers=headers())).json()['quote']['status'] == 'unavailable'
+    assert (await client.get(path, headers=headers())).json()['quote']['status'] == 'binding_mismatch'
     order['buyer_id'] = str(BOB)
     denied = (await client.get(path, headers=headers())).json()
     assert denied['reservation']['status'] == 'denied' and 'record' not in denied['reservation']
+
+
+@pytest.mark.asyncio
+async def test_reservation_fee_preview_survives_the_quote_lifetime(api):
+    app, client, _ = api
+    snapshot = json.loads((Path(quote_models.__file__).parent / 'fixtures/sample-quote.v1.json').read_text())
+    snapshot.update(id=str(uuid4()), owner_id=str(ALICE), source='listing', source_verified=True,
+                    schedule_id='usd-v2', policy={**snapshot['policy'], 'revision': 2})
+    # Orders reserves before the 15-minute quote expires, then gives the buyer 48 hours from the notice.
+    reserved_at = datetime.fromisoformat(snapshot['created_at']) + timedelta(minutes=5)
+    order = {'id': str(uuid4()), 'buyer_id': str(ALICE), 'state': 'awaiting_payment', 'quote_id': snapshot['id'], 'listing_id': snapshot['subject_id'],
+        'currency': 'USD', 'total_minor': snapshot['payable_minor'], 'revision': 2, 'deadline': (reserved_at + timedelta(hours=48)).isoformat(), 'payment_authority': False}
+    await app.state.orders.aclose()
+    await app.state.pricing.aclose()
+    app.state.orders = DependencyClient('orders', 'http://orders', transport=httpx.MockTransport(lambda request: httpx.Response(200, json={'order': order, 'history': []})))
+    app.state.pricing = DependencyClient('pricing', 'http://pricing', transport=httpx.MockTransport(lambda request: httpx.Response(200, json=snapshot)))
+    path = '/v1/buying/readiness?reservation_id=' + order['id']
+    quote = (await client.get(path, headers=headers())).json()['quote']
+    assert quote['status'] == 'available' and quote['record']['payable_minor'] == order['total_minor']
+    for field, value in (('currency', 'LBP'), ('listing_id', str(uuid4()))):
+        kept = order[field]
+        order[field] = value
+        assert (await client.get(path, headers=headers())).json()['quote']['status'] == 'binding_mismatch'
+        order[field] = kept

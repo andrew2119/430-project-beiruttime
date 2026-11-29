@@ -2,6 +2,7 @@
 .auction-policy-page .pg-list,.auction-policy-item,.auction-policy-form { display:grid; gap:var(--ds-space-3); }
 .auction-policy-panel { display:grid; gap:var(--ds-space-3); overflow-wrap:anywhere; }
 .auction-policy-row,.auction-policy-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-space-3); flex-wrap:wrap; }
+.auction-policy-actions { justify-content:flex-start; }
 .auction-policy-panel h2,.auction-policy-panel p { margin:0; }
 .auction-policy-panel dl { display:grid; gap:var(--ds-space-2); }
 .auction-policy-panel dl>div { display:flex; flex-wrap:wrap; gap:var(--ds-space-2); justify-content:space-between; }

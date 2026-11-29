@@ -4,6 +4,7 @@ import { Button, ButtonLink, Input, Segmented, Skeleton, State, Textarea } from 
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useSession } from '@/features/identity/session';
+import { SessionPrompt } from '@/features/identity/shared';
 import type { Action, Command, Context, Receipt } from '@contracts/contracts-trust/auction-exceptions/current';
 import { copy } from './copy';
 import { boundReceipt, initialDraft, newRequest, prepare, rejected, validReason } from './model';
@@ -26,7 +27,13 @@ export default function AuctionExceptions({connection, access = 'unavailable'}: 
       connection.context.assignment_revision, connection.context.policy_revision])
     : retainedScope;
   if (scope !== retainedScope) setRetainedScope(scope);
-  return <PrivateView key={`${session?.access_fingerprint ?? 'signed-out'}:${scope}`} connection={allowed ? connection : undefined} access={!session ? 'denied' : access === 'ready' ? 'unavailable' : access}/>;
+  if (!session) return <SignedOut/>;
+  return <PrivateView key={`${session.access_fingerprint}:${scope}`} connection={allowed ? connection : undefined} access={access === 'ready' ? 'unavailable' : access}/>;
+}
+// A guest gets the usual sign-in state, not a refusal.
+function SignedOut() {
+  const t = copy[useLocale()];
+  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody><SessionPrompt next="/operations/auction-exceptions"/></PageBody></PageFrame>;
 }
 function PrivateView({connection, access}: {connection?:Connection; access:'loading'|'denied'|'empty'|'unavailable'}) {
   const locale = useLocale();

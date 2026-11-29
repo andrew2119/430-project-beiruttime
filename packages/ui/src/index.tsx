@@ -45,9 +45,13 @@ export function ButtonLink({ className, variant, size, chonk = false, children, 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return <textarea className={cn('ui-textarea', className)} {...props} />;
 }
-/** Explicit translated copy, rather than a second language source in the UI package. */
-export function State({ title, body, children, kind = 'empty' }: { title: string; body: string; children?: ReactNode; kind?: 'empty' | 'error' | 'loading' }) {
+/**
+ * Explicit translated copy, rather than a second language source in the UI package.
+ * The title is an h2 under the page's own h1; a page whose only content is this state passes headingLevel 1.
+ */
+export function State({ title, body, children, kind = 'empty', headingLevel = 2 }: { title: string; body: string; children?: ReactNode; kind?: 'empty' | 'error' | 'loading'; headingLevel?: 1 | 2 }) {
   const Icon=kind==='error'?CircleAlert:kind==='loading'?LoaderCircle:Inbox;
-  return <div className="pg-face state" data-kind={kind} role={kind === 'loading' ? 'status' : undefined}><div className="pg-card pg-empty-card pg-face-card"><div className="pg-empty-icon" aria-hidden="true"><Icon className="size-6"/></div><h1 className="pg-empty-title">{title}</h1><div className="pg-face-copy">{body}</div>{children && <div className="pg-face-actions">{children}</div>}</div></div>;
+  const Heading=headingLevel===1?'h1':'h2';
+  return <div className="pg-face state" data-kind={kind} role={kind === 'loading' ? 'status' : undefined}><div className="pg-card pg-empty-card pg-face-card"><div className="pg-empty-icon" aria-hidden="true"><Icon className="size-6"/></div><Heading className="pg-empty-title">{title}</Heading><div className="pg-face-copy">{body}</div>{children && <div className="pg-face-actions">{children}</div>}</div></div>;
 }
 export function BidiReference({ children }: { children: ReactNode }) { return <bdi dir="ltr">{children}</bdi>; }

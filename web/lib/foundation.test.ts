@@ -39,10 +39,10 @@ describe('transport isolation', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
     expect(await new Dependency('orders','http://orders').get('/health/ready','test')).toBeInstanceOf(Response);
   });
-  it('sheds excess calls without queueing and releases the budget', async () => {
+  it('sheds excess calls at once when no waiting slot is left and releases the budget', async () => {
     let release!: (r: Response) => void;
     vi.stubGlobal('fetch', vi.fn().mockImplementation(() => new Promise<Response>(r => { release = r; })));
-    const dependency = new Dependency('slow', 'http://slow', 100, 1);
+    const dependency = new Dependency('slow', 'http://slow', 100, 1, 10000, 0);
     const first = dependency.get('/health/ready','test');
     expect(await dependency.get('/health/ready','test')).toHaveProperty('kind','unavailable');
     release(new Response(null, { status: 200 }));

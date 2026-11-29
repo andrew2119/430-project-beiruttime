@@ -170,13 +170,21 @@ test('only the two declared motion subpaths extend the public component boundary
   assert.ok(inspectSource('web/features/review/reader.ts','import {read} from "@beirut-time/ui/private-motion";')['bt-control-detour']);
 });
 
-test('old pacing and persistence statements stay exact alongside explicit supersession guards', () => {
-  const source=readFileSync(join(ROOT,'web/shell/theme-provider.tsx'),'utf8');
+// The browser-bar stamp is the one statement the theme effect adds to its old facts.
+const BAR_STAMP='stampBrowserBar(theme);';
+/** The fingerprint of the theme provider's old pacing and persistence facts. */
+function themeFacts(source) {
   const tree=ts.createSourceFile('theme-provider.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX), effects=[];
   let cycle;
+  const effectText=node=>{
+    const stamps=(node.arguments[0]?.body?.statements??[]).filter(statement=>statement.getText(tree).replace(/\s+/g,'')===BAR_STAMP);
+    let text=node.getText(tree);
+    for (const stamp of stamps.reverse()) text=text.slice(0,stamp.getFullStart()-node.getStart(tree))+text.slice(stamp.getEnd()-node.getStart(tree));
+    return text;
+  };
   const visit=node=>{
     if (ts.isVariableDeclaration(node)&&node.name.getText(tree)==='cycleTheme') cycle=node.initializer.arguments[0];
-    if (ts.isCallExpression(node)&&node.expression.getText(tree)==='React.useEffect') effects.push(node.getText(tree));
+    if (ts.isCallExpression(node)&&node.expression.getText(tree)==='React.useEffect') effects.push(effectText(node));
     ts.forEachChild(node,visit);
   };
   visit(tree);
@@ -187,14 +195,31 @@ test('old pacing and persistence statements stay exact alongside explicit supers
   const find=node=>{if(ts.isCallExpression(node)&&node.expression.getText(tree)==='doc.startViewTransition')callback=node.arguments[0];ts.forEachChild(node,find);};
   find(branch.thenStatement);
   const strip=(statements,guard)=>statements.filter(node=>node.getText(tree).replace(/\s+/g,'')!==guard).map(node=>node.getText(tree)).join('\n');
-  // Only these two added ownership operations are excluded from the old-facts
-  // fingerprint. Focused provider tests exercise both real entry points.
+  // Only these two added ownership operations, and the browser-bar stamp in the
+  // effect, are excluded from the old-facts fingerprint. Focused provider tests
+  // exercise both real entry points.
   assert.ok(callback.body.statements.some(node=>node.getText(tree).replace(/\s+/g,'')==='if(!intent.isCurrent())return;'));
   assert.ok(value('intent').startsWith('beginThemeIntent('));
   const parts=[...effects,value('next'),value('doc'),branch.expression.getText(tree),strip(callback.body.statements,'if(!intent.isCurrent())return;'),strip(branch.elseStatement.statements,'intent.release();')];
   const compiled=parts.map(text=>ts.transpileModule(text,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,removeComments:true}}).outputText);
   assert.equal(effects.length,1);assert.equal(parts.length,6);
-  assert.equal(hashSource(JSON.stringify(compiled)),'0c9fd2d3271f768a9560673cbc57b88c115f4121e92667173519f4e951d61119');
+  return hashSource(JSON.stringify(compiled));
+}
+const THEME_FACTS='0c9fd2d3271f768a9560673cbc57b88c115f4121e92667173519f4e951d61119';
+
+test('old pacing and persistence statements stay exact alongside explicit supersession guards', () => {
+  assert.equal(themeFacts(readFileSync(join(ROOT,'web/shell/theme-provider.tsx'),'utf8')),THEME_FACTS);
+});
+
+test('the browser-bar stamp is the one statement the theme effect may add to its old facts', () => {
+  const source=readFileSync(join(ROOT,'web/shell/theme-provider.tsx'),'utf8');
+  const anchor='document.documentElement.dataset.theme = theme;';
+  assert.equal(source.split(anchor).length,2,'the effect sets the theme once');
+  const add=statement=>source.replace(anchor,`${anchor}\n    ${statement}`);
+  const stamped=add(BAR_STAMP);
+  assert.equal(themeFacts(stamped),THEME_FACTS);
+  assert.equal(themeFacts(stamped.replace(BAR_STAMP.slice(0,-1),'stampBrowserBar( theme )')),THEME_FACTS);
+  for (const changed of [add('stampBrowserBar(nextTheme(theme));'),add('document.title = theme;'),add(`if (theme) ${BAR_STAMP}`),stamped.replace(anchor,'')]) assert.notEqual(themeFacts(changed),THEME_FACTS,changed);
 });
 
 test('the owner migration keeps debt exact through the one reviewed main cleanup', async () => {

@@ -95,3 +95,77 @@ it('returns a quote created after the former quote deadline', async () => {
   expect(upstream).toHaveBeenCalledTimes(1);
   expect(new Headers(upstream.mock.calls[0][1].headers).get('Idempotency-Key')).toBe('test-quote-operation');
 });
+
+it('answers a burst of sixteen simultaneous page reads from one slow origin', async () => {
+  const upstream = delayedResponse(400);
+  const dependency = new Dependency('catalog', 'https://catalog.test');
+  const pending = Promise.all(Array.from({ length: 16 }, (_, index) => dependency.get(`/v1/listings/burst-${index}`, 'test-request')));
+  await vi.advanceTimersByTimeAsync(400);
+  const responses = await pending;
+  expect(responses.filter(response => !(response instanceof Response))).toEqual([]);
+  expect(await Promise.all(responses.map(response => (response as Response).json()))).toEqual(Array(16).fill({ accepted: true }));
+  expect(upstream).toHaveBeenCalledTimes(16);
+  expect(dependency.active).toBe(0);
+});
+
+it('lets a call past the running limit wait for a freed place and spends the wait from its deadline', async () => {
+  const upstream = delayedResponse(300);
+  const dependency = new Dependency('test-service', 'https://service.test');
+  const pending = Promise.all(Array.from({ length: 17 }, (_, index) => dependency.get(`/v1/listings/queued-${index}`, 'test-request')));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(upstream).toHaveBeenCalledTimes(16);
+  await vi.advanceTimersByTimeAsync(600);
+  const responses = await pending;
+  expect(responses.every(response => response instanceof Response)).toBe(true);
+  expect(upstream).toHaveBeenCalledTimes(17);
+  expect(AbortSignal.timeout).toHaveBeenLastCalledWith(900);
+  expect(dependency.active).toBe(0);
+});
+
+it('answers unavailable when the wait for a place runs out, without opening the circuit', async () => {
+  const upstream = delayedResponse(1000);
+  const dependency = new Dependency('test-service', 'https://service.test');
+  const running = Array.from({ length: 16 }, (_, index) => dependency.get(`/v1/listings/held-${index}`, 'test-request'));
+  const waiters = Array.from({ length: 3 }, (_, index) => {
+    let settled = false;
+    const result = dependency.get(`/v1/listings/waiting-${index}`, 'test-request').then(response => { settled = true; return response; });
+    return { result, settled: () => settled };
+  });
+  await vi.advanceTimersByTimeAsync(599);
+  expect(waiters.some(waiter => waiter.settled())).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  for (const waiter of waiters) expect(await waiter.result).toEqual({ kind: 'unavailable', dependency: 'test-service' });
+  expect(dependency.circuit().failures).toBe(0);
+  expect(dependency.circuit().openedAt).toBe(0);
+  await vi.advanceTimersByTimeAsync(400);
+  expect((await Promise.all(running)).every(response => response instanceof Response)).toBe(true);
+  expect(upstream).toHaveBeenCalledTimes(16);
+  expect(dependency.active).toBe(0);
+});
+
+it('refuses at once when every place and every waiting slot is taken', async () => {
+  delayedResponse(500);
+  const dependency = new Dependency('test-service', 'https://service.test', 1200, 2, 10000, 1);
+  const admitted = [0, 1, 2].map(index => dependency.get(`/v1/listings/admitted-${index}`, 'test-request'));
+  expect(await dependency.get('/v1/listings/refused', 'test-request')).toEqual({ kind: 'unavailable', dependency: 'test-service' });
+  expect(dependency.circuit().failures).toBe(0);
+  await vi.advanceTimersByTimeAsync(500);
+  expect((await Promise.all(admitted.slice(0, 2))).every(response => response instanceof Response)).toBe(true);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(await admitted[2]).toBeInstanceOf(Response);
+  expect(AbortSignal.timeout).toHaveBeenLastCalledWith(700);
+  expect(dependency.active).toBe(0);
+});
+
+it('refuses a waiting call when the circuit opens before its turn', async () => {
+  const upstream = delayedResponse(100, 503);
+  const dependency = new Dependency('test-service', 'https://service.test', 1200, 1);
+  const results = await Promise.all([
+    ...[0, 1, 2, 3].map(index => dependency.get(`/v1/records/failing-${index}`, 'test-request')),
+    vi.advanceTimersByTimeAsync(300),
+  ]);
+  expect(results.slice(0, 4)).toEqual(Array(4).fill({ kind: 'unavailable', dependency: 'test-service' }));
+  expect(upstream).toHaveBeenCalledTimes(3);
+  expect(dependency.circuit().openedAt).not.toBe(0);
+  expect(dependency.active).toBe(0);
+});

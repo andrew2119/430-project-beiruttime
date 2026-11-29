@@ -39,7 +39,7 @@ export function SettingsPage() {
         setSection(id);
         document.getElementById(`settings-${id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
       }}/></div>}
-      actions={<ButtonLink prefetch variant="outline" href={`/${locale}`}>{ar ? 'العودة إلى لوحة التحكم' : 'Back to dashboard'}</ButtonLink>}/>
+      actions={<ButtonLink prefetch variant="outline" href={`/${locale}/watches`}>{ar ? 'العودة إلى الساعات' : 'Back to watches'}</ButtonLink>}/>
     <PageBody><AnswerArrival view="settings"><div className="bt-settings-layout">
       <aside className="bt-settings-index"><Card><nav aria-label={sectionLabel}>{sectionLinks()}</nav><p className="bt-text">{ar ? 'تُحفظ تفضيلات المظهر واللغة في هذا المتصفح.' : 'Appearance and language are kept in this browser.'}</p></Card></aside>
       <div className="bt-page-example-stack">

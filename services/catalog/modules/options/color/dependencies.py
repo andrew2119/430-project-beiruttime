@@ -40,8 +40,9 @@ class DirectoryProfileV1(Contract):
 
 
 class DirectoryPageV1(Contract):
+    total: int | None = Field(default=None, ge=0, strict=True)
     items: list[DirectoryProfileV1] = Field(max_length=20)
-    next_after: UUID | None
+    next_after: UUID | None = None
 
 
 class OfficialBusinessV1(Contract):

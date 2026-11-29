@@ -6,6 +6,9 @@ The foundation uses local Lexend Deca files, four-tier tokens, Light/Dark palett
 
 [The design contract](design-system.md) records shared stylesheet, component and motion ownership.
 
+[Frontend rules](frontend-rules.md) is the one rulebook these checks verify.
+The repeatable browser checks live in `web/tests/browser` and run with `pnpm --filter beirut-time-web test:e2e`; the accessibility scan alone runs with `pnpm --filter beirut-time-web a11y`.
+
 At a 1280×900 viewport, Settings measured rail x16/y16, 224×868; tray x254/y16, 1010×868; header x282/y40, 954×132. At actual 390px phone width, the tray measured x8/y64, 374×712. Settings does not expose nonexistent profile-photo, timezone, chat or notification APIs. The desktop rail has no manual-collapse control. Arabic uses logical-property adapters and local Noto Sans Arabic glyph coverage.
 
 ## Automated checks

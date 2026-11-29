@@ -121,6 +121,15 @@ def test_timing_before_equal_after_and_no_fabricated_extension():
     with pytest.raises(ValidationError):dependencies.Timing(**extended,server_time=start,status='live')
 
 
+def test_category_words_never_narrow_the_search():
+    class NoAliases:
+        async def fetch(self,query,words):return[]
+    window=datetime(2026,1,1,tzinfo=timezone.utc)
+    read=lambda q:asyncio.run(repository.conditions(NoAliases(),repository.Filters(q=q),window))[:2]
+    for q in ('watch','Watches','ساعة','ساعات','ساعه watch'):assert read(q)==read('')
+    assert read('ساعة rolex')==read('rolex')
+
+
 @pytest.mark.asyncio
 async def test_conjunctive_arabic_filters_current_availability_and_keysets(database_url,database_owner_url):
     async with environment(database_url,database_owner_url,17)as(owner,pool,state,reads):
@@ -136,6 +145,18 @@ async def test_conjunctive_arabic_filters_current_availability_and_keysets(datab
         assert len((await service.find(pool,reads,repository.Filters(brand='Rolex',location='Beirut'))).items)==12
         state.order_states[listing_id(0)]='reserved'
         assert listing_id(0)not in[item.id for item in(await service.find(pool,reads,repository.Filters())).items]
+
+
+@pytest.mark.asyncio
+async def test_arabic_watch_word_finds_the_listings_watch_finds(database_url,database_owner_url):
+    rows=[source_row(i)for i in range(3)];rows[0]['facts']['condition']='Contract fixture: a worn watch strap.'
+    rows[2]['facts']['brand']='Omega'
+    async with environment(database_url,database_owner_url,rows=rows)as(owner,pool,state,reads):
+        found=lambda page:sorted(item.id for item in page.items)
+        watch=found(await service.find(pool,reads,repository.Filters(q='watch')))
+        assert watch==sorted(listing_id(i)for i in range(3))
+        for q in ('ساعة','ساعات','watches'):assert found(await service.find(pool,reads,repository.Filters(q=q)))==watch
+        assert found(await service.find(pool,reads,repository.Filters(q='ساعة اوميغا')))==[listing_id(2)]
 
 
 @pytest.mark.asyncio

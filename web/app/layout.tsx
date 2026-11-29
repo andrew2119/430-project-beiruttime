@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import localFont from 'next/font/local';
-import { parseTheme, THEME_COOKIE } from '@/lib/theme';
+import { parseTheme, THEME_COOKIE, THEME_PAGE_COLOR, type Theme } from '@/lib/theme';
 import { ThemeProvider } from '@/shell/theme-provider';
-import { BRAND_THEME_COLOR } from '@/lib/brand';
 import { direction } from '@/lib/i18n';
 import { getLocale, getPublicPath } from '@/shell/locale';
 import { FoundationProviders } from '@/shell/foundation/providers';
@@ -14,12 +13,21 @@ const lexendDeca = localFont({ src: './fonts/lexend-deca.ttf', variable: '--font
 const arabic = localFont({ src: './fonts/noto-sans-arabic.ttf', variable: '--font-arabic', weight: '100 900', display: 'swap', preload: false });
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
-  return { title: { default: locale==='ar'?'للوقت حُسن الاختيار · بيروت تايم':'Time well chosen · Beirut Time', template: locale==='ar'?'%s · بيروت تايم':'%s · Beirut Time' }, description: locale==='ar'?'سوق الساعات المستقل في لبنان.':'Lebanon’s independent watch marketplace.', manifest: `/${locale}/manifest.webmanifest`, applicationName: 'Beirut Time', appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Beirut Time' }, icons: { apple: '/icons/bt-192.png', icon: '/icons/bt-192.png' }, formatDetection: { telephone: false } };
+  return { title: { default: locale==='ar'?'للوقت حُسن الاختيار · بيروت تايم':'Time well chosen · Beirut Time', template: locale==='ar'?'%s · بيروت تايم':'%s · Beirut Time' }, description: locale==='ar'?'سوق الساعات المستقل في لبنان.':'Lebanon’s independent watch marketplace.', applicationName: 'Beirut Time', appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Beirut Time' }, formatDetection: { telephone: false } };
 }
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: BRAND_THEME_COLOR };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+// The install manifest, the icons and the browser bar colour live in the root
+// layout's own head. The per-page metadata block is replaced on every page change
+// inside the site, and a browser fetches the manifest and icons again for each new
+// link, so these stay out of it. The page follows the saved theme only, so the bar
+// carries one colour, the canvas of the theme this response renders; the theme
+// provider repaints it on change.
+function SiteHead({ locale, theme }: { locale: string; theme: Theme }) {
+  return <head><meta name="theme-color" content={THEME_PAGE_COLOR[theme]}/><link rel="manifest" href={`/${locale}/manifest.webmanifest`}/><link rel="icon" href="/icons/bt-192.png"/><link rel="apple-touch-icon" href="/icons/bt-192.png"/></head>;
+}
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const path = await getPublicPath();
-  return <html lang={locale} dir={direction(locale)} data-theme={theme} className={[lexendDeca.variable, arabic.variable].join(' ')}><body><ThemeProvider initialTheme={theme}><FoundationProviders locale={locale}><ShellBoundary serverPath={path} locale={locale} entries={navigation}>{children}</ShellBoundary></FoundationProviders></ThemeProvider></body></html>;
+  return <html lang={locale} dir={direction(locale)} data-theme={theme} className={[lexendDeca.variable, arabic.variable].join(' ')}><SiteHead locale={locale} theme={theme}/><body><ThemeProvider initialTheme={theme}><FoundationProviders locale={locale}><ShellBoundary serverPath={path} locale={locale} entries={navigation}>{children}</ShellBoundary></FoundationProviders></ThemeProvider></body></html>;
 }

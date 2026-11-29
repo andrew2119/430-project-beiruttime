@@ -29,7 +29,7 @@ export function PopoverContent({id,label,closeLabel,children,className,align = '
     onPointerDownCapture={()=>state.mark('pointer')} onKeyDownCapture={()=>state.mark('keyboard')}
     onEscapeKeyDown={()=>state.mark('keyboard')}
     onPointerDownOutside={event=>{keepToastPress(event);onPointerDownOutside?.(event);}} onInteractOutside={event=>{keepToastPress(event);onInteractOutside?.(event);}}>
-    <header className="bt-popup-header"><h2 className="bt-popup-title">{label}</h2><Button variant="ghost" size="icon" aria-label={closeLabel} onClick={()=>state.change(false)}><X aria-hidden="true"/></Button></header>
+    <header className="bt-popup-header"><h2 className="bt-popup-title">{label}</h2><Primitive.Close asChild><Button variant="ghost" size="icon" aria-label={closeLabel}><X aria-hidden="true"/></Button></Primitive.Close></header>
     <ScrollRegion label={label} className="bt-popup-body">{children}</ScrollRegion>
   </Primitive.Content></Primitive.Portal>;
 }

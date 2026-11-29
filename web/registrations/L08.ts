@@ -13,7 +13,6 @@ export default {
   gateway:[
     {service:'orders',path:'/v1/watches/:id/availability',methods:['GET'],roles:['public']},
     {service:'orders',path:'/v1/listings/:id/availability',methods:['GET'],roles:['public']},
-    {service:'orders',path:'/v1/reservations',methods:['POST'],roles:['buyer']},
     {service:'orders',path:'/v1/operations/:id',methods:['GET'],roles:[...privateRoles]},
     {service:'orders',path:'/v1/orders',methods:['GET'],roles:[...privateRoles]},
     {service:'orders',path:'/v1/me/reservations',methods:['GET'],roles:['buyer']},
