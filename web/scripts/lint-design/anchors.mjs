@@ -8,8 +8,31 @@
  * An anchor bounds only the sections its copy holds. A section no anchor holds yet (the record
  * is new, or a check is new) is bounded by measuring the source bytes where HEAD left main, so a
  * new check starts at the debt main already had and never at what the branch adds.
+ *
+ * A record can also carry one reviewed re-record (see REVIEWED_RECORDS): a copy taken before it
+ * is read as the re-record itself, and every later copy bounds as usual.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/**
+ * The one reviewed re-record of a frozen record, pinned by the sha256 of its exact bytes.
+ *
+ * Main's sources moved on past these three records while the checks that read them were not
+ * run on main, so a record named a hash main no longer held and missed debt main had added. Each
+ * re-record states main's debt exactly as it stood then, entry by entry. A copy of the record
+ * taken before the re-record (the first copy, a main base, HEAD on an older branch) is read as the
+ * re-record, so these exact bytes are admitted once; a copy taken after it bounds as every copy
+ * does, so from then on an entry can only be lowered or dropped. Any other bytes match no pin and
+ * admit nothing. Changing a pin is a change to this check and is reviewed as one.
+ */
+export const REVIEWED_RECORDS = Object.freeze({
+  'web/tests/ui-rules-baseline.json': 'f6a42cb61acf1a0d2527b15944b09c7a88f2a14f8cf753536f6dccdca1150241',
+  'web/tests/legacy-ui-sources.json': 'cf55febec2b3cbf22b063f4ddab0ea462f3c7a8c081a741796234107bd3eb95b',
+  'web/tests/page-migration.json': '70503d483a6ecd22cc5878798622661025cfd9faeb6cff32d3db08126faef94a',
+});
 
 /** The copies of main the anchors are taken from: the local branch and the fetched one. */
 export const MAIN_REFS = Object.freeze(['main', 'origin/main']);
@@ -24,20 +47,56 @@ export function mainBases(root) {
   return bases;
 }
 
+const sha256 = text => createHash('sha256').update(text).digest('hex');
+const shown = (root, commit, path) => { try { return git(root, ['show', `${commit}:${path}`]); } catch { return null; } };
+const parsed = (text, path, where) => {
+  try { return JSON.parse(text); }
+  catch (error) { throw new Error(`${path} at ${where} is not valid JSON: ${error.message}`); }
+};
+
+/**
+ * The reviewed re-record of `path` that `root` holds: its exact text, its parsed copy, and the
+ * first commit on HEAD's history whose copy is those exact bytes, or, before it is committed, the
+ * working tree's copy with no commit. Null when the record has no pin or nothing here holds the pinned bytes,
+ * and then every copy bounds as it always did.
+ * @returns {{ commit: string | null, data: any, text: string } | null}
+ */
+export function reviewedRecord(root, path) {
+  const pin = REVIEWED_RECORDS[path];
+  if (!pin) return null;
+  for (const commit of attempt(root, ['log', '--reverse', '--format=%H', 'HEAD', '--', path])?.split('\n').filter(Boolean) ?? []) {
+    const text = shown(root, commit, path);
+    if (text !== null && sha256(text) === pin) return { commit, data: parsed(text, path, commit.slice(0, 12)), text };
+  }
+  const file = join(root, path);
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, 'utf8');
+  return sha256(text) === pin ? { commit: null, data: parsed(text, path, 'the working tree'), text } : null;
+}
+
+/** Whether the copy at `commit` was taken before `reviewed`: it does not have it in its history. */
+export function predates(root, reviewed, commit) {
+  if (!reviewed) return false;
+  if (!reviewed.commit) return true;
+  try { git(root, ['merge-base', '--is-ancestor', reviewed.commit, commit]); return false; } catch { return true; }
+}
+
 /**
  * Every anchor commit that holds `path`, each with its parsed copy, plus the commits where HEAD
- * left main. A copy that is not valid JSON is an error, never an empty ceiling.
+ * left main. A copy that is not valid JSON is an error, never an empty ceiling. A copy taken
+ * before the record's reviewed re-record is read as the re-record.
  * @returns {{ bases: string[], copies: { commit: string, data: any }[] }}
  */
 export function anchoredCopies(root, path) {
   const bases = mainBases(root);
   const added = attempt(root, ['log', '--reverse', '--diff-filter=A', '--format=%H', 'HEAD', '--', path])?.split('\n')[0] || null;
   const head = git(root, ['rev-parse', 'HEAD']).trim();
+  const reviewed = reviewedRecord(root, path);
   const copies = [];
   for (const commit of [...new Set([added, ...bases, head].filter(Boolean))]) {
     if (attempt(root, ['cat-file', '-e', `${commit}:${path}`]) === null) continue;
-    try { copies.push({ commit, data: JSON.parse(git(root, ['show', `${commit}:${path}`])) }); }
-    catch (error) { throw new Error(`${path} at ${commit.slice(0, 12)} is not valid JSON: ${error.message}`); }
+    const data = parsed(git(root, ['show', `${commit}:${path}`]), path, commit.slice(0, 12));
+    copies.push({ commit, data: predates(root, reviewed, commit) ? reviewed.data : data });
   }
   return { bases, copies };
 }

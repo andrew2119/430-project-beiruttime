@@ -18,7 +18,26 @@ From the repository root, with the pinned package manager:
 - `pnpm --filter beirut-time-web one-system` audits buttons, cards, chips, tabs and toggles across every page and shared sheet (BT-UI-73 to BT-UI-78).
 - `pnpm --filter beirut-time-web docs:components` checks that every public foundation component has its usage doc (BT-UI-72).
 - `pnpm --filter beirut-time-web test:design-rules` tests the `bt-design` lint rules, the one-system audit and the component docs check.
+- `pnpm --filter beirut-time-web test:scripts` runs every node test in `web/scripts`, and `test` runs it after the unit and feature tests.
 - `pnpm --filter beirut-time-web test:e2e` runs the browser checks in `web/tests/browser`, and `pnpm --filter beirut-time-web a11y` runs only their accessibility scan. They run on the continuous integration browser job, not as a quick local check.
+
+### Browser floors
+
+The marketplace supports the browsers below at the version shown and newer.
+`browserslist` in `web/package.json` lists the same floors, so the build compiles for them and no older browser.
+Grid, oklch colours, colour mixing and container queries carry layout and colour with no fallback, and every floor supports all four.
+The browser suite runs Chromium and WebKit only, in the projects each row names; every run records its engine, its version and those four features, and a run without them fails (`web/tests/browser/a11y/axe.spec.ts`).
+A run also fails when its engine's version is below the lowest floor of the browsers that engine stands for: Chromium for Chrome and Edge, WebKit for Safari and iOS (`web/tests/browser/helpers/browser-floors.ts`).
+Firefox is supported at its floor and is not run in the browser suite.
+`web/scripts/browser-projects.test.mjs` holds this table, the browser list and the suite's projects to one another.
+
+| Browser | Oldest supported | Browser list entry | Run in the browser suite |
+|---|---|---|---|
+| Chrome | 119 | `Chrome >= 119` | `desktop-chromium`, `phone-chromium`, `reduced-motion` |
+| Edge | 119 | `Edge >= 119` | `desktop-chromium`, `phone-chromium`, `reduced-motion` |
+| Firefox | 128 | `Firefox >= 128` |  |
+| Safari | 16.4 | `Safari >= 16.4` | `phone-webkit`, `desktop-webkit` |
+| iOS | 16.4 | `iOS >= 16.4` | `phone-webkit`, `desktop-webkit` |
 
 ### Recorded debt
 
