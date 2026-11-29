@@ -71,8 +71,7 @@ for(const viewport of SCREENS)for(const {locale,theme} of PREFERENCES)test.descr
   const pay=page.getByRole('link',{name:own.payNow,exact:true});
   await expect(pay).toHaveAttribute('href',`/${locale}/checkout/${ORDER}`);
   await expect(page.getByRole('link',{name:own.openReservation,exact:true})).toHaveAttribute('href',`/${locale}/checkout/${ORDER}`);
-  await expect(page.getByRole('button',{name:p.pay,exact:true}),'no dead pay button beside the live link').toHaveCount(0);
-  await expect(page.getByText(p.notReleased,{exact:true}),'no release note beside the live link').toHaveCount(0);
+  await expect(page.locator('.l14-desk button:disabled'),'no dead button beside the live link').toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'nothing runs off the side').toBe(true);
   await pay.click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/checkout/${ORDER}$`));
@@ -84,7 +83,7 @@ for(const viewport of SCREENS)for(const {locale,theme} of PREFERENCES)test.descr
   await page.goto(`/${locale}/buying?reservation_id=${ORDER}`);
   await expect(page.getByRole('link',{name:own.openReservation,exact:true})).toHaveAttribute('href',`/${locale}/checkout/${ORDER}`);
   await expect(page.getByRole('link',{name:own.payNow,exact:true})).toHaveCount(0);
-  await expect(page.getByRole('button',{name:p.pay,exact:true}),'past payment the page keeps its release note').toBeDisabled();
-  await expect(page.getByText(p.notReleased,{exact:true})).toBeVisible();
+  await expect(page.getByText(`${p.state}: ${p.paymentUnknown}`,{exact:true}),'past payment the page says where the payment stands').toBeVisible();
+  await expect(page.locator('.l14-desk button:disabled'),'past payment the page shows no dead button').toHaveCount(0);
  });
 });
