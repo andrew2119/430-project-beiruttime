@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, ButtonLink, Input, Segmented, Skeleton, State, Textarea } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
+import { OperationsTabs } from '@/shell/foundation/operations-tabs';
 import { useLocale } from '@/shell/locale-context';
 import { useSession } from '@/features/identity/session';
 import { SessionPrompt } from '@/features/identity/shared';
@@ -28,14 +29,14 @@ export default function AuctionExceptions({connection, access = 'unavailable'}: 
     : retainedScope;
   if (scope !== retainedScope) setRetainedScope(scope);
   if (!session) return <SignedOut/>;
-  return <PrivateView key={`${session.access_fingerprint}:${scope}`} connection={allowed ? connection : undefined} access={access === 'ready' ? 'unavailable' : access}/>;
+  return <PrivateView key={`${session.access_fingerprint}:${scope}`} operator={session.principal.roles.includes('operator')} connection={allowed ? connection : undefined} access={access === 'ready' ? 'unavailable' : access}/>;
 }
 // A guest gets the usual sign-in state, not a refusal.
 function SignedOut() {
   const t = copy[useLocale()];
   return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody><SessionPrompt next="/operations/auction-exceptions"/></PageBody></PageFrame>;
 }
-function PrivateView({connection, access}: {connection?:Connection; access:'loading'|'denied'|'empty'|'unavailable'}) {
+function PrivateView({operator, connection, access}: {operator:boolean; connection?:Connection; access:'loading'|'denied'|'empty'|'unavailable'}) {
   const locale = useLocale();
   const t = copy[locale];
   const [draft, setDraft] = useState(initialDraft);
@@ -60,9 +61,9 @@ function PrivateView({connection, access}: {connection?:Connection; access:'load
     finally {clearTimeout(timer); active.current = false; if (live.current) setBusy(false);}
   }
   const state = draft.rejection ?? draft.receipt?.state ?? (draft.command ? 'pending' : null);
-  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody><div className="bt-auction-exceptions">
-    {!connection ? <State kind={access === 'loading' ? 'loading' : access === 'empty' ? 'empty' : 'error'} title={t[access]} body={t[`${access}Body`]}>
-      {access === 'loading' ? <Skeleton size="card"/> : <ButtonLink href={`/${locale}/inbox`}>{t.support}</ButtonLink>}
+  return <PageFrame><PageHeader title={t.title} lead={t.intro} tabs={operator ? <OperationsTabs locale={locale} path="/operations/auction-exceptions"/> : undefined}/><PageBody><div className="bt-auction-exceptions">
+    {!connection ? <State kind={access === 'denied' ? 'error' : access === 'loading' ? 'loading' : 'empty'} title={t[access]} body={t[`${access}Body`]}>
+      {access === 'loading' ? <Skeleton size="card"/> : <ButtonLink raised href={`/${locale}/inbox`}>{t.support}</ButtonLink>}
     </State> : <form onSubmit={submit} className="bt-auction-exception-form">
       <Segmented label={t.action} value={draft.action} locale={locale} disabled={locked}
         options={(['cancel','retract','remove_bid','seller_end'] as Action[]).map(value => ({value,label:t[value]}))}
