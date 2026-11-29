@@ -1,16 +1,16 @@
 // Shoot the screenshot gallery of a plan against the running stack, in headless Chrome.
 // Usage: node .github/ci/gallery.mjs <plan.json> <gallery-dir>
 //
-// The plan (gallery_routes.py) names the routes, languages and themes. Every route is shot at
+// The plan (gallery_plan.py) names the routes, languages and themes. Every route is shot at
 // desktop 1440x900 and phone 390x844 at pixel ratio 3, in every language and theme, each shot
 // in its own fresh browser context. A long page is shot as several frames down its scrolling
 // box, at most eight. Pictures are named <route>--<size>-<language>-<theme>-f<frame>.png, and
 // index.json lists every shot, its frames and its result.
 //
 // A shot fails, with its route named, when the page is blank, shows the error or not-found
-// screen, answers an HTTP error, lands on another address, or is in the wrong language, theme
-// or size; every frame must also pass the screenshot check the browser stage uses. The frames
-// of a failed shot are kept, so the gallery shows what went wrong.
+// screen, answers an HTTP error, lands on another address, or is in the wrong language, theme,
+// size or pointer; every frame must also pass the screenshot check the browser stage uses. The
+// frames of a failed shot are kept, so the gallery shows what went wrong.
 // Each Chrome gets a throwaway profile, --use-mock-keychain and --password-store=basic.
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -24,8 +24,11 @@ import {validateScreenshot} from '../../scripts/native-browser.mjs';
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 const origin = 'http://localhost:3000';
 const browserPath = process.env.BT_BROWSER || '/opt/google/chrome/chrome';
+// The desktop size is a mouse user: the hosted machine has no mouse of its own, so its Chrome is
+// launched reporting a fine pointer and hover (pointer type 4, hover type 2).
+const MOUSE_SETTINGS = '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2';
 const sizes = {
-  desktop: {width: 1440, height: 900, dpr: 1, mobile: false, touch: false},
+  desktop: {width: 1440, height: 900, dpr: 1, mobile: false, touch: false, pointer: 'fine'},
   phone: {width: 390, height: 844, dpr: 3, mobile: true, touch: true},
 };
 const RTL = new Set(['ar', 'fa', 'he', 'ur']);
@@ -38,11 +41,11 @@ const pause = ms => new Promise(done => setTimeout(done, ms));
 const clip = (text, length = 200) => String(text).replace(/\s+/g, ' ').trim().slice(0, length);
 
 // One headless Chrome over its debugging pipe, with a throwaway profile.
-async function openBrowser() {
+async function openBrowser(mouse) {
   const profile = await mkdtemp(join(tmpdir(), 'bt-gallery-profile-'));
   const child = spawn(browserPath, ['--headless=new', '--no-first-run', '--no-default-browser-check',
     '--use-mock-keychain', '--password-store=basic', '--hide-scrollbars', '--mute-audio',
-    '--remote-debugging-pipe', `--user-data-dir=${profile}`, 'about:blank'],
+    '--remote-debugging-pipe', `--user-data-dir=${profile}`, ...(mouse ? [MOUSE_SETTINGS] : []), 'about:blank'],
   {stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe']});
   const pending = new Map(), listeners = new Set(), log = [];
   let sequence = 0, buffer = '', alive = true;
@@ -100,7 +103,7 @@ async function openBrowser() {
     await close();
     throw new Error(`${error.message}${log.length ? `; Chrome said: ${clip(log.slice(-3).join(' | '), 300)}` : ''}`);
   }
-  return {call, close, listeners, alive: () => alive};
+  return {call, close, listeners, mouse, alive: () => alive};
 }
 
 async function evaluate(send, fn, ...args) {
@@ -132,6 +135,7 @@ function pageState() {
     mainMedia: main ? main.querySelectorAll('img,svg,canvas,video,picture').length : 0,
     letters: (text.match(/\p{L}/gu) ?? []).length, arabic: (text.match(/\p{Script=Arabic}/gu) ?? []).length,
     stateHeadings: main ? [...main.querySelectorAll('.bt-state .bt-heading')].map(h => h.textContent.trim()) : [],
+    mouse: matchMedia('(pointer: fine)').matches && matchMedia('(hover: hover)').matches,
     skip: document.querySelector('.bt-shell-skip')?.textContent?.trim() ?? null,
   };
 }
@@ -230,7 +234,9 @@ function judge(state, shot, cell, texts) {
   const missing = state.stateHeadings.find(title => all.some(t => t.notFound && t.notFound === title));
   if (missing) problems.push(`page not found ("${clip(missing, 80)}")`);
   const wanted = new URL(shot.url);
-  if (canonical(state.path) !== canonical(wanted.pathname) || state.search !== wanted.search) {
+  // The bare language address has no page of its own: Watches is the front, so "/" may land there.
+  const landings = [canonical(wanted.pathname), ...(shot.path === '/' ? [`/${cell.locale}/watches`] : [])];
+  if (!landings.includes(canonical(state.path)) || state.search !== wanted.search) {
     problems.push(`landed on ${clip(state.path + state.search, 160)} instead of ${wanted.pathname}${wanted.search}`);
   }
   if (state.lang !== cell.locale) problems.push(`wrong language: the page says lang="${clip(state.lang, 20)}"`);
@@ -246,6 +252,7 @@ function judge(state, shot, cell, texts) {
   }
   if (state.theme !== cell.theme) problems.push(`wrong theme: data-theme="${clip(state.theme, 20)}"`);
   if (state.width !== cell.width || state.dpr !== cell.dpr) problems.push(`wrong size: ${state.width}px wide at pixel ratio ${state.dpr}`);
+  if (state.mouse !== (cell.pointer === 'fine')) problems.push(`wrong device: the ${cell.size} page ${state.mouse ? 'sees a mouse' : 'sees no mouse'}`);
   return problems;
 }
 
@@ -288,7 +295,8 @@ async function shoot(chrome, cell, route, folder, texts) {
       await send('Network.setCookie', {name, value, url: origin, path: '/', sameSite: 'Lax'});
     }
     await send('Emulation.setDeviceMetricsOverride', {width: cell.width, height: cell.height, deviceScaleFactor: cell.dpr, mobile: cell.mobile});
-    await send('Emulation.setTouchEmulationEnabled', {enabled: cell.touch});
+    // Only a touch cell sets touch: sending "touch off" is not needed for a mouse cell.
+    if (cell.touch) await send('Emulation.setTouchEmulationEnabled', {enabled: true});
     await send('Emulation.setLocaleOverride', {locale: cell.locale});
     await send('Emulation.setTimezoneOverride', {timezoneId: 'Asia/Beirut'});
     await send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'},
@@ -360,11 +368,11 @@ async function worker(queue, plan, folder, texts, results) {
   try {
     for (let cell = queue.shift(); cell; cell = queue.shift()) {
       for (const route of plan.routes) {
-        if (!chrome?.alive()) {
+        if (!chrome?.alive() || chrome.mouse !== (cell.pointer === 'fine')) {
           await chrome?.close().catch(() => {});
           chrome = null;
           try {
-            chrome = await openBrowser();
+            chrome = await openBrowser(cell.pointer === 'fine');
           } catch (error) {
             results.push(failedShot(cell, route, error.message));
             console.log(`FAIL ${route.name} ${cell.size} ${cell.locale} ${cell.theme}: ${error.message}`);
@@ -400,7 +408,7 @@ async function summarize(index) {
 const [planPath, folderArg] = process.argv.slice(2);
 if (!planPath || !folderArg) throw new Error('Usage: node .github/ci/gallery.mjs <plan.json> <gallery-dir>');
 const plan = JSON.parse(await readFile(planPath, 'utf8'));
-if (plan.schema_version !== 1 || !plan.routes?.length || !plan.locales?.length || !plan.themes?.length) throw new Error('Invalid gallery plan');
+if (plan.schema_version !== 2 || !plan.routes?.length || !plan.locales?.length || !plan.themes?.length) throw new Error('Invalid gallery plan');
 const folder = resolve(folderArg);
 await mkdir(folder, {recursive: true});
 // What each language's error and not-found screens and skip link read, from the app's own copy.
@@ -431,12 +439,14 @@ const expected = cells.length * plan.routes.length;
 const passed = results.filter(shot => shot.ok).length;
 const problems = results.length === expected ? [] : [`expected ${expected} shots, got ${results.length}`];
 const index = {
-  schema_version: 1, ok: problems.length === 0 && passed === expected, problems,
+  schema_version: 2, ok: problems.length === 0 && passed === expected, problems,
   commit: process.env.GITHUB_SHA ?? null, pull_request: process.env.BT_PULL_REQUEST ?? null, origin,
   sizes, locales: plan.locales, themes: plan.themes, routes: plan.routes,
   summary: {shots: results.length, passed, failed: results.length - passed,
     frames: results.reduce((sum, shot) => sum + shot.frames.length, 0), seconds: Math.round((Date.now() - started) / 1000)},
   shots: results,
+  // gallery.py adds the browser specs' results when the plan has specs.
+  specs: null,
 };
 await writeFile(join(folder, 'index.json'), JSON.stringify(index, null, 2) + '\n');
 await summarize(index);
