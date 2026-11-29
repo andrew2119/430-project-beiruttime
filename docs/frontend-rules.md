@@ -190,6 +190,8 @@ Focused tests assert both languages' exact parts, negative, zero, one, large, de
 
 The audit reads every page and shared component in `web/` and `packages/ui/src/`, skipping tests, scripts and fixtures.
 A raised Button is one that asks for the raised look; a Button inside a pop-up's close part and a ButtonLink drawn as an inline link are the flat exceptions BT-UI-75 allows.
+A row of the shell's navigation is a destination, not an action, so it stays outside the `flat-action` count: a foundation Button, ButtonLink or PopoverTrigger in `web/shell/foundation/` or any folder inside it, whose class list always holds the exact token `bt-destination`.
+"Always" means every class value the expression can give holds it: a plain string, the fixed text of a template, or every branch of a condition; a token reached only through `&&`, `||`, an object key or a call argument does not count.
 The controls' own internals draw their native buttons and stay outside the button counts: the Button, Switch, Select, select menu and select option parts, and the Segmented switch and its thumb.
 The offline page in `web/public/sw.js` is a plain document outside the app and is not audited.
 The design redlines overlay drawn under `[data-redlines]` outlines components on purpose and is not a button outline.

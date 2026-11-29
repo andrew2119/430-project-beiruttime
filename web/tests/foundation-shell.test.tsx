@@ -8,15 +8,15 @@ import { ComponentBoard } from '../internal/components/client';
 import { PageFrame, PageHeader, PageLoading } from '../shell/foundation/page';
 import { shellForPath, usesFoundationShell, shellPath, pageOwnsToasts } from '../shell/foundation/path';
 import { AboutPage } from '../shell/foundation/about';
-import { HomePage } from '../shell/foundation/home';
 import { SettingsPage } from '../shell/settings';
 import { LocaleContext } from '../shell/locale-context';
 import { StartingPage } from '../internal/page/view';
 import { demoAnswer } from '../internal/page/demo-data';
 import { TEXT } from './fixtures/worst-case';
+const redirect = vi.hoisted(()=>vi.fn());
 const state = vi.hoisted(()=>({client:false,path:'/en/internal/page',phone:false,locale:'en' as 'en'|'ar',answer:undefined as unknown,isFetching:false,isError:false}));
 vi.mock('react',async()=>{const real = await vi.importActual<typeof import('react')>('react');return {...real,useSyncExternalStore:(subscribe:unknown,get:()=>unknown,server:()=>unknown)=>state.client ? get() : server()};});
-vi.mock('next/navigation',()=>({usePathname:()=>state.path.split('?')[0],useSearchParams:()=>new URLSearchParams(state.path.split('?')[1] ?? ''),useRouter:()=>({prefetch:vi.fn()})}));
+vi.mock('next/navigation',()=>({redirect,usePathname:()=>state.path.split('?')[0],useSearchParams:()=>new URLSearchParams(state.path.split('?')[1] ?? ''),useRouter:()=>({prefetch:vi.fn()})}));
 vi.mock('next/link',()=>({default:({href,children,prefetch,...props}:Record<string,unknown>)=>{void prefetch;return <a href={String(href)} {...props}>{children as never}</a>;},useLinkStatus:()=>({pending:false})}));
 vi.mock('next/dynamic',()=>({default:()=>()=>null}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:null,roles:['public']})}));
@@ -55,7 +55,6 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
       state.locale=locale;
       for (const [path,page,title] of [
         ['/about',<AboutPage key="about"/>,locale === 'ar' ? 'بيروت' : ''],
-        ['/',<HomePage key="home" entries={entries}/>,locale === 'ar' ? 'لوحة التحكم' : 'Dashboard'],
         ['/settings',<SettingsPage key="settings"/>,locale === 'ar' ? 'الإعدادات' : 'Settings'],
       ] as const) {
         const html=show(path,page);
@@ -98,6 +97,14 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         expect(anchors(paging ?? '').filter(link=>link.includes('aria-disabled="true"'))).toHaveLength(1);
       }
     }
+  });
+  it('the bare address leads to Watches in the reader\'s language, and no destination is the Dashboard',async()=>{
+    const {default:Home}=await import('../app/(home)/page');
+    for (const locale of ['en','ar'] as const) {state.locale=locale;redirect.mockClear();await Home();expect(redirect).toHaveBeenCalledOnce();expect(redirect).toHaveBeenCalledWith(`/${locale}/watches`);}
+    const {default:foundation}=await import('../registrations/L00');
+    expect(foundation.navigation.some(entry=>entry.id === 'home' || entry.href === '')).toBe(false);
+    expect(JSON.stringify(foundation.navigation)).not.toMatch(/Dashboard|لوحة التحكم/);
+    for (const locale of ['en','ar'] as const) {state.locale=locale;const html=show('/settings',<SettingsPage/>);expect(html).toMatch(new RegExp(`<a [^>]*href="/${locale}/watches"[^>]*>(?:<[^>]+>)*${locale === 'ar' ? 'العودة إلى الساعات' : 'Back to watches'}`));expect(html).not.toMatch(/Back to dashboard|لوحة التحكم/);}
   });
   it('the single intentional legacy-visible change is the bilingual default tab-title format',async()=>{
     const {generateMetadata}=await import('../app/layout');state.locale='en';expect((await generateMetadata()).title).toEqual({default:'Time well chosen · Beirut Time',template:'%s · Beirut Time'});state.locale='ar';expect((await generateMetadata()).title).toEqual({default:'للوقت حُسن الاختيار · بيروت تايم',template:'%s · بيروت تايم'});
