@@ -210,3 +210,43 @@ test('the rulebook names every one-system count in the rule it enforces', () => 
     assert.ok(row?.includes(`\`${check}\``), `${id} must name ${check}`);
   }
 });
+
+test('a shell navigation row is a foundation part with the exact destination class in the shell folder, and nothing else is', () => {
+  const shell = 'web/shell/foundation/review.tsx';
+  // A row of the shell's navigation, on each of the three parts, is not a flat action.
+  for (const row of [
+    '<Button variant="ghost" className="bt-destination bt-destination-foot">Install</Button>',
+    '<ButtonLink href="/settings" className="bt-pressable bt-destination">Settings</ButtonLink>',
+    '<PopoverTrigger className="bt-destination">Language</PopoverTrigger>',
+    '<Button className={`bt-destination ${"bt-destination-foot"}`}>Sign out</Button>',
+    // Every branch of a condition, however deep, holds the token.
+    '<Button variant="ghost" className={tab ? "bt-destination bt-destination-dock" : "bt-destination bt-destination-dock bt-current"}>More</Button>',
+    '<ButtonLink href="/" className={(tab ? "bt-destination bt-destination-tab" : dock ? "bt-destination bt-destination-dock" : "bt-destination")}>Home</ButtonLink>',
+  ]) passes(shell, page(row));
+  // A folder inside the shell folder is part of it.
+  passes('web/shell/foundation/rows/review.tsx', page('<Button variant="ghost" className="bt-destination">Install</Button>'));
+  // A class that only contains the token, or no destination class, stays a flat action there.
+  for (const action of [
+    '<Button variant="ghost" className="bt-destination-foot">Install</Button>',
+    '<ButtonLink href="/settings" className="bt-destinations">Settings</ButtonLink>',
+    '<PopoverTrigger className="my-bt-destination">Language</PopoverTrigger>',
+    '<Button variant="ghost">Sign out</Button>',
+    // A class list that only might hold the token: one branch, after `&&` or `||`, an object key,
+    // a call argument, or set against an interpolation in a template.
+    '<Button className={wide ? "bt-destination" : "bt-chip"}>Install</Button>',
+    '<Button className={cn(row && "bt-destination")}>Install</Button>',
+    '<Button className={cn({ "bt-destination": false })}>Install</Button>',
+    '<Button className={row && "bt-destination"}>Install</Button>',
+    '<Button className={extra || "bt-destination"}>Install</Button>',
+    '<Button className={cn("bt-destination", extra)}>Install</Button>',
+    '<Button className={`bt-destination${suffix}`}>Install</Button>',
+    '<Button className={`${prefix}bt-destination`}>Install</Button>',
+    '<Button className>Install</Button>',
+  ]) fails(shell, page(action), 'flat-action');
+  // The exact token anywhere outside the shell folder is still a flat action.
+  for (const file of ['web/shell/navigation.tsx', 'web/shell/foundation-copy/review.tsx', 'web/features/review/view.tsx', 'packages/ui/src/foundation/review.tsx']) {
+    fails(file, page('<Button variant="ghost" className="bt-destination">Install</Button>'), 'flat-action');
+  }
+  // A root Button with the class is not a foundation part, so it stays flat in the shell folder too.
+  fails(shell, `import { Button } from "@beirut-time/ui"; export default function Review() { return <Button className="bt-destination">Install</Button>; }`, 'flat-action');
+});

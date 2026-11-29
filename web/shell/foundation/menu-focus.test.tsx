@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Children, isValidElement, type ReactElement } from 'react';
 import { Sheet, SheetContent } from '@beirut-time/ui/foundation';
 import { FoundationShell } from './shell';
+import { ShellDock } from './navigation';
 const state = vi.hoisted(()=>({slots:[] as unknown[],cursor:0,session:null as unknown,phone:true}));
 const signOut = vi.hoisted(()=>vi.fn());
 vi.mock('react',async()=>({...await vi.importActual('react'),useEffect:()=>{},useCallback:(fn:unknown)=>fn,useSyncExternalStore:(_subscribe:unknown,get:()=>unknown)=>get(),useRef:(initial:unknown)=>{const at=state.cursor++;if (!(at in state.slots)) state.slots[at]={current:initial};return state.slots[at];},useState:(initial:unknown)=>{const at=state.cursor++;if (!(at in state.slots)) state.slots[at]=initial;return [state.slots[at],(next:unknown)=>{state.slots[at]=typeof next === 'function' ? next(state.slots[at]) : next;}];}}));
@@ -44,4 +45,24 @@ it('navigation still suppresses trigger restoration after Escape',()=>{
   const view=draw('/internal/components');
   expect(closeFocus(view).preventDefault).toHaveBeenCalledOnce();
   expect(trigger.focus).not.toHaveBeenCalled();
+});
+it.each(['en','ar'] as const)('the dock menu opens the drawer and any close returns focus to it in %s',locale=>{
+  const button={isConnected:true,closest:(selector:string)=>selector === '.bt-shell-dock' ? {} : null,focus:vi.fn()};
+  const drawDock=(path='/internal/page')=>render(()=>FoundationShell({locale,entries:[],path,children:'Content'}));
+  const dock=(view:View)=>elements(view).find(node=>node.type === ShellDock)!;
+  const initial=drawDock();expect(dock(initial).props.open).toBe(false);
+  (dock(initial).props.onMenu as (button:unknown)=>void)(button);
+  let view=drawDock();expect(sheet(view).props.open).toBe(true);expect(dock(view).props.open).toBe(true);
+  change(view,false);view=drawDock();
+  expect(sheet(view).props.open).toBe(false);
+  expect(closeFocus(view).preventDefault).toHaveBeenCalledOnce();
+  expect(button.focus).toHaveBeenCalledWith({preventScroll:true});
+});
+it('choosing a destination from a dock-opened drawer leaves focus to the arriving page',()=>{
+  const button={isConnected:true,closest:()=>({}),focus:vi.fn()};
+  const dock=(view:View)=>elements(view).find(node=>node.type === ShellDock)!;
+  (dock(draw()).props.onMenu as (button:unknown)=>void)(button);
+  const view=draw('/internal/components');
+  expect(closeFocus(view).preventDefault).toHaveBeenCalledOnce();
+  expect(button.focus).not.toHaveBeenCalled();
 });

@@ -24,6 +24,10 @@ export const INTERNALS = Object.freeze([
 ]);
 /** The offline page is served by the worker with no app code or styles, so it draws a plain form button. */
 export const EXEMPT = Object.freeze(['web/public/sw.js']);
+/** The shell's own folder, and any folder inside it, may draw a foundation Button, ButtonLink or
+ * PopoverTrigger as a row of its navigation, when every class value it can give holds the exact
+ * class token below: a row is a destination, not a flat action. */
+export const NAVIGATION_ROWS = Object.freeze({ folder: 'web/shell/foundation/', token: 'bt-destination', parts: ['Button', 'ButtonLink', 'PopoverTrigger'] });
 /** Redlines draw every control's target dashed on purpose, only while the overlay is switched on. */
 const OVERLAY = /\[data-redlines\]/;
 
@@ -93,6 +97,20 @@ function stringsIn(node) {
   return found;
 }
 const tokensIn = node => stringsIn(node).flatMap(text => text.split(/\s+/)).filter(Boolean);
+/** True only when every class value the expression can give holds the exact token: a plain string,
+ * the fixed text of a template, or every branch of a condition. A token reached only through `&&`,
+ * `||`, an object key or a call argument may be missing from the class list, so it never counts. */
+function alwaysHolds(node, token) {
+  if (!node || node === true) return false;
+  if (ts.isJsxExpression(node)) return alwaysHolds(node.expression, token);
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)) return alwaysHolds(node.expression, token);
+  if (ts.isStringLiteralLike(node)) return node.text.split(/\s+/).includes(token);
+  // Each interpolation stands in as a character that is not a space, so the token only counts
+  // where the template's own text sets it apart from what is filled in.
+  if (ts.isTemplateExpression(node)) return [node.head.text, ...node.templateSpans.map(span => span.literal.text)].join('\0').split(/\s+/).includes(token);
+  if (ts.isConditionalExpression(node)) return alwaysHolds(node.whenTrue, token) && alwaysHolds(node.whenFalse, token);
+  return false;
+}
 function callsNamed(node, name) {
   let hit = false;
   const visit = child => { if (ts.isCallExpression(child) && ts.isIdentifier(child.expression) && child.expression.text === name) hit = true; else ts.forEachChild(child, visit); };
@@ -196,6 +214,7 @@ export function auditSource(file, text, { buttonClasses = new Set() } = {}) {
       const origin = origins.get(tag);
       const isButton = origin && ['Button', 'ButtonLink'].includes(origin.name);
       const part = partOf(tag), ownButton = part && !truthy(attributes.get('asChild'));
+      const navigationRow = file.startsWith(NAVIGATION_ROWS.folder) && origin?.origin === 'foundation' && NAVIGATION_ROWS.parts.includes(origin.name) && alwaysHolds(className, NAVIGATION_ROWS.token);
       const drawsButton = tokens.some(token => familyOf(token) === 'button') || (className && className !== true && callsNamed(className, 'buttonVariants'));
       if (!internal) {
         if (tag === 'button') add('raw-button');
@@ -205,14 +224,14 @@ export function auditSource(file, text, { buttonClasses = new Set() } = {}) {
           // A headless part draws a native button by hand; the foundation's parts draw the flat
           // look, which only the close X may keep (a label, and icons for children).
           if (part.from !== 'foundation') { if (!(part.from === 'headless' && file.startsWith(FOUNDATION))) add('raw-button'); }
-          else if (!(part.close && attributes.has('label') && iconOnly(node))) add('flat-action');
+          else if (!(part.close && attributes.has('label') && iconOnly(node)) && !navigationRow) add('flat-action');
         }
         const isCloseX = closeX && origin?.name === 'Button' && literal(attributes.get('size')) === 'icon' && iconOnly(node);
         if (isButton && !isCloseX && literal(attributes.get('variant')) !== 'link') {
           const raised = origin.origin === 'root'
             ? truthy(attributes.get('chonk')) && literal(attributes.get('size')) !== 'icon'
             : truthy(attributes.get('raised'));
-          if (!raised) add('flat-action');
+          if (!raised && !navigationRow) add('flat-action');
         }
         if (page && intrinsic) {
           if (role === 'tab' || role === 'tablist') add('hand-built-tab');
