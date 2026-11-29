@@ -9,7 +9,7 @@ from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from bt_contracts_core.errors import AccessDenied, PublicError
@@ -53,6 +53,56 @@ async def fence(tx, binding):
         await tx.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', key)
 
 
+REVIEW_TIME = timedelta(hours=24)
+
+
+def waiting_step(proof, possession_approved, now):
+    """Name the role that acts next on a waiting listing, and when."""
+    if possession_approved:
+        return 'duplicate_stock_review_required', 'operator', now + REVIEW_TIME
+    if proof and proof.state == 'pending':
+        return ('possession_review_required', 'assigned_reviewer' if proof.reviewer_id else 'operator',
+                (proof.submitted_at or now) + REVIEW_TIME)
+    if proof and proof.state == 'suspended':
+        return 'possession_review_suspended', 'operator', now + REVIEW_TIME
+    if proof and proof.state == 'issued' and now < proof.issued_at + REVIEW_TIME:
+        return 'possession_proof_required', 'seller', proof.issued_at + REVIEW_TIME
+    return 'possession_proof_required', 'seller', now
+
+
+REVIEW_PERMISSIONS = ('identity.private-seller.assign', 'identity.private-seller.review')
+
+
+def proof_view(binding, proof, now):
+    """References, state and next step of one listing's possession proof."""
+    state = proof.state if proof else 'required'
+    expires_at = proof.issued_at + REVIEW_TIME if state == 'issued' else None
+    live_code = expires_at is not None and now < expires_at
+    reason, actor, review_at = (None, None, None) if state == 'approved' else waiting_step(proof, False, now)
+    private = binding['organization_id'] is None
+    return dict(listing_id=binding['listing_id'], watch_id=binding['watch_id'],
+                listing_revision=binding['expected_revision'], state=state,
+                revision=proof.revision if proof else 0,
+                assignment_revision=proof.assignment_revision if proof else 0,
+                expires_at=expires_at, submitted_at=proof.submitted_at if proof else None,
+                reason=proof.reason if proof and state in {'correction', 'rejected', 'suspended'} else None,
+                pending_reason=reason, next_actor=actor, next_review_at=review_at,
+                can_issue=private and (state in {'required', 'correction', 'rejected'} or (expires_at is not None and not live_code)),
+                can_submit=private and live_code)
+
+
+async def review_permissions(tx, request):
+    """The caller's current individual possession review permissions."""
+    account, _ = await live_actor(tx, request, lock=True)
+    held = {permission for row in await tx.fetch(
+        '''SELECT permissions FROM identity_access_grants WHERE subject_id=$1
+        AND organization_id IS NULL AND revoked_at IS NULL''', account['id'])
+        for permission in row['permissions'] if permission in REVIEW_PERMISSIONS}
+    if not held:
+        raise AccessDenied('Current possession review permission required')
+    return account['id'], held
+
+
 class ReviewProvider:
     async def validate(self, tx, binding):
         await fence(tx, binding)
@@ -85,11 +135,10 @@ class ReviewProvider:
             state = 'eligible'
             await tx.execute('''INSERT INTO l02_listing_stock VALUES($1,$2,$3)
                 ON CONFLICT DO NOTHING''', binding['identity_digest'], UUID(binding['watch_id']), UUID(binding['listing_id']))
+        reason, actor, review_at = waiting_step(proof, approved, datetime.now(timezone.utc)) if state == 'pending' else (None, None, None)
         result = dict(binding, state=state, revision=proof.revision if proof else 1, current=True,
                       duplicate_review='denied' if denied else ('clear' if state == 'eligible' else 'required'),
-                      pending_reason='listing_review_required' if state == 'pending' else None,
-                      next_actor='assigned_reviewer' if state == 'pending' else None,
-                      next_review_at=datetime.now(timezone.utc) + timedelta(hours=24) if state == 'pending' else None)
+                      pending_reason=reason, next_actor=actor, next_review_at=review_at)
         if state == 'eligible' and proof:
             result.update(proof_listing_id=binding['listing_id'], proof_watch_id=binding['watch_id'],
                 proof_identity_digest=binding['identity_digest'], proof_revision=proof.revision,
@@ -249,9 +298,60 @@ async def status(listing_id: UUID, request: Request):
         row = await tx.fetchrow('SELECT * FROM l02_listing_reviews WHERE listing_id=$1 FOR SHARE', listing_id)
         if not row or unpack(row['binding'])['actor_id'] != str(actor['id']):
             raise AccessDenied('Listing owner required')
-        proof = restore(row['proof'])
-        return dict(state=proof.state if proof else 'required', revision=proof.revision if proof else 0,
-                    assignment_revision=proof.assignment_revision if proof else 0)
+        now = await tx.fetchval('SELECT clock_timestamp()')
+        return proof_view(unpack(row['binding']), restore(row['proof']), now)
+
+
+WAITING = '''FROM l02_listing_reviews r
+    LEFT JOIN identity_accounts s ON s.id=(r.binding->>'actor_id')::uuid
+    LEFT JOIN identity_accounts v ON v.id=(r.proof->>'reviewer_id')::uuid
+    WHERE r.proof->>'state'='pending' AND r.binding->>'organization_id' IS NULL'''
+
+
+@router.get('')
+async def waiting(request: Request, page: int = Query(1, ge=1, le=10000), page_size: int = Query(25, ge=1, le=50)):
+    """Submitted possession proofs still waiting for a decision, oldest first."""
+    async with unit_of_work(request.app.state.pool) as tx:
+        await review_permissions(tx, request)
+        total = await tx.fetchval('SELECT count(*) ' + WAITING)
+        rows = await tx.fetch('SELECT r.binding,r.proof,s.display_name AS seller_name,v.display_name AS reviewer_name '
+                              + WAITING + " ORDER BY (r.proof->>'submitted_at')::timestamptz,r.listing_id LIMIT $1 OFFSET $2",
+                              page_size, (page - 1) * page_size)
+    items = []
+    for row in rows:
+        binding, proof = unpack(row['binding']), restore(row['proof'])
+        items.append(dict(listing_id=binding['listing_id'], watch_id=binding['watch_id'],
+                          listing_revision=binding['expected_revision'], revision=proof.revision,
+                          seller_id=binding['actor_id'], seller_name=row['seller_name'],
+                          reviewer_id=proof.reviewer_id, reviewer_name=row['reviewer_name'],
+                          waiting_since=proof.submitted_at))
+    return dict(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get('/{listing_id}/review')
+async def review(listing_id: UUID, request: Request):
+    """One listing's possession review with the actions the caller may take now."""
+    async with unit_of_work(request.app.state.pool) as tx:
+        actor, held = await review_permissions(tx, request)
+        row = await tx.fetchrow('SELECT * FROM l02_listing_reviews WHERE listing_id=$1 FOR SHARE', listing_id)
+        if not row or not row['proof'] or unpack(row['binding'])['organization_id'] is not None:
+            raise PublicError('not_found', 'No possession review for this listing.', status=404)
+        binding, proof = unpack(row['binding']), restore(row['proof'])
+        seller = UUID(binding['actor_id'])
+        current, _ = await seller_authority(tx, Binding.model_validate(binding))
+        names = {item['id']: item['display_name'] for item in await tx.fetch(
+            'SELECT id,display_name FROM identity_accounts WHERE id=ANY($1::uuid[])',
+            [seller] + ([proof.reviewer_id] if proof.reviewer_id else []))}
+        now = await tx.fetchval('SELECT clock_timestamp()')
+    assigned = 'identity.private-seller.review' in held and proof.reviewer_id == actor and actor != seller
+    can_assign = current and 'identity.private-seller.assign' in held and proof.state == 'pending'
+    return dict(proof_view(binding, proof, now), can_issue=False, can_submit=False,
+                seller_id=str(seller), seller_name=names.get(seller),
+                reviewer_id=proof.reviewer_id, reviewer_name=names.get(proof.reviewer_id),
+                can_assign=can_assign,
+                can_assign_self=can_assign and 'identity.private-seller.review' in held and actor != seller,
+                can_decide=current and assigned and proof.state in {'pending', 'approved'},
+                evidence_available=assigned and proof.evidence_ref is not None and row['photo'] is not None)
 
 
 def validate_png(photo):

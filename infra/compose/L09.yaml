@@ -11,6 +11,7 @@ services:
       BT_CATALOG_URL: http://catalog:8000
       BT_COMMUNICATIONS_URL: http://communications:8000
       BT_TRUST_SERVICE_PRIVATE_KEY: ${BT_TRUST_SERVICE_PRIVATE_KEY:-}
+      BT_SERVICE_AUTH_PUBLIC_KEY: ${BT_SERVICE_AUTH_PUBLIC_KEY:-}
   trust-migrate:
     image: beirut-time/trust:local
     build:

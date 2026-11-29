@@ -79,16 +79,8 @@
    The smallest steps toward the normal text colour that read 4.5:1 are Classic 96%
    (4.51), 76% under the pointer (4.53), and Dark 55% (4.50, which also holds under
    the pointer). Light already passes. */
-[data-theme="classic"] .hx-tabs[data-look] > .hx-tab:not([data-on]) .hx-tab-count:not(:has(> .fa-tab-alert)) {
-  color: color-mix(in oklab, var(--muted-foreground) 96%, var(--foreground));
-}
 [data-theme="dark"] .hx-tabs[data-look] > .hx-tab:not([data-on]) .hx-tab-count:not(:has(> .fa-tab-alert)) {
   color: color-mix(in oklab, var(--muted-foreground) 55%, var(--foreground));
-}
-@media (hover: hover) and (pointer: fine) {
-  [data-theme="classic"] .hx-tabs[data-look] > .hx-tab:not([data-on]):hover .hx-tab-count:not(:has(> .fa-tab-alert)) {
-    color: color-mix(in oklab, var(--muted-foreground) 76%, var(--foreground));
-  }
 }
 
 /* A fan page's alert count keeps its orange tone, on a card base so it reads on a

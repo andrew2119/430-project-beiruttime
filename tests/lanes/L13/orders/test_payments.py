@@ -2,6 +2,7 @@ import asyncio
 import json
 import hmac
 import hashlib
+import os
 from uuid import UUID, uuid4
 import asyncpg
 import pytest
@@ -40,6 +41,42 @@ async def payable(market, route="card", seller_type="private"):
     assert started.status_code == 200, started.text
     assert started.json()["status"] == "succeeded", started.text
     return buyer, auth, watch, order, started.json()["attempt"]
+
+
+@pytest.mark.asyncio
+async def test_a_newly_reserved_order_can_start_a_payment(market):
+    app = market[0]
+    buyer, auth, watch, order, attempt = await payable(market)
+    assert attempt["state"] == "pending" and attempt["order_id"] == order["id"]
+    operator = await app.state.pool.fetchval(
+        "SELECT operator_id FROM l13_payment_recovery_assignments WHERE order_id=$1", UUID(order["id"])
+    )
+    assert operator == UUID(os.environ["BT_PAYMENT_RECOVERY_OPERATOR_ID"]) and operator != buyer
+
+
+@pytest.mark.asyncio
+async def test_payment_without_a_recovery_assignment_is_refused_before_any_charge(market, monkeypatch):
+    app, c, user, service, stock, exact, *_ = market
+    monkeypatch.delenv("BT_PAYMENT_RECOVERY_OPERATOR_ID")
+    buyer, auth = user()
+    watch = await stock()
+    reserved = await c.post(
+        "/v1/exact-reservations",
+        json={"watch_id": watch["watch_id"], "quote_id": exact(watch, buyer), "expected_revision": 1},
+        headers={**auth, "Idempotency-Key": "reserve"},
+    )
+    assert reserved.status_code == 200 and reserved.json()["status"] == "succeeded", reserved.text
+    order = await app.state.l13_acknowledge_notice(reserved.json()["order"])
+    started = await c.post(
+        f"/v1/orders/{order['id']}/payment-attempts",
+        json={"route": "card", "expected_revision": order["revision"]},
+        headers={**auth, "Idempotency-Key": "start"},
+    )
+    assert started.status_code == 200, started.text
+    assert (started.json()["status"], started.json()["code"]) == ("denied", "recovery_assignment_missing")
+    assert await app.state.pool.fetchval(
+        "SELECT count(*) FROM l13_payment_attempts WHERE order_id=$1", UUID(order["id"])
+    ) == 0
 
 
 def callback(attempt, **changes):

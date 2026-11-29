@@ -1,7 +1,9 @@
 /* Opt-in type recipes outrank element resets, below composition/utilities.
-   Existing pages keep their current typography. */
+   One ladder for every surface: 14px body and controls, 13px descriptions,
+   15px card titles, 16px section headings, the page title at the title size,
+   12px captions, 11px micro text and 10px group labels. */
 @layer components {
-  :where(.bt-text, .bt-heading, .bt-display, .bt-caption) {
+  :where(.bt-text, .bt-description, .bt-card-title, .bt-heading, .bt-page-title, .bt-display, .bt-caption, .bt-micro, .bt-label) {
     min-inline-size: 0;
     font-family: var(--bt-font-body), ui-sans-serif, system-ui, sans-serif;
     overflow-wrap: anywhere;
@@ -12,22 +14,62 @@
     font-weight: var(--bt-weight-regular);
     line-height: var(--bt-leading-body);
   }
+  :where(.bt-description) {
+    color: var(--bt-muted-foreground);
+    font-size: var(--bt-text-description);
+    font-weight: var(--bt-weight-regular);
+    line-height: var(--bt-leading-description);
+  }
+  :where(.bt-card-title) {
+    font-size: var(--bt-text-card-title);
+    font-weight: var(--bt-weight-heavy);
+    letter-spacing: var(--bt-tracking-card-title);
+    line-height: var(--bt-leading-heading);
+  }
   :where(.bt-heading) {
     font-size: var(--bt-text-heading);
-    font-weight: var(--bt-weight-heavy);
+    font-weight: var(--bt-weight-black);
+    letter-spacing: var(--bt-tracking-heading);
     line-height: var(--bt-leading-heading);
+  }
+  :where(.bt-page-title) {
+    font-size: var(--bt-title-size);
+    font-weight: var(--bt-weight-black);
+    letter-spacing: var(--bt-tracking-title);
+    line-height: var(--bt-title-line);
   }
   :where(.bt-display) {
     font-size: var(--bt-text-display);
     font-weight: var(--bt-weight-display);
-    line-height: var(--bt-leading-heading);
+    letter-spacing: var(--bt-tracking-title);
+    line-height: var(--bt-leading-title);
   }
-  @media (max-width: 850px) { :where(.bt-display) { font-size: var(--bt-text-heading); } }
+  @media (max-width: 850px) { :where(.bt-display) { font-size: var(--bt-title-size); line-height: var(--bt-title-line); } }
   :where(.bt-caption) {
     font-size: var(--bt-text-caption);
     font-weight: var(--bt-weight-medium);
     line-height: var(--bt-leading-body);
   }
+  :where(.bt-micro) {
+    color: var(--bt-muted-foreground);
+    font-size: var(--bt-text-micro);
+    font-weight: var(--bt-weight-strong);
+    line-height: var(--bt-space-4);
+  }
+  :where(.bt-label) {
+    color: var(--bt-muted-foreground);
+    font-size: var(--bt-text-label);
+    font-weight: var(--bt-weight-semibold);
+    letter-spacing: var(--bt-tracking-label);
+    line-height: var(--bt-leading-heading);
+    text-transform: uppercase;
+  }
+  /* Arabic keeps the same sizes. Its letters join, so spacing them apart or
+     changing their case would break the words. */
+  :where([lang="ar"]) :where(.bt-card-title, .bt-heading, .bt-page-title, .bt-display, .bt-label) {
+    letter-spacing: 0;
+  }
+  :where([lang="ar"]) :where(.bt-label) { text-transform: none; }
   /* The local display face has proportional digits. Numeric columns use a
      tabular system face rather than pretending that a feature flag changes it. */
   :where(.bt-number) {

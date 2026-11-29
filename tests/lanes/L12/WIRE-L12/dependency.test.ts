@@ -10,7 +10,7 @@ it('isolates dependency circuits and permits a single recovery probe', async () 
   expect(await second.get('/v1/read', 'stable')).toBeInstanceOf(Response);
   const probe = first.get('/v1/read', 'stable');
   expect(await first.get('/v1/read', 'stable')).toMatchObject({ kind: 'unavailable' });
-  expect(await probe).toBeInstanceOf(Response); expect(first.openedAt).toBe(0);
+  expect(await probe).toBeInstanceOf(Response); expect(first.circuit().openedAt).toBe(0);
 });
 it('bounds response bytes and retains unavailable outcomes', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('oversized')));

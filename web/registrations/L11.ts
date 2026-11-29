@@ -14,13 +14,11 @@ export default {
     {service:'service-operations',path:'/v1/directory/businesses/:id',methods:['GET'],roles:['public']},
     {service:'service-operations',path:'/v1/directory/providers/:id',methods:['GET'],roles:['public']},
     {service:'service-operations',path:'/v1/directory/businesses/:id',methods:['PUT'],roles:['brand','dealer']},
-    {service:'service-operations',path:'/v1/directory/maintenance/:id',methods:['GET'],roles:['brand','dealer']},
     {service:'service-operations',path:'/v1/directory/choices/current',methods:['GET'],roles:['buyer']},
     {service:'service-operations',path:'/v1/directory/choices',methods:['POST'],roles:['buyer']},
     {service:'catalog',path:'/v1/options/movement',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/options/movement/:id',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/options/movement/:id',methods:['PUT'],roles:['brand']},
-    {service:'catalog',path:'/v1/options/movement/maintenance/:id',methods:['GET'],roles:['brand']},
     {service:'catalog',path:'/v1/options/movement/selections/current',methods:['GET'],roles:['buyer']},
     {service:'catalog',path:'/v1/options/movement/selections',methods:['POST'],roles:['buyer']}
   ],slots:[]

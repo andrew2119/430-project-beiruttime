@@ -76,9 +76,14 @@ async def test_catalog_request_and_current_revocation(scenario):
 @pytest.mark.asyncio
 async def test_unverified_and_missing_review(scenario):
     app, client, binding, headers = scenario
+    missing = await client.post(PATH, json=binding, headers=headers())
+    assert missing.status_code == 503 and missing.json()['error']['code'] == 'listing_review_unavailable'
+    module = next(m for m in discover(MODULES) if m.id == 'L02.private-review')
+    app.state.listing_eligibility_review = module.load('listing_review.py:ReviewProvider')()
     response = await client.post(PATH, json=binding, headers=headers())
     pending = PublicationEligibility.model_validate(response.json())
-    assert pending.state == 'pending' and pending.next_review_at and pending.pending_reason
+    assert pending.state == 'pending' and pending.next_review_at
+    assert (pending.pending_reason, pending.next_actor) == ('possession_proof_required', 'seller')
     async with app.state.pool.acquire() as tx:
         await tx.execute("UPDATE identity_private_applications SET status='pending'")
     assert (await client.post(PATH, json=binding, headers=headers())).json()['state'] == 'denied'
@@ -102,7 +107,8 @@ async def test_stale_review_and_operation_binding(scenario):
             result['identity_digest'] = '1' * 64
             return result
     app.state.listing_eligibility_review = Stale()
-    assert (await client.post(PATH, json=binding, headers=headers())).json()['state'] == 'pending'
+    stale = await client.post(PATH, json=binding, headers=headers())
+    assert stale.status_code == 503 and stale.json()['error']['code'] == 'listing_review_unavailable'
     supplied = headers()
     supplied['Idempotency-Key'] = 'test-other-operation'
     conflict = await client.post(PATH, json=binding, headers=supplied)

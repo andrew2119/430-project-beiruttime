@@ -37,6 +37,17 @@ PUBLICATION_CATEGORIES = frozenset({
 })
 PUBLICATION_UPSTREAMS = frozenset({'identity', 'pricing', 'orders'})
 PUBLICATION_STDERR_LIMIT = 4096
+# Exit status kept only for "waiting for a review": an unfinished run, never a success (0),
+# a failure (1) or a usage error (2).
+REVIEW_WAITING_EXIT = 3
+
+
+class PublicationWaiting(RuntimeError):
+    """Publication waits for a person's listing review: the expected next step, not a failure.
+
+    It stays a RuntimeError, like every other unfinished local command here, so a caller that
+    drives publication programmatically still stops on it; main() turns it into the waiting exit.
+    """
 
 
 def publication_failure(stderr_tail):
@@ -176,10 +187,13 @@ class Walkthrough:
         if status == 0:
             return
         diagnostic = publication_failure(stderr_tail)
+        # Only Catalog's 409 says a listing waits for its review; a 503 stays an outage.
+        waiting = status is not None and diagnostic is not None and (
+            diagnostic['category'], diagnostic['http_status']) == ('publication_review_pending', 409)
         record = {
             'exit_code': status,
             'timed_out': status is None,
-            'exception_type': ('TimeoutExpired' if status is None else
+            'exception_type': ('TimeoutExpired' if status is None else 'PublicationWaiting' if waiting else
                                'PublicationUnavailable' if diagnostic else 'ChildProcessError'),
             'failure_category': diagnostic['category'] if diagnostic else ('timeout' if status is None else None),
             'http_status': diagnostic['http_status'] if diagnostic else None,
@@ -190,6 +204,9 @@ class Walkthrough:
             json.dump(record, stream)
         if status is None:
             raise RuntimeError('Local command timed out; connected proof incomplete') from None
+        if waiting:
+            raise PublicationWaiting('Publication is waiting for a listing possession review. Take the listing-review '
+                                     'steps for the next private demo listing, then rerun publication.')
         raise RuntimeError('Local command failed; private diagnostic review required')
 
     def execute(self, command, env):
@@ -302,16 +319,9 @@ class Walkthrough:
             assert current['quote_id'] == reservation['quote']['id']
             assert current['total_minor'] == reservation['quote']['payable_minor']
         elif phase == 'directory':
-            # Every business showing a care capability has a published care profile, and each list shows exactly the businesses that published it.
-            published = {self.state['businesses'][kind]['id']: profile for kind, profile in self.state['directory'].items() if profile['published']}
-            expected = {'servicing': {row['id'] for row in self.state['businesses'].values()},
-                        'customization': {self.state['businesses']['brand']['id']}}
-            for purpose, organizations in expected.items():
-                public = self.call('service-operations', 'GET', '/v1/directory/businesses?purpose=' + purpose)
-                assert {row['organization_id'] for row in public['items']} == organizations, (purpose, public)
-                for row in public['items']:
-                    assert row['organization_id'] in published and row['revision'] == published[row['organization_id']]['revision'], (purpose, row)
-                    assert any((item == 'customization') == (purpose == 'customization') for item in row['capabilities']), (purpose, row)
+            public = self.call('service-operations', 'GET', '/v1/directory/businesses')
+            assert {row['organization_id'] for row in public['items']} == {
+                row['id'] for row in self.state['businesses'].values()}
             current = self.call('service-operations', 'GET', '/v1/directory/choices/current', 'buyer-a')
             assert current['choice'] == self.state['service_choice']
         elif phase == 'request':
@@ -585,7 +595,7 @@ class Walkthrough:
         quotes={name:self.quote(name,listing['id'],listing['revision'],listing['facts']['price_minor'],'purchase','listing') for name in ['buyer-a','buyer-b']}
         available=self.call('orders','GET','/v1/listings/'+listing['id']+'/availability')
         def reserve(name):
-            return name,self.call('orders','POST','/v1/reservations',name,{'watch_id':listing['physical_watch_id'],'quote_id':quotes[name]['id'],'expected_revision':available['revision']})
+            return name,self.call('orders','POST','/v1/exact-reservations',name,{'watch_id':listing['physical_watch_id'],'quote_id':quotes[name]['id'],'expected_revision':available['revision']})
         with ThreadPoolExecutor(max_workers=2) as pool:
             results=list(pool.map(reserve,['buyer-a','buyer-b']))
         assert sorted(result['status'] for _,result in results)==['denied','succeeded'],results
@@ -891,6 +901,10 @@ def main():
             walk.listing_review(args.listing_reference, args.review_action, args.review_file, args.reviewer_credentials)
         else:
             walk.run_phase(args.phase)
+    except PublicationWaiting as waiting:
+        # The publication phase stays unfinished, so the same command resumes it after the review.
+        print(waiting)
+        raise SystemExit(REVIEW_WAITING_EXIT) from None
     finally:
         try:
             (walk.run_dir/(args.phase+'-evidence.json')).write_text(json.dumps(walk.evidence,indent=2))

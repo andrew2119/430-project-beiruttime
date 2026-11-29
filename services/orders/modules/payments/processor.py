@@ -34,11 +34,16 @@ def project(row):
     } | {"simulated": True}
 
 
-async def recovery_operator(tx, order):
+async def assigned_operator(tx, order):
     operator = await tx.fetchval(
         'SELECT operator_id FROM l13_payment_recovery_assignments WHERE order_id=$1 FOR UPDATE',
         order['id'])
-    if operator is None or operator == order['buyer_id']:
+    return None if operator == order['buyer_id'] else operator
+
+
+async def recovery_operator(tx, order):
+    operator = await assigned_operator(tx, order)
+    if operator is None:
         raise PublicError('recovery_assignment_unavailable',
             'Payment recovery assignment is unavailable. تعيين مسؤول معالجة الدفع غير متاح.', status=503)
     return operator

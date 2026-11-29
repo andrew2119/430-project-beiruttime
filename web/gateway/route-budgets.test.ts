@@ -210,7 +210,6 @@ it.each([
 });
 
 it.each([
-  ['POST', '/v1/reservations', 58600],
   ['GET', '/v1/orders', 7400],
   ['GET', '/v1/operations/test-record', 7400],
   ['GET', '/v1/orders/test-record', 12400],
@@ -235,36 +234,6 @@ it.each([
   ['POST', '/v1/buying/drafts/test-record/accept', 7400],
 ] as const)('assigns Communications %s %s the expected override (%s)', (method, path, budget) => {
   expect(routeBudget('communications', method, path)).toBe(budget);
-});
-
-// The business inbox (one shared notice list per business) has its own entries.
-it.each([
-  ['GET', '/v1/inbox/businesses/test-business', 13400],
-  ['POST', '/v1/inbox/businesses/test-business/test-notice/read', 25400],
-  ['POST', '/v1/inbox/businesses/test-business/test-notice/clear', 25400],
-] as const)('assigns the Communications business inbox %s %s the expected override (%s)', (method, path, budget) => {
-  expect(routeBudget('communications', method, path)).toBe(budget);
-});
-
-// Brand assessments and the business jobs list have their own entries.
-it.each([
-  ['GET', '/v1/brand-assessments/test-record', 8600],
-  ['GET', '/v1/brand-assessments/test-record/operations/test-operation', 11600],
-  ['POST', '/v1/brand-assessments/test-record/commands', 41800],
-  ['GET', '/v1/business-jobs', 26000],
-] as const)('assigns service operations brand assessments %s %s the expected override (%s)', (method, path, budget) => {
-  expect(routeBudget('service-operations', method, path)).toBe(budget);
-});
-
-// Authorized work asks Orders for every current fact and has its own entries.
-it.each([
-  ['GET', '/v1/authorized-work/jobs', 4400],
-  ['GET', '/v1/authorized-work/subjects/test-job', 9400],
-  ['GET', '/v1/authorized-work/subjects/test-job/observations', 15400],
-  ['GET', '/v1/authorized-work/operations/test-operation', 14400],
-  ['POST', '/v1/authorized-work/commands', 62400],
-] as const)('assigns service operations authorized work %s %s the expected override (%s)', (method, path, budget) => {
-  expect(routeBudget('service-operations', method, path)).toBe(budget);
 });
 
 it.each([

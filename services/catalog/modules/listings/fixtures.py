@@ -50,6 +50,16 @@ class PublicationUnavailable(RuntimeError):
             print(PUBLICATION_FAILURE_PREFIX + json.dumps(record), file=sys.stderr, flush=True)
 
 
+class PublicationWaiting(RuntimeError):
+    """A listing waiting for a person's review: the expected next step, not an outage."""
+
+    def __init__(self, response):
+        self.category, self.upstream, self.status = "publication_review_pending", "identity", response.status_code
+        super().__init__("Catalog publication is waiting for a listing review; take the review step, then rerun")
+
+    emit_private_record = PublicationUnavailable.emit_private_record
+
+
 def catalog_publication_error_code(response):
     try:
         error = response.json()["error"]
@@ -151,6 +161,11 @@ async def seed(settings):
                         error.emit_private_record()
                         raise error
                     raise RuntimeError("Catalog is temporarily unavailable; retry the guarded import")
+                if (publication and response.status_code == 409
+                        and catalog_publication_error_code(response) == "publication_review_pending"):
+                    waiting = PublicationWaiting(response)
+                    waiting.emit_private_record()
+                    raise waiting
                 response.raise_for_status()
                 return response.json()
 

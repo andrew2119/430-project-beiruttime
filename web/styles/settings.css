@@ -274,7 +274,6 @@
 }
 /* The muted tag's words read under 4.5:1 on its fill in Classic (4.07) and in Dark (4.43), so each
    takes the smallest whole step toward the text ink that passes (4.53 and 4.55). Light keeps the lab's. */
-[data-theme="classic"] .proto-set-tag-muted { color: color-mix(in oklab, var(--muted-foreground) 85%, var(--foreground)); }
 [data-theme="dark"] .proto-set-tag-muted { color: color-mix(in oklab, var(--muted-foreground) 98%, var(--foreground)); }
 
 /* Blocks (full width) and panels (two side by side), divided by one hairline. */
@@ -500,7 +499,6 @@
 }
 .proto-set-tz-now svg { inline-size: 0.875rem; block-size: 0.875rem; flex: 0 0 auto; }
 .proto-set-tz-src { color: color-mix(in oklab, var(--muted-foreground) 75%, transparent); }
-[data-theme="classic"] .proto-set-tz-src { color: color-mix(in oklab, var(--muted-foreground) 95%, transparent); }
 [data-theme="light"] .proto-set-tz-src { color: color-mix(in oklab, var(--muted-foreground) 88%, transparent); }
 [data-theme="dark"] .proto-set-tz-src { color: color-mix(in oklab, var(--muted-foreground) 91%, transparent); }
 .proto-set-tz-diff {
@@ -528,13 +526,6 @@
     color var(--ds-motion-popover) var(--ease-standard);
 }
 .proto-set-alert-state svg { inline-size: 0.875rem; block-size: 0.875rem; flex: 0 0 auto; }
-[data-theme="classic"] .proto-set-alert-state:is(
-  [data-alert-state="off"],
-  [data-alert-state="denied"],
-  [data-alert-state="unsupported"]
-) {
-  color: color-mix(in oklab, var(--foreground) 85%, var(--muted-foreground));
-}
 [data-theme="dark"] .proto-set-alert-state:is(
   [data-alert-state="off"],
   [data-alert-state="denied"],
@@ -576,7 +567,6 @@
 }
 .proto-set-col svg { inline-size: 0.75rem; block-size: 0.75rem; flex: 0 0 auto; }
 .proto-set-col[data-dim] { opacity: 0.5; }
-[data-theme="classic"] .proto-set-col[data-dim] { opacity: 0.95; }
 [data-theme="light"] .proto-set-col[data-dim] { opacity: 0.88; }
 [data-theme="dark"] .proto-set-col[data-dim] { opacity: 0.91; }
 .proto-set-grid-row {

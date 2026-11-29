@@ -6,7 +6,7 @@ vi.mock('next/link',()=>({default:'a',useLinkStatus:()=>({pending:state.pending}
 vi.mock('react',async()=>({...await vi.importActual('react'),useSyncExternalStore:(_subscribe:unknown,get:()=>unknown)=>get(),useRef:()=>state.anchor,useState:()=>[state.shown,(value:boolean)=>{state.shown=value;}],useEffect:(run:()=>undefined|(()=>void))=>{if (!state.effected) {state.effected=true;state.cleanup=run() ?? undefined;}}}));
 type View=ReactElement<Record<string,unknown>>;
 function pendingChild(path:string) {
-  const link=DestinationLink({href:'/en/internal/components',label:'Components',icon:'home',path});
+  const link=DestinationLink({href:'/en/internal/components',label:'Components',icon:'about',path});
   const icon=Children.toArray(link.props.children).find(child=>isValidElement<Record<string,unknown>>(child) && 'path' in child.props) as View;
   return (icon.type as (props:unknown)=>View)(icon.props);
 }
@@ -19,7 +19,7 @@ it('the real link branch mounts its delayed icon only while Next is pending and 
   function mountedType() {state.pending=true;const child=pendingChild('/internal/page');state.pending=false;return child.type;}
 });
 it('disabled destination links keep their target slot but refuse focus/activation/prefetch',()=>{
-  const link=DestinationLink({href:'/en/internal/components',label:'Components',icon:'home',path:'/internal/page',disabled:true}), event={preventDefault:vi.fn(),key:'Enter',currentTarget:{dataset:{}}};expect(link.props['aria-disabled']).toBe(true);expect(link.props.tabIndex).toBe(-1);expect(link.props.prefetch).toBe(false);link.props.onClick!(event as never);link.props.onKeyDown!(event as never);expect(event.preventDefault).toHaveBeenCalledTimes(2);
+  const link=DestinationLink({href:'/en/internal/components',label:'Components',icon:'about',path:'/internal/page',disabled:true}), event={preventDefault:vi.fn(),key:'Enter',currentTarget:{dataset:{}}};expect(link.props['aria-disabled']).toBe(true);expect(link.props.tabIndex).toBe(-1);expect(link.props.prefetch).toBe(false);link.props.onClick!(event as never);link.props.onKeyDown!(event as never);expect(event.preventDefault).toHaveBeenCalledTimes(2);
 });
 it('a genuinely slow destination gets the same stable glyph after120ms; a committed-path key replaces/cancels an older attempt',()=>{
   state.pending=true;const first=mounted('/internal/page');expect(first.child.key).toBe('/internal/page');vi.advanceTimersByTime(120);expect(mounted('/internal/page').icon.props.pending).toBe(true);expect(state.anchor.current?.getAttribute('aria-busy')).toBe('true');expect(pendingChild('/internal/components').key).toBe('/internal/components');state.cleanup?.();

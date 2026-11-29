@@ -42,6 +42,7 @@
   "listingSource": "Current published fixed-price listing",
   "verifiedSource": "Current listing price verified · not reserved",
   "bindingUnavailable": "The order’s exact fee reference is unavailable. No substitute preview is used.",
+  "bindingMismatch": "This fee preview does not match the order, so it is not shown. The order page shows the fees you will pay.",
   "awaitingPayment": "Awaiting payment",
   "paymentUnknown": "Payment status unknown",
   "expiredFenced": "Expired · watch remains fenced",

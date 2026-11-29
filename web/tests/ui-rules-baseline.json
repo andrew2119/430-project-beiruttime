@@ -328,13 +328,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/global-error.tsx": {
-    "sha256": "2afda73eb1ac6b8d3756fb6a389576e5914218b7523199d9ce14e116dc450d11",
-    "counts": {
-      "bt-viewport-unit": 1,
-      "bt-boundary-quiet": 1
-    }
-  },
   "web/features/auction-management/bid-slot.tsx": {
     "sha256": "3950ec3be4c83aaf44d7e995c0e610fed756f18ede387130dc01869600e8f886",
     "counts": {

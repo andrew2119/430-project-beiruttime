@@ -1,32 +1,19 @@
 import { definePageRead } from '@/lib/page-speed/definition';
 import { authenticatedRequest } from '@/features/identity/session';
-import type { WorkContext, WorkJobsPage } from '@contracts/contracts-service/authorized-work/v1';
-
-export const workPath = '/api/web/v1/service-operations/v1/authorized-work';
-// Every call names the one business it acts in; the service never infers it across businesses.
-export const scoped = (organization:string) => `organization_id=${encodeURIComponent(organization)}`;
-
-export const jobsRead = definePageRead({
-  key:(fingerprint:string,organization:string,cursor:string|null)=>['authorized-work-jobs.v1',fingerprint,organization,cursor ?? ''],
-  ask:(signal:AbortSignal,fingerprint:string,organization:string,cursor:string|null)=>authenticatedRequest<WorkJobsPage>(
-    `${workPath}/jobs?${scoped(organization)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-    {signal,accessFingerprint:fingerprint}),
-  warm:'open-only',fresh:0,
-});
-
+import type { WorkContext } from '@contracts/contracts-service/authorized-work/v1';
 export const workRead = definePageRead({
-  key:(fingerprint:string,organization:string,subject:string)=>['authorized-work.v1',fingerprint,organization,subject],
-  ask:(signal:AbortSignal,fingerprint:string,organization:string,subject:string)=>authenticatedRequest<WorkContext>(
-    `${workPath}/subjects/${encodeURIComponent(subject)}?${scoped(organization)}`,
+  key:(fingerprint:string,subject:string)=>['authorized-work.v1',fingerprint,subject],
+  ask:(signal:AbortSignal,fingerprint:string,subject:string)=>authenticatedRequest<WorkContext>(
+    `/api/web/v1/service-operations/internal/v1/authorized-work/subjects/${encodeURIComponent(subject)}`,
     {signal,accessFingerprint:fingerprint}),
   warm:'open-only',fresh:0,
 });
 
 export type History = {items:{operation_id:string;kind:string;note:string;observed_at:string;next_action:string}[];total:number;next_offset:number|null;complete:boolean;release_eligible:false};
 export const historyRead = definePageRead({
-  key:(fingerprint:string,organization:string,subject:string,offset:number)=>['authorized-work-history.v1',fingerprint,organization,subject,offset],
-  ask:(signal:AbortSignal,fingerprint:string,organization:string,subject:string,offset:number)=>authenticatedRequest<History>(
-    `${workPath}/subjects/${encodeURIComponent(subject)}/observations?${scoped(organization)}&offset=${offset}`,
+  key:(fingerprint:string,subject:string,offset:number)=>['authorized-work-history.v1',fingerprint,subject,offset],
+  ask:(signal:AbortSignal,fingerprint:string,subject:string,offset:number)=>authenticatedRequest<History>(
+    `/api/web/v1/service-operations/internal/v1/authorized-work/subjects/${encodeURIComponent(subject)}/observations?offset=${offset}`,
     {signal,accessFingerprint:fingerprint}),
   warm:'open-only',fresh:0,
 });

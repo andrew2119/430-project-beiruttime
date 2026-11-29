@@ -47,7 +47,7 @@ async def tick(pool, orders, headers):
 
 
 async def run(app, stop):
-    key = os.environ.get('BT_SERVICE_AUTH_PRIVATE_KEY', '')
+    key = os.environ.get('BT_SERVICE_AUTH_PRIVATE_KEY', '').replace('\\n','\n')
     if not key:
         await stop.wait()
         return

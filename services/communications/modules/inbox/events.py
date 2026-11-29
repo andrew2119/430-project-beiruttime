@@ -11,8 +11,6 @@ from bt_contracts_core.models import EventEnvelope
 from bt_contracts.comms.inbox.v2 import PaymentActionRequiredV3, QuoteCreatedV3
 from bt_contracts.comms.bid_notices.v2 import OutbidV2
 from bt_contracts.comms.inbox.models import NoticeInput
-from bt_contracts.service.directory.events import CareEventData, PRODUCERS as CARE_PRODUCERS
-from bt_contracts.catalog.options import events as option_events
 from bt_contracts_core.errors import PublicError
 
 NOTICE_TYPES = {'pricing.quote-created.v1': 'quote_ready',
@@ -44,16 +42,6 @@ async def reviewed(tx, event):
     # Receipt only: review is not payment and must not manufacture a paid notice.
     pass
 
-
-async def care_receipt(tx, event):
-    # Care directory and movement events are receipt-only: their data names no recipient, so no notice is invented.
-    CareEventData.model_validate(event.data)
-
-
-async def option_receipt(tx, event):
-    # Brand option events are receipt-only for the same reason.
-    option_events.OptionEventData.model_validate(event.data)
-
 def handlers():
     return {'pricing.quote-created.v1': ('pricing', insert_notice),
             'pricing.quote-reviewed.v1': ('pricing', reviewed),
@@ -62,9 +50,7 @@ def handlers():
             'trust.case-updated.v1': ('trust', insert_notice),
             'orders.payment-action-required.v3': ('orders', payment_required),
             'auction.outbid.v2': ('auction', outbid),
-            'pricing.quote-created.v3': ('pricing', quote_created),
-            **{kind: (source, care_receipt) for kind, source in CARE_PRODUCERS.items()},
-            **{kind: (option_events.SOURCE, option_receipt) for kind in option_events.EVENT_TYPES}}
+            'pricing.quote-created.v3': ('pricing', quote_created)}
 
 
 def authorize(request, source):

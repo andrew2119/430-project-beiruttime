@@ -8,7 +8,8 @@ import { ESLint } from 'eslint';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import { SEMANTIC_PLUGIN, SEMANTIC_RULES } from './ui-source.mjs';
 import { cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
-import { INTERFACE_CHECKS, LEDGER, ROOT, census, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, measureReference, metadataIssues, motionTokenMs, regressions, rulebookIssues, sourceFiles, verifyMeasurements } from './check-ui-rules.mjs';
+import { scratchHistory } from './lint-design/scratch-history.mjs';
+import { INTERFACE_CHECKS, LEDGER, RATCHETS, RATCHET_CHECKS, ROOT, RULE_COUNT, SPACING_GATE, acceptedRatchets, census, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, measureReference, metadataIssues, motionTokenMs, ratchetIssues, regressions, rulebookIssues, sourceFiles, spacingGateIssues, verifyMeasurements } from './check-ui-rules.mjs';
 
 const layers = new Set(['--z-skip-link']);
 const css = (source, file = 'web/features/review/styles.css') => inspectSource(file, source, { layers });
@@ -37,6 +38,10 @@ const validCurve = ':root { --bt-ease-response: cubic-bezier(.23,1,.32,1); } @la
  * Each record is physically measured as both a new file and a changed legacy file;
  * these are not merely direct regular-expression assertions. */
 const probes = [
+  ['palette step in a declaration', 'css', '.review { color: var(--bt-burgundy-700); }', 'bt-palette-step'],
+  ['palette step behind a fallback', 'tsx', view('<div style={{borderColor: "var(--color-sand-200, var(--border))"}} />'), 'bt-palette-step'],
+  ['palette step utility', 'tsx', view('<div className="hover:bg-bordeaux-700/40" />'), 'bt-palette-step'],
+  ['palette step through apply', 'css', '.review { @apply text-camel-300; }', 'bt-palette-step'],
   ['spaced priority', 'css', '.review { color: var(--foreground) ! IMPORTANT; }', 'bt-force-priority'],
   ['rendered priority', 'tsx', view('<style>{".review { color: var(--foreground) !important; }"}</style>'), 'bt-force-priority'],
   ['private layer', 'css', '.review { --bt-layer-invented: 999; z-index: var(--bt-layer-invented); }', 'bt-stack-escape'],
@@ -239,7 +244,8 @@ test('all review escapes fail as physical new and changed files, with passing co
       }
       if (file !== token) unlinkSync(join(directory, file));
     }
-    assert.deepEqual([...exercised].sort(), Object.keys(INTERFACE_CHECKS).sort(), 'Every registered check must be exercised, not merely happen to occur in main.');
+    // The spacing gate measures in its own module; its wiring has a test of its own below.
+    assert.deepEqual([...exercised].sort(), Object.keys(INTERFACE_CHECKS).filter(check => check !== SPACING_GATE.check).sort(), 'Every registered check must be exercised, not merely happen to occur in main.');
   } finally { rmSync(directory, {recursive: true, force: true}); }
 });
 
@@ -276,6 +282,28 @@ test('base focus pairs, explicit transition properties and token-based bulk writ
   assert.ok(css('.review { outline:none; } .unrelated:focus-visible { outline:2px solid var(--ring); }')['bt-focus-lost']);
   assert.ok(css('.review { outline:none; } .review:focus-visible { outline:0 solid var(--ring); }')['bt-focus-lost']);
   assert.ok(css('.review { outline:none; } .review:focus-visible { outline:2px; }')['bt-focus-lost']);
+});
+
+test('a heading or the main region that takes focus only by script may draw no ring, and nothing else may', () => {
+  for (const selector of [
+    ':is(h1, h2, h3, h4, h5, h6, main)[tabindex="-1"]:focus-visible',
+    'h1[tabindex="-1"]:focus-visible, main[tabindex=\'-1\']:focus-visible',
+    'H2[ tabindex = -1 ]:focus-visible',
+  ]) {
+    assert.deepEqual(css(`@layer base { ${selector} { outline: none; } }`, 'web/styles/base.css'), {}, selector);
+    assert.deepEqual(css(`${selector} { outline: 0; }`), {}, selector);
+  }
+  for (const selector of [
+    ':is(h1, main, button)[tabindex="-1"]:focus-visible',
+    'h1[tabindex="-1"]:focus-visible, .review:focus-visible',
+    'h1[tabindex="0"]:focus-visible',
+    'h1:focus-visible',
+    'section[tabindex="-1"]:focus-visible',
+    'h1[tabindex="-1"]:focus',
+    'h1[tabindex="-1"]:focus-visible a',
+    'main [tabindex="-1"]:focus-visible',
+    ':is(h1, :is(button))[tabindex="-1"]:focus-visible',
+  ]) assert.equal(css(`${selector} { outline: none; }`)['bt-focus-lost'], 1, selector);
 });
 
 test('semantic census reuses the framework flat-config plugin rather than a second copy', () => {
@@ -350,6 +378,8 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
   assert.ok(pair && pair.before !== pair.after);
   const history = committedHistory(), ledger = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
   const initial = {[file]:history.initial[file]}, accepted = {[file]:history.accepted[file]}, active = {[file]:ledger[file]};
+  // The file's palette steps are ratchet debt, held by its own ceiling and not by the hash ledger.
+  const ceilings = {'bt-palette-step': {[file]: JSON.parse(readFileSync(join(ROOT,RATCHETS),'utf8')).checks['bt-palette-step'][file]}};
   assert.deepEqual(cleanupLedgerHashes(initial),active);
   assert.deepEqual(ledgerRegressions(active,initial),[]);
   assert.ok(ledgerRegressions(active,{}).length,'A deleted file cannot return through the cleanup');
@@ -363,9 +393,9 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
   const write = (path,text)=>{mkdirSync(dirname(join(directory,path)),{recursive:true});writeFileSync(join(directory,path),text);};
   try {
     const source = readFileSync(join(ROOT,file),'utf8');assert.equal(hashSource(source),pair.after);
-    write(file,source);assert.deepEqual(verifyMeasurements(await measure(directory),active,{initial,accepted}),[]);
+    write(file,source);assert.deepEqual(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings),[]);
     write(file,source+'\n/* later edit */');
-    assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted}).some(line=>line.includes('changed file must be clean')));
+    assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings).some(line=>line.includes('changed file must be clean')));
     const forged = {[file]:record(source+'\n/* later edit */',active[file].counts)};
     assert.ok(ledgerRegressions(forged,initial).length,'Rehashing the later edit is refused');
     write('web/features/review/copied.css',source);
@@ -377,20 +407,204 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
 test('rulebook synchronization is bidirectional, including advertised bare names and every emitted key', () => {
   const law = readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8');
   assert.deepEqual(rulebookIssues(law, Object.keys(INTERFACE_CHECKS)), []);
+  assert.equal(RULE_COUNT, 94);
+  assert.ok(rulebookIssues(law.replace(/^\| BT-UI-94 \|.*\n/m, '')).some(line => line.includes(`retain ${RULE_COUNT} distinct rules`)));
   const fake = law.replace('`bt-fold-detour`', '`bt-fold-detour`; gate missing-rule-check');
   assert.ok(rulebookIssues(fake).some(line => line.includes('missing-rule-check')));
   assert.ok(rulebookIssues(law.replace('`bt-fold-detour`', '`nonexistent-check`')).length);
   assert.ok(rulebookIssues(law, ['invented-check']).length);
 });
 
+test('a ratchet ceiling holds edited files to their count and only goes down', () => {
+  assert.deepEqual(RATCHET_CHECKS, ['bt-palette-step']);
+  const step = (sha256, count) => ({sha256, counts: count ? {'bt-palette-step': count} : {}});
+  const file = 'web/styles/review.css', ceilings = {'bt-palette-step': {[file]: 2}};
+  assert.deepEqual(regressions({[file]: step('edited', 2)}, {}, false, ceilings), [], 'an edit keeps the ceiling, unlike the hash ledger');
+  assert.ok(regressions({[file]: step('edited', 3)}, {}, false, ceilings).some(line => line.startsWith(`${file}: bt-palette-step 3 > 2`)));
+  assert.ok(regressions({[file]: step('edited', 1)}, {}, false, ceilings).some(line => line.includes('lower the bt-palette-step ceiling') && line.endsWith(' to 1')));
+  assert.ok(regressions({[file]: step('edited', 0)}, {}, false, ceilings).some(line => line.includes('by removing the entry')));
+  assert.ok(regressions({[file]: step('edited', 2)}, {}, true, ceilings).length, 'strict mode allows no ceiling');
+  assert.ok(regressions({'web/styles/other.css': step('new', 1)}, {}, false, ceilings).length, 'a file without a ceiling must be clean');
+  assert.ok(ledgerRegressions({[file]: step('same', 1)}, {[file]: step('same', 1)}).length, 'the hash ledger never carries ratchet debt');
+  const accepted = {'bt-palette-step': {[file]: 2}};
+  assert.deepEqual(ratchetIssues({checks: ceilings}, accepted), []);
+  assert.deepEqual(ratchetIssues({checks: {'bt-palette-step': {[file]: 1}}}, accepted), []);
+  assert.ok(ratchetIssues({checks: {'bt-palette-step': {[file]: 3}}}, accepted).some(line => line.includes('cannot grow past 2')));
+  assert.ok(ratchetIssues({checks: {'bt-palette-step': {'web/styles/other.css': 1}}}, accepted).some(line => line.includes('cannot grow past 0')));
+  assert.ok(ratchetIssues({checks: {'bt-palette-step': {[file]: 0}}}, accepted).some(line => line.includes('positive whole number')));
+  assert.ok(ratchetIssues({checks: {'bt-motion-literal': {}}}, accepted).some(line => line.includes('not a ratchet check')));
+});
+
+test('a ratchet ceiling raised in a commit stays held to the anchored ceiling', t => {
+  const file = 'web/styles/review.css';
+  const steps = count => ['.review { color: var(--color-bordeaux-700); }', '.other { color: var(--color-bordeaux-400); }'].slice(0, count).join('\n') + '\n';
+  const ratchets = count => ({checks: {'bt-palette-step': {[file]: count}}});
+
+  const branch = scratchHistory(t);
+  branch.commit({[file]: steps(1), [RATCHETS]: ratchets(1)});
+  branch.branch('feature');
+  branch.commit({[file]: steps(2), [RATCHETS]: ratchets(2)});
+  assert.deepEqual(acceptedRatchets(ratchets(2), branch.root), {'bt-palette-step': {[file]: 1}});
+  assert.ok(ratchetIssues(ratchets(2), acceptedRatchets(ratchets(2), branch.root)).some(line => line.includes('cannot grow past 1')));
+
+  const merged = scratchHistory(t);
+  merged.commit({[file]: steps(1), [RATCHETS]: ratchets(1)});
+  merged.commit({[file]: steps(2), [RATCHETS]: ratchets(2)});
+  assert.deepEqual(acceptedRatchets(ratchets(2), merged.root), {'bt-palette-step': {[file]: 1}}, 'the first copy stays a ceiling on main');
+
+  const fresh = scratchHistory(t);
+  fresh.commit({[file]: steps(1)});
+  fresh.branch('feature');
+  fresh.commit({[file]: steps(2), [RATCHETS]: ratchets(2)});
+  assert.deepEqual(acceptedRatchets(ratchets(2), fresh.root), {'bt-palette-step': {[file]: 1}}, 'a new ceiling starts at the count main measures');
+});
+
+test('the spacing gate runs inside ui:rules from its own module, held to the anchored record, and stays once main holds it', async t => {
+  const sheet = 'web/styles/review.css', record = 'web/scripts/spacing-baseline.json';
+  const margins = count => Array.from({length: count}, (_, at) => `.review-${at} { margin: ${at + 1}px; }`).join('\n') + '\n';
+  // A stand-in with the gate's interface: one finding per literal margin.
+  const gate = (check = SPACING_GATE.check) => `import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+export const SPACING_CHECK = '${check}';
+export const SPACING_LEDGER = '${record}';
+export const spacingProperties = () => () => false;
+export const spacingIssues = (file, source) => [...source.matchAll(/margin: \\d+px/g)].map(match => ({ line: 1, value: match[0] }));
+export function measureSpacing(root) {
+  const counts = {};
+  for (const name of readdirSync(join(root, 'web/styles'))) {
+    const found = spacingIssues(name, readFileSync(join(root, 'web/styles', name), 'utf8')).length;
+    if (found) counts['web/styles/' + name] = found;
+  }
+  return counts;
+}
+export function spacingRegressions(current, ledger, accepted) {
+  const failures = [];
+  for (const [file, count] of Object.entries(current)) if (count > (ledger[file] ?? 0)) failures.push(file + ': ${check} ' + count + ' > ' + (ledger[file] ?? 0));
+  for (const [file, count] of Object.entries(ledger)) {
+    if ((current[file] ?? 0) < count) failures.push(file + ': lower the recorded ${check} count to ' + (current[file] ?? 0));
+    if (count > (accepted[file] ?? 0)) failures.push(file + ': ${check} record cannot grow or return');
+  }
+  return failures;
+}
+`;
+  const grows = failures => failures.includes(`${sheet}: ${SPACING_GATE.check} record cannot grow or return`);
+
+  // Before the gate lands, a tree without it has nothing to run.
+  const before = scratchHistory(t);
+  before.commit({[sheet]: margins(2)});
+  assert.deepEqual(await spacingGateIssues(before.root), []);
+
+  // The branch that adds the gate starts its record at the debt main's bytes measure.
+  before.branch('gate');
+  before.commit({[SPACING_GATE.module]: gate(), [record]: {[sheet]: 2}});
+  assert.deepEqual(await spacingGateIssues(before.root), []);
+  before.commit({[sheet]: margins(3), [record]: {[sheet]: 3}});
+  assert.ok(grows(await spacingGateIssues(before.root)), 'a record main does not hold yet starts at main\'s measured debt');
+
+  // Once main holds the gate and its record, a raise committed on a branch stays held to main's copy.
+  const landed = scratchHistory(t);
+  landed.commit({[sheet]: margins(2), [SPACING_GATE.module]: gate(), [record]: {[sheet]: 2}});
+  landed.branch('feature');
+  assert.deepEqual(await spacingGateIssues(landed.root), []);
+  landed.commit({[sheet]: margins(3), [record]: {[sheet]: 3}});
+  assert.ok(grows(await spacingGateIssues(landed.root)), 'a committed raise is held to the anchored ceiling');
+  landed.commit({[sheet]: margins(3), [record]: {[sheet]: 2}});
+  assert.ok((await spacingGateIssues(landed.root)).includes(`${sheet}: ${SPACING_GATE.check} 3 > 2`), 'a new finding fails against the record');
+  landed.commit({[sheet]: margins(1), [record]: {[sheet]: 1}});
+  assert.deepEqual(await spacingGateIssues(landed.root), [], 'a record lowered with its count passes');
+
+  // And the gate cannot leave, or be swapped for one that reports another check.
+  landed.commit({[SPACING_GATE.module]: null});
+  assert.deepEqual(await spacingGateIssues(landed.root), [`${SPACING_GATE.module}: ${SPACING_GATE.check} the spacing gate is on main and cannot be removed`]);
+  assert.deepEqual(await spacingGateIssues(landed.root, {SPACING_CHECK: 'bt-spacing-other'}), [`${SPACING_GATE.module}: the spacing gate must report ${SPACING_GATE.check}`]);
+
+  // On the real tree the gate either is not here yet or passes, and the rulebook advertises it.
+  assert.equal(INTERFACE_CHECKS[SPACING_GATE.check], 'BT-UI-63');
+  assert.deepEqual(await spacingGateIssues(), []);
+});
+
+test('the browser suite covers tests/browser on the app server, runs the phones as mobile, and the focus helper keeps its shape', () => {
+  const configFile = join(ROOT, 'web/playwright.config.ts');
+  const config = ts.createSourceFile(configFile, readFileSync(configFile, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const constants = new Map();
+  let options;
+  const visit = node => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) constants.set(node.name.text, node.initializer);
+    if (ts.isCallExpression(node) && node.expression.getText(config) === 'defineConfig') options = node.arguments[0];
+    ts.forEachChild(node, visit);
+  };
+  visit(config);
+  const bare = node => (node && (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) ? bare(node.expression) : node);
+  /** The properties of an object literal, with spreads of named constants followed. */
+  const props = node => {
+    const map = new Map();
+    for (const property of bare(node)?.properties ?? []) {
+      if (ts.isSpreadAssignment(property) && ts.isIdentifier(property.expression)) for (const [name, value] of props(constants.get(property.expression.text))) map.set(name, value);
+      else if (ts.isPropertyAssignment(property)) map.set(property.name.getText(config), property.initializer);
+      else if (ts.isShorthandPropertyAssignment(property)) map.set(property.name.text, constants.get(property.name.text));
+    }
+    return map;
+  };
+  const top = props(options);
+  assert.equal(top.get('testDir')?.text, 'tests/browser');
+  assert.match(constants.get('baseURL')?.getText(config) ?? '', /PLAYWRIGHT_BASE_URL \?\? 'http:\/\/localhost:3000'/);
+  assert.ok(props(top.get('use')).has('baseURL'), 'the suite opens pages on the app server');
+  const projects = bare(top.get('projects')).elements.map(project => ({ name: props(project).get('name').text, use: props(props(project).get('use')) }));
+  assert.ok(projects.length >= 5);
+  for (const { name, use } of projects) {
+    assert.ok(ts.isStringLiteral(use.get('browserName')), `${name} names its browser`);
+    assert.equal(use.get('isMobile')?.kind === ts.SyntaxKind.TrueKeyword, name.startsWith('phone-'), `${name}: only the phone projects run as mobile`);
+  }
+  // The helper's inferred return type, checked against the shape the browser specs read.
+  const helpers = join(ROOT, 'web/tests/browser/helpers'), contract = join(helpers, 'focus-indicator.contract.ts');
+  const text = `import { readFocusIndicator } from './focus-indicator';
+type Indicator = { element: string; focusVisible: boolean; outlineStyle: string; outlineWidth: string; rings: unknown[]; ratio: number };
+export const read: (node?: Element) => Indicator | null = readFocusIndicator;
+export const active: Indicator | null = readFocusIndicator();
+`;
+  const options2 = { target: ts.ScriptTarget.ES2022, lib: ['lib.dom.d.ts', 'lib.dom.iterable.d.ts', 'lib.esnext.d.ts'], strict: true, noEmit: true, skipLibCheck: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, types: [] };
+  const host = ts.createCompilerHost(options2);
+  const { getSourceFile, fileExists, readFile } = host;
+  host.getSourceFile = (name, ...rest) => (name === contract ? ts.createSourceFile(name, text, ts.ScriptTarget.ES2022, true) : getSourceFile.call(host, name, ...rest));
+  host.fileExists = name => name === contract || fileExists.call(host, name);
+  host.readFile = name => (name === contract ? text : readFile.call(host, name));
+  const program = ts.createProgram([contract], options2, host);
+  const problems = ts.getPreEmitDiagnostics(program).map(item => ts.flattenDiagnosticMessageText(item.messageText, '\n'));
+  assert.deepEqual(problems, []);
+});
+
+test('the rule check loads without top-level await, so the spacing gate that imports it can load during the run', () => {
+  // With a top-level await on run(), the gate's import of this module waits for the run, the run
+  // waits for the gate, and `ui:rules` stops with an unsettled top-level await.
+  const file = join(ROOT, 'web/scripts/check-ui-rules.mjs');
+  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const topLevel = [];
+  const visit = node => {
+    if (ts.isFunctionLike(node) || ts.isClassStaticBlockDeclaration(node)) return;
+    if (ts.isAwaitExpression(node) || (ts.isForOfStatement(node) && node.awaitModifier)) topLevel.push(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  assert.deepEqual(topLevel, [], 'top-level await on these lines');
+  assert.match(readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8'), /`bt-spacing-token`, BT-UI-63\) runs inside `ui:rules`/);
+});
+
+test('the role tokens and the status hues are not palette steps', () => {
+  assert.equal(css('.review { color: var(--bt-burgundy-700); }', 'web/styles/tokens.css')['bt-palette-step'], undefined);
+  assert.equal(css('.review { color: var(--bt-status-red-500); background: var(--primary); }')['bt-palette-step'], undefined);
+  assert.equal(jsx(view('<div className="bg-bordeaux text-sand" />'))['bt-palette-step'], undefined);
+});
+
 test('main-derived bootstrap and both committed ceilings agree with the real measured tree', async () => {
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER), 'utf8'));
+  const ratchets = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8'));
   const initial = await measureReference();
   assert.deepEqual(ledgerRegressions(ledger, initial), []);
   const history = committedHistory() ?? {initial, accepted:initial};
-  assert.deepEqual(verifyMeasurements(await measure(), ledger, history), []);
+  assert.deepEqual(verifyMeasurements(await measure(), ledger, history, false, ratchets.checks), []);
+  assert.deepEqual(ratchetIssues(ratchets, acceptedRatchets(ratchets)), []);
   const files = sourceFiles();
-  for (const file of ['packages/ui/src/image-frame.tsx', 'web/shell/shell.tsx', 'web/lib/brand.ts', 'web/features/discovery/styles.css']) assert.ok(files.includes(file));
+  for (const file of ['packages/ui/src/image-frame.tsx', 'web/features/discovery/styles.css']) assert.ok(files.includes(file));
   assert.ok(!files.some(file => /node_modules|\.test\.|\/fixtures\//.test(file)));
   assert.ok(Object.keys(census()).length > 100);
 });

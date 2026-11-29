@@ -5,7 +5,7 @@ from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.app.db import unit_of_work
 from service_app.orders_dependencies import principal
 from service_app.orders_kernel import command, lock_order, order_fact, decoded, audit
-from .processor import project, verify, sign, secret, process, current_payment_result, recovery_operator
+from .processor import project, verify, sign, secret, process, current_payment_result, assigned_operator
 from bt_contracts.orders.payments.signatures import callback_bytes
 from pathlib import Path
 from bt_runtime.modules import Module
@@ -178,7 +178,9 @@ async def start(
         if not can_initiate(order, body.route, now):
             return {"status": "denied", "code": "deadline_elapsed"}
         extension = initiated_until(order, body.route, now)
-        await recovery_operator(tx, order)
+        if await assigned_operator(tx, order) is None:
+            # Refused before any attempt exists, so nothing is charged.
+            return {"status": "denied", "code": "recovery_assignment_missing"}
         attempt_id = uuid4()
         attempt = await tx.fetchrow(
             """INSERT INTO l13_payment_attempts(id,order_id,buyer_id,quote_id,quote_revision,currency,total_minor,route,reference)

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { PageControls, pagedRequest } from "./pagination";
-import { ListingPossession } from "./possession";
+import { SellerPossession } from "./possession";
 import { useBusinessRead, ownReviewsRead } from "./reads";
 import { Button, Card } from "@beirut-time/ui/foundation";
 import type { PrivateReview } from "@contracts/contracts-identity/businesses";
@@ -59,7 +59,7 @@ export default function MyReviewHistory() {
   });
   return (
     <Workspace title={t.myReviewHistory} intro={t.reviewIntro}>
-      <ListingPossession />
+      <SellerPossession />
       {query.isPending ? (
         <BusinessLoading />
       ) : query.isError ? (
