@@ -68,7 +68,7 @@ export default function BusinessDirectory() {
       ) : query.isError ? (
         <>
           <Feedback error={query.error} />
-          <Button onClick={() => query.refetch()}>{t.retry}</Button>
+          <Button raised onClick={() => query.refetch()}>{t.retry}</Button>
         </>
       ) : !query.data.items.length ? (
         <BusinessEmpty text={t.empty} />

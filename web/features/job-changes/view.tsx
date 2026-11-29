@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { PageFrame, usePageRead } from './page-boundary';
 import { useSearchParams } from 'next/navigation';
-import { Button, ButtonLink, Card, State, BidiReference, Textarea } from '@beirut-time/ui';
-import { PageHeader } from '@/shell/page-header';
+import { Button, ButtonLink, Card, State, Textarea } from '@beirut-time/ui/foundation';
+import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
+import { usePageRead } from '@/lib/page-speed/read';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
 import { authenticatedRequest } from '@/features/identity/session';
@@ -12,6 +12,8 @@ import type { ChangeReview, ChangeOperation, ChangeCommand } from '@contracts/co
 import en from './en.json';
 import ar from './ar.json';
 import { formatUsdMinor } from './money';
+import { changeOperationRead, changeReviewRead, jobChangeRoot } from './read';
+import './styles.css';
 
 function validOperation(value: unknown): value is ChangeOperation {
  if (!value || typeof value !== 'object') return false;
@@ -50,33 +52,34 @@ export default function JobChanges(){
  const locale=useLocale(),t=locale==='ar'?ar:en,params=useSearchParams(),access=useAccessContext();
  const subject=params.get('subject_id')??'';
  const operation=params.get('operation_id')??'',organization=params.get('organization_id')??'';
- return <PageFrame><PageHeader title={t.title} count={t.intro}/>
- {operation&&organization&&access.fingerprint?<Current key={`${access.fingerprint}:${organization}:${operation}`} operation={operation} organization={organization}/>:subject&&organization&&access.fingerprint?<Review key={`${access.fingerprint}:${organization}:${subject}`} subject={subject} organization={organization}/>:<State title={t.title} body={t.empty}/>}
- </PageFrame>;
+ const current=!!(operation&&organization&&access.fingerprint),review=!current&&!!(subject&&organization&&access.fingerprint);
+ // With no change named, the page is the business's job list, which is not served yet: say so and point to the reference lookup.
+ return <PageFrame><PageHeader title={t.title} count={current||review?t.intro:t.jobsIntro}/><PageBody>
+ {current?<Current key={`${access.fingerprint}:${organization}:${operation}`} operation={operation} organization={organization}/>:review?<Review key={`${access.fingerprint}:${organization}:${subject}`} subject={subject} organization={organization}/>:<State title={t.listUnavailable} body={t.empty}><ButtonLink raised href={`/${locale}/business/work`}>{t.find}</ButtonLink></State>}
+ </PageBody></PageFrame>;
 }
 function Current({operation,organization}:{operation:string;organization:string}){
  const locale=useLocale(),t=locale==='ar'?ar:en,access=useAccessContext();
  const [busy,setBusy]=useState(false),[failed,setFailed]=useState(false),[accessDenied,setAccessDenied]=useState(false);
- const query=usePageRead({queryKey:['job-changes.v1',access.fingerprint,organization,operation],
- queryFn:({signal})=>authenticatedRequest<ChangeOperation>(`/api/web/v1/catalog/v1/job-change-operations/${encodeURIComponent(operation)}?organization_id=${encodeURIComponent(organization)}`,{signal,accessFingerprint:access.fingerprint??undefined}),retry:false});
+ const query=usePageRead(access.fingerprint?changeOperationRead(access.fingerprint,organization,operation):null);
  const denied=query.error instanceof ApiError&&[401,403,404].includes(query.error.status);
  const value=!query.error?query.data:undefined;
  const valid=validOperation(value)&&value.operation_id===operation&&value.organization_id===organization;
  async function reconcile(){
   setBusy(true);setFailed(false);
-  try{await authenticatedRequest(`/api/web/v1/catalog/v1/job-change-operations/${encodeURIComponent(operation)}/resume?organization_id=${encodeURIComponent(organization)}`,{method:'POST',accessFingerprint:access.fingerprint??undefined});void query.refetch();}
+  try{await authenticatedRequest(`${jobChangeRoot}/job-change-operations/${encodeURIComponent(operation)}/resume?organization_id=${encodeURIComponent(organization)}`,{method:'POST',accessFingerprint:access.fingerprint??undefined});void query.refetch();}
   catch(error){setFailed(true);if(error instanceof ApiError&&[401,403,404].includes(error.status))setAccessDenied(true);}finally{setBusy(false);}
  }
  if(accessDenied)return <State kind="error" title={t.title} body={t.denied}/>;
- return <Card>
+ return <Card className="jc-card">
  {query.isPending?<State kind="loading" title={t.title} body={t.loading}/>:!valid?<State kind="error" title={t.title} body={denied?t.denied:t.unavailable}/>:<>
- <p role="status">{t[value.state]}</p>{(value.state==='pending_hold'||value.state==='pending_resume')&&<Button disabled={busy} onClick={()=>void reconcile()}>{t.retry}</Button>}<dl><dt>{t.reference}</dt><dd><BidiReference>{operation}</BidiReference></dd>
+ <p role="status">{t[value.state]}</p>{(value.state==='pending_hold'||value.state==='pending_resume')&&<div className="jc-actions"><Button raised disabled={busy} onClick={()=>void reconcile()}>{t.retry}</Button></div>}<dl className="jc-facts"><dt>{t.reference}</dt><dd><bdi dir="ltr">{operation}</bdi></dd>
  <dt>{t.revision}</dt><dd>{value.revision.toLocaleString(locale)}</dd>
- <dt>{t.next}</dt><dd>{Number.isFinite(Date.parse(value.next_review_at))?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut'}).format(new Date(value.next_review_at)):'—'}</dd></dl><p>{t.private}</p>{value.state==='awaiting_reapproval'&&<Review subject={value.subject_id} organization={organization} operation={operation} onDone={()=>void query.refetch()}/>}
+ <dt>{t.next}</dt><dd>{Number.isFinite(Date.parse(value.next_review_at))?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut'}).format(new Date(value.next_review_at)):'-'}</dd></dl><p>{t.private}</p>{value.state==='awaiting_reapproval'&&<Review subject={value.subject_id} organization={organization} operation={operation} onDone={()=>void query.refetch()}/>}
  </>}
  {failed&&<p role="alert">{t.unavailable}</p>}
- <Button disabled={query.isFetching} onClick={()=>void query.refetch()}>{t.retry}</Button>
- <ButtonLink href={`/${locale}/business/customizations`}>{t.open}</ButtonLink>
+ <div className="jc-actions"><Button raised variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>{t.retry}</Button>
+ <ButtonLink raised variant="outline" href={`/${locale}/business/work`}>{t.open}</ButtonLink></div>
  </Card>;
 }
 
@@ -84,7 +87,7 @@ export function Review({subject,organization,operation,onDone}:{subject:string;o
  const locale=useLocale(),t=locale==='ar'?ar:en,access=useAccessContext();
  const [reason,setReason]=useState(''),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false),[result,setResult]=useState<ChangeOperation|null>(null),[uncertain,setUncertain]=useState(false),[accessDenied,setAccessDenied]=useState(false);
  const pending=useRef<{url:string;body:string;change:ChangeCommand}|null>(null);
- const query=usePageRead({queryKey:['job-change-review.v1',access.fingerprint,organization,subject,operation],queryFn:({signal})=>authenticatedRequest<ChangeReview>(`/api/web/v1/catalog/v1/jobs/${encodeURIComponent(subject)}/change-review?organization_id=${encodeURIComponent(organization)}`,{signal,accessFingerprint:access.fingerprint??undefined}),retry:false});
+ const query=usePageRead(access.fingerprint?changeReviewRead(access.fingerprint,organization,subject,operation??''):null);
  const review=!query.error?query.data:undefined;
  const valid=review&&validReview(review)&&review.change.subject_id===subject&&review.change.organization_id===organization&&(!operation||review.change.operation_id===operation);
  const readDenied=query.error instanceof ApiError&&[401,403,404].includes(query.error.status);
@@ -97,7 +100,7 @@ export function Review({subject,organization,operation,onDone}:{subject:string;o
   setBusy(true);setFailed(false);setUncertain(true);
   try{
    const command=pending.current;
-   const response=await authenticatedRequest<ChangeOperation>(`/api/web/v1/catalog/v1/${command.url}?organization_id=${encodeURIComponent(organization)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:command.body,accessFingerprint:access.fingerprint??undefined});
+   const response=await authenticatedRequest<ChangeOperation>(`${jobChangeRoot}/${command.url}?organization_id=${encodeURIComponent(organization)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:command.body,accessFingerprint:access.fingerprint??undefined});
    const change=command.change;
    if(!validOperation(response)
     || !(['operation_id','subject_id','watch_id','actor_id','organization_id','expected_revision'] as const).every(key=>response[key]===change[key])
@@ -112,16 +115,18 @@ export function Review({subject,organization,operation,onDone}:{subject:string;o
   setAccessDenied(true);setReason('');setResult(null);setUncertain(false);
  }
  if(accessDenied||readDenied)return <State kind="error" title={t.title} body={t.denied}/>;
- if(result)return <State title={t.title} body={t[result.state]}><BidiReference>{result.operation_id}</BidiReference><ButtonLink href={`/${locale}/business/job-changes?organization_id=${encodeURIComponent(organization)}&operation_id=${encodeURIComponent(result.operation_id)}`}>{t.retry}</ButtonLink></State>;
- return <section>
+ if(result)return <State title={t.title} body={t[result.state]}><bdi dir="ltr">{result.operation_id}</bdi><ButtonLink raised href={`/${locale}/business/job-changes?organization_id=${encodeURIComponent(organization)}&operation_id=${encodeURIComponent(result.operation_id)}`}>{t.retry}</ButtonLink></State>;
+ return <section className="jc-review">
  {query.isPending?<State kind="loading" title={t.title} body={t.loading}/>:!valid?<State kind="error" title={t.title} body={query.error instanceof ApiError&&[401,403,404].includes(query.error.status)?t.denied:t.unavailable}/>:<>
  <p>{review.scope[locale]}</p><p>{review.terms[locale]}</p>
- {review.approval&&<p><BidiReference>{formatUsdMinor(review.approval.total_minor,locale)}</BidiReference></p>}
- {!operation&&<label>{t.reason}<Textarea value={reason} maxLength={1000} disabled={busy||uncertain} onChange={e=>setReason(e.target.value)}/></label>}
- <Button disabled={busy||(!uncertain&&(!operation&&reason.trim().length<3||!!operation&&!review.approval))} onClick={()=>void submit()}>{uncertain?t.retry:operation?t.accept:t.start}</Button>
+ {review.approval&&<p><bdi dir="ltr">{formatUsdMinor(review.approval.total_minor,locale)}</bdi></p>}
+ {!operation&&<Textarea id="job-change-reason" label={t.reason} value={reason} disabled={busy||uncertain} onValueChange={value=>setReason(value.slice(0,1000))}/>}
  </>}
  {failed&&<p role="alert">{t.unavailable}</p>}
- {uncertain&&!valid&&<Button disabled={busy} onClick={()=>void submit()}>{t.retry}</Button>}
- <Button variant="outline" disabled={busy||query.isFetching} onClick={()=>void query.refetch()}>{t.retry}</Button>
+ <div className="jc-actions">
+ {!query.isPending&&valid&&<Button raised disabled={busy||(!uncertain&&(!operation&&reason.trim().length<3||!!operation&&!review.approval))} onClick={()=>void submit()}>{uncertain?t.retry:operation?t.accept:t.start}</Button>}
+ {uncertain&&!valid&&<Button raised disabled={busy} onClick={()=>void submit()}>{t.retry}</Button>}
+ <Button raised variant="outline" disabled={busy||query.isFetching} onClick={()=>void query.refetch()}>{t.retry}</Button>
+ </div>
  </section>;
 }

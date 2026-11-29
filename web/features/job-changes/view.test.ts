@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
@@ -10,7 +10,12 @@ vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:state.fingerprint})}));
 vi.mock('@/features/identity/session',()=>({authenticatedRequest:vi.fn()}));
 vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams(state.params)}));
-vi.mock('@tanstack/react-query',()=>({useQuery:()=>({refetch:vi.fn(),...state.query})}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({refetch:vi.fn(),...state.query})}));
+vi.mock('@/shell/foundation/page',()=>({
+ PageFrame:({children}:{children:ReactNode})=>createElement('section',null,children),
+ PageBody:({children}:{children:ReactNode})=>createElement('div',null,children),
+ PageHeader:({title,count}:{title:string;count?:ReactNode})=>createElement('header',null,createElement('h1',null,title),createElement('p',null,count)),
+}));
 import JobChanges from './view';
 const operation=fixture.responses.lost_hold_response;
 const render=()=>renderToStaticMarkup(createElement(JobChanges));
