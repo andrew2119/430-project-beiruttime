@@ -295,9 +295,6 @@
   white-space: nowrap;
 }
 .hx-titlerow[data-media] .hx-title { font-size: 1.25rem; letter-spacing: -0.03em; }
-/* Room under the line, with no change of layout, so letters that hang below it
-   (Arabic titles) stay whole. A two-line detail title keeps its own clamp. */
-.hx-titlerow:not([data-media]) .hx-title { margin-block-end: calc(-1 * var(--ds-space-2)); padding-block-end: var(--ds-space-2); }
 .hx-count {
   grid-area: count;
   align-self: start;

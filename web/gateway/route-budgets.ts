@@ -397,6 +397,12 @@ export const routeBudgets: readonly RouteBudget[] = [
   // extension-policy/routes uses the 1.2 s Auction dependencies principal
   // lookup, then reads the lot and database clock on one pool connection.
   ['auction', 'GET', '/v2/seller/auctions/:id/policy', standardCallMs + pooledReadMs + dbCommandMs + localWorkMs],
+  // kernel-v2/exceptions uses the 1.2 s seller principal lookup, then reads the
+  // operation and lot on one connection. Its transaction uses the operation lock
+  // and replay read, the kernel's two locks, lot lock, retained read, clock, lot
+  // update and receipt insert, the lot re-read, one outbox insert and two receipt commands.
+  ['auction', 'POST', '/v1/auctions/:id/exceptions',
+    standardCallMs + pooledReadMs + dbCommandMs + transactionMs(13) + localWorkMs],
 
   // allocation/routes orders and operation resolve the principal via
   // orders_dependencies (1.2 s) and each runs one pool query.

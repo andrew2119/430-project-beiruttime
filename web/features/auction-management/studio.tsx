@@ -14,6 +14,7 @@ import { auctionBase, Auction, command, displayMinor, errorCopy, incrementBands,
 import en from './en.json';
 import ar from './ar.json';
 import { useOperationScope } from './operation-scope';
+import { heldCopy } from './held';
 import type { SellerAuctionSnapshot } from '@contracts/contracts-auction/core';
 
 import {restoreDraft,type Draft} from './draft';
@@ -103,9 +104,9 @@ export function AuctionSummary({lot,locale,organization=''}:{lot:Auction&{reserv
   // Share PolicyPanel's current projection, since seller v1 intentionally has no mode field.
   const policy=useQuery({queryKey:['auction-policy',lot.id,session?.access_fingerprint,organization],queryFn:({signal})=>readPolicy(lot.id,signal),retry:false,refetchInterval:5000});
   const mode=policy.data?.mode??lot.mode;
-  const t=locale==='ar'?ar:en; const held=!!mode&&mode!=='bidding';
+  const t=locale==='ar'?ar:en; const held=!!mode&&mode!=='bidding'; const closed=heldCopy(mode,t);
   if(lot.currency!=='USD')return <Card><State title={t.title} body={t.legacy_currency_review}/></Card>;
-  return <Card className="auction-summary"><div className="auction-row"><StatusBadge hue={held?'orange':lot.status==='live'?'green':lot.status==='scheduled'?'blue':'neutral'}>{held?t.heldStatus:t[lot.status]}</StatusBadge><BidiReference>{lot.rules_version}</BidiReference></div>
+  return <Card className="auction-summary"><div className="auction-row"><StatusBadge hue={held?closed.hue:lot.status==='live'?'green':lot.status==='scheduled'?'blue':'neutral'}>{held?closed.status:t[lot.status]}</StatusBadge><BidiReference>{lot.rules_version}</BidiReference></div>
     <h2><a href={`/${locale}/watches/${lot.listing_id}`}>{displayMinor(lot.current_minor||lot.opening_minor,lot.currency,locale)}</a></h2>
     <dl><div><dt>{t.next}</dt><dd>{displayMinor(lot.next_minimum_minor,lot.currency,locale)}</dd></div><div><dt>{t.startsUtc}</dt><dd><BidiReference>{lot.starts_at}</BidiReference></dd></div><div><dt>{t.endsUtc}</dt><dd><BidiReference>{lot.ends_at}</BidiReference></dd></div><div><dt>{t.server}</dt><dd><BidiReference>{lot.server_time}</BidiReference></dd></div></dl>
     <p className="muted">{lot.reserve_minor?`${t.reserveSet}: ${displayMinor(lot.reserve_minor,lot.currency,locale)}`:lot.reserve_set?t.reserveSet:t.reserveNone}</p><ul>{lot.increment_bands.map(b=><li key={b.from_minor}>{displayMinor(b.from_minor,lot.currency,locale)} + {displayMinor(b.step_minor,lot.currency,locale)}</li>)}</ul>

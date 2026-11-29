@@ -5,7 +5,8 @@ import { Button, Card, Input, Select, State, formatNumber } from '@beirut-time/u
 import { PageFrame, PageHeader, PageBody, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
-import { useSession, useSessionState, refreshSession } from '@/features/identity/session';
+import { useSession, useSessionState } from '@/features/identity/session';
+import { CareLinks, CareStart } from '@/features/care-start/start';
 import { ApiError } from '@/lib/api/client';
 import type { FitCommand, FitContext } from '@contracts/contracts-service/fit-measurement/v1';
 import { contextRead, saveMeasurement, type Scope } from './api';
@@ -20,16 +21,17 @@ export default function FitMeasurement() {
   const sessionState=useSessionState();
   const params=useSearchParams();
   const scope={subject_id:params.get('subject_id')??'',watch_id:params.get('watch_id')??'',organization_id:params.get('organization_id')??''};
-  return <MeasurementForm key={`${access.fingerprint}:${scope.subject_id}:${scope.watch_id}:${scope.organization_id}`} scope={scope} access={access.fingerprint} sessionState={sessionState}/>;
+  const query=params.toString();
+  return <MeasurementForm key={`${access.fingerprint}:${scope.subject_id}:${scope.watch_id}:${scope.organization_id}`} scope={scope} access={access.fingerprint} sessionState={sessionState} returnTo={query?`/care/fit?${query}`:'/care/fit'}/>;
 }
-type FormProps={scope:Scope;access:string|null;sessionState:ReturnType<typeof useSessionState>};
+type FormProps={scope:Scope;access:string|null;sessionState:ReturnType<typeof useSessionState>;returnTo?:string};
 const hasScope=(scope:Scope)=>Object.values(scope).every(value=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value));
 
 export function MeasurementForm(props:FormProps) {
   const t=copy[useLocale()];
   if(!props.access||!hasScope(props.scope)) {
     return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
-      {!props.access?(props.sessionState==='restoring'?<PageLoading label={t.loading}/>:<State kind="error" title={props.sessionState==='unavailable'?t.unavailable:t.denied} body={t.intro}>{props.sessionState==='unavailable'?<Button onClick={()=>void refreshSession().catch(()=>{})}>{t.reload}</Button>:null}</State>):<State title={t.scope} body={t.intro}/>}
+      <CareStart page="fit" signedIn={Boolean(props.access)} sessionState={props.sessionState} returnTo={props.returnTo??'/care/fit'}/>
     </PageBody></PageFrame>;
   }
   return <ScopedMeasurementForm scope={props.scope} access={props.access}/>;
@@ -105,7 +107,7 @@ function ScopedMeasurementForm({scope,access}:{scope:Scope;access:string}) {
           <Button type="submit" disabled={locked} aria-busy={status==='saving'}>{t.save}</Button>
         </form>
       </>}
-      {status!=='ready'&&status!=='invalid'&&<State body={t.intro} kind={status==='saved'?'empty':status==='saving'||status==='pending'?'loading':'error'} title={status==='saved'?t.saved:status==='saving'?t.saving:status==='pending'?t.pending:status==='denied'?t.denied:status==='stale'?t.stale:status==='unavailable'?t.unavailable:t.error}/>}
+      {status!=='ready'&&status!=='invalid'&&<State body={status==='denied'?t.denied:status==='unavailable'?t.unavailable:t.intro} kind={status==='saved'?'empty':status==='saving'||status==='pending'?'loading':'error'} title={status==='saved'?t.saved:status==='saving'?t.saving:status==='pending'?t.pending:status==='denied'?t.deniedTitle:status==='stale'?t.stale:status==='unavailable'?t.unavailableTitle:t.error}>{status==='denied'?<CareLinks/>:null}</State>}
       {reference&&<p>{t.reference}: <bdi dir="ltr">{reference}</bdi></p>}
       {status==='pending'&&<Button onClick={()=>void submit()}>{t.retry}</Button>}
       {['unavailable','stale','error'].includes(status)&&<Button onClick={()=>{if(!context) setStatus('loading');void query.refetch();}}>{t.reload}</Button>}
