@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Current private reduction facts require fresh scoped authorization.",
   "content": "[data-page-answer]",
-  "read": "reduction.v1",
+  "read": "web/features/reduction/api.ts#recordRead",
   "proof": "owed"
 }
