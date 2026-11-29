@@ -111,7 +111,7 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
   });
   it('source owners retain providers and language behavior; scoped imports, demand helper and timing stay singular',()=>{
     const layout=readFileSync(new URL('../app/layout.tsx',import.meta.url),'utf8'), shell=readFileSync(new URL('../shell/foundation/shell.tsx',import.meta.url),'utf8'), globals=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8'), motion=readFileSync(new URL('../styles/bt-motion.css',import.meta.url),'utf8'), request=readFileSync(new URL('../lib/theme-request.ts',import.meta.url),'utf8');
-    expect(layout).toContain('<FoundationProviders locale={locale}><ShellBoundary');expect(layout).not.toMatch(/key=\{/);expect(shell).not.toContain('Preferences');expect(shell).not.toContain('bt-locale');expect(globals.match(/bt-shell\.css/g)).toHaveLength(1);expect(motion.match(/--bt-motion-pending: 120ms/g)).toHaveLength(1);expect(request).toContain("import('./theme-transition')");
+    expect(layout).toContain('<FoundationProviders locale={locale}><ShellBoundary');expect(layout).not.toMatch(/key=\{/);expect(shell).not.toContain('Preferences');expect(shell).not.toContain('bt-locale');expect(globals.match(/bt-shell\.css/g)).toHaveLength(1);expect(motion.match(/--bt-motion-pending: 120ms/g)).toHaveLength(1);expect(request).toContain("import { changeTheme } from './theme-transition';");expect(request).not.toContain("import('./theme-transition')");
   });
 });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useLinkStatus } from 'next/link';
-import { Watch, Search, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ShoppingBag, Inbox, CheckCheck, Settings, type LucideIcon } from 'lucide-react';
+import { Watch, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ShoppingBag, Inbox, CheckCheck, Settings, type LucideIcon } from 'lucide-react';
 
 export type NavigationMotion = 'greet' | 'notice' | 'adjust' | 'wind' | 'reveal' | 'arrive' | 'hands' | 'strike' | 'lift' | 'balance' | 'confirm';
 export const navigationIcons = {
@@ -9,7 +9,7 @@ export const navigationIcons = {
   settings: {icon:Settings, motion:'wind'}, about: {icon:Info, motion:'notice'},
   account: {icon:UserRound, motion:'greet'}, 'private-verification': {icon:ShieldCheck, motion:'confirm'}, 'private-consent': {icon:CheckCheck, motion:'confirm'},
   'official-businesses': {icon:Building2, motion:'reveal'}, 'seller-listings': {icon:Watch, motion:'adjust'}, 'seller-dashboard': {icon:LayoutDashboard, motion:'balance'},
-  'image-credits': {icon:Image, motion:'lift'}, watches: {icon:Watch, motion:'hands'}, search: {icon:Search, motion:'wind'},
+  'image-credits': {icon:Image, motion:'lift'}, watches: {icon:Watch, motion:'hands'},
   'seller-auctions': {icon:Gavel, motion:'strike'}, 'buyer-workspace': {icon:ShoppingBag, motion:'balance'}, 'exact-prices': {icon:CircleDollarSign, motion:'balance'},
   'private-inbox': {icon:Inbox, motion:'arrive'}, 'buying-readiness': {icon:CheckCheck, motion:'confirm'}, 'l08-checkout': {icon:ShoppingBag, motion:'reveal'},
   'l08-requests': {icon:ClipboardList, motion:'arrive'}, 'operator-desk': {icon:LayoutDashboard, motion:'notice'}, moderation: {icon:ShieldCheck, motion:'confirm'},
@@ -19,6 +19,8 @@ export const navigationIcons = {
   offers: {icon:ShoppingBag, motion:'balance'},
   'repair-quotes': {icon:Wrench, motion:'adjust'},
   'brand-customizations': {icon:Wrench, motion:'adjust'},
+  'operations-verification': {icon:CheckCheck, motion:'confirm'}, 'operations-inspections': {icon:Watch, motion:'adjust'},
+  'operations-auction-exceptions': {icon:Gavel, motion:'strike'}, 'operations-audit': {icon:ClipboardList, motion:'notice'},
 } as const satisfies Record<string, {icon:LucideIcon; motion:NavigationMotion}>;
 export type NavigationDestination = keyof typeof navigationIcons;
 

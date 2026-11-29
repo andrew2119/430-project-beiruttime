@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { Button, ButtonLink, Checkbox, formatNumber, Input, Segmented, State, Textarea } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
-import { usesFoundationShell } from '@/shell/foundation/path';
+import { OperationsTabs } from '@/shell/foundation/operations-tabs';
 import { useSession, useSessionState, refreshSession } from '@/features/identity/session';
 import { usePageRead } from '@/lib/page-speed/read';
 import { ApiError } from '@/lib/api/client';
@@ -13,16 +13,18 @@ import { deriveResult, inspectionRead, submitInspection, type Command, type Rece
 const items = ['identity','movement','case','provenance'] as const;
 const reference = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function InspectionUnavailable() {
-  const locale = useLocale(), t = copy[locale];
-  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
-    <State title={t.unavailable} body={t.routeUnavailable}><ButtonLink href={`/${locale}/account`}>{t.account}</ButtonLink></State>
+/** The page while inspections have no live service: it says so and offers no retry. */
+function InspectionUnavailable() {
+  const locale = useLocale(), t = copy[locale], operator = !!useSession()?.principal.roles.includes('operator');
+  return <PageFrame><PageHeader title={t.title} lead={t.intro} tabs={operator ? <OperationsTabs locale={locale} path="/operations/inspections"/> : undefined}/><PageBody>
+    <State title={t.notYet} body={t.notYetBody}>{operator ? <ButtonLink raised href={`/${locale}/operations/verification`}>{t.openVerification}</ButtonLink> : <ButtonLink raised href={`/${locale}/watches`}>{t.browse}</ButtonLink>}</State>
   </PageBody></PageFrame>;
 }
 
-export default function InspectionView() {
+/** `connected` turns on once the inspection service has its live routes. */
+export default function InspectionView({connected = false}: {connected?: boolean}) {
   const locale = useLocale(), t = copy[locale], session = useSession(), status = useSessionState();
-  if (session && !usesFoundationShell('/operations/inspections')) return <InspectionUnavailable/>;
+  if (!connected) return <InspectionUnavailable/>;
   return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
     {session ? <RecordLookup key={session.access_fingerprint} access={session.access_fingerprint}/> : status === 'restoring' ? <PageLoading label={t.loading}/> :
       <State title={status === 'unavailable' ? t.unavailable : t.signIn} body={status === 'unavailable' ? t.unavailableBody : t.signInBody}>

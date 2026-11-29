@@ -4,6 +4,7 @@ import type { KeyboardEvent, KeyboardEventHandler } from 'react';
 import { readFileSync } from 'node:fs';
 import { Avatar, Badge, Button, ButtonLink, Card, Checkbox, Fold, ImageFrame, Input, Radio, RowSkeleton, Skeleton, State, Switch, Textarea, initialsOf } from '@beirut-time/ui/foundation';
 import { usableImageSource } from '../../packages/ui/src/foundation/initials';
+import { Button as OlderButton } from '../../packages/ui/src/button';
 import { NAMES, TEXT } from './fixtures/worst-case';
 
 const css = readFileSync(new URL('../styles/bt-components.css',import.meta.url),'utf8');
@@ -61,6 +62,87 @@ describe('canonical controls use named native semantics and stable state boxes',
   });
 });
 
+describe('the one button: raised for every action, flat only where it asks', () => {
+  const tags = (html: string) => html.match(/<(?:button|a)\b[^>]*>/)?.[0] ?? '';
+  it('draws the raised look in every tone and size from the variant, never with the scaling press', () => {
+    for (const variant of ['default','outline','ghost','destructive'] as const) for (const size of ['default','sm'] as const) {
+      const button = tags(renderToStaticMarkup(<Button raised variant={variant} size={size}>{TEXT.expandedLabel}</Button>));
+      expect(button).toContain('class="bt-button bt-raised"');expect(button).toContain('data-raised=""');
+      expect(button).toContain(`data-variant="${variant}"`);expect(button).toContain(`data-size="${size}"`);
+      expect(button).not.toContain('bt-pressable');
+      const link = tags(renderToStaticMarkup(ButtonLink({href:'/en/sell',raised:true,variant,size,children:NAMES.long})));
+      expect(link).toContain('class="bt-button bt-raised"');expect(link).toContain('data-raised=""');expect(link).toContain(`data-variant="${variant}"`);
+    }
+    expect(tags(renderToStaticMarkup(<Button>{NAMES.short}</Button>))).not.toContain('data-raised');
+    expect(tags(renderToStaticMarkup(<Button raised>{NAMES.short}</Button>))).toContain('type="button"');
+    expect(tags(renderToStaticMarkup(<Button raised type="submit">{NAMES.short}</Button>))).toContain('type="submit"');
+  });
+  it('an icon-only action is a raised square at both sizes that carries its own name', () => {
+    for (const size of ['icon','icon-sm'] as const) {
+      const html = renderToStaticMarkup(<Button raised variant="outline" size={size} aria-label={NAMES.arabic}><svg aria-hidden="true" /></Button>);
+      expect(tags(html)).toContain(`data-size="${size}"`);expect(tags(html)).toContain(`aria-label="${NAMES.arabic}"`);expect(tags(html)).toContain('data-raised=""');
+    }
+    expect(css).toContain(':where(.bt-button[data-raised]:is([data-size="icon"], [data-size="icon-sm"])) { --bt-button-pad: 0px; inline-size: var(--bt-raised-block); padding-inline: 0; flex: none; }');
+    expect(css).toContain(':where(.bt-button[data-raised][data-size="icon-sm"]) { inline-size: var(--bt-raised-block-small); block-size: var(--bt-raised-block-small);');
+  });
+  it('a disabled button with a reason keeps its place and names the reason under it', () => {
+    const html = renderToStaticMarkup(<Button raised disabled id="publish" aria-describedby="publish-hint" reason={TEXT.arabicTitle}>{TEXT.expandedLabel}</Button>);
+    expect(html.startsWith('<span class="bt-button-reasoned"><button')).toBe(true);
+    expect(html).toContain('aria-describedby="publish-hint publish-reason"');expect(html).toContain('disabled=""');
+    expect(html).toContain(`<span id="publish-reason" class="bt-button-reason">${TEXT.arabicTitle}</span></span>`);
+    expect(html.indexOf('</button>')).toBeLessThan(html.indexOf('bt-button-reason"'));
+    const enabled = renderToStaticMarkup(<Button raised id="publish" reason={TEXT.arabicTitle}>{TEXT.expandedLabel}</Button>);
+    expect(enabled.startsWith('<span class="bt-button-reasoned"><button')).toBe(true);expect(enabled).not.toContain('bt-button-reason"');expect(enabled).not.toContain('aria-describedby');
+    const generated = renderToStaticMarkup(<Button raised disabled reason="Add a photo first">Publish</Button>);
+    const id = /<span id="([^"]+)" class="bt-button-reason">/.exec(generated)?.[1];
+    expect(id).toBeTruthy();expect(generated).toContain(`aria-describedby="${id}"`);
+    expect(renderToStaticMarkup(<Button raised disabled>Publish</Button>).startsWith('<button')).toBe(true);
+    expect(css).toContain(':where(.bt-button-reason) { color: var(--bt-muted-foreground); font-size: var(--bt-text-small); line-height: var(--bt-leading-body); text-align: start; overflow-wrap: anywhere; }');
+    expect(css).toContain(':where(.bt-button[data-raised]:disabled, .bt-button[data-raised][aria-disabled="true"]) { opacity: 0.5; pointer-events: none; }');
+  });
+  it('the older button raises every action and keeps the older class names pages select on: neutral tones, icon squares, flat only on request', () => {
+    const older = (props: Parameters<typeof OlderButton>[0]) => tags(renderToStaticMarkup(<OlderButton {...props} />));
+    for (const variant of ['outline','ghost'] as const) {
+      const html = older({variant,children:NAMES.long});
+      expect(html).toContain('class="bt-button bt-raised ui-btn"');expect(html).toContain('data-raised=""');expect(html).toContain(`data-variant="${variant}"`);
+    }
+    expect(older({children:'Save'})).toContain('class="bt-button bt-raised ui-btn"');
+    expect(older({variant:'destructive',children:'Withdraw'})).toContain('class="bt-button bt-raised ui-btn"');
+    expect(older({size:'sm',variant:'outline',children:'Edit'})).toContain('class="bt-button bt-raised ui-btn"');
+    expect(older({chonk:true,size:'sm',className:'pg-head-action',children:'Watch'})).toContain('class="bt-button bt-raised ui-chonk pg-chonk pg-chonk-primary pg-chonk-sm pg-head-action"');
+    expect(older({children:'Save'})).toContain('data-variant="default"');expect(older({children:'Save'})).not.toContain('type=');
+    expect(older({variant:'destructive',children:'Withdraw'})).toContain('data-variant="destructive"');
+    expect(older({size:'sm',variant:'outline',children:'Edit'})).toContain('data-size="sm"');
+    expect(older({className:'button-secondary',children:'Cancel'})).toContain('data-variant="outline"');
+    const chonk = older({chonk:true,type:'submit',children:'Get prices'});
+    expect(chonk).toContain('class="bt-button bt-raised ui-chonk pg-chonk pg-chonk-primary"');expect(older({chonk:true,raised:false,children:'Go'})).toContain('data-raised=""');expect(chonk).toContain('type="submit"');
+    const icon = older({size:'icon','aria-label':'Close',children:<svg aria-hidden="true" />});
+    expect(icon).toContain('data-raised=""');expect(icon).toContain('data-variant="outline"');expect(icon).toContain('data-size="icon"');expect(icon).toContain('aria-label="Close"');
+    expect(icon).toContain('class="bt-button bt-raised ui-btn"');expect(icon).not.toMatch(/pg-iconbtn|pg-chonk/);
+    expect(older({chonk:true,size:'icon','aria-label':'Close',children:'x'})).toContain('class="bt-button bt-raised ui-btn"');
+    expect(older({size:'icon',variant:'destructive','aria-label':'Remove',children:'x'})).toContain('data-variant="destructive"');
+    const flat = renderToStaticMarkup(<OlderButton raised={false} variant="outline">Back</OlderButton>);
+    expect(flat).toBe('<button class="ui-btn ui-btn-outline ui-btn-md">Back</button>');
+    expect(renderToStaticMarkup(<OlderButton raised={false} variant="ghost" size="icon" aria-label="Close"><svg aria-hidden="true" /></OlderButton>)).toContain('class="ui-btn ui-btn-ghost ui-btn-icon pg-iconbtn"');
+    expect(renderToStaticMarkup(<OlderButton raised={false} size="sm">Next</OlderButton>)).toContain('class="ui-btn ui-btn-default ui-btn-sm"');
+    expect(renderToStaticMarkup(<OlderButton chonk>Go</OlderButton>)).toContain('<span class="bt-button-label">Go</span>');
+  });
+  it('draws the recipe from the raised tokens, lifts on hover only for a fine pointer and leaves the press time to the motion sheet', () => {
+    expect(css).toContain('block-size: var(--bt-raised-block); padding-block: 0; padding-inline: var(--bt-space-4); border: 0; border-radius: var(--bt-radius-raised); background: transparent;');
+    expect(css).toContain('font-size: var(--bt-raised-text); font-weight: var(--bt-weight-strong); letter-spacing: -0.006em; white-space: nowrap;');
+    expect(css).toContain('--bt-button-base: oklch(from var(--bt-primary) calc(l - 0.10) c h)');
+    expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\n {4}:where\(\.bt-button\[data-raised\]:hover\)::after/);
+    expect(css).not.toMatch(/transition|prefers-reduced-motion/);
+    expect(css).toContain(':where(.bt-button[data-raised]):active { scale: none; }');
+    expect(css).toContain(':where(.bt-button:not([data-raised]):focus-visible, .bt-input:focus-visible, .bt-scroll-region:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }');
+    expect(css).toContain(':where(.bt-button[data-raised]:not(.ui-chonk, .ui-btn):focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-border-width); }');
+    expect(css).toContain(':where(.bt-button[data-raised]:active)::after');expect(css).toContain('translateY(calc(-1 * var(--bt-raised-lift-press)))');
+    expect(css.indexOf(':where(.bt-button[data-raised]:hover)::after')).toBeLessThan(css.indexOf(':where(.bt-button[data-raised]:active)::after'));
+    expect(css).toMatch(/@media \(pointer: coarse\) \{\n {4}:where\(\.bt-button\[data-raised\] \.bt-button-label\)::before \{ content: ""; position: absolute; inset-block: calc\(50% - var\(--bt-hit-target\) \/ 2\);/);
+    expect(css).toContain('inset-block: max(0px, 50% - var(--bt-phone-control) / 2)');
+    expect(css).toContain(':where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::after, :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::before { inset-inline: max(0px, 50% - var(--bt-phone-control) / 2); }');
+  });
+});
 describe('whole-character initials and reserved decoded image frames', () => {
   it('keeps complete first/last lettered graphemes, ignores leading emoji and preserves emoji-only names', () => {
     expect(initialsOf(NAMES.long)).toEqual(['A','M']);

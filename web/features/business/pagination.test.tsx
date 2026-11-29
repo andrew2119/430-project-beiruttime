@@ -14,7 +14,7 @@ describe('bounded workspace reads',()=>{
     expect(await pagedRequest('/v2/businesses',1,false)).toEqual(answer);
     expect(request).toHaveBeenCalledWith('/v2/businesses?page=1&page_size=25',{},false);
     const html=renderToStaticMarkup(<PageControls answer={answer} change={vi.fn()} />);
-    expect(html).toContain('Total records:');
+    expect(html).toContain('Total:');
     expect(html.match(/disabled=""/g)?.length).toBe(total<=25?2:1);
   });
   it.each([
