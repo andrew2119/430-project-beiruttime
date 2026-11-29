@@ -19,11 +19,17 @@ const DOCK_SIZE = 3;
 function permitted(entries:NavEntry[],roles:readonly Role[]) {
   return entries.filter(entry=>!FOOTER_IDS.includes(entry.id) && entry.roles.some(role=>role === 'public' || roles.includes(role)));
 }
-/** The row a page belongs to: its own address, or the most specific row whose
- * address it sits under, so a watch's page keeps Watches current. */
-export function currentHref(entries:readonly {href:string}[],path:string):string|undefined {
+/** Pages with no row of their own, and the row each one is part of. */
+const PART_OF: readonly (readonly [string,string])[] = [['/care','/services'],['/passports','/watches'],['/sellers','/watches'],['/questions','/watches'],['/cancellations','/checkout'],['/seller/lifecycle','/seller/listings'],['/seller/payout-recipient','/seller/dashboard'],['/operations','/operations/dashboard'],['/help','/about']];
+const under = (path:string,address:string) => path === address || path.startsWith(`${address}/`);
+/** The one row a page belongs to: its own address, else the most specific row
+ * whose address it sits under, else the row it is part of. It returns the row
+ * itself, so two rows that lead to the same address never both read as current. */
+export function currentRow<Row extends {href:string}>(rows:readonly Row[],path:string):Row|undefined {
   const here = shellPath(path);
-  return entries.filter(entry=>entry.href === here || (entry.href !== '/' && here.startsWith(`${entry.href}/`))).sort((a,b)=>b.href.length - a.href.length)[0]?.href;
+  const closest = (target:string) => rows.filter(row=>row.href === target || (row.href !== '/' && under(target,row.href))).sort((a,b)=>b.href.length - a.href.length)[0];
+  const parent = PART_OF.find(([address])=>under(here,address))?.[1];
+  return closest(here) ?? (parent ? closest(parent) : undefined);
 }
 function iconFor(entry:NavEntry):NavigationDestination {return entry.id in navigationIcons ? entry.id as NavigationDestination : 'account';}
 const GROUP_COPY = {
@@ -99,17 +105,18 @@ export function navigationGroups(entries:NavEntry[],roles:readonly Role[],locale
 }
 export function ShellNavigation({entries,locale,path}: {entries:NavEntry[];locale:Locale;path:string}) {
   const access = useAccessContext(), t = SHELL_COPY[locale], business = useBusinessName();
-  const groups = navigationGroups(entries,access.roles,locale,business), current = currentHref(groups.flatMap(group=>group.rows),path);
-  return <nav className="bt-shell-navigation" aria-label={t.navigation} data-bt-glance="">{groups.map(group=><section key={group.key} className="bt-navigation-group" aria-label={group.label} data-group={group.key}><h2 className="bt-navigation-heading">{group.key === 'business' ? <bdi>{group.label}</bdi> : group.label}</h2><div className="bt-navigation-rows">{group.rows.map(row=><DestinationLink key={row.key} href={`/${locale}${row.href}`} label={row.label} icon={row.icon} active={current === row.href} path={path}/>)}</div></section>)}</nav>;
+  const groups = navigationGroups(entries,access.roles,locale,business), current = currentRow(groups.flatMap(group=>group.rows),path);
+  return <nav className="bt-shell-navigation" aria-label={t.navigation} data-bt-glance="">{groups.map(group=><section key={group.key} className="bt-navigation-group" aria-label={group.label} data-group={group.key}><h2 className="bt-navigation-heading">{group.key === 'business' ? <bdi>{group.label}</bdi> : group.label}</h2><div className="bt-navigation-rows">{group.rows.map(row=><DestinationLink key={row.key} href={`/${locale}${row.href}`} label={row.label} icon={row.icon} active={current === row} path={path}/>)}</div></section>)}</nav>;
 }
 /** The phone's collapsed navigation: the first permitted dock destinations and
  * one control that opens the full rail in the drawer. */
 export function ShellDock({entries,locale,path,open,onMenu}: {entries:NavEntry[];locale:Locale;path:string;open:boolean;onMenu:(button:HTMLButtonElement)=>void}) {
-  const access = useAccessContext(), t = SHELL_COPY[locale], allowed = permitted(entries,access.roles), here = currentHref(allowed,path);
+  const access = useAccessContext(), t = SHELL_COPY[locale], allowed = permitted(entries,access.roles), here = currentRow(allowed,path);
   const shown = allowed.filter(entry=>entry.bottom).slice(0,DOCK_SIZE);
-  const tab = open ? undefined : shown.find(entry=>entry.href === here)?.href;
+  // One shortcut at most, found by address: the page's row may be one that only the full list draws.
+  const tab = open ? undefined : shown.find(entry=>entry.href === here?.href);
   return <nav className="bt-shell-dock" aria-label={t.shortcuts}>
-    {shown.map(entry=><DestinationLink key={entry.id} href={`/${locale}${entry.href}`} label={entry.label[locale]} icon={iconFor(entry)} active={tab === entry.href} path={path} appearance="dock"/>)}
+    {shown.map(entry=><DestinationLink key={entry.id} href={`/${locale}${entry.href}`} label={entry.label[locale]} icon={iconFor(entry)} active={tab === entry} path={path} appearance="dock"/>)}
     <Button variant="ghost" className={tab ? 'bt-destination bt-destination-dock bt-shell-dock-menu' : 'bt-destination bt-destination-dock bt-shell-dock-menu bt-shell-dock-menu-current'} aria-haspopup="dialog" aria-expanded={open} onClick={event=>onMenu(event.currentTarget)}>
       <span className="bt-nav-icon" aria-hidden="true" data-active={tab ? undefined : ''}><Menu className="bt-nav-glyph" aria-hidden="true"/></span><span className="bt-destination-label">{t.more}</span>
     </Button>

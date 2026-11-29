@@ -98,7 +98,7 @@ export default function BuyerWorkspace() {
               {reservation=><article className="buyer-activity-row">
                 <div className="buyer-item-head"><StatusBadge tone="warning">{t[reservation.state]}</StatusBadge>{reservation.is_demo&&<StatusBadge>{t.demo}</StatusBadge>}</div>
                 <p className="buyer-reference"><bdi>{reservation.reservation_id}</bdi></p>
-                <p>{reservation.total_minor===null?t.unknownTotal:<bdi>{formatMinor(reservation.total_minor,reservation.currency,locale)}</bdi></p>
+                <p>{reservation.total_minor===null?t.unknownTotal:<bdi>{formatMinor(reservation.total_minor,reservation.currency,locale)}</bdi>}</p>
                 <p className="buyer-note">{reservation.expires_at?<>{t.expires} <time dateTime={reservation.expires_at}>{date(reservation.expires_at)}</time></>:t.unknownExpiry}</p>
                 <ButtonLink size="sm" href={`/${locale}/checkout/${encodeURIComponent(reservation.reservation_id)}`}>{reservation.payment_available?t.payNow:t.reviewReservation}</ButtonLink>
                 {!reservation.payment_available&&<p className="buyer-note">{t.paymentUnavailable}</p>}
