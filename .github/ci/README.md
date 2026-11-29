@@ -40,10 +40,11 @@ To see what a change reaches locally: `python3 .github/ci/changed.py <path> ...`
 
 ## Tests (the full suite)
 
-`.github/workflows/tests.yml` runs on every push to `main`, on demand from the Actions tab, and on group pull requests.
-A group pull request is one whose head branch starts with `bt/group-`, for example `bt/group-auctions-1`.
-Use that prefix for a branch that gathers several pieces and needs the full suite before it merges.
-Other pull requests show the Tests run as skipped.
+`.github/workflows/tests.yml` runs the full suite on every pull request to `main`, on every push to `main`, and on demand from the Actions tab.
+
+- A pull request tests its merge with `main`, so it shows what would land.
+- A push to `main` tests the landed commit.
+- A push to any other branch starts no run by itself; open its pull request, or start the run from the Actions tab.
 
 Every matrix sets `fail-fast: false`.
 `tested commit` comes first and names the commit under test; the other jobs start together after it, and only the stage parts and the native stack lifecycle also wait for the build:
@@ -62,7 +63,7 @@ Every matrix sets `fail-fast: false`.
 | `stage (smokes)` | the HTTP smokes and the connected walkthrough, with a scripted possession review that is not physical inspection (see below) |
 | `stage (origin-proof)` | the origin proof, with its own production web build |
 | `stage (proxy-proof)` | the proxy proof, with its own production web build |
-| `stage (browser-desktop)` | the desktop browser matrix and its four locale and theme screenshots in headless Chrome |
+| `stage (browser-desktop)` | the desktop browser matrix and its four locale and theme screenshots in headless Chrome, set up as a mouse user |
 | `stage (browser-phone)` | the phone browser matrix and its four locale and theme screenshots |
 | `stage (scenarios-e06)` | the E06 contract tests and preparation manifest |
 | `stage (scenarios-e04)` | the E04 synthetic restore |
@@ -76,7 +77,11 @@ Nothing else passes between jobs, so rerunning only the failed jobs is always va
 Two jobs stay whole on purpose: the container smoke needs every image in the same Docker engine, and the native stack lifecycle is one start-to-stop run of the same stack.
 The container smoke stays short anyway: uploading the image layers is the slow part, and the four image cache jobs do it beside the smoke instead of before it.
 A Tests run has 33 jobs and a Light checks run at most 17, each within the account's 40 jobs at a time.
-Pushes to `main` queue one after another; a new push to a group pull request cancels its run in progress.
+Tests runs are grouped by pull request, and each push to `main` by itself:
+
+- a new push to a pull request cancels its run still in progress;
+- each push to `main` has a group of its own, so it neither waits nor is cancelled and every landed commit keeps its own result (a shared group would not do: it holds one running and one waiting run, and a newer arrival cancels the waiting one);
+- a dispatch never cancels a running one: in each dispatch group one runs and one waits, and a newer dispatch replaces the waiting one.
 
 ### The web shards
 
@@ -109,13 +114,13 @@ A tree whose publication passes without a review runs unchanged, with nothing sc
 - A browser part gives the browser its own temporary folder; when its step fails, it prints the names left in that folder and the Chrome processes still running.
 - When a browser check fails and closing its browser session fails too, `browser.mjs` reports both errors.
 
-## Screenshot gallery (check pull requests)
+## Gallery and browser specs (pull requests that ask for them)
 
-`.github/workflows/gallery.yml` runs on pull requests to `main` whose head branch starts with `bt/check-`, and on no other pull request.
-It shoots the routes the pull request body lists, so a reviewer gets the pictures without a local run.
-Its result is a gallery, not a test; the full suite stays with Tests.
+`.github/workflows/gallery.yml` runs on pull requests to `main` whose body holds a `screenshot-routes` or `browser-specs` block, and on no other pull request.
+It shoots the routes and runs the browser specs the pull request body lists, so a reviewer gets the pictures and measurements without a local run.
+Its result is a gallery and the listed specs, not the full suite; that stays with Tests.
 
-The route list is the one fenced block whose info string is `screenshot-routes`:
+The body may hold two fenced blocks, each at most once and each optional:
 
 ````text
 ```screenshot-routes
@@ -123,33 +128,71 @@ The route list is the one fenced block whose info string is `screenshot-routes`:
 /watches
 prices-filled /s3c-proof/prices?state=filled
 ```
+
+```browser-specs
+web/tests/browser/a11y/axe.spec.ts
+web/tests/browser/perf/page-weight.spec.ts
+```
 ````
+
+In `screenshot-routes`:
 
 - Each line is a site path without its language prefix, or a short name and then the path.
 - A name is lowercase letters, digits and single hyphens, at most 48 characters; without one, it is made from the path.
 - A path starts with one `/`, holds no `#` or space, no `.` or `..` segment and no language prefix, and is at most 300 characters.
-- At most 40 routes, each named and listed once; a block that breaks a rule fails `route list` with its line named.
-- Without the block, `route list` succeeds in seconds and nothing else runs.
+- At most 40 routes, each named and listed once.
 
-1. `route list` (`gallery_routes.py`) reads the block and plans the run: every route at desktop 1440x900 and phone 390x844 at pixel ratio 3, in every language of `packages/i18n/src/index.ts` and every theme of `web/lib/theme.ts`.
-2. `gallery` makes the production web build, starts the same stack as the browser stages (`stack.py`, on its PostgreSQL) and shoots with `gallery.py`, which runs `gallery.mjs`.
-3. The artifact `gallery-pr<number>` keeps the pictures and `index.json` for 3 days.
+In `browser-specs`:
+
+- Each line is one Playwright file under `web/tests/browser/`, ending in `.spec.ts` or `.visual.ts`, that exists in the tested commit.
+- The tested commit must carry the web's Playwright suite: `web/playwright.config.ts` with the `desktop-chromium` and `phone-chromium` projects, and `@playwright/test` in `web/package.json`.
+- At most 40 specs, each listed once.
+
+A block that breaks a rule fails `plan` with its line named.
+Without either block, `plan` succeeds in seconds and nothing else runs.
+
+1. `plan` (`gallery_plan.py`) reads the blocks and plans the run: every route at desktop 1440x900 and phone 390x844 at pixel ratio 3, in every language of `packages/i18n/src/index.ts` and every theme of `web/lib/theme.ts`, and every spec at the same two sizes.
+2. `gallery and specs` makes the production web build and starts the same stack as the browser stages (`stack.py`, on its PostgreSQL); `gallery.py` then runs `gallery.mjs` for the routes and `browser_specs.mjs` for the specs on that one stack, and writes `index.json`.
+3. The artifact `gallery-pr<number>` keeps the pictures, the spec results and `index.json` for 3 days.
+   When a step before the shots fails, most often the production build, `index.json` is still there with `ok: false` and says so.
+
+### The shots
 
 Each shot opens its own browser context in headless Chrome (a throwaway profile, `--use-mock-keychain`, `--password-store=basic`), four shots at a time.
+Desktop shots are a mouse user (a fine pointer and hover, which a hosted machine has to be told); phone shots are a touch screen.
 It sets the language and theme cookies, waits for the network to go quiet and the fonts to load, and holds every animation still.
 A page taller than the screen is shot as up to eight frames down its scrolling box.
 Pictures are named `<route>--<size>-<language>-<theme>-f<frame>.png`; `index.json` lists every shot with its address, result, problems and frames (file, bytes, sha256).
 
 A shot fails, with its route named in the job summary and the log, when:
 
-- the page did not load, the server answered 400 or more, or it landed on another address;
+- the page did not load, the server answered 400 or more, or it landed on another address (the home route `/` may also land on that language's `/watches`, the front of the site);
 - the app shell did not render, the main content is empty, or every pixel of the first frame is the same colour;
 - it shows the error or not-found screen;
-- its language, direction, theme, width or pixel ratio is not the one asked for, or its text is in the wrong script;
+- its language, direction, theme, width, pixel ratio or pointer is not the one asked for, or its text is in the wrong script;
 - a frame fails the screenshot check `browser.mjs` uses (`validateScreenshot`).
 
-A failed shot keeps its frames, so the gallery shows what went wrong; the job fails when any shot did.
-A new push, or an edit that changes the route list, cancels the gallery still shooting; a title edit or an edit that leaves the list as it was starts nothing.
+A failed shot keeps its frames, so the gallery shows what went wrong.
+
+### The specs
+
+The specs are the web's own Playwright files, run by `web/playwright.config.ts` with its `desktop-chromium` (1440x900) and `phone-chromium` (390x844 at pixel ratio 3) projects; its WebKit and reduced-motion projects do not run here.
+The config reuses the app already listening on `localhost:3000`, so the specs see the stack the gallery shot, never a second one.
+The job installs Playwright's Chromium (cached by the lockfile) only when the plan has specs.
+
+The run fails, naming each in the job summary and as an annotation, for:
+
+- every failing test, with its spec, size, test title and first error line;
+- a listed spec that ran no test, a spec that ran without being listed, or a report Playwright never wrote;
+- a picture under `test-results` that fails `validateScreenshot` at its own width and height.
+
+Everything Playwright wrote (results, traces, the HTML report and the pictures, such as `test-results/shots/<project>/<name>.png`) goes into the artifact under `specs/`.
+`index.json` lists, under `specs`, every test (spec, size, title, status, seconds, error, attachments) and every picture (file, bytes, sha256, width, height, size, the tests it belongs to, result).
+
+### Reruns
+
+The job fails when any shot or spec test failed.
+A new push, or an edit that changes either block, cancels the run still going; a title edit or an edit that leaves both blocks as they were starts nothing.
 
 ## Testing one pull request on demand
 
@@ -214,5 +257,5 @@ Each helper's usage is at the top of its file.
 | `images.py build` then `images.py smoke <report>`, and `images.py cache <shard> <count>` | Docker with Buildx; `build` and `cache` also need the Actions cache settings, so the workflow starts them from `actions/github-script` |
 | `walkthrough.py <run-dir> <origin>` | the stack `stage.py smokes` starts, with its run folder |
 | `verify.py <full or light> <needs.json> <reports>` | the reports and the workflow's `needs` |
-| `gallery_routes.py <plan.json>` | the pull request body in `BODY`; Python 3 only |
-| `gallery.py <plan.json> <gallery-dir>` | both environments, the database, a production build in `web/.next` and Chrome |
+| `gallery_plan.py <plan.json>` | the pull request body in `BODY`; Python 3 only |
+| `gallery.py <plan.json> <gallery-dir>` | both environments, the database, a production build in `web/.next`, Chrome, and Playwright's Chromium when the plan has specs |

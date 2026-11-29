@@ -12,8 +12,10 @@ import {validateScreenshot} from '../../scripts/native-browser.mjs';
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 const origin = 'http://localhost:3000';
 const browserPath = process.env.BT_BROWSER || '/opt/google/chrome/chrome';
+// The desktop size is a mouse user: the hosted browser has no mouse of its own, so the session launches it with a
+// fine pointer and hover (pointer: 'fine'); the matrix fails by name if the page does not see one.
 const sizes = {
-  desktop: {width: 1440, height: 900, dpr: 1, mobile: false, touch: false},
+  desktop: {width: 1440, height: 900, dpr: 1, mobile: false, touch: false, pointer: 'fine'},
   phone: {width: 390, height: 844, dpr: 3, mobile: true, touch: true},
 };
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -104,8 +106,22 @@ async function step(name, action) {
     console.log(`FAIL ${name}: ${error.message}`);
   }
 }
+// The first browser start on a fresh machine is slow (cold browser files and disk). One unmeasured start and close
+// per size before its checks keeps that cost out of them. A failed warm-up is printed and not counted: the checks
+// after it still start their own sessions and report their own result.
+async function warmUp(size) {
+  const started = Date.now();
+  try {
+    const session = await browser({browserPath, origin, cell: {...sizes[size], locale: 'en', theme: 'light'}});
+    await session.close();
+    console.log(`WARM ${size}: browser ready in ${Date.now() - started} ms`);
+  } catch (error) {
+    console.log(`WARM ${size}: ${error.message} after ${Date.now() - started} ms`);
+  }
+}
 const folder = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), 'bt-shots-'));
 for (const size of chosen) {
+  await warmUp(size);
   await step(`matrix ${size}`, () => matrix(size));
   for (const locale of ['en', 'ar']) {
     for (const theme of ['light', 'dark']) await step(`screenshot ${size} ${locale} ${theme}`, () => screenshot(size, locale, theme, folder));
