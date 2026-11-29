@@ -19,7 +19,7 @@ import { ShellDock } from '../shell/foundation/navigation';
 import { Brand, brandClickHeld } from '../shell/brand';
 const redirect = vi.hoisted(()=>vi.fn());
 const router = vi.hoisted(()=>({prefetch:vi.fn(),replace:vi.fn(),push:vi.fn()}));
-const state = vi.hoisted(()=>({client:false,path:'/en/internal/page',phone:false,locale:'en' as 'en'|'ar',answer:undefined as unknown,readError:null as unknown,isFetching:false,isError:false,session:null as unknown,sessionState:'restoring' as string,effects:false,reads:[] as unknown[]}));
+const state = vi.hoisted(()=>({client:false,path:'/en/internal/page',phone:false,locale:'en' as 'en'|'ar',answer:undefined as unknown,readError:null as unknown,isFetching:false,isError:false,session:null as unknown,sessionState:'restoring' as string,effects:false,reads:[] as unknown[],cookies:[] as string[],fetchSite:''}));
 vi.mock('react',async()=>{const real = await vi.importActual<typeof import('react')>('react');return {...real,useSyncExternalStore:(subscribe:unknown,get:()=>unknown,server:()=>unknown)=>state.client ? get() : server(),
   // Server rendering never runs effects; a test that needs one to run turns this on for a lone component.
   useEffect:(effect:()=>void,deps?:unknown[])=>{if (state.effects) {effect();return;}return real.useEffect(effect,deps);}};});
@@ -33,7 +33,7 @@ vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:unknown)=>{state.reads.p
 vi.mock('@/shell/locale',()=>({getLocale:async()=>state.locale,getPublicPath:async()=>state.path}));
 vi.mock('@/shell/install-prompt-provider',()=>({useInstallPrompt:()=>({canInstall:false,isStandalone:false,isIOS:false})}));
 vi.mock('@/registry-loader',()=>({navigation:[]}));
-vi.mock('next/headers',()=>({cookies:async()=>({get:()=>undefined})}));
+vi.mock('next/headers',()=>({cookies:async()=>({get:(name:string)=>state.cookies.includes(name) ? {name,value:'kept'} : undefined}),headers:async()=>new Headers(state.fetchSite ? {'sec-fetch-site':state.fetchSite} : {})}));
 vi.mock('next/font/local',()=>({default:({variable}:{variable:string})=>({variable:variable.replaceAll('-','')})}));
 const entries:NavEntry[] = [{id:'home',href:'',label:{en:'Marketplace',ar:'السوق'},order:0,area:'storefront',roles:['public']},{id:'seller-listings',href:'/seller/listings',label:{en:'Selling',ar:'البيع'},order:1,area:'seller',roles:['private_seller']}];
 function person(roles:string[],grants:{organization_id:string;roles:string[]}[]=[]):Session {
@@ -41,7 +41,7 @@ function person(roles:string[],grants:{organization_id:string;roles:string[]}[]=
     principal:{actor:{subject_id:'subject',session_id:'session',organization_id:null},roles:['buyer',...roles,...grants.flatMap(grant=>grant.roles)],permissions:[],organizations:grants.map(grant=>grant.organization_id),organization_grants:grants.map(grant=>({...grant,permissions:[]}))}};
 }
 function show(serverPath:string,children:React.ReactNode=<h1>Page</h1>) {return renderToStaticMarkup(<ThemeProvider initialTheme="light"><ShellBoundary serverPath={serverPath} locale={state.locale} entries={entries}><LocaleContext value={state.locale}>{children}</LocaleContext></ShellBoundary></ThemeProvider>);}
-beforeEach(()=>{state.client=false;state.phone=false;state.path='/en/internal/page';state.locale='en';state.answer=undefined;state.readError=null;state.isFetching=false;state.isError=false;state.session=null;state.sessionState='restoring';state.effects=false;state.reads=[];router.replace.mockClear();router.push.mockClear();vi.stubGlobal('window',{matchMedia:()=>({matches:state.phone})});vi.stubGlobal('navigator',{onLine:true});});
+beforeEach(()=>{state.client=false;state.phone=false;state.path='/en/internal/page';state.locale='en';state.answer=undefined;state.readError=null;state.isFetching=false;state.isError=false;state.session=null;state.sessionState='restoring';state.effects=false;state.reads=[];state.cookies=[];state.fetchSite='';router.replace.mockClear();router.push.mockClear();vi.stubGlobal('window',{matchMedia:()=>({matches:state.phone})});vi.stubGlobal('navigator',{onLine:true});});
 afterEach(()=>vi.unstubAllGlobals());
 describe('exclusive shell owner under bounded server/client snapshots, not a browser hydration proof',()=>{
   it('trusted direct loads select exactly one main/nav/outlet; no first-frame blank shell',()=>{
@@ -138,7 +138,10 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
   });
   it('the bare address shows the shared loading frame while the answer is pending, then replaces itself in the reader\'s language',async()=>{
     const {default:Home}=await import('../app/(home)/page');
-    const land=(locale:'en'|'ar')=>{state.effects=true;state.reads=[];router.replace.mockClear();const html=renderToStaticMarkup(<LocaleContext value={locale}>{Home()}</LocaleContext>);state.effects=false;return html;};
+    // A visit that carries a session: the server hands over to the browser's landing rule.
+    state.cookies=['bt_refresh'];state.fetchSite='same-origin';
+    const page=await Home();
+    const land=(locale:'en'|'ar')=>{state.effects=true;state.reads=[];router.replace.mockClear();const html=renderToStaticMarkup(<LocaleContext value={locale}>{page}</LocaleContext>);state.effects=false;return html;};
     for (const locale of ['en','ar'] as const) {
       const frame=locale === 'ar' ? 'aria-label="جارٍ تحميل الصفحة"' : 'aria-label="Loading page"';
       state.session=null;state.sessionState='restoring';let html=land(locale);
@@ -161,6 +164,17 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
       state.readError=null;state.answer=undefined;
     }
     expect(redirect).not.toHaveBeenCalled();
+  });
+  it('the bare address redirects a guest to Watches on the server and leaves every other visit to the browser',async()=>{
+    const {default:Home}=await import('../app/(home)/page');
+    for (const locale of ['en','ar'] as const) for (const fetchSite of ['','none','same-origin','same-site']) {
+      state.locale=locale;state.cookies=['bt-locale','bt-theme'];state.fetchSite=fetchSite;redirect.mockClear();
+      await Home();expect(redirect,`${locale} ${fetchSite}`).toHaveBeenCalledOnce();expect(redirect).toHaveBeenCalledWith(`/${locale}/watches`);
+    }
+    for (const [cookies,fetchSite] of [[['bt_refresh'],'same-origin'],[['bt_refresh'],'none'],[[],'cross-site']] as const) {
+      state.cookies=[...cookies];state.fetchSite=fetchSite;redirect.mockClear();
+      await Home();expect(redirect,`${cookies} ${fetchSite}`).not.toHaveBeenCalled();
+    }
   });
   it('the brand mark and the Settings back link open the person\'s landing page, named for the page it opens',()=>{
     const back={en:{'/watches':'Back to watches','/buyer':'Back to my buying','/seller/dashboard':'Back to seller workspace','/operations/dashboard':'Back to operations'},ar:{'/watches':'العودة إلى الساعات','/buyer':'العودة إلى مشترياتي','/seller/dashboard':'العودة إلى لوحة البائع','/operations/dashboard':'العودة إلى العمليات'}} as const;
