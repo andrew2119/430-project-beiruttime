@@ -1,84 +1,72 @@
-"""Durable private operation store on PostgreSQL with a reconciled incident pause."""
+"""Durable private operation store with a reconciled incident pause."""
 import asyncio
+import importlib.util
 import json
-from datetime import datetime, timedelta
-from uuid import UUID
-from bt_runtime.app.db import unit_of_work
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from datetime import timedelta
 
-HOLDS = ('loss', 'damage', 'material_change')
-# Pre-write refusals that keep an immutable rejection receipt, so a reviewed fresh command can follow.
-DEFINITIVE = ('responsible_actor', 'stale', 'unaccepted_line', 'missing_line', 'unexpected_work', 'missing_action',
-              'future_observation', 'paused')
-# Typed refusals a current Orders answer may carry; anything else from a provider is an outage.
-CURRENT = ('denied', 'stale', 'expired', 'unpaid', 'custody_not_current', 'commitment_not_current', 'paused',
-           'invalid_cursor')
-PAYMENT = ('paid_held', 'pending', 'unpaid')
-SCOPE = ('actor_id', 'organization_id', 'subject_id', 'watch_id', 'source_revision', 'quote_id', 'quote_revision',
-         'policy_revision')
-
+# Composition supplies the versioned contract rather than importing another service.
+def load_contract(path):
+    spec = importlib.util.spec_from_file_location('work_contract_v1', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 class Rejected(Exception):
     def __init__(self, code, not_applied=False):
         super().__init__(code)
         self.not_applied = not_applied
 
-
-class Refused(Exception):
-    """A provider's definitive current answer, already in this module's refusal codes."""
-
-    def __init__(self, code):
-        super().__init__(code)
-        self.code = code if code in CURRENT else 'denied'
-
-
-async def lock(conn, operation, subject=None):
-    # One order everywhere (operation, then subject) so concurrent writers never deadlock.
-    await conn.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', 'l19-work-operation:' + operation)
-    if subject is not None:
-        await conn.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', 'l19-work-subject:' + subject)
-
-
 class Store:
-    def __init__(self, pool, provider, contract):
-        self.pool, self.provider, self.contract = pool, provider, contract
+    def __init__(self, path, provider, contract):
+        self.path, self.provider, self.contract = path, provider, contract
+        with self.connect() as db:
+            db.executescript((Path(__file__).parent / 'migrations' / 'L19_0001_authorized_work.sql').read_text())
 
-    async def read(self, method, sql, *args):
-        async with self.pool.acquire(timeout=2) as conn:
-            return await getattr(conn, method)(sql, *args)
-
-    async def current(self, call):
+    @contextmanager
+    def connect(self):
+        db = sqlite3.connect(self.path, timeout=2)
+        db.row_factory = sqlite3.Row
         try:
-            return self.contract.Authority.model_validate(await asyncio.wait_for(call, 2))
-        except Refused as refusal:
-            raise Rejected(refusal.code) from None
-        except Exception:
-            raise Rejected('unavailable') from None
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def reject_before_write(self, db, operation, body, reason):
+        db.execute('INSERT INTO l19_work_rejections VALUES (?,?,?)', (operation, body, reason))
+        db.commit()
+        raise Rejected(reason, not_applied=True)
 
     async def authority(self, command, actor, organization, now):
         if now.tzinfo is None or now.utcoffset() != timedelta(0):
             raise Rejected('invalid_time')
         if (command.actor_id, command.organization_id) != (actor, organization):
             raise Rejected('denied')
-        if command.kind in ('loss', 'damage'):
-            auth = await self.current(self.provider.context(command.subject_id, actor, organization, now))
-        else:
-            auth = await self.current(self.provider.authorize(command, actor, organization, now))
-        for name in SCOPE:
+        try:
+            if command.kind in ('loss', 'damage'):
+                value = await asyncio.wait_for(
+                    self.provider.context(command.subject_id, actor, organization, now), 2)
+            else:
+                value = await asyncio.wait_for(self.provider.authorize(command, actor, organization, now), 2)
+            auth = self.contract.Authority.model_validate(value)
+        except Exception:
+            raise Rejected('unavailable') from None
+        for name in ('actor_id', 'organization_id', 'subject_id', 'watch_id', 'source_revision',
+                     'quote_id', 'quote_revision', 'policy_revision'):
             if getattr(auth, name) != getattr(command, name):
                 raise Rejected('stale')
-        if auth.state == 'denied':
+        if auth.valid_until <= now or auth.state == 'denied':
             raise Rejected('denied')
-        if auth.valid_until <= now:
-            raise Rejected('expired')
         if command.kind in ('loss', 'damage'):
             pass
         elif command.kind == 'declined_return':
             if auth.state != 'declined':
                 raise Rejected('denied')
-        elif auth.state != 'authorized':
+        elif auth.state != 'authorized' or auth.payment_state != 'paid_held':
             raise Rejected('denied')
-        elif auth.payment_state != 'paid_held':
-            raise Rejected('unpaid')
         if command.next_actor != auth.responsible_actor_id:
             raise Rejected('responsible_actor')
         accepted = set(auth.accepted_line_ids)
@@ -94,45 +82,30 @@ class Store:
             raise Rejected('future_observation')
         return auth
 
-    async def scoped(self, subject, actor, organization, now):
-        auth = await self.current(self.provider.context(subject, actor, organization, now))
+    async def context(self, subject, actor, organization, now):
+        try:
+            raw = await asyncio.wait_for(self.provider.context(subject, actor, organization, now), 2)
+            auth = self.contract.Authority.model_validate(raw)
+        except Exception:
+            raise Rejected('unavailable') from None
         if (auth.subject_id, auth.actor_id, auth.organization_id) != (subject, actor, organization):
             raise Rejected('denied')
-        if auth.state == 'denied':
+        if auth.valid_until <= now or auth.state == 'denied':
             raise Rejected('denied')
-        if auth.valid_until <= now:
-            raise Rejected('expired')
-        return auth
-
-    async def context(self, subject, actor, organization, now):
-        auth = await self.scoped(subject, actor, organization, now)
-        revision = await self.read('fetchval', 'SELECT revision FROM l19_authorized_work_jobs WHERE subject_id=$1', subject)
-        fields = ('subject_id', 'watch_id', 'actor_id', 'organization_id', 'source_revision',
-                  'quote_id', 'quote_revision', 'policy_revision')
-        return {**{name: str(getattr(auth, name)) if name.endswith('_id') else getattr(auth, name) for name in fields},
-                'responsible_actor_id': str(auth.responsible_actor_id), 'expected_revision': revision or 0,
-                'server_now': now.isoformat(),
-                'accepted_lines': [{'id': str(line), 'label': str(line)} for line in auth.accepted_line_ids]}
-
-    async def retain_rejection(self, op, encoded, reason):
-        """Keep the first definitive pre-write refusal for this reference; a repeat answers not_applied."""
-        async with unit_of_work(self.pool) as conn:
-            await lock(conn, op)
-            existing = await conn.fetchval('SELECT 1 FROM l19_authorized_work_operations WHERE operation_id=$1', op)
-            rejected = await conn.fetchrow('SELECT body,reason FROM l19_authorized_work_rejections WHERE operation_id=$1', op)
-            if not existing and not rejected:
-                await conn.execute('INSERT INTO l19_authorized_work_rejections(operation_id,body,reason) VALUES($1,$2,$3)',
-                                   op, encoded, reason)
-                return reason
-            if rejected and rejected['body'] == encoded:
-                return rejected['reason']
-        return None
+        with self.connect() as db:
+            job = db.execute('SELECT revision FROM l19_work_jobs WHERE subject=?', (str(subject),)).fetchone()
+        fields = ('subject_id','watch_id','actor_id','organization_id','source_revision',
+                  'quote_id','quote_revision','policy_revision')
+        return {**{name:str(getattr(auth,name)) if name.endswith('_id') else getattr(auth,name) for name in fields},
+                'responsible_actor_id':str(auth.responsible_actor_id), 'expected_revision':job['revision'] if job else 0, 'server_now':now.isoformat(),
+                'accepted_lines':[{'id':str(line),'label':str(line)} for line in auth.accepted_line_ids]}
 
     async def execute(self, command, actor, organization, now):
         encoded = command.model_dump_json()
-        op, subject = str(command.operation_id), str(command.subject_id)
-        retained = await self.read('fetchrow', 'SELECT body FROM l19_authorized_work_operations WHERE operation_id=$1', op)
-        reconcile = retained is not None and command.kind in HOLDS
+        with self.connect() as db:
+            retained = db.execute('SELECT * FROM l19_work_operations WHERE operation=?',
+                                  (str(command.operation_id),)).fetchone()
+        reconcile = retained is not None and command.kind in ('loss', 'damage', 'material_change')
         try:
             if reconcile:
                 if (command.actor_id, command.organization_id) != (actor, organization):
@@ -145,90 +118,82 @@ class Store:
             else:
                 await self.authority(command, actor, organization, now)
         except Rejected as error:
-            if str(error) in DEFINITIVE:
-                reason = await self.retain_rejection(op, encoded, str(error))
-                if reason is not None:
-                    raise Rejected(reason, not_applied=True) from None
+            if str(error) in ('responsible_actor', 'stale', 'unaccepted_line', 'missing_line', 'unexpected_work', 'missing_action', 'future_observation'):
+                encoded = command.model_dump_json()
+                op = str(command.operation_id)
+                with self.connect() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    existing = db.execute('SELECT 1 FROM l19_work_operations WHERE operation=?', (op,)).fetchone()
+                    rejected = db.execute('SELECT * FROM l19_work_rejections WHERE operation=?', (op,)).fetchone()
+                    if not existing and not rejected:
+                        self.reject_before_write(db, op, encoded, str(error))
+                    if rejected and rejected['body'] == encoded:
+                        raise Rejected(rejected['reason'], not_applied=True) from None
             raise
-        hold = command.kind in HOLDS
-        refusal = None
-        async with unit_of_work(self.pool) as conn:
-            await lock(conn, op, subject)
-            previous = await conn.fetchrow('SELECT body,result FROM l19_authorized_work_operations WHERE operation_id=$1', op)
+        encoded = command.model_dump_json()
+        op, subject = str(command.operation_id), str(command.subject_id)
+        hold = command.kind in ('loss', 'damage', 'material_change')
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            previous = db.execute('SELECT * FROM l19_work_operations WHERE operation=?', (op,)).fetchone()
             if previous:
                 if previous['body'] != encoded:
                     raise Rejected('duplicate_conflict')
                 result = json.loads(previous['result'])
             else:
-                rejected = await conn.fetchrow('SELECT body,reason FROM l19_authorized_work_rejections WHERE operation_id=$1', op)
+                rejected = db.execute('SELECT * FROM l19_work_rejections WHERE operation=?', (op,)).fetchone()
                 if rejected:
                     if rejected['body'] != encoded:
                         raise Rejected('duplicate_conflict')
                     raise Rejected(rejected['reason'], not_applied=True)
-                job = await conn.fetchrow('SELECT revision,paused FROM l19_authorized_work_jobs WHERE subject_id=$1', command.subject_id)
-                revision = job['revision'] if job else 0
                 if not now < command.next_review_at <= now + timedelta(hours=24):
-                    refusal = 'review_due'
-                elif command.expected_revision != revision:
-                    refusal = 'stale'
-                elif job and job['paused'] and not hold:
-                    refusal = 'paused'
-                if refusal:
-                    await conn.execute('INSERT INTO l19_authorized_work_rejections(operation_id,body,reason) VALUES($1,$2,$3)',
-                                       op, encoded, refusal)
-                else:
-                    revision += 1
-                    state = 'pending' if hold else ('recorded' if command.kind == 'progress' else 'paused')
-                    result = dict(schema_version='authorized-work.v1', operation_id=op, subject_id=subject,
-                        watch_id=str(command.watch_id), actor_id=str(actor), organization_id=str(organization),
-                        expected_revision=command.expected_revision, state=state, revision=revision,
-                        pending_reason='orders_hold' if hold else None, next_actor=str(command.next_actor),
-                        next_review_at=command.next_review_at.isoformat(), release_eligible=False,
-                        recorded_at=now.isoformat(), since=now.isoformat(),
-                        escalation_at=(now + timedelta(hours=48)).isoformat(),
-                        source_revision=command.source_revision, quote_id=str(command.quote_id),
-                        quote_revision=command.quote_revision, policy_revision=command.policy_revision)
-                    await conn.execute('''INSERT INTO l19_authorized_work_jobs(subject_id,organization_id,revision,paused)
-                        VALUES($1,$2,$3,$4) ON CONFLICT(subject_id) DO UPDATE
-                        SET revision=EXCLUDED.revision,paused=EXCLUDED.paused,updated_at=clock_timestamp()''',
-                        command.subject_id, organization, revision, hold or command.kind == 'declined_return')
-                    await conn.execute('''INSERT INTO l19_authorized_work_operations(operation_id,subject_id,actor_id,
-                        organization_id,watch_id,kind,line_ids,source_revision,quote_id,quote_revision,policy_revision,
-                        body,result) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)''',
-                        command.operation_id, command.subject_id, actor, organization, command.watch_id, command.kind,
-                        list(command.line_ids), command.source_revision, command.quote_id, command.quote_revision,
-                        command.policy_revision, encoded, json.dumps(result))
-        if refusal:
-            raise Rejected(refusal, not_applied=True)
+                    self.reject_before_write(db, op, encoded, 'review_due')
+                job = db.execute('SELECT * FROM l19_work_jobs WHERE subject=?', (subject,)).fetchone()
+                revision = job['revision'] if job else 0
+                if command.expected_revision != revision:
+                    self.reject_before_write(db, op, encoded, 'stale')
+                if job and job['paused'] and not hold:
+                    self.reject_before_write(db, op, encoded, 'paused')
+                revision += 1
+                state = 'pending' if hold else ('recorded' if command.kind == 'progress' else 'paused')
+                result = dict(schema_version='authorized-work.v1', operation_id=op, subject_id=subject,
+                    watch_id=str(command.watch_id), actor_id=str(actor), organization_id=str(organization),
+                    expected_revision=command.expected_revision, state=state, revision=revision,
+                    pending_reason='orders_hold' if hold else None, next_actor=str(command.next_actor),
+                    next_review_at=command.next_review_at.isoformat(), release_eligible=False, recorded_at=now.isoformat(), since=now.isoformat(),
+                    escalation_at=(now+timedelta(hours=48)).isoformat(),
+                    source_revision=command.source_revision, quote_id=str(command.quote_id),
+                    quote_revision=command.quote_revision, policy_revision=command.policy_revision)
+                db.execute('INSERT INTO l19_work_jobs VALUES (?,?,?) ON CONFLICT(subject) DO UPDATE SET revision=excluded.revision, paused=excluded.paused',
+                    (subject, revision, int(hold or command.kind == 'declined_return')))
+                db.execute('INSERT INTO l19_work_operations VALUES (?,?,?,?,?,?)',
+                    (op, subject, str(actor), str(organization), encoded, json.dumps(result)))
         if hold and result['state'] == 'pending' and result['pending_reason'] != 'hold_conflict':
             try:
                 raw = await asyncio.wait_for(self.provider.hold(command), 2)
                 receipt = self.contract.HoldReceipt.model_validate(raw)
-                for name in ('operation_id', 'subject_id', 'watch_id', 'source_revision', 'actor_id', 'organization_id',
-                             'quote_id', 'quote_revision', 'policy_revision'):
+                for name in ('operation_id', 'subject_id', 'watch_id', 'source_revision', 'actor_id', 'organization_id', 'quote_id', 'quote_revision', 'policy_revision'):
                     if getattr(receipt, name) != getattr(command, name):
                         raise ValueError('scope')
             except Exception:
-                # No answer, a refusal or a malformed receipt never confirms the hold: the job stays pending.
                 return result
             result = {**result, 'state': 'paused', 'pending_reason': None, 'hold_revision': receipt.hold_revision}
-            async with unit_of_work(self.pool) as conn:
-                await lock(conn, op, subject)
-                retained = json.loads(await conn.fetchval(
-                    'SELECT result FROM l19_authorized_work_operations WHERE operation_id=$1', op))
+            with self.connect() as db:
+                db.execute('BEGIN IMMEDIATE')
+                retained = json.loads(db.execute('SELECT result FROM l19_work_operations WHERE operation=?', (op,)).fetchone()[0])
                 if retained['state'] == 'paused':
                     if retained.get('hold_revision') == receipt.hold_revision:
                         return retained
-                    result = {**retained, 'state': 'pending', 'pending_reason': 'hold_conflict'}
+                    result = {**retained, 'state':'pending', 'pending_reason':'hold_conflict'}
                 elif retained.get('pending_reason') == 'hold_conflict':
                     return retained
-                await conn.execute('UPDATE l19_authorized_work_operations SET result=$2::jsonb WHERE operation_id=$1',
-                                   op, json.dumps(result))
+                db.execute('UPDATE l19_work_operations SET result=? WHERE operation=?', (json.dumps(result), op))
         return result
 
     async def lookup(self, operation, actor, organization, now):
-        row = await self.read('fetchrow', '''SELECT body,result FROM l19_authorized_work_operations
-            WHERE operation_id=$1 AND actor_id=$2 AND organization_id=$3''', operation, actor, organization)
+        with self.connect() as db:
+            row = db.execute('SELECT * FROM l19_work_operations WHERE operation=? AND actor=? AND organization=?',
+                (str(operation), str(actor), str(organization))).fetchone()
         if not row:
             raise Rejected('denied')
         command = self.contract.Command.model_validate_json(row['body'])
@@ -239,51 +204,38 @@ class Store:
 
     async def observations(self, command, actor, organization, now, offset=0):
         auth = await self.authority(command, actor, organization, now)
-        return await self._observations(auth, organization, offset)
+        return self._observations(auth, organization, offset)
 
     async def history(self, subject, actor, organization, now, offset=0):
-        auth = await self.scoped(subject, actor, organization, now)
-        return await self._observations(auth, organization, offset)
-
-    async def jobs(self, organization, limit, cursor):
-        """Orders' page of this business's accepted jobs, passed on only when every item has the expected shape.
-
-        A job paused here reads as held, including while Orders has not yet confirmed its hold."""
+        await self.context(subject, actor, organization, now)
         try:
-            page = await asyncio.wait_for(self.provider.jobs(organization, limit, cursor), 2)
-            items = [{'id': str(UUID(item['id'])), 'watch_id': str(UUID(item['watch_id'])),
-                      'order_kind': item['order_kind'], 'payment_state': item['payment_state'], 'custody': item['custody'], 'held': item['held'],
-                      'created_at': datetime.fromisoformat(item['created_at']).isoformat()} for item in page['items']]
-            following = page['next_cursor']
-            if (len(items) > limit or not (following is None or isinstance(following, str))
-                    or any(type(item['order_kind']) is not str or item['payment_state'] not in PAYMENT or type(item['custody']) is not bool
-                           or type(item['held']) is not bool for item in items)):
-                raise ValueError('shape')
-            rows = await self.read('fetch', '''SELECT subject_id FROM l19_authorized_work_jobs
-                WHERE organization_id=$1 AND paused AND subject_id=ANY($2::uuid[])''', organization, [item['id'] for item in items])
-        except Refused as refusal:
-            raise Rejected(refusal.code) from None
+            raw = await asyncio.wait_for(self.provider.context(subject, actor, organization, now), 2)
+            auth = self.contract.Authority.model_validate(raw)
         except Exception:
             raise Rejected('unavailable') from None
-        paused = {str(row['subject_id']) for row in rows}
-        return {'items': [{**item, 'held': item['held'] or item['id'] in paused} for item in items], 'next_cursor': following}
+        if (auth.subject_id, auth.actor_id, auth.organization_id) != (subject, actor, organization) or auth.state == 'denied' or auth.valid_until <= now:
+            raise Rejected('denied')
+        return self._observations(auth, organization, offset)
 
-    async def _observations(self, command, organization, offset):
+    def _observations(self, command, organization, offset):
         if type(offset) is not int or offset < 0:
             raise Rejected('invalid_page')
-        values = (command.subject_id, organization, command.watch_id)
-        async with self.pool.acquire(timeout=2) as conn:
-            total = await conn.fetchval('''SELECT count(*) FROM l19_authorized_work_operations
-                WHERE subject_id=$1 AND organization_id=$2 AND watch_id=$3''', *values)
+        values = (str(command.subject_id), str(organization), str(command.watch_id))
+        with self.connect() as db:
+            total = db.execute("SELECT count(*) FROM l19_work_operations WHERE subject=? AND organization=? AND json_extract(body, '$.watch_id')=?", values).fetchone()[0]
             offset = min(offset, total)
-            rows = await conn.fetch('''SELECT body FROM l19_authorized_work_operations
-                WHERE subject_id=$1 AND organization_id=$2 AND watch_id=$3 ORDER BY seq LIMIT 50 OFFSET $4''',
-                *values, offset)
-            completed = await conn.fetchval('''SELECT coalesce(array_agg(DISTINCT line),'{}') FROM
-                l19_authorized_work_operations, unnest(line_ids) AS line
-                WHERE subject_id=$1 AND organization_id=$2 AND watch_id=$3 AND kind='progress'
-                AND source_revision=$4 AND quote_id=$5 AND quote_revision=$6 AND policy_revision=$7''',
-                *values, command.source_revision, command.quote_id, command.quote_revision, command.policy_revision)
+            rows = db.execute("SELECT body FROM l19_work_operations WHERE subject=? AND organization=? AND json_extract(body, '$.watch_id')=? ORDER BY rowid LIMIT 50 OFFSET ?",
+                (*values, offset)).fetchall()
+            completed_rows = db.execute("""SELECT DISTINCT line.value FROM l19_work_operations,
+                json_each(body, '$.line_ids') AS line WHERE subject=? AND organization=?
+                AND json_extract(body, '$.watch_id')=?
+                AND json_extract(body, '$.kind')='progress'
+                AND json_extract(body, '$.source_revision')=?
+                AND json_extract(body, '$.quote_id')=?
+                AND json_extract(body, '$.quote_revision')=?
+                AND json_extract(body, '$.policy_revision')=?""",
+                (*values, command.source_revision, str(command.quote_id), command.quote_revision, command.policy_revision)).fetchall()
         bodies = [json.loads(row['body']) for row in rows]
-        return dict(items=bodies, total=total, next_offset=offset + 50 if offset + 50 < total else None,
-                    complete=set(command.required_line_ids) <= set(completed), release_eligible=False)
+        completed = {row[0] for row in completed_rows}
+        return dict(items=bodies, total=total, next_offset=offset+50 if offset+50 < total else None,
+                    complete=set(map(str, command.required_line_ids)) <= completed, release_eligible=False)
