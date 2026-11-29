@@ -25,7 +25,7 @@ export default function GlobalError({
       <body
         style={{
           margin: 0,
-          minHeight: "100vh",
+          minHeight: "100dvh",
           display: "grid",
           placeItems: "center",
           fontFamily: "ui-sans-serif, system-ui, sans-serif",
@@ -34,13 +34,15 @@ export default function GlobalError({
         }}
       >
         <main style={{ textAlign: "center", padding: "2rem", maxWidth: "26rem" }}>
-          <h1 style={{ fontSize: "1.125rem", margin: "0 0 0.5rem" }}>
-            Beirut Time hit a problem
-          </h1>
-          <p style={{ fontSize: "0.875rem", opacity: 0.75, margin: "0 0 1.25rem" }}>
-            The app could not start this page. Reloading usually clears it. لم يتم تحميل الصفحة.
-            {error.digest ? ` Reference: ${error.digest}` : ""}
-          </p>
+          <div role="alert">
+            <h1 style={{ fontSize: "1.125rem", margin: "0 0 0.5rem" }}>
+              Beirut Time hit a problem
+            </h1>
+            <p style={{ fontSize: "0.875rem", opacity: 0.75, margin: "0 0 1.25rem" }}>
+              The app could not start this page. Reloading usually clears it. لم يتم تحميل الصفحة.
+              {error.digest ? ` Reference: ${error.digest}` : ""}
+            </p>
+          </div>
           <button
             type="button"
             onClick={reset}
