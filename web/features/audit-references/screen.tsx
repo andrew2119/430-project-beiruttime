@@ -4,6 +4,7 @@ import { Component, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
 import { Button, ButtonLink, Card, Dialog, DialogContent, Input, RowSkeleton, Select, State, formatNumber } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
+import { OperationsTabs } from '@/shell/foundation/operations-tabs';
 import { useLocale } from '@/shell/locale-context';
 import { refreshSession, useSession, useSessionState } from '@/features/identity/session';
 import { usePageRead } from '@/lib/page-speed/read';
@@ -31,15 +32,16 @@ export function readerAccess(principal:CurrentPrincipal) {
 export default function AuditScreen() {
   const session = useSession(), state = useSessionState(), locale = useLocale(), t = copy[locale];
   const access = session ? readerAccess(session.principal) : null;
-  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>{session&&access ? <AuditForm key={session.access_fingerprint} scope={session.access_fingerprint}
-    organization={session.principal.actor.organization_id ?? ''} platform={access.platform} businesses={access.businesses}/>
+  const operator = !!session?.principal.roles.includes('operator');
+  return <PageFrame><PageHeader title={t.title} lead={t.intro} tabs={operator ? <OperationsTabs locale={locale} path="/operations/audit"/> : undefined}/><PageBody>{session&&access ? <AuditForm key={session.access_fingerprint} scope={session.access_fingerprint}
+    organization={session.principal.actor.organization_id ?? ''} operator={operator} platform={access.platform} businesses={access.businesses}/>
     : state==='restoring' ? <State kind="loading" title={t.loading} body={t.intro}><RowSkeleton/></State>
     : state==='unavailable' ? <State kind="error" title={t.unavailable} body={t.recovery}><Retry label={t.retry} onClick={()=>{void refreshSession().catch(()=>{});}}/></State>
     : <State title={t.signIn} body={t.deniedBody}><ButtonLink href={`/${locale}/account`}>{t.account}</ButtonLink></State>}
   </PageBody></PageFrame>;
 }
 
-function AuditForm({scope,organization,platform,businesses}:{scope:string;organization:string;platform:boolean;businesses:string[]}) {
+function AuditForm({scope,organization,operator,platform,businesses}:{scope:string;organization:string;operator:boolean;platform:boolean;businesses:string[]}) {
   const locale=useLocale(), t=copy[locale];
   const choose=platform||businesses.length>1;
   const [filters,setFilters]=useState({...emptyFilters,organization:platform||businesses.includes(organization)?organization:businesses.length===1?businesses[0]:''});
@@ -47,7 +49,7 @@ function AuditForm({scope,organization,platform,businesses}:{scope:string;organi
   const [invalid,setInvalid]=useState(false);
   const [missing,setMissing]=useState(false);
   const [generation,setGeneration]=useState(0);
-  if (!platform&&!businesses.length) return <State kind="error" title={t.denied} body={t.deniedBody}/>;
+  if (!platform&&!businesses.length) return <State title={t.noAccess} body={t.deniedBody}>{operator ? <ButtonLink raised href={`/${locale}/operations/dashboard`}>{t.openDesk}</ButtonLink> : null}</State>;
   const messages={placeholder:t.select,filter:t.filter,emptyTitle:t.noOptions,emptyBody:t.noOptionsBody,close:t.close,loading:t.loading,errorTitle:t.unavailable,errorBody:t.recovery,retry:t.retry};
   return <div className="audit-stack" data-page-answer><Card><form className="audit-filters" onSubmit={event=>{
     event.preventDefault();
