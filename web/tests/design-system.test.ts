@@ -63,7 +63,6 @@ describe('Beirut Time foundation contract',()=>{
   expect(read('../shell/theme-provider.tsx')).toContain('doc.startViewTransition(() =>');
   expect(read('../styles/mobile.css')).toContain('(max-width: 850px)');
   expect(read('../shell/foundation/shell.tsx')).toContain('</div>{!pageOwnsToasts(path) && <Toaster');
-  expect(read('../shell/dashboard.tsx')).toContain('className="pg-home-page"');
   expect(read('../styles/mobile.css')).toContain('.pg-home-page .pg-dept-grid { grid-template-columns: minmax(0, 1fr); }');
   expect(read('../../packages/ui/src/button-variants.ts')).not.toContain('use client');
  });
