@@ -1,8 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({locale:'en' as 'en'|'ar'}));
+const state = vi.hoisted(() => ({locale:'en' as 'en'|'ar', signedIn:true}));
 vi.mock('@/shell/locale-context', () => ({useLocale:() => state.locale}));
-vi.mock('@/features/identity/session', () => ({useSession:() => ({access_fingerprint:'current-access'})}));
+vi.mock('@/features/identity/session', () => ({
+  useSession:() => state.signedIn ? {access_fingerprint:'current-access'} : null,
+  useSessionState:() => state.signedIn ? 'authenticated' : 'signed-out',
+  signInHref:(next:string, locale:'en'|'ar' = 'en') => `/${locale}/account?next=${encodeURIComponent(next)}`,
+  refreshSession:vi.fn(),
+}));
 import AuctionExceptions, { type Connection } from './view';
 import { copy } from './copy';
 const connection: Connection = {
@@ -33,5 +38,17 @@ describe('private exception view', () => {
       expect(html).toContain('role="radiogroup"');
       expect(html).not.toContain('localStorage');
     }
+  });
+  it('shows a guest the sign-in state with a sign-in button instead of a refusal', () => {
+    state.signedIn = false;
+    for (const locale of ['en','ar'] as const) {
+      state.locale = locale;
+      const html = renderToStaticMarkup(<AuctionExceptions connection={connection}/>);
+      expect(html).toContain(copy[locale].title);
+      expect(html).toContain(`href="/${locale}/account?next=%2Foperations%2Fauction-exceptions"`);
+      expect(html).not.toContain(copy[locale].denied);
+      expect(html).not.toContain('<form');
+    }
+    state.signedIn = true;
   });
 });
