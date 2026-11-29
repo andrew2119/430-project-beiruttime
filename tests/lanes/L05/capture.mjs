@@ -2,18 +2,13 @@
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { browserPath, freshProfile, stopOnInterrupt } from '../../browser/bundled-browser.mjs';
 const base=process.argv[2]??'http://localhost:3105';
 const output=resolve('tests/lanes/L05/artifacts/screens');
+const profile=resolve('tests/lanes/L05/artifacts',`headless-${process.pid}`);
 await mkdir(output,{recursive:true});
-const executable=browserPath();
-const profile=await freshProfile();
-const chrome=spawn(executable,[
+const chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[
   '--headless=new','--disable-gpu','--hide-scrollbars','--no-first-run','--no-default-browser-check',
-  '--use-mock-keychain','--password-store=basic',
   '--remote-debugging-pipe',`--user-data-dir=${profile}`],{stdio:['ignore','ignore','ignore','pipe','pipe']});
-const exited=new Promise(done=>{chrome.once('exit',done);chrome.once('error',done);});
-stopOnInterrupt(chrome,profile);
 let counter=0, buffer=''; const waiting=new Map();
 chrome.stdio[4].on('data',chunk=>{
   buffer+=chunk.toString();
@@ -67,7 +62,6 @@ try {
   await send('Browser.close').catch(()=>{});
   chrome.kill();
   for(const job of waiting.values()){clearTimeout(job.timeout);job.reject(new Error('Headless browser closed'));}
-  const forced=setTimeout(()=>chrome.kill('SIGKILL'),5000);
-  await exited;clearTimeout(forced);
-  await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
+  await new Promise(resolve=>{if(chrome.exitCode!==null)resolve();else chrome.once('exit',resolve);});
+  await rm(profile,{recursive:true,force:true});
 }

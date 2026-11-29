@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 
 import httpx
@@ -18,6 +17,7 @@ import uvicorn
 
 pytestmark=pytest.mark.skipif(os.environ.get('BT_L12_BROWSER')!='1',reason='Opt-in host Chrome proof; run under the serialized heavy slot')
 ROOT=next((p for p in Path(__file__).resolve().parents if (p/'compose.yaml').is_file()),Path('/host-only'))
+CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 
 async def command(*args,env=None,stdin=None):
@@ -29,12 +29,8 @@ async def command(*args,env=None,stdin=None):
 
 async def screenshots(origin,directory):
     import websockets
-    sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'browser'))
-    from bundled_browser import browser_path, stop_on_terminate
-    chrome=browser_path()
-    stop_on_terminate()
     with tempfile.TemporaryDirectory(prefix='l12-chrome-',dir=directory) as profile:
-        process=await asyncio.create_subprocess_exec(chrome,'--headless=new','--disable-gpu','--hide-scrollbars','--use-mock-keychain','--password-store=basic','--no-first-run','--no-default-browser-check','--disable-extensions','--disable-background-networking',f'--user-data-dir={profile}','--remote-debugging-port=3414','about:blank',stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL)
+        process=await asyncio.create_subprocess_exec(CHROME,'--headless=new','--disable-gpu','--hide-scrollbars','--no-first-run','--no-default-browser-check','--disable-extensions','--disable-background-networking',f'--user-data-dir={profile}','--remote-debugging-port=3414','about:blank',stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL)
         try:
             async with httpx.AsyncClient() as client:
                 for _ in range(60):
@@ -50,13 +46,11 @@ async def screenshots(origin,directory):
                     sequence+=1
                     id=sequence
                     await socket.send(json.dumps({'id':id,'method':method,'params':params or {}}))
-                    async def reply():
-                        while True:
-                            data=json.loads(await socket.recv())
-                            if data.get('id')==id:
-                                assert 'error' not in data,data
-                                return data['result']
-                    return await asyncio.wait_for(reply(),15)
+                    while True:
+                        data=json.loads(await socket.recv())
+                        if data.get('id')==id:
+                            assert 'error' not in data,data
+                            return data['result']
                 await cdp('Page.enable')
                 for width in [1280,390]:
                     await cdp('Emulation.setDeviceMetricsOverride',{'width':width,'height':1000,'deviceScaleFactor':1,'mobile':width==390})
@@ -74,13 +68,8 @@ async def screenshots(origin,directory):
                             image=await cdp('Page.captureScreenshot',{'format':'png','captureBeyondViewport':False})
                             (directory/f'policy-{locale}-{theme}-{width}.png').write_bytes(base64.b64decode(image['data']))
         finally:
-            if process.returncode is None:
-                process.terminate()
-                try:
-                    await asyncio.wait_for(process.wait(),5)
-                except asyncio.TimeoutError:
-                    process.kill()
-                    await process.wait()
+            process.terminate()
+            await process.wait()
 
 
 async def test_real_policy_tabs(api):

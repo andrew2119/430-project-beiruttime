@@ -3,21 +3,17 @@ import asyncio
 import base64
 import json
 from pathlib import Path
-import sys
 import tempfile
 import httpx
 import websockets
 
+CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 
 async def screenshots(origin,directory,listing,refresh_cookie):
     assert refresh_cookie,'Actual Identity login cookie is required'
-    sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'browser'))
-    from bundled_browser import browser_path, stop_on_terminate
-    chrome=browser_path()
-    stop_on_terminate()
     with tempfile.TemporaryDirectory(prefix='l12-live-chrome-',dir=directory) as profile:
-        process=await asyncio.create_subprocess_exec(chrome,'--headless=new','--disable-gpu','--hide-scrollbars','--use-mock-keychain','--password-store=basic','--no-first-run',
+        process=await asyncio.create_subprocess_exec(CHROME,'--headless=new','--disable-gpu','--hide-scrollbars','--no-first-run',
             '--no-default-browser-check','--disable-extensions','--disable-background-networking',f'--user-data-dir={profile}',
             '--remote-debugging-port=3414','about:blank',stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL)
         try:
@@ -35,13 +31,11 @@ async def screenshots(origin,directory,listing,refresh_cookie):
                     sequence+=1
                     id=sequence
                     await socket.send(json.dumps({'id':id,'method':method,'params':params or {}}))
-                    async def reply():
-                        while True:
-                            result=json.loads(await socket.recv())
-                            if result.get('id')==id:
-                                assert 'error' not in result,result
-                                return result['result']
-                    return await asyncio.wait_for(reply(),15)
+                    while True:
+                        result=json.loads(await socket.recv())
+                        if result.get('id')==id:
+                            assert 'error' not in result,result
+                            return result['result']
                 await cdp('Page.enable')
                 # Set ONCE. Identity rotates this cookie on refresh; replaying the
                 # original cookie on each theme would revoke the actual lineage.
@@ -62,10 +56,5 @@ async def screenshots(origin,directory,listing,refresh_cookie):
                             image=await cdp('Page.captureScreenshot',{'format':'png','captureBeyondViewport':False})
                             (directory/f'fixed-policy-{locale}-{theme}-{width}.png').write_bytes(base64.b64decode(image['data']))
         finally:
-            if process.returncode is None:
-                process.terminate()
-                try:
-                    await asyncio.wait_for(process.wait(),5)
-                except asyncio.TimeoutError:
-                    process.kill()
-                    await process.wait()
+            process.terminate()
+            await process.wait()

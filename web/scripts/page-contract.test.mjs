@@ -10,7 +10,7 @@ import { inspectSource } from './ui-source.mjs';
 import { cleanupBoundaryHash } from './check-foundation-boundary.mjs';
 import { committedHistory, cssDeclarations, ledgerRegressions, regressions } from './check-ui-rules.mjs';
 import { createStartingPage, startingFiles } from './new-page.mjs';
-import { directReadIssues, PAGE_TABLE, pageContractIssues, validatePageTable } from './check-page-contract.mjs';
+import { directReadIssues, PAGE_TABLE, pageContractIssues, redirectsOnly, validatePageTable } from './check-page-contract.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)),'../..'), rootFile = 'web/app/layout.tsx';
 const root = readFileSync(join(ROOT,rootFile),'utf8');
 const hash = source=>createHash('sha256').update(source).digest('hex');
@@ -54,7 +54,7 @@ test('temporary root mutation fails; a copied new file receives no font allowanc
 test('only fixed root debt retires; provenance and every surviving hash/count remain exact',()=>{
   const ledger = JSON.parse(readFileSync(join(ROOT,'web/tests/ui-rules-baseline.json'),'utf8')), {initial} = committedHistory(ROOT);
   assert.equal(Object.keys(initial).length,92);assert.equal(Object.values(initial).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0),324);
-  assert.equal(Object.keys(ledger).length,87);assert.equal(Object.values(ledger).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0),317);
+  assert.equal(Object.keys(ledger).length,86);assert.equal(Object.values(ledger).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0),315);
   assert.equal(ledger[rootFile],undefined);for (const [file,value] of Object.entries(ledger)) assert.deepEqual(value,{...initial[file],sha256:cleanupBoundaryHash(file,initial[file].sha256)});
   const source = root.replace('<body>','<body className="text-red-500">'), counts = inspectSource(rootFile,source);
   assert.ok(regressions({...ledger,[rootFile]:{sha256:hash(source),counts}},ledger).some(line=>line.includes('bt-palette-inline')));
@@ -122,20 +122,34 @@ test('all real pages have a contract or exact frozen migration record',()=>{asse
 test('public rebuild contracts cannot claim unrelated routes, reads or swapped views',()=>{
   const table=JSON.parse(readFileSync(join(ROOT,'web/shell/foundation/pages.json'),'utf8'));
   assert.deepEqual(validatePageTable(table),[]);
-  for (const change of [{view:'web/shell/foundation/about.tsx'},{kind:'reads',read:'page-demo'},{file:'web/app/(browse)/watches/page.tsx',route:'/watches'},{proof:'passed'}]) assert.ok(validatePageTable([{...table[0],...change}]).length);
+  const about=table.find(page=>page.route === '/about');
+  for (const change of [{view:'web/shell/settings.tsx'},{kind:'reads',read:'page-demo'},{file:'web/app/(browse)/watches/page.tsx',route:'/watches'},{proof:'passed'}]) assert.ok(validatePageTable([{...about,...change}]).length);
 });
 
-test('compatibility rebuilds must render their declared canonical view, including the single shell boundary',()=>temporaryCandidate(candidate=>{
-  for (const file of ['web/shell/profile-block.tsx','web/shell/providers.tsx','web/shell/preferences.tsx','web/shell/route-focus.tsx','web/shell/shell.tsx']) {
+test('the bare address is a redirect row that names no view, no read and no content, and its page only redirects',()=>{
+  const table=JSON.parse(readFileSync(join(ROOT,'web/shell/foundation/pages.json'),'utf8'));
+  const front=table.find(page=>page.route === '/');
+  assert.deepEqual(front,{route:'/',file:'web/app/(home)/page.tsx',kind:'redirect',reason:front.reason,content:'none',read:'none',proof:'owed'});
+  assert.ok(front.reason.trim());
+  assert.deepEqual(validatePageTable([front]),[]);
+  for (const change of [{view:'web/shell/foundation/about.tsx'},{read:'page-demo'},{content:'[data-page-answer]'},{proof:'passed'},{reason:' '}]) assert.ok(validatePageTable([{...front,...change}]).length,JSON.stringify(change));
+  assert.ok(redirectsOnly(readFileSync(join(ROOT,'web/app/(home)/page.tsx'),'utf8')));
+  assert.ok(redirectsOnly("import {redirect} from 'next/navigation';\nexport default function Home(){redirect('/en/watches');}"));
+  for (const source of [
+    "export default function Home(){return null;}",
+    "import {redirect} from 'next/navigation';\nexport default function Home(){return <main/>;}",
+    "import {redirect} from 'next/navigation';\nexport default function Home(){track();redirect('/en/watches');}",
+    "import {redirect} from './local';\nexport default function Home(){redirect('/en/watches');}",
+    "import {redirect} from 'next/navigation';\nconst Note=()=><p/>;\nexport default function Home(){redirect('/en/watches');}",
+  ]) assert.equal(redirectsOnly(source),false,source);
+});
+
+test('compatibility rebuilds must render their declared canonical view',()=>temporaryCandidate(candidate=>{
+  for (const file of ['web/shell/profile-block.tsx','web/shell/providers.tsx','web/shell/preferences.tsx']) {
     const path=join(candidate,file), original=readFileSync(path,'utf8');
     try {
       writeFileSync(path,original.replace(/return <[^;]+;/,'return null;'));
       assert.ok(pageContractIssues(candidate).some(line=>line.includes(file) && line.includes('shared composition')),file);
     } finally {writeFileSync(path,original);}
   }
-  const file=join(candidate,'web/shell/shell-view.tsx'), original=readFileSync(file,'utf8');
-  try {
-    writeFileSync(file,original.replace(/return <ShellBoundary[\s\S]*?;/,'return null;'));
-    assert.ok(pageContractIssues(candidate).some(line=>line.includes('single boundary')));
-  } finally {writeFileSync(file,original);}
 }));

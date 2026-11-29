@@ -1,25 +1,19 @@
-// Bounded headless-browser fallback when the CLI cannot select a fresh page.
-// The same connected proof scripts run through the test browser's DevTools protocol.
+// Bounded installed-Chrome fallback when the CLI cannot select a fresh page.
+// The same connected proof scripts run through real Chrome's DevTools protocol.
 import {spawn} from 'node:child_process';
-import {readFile,writeFile,mkdir,rm} from 'node:fs/promises';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {browserPath,freshProfile,stopOnInterrupt} from '../../browser/bundled-browser.mjs';
 const root=resolve('tests/lanes/L02');
 const evidence=resolve(root,'evidence');
 await mkdir(evidence,{recursive:true});
 globalThis.fixture=JSON.parse(await readFile(resolve(root,'.contract-runtime/browser.json'),'utf8'));
 const port=9232;
-const executable=browserPath();
-const profile=await freshProfile();
-const chrome=spawn(executable,[
+const chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[
   '--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check',
-  '--use-mock-keychain','--password-store=basic',
   '--hide-scrollbars',`--remote-debugging-port=${port}`,
-  `--user-data-dir=${profile}`,'about:blank',
+  `--user-data-dir=${resolve(root,'.contract-runtime/headless-profile')}`,'about:blank',
 ],{stdio:'ignore'});
-const exited=new Promise(done=>{chrome.once('exit',done);chrome.once('error',done);});
-stopOnInterrupt(chrome,profile);
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let socket;
 const pending=new Map();let sequence=0;
@@ -34,13 +28,12 @@ async function call(method,params={}) {
 try {
   let target;
   for(let i=0;i<100;i++) {
-    try {target=(await (await fetch(`http://127.0.0.1:${port}/json/list`,{signal:AbortSignal.timeout(1000)})).json()).find(item=>item.type==='page');if(target)break;}catch{}
+    try {target=(await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(item=>item.type==='page');if(target)break;}catch{}
     await delay(100);
   }
   if(!target) throw new Error('Owned headless Chrome did not start');
   socket=new WebSocket(target.webSocketDebuggerUrl);
-  let opening;
-  await new Promise((resolve,reject)=>{opening=setTimeout(()=>reject(new Error('Browser connection timeout')),15000);socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});}).finally(()=>clearTimeout(opening));
+  await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
   let documentStatus;
   socket.addEventListener('message',event=>{
     const message=JSON.parse(event.data);
@@ -132,10 +125,8 @@ try {
     outage.push(result);
   }
   await writeFile(resolve(evidence,'private-outage.json'),JSON.stringify(outage,null,2)+'\n');
-  console.log('Four real private workflows, forty-eight connected public/private EN/AR light/dark desktop/390px cells and two real dependency-outage recovery cells passed through the headless test browser.');
+  console.log('Four real private workflows, forty-eight connected public/private EN/AR light/dark desktop/390px cells and two real dependency-outage recovery cells passed through installed headless Chrome.');
 } finally {
   socket?.close();chrome.kill('SIGTERM');
-  const forced=setTimeout(()=>chrome.kill('SIGKILL'),5000);
-  await exited;clearTimeout(forced);
-  await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
+  await new Promise(resolve=>{if(chrome.exitCode!==null)return resolve();chrome.once('exit',resolve);});
 }

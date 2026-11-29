@@ -15,8 +15,7 @@ args = parser.parse_args()
 public = json.loads((OUT / 'proof-public.json').read_text())
 env = dict(os.environ, CHROME_DEVTOOLS_AXI_SESSION='bt-s2-l15',
            CHROME_DEVTOOLS_AXI_AUTO_CONNECT='0',
-           CHROME_DEVTOOLS_AXI_USER_DATA_DIR=os.environ.get('CHROME_DEVTOOLS_AXI_USER_DATA_DIR')
-           or str(OUT / 'profile-light'))
+           CHROME_DEVTOOLS_AXI_USER_DATA_DIR=str(OUT / 'profile-light'))
 env.pop('CHROME_DEVTOOLS_AXI_BROWSER_URL', None)
 
 def browser(*command):

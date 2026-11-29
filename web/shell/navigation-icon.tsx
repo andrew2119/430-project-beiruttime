@@ -1,12 +1,12 @@
 'use client';
 
 import { useLinkStatus } from 'next/link';
-import { Home, Watch, Search, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ShoppingBag, Inbox, CheckCheck, Settings, type LucideIcon } from 'lucide-react';
+import { Watch, Search, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ShoppingBag, Inbox, CheckCheck, Settings, type LucideIcon } from 'lucide-react';
 
 export type NavigationMotion = 'greet' | 'notice' | 'adjust' | 'wind' | 'reveal' | 'arrive' | 'hands' | 'strike' | 'lift' | 'balance' | 'confirm';
 export const navigationIcons = {
   'auction-policy': {icon:Gavel, motion:'strike'},
-  home: {icon:Home, motion:'greet'}, settings: {icon:Settings, motion:'wind'}, about: {icon:Info, motion:'notice'},
+  settings: {icon:Settings, motion:'wind'}, about: {icon:Info, motion:'notice'},
   account: {icon:UserRound, motion:'greet'}, 'private-verification': {icon:ShieldCheck, motion:'confirm'}, 'private-consent': {icon:CheckCheck, motion:'confirm'},
   'official-businesses': {icon:Building2, motion:'reveal'}, 'seller-listings': {icon:Watch, motion:'adjust'}, 'seller-dashboard': {icon:LayoutDashboard, motion:'balance'},
   'image-credits': {icon:Image, motion:'lift'}, watches: {icon:Watch, motion:'hands'}, search: {icon:Search, motion:'wind'},

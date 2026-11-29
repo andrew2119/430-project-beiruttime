@@ -5,25 +5,14 @@ responses, credentials, business facts or DOM outcomes are fabricated.
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
-import sys
-import tempfile
 import time
-
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'browser'))
-from bundled_browser import browser_path, stop_on_terminate  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT/'tests/lanes/L15/.artifacts'
 PUBLIC = json.loads((OUT/'proof-public.json').read_text())
-BROWSER = browser_path()
-# One new profile per run, shared by the interaction browser and the screenshots that follow it.
-PROFILE = tempfile.mkdtemp(prefix='bt-browser-')
 ENV = dict(os.environ,CHROME_DEVTOOLS_AXI_SESSION='bt-s2-l15',CHROME_DEVTOOLS_AXI_AUTO_CONNECT='0',
-           CHROME_DEVTOOLS_AXI_USER_DATA_DIR=PROFILE,CHROME_DEVTOOLS_AXI_EXECUTABLE_PATH=BROWSER,
-           CHROME_DEVTOOLS_AXI_CHROME_ARGS=(os.environ.get('CHROME_DEVTOOLS_AXI_CHROME_ARGS','')
-                                            +' --use-mock-keychain --password-store=basic').strip())
+           CHROME_DEVTOOLS_AXI_USER_DATA_DIR=str(OUT/'profile-light'))
 ENV.pop('CHROME_DEVTOOLS_AXI_BROWSER_URL',None)
 
 
@@ -61,22 +50,15 @@ def theme(value,path):
         raise RuntimeError('Real shell theme control did not settle')
 
 
-stop_on_terminate()
-try:
-    for role in ('buyer','brand'):
-        sign_in(role)
-        subprocess.run(['python3','tests/lanes/L15/browser-matrix.py',role],env=ENV,cwd=ROOT,check=True,timeout=240)
-        path='custom-requests?draft='+PUBLIC['draft_id'] if role=='buyer' else 'business/customizations?organization_id='+PUBLIC['brand_id']
-        for value in ('light','dark'):
-            theme(value,path)
-            cli('stop')
-            time.sleep(.3)
-            subprocess.run(['python3','tests/lanes/L15/screenshots.py',role,value],env=ENV,cwd=ROOT,check=True,timeout=300)
-finally:
-    try:
-        subprocess.run(['chrome-devtools-axi','stop'],env=ENV,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=60)
-    finally:
-        shutil.rmtree(PROFILE,ignore_errors=True)
+for role in ('buyer','brand'):
+    sign_in(role)
+    subprocess.run(['python3','tests/lanes/L15/browser-matrix.py',role],env=ENV,cwd=ROOT,check=True,timeout=240)
+    path='custom-requests?draft='+PUBLIC['draft_id'] if role=='buyer' else 'business/customizations?organization_id='+PUBLIC['brand_id']
+    for value in ('light','dark'):
+        theme(value,path)
+        cli('stop')
+        time.sleep(.3)
+        subprocess.run(['python3','tests/lanes/L15/screenshots.py',role,value],env=ENV,cwd=ROOT,check=True,timeout=300)
 (OUT/'visual-proof.json').write_text(json.dumps({
     'sample':True,'project':PUBLIC['project'],'actual_viewport_checks':32,
     'requested_headless_captures':32,'session':'bt-s2-l15',

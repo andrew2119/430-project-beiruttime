@@ -550,14 +550,8 @@
       "web/shell/foundation/about.tsx": {
         "flat-action": 1
       },
-      "web/shell/foundation/install.tsx": {
-        "flat-action": 2
-      },
-      "web/shell/foundation/locale-control.tsx": {
-        "flat-action": 1
-      },
       "web/shell/foundation/profile.tsx": {
-        "flat-action": 2
+        "flat-action": 1
       },
       "web/shell/foundation/shell.tsx": {
         "clickable-box": 1,
@@ -567,10 +561,6 @@
         "flat-action": 1
       },
       "web/shell/page-header.tsx": {
-        "root-import": 1
-      },
-      "web/shell/phone-navigation.tsx": {
-        "raw-button": 3,
         "root-import": 1
       },
       "web/shell/pwa.tsx": {

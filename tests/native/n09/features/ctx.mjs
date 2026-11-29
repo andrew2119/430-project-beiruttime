@@ -12,6 +12,16 @@ const pause = ms => new Promise(done => setTimeout(done, ms));
 // Chrome's helper processes can still write into the profile for a moment after the main process exits.
 const REMOVE = {recursive:true, force:true, maxRetries:10, retryDelay:100};
 const LAUNCH_ERRORS = ['Installed browser required','Browser closed','Browser command failed','Browser command timed out'];
+// Every browser command gets this long to answer.
+const COMMAND_TIMEOUT = 12000;
+// The first command waits for the browser itself to start, which on a cold machine can take far longer than a command.
+const BROWSER_START_TIMEOUT = 60000;
+// The session process reports ready only after the start and the page setup, so it gets the start budget and more.
+const SESSION_READY_TIMEOUT = 90000;
+// A cell with pointer 'fine' is a mouse user: the browser then reports (pointer: fine) and (hover: hover), which a
+// headless browser on a machine without a mouse does not do by itself. The numbers are the browser's own pointer and
+// hover type values (fine pointer 4, hover 2).
+const MOUSE_SETTINGS = '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2';
 /** A browser start failure the session can report without leaking paths: a known message or error code, and the failed command. */
 export function launchReason(error) {
   const reason = LAUNCH_ERRORS.includes(error?.message) ? error.message
@@ -46,12 +56,16 @@ async function localBrowser({browserPath, origin, cell, signal}) {
   if(!(await stat(browserPath)).isFile())throw new Error('Installed browser required');
   const profile = await mkdtemp(join(tmpdir(), 'bt-browser-'));
   const child = spawn(browserPath, ['--headless=new', '--no-first-run', '--no-default-browser-check',
-    '--use-mock-keychain', '--password-store=basic', '--remote-debugging-pipe', `--user-data-dir=${profile}`, 'about:blank'],
+    '--remote-debugging-pipe', `--user-data-dir=${profile}`, ...(cell.pointer === 'fine' ? [MOUSE_SETTINGS] : []), 'about:blank'],
   {stdio:['ignore','ignore','ignore','pipe','pipe']});
-  const pending = new Map(); let sequence = 0, buffer = '', sessionId, closed = false, closing;
+  const pending = new Map(); let sequence = 0, buffer = '', sessionId, closed = false, closing, lost = false;
   const rejectPending = () => { for (const item of pending.values()) item.reject(Object.assign(new Error('Browser closed'),{method:item.method})); pending.clear(); };
   const exited = new Promise(done => {child.once('exit', done); child.once('error', done);});
   child.once('error', rejectPending); child.once('exit', rejectPending);
+  // A browser that dies or is stopped mid-start breaks the debugging pipe (a broken or reset pipe). That is a closed
+  // browser, reported as one with the command it broke, never an unhandled error that ends the session process.
+  const losePipe = () => {lost = true; rejectPending();};
+  child.stdio[3].on('error', losePipe); child.stdio[4].on('error', losePipe);
   child.stdio[4].on('data', chunk => {
     buffer += chunk.toString(); let end;
     while ((end = buffer.indexOf('\0')) >= 0) {
@@ -60,11 +74,11 @@ async function localBrowser({browserPath, origin, cell, signal}) {
       if (item) {pending.delete(message.id); message.error ? item.reject(Object.assign(new Error('Browser command failed'),{method:item.method})) : item.resolve(message.result);}
     }
   });
-  async function call(method, params = {}, target = sessionId) {
-    if (closed || signal?.aborted) throw new Error('Browser closed');
+  async function call(method, params = {}, target = sessionId, timeout = COMMAND_TIMEOUT) {
+    if (closed || lost || signal?.aborted) throw Object.assign(new Error('Browser closed'),{method});
     const id = ++sequence;
     return new Promise((resolveCall,reject) => {
-      const timer = setTimeout(() => {pending.delete(id); reject(Object.assign(new Error('Browser command timed out'),{method}));}, 12000);
+      const timer = setTimeout(() => {pending.delete(id); reject(Object.assign(new Error('Browser command timed out'),{method}));}, timeout);
       pending.set(id, {method, resolve:value=>{clearTimeout(timer);resolveCall(value);}, reject:error=>{clearTimeout(timer);reject(error);}});
       child.stdio[3].write(JSON.stringify({id,method,params,...(target ? {sessionId:target} : {})})+'\0');
     });
@@ -82,14 +96,15 @@ async function localBrowser({browserPath, origin, cell, signal}) {
   }
   const abort = () => {close().catch(()=>{});}; signal?.addEventListener('abort',abort,{once:true});
   try {
-    const {targetId} = await call('Target.createTarget',{url:'about:blank'},null);
+    const {targetId} = await call('Target.createTarget',{url:'about:blank'},null,BROWSER_START_TIMEOUT);
     ({sessionId} = await call('Target.attachToTarget',{targetId,flatten:true},null));
     await call('Page.enable'); await call('Runtime.enable'); await call('Network.enable');
     await call('Network.setExtraHTTPHeaders',{headers:{'Accept-Language':cell.locale ?? cell.language}});
     await call('Network.setCookie',{name:'bt-theme',value:cell.theme,url:origin,path:'/',sameSite:'Lax'});
     await call('Browser.setDownloadBehavior',{behavior:'deny'},null);
     await call('Emulation.setDeviceMetricsOverride',{width:cell.width,height:cell.height,deviceScaleFactor:cell.dpr,mobile:cell.mobile});
-    await call('Emulation.setTouchEmulationEnabled',{enabled:cell.touch});
+    // Touch is off unless a cell asks for it, so only a touch cell changes it; a mouse cell keeps its launch pointer.
+    if (cell.touch) await call('Emulation.setTouchEmulationEnabled',{enabled:true});
     await call('Emulation.setLocaleOverride',{locale:cell.locale ?? cell.language});
     await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:cell.theme},{name:'prefers-reduced-motion',value:'reduce'}]});
     const page = {
@@ -216,10 +231,10 @@ export async function browser(config) {
   const child=fork(fileURLToPath(import.meta.url),['--session'],{stdio:['ignore','ignore','ignore','ipc'],detached:true});
   try {
     await new Promise((done,reject)=>{
-      const timer=setTimeout(()=>reject(new Error('Prepared session timed out')),15000);
+      const timer=setTimeout(()=>reject(new Error('Prepared session timed out')),SESSION_READY_TIMEOUT);
       child.once('message',message=>{clearTimeout(timer);message.ready?done():reject(new Error(typeof message.reason==='string' ? `Prepared session unavailable: ${message.reason.slice(0,160)}` : 'Prepared session unavailable'));});
       child.once('error',error=>{clearTimeout(timer);reject(error);});
-      child.once('exit',()=>{clearTimeout(timer);reject(new Error('Prepared session closed'));});
+      child.once('exit',(code,how)=>{clearTimeout(timer);reject(new Error(`Prepared session closed before it was ready (${how ? `signal ${how}` : `code ${code}`})`));});
       child.send({config:{browserPath:config.browserPath,origin:config.origin,cell:config.cell},socket,directory});
     });
     child.disconnect();child.unref();
