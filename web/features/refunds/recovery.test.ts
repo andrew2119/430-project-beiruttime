@@ -16,7 +16,7 @@ vi.mock('react',async()=>({...await vi.importActual('react'),
   }}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>({access_fingerprint:'scope'})}));
-vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:state.data,error:state.error,
+vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:state.data,error:state.error,
   isPending:false,isFetching:false,refetch})}));
 import RefundView from './view';
 import { copy } from './copy';
