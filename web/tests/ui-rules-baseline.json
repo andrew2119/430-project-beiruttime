@@ -17,12 +17,6 @@
       "bt-style-opaque": 4
     }
   },
-  "packages/ui/src/button.tsx": {
-    "sha256": "a8e9920f48b5c51a01a5b1d30cbb290d930f958c6a15314734a7c7a26424ffe4",
-    "counts": {
-      "bt-style-opaque": 2
-    }
-  },
   "packages/ui/src/card.tsx": {
     "sha256": "1ace2dd0fa6a886d38bf96599a54b29fd59ba43470907c873cf5612a175c8b13",
     "counts": {
