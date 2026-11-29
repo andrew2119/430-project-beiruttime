@@ -57,6 +57,7 @@ async function measureFrame() {
       preferencesVisible: phone ? !!topbar.querySelector('button[aria-haspopup="dialog"]')
         : !!rail.querySelector('.bt-locale-control') && !!rail.querySelector('.bt-theme-switch'),
       // A fine pointer gets the compact rail (bt-shell.css), so its floor is 24 px; any other pointer keeps 44 px.
+      // It is read again on every page, so a pointer that changes during the run fails against the device floor.
       targetFloor: matchMedia('(pointer: fine)').matches ? 24 : 44,
       targetSizes: [...navigation.querySelectorAll('a,button'), ...(phone ? dock.querySelectorAll('a,button') : []), ...main.querySelectorAll('a,button')].filter(visible).map(node => {
         const box = node.getBoundingClientRect();
@@ -121,7 +122,7 @@ async function checkNavigation(locale, theme, phone) {
     });
     await reportOverflow(dialog);
     if (dialog.dir !== (locale === 'ar' ? 'rtl' : 'ltr') || dialog.overflow || !dialog.preferences ||
-        ![24, 44].includes(dialog.targetFloor) ||
+        dialog.targetFloor !== device.floor ||
         !dialog.targetSizes.length || dialog.targetSizes.some(box => box.w < dialog.targetFloor || box.h < dialog.targetFloor)) {
       throw new Error('Navigation dialog geometry: ' + JSON.stringify(dialog));
     }
@@ -183,6 +184,20 @@ await waitForFrame(routes[0].heading);
 const expectedWidth = await page.eval(() => innerWidth);
 if (![390, 1440].includes(expectedWidth)) throw new Error('Expected a 390 or 1440 pixel viewport, got ' + expectedWidth);
 
+// Each size is a set device with its own floor: the desktop pass is a mouse user, (pointer: fine) and (hover: hover),
+// so 24 px; the phone pass is a touch screen, any pointer that is not fine, so 44 px. A browser set up as another
+// device fails here by name instead of silently measuring against the other floor.
+const device = expectedWidth === 1440
+  ? { name: 'desktop', expects: 'a mouse: (pointer: fine) and (hover: hover)', floor: 24 }
+  : { name: 'phone', expects: 'touch: a pointer that is not fine', floor: 44 };
+const reported = await page.eval(() => ({
+  pointer: matchMedia('(pointer: fine)').matches ? 'fine' : matchMedia('(pointer: coarse)').matches ? 'coarse' : 'none',
+  hover: matchMedia('(hover: hover)').matches ? 'hover' : 'none',
+}));
+const asExpected = device.name === 'desktop' ? reported.pointer === 'fine' && reported.hover === 'hover' : reported.pointer !== 'fine';
+if (!asExpected) throw new Error(`Device setup: the ${device.name} pass expects ${device.expects} for its ${device.floor} px floor, the browser reports ${JSON.stringify(reported)}`);
+console.log(`device ${device.name}: pointer ${reported.pointer}, hover ${reported.hover}, target floor ${device.floor} px`);
+
 for (const locale of ['en', 'ar']) for (const theme of ['light', 'dark']) {
   await page.eval(`document.cookie='bt-theme=${theme}; Path=/; SameSite=Lax'`);
   for (const { route, heading } of routes) {
@@ -196,7 +211,7 @@ for (const locale of ['en', 'ar']) for (const theme of ['light', 'dark']) {
         check.theme !== theme || check.dir !== (locale === 'ar' ? 'rtl' : 'ltr') || check.shellDir !== check.dir || check.overflow || !check.heading || check.mainCount !== 1) {
       throw new Error(JSON.stringify(check));
     }
-    if (!check.navVisible || !check.responsive || !check.separated || !check.withinViewport || !check.preferencesVisible || ![24, 44].includes(check.targetFloor) ||
+    if (!check.navVisible || !check.responsive || !check.separated || !check.withinViewport || !check.preferencesVisible || check.targetFloor !== device.floor ||
         !check.targetSizes.length || check.targetSizes.some(box => box.w < check.targetFloor || box.h < check.targetFloor)) {
       throw new Error('Shell geometry: ' + JSON.stringify(check));
     }
