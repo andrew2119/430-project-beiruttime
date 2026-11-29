@@ -40,3 +40,12 @@ Accounts owns `identity_access_grants(id uuid PK,subject_id uuid FK,organization
 L02's authorized review transaction must lock actor/applicant accounts consistently, recheck assignment/reviewer permission and forbid self-review, lock `identity_private_applications` and compare expected revision. On an actual approved outcome insert one active individual grant `role='private_seller'`, `permissions=ARRAY['identity.listings.publish']`, `organization_id=NULL` (check under the account lock for an existing active grant). On suspension/rejection/revocation revoke that role's active grant and fence sessions using the SQL above. The case and grant change must be atomic. No public registrant can call a grant command. Official brand/dealer onboarding never uses the private application queue.
 
 Private case schema and evidence/assignment columns are in the included immutable migrations and Accounts README. Evidence reads are owner-or-assigned-current-reviewer and audited; reviewer permission is `identity.private-seller.review`. Private approval is not physical watch authentication.
+
+## Sample bidders
+
+A sample bidder holds one active individual grant `role='sample_bidder'`, `permissions='{}'`, `organization_id=NULL`.
+It is the only role Auction accepts for a bid or private maximum on a lot whose canonical listing has `is_demo=true`; any other bidder gets 403 `sample_lot_reserved`.
+The role adds no permission, and lots that are not sample lots ignore it.
+Only the local command `python -m service_app.mark_sample_bidder --email <email> [--revoke]` changes it; no HTTP operation grants it.
+Under the account row lock it inserts or revokes the grant, bumps `access_revision`, writes one `identity_security_audit` row (`sample-bidder.grant` or `sample-bidder.revoke`), and on revocation fences the account's sessions with the SQL above.
+A repeat run that finds the grant already in the asked state writes nothing.

@@ -544,9 +544,6 @@
       "web/internal/page/view.tsx": {
         "flat-action": 2
       },
-      "web/shell/dashboard.tsx": {
-        "hand-built-card": 2
-      },
       "web/shell/foundation/about.tsx": {
         "flat-action": 1
       },

@@ -2,23 +2,27 @@
 // On macOS --window-size=390 crops a >=500px viewport, and --screenshot may
 // capture before hydration. CDP sets an actual 390px viewport and waits for data.
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { browserPath, freshProfile, stopOnInterrupt } from '../../../tests/browser/bundled-browser.mjs';
 const shots=process.env.BT_BUYER_SHOTS;
 if(!shots)throw new Error('Set BT_BUYER_SHOTS to the task screenshot directory');
-const profile=await mkdtemp(join(dirname(fileURLToPath(import.meta.url)),'.proof-chrome-'));
-const chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--disable-gpu','--hide-scrollbars','--window-size=1440,1000','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
+const executable=browserPath();
+const profile=await freshProfile();
+const chrome=spawn(executable,['--headless=new','--disable-gpu','--hide-scrollbars','--use-mock-keychain','--password-store=basic','--window-size=1440,1000','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
+const exited=new Promise(done=>{chrome.once('exit',done);chrome.once('error',done);});
+stopOnInterrupt(chrome,profile);
 let ws;
 try {
   const endpoint=await new Promise((resolve,reject)=>{let log='';const timer=setTimeout(()=>reject(new Error('Chrome startup timeout')),15000);chrome.stderr.on('data',chunk=>{log+=chunk;const match=/DevTools listening on (ws:\/\/[^\s]+)/.exec(log);if(match){clearTimeout(timer);resolve(match[1]);}});chrome.on('exit',code=>reject(new Error(`Chrome exited ${code}`)));});
   const port=new URL(endpoint).port;
-  const targets=await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const targets=await (await fetch(`http://127.0.0.1:${port}/json/list`,{signal:AbortSignal.timeout(5000)})).json();
   ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
-  await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
+  let opening;
+  await new Promise((resolve,reject)=>{opening=setTimeout(()=>reject(new Error('Chrome connection timeout')),15000);ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});}).finally(()=>clearTimeout(opening));
   let id=0;const pending=new Map();
-  ws.addEventListener('message',event=>{const message=JSON.parse(event.data);if(!message.id)return;const callbacks=pending.get(message.id);pending.delete(message.id);if(message.error)callbacks.reject(new Error(message.error.message));else callbacks.resolve(message.result);});
-  const call=(method,params={})=>new Promise((resolve,reject)=>{const key=++id;pending.set(key,{resolve,reject});ws.send(JSON.stringify({id:key,method,params}));});
+  ws.addEventListener('message',event=>{const message=JSON.parse(event.data);if(!message.id||!pending.has(message.id))return;const callbacks=pending.get(message.id);pending.delete(message.id);if(message.error)callbacks.reject(new Error(message.error.message));else callbacks.resolve(message.result);});
+  const call=(method,params={})=>new Promise((resolve,reject)=>{const key=++id;const timer=setTimeout(()=>{pending.delete(key);reject(new Error(`Chrome command timeout: ${method}`));},15000);pending.set(key,{resolve:value=>{clearTimeout(timer);resolve(value);},reject:error=>{clearTimeout(timer);reject(error);}});ws.send(JSON.stringify({id:key,method,params}));});
   const evaluate=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value;
   const waitFor=async expression=>{for(let n=0;n<200;n++){if(await evaluate(expression))return;await new Promise(resolve=>setTimeout(resolve,100));}throw new Error(`Capture readiness timed out: ${expression}`);};
   await call('Page.enable');await call('Network.enable');
@@ -39,6 +43,7 @@ try {
   }
 } finally {
   ws?.close();chrome.kill('SIGTERM');
-  await new Promise(resolve=>{if(chrome.exitCode!==null)return resolve();chrome.once('exit',resolve);setTimeout(resolve,3000);});
-  await rm(profile,{recursive:true,force:true});
+  const forced=setTimeout(()=>chrome.kill('SIGKILL'),5000);
+  await exited;clearTimeout(forced);
+  await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
 }
