@@ -4,6 +4,7 @@ import localFont from 'next/font/local';
 import { parseTheme, THEME_COOKIE, THEME_PAGE_COLOR, type Theme } from '@/lib/theme';
 import { ThemeProvider } from '@/shell/theme-provider';
 import { direction } from '@/lib/i18n';
+import { SITE_COPY } from '@/lib/site';
 import { getLocale, getPublicPath } from '@/shell/locale';
 import { FoundationProviders } from '@/shell/foundation/providers';
 import { ShellBoundary } from '@/shell/shell-boundary';
@@ -13,7 +14,7 @@ const lexendDeca = localFont({ src: './fonts/lexend-deca.ttf', variable: '--font
 const arabic = localFont({ src: './fonts/noto-sans-arabic.ttf', variable: '--font-arabic', weight: '100 900', display: 'swap', preload: false });
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
-  return { title: { default: locale==='ar'?'للوقت حُسن الاختيار · بيروت تايم':'Time well chosen · Beirut Time', template: locale==='ar'?'%s · بيروت تايم':'%s · Beirut Time' }, description: locale==='ar'?'سوق الساعات المستقل في لبنان.':'Lebanon’s independent watch marketplace.', applicationName: 'Beirut Time', appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Beirut Time' }, formatDetection: { telephone: false } };
+  return { title: { default: locale==='ar'?'للوقت حُسن الاختيار · بيروت تايم':'Time well chosen · Beirut Time', template: locale==='ar'?'%s · بيروت تايم':'%s · Beirut Time' }, description: SITE_COPY[locale].description, applicationName: 'Beirut Time', appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Beirut Time' }, formatDetection: { telephone: false } };
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 // The install manifest, the icons and the browser bar colour live in the root
