@@ -8,7 +8,8 @@
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "node scripts/generate-nav.mjs && tsc --noEmit",
     "lint": "cd .. && web/node_modules/.bin/eslint --config web/eslint.config.mjs web packages/ui/src --max-warnings 0",
-    "test": "vitest run && node scripts/test-features.mjs",
+    "test": "vitest run && node scripts/test-features.mjs && pnpm run test:scripts",
+    "test:scripts": "node --test scripts/*.test.mjs",
     "ui:rules": "node scripts/check-ui-rules.mjs && node scripts/check-page-contract.mjs",
     "new:page": "node scripts/new-page.mjs",
     "size:measure": "node scripts/check-page-size.mjs measure",
@@ -18,7 +19,8 @@
     "a11y": "playwright test tests/browser/a11y",
     "docs:components": "node scripts/component-docs.mjs",
     "one-system": "node scripts/one-system.mjs",
-    "test:design-rules": "node --test scripts/component-docs.test.mjs scripts/one-system.test.mjs scripts/lint-design/rules.test.mjs"
+    "test:design-rules": "node --test scripts/component-docs.test.mjs scripts/one-system.test.mjs scripts/lint-design/rules.test.mjs",
+    "audit": "pnpm audit --prod --audit-level high"
   },
   "dependencies": {
     "@beirut-time/contracts-core": "workspace:*",
@@ -44,5 +46,12 @@
     "tailwindcss": "4.3.4",
     "typescript": "5.9.3",
     "vitest": "3.2.7"
-  }
+  },
+  "browserslist": [
+    "Chrome >= 119",
+    "Edge >= 119",
+    "Firefox >= 128",
+    "Safari >= 16.4",
+    "iOS >= 16.4"
+  ]
 }
