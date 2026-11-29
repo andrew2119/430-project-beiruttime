@@ -228,6 +228,12 @@
       "bt-title-format": 2
     }
   },
+  "web/app/(image-credits)/image-credits/page.tsx": {
+    "sha256": "7a60d5ba1591214a26b86142c4f04ff5fd3c8d76d2d6ca4ae513e2230ffc7c68",
+    "counts": {
+      "bt-title-absent": 1
+    }
+  },
   "web/app/(intake)/business-intake/page.tsx": {
     "sha256": "a94367297cc6c4f4c965fc23fd8561b9151e7d809c93ae8d2329a2a1be2d35ca",
     "counts": {
@@ -330,12 +336,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/features/auction-management/bid-slot.tsx": {
-    "sha256": "d14aa8ce9b0e8809631db77f0188e21bebb0dc432a3e172194c7060235e03904",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "web/features/auction-management/notices-slot.tsx": {
     "sha256": "3d3caa70d663049f2ace694da51b00190255aae0aaeb1e1b12283f4194eb5ae9",
     "counts": {
@@ -391,12 +391,6 @@
     "sha256": "48e4edce6bbf4fc16c6d7b2886b74bc8262b1cf630833b2b66d4167a7b02549d",
     "counts": {
       "bt-style-opaque": 3
-    }
-  },
-  "web/features/proxy-bid/proxy-bid.tsx": {
-    "sha256": "fb37c3f8bf18880df7f6b096ad583585732fed6c74b23d513b17fc31f6e6ce99",
-    "counts": {
-      "bt-style-opaque": 1
     }
   },
   "web/features/request-drafts/request-drafts.tsx": {
