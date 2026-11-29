@@ -46,7 +46,7 @@ async function localBrowser({browserPath, origin, cell, signal}) {
   if(!(await stat(browserPath)).isFile())throw new Error('Installed browser required');
   const profile = await mkdtemp(join(tmpdir(), 'bt-browser-'));
   const child = spawn(browserPath, ['--headless=new', '--no-first-run', '--no-default-browser-check',
-    '--remote-debugging-pipe', `--user-data-dir=${profile}`, 'about:blank'],
+    '--use-mock-keychain', '--password-store=basic', '--remote-debugging-pipe', `--user-data-dir=${profile}`, 'about:blank'],
   {stdio:['ignore','ignore','ignore','pipe','pipe']});
   const pending = new Map(); let sequence = 0, buffer = '', sessionId, closed = false, closing;
   const rejectPending = () => { for (const item of pending.values()) item.reject(Object.assign(new Error('Browser closed'),{method:item.method})); pending.clear(); };
