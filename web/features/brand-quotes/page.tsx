@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { retainQuoteContent, quoteCanDecide } from './review-state';
+import { ActingFor, useActingChoices, usePreselectOnly } from '@/features/identity/acting-for';
 import { ApiError } from '@/lib/api/client';
 import { authenticatedRequest, useSession } from '@/features/identity/session';
 import { BidiReference, ButtonLink, Button, Card, Checkbox, Input, Label, LoadingRows, SectionState, StatusBadge, Textarea } from '@beirut-time/ui';
@@ -10,7 +11,7 @@ import type { AssessedQuote, Amounts, QuoteContext } from '@contracts/contracts-
 import { money, parseMinor } from '@/features/pricing/money';
 import { selectedAmounts } from '@/features/pricing/assessed-amounts';
 import { quoteDecision, stableOperation } from '@/features/pricing/quote-commands';
-import { QuoteDesk, QuoteGate, QuoteScope, QuoteFailure, SamplePolicy, useQuoteCopy, useQuoteScope, quoteBase, post, expiry } from '@/features/pricing/s2-shared';
+import { QuoteDesk, QuoteGate, QuoteFailure, SamplePolicy, useQuoteCopy, useQuoteScope, quoteBase, post, expiry } from '@/features/pricing/s2-shared';
 
 type Kind='brand';
 type DecisionAttempt={action:'accept'|'decline';body:ReturnType<typeof quoteDecision>;key:string};
@@ -64,9 +65,12 @@ export function Issue({kind,contextQuery,suffix,onSaved}:{kind:Kind;contextQuery
  const field=(id:string,label:string,area=false)=><Label key={id}>{label}{area?<Textarea disabled={locked} required maxLength={id==='basis'?1000:2000} value={fields[id]??''} onChange={event=>setFields(current=>({...current,[id]:event.target.value}))}/>:<Input disabled={locked} required maxLength={20} inputMode="decimal" dir="ltr" value={fields[id]??''} onChange={event=>setFields(current=>({...current,[id]:event.target.value}))}/>}</Label>;
  return <Card className="l14-stack"><h2>{t.issue}</h2>{context.isPending?<LoadingRows label={t.loading}/>:showContext&&context.data&&<form className="l14-form" onSubmit={event=>{event.preventDefault();save.mutate();}}><p className="l14-terms">{context.data.diagnosis}</p><p>{t.usdAmount} · {t.validFor}</p>{context.data.lines.map(line=>field(line.id,line.label))}<div className="l14-pair">{field('assessment',t.assessment)}{field('returnFee',t.returnFee)}{field('min',t.indicative+' · '+t.minimum)}{field('max',t.indicative+' · '+t.maximum)}{field('lead',t.days)}</div>{field('warranty',t.warranty,true)}{field('modifications',t.modifications,true)}{field('basis',t.indicative,true)}<Button type="submit" disabled={locked}>{save.isPending?t.working:t.issue}</Button><Button type="button" variant="outline" disabled={!save.isSuccess||save.isPending} onClick={()=>{keys.current.clear();attempt.current=null;save.reset();}}>{t.freshPreview}</Button></form>}{save.isSuccess&&<p role="status">{t.quoteSaved}</p>}{uncertain(save.error)&&operationKey&&<p role="status">{pageCopy[locale==='ar'?'ar':'en'].pending} <BidiReference>{operationKey}</BidiReference></p>}<QuoteFailure error={context.error||save.error} retry={()=>{if(contextReady&&attempt.current)save.mutate();else void context.refetch();}}/></Card>;
 }
+const NONE:readonly string[]=[];
 function Workspace({kind,contextQuery}:{kind:Kind;contextQuery?:string}){
- const {scope,organization,setOrganization,suffix}=useQuoteScope();
- return <><QuoteScope value={organization} onChange={setOrganization}/><ScopedWorkspace key={scope} scope={scope} organization={organization} suffix={suffix} kind={kind} contextQuery={contextQuery}/></>;
+ const {session,scope,organization,setOrganization,suffix}=useQuoteScope();
+ const organizations=session?.principal.organizations??NONE,choices=useActingChoices(organizations);
+ const pick=usePreselectOnly('brand-quote',organization,setOrganization,organizations);
+ return <><ActingFor id="brand-scope" choices={choices} value={organization} onValueChange={pick}/><ScopedWorkspace key={scope} scope={scope} organization={organization} suffix={suffix} kind={kind} contextQuery={contextQuery}/></>;
 }
 function ScopedWorkspace({scope,organization,suffix,kind,contextQuery}:{scope:string;organization:string;suffix:string;kind:Kind;contextQuery?:string}){
  const {locale,t}=useQuoteCopy(),cache=useQueryClient();

@@ -1,29 +1,32 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Checkbox, Input, Textarea, Select, State } from '@beirut-time/ui/foundation';
+import { Button, Card, Checkbox, Input, Textarea, State } from '@beirut-time/ui/foundation';
 import { definePageRead } from '@/lib/page-speed/definition';
 import { usePageRead } from '@/lib/page-speed/read';
-import { useSession } from '@/features/identity/session';
+import { ActingFor, useActingChoices, useActingFor } from '@/features/identity/acting-for';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
 import type { Business, Capability } from '@contracts/contracts-service/directory';
 import { directoryPath, privateRequest, useCommandMutation, useJsonCommand } from './api';
-import { selectMessages } from './select-messages';
 import { privateReadDenied } from './private-read';
 import en from './en.json';
 import ar from './ar.json';
 const maintenanceRead=definePageRead({key:(fingerprint:string,id:string)=>['directory-maintenance',fingerprint,id],warm:'open-only',fresh:0,ask:(signal,fingerprint,id)=>privateRequest<{profile:(Business&{published:boolean})|null}>(`${directoryPath}/maintenance/${id}`,{signal,accessFingerprint:fingerprint})});
+const JOBS=['business.jobs.write'] as const;
 const capabilities:Capability[]=['maintenance','cleaning','polishing','repair','bracelet_fit','customization'];
 type Draft={expected_revision:number;contact:string;visit_en:string;visit_ar:string;scope_en:string;scope_ar:string;capabilities:Capability[];published:boolean};
 export function OfferingMaintenance({onLockChange}:{onLockChange?:(locked:boolean)=>void}) {
-  const session=useSession(), access=useAccessContext(),locale=useLocale(),t=locale==='ar'?ar:en;
-  const grants=session?.principal.organization_grants?.filter(grant=>grant.permissions.includes('business.jobs.write'))??[];
-  const [business,setBusiness]=useState(''),[locked,setLocked]=useState(false);
+  const acting=useActingFor('business-offering',JOBS,null,{myself:false});
+  if(!acting.organizations.length)return null;
+  return <OfferingWorkspace acting={acting} onLockChange={onLockChange}/>;
+}
+function OfferingWorkspace({acting,onLockChange}:{acting:ReturnType<typeof useActingFor>;onLockChange?:(locked:boolean)=>void}) {
+  const access=useAccessContext(),locale=useLocale(),t=locale==='ar'?ar:en,choices=useActingChoices(acting.organizations,false);
+  const [locked,setLocked]=useState(false);
   const lock=useCallback((value:boolean)=>{setLocked(value);onLockChange?.(value);},[onLockChange]);
-  if(!grants.length)return null;
-  const selected=grants.some(grant=>grant.organization_id===business)?business:grants[0].organization_id;
+  const selected=acting.value;
   return <Card className="directory-maintenance"><h2>{t.maintain}</h2><p className="bt-text">{t.maintenanceNotice}</p>
-    <Select disabled={locked} label={t.business} value={selected} onValueChange={setBusiness} messages={selectMessages(locale)} options={grants.map(grant=>({value:grant.organization_id,label:grant.organization_id}))}/>
+    <ActingFor id="offering-business" disabled={locked} choices={choices} value={selected} onValueChange={acting.choose}/>
     <MaintenanceForm key={`${access.fingerprint}:${selected}`} business={selected} onLock={lock}/>
   </Card>;
 }
