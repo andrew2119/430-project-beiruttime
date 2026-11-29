@@ -52,13 +52,15 @@ test('temporary root mutation fails; a copied new file receives no font allowanc
   } finally {rmSync(directory,{recursive:true,force:true});}
 });
 test('only fixed root debt retires; provenance and every surviving hash/count remain exact',()=>{
-  const ledger = JSON.parse(readFileSync(join(ROOT,'web/tests/ui-rules-baseline.json'),'utf8')), {initial} = committedHistory(ROOT);
-  assert.equal(Object.keys(initial).length,92);assert.equal(Object.values(initial).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0),324);
-  assert.equal(Object.keys(ledger).length,86);assert.equal(Object.values(ledger).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0),315);
+  const ledger = JSON.parse(readFileSync(join(ROOT,'web/tests/ui-rules-baseline.json'),'utf8')), {initial, first} = committedHistory(ROOT);
+  const size = record=>[Object.keys(record).length,Object.values(record).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0)];
+  // The first record held the root's debt; the reviewed re-record, the bootstrap from then on, holds main's debt without it.
+  assert.deepEqual(size(first),[92,324]);assert.ok(first[rootFile]);
+  assert.deepEqual(size(initial),[97,326]);assert.equal(initial[rootFile],undefined);
   assert.equal(ledger[rootFile],undefined);for (const [file,value] of Object.entries(ledger)) assert.deepEqual(value,{...initial[file],sha256:cleanupBoundaryHash(file,initial[file].sha256)});
   const source = root.replace('<body>','<body className="text-red-500">'), counts = inspectSource(rootFile,source);
   assert.ok(regressions({...ledger,[rootFile]:{sha256:hash(source),counts}},ledger).some(line=>line.includes('bt-palette-inline')));
-  assert.ok(ledgerRegressions({...ledger,[rootFile]:initial[rootFile]},ledger).length);
+  assert.ok(ledgerRegressions({...ledger,[rootFile]:first[rootFile]},ledger).length);
 });
 test('the exact shell cleanup does not allow a later edit or a forged migration digest',()=>temporaryCandidate(candidate=>{
   const manifest = join(candidate,'web/tests/page-migration.json'), sourcePath = 'web/shell/page-header.tsx', file = join(candidate,sourcePath);
@@ -71,6 +73,31 @@ test('the exact shell cleanup does not allow a later edit or a forged migration 
     assert.ok(pageContractIssues(candidate).some(line=>line.includes(sourcePath) && line.includes('cannot grow or be rehashed')));
   } finally {writeFileSync(file,original);writeFileSync(manifest,saved);}
   assert.equal(readFileSync(file,'utf8'),original);assert.equal(readFileSync(manifest,'utf8'),saved);
+  assert.deepEqual(pageContractIssues(candidate),[]);
+}));
+
+test('composition debt holds only its exact pages: a changed view must meet the composition, and the list cannot grow or be rehashed',()=>temporaryCandidate(candidate=>{
+  const manifest = join(candidate,'web/tests/page-migration.json'), saved = readFileSync(manifest,'utf8'), migration = JSON.parse(saved);
+  const [held] = migration.composition.pages, viewPath = join(candidate,held.view), original = readFileSync(viewPath,'utf8');
+  const about = JSON.parse(readFileSync(join(candidate,'web/shell/foundation/pages.json'),'utf8')).find(page=>page.route === '/about');
+  const write = composition=>writeFileSync(manifest,JSON.stringify({...migration,composition:{...migration.composition,pages:composition}},null,2)+'\n');
+  assert.deepEqual(pageContractIssues(candidate),[]);
+  try {
+    writeFileSync(viewPath,original+'\n/* later edit */\n');
+    const errors = pageContractIssues(candidate);
+    assert.ok(errors.includes(`${held.file}: page or view changed, so it must meet the shared composition; remove its composition debt entry`),errors.join('\n'));
+    assert.ok(errors.some(line=>(line.startsWith(`${held.file}:`) || line.startsWith(`${held.view}:`)) && !line.includes('composition debt')),'the row is checked again');
+    writeFileSync(viewPath,original);
+    const added = {file:about.file,sha256:hash(readFileSync(join(candidate,about.file),'utf8')),view:about.view,viewSha256:hash(readFileSync(join(candidate,about.view),'utf8'))};
+    write([...migration.composition.pages,added]);
+    assert.ok(pageContractIssues(candidate).includes(`${about.file}: composition debt cannot grow or be rehashed`));
+    write([{...held,viewSha256:hash(original+'\n/* later edit */\n')},...migration.composition.pages.slice(1)]);
+    assert.ok(pageContractIssues(candidate).includes(`${held.file}: composition debt cannot grow or be rehashed`));
+    write([held,...migration.composition.pages]);
+    assert.ok(pageContractIssues(candidate).includes(`${held.file}: duplicate composition debt entry`));
+    write([{...held,view:about.view},...migration.composition.pages.slice(1)]);
+    assert.ok(pageContractIssues(candidate).includes(`${held.file}: composition debt names no registered page and view`));
+  } finally {writeFileSync(viewPath,original);writeFileSync(manifest,saved);}
   assert.deepEqual(pageContractIssues(candidate),[]);
 }));
 

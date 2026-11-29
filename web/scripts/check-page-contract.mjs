@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { cleanupBoundaryHash } from './check-foundation-boundary.mjs';
+import { predates, reviewedRecord } from './lint-design/anchors.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 export const PAGE_TABLE = 'web/lib/page-speed/pages.json';
 export const PUBLIC_PAGE_TABLE = 'web/shell/foundation/pages.json';
@@ -121,6 +122,31 @@ export function featurePageContracts(root=ROOT) {
   }
   return {entries,owners};
 }
+/**
+ * Composition debt: a registered page, or its declared view, that does not yet render the shared
+ * composition or share the read definition. Each entry holds the page and its view at their exact
+ * bytes, and while both match, the row's composition checks wait for its rebuild. A changed page
+ * or view must meet them: its entry no longer matches and must go. Like the frozen pages, the list
+ * can only shrink against the accepted record; no entry can be added or rehashed.
+ * @returns {Set<string>} the page files whose composition checks wait
+ */
+function compositionDebt(root,migration,accepted,registered,readOwned,errors) {
+  const held = new Set(), seen = new Set(), debt = migration.composition;
+  if (debt === undefined) return held;
+  if (!debt || typeof debt !== 'object' || !debt.reason?.trim() || !Array.isArray(debt.pages)) {errors.push('Composition debt needs its reason and exact pages');return held;}
+  for (const entry of debt.pages) {
+    const page = registered.get(entry?.file);
+    if (!page || page.view !== entry.view) {errors.push(`${entry?.file}: composition debt names no registered page and view`);continue;}
+    if (seen.has(entry.file)) {errors.push(`${entry.file}: duplicate composition debt entry`);continue;}
+    seen.add(entry.file);
+    const before = accepted?.composition?.pages?.find(prior=>prior.file === entry.file), atMain = (file,digest)=>{const main = optionalGit(root,'main',file);return main != null && hash(main) === digest;};
+    if (accepted ? !before || JSON.stringify(before) !== JSON.stringify(entry) : !atMain(entry.file,entry.sha256) || !atMain(entry.view,entry.viewSha256)) {errors.push(`${entry.file}: composition debt cannot grow or be rehashed`);continue;}
+    const source = readOwned(entry.file), view = readOwned(entry.view);
+    if (source == null || view == null || hash(source) !== entry.sha256 || hash(view) !== entry.viewSha256) {errors.push(`${entry.file}: page or view changed, so it must meet the shared composition; remove its composition debt entry`);continue;}
+    held.add(entry.file);
+  }
+  return held;
+}
 export function pageContractIssues(root=ROOT) {
   let features;
   try {features = featurePageContracts(root);} catch {return ['Invalid feature delivery contract'];}
@@ -128,7 +154,9 @@ export function pageContractIssues(root=ROOT) {
   if (errors.length) return errors;
   const readOwned = file=>{try {const actual = realpathSync(join(root,file)), path = relative(realpathSync(root),actual);if (path === '..' || path.startsWith('../') || isAbsolute(path)) throw new Error('outside');return readFileSync(actual,'utf8');} catch {errors.push(`${file}: source is missing or outside this checkout`);return null;}};
   if (!migration.reason?.trim() || !Array.isArray(migration.pages)) return [...errors,'Migration debt needs its reason and exact pages'];
-  const acceptedText = optionalGit(root,'HEAD',MIGRATION), accepted = acceptedText ? JSON.parse(acceptedText) : null;
+  // HEAD's copy is the accepted record; one taken before the reviewed re-record is read as it.
+  const acceptedText = optionalGit(root,'HEAD',MIGRATION), reviewed = reviewedRecord(root,MIGRATION);
+  const accepted = acceptedText && predates(root,reviewed,'HEAD') ? reviewed.data : acceptedText ? JSON.parse(acceptedText) : null;
   const frozen = new Map(migration.pages.map(page=>[page.file,page]));
   if (frozen.size !== migration.pages.length) errors.push('Duplicate migration entry');
   for (const page of migration.pages) {
@@ -151,10 +179,11 @@ export function pageContractIssues(root=ROOT) {
   }
   const registered = new Map(table.map(page=>[page.file,page]));
   for (const file of pagesIn(root)) if (!registered.has(file) && !frozen.has(file)) errors.push(`${file}: page has no delivery contract or frozen-debt reason`);
+  const held = compositionDebt(root,migration,accepted,registered,readOwned,errors);
   for (const page of table) {
     if (readOwned(page.file) == null) errors.push(`${page.file}: page contract has no owned page`);
     if (page.kind === 'redirect' && !redirectsOnly(readOwned(page.file) ?? '')) errors.push(`${page.file}: a redirect row must only redirect`);
-    if (page.view) {
+    if (page.view && !held.has(page.file)) {
       const entry = readOwned(page.file) ?? '';
       if (!rendersDeclaredView(page.file,entry,page.view)) errors.push(`${page.file}: page must render its declared view`);
       const source = readOwned(page.view) ?? '';
