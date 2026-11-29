@@ -7,12 +7,11 @@ import { useTheme } from './theme-provider';
 import { useLocale, useLocaleChange } from './locale-context';
 import { PageFrame, PageHeader, PageBody, HeaderTabs } from '@/shell/foundation/page';
 import { usePageTitle } from './foundation/page-title';
-import { backToLanding, GUEST_LANDING, landingHref, useLanding } from './foundation/landing';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 
 export function SettingsPage() {
   const locale = useLocale(), ar = locale === 'ar', changeLocale = useLocaleChange();
-  const session = useSession(), sessionState = useSessionState(), landing = useLanding();
+  const session = useSession(), sessionState = useSessionState();
   const { theme, cycleTheme } = useTheme();
   usePageTitle(ar ? 'الإعدادات' : 'Settings', locale);
   const [section, setSection] = useState('profile');
@@ -20,8 +19,14 @@ export function SettingsPage() {
     const tray = document.getElementById('main-content');
     if (!tray) return;
     const spy = () => {
-      const line = tray.getBoundingClientRect().top + tray.clientHeight * .3;
-      const active = ['profile','language','appearance'].filter(id => (document.getElementById(`settings-${id}`)?.getBoundingClientRect().top ?? Infinity) <= line).pop();
+      const top = tray.getBoundingClientRect().top, pinned = parseFloat(getComputedStyle(tray).scrollPaddingTop) || 0;
+      const active = ['profile','language','appearance'].filter(id => {
+        const node = document.getElementById(`settings-${id}`);
+        if (!node) return false;
+        // A section jumped to lands under the pinned header, which in a short window is below the usual line.
+        const landing = pinned + (parseFloat(getComputedStyle(node).scrollMarginTop) || 0) + 1;
+        return node.getBoundingClientRect().top <= top + Math.max(tray.clientHeight * .3, landing);
+      }).pop();
       if (active) setSection(active);
     };
     tray.addEventListener('scroll', spy, {passive:true});
@@ -40,7 +45,7 @@ export function SettingsPage() {
         setSection(id);
         document.getElementById(`settings-${id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
       }}/></div>}
-      actions={<ButtonLink prefetch variant="outline" disabled={!landing} href={landingHref(locale, landing ?? GUEST_LANDING)}>{landing ? backToLanding(locale, landing) : ar ? 'العودة' : 'Back'}</ButtonLink>}/>
+      actions={<ButtonLink prefetch variant="outline" href={`/${locale}/watches`}>{ar ? 'العودة إلى الساعات' : 'Back to watches'}</ButtonLink>}/>
     <PageBody><AnswerArrival view="settings"><div className="bt-settings-layout">
       <aside className="bt-settings-index"><Card><nav aria-label={sectionLabel}>{sectionLinks()}</nav><p className="bt-text">{ar ? 'تُحفظ تفضيلات المظهر واللغة في هذا المتصفح.' : 'Appearance and language are kept in this browser.'}</p></Card></aside>
       <div className="bt-page-example-stack">

@@ -25,7 +25,7 @@ import { openAtRest, PHONE_WIDTH } from '../visual/at-rest';
  * are named.
  */
 const ROUTES = [
-  { name: 'watches', route: '/watches' },
+  { name: 'home', route: '' },
   { name: 'about', route: '/about' },
 ] as const;
 

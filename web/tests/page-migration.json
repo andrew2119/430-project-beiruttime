@@ -49,6 +49,7 @@
     "web/shell/sticky-header.tsx":"2969ef32534ae35a8c72f8fd1cdeb71eb2c8a097d392358af43b3cbf9a9bfc62",
     "web/shell/route-icon.tsx":"b4506cd05af9d05776355e9282568730f9a99edb1db0603fe5af97300bdd98c6",
     "web/shell/layouts.tsx":"a861d5d005a982d9453a36620e9b810ac27fee29f2de2c48fda7687ef57cf6ed",
+    "web/shell/brand.tsx":"896b34d0704fa7a144bfb39dcd8dd4cb1e0089f9178a7d717f67290819f449a3",
     "web/shell/pwa.tsx":"5ed8a3bb02e6dcc46a612ef23be8ba2e419a14b6effda98350ec6168931e7ee1"
   },
   "composition": {
@@ -60,7 +61,6 @@
       {"file":"web/app/(business)/business/page.tsx","sha256":"5fdab66ddb313b28a58ad856a80a565dad023637053ef01d8344cad7c48ae839","view":"web/features/business/directory.tsx","viewSha256":"fda932793f26872e9cc2d686b39678ae584afec113e81003db254f94e8dfb308"},
       {"file":"web/app/(business)/business/review-history/page.tsx","sha256":"82dea774a25c79823eedab837e44194577cb904759dba8b864874a835ec132e7","view":"web/features/business/review-history.tsx","viewSha256":"37780e1e4fade6b90f05e848a38b1235475a49f4a885cdc90cee85d44336f20f"},
       {"file":"web/app/(cancellations)/cancellations/page.tsx","sha256":"2cdb5f0314cd4f0451a44c724c3efa2cef32b608017ec0400a46f9ef4545e2e0","view":"web/features/cancellations/page.tsx","viewSha256":"5cb18b59e5281fb5bb7bd32b2b4c53afb99dc819618898dd1a4c00fd783e1668"},
-      {"file":"web/app/(inbox)/inbox/page.tsx","sha256":"a2807d32434e97064ce530bf4f446ba9e19d5cbd6efb81eaa08068ff369cf1e9","view":"web/features/inbox/canonical.tsx","viewSha256":"bb6070790a51b6c5291a1a0a18e32076a87591c72b63b4fd193a2a3d68486095"},
       {"file":"web/app/(job-changes)/business/job-changes/page.tsx","sha256":"4f268c82e0bcef18baa7ce09e78935608755f39b6c5f1942af86c31a7a71fa52","view":"web/features/job-changes/view.tsx","viewSha256":"60a41861b6cdee857fab83dc0e6321bf85922e0148ad639e1f5a6f136b396b44"},
       {"file":"web/app/(listing-lifecycle)/seller/lifecycle/page.tsx","sha256":"56b9b3150fed4ef5ab984152a7b44011dbe546732167d1c056697d77951bb34f","view":"web/features/listing-lifecycle/view.tsx","viewSha256":"8bd34bbea0e431ff63eeb17a312c244e1ff3a675cee34c44db32fadc0e30ffe8"},
       {"file":"web/app/(passports)/passports/[passport_id]/page.tsx","sha256":"af473c75fef7164a901970e0abd476ebccf6619d5c668a7540ee54055e32c9c6","view":"web/features/passports/view.tsx","viewSha256":"cb9fc32a484a1b0e0c9702f64d579ab06c1a1d636b54c58202488f98b1498ce2"},
