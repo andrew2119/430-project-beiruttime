@@ -9,7 +9,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: vi.fn(),
 }));
 vi.mock('@/features/identity/session', () => ({ useSession: () => ({ access_fingerprint: 'synthetic' }), authenticatedRequest: vi.fn() }));
-vi.mock('@/features/pricing/s2-shared', () => ({
+vi.mock('@/features/pricing/quote-shared', () => ({
   useQuoteCopy: () => ({ locale: 'en', t: { issue: 'Issue quote', retry: 'Retry' } }),
   QuoteFailure: ({error}: {error?: Error}) => error ? <p role="alert">Access unavailable</p> : null,
 }));
@@ -34,8 +34,8 @@ describe('assessment context access', () => {
     state.context = {data,isPending:false,isError:phase==='failure',isFetching:phase==='refresh',error:phase==='failure'?new ApiError(503,'unavailable',''):null};
     const blocked = render();
     expect(blocked).toContain('Private diagnosis');
-    expect(blocked).toMatch(/<button[^>]*disabled=""[^>]*>Issue quote/);
+    expect(blocked).toMatch(/<button[^>]*disabled=""[^>]*><span class="bt-button-label">Issue quote/);
     state.context = {data,isPending:false,isError:false,isFetching:false};
-    expect(render()).toMatch(/<button(?![^>]*disabled)[^>]*>Issue quote/);
+    expect(render()).toMatch(/<button(?![^>]*disabled)[^>]*><span class="bt-button-label">Issue quote/);
   });
 });
