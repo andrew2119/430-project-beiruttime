@@ -29,7 +29,6 @@
     {"file":"web/app/(operator)/operations/dashboard/queues/[key]/page.tsx","route":"/operations/dashboard/queues/[key]","sha256":"5e42a2ca4fa446d228fe1b1277924dca7727da2016ec8923917f873830f977e1"},
     {"file":"web/app/(prices)/prices/page.tsx","route":"/prices","sha256":"c625f3d4a46e03c3bb41b5132cca0945496338541b6b9cfe01e06cad08b683b7"},
     {"file":"web/app/(private-seller)/seller/verification/page.tsx","route":"/seller/verification","sha256":"1cf4f1f34fbbb4c4fa8e10323078749b6c7f0336f38285c8c3a2443b9504426b"},
-    {"file":"web/app/(search)/search/page.tsx","route":"/search","sha256":"b4fb404fb2365322f1d7e97153da6669af027a7f99dca4b802e56bb7971dee57"},
     {"file":"web/app/(seller-dashboard)/seller/dashboard/page.tsx","route":"/seller/dashboard","sha256":"253222e96ea5bfff16eadb6d5dca6431dd953c913ae832d1593ea2bddc71766a"},
     {"file":"web/app/(service-directory)/services/page.tsx","route":"/services","sha256":"c764e732ad218f4a4a044fc703c74ad7a0ce8c5c7fbb07fcbf5c87e07ef2e7d2"},
     {"file":"web/app/(settings)/settings/page.tsx","route":"/settings","sha256":"891fb26330256ca587244898ed76c70166792e6eea213a90737ef7977ad0d7ce"},
