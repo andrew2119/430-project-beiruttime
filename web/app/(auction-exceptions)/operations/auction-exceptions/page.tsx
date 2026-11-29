@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { getLocale } from '@/shell/locale';
-import AuctionExceptions from '@/features/auction-exceptions/view';
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -9,6 +8,4 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function AuctionExceptionsPage() {
-  return <AuctionExceptions/>;
-}
+export { default } from '@/features/auction-exceptions/view';

@@ -40,11 +40,6 @@ async def execute(tx, command, authorize):
             ('closed_no_sale','closed_winner','ended_legacy_review') AND mode<>'ended_legacy_review'
             THEN 1 ELSE 0 END
             WHERE id=$1 RETURNING *''', command.auction_id, mode)
-    elif code == 'seller_ended':
-        # The only time move: the fixed end becomes now; the fixed-end guards still apply.
-        lot = await tx.fetchrow('''UPDATE auction_lots SET ends_at=$2,scheduled_ends_at=$2,
-            end_version=end_version+1,revision=revision+1 WHERE id=$1 RETURNING *''',
-            command.auction_id, now)
     pending_reason = code if state == 'pending' or code == 'allocation_pending' else None
     receipt = KernelReceipt(pending_reason=pending_reason,
         next_actor=responsible if pending_reason else None,

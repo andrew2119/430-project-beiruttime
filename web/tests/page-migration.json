@@ -55,6 +55,7 @@
   "composition": {
     "reason": "These registered routes do not yet render the shared page composition or share the read definition; each waits at its exact bytes for its scheduled rebuild.",
     "pages": [
+      {"file":"web/app/(auction-exceptions)/operations/auction-exceptions/page.tsx","sha256":"c507152e314d63be06bf0f9f198a9d1cfc2fa67dfd1a14d576d755447c8d58a6","view":"web/features/auction-exceptions/view.tsx","viewSha256":"26420470c07fc9f5e2c1b49cf7763d77810aa70d3d51eac9695c02d02841ebfc"},
       {"file":"web/app/(business)/business/contacts/page.tsx","sha256":"87f1addd20455235a735da48fa24a6faeb67aee4d47686ca731aa230234d0391","view":"web/features/business/contacts.tsx","viewSha256":"259d104ef99506c7f56f3bda13a05381a4f89aba4a9fc7f0df616adde6e2eb85"},
       {"file":"web/app/(business)/business/membership/page.tsx","sha256":"d6d7a9c72b206b37ebc27fd59bdef905102caf80fe184d51d9d8ef480bbb71a6","view":"web/features/business/membership.tsx","viewSha256":"38bd5461cf14b92746a71750b01ed7583bf6773357c17aa446a58d8046e03f80"},
       {"file":"web/app/(business)/business/page.tsx","sha256":"5fdab66ddb313b28a58ad856a80a565dad023637053ef01d8344cad7c48ae839","view":"web/features/business/directory.tsx","viewSha256":"fda932793f26872e9cc2d686b39678ae584afec113e81003db254f94e8dfb308"},

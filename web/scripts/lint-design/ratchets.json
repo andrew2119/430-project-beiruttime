@@ -27,7 +27,11 @@
     ]
   },
   "oneSystem": {
-    "strict": [],
+    "strict": [
+      "web/app/(auction-policy)/auction-policy/page.tsx",
+      "web/features/auction-policy/page.tsx",
+      "web/features/auction-policy/styles.css"
+    ],
     "files": {
       "packages/ui/src/dialog.tsx": {
         "raw-button": 1
@@ -76,8 +80,10 @@
       "web/app/internal/error.tsx": {
         "flat-action": 1
       },
+      "web/features/auction-exceptions/view.tsx": {
+        "flat-action": 4
+      },
       "web/features/auction-management/bid-slot.tsx": {
-        "flat-action": 4,
         "root-import": 1
       },
       "web/features/auction-management/notices-slot.tsx": {
@@ -88,16 +94,11 @@
         "flat-action": 8,
         "root-import": 1
       },
-      "web/features/auction-policy/page.tsx": {
-        "flat-action": 3,
-        "root-import": 1
-      },
       "web/features/auction-policy/panel.tsx": {
-        "flat-action": 1,
+        "flat-action": 2,
         "root-import": 1
       },
       "web/features/auction-policy/prebid-slot.tsx": {
-        "flat-action": 2,
         "root-import": 1
       },
       "web/features/audit-references/screen.tsx": {
@@ -177,27 +178,11 @@
       "web/features/business/verification.tsx": {
         "flat-action": 5
       },
-      "web/features/buy-now/checkout.tsx": {
-        "flat-action": 11,
-        "root-import": 1
-      },
-      "web/features/buy-now/hold-control.tsx": {
-        "root-import": 1
-      },
-      "web/features/buy-now/order-detail.tsx": {
-        "flat-action": 3,
-        "root-import": 1
-      },
       "web/features/buy-now/watch-slot.tsx": {
         "flat-action": 1,
         "root-import": 1
       },
       "web/features/buy-now/winner-slot.tsx": {
-        "flat-action": 3,
-        "root-import": 1
-      },
-      "web/features/cancellations/page.tsx": {
-        "flat-action": 6,
         "root-import": 1
       },
       "web/features/care-progress/view.tsx": {
@@ -227,7 +212,6 @@
         "flat-action": 3
       },
       "web/features/discovery/history.tsx": {
-        "flat-action": 3,
         "root-import": 1
       },
       "web/features/discovery/photo.tsx": {
@@ -386,10 +370,6 @@
       "web/features/passports/view.tsx": {
         "flat-action": 1
       },
-      "web/features/payments/checkout-payment.tsx": {
-        "flat-action": 6,
-        "root-import": 1
-      },
       "web/features/payout-recipients/page.tsx": {
         "flat-action": 3,
         "root-import": 1
@@ -421,7 +401,6 @@
         "root-import": 1
       },
       "web/features/proxy-bid/proxy-bid.tsx": {
-        "flat-action": 1,
         "root-import": 1
       },
       "web/features/quality/view.tsx": {

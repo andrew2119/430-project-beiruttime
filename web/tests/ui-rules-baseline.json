@@ -393,12 +393,6 @@
       "bt-style-opaque": 3
     }
   },
-  "web/features/proxy-bid/proxy-bid.tsx": {
-    "sha256": "fb37c3f8bf18880df7f6b096ad583585732fed6c74b23d513b17fc31f6e6ce99",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "web/features/request-drafts/request-drafts.tsx": {
     "sha256": "a5778b3e6f24b52508ecb7d0451253ffce88a6fc9cb2b57d6dd78088c88865d2",
     "counts": {
