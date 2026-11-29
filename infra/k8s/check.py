@@ -419,13 +419,13 @@ def check_web(railway, compose, objects):
     return origins
 
 
-# The whole minikube cluster: one node on the docker driver with all of Docker's CPUs and memory, and
+# The whole minikube cluster: one node on the docker driver sharing Docker's CPUs and memory uncapped, and
 # one port published on the machine, the site's NodePort on loopback.
 MINIKUBE = {
     'driver': 'docker',
     'nodes': 1,
-    'cpus': 'max',
-    'memory': 'max',
+    'cpus': 'no-limit',
+    'memory': 'no-limit',
     'ports': [f'127.0.0.1:{SITE_PORT}:{NODE_PORT}'],
 }
 

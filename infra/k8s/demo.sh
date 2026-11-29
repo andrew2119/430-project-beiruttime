@@ -165,11 +165,13 @@ step_cluster() {
     revision=$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
     [ "$revision" != '<no value>' ] || revision=''
     # Every pod runs with imagePullPolicy Never, so each image must now be on the node, built from the
-    # same commit (image ids can differ between the two Docker image stores, the labels cannot).
-    loaded=$(minikube --profile "$CLUSTER" ssh -- docker image inspect "$image" \
-      --format "'{{index .Config.Labels \"org.opencontainers.image.revision\"}}'" 2>/dev/null | tr -d '\r') \
-      || fail "$image is not on the minikube node after image load"
-    [ "$loaded" != '<no value>' ] || loaded=''
+    # same commit (image ids can differ between Docker and the node's image store, the labels cannot).
+    # crictl asks the node's own container runtime (containerd by default), whichever it is.
+    node_image=$(minikube --profile "$CLUSTER" ssh -- sudo crictl inspecti -o json "$image" 2>/dev/null \
+      | tr -d '\r') && [ -n "$node_image" ] || fail "$image is not on the minikube node after image load"
+    loaded=$(jq -r 'first(.. | objects | select(has("Labels")) | .Labels | objects
+      | .["org.opencontainers.image.revision"] // empty) // ""' <<<"$node_image") \
+      || fail "cannot read the labels of $image on the minikube node"
     [ "$loaded" = "$revision" ] || fail "$image on the node is from ${loaded:-elsewhere}, here from ${revision:-elsewhere}"
     printf '%s\t%s\t%s\n' "$image" "$(docker image inspect "$image" --format '{{.Id}}')" "$revision" >>"$WORK/images.tsv"
   done

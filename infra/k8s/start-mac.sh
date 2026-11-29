@@ -48,7 +48,7 @@ if [ ${#missing[@]} -gt 0 ]; then
 fi
 
 echo "Docker has $(docker info --format '{{.NCPU}}') CPUs and $(docker info --format '{{.MemTotal}}' \
-  | awk '{ printf "%.1f GiB", $1 / 1073741824 }') of memory; minikube takes all of it (minikube.yaml)."
+  | awk '{ printf "%.1f GiB", $1 / 1073741824 }') of memory; minikube shares it uncapped (minikube.yaml)."
 echo "Starting downloads the minikube node image, the Kubernetes images and the base images the build"
 echo "needs, unless Docker has them already (infra/k8s/MAC.md lists them with their sizes)."
 ask "Build and start the site now?" || stop "nothing started"
