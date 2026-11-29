@@ -19,16 +19,17 @@ import {
   text,
   useCopy,
 } from "./components";
+/** Whether this session sees the platform membership tool, which changes any business's access. */
+export function usePlatformMembershipAccess() {
+  return useSession()?.principal.permissions.includes("identity.membership.manage") ?? false;
+}
 export function PlatformMemberships() {
   const t = useCopy(),
     access = useAccessContext(),
     [business, setBusiness] = useState("");
   const [page,setPage]=useState(1);
   const {busy, onPending: setBusy, recovery} = usePendingCommands();
-  const session = useSession();
-  const canManage =
-    session?.principal.permissions.includes("identity.membership.manage") ??
-    false;
+  const canManage = usePlatformMembershipAccess();
   const query = useBusinessRead({
     queryKey: ["business-v2", "memberships", access.fingerprint, business,page],
     queryFn: () =>

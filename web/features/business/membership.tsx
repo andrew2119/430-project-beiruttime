@@ -6,21 +6,25 @@ import type { StaffMember, StaffWorkspace } from '@contracts/contracts-identity/
 import { useAccessContext } from '@/shell/access-context';
 import { businessRequest } from './transport';
 import { BusinessLoading, Feedback, Select, text, useCopy, Workspace, capabilityLabel } from './components';
-import { PlatformMemberships } from './platform-membership';
+import { PlatformMemberships, usePlatformMembershipAccess } from './platform-membership';
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands, type PendingChange } from './command-form';
 import { useLocale } from '@/shell/locale-context';
+import { useMyBusinesses } from './mine';
+import { ActionForm, ColleagueFinder, type FoundPerson } from './colleague-finder';
 const ordinary = ['business.stock.write', 'business.jobs.write', 'business.records.read'];
 
-export function StaffEditor({ data, member, refresh, busy=false, onPending }: {data: StaffWorkspace; member?: StaffMember; refresh: () => void; busy?: boolean; onPending?: PendingChange}) {
+/** Changes one colleague's access, or gives a confirmed new person their first access. */
+export function StaffEditor({ data, member, person, refresh, onCancel, busy=false, onPending }: {data: StaffWorkspace; member?: StaffMember; person?: FoundPerson; refresh: () => void; onCancel?: () => void; busy?: boolean; onPending?: PendingChange}) {
   const t = useCopy();
   const [permissions, setPermissions] = useState(member?.permissions ?? []);
   return <Card>
-    <h2>{member ? <bdi>{member.subject_id}</bdi> : t.grantAction}</h2>
-    {member && <p>{t[member.state]} · {t.revision} {member.revision}</p>}
+    <h2><bdi>{member ? member.display_name ?? member.subject_id : person?.display_name}</bdi></h2>
+    {(member?.email ?? person?.email) && <p><bdi dir="ltr">{member?.email ?? person?.email}</bdi></p>}
+    {member ? <p>{t[member.state]} · {t.revision} {member.revision}</p> : <p>{t.grantAction}</p>}
     <CommandForm disabled={busy} onPending={onPending} onComplete={refresh} submit={(form, operation) => {
       const replacement = data.replacements.find(item => item.subject_id === text(form, 'replacement'));
       return operation.send('/v2/business-staff/commands', {
-        actor_id: data.actor_id, subject_id: member?.subject_id ?? text(form, 'subject'),
+        actor_id: data.actor_id, subject_id: member?.subject_id ?? person?.id,
         organization_id: data.organization_id, expected_revision: member?.revision ?? 0,
         kind: text(form, 'kind'), permissions: permissions.filter(permission => ordinary.includes(permission) && data.ceiling.includes(permission)), reason: text(form, 'reason'),
         ceiling_revision: data.ceiling_revision,
@@ -28,7 +32,6 @@ export function StaffEditor({ data, member, refresh, busy=false, onPending }: {d
         replacement_id: replacement?.subject_id ?? null, replacement_revision: replacement?.revision ?? null,
       });
     }}>
-      {!member && <Input name="subject" label={t.subjectId} required />}
       <Select name="kind" label={t.decision} options={[
         {value:'grant',label:t.grantAction}, ...(member ? [{value:'suspend',label:t.suspend},{value:'remove',label:t.remove}] : []),
       ]} />
@@ -36,16 +39,20 @@ export function StaffEditor({ data, member, refresh, busy=false, onPending }: {d
         label={capabilityLabel(permission,t)} checked={permissions.includes(permission)}
         onCheckedChange={checked => setPermissions(values => checked ? [...values,permission] : values.filter(value => value !== permission))} />)}
       <Select name="replacement" label={t.replacement} options={[
-        {value:'',label:t.noReplacement}, ...data.replacements.filter(item => item.subject_id !== member?.subject_id).map(item => ({value:item.subject_id,label:item.subject_id})),
+        {value:'',label:t.noReplacement}, ...data.replacements.filter(item => item.subject_id !== member?.subject_id).map(item => ({value:item.subject_id,label:item.display_name ?? item.subject_id})),
       ]} />
       <Input name="reason" label={t.reason} required />
     </CommandForm>
+    {onCancel && <ActionForm busy={busy} label={t.searchAgain} onAction={onCancel} />}
   </Card>;
 }
 export default function Memberships() {
   const t = useCopy(), locale = useLocale(), access = useAccessContext();
   const [business, setBusiness] = useState(''), [page, setPage] = useState(1);
+  const [person, setPerson] = useState<FoundPerson | null>(null);
   const {busy, onPending: setBusy, recovery} = usePendingCommands();
+  const mine = useMyBusinesses(), platformTeam = usePlatformMembershipAccess();
+  const owned = (mine.data?.items ?? []).filter(item => item.role === 'owner');
   const query = useBusinessRead({
     queryKey: ['business-v2','staff',access.fingerprint,business,page],
     queryFn: () => businessRequest<StaffWorkspace>(`/v2/business-staff/workspaces/${encodeURIComponent(business)}?page=${page}&page_size=25`),
@@ -56,9 +63,14 @@ export default function Memberships() {
     busy, access.fingerprint, accessDenied(query.error),
   );
   return <Workspace title={t.membership} intro={t.staffHelp}>
-    <Card><form className="business-form" onSubmit={event => {
-      event.preventDefault(); if (busy) return; setPage(1); setBusiness(text(new FormData(event.currentTarget),'business'));
-    }}><Input name="business" label={t.businessId} required /><Button type="submit" disabled={busy}>{t.open}</Button></form></Card>
+    {mine.isLoading && <BusinessLoading />}
+    <Feedback error={mine.error} />
+    {mine.data && (owned.length ? <Card><form className="business-form" onSubmit={event => {
+      event.preventDefault(); if (busy) return; setPage(1); setPerson(null); setBusiness(text(new FormData(event.currentTarget),'business'));
+    }}><Select name="business" label={t.ownedBusiness} options={owned.map(item => ({value:item.id,label:item.name}))} />
+      <Button type="submit" disabled={busy}>{t.openStaff}</Button></form></Card>
+      // The platform team changes access with the tool below, so the owner advice is not for them.
+      : !platformTeam && <State title={t.noOwnedBusiness} body={t.noOwnedBusinessHelp} />)}
     {business && <Button disabled={busy} onClick={() => void query.refetch()}>{t.reload}</Button>}
     {business && query.isPending && <BusinessLoading />}
     <Feedback error={query.error} />
@@ -69,7 +81,8 @@ export default function Memberships() {
       <p>{t.replacementHelp}</p>
       {data.jobs.map(job => <p key={job.job_id}><bdi>{job.job_id}</bdi> · {t.responsible}: <bdi>{job.responsible_id}</bdi> · {t.revision} {job.revision}</p>)}
       {!data.can_manage ? <State title={t.forbidden} body={t.noAuthority} /> : !data.responsibilities_current ? <State kind="error" title={t.unavailable} body={t.replacementHelp} /> : <>
-        <StaffEditor key={`${business}:new:${data.ceiling_revision}`} data={data} busy={busy} onPending={setBusy} refresh={() => void query.refetch()} />
+        {person ? <StaffEditor key={`${business}:new:${person.id}:${data.ceiling_revision}`} data={data} person={person} busy={busy} onPending={setBusy}
+          refresh={() => { setPerson(null); void query.refetch(); }} onCancel={() => setPerson(null)} /> : <ColleagueFinder key={`${business}:find`} data={data} busy={busy} onConfirm={setPerson} />}
         {data.items.filter(member => member.ordinary && member.subject_id !== data.actor_id).map(member => <StaffEditor
           key={`${business}:${member.subject_id}:${member.revision}:${data.ceiling_revision}`} data={data} member={member} busy={busy} onPending={setBusy} refresh={() => void query.refetch()} />)}
       </>}
