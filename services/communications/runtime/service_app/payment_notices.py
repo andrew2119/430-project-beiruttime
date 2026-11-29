@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import time
 from uuid import UUID, uuid4
@@ -15,6 +16,7 @@ from .database import unit_of_work
 from .operations import OPERATIONS, destinations
 
 router = APIRouter()
+logger = logging.getLogger('beirut_time')
 
 
 class PaymentIntent(Contract):
@@ -179,6 +181,10 @@ async def tick(app, key):
             ORDER BY available_at,event_id FOR UPDATE SKIP LOCKED LIMIT 4)
             UPDATE l22_payment_notices n SET lease_token=$1,leased_until=now()+interval '30 seconds',attempts=attempts+1
             FROM due WHERE n.event_id=due.event_id RETURNING n.*''', lease)
+    if key is None and rows:
+        # Receipts stay held for recovery until the signing key is configured.
+        logger.error('payment_notice.signing_key_missing', extra={'fields': {
+            'setting': 'BT_SERVICE_AUTH_PRIVATE_KEY', 'held_for_recovery': len(rows)}})
     for row in rows:
         ok = key is not None and await deliver(app, row, lease, key)
         async with unit_of_work(app.state.pool) as tx:
@@ -199,7 +205,7 @@ async def tick(app, key):
 
 
 async def run(app, stop):
-    key = os.environ.get('BT_SERVICE_AUTH_PRIVATE_KEY', '')
+    key = os.environ.get('BT_SERVICE_AUTH_PRIVATE_KEY', '').replace('\\n','\n')
     # Runtime discovery mounts this receiver before worker startup.
     subscribed = frozenset({'payment-notice.v3'}) if any(
         route.path == '/internal/v3/payment-events' and route.endpoint is receive

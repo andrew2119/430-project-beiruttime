@@ -5,11 +5,15 @@ from contextlib import asynccontextmanager
 from bt_bulkheads import DependencyClient
 from types import FunctionType
 from bt_runtime.app.main import create_app as foundation_app
+from bt_runtime.app.settings import Settings
 from . import database
 from .discovery import runtime_discover as discover
 
 
 def create_app(settings=None):
+    settings = settings or Settings()
+    settings.auth_public_key = settings.auth_public_key.replace('\\n','\n')
+    settings.service_auth_public_key = settings.service_auth_public_key.replace('\\n','\n')
     # Bind service-local discovery and migration checks without changing shared state.
     composition = FunctionType(foundation_app.__code__,
         {**foundation_app.__globals__, 'discover': discover, 'db': database},
