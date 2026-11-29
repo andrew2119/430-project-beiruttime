@@ -160,6 +160,25 @@ async def maintenance(organization_id: UUID, request: Request):
     return {'profile': {**public_profile(row, business), 'published': row['published']} if row else None}
 
 
+@router.get('/maintenance/{organization_id}/choices')
+async def business_choices(organization_id: UUID, request: Request, limit: int = Query(default=20, ge=1, le=20), after: UUID | None = None):
+    # Identifiers only: the business sees that a customer currently chooses it, never who the customer is.
+    actor = await scoped_principal(request, organization_id)
+    require_scope(actor, 'business.jobs.write', organization_id)
+    await official(request, organization_id)
+    async with request.app.state.pool.acquire() as tx:
+        boundary = None
+        if after is not None:
+            boundary = await tx.fetchrow('SELECT updated_at,id FROM directory_choices WHERE id=$1 AND organization_id=$2', after, organization_id)
+            if boundary is None:
+                raise PublicError('invalid_cursor', 'Reload the list of customer choices.', status=422)
+        rows = await tx.fetch('''SELECT id,purpose,updated_at FROM directory_choices WHERE organization_id=$1
+            AND ($2::timestamptz IS NULL OR (updated_at,id) < ($2,$3::uuid)) ORDER BY updated_at DESC,id DESC LIMIT $4''',
+            organization_id, boundary['updated_at'] if boundary else None, boundary['id'] if boundary else None, limit + 1)
+    items = [{'id': str(row['id']), 'purpose': row['purpose'], 'chosen_at': row['updated_at'].isoformat()} for row in rows[:limit]]
+    return {'items': items, 'next_after': items[-1]['id'] if len(rows) > limit else None}
+
+
 @router.get('/businesses/{organization_id}')
 async def business(organization_id: UUID, request: Request):
     async with request.app.state.pool.acquire() as tx:

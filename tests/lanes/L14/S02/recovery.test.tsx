@@ -9,20 +9,21 @@ vi.mock('@tanstack/react-query',()=>({
  useQueryClient:()=>({}),
 }));
 vi.mock('@/features/identity/session',()=>({authenticatedRequest:vi.fn(),useSession:()=>null}));
-vi.mock('@/features/pricing/quote-shared',async()=>{
- const en=(await import('../../../../web/features/pricing/quote-en.json')).default;
- const ar=(await import('../../../../web/features/pricing/quote-ar.json')).default;
+vi.mock('@/features/pricing/s2-shared',async()=>{
+ const en=(await import('../../../../web/features/pricing/s2-en.json')).default;
+ const ar=(await import('../../../../web/features/pricing/s2-ar.json')).default;
  return {useQuoteCopy:()=>({locale:state.locale,t:state.locale==='ar'?ar:en}),quoteBase:'/quotes',
  post:(body:unknown,key:string)=>({body:JSON.stringify(body),headers:{'Idempotency-Key':key}}),expiry:()=>'',
  QuoteFailure:({error}:{error:unknown})=>error?<p>Recovery</p>:null,
- QuoteDesk:()=>null,QuoteGate:()=>null,QuoteLoading:()=>null,QuoteScope:()=>null,SamplePolicy:()=>null,useQuoteScope:()=>({}),fill:(text:string)=>text};
+ QuoteDesk:()=>null,QuoteGate:()=>null,QuoteScope:()=>null,SamplePolicy:()=>null,useQuoteScope:()=>({})};
 });
-vi.mock('@beirut-time/ui/foundation',()=>({
- Badge:({children}:{children:React.ReactNode})=><span>{children}</span>,
- Button:({children,disabled,busy}:{children:React.ReactNode;disabled?:boolean;busy?:boolean})=><button disabled={disabled||busy}>{children}</button>,
+vi.mock('@beirut-time/ui',()=>({
+ BidiReference:({children}:{children:React.ReactNode})=><span>{children}</span>,
+ Button:({children,disabled}:{children:React.ReactNode;disabled?:boolean})=><button disabled={disabled}>{children}</button>,
  ButtonLink:()=>null,Card:({children}:{children:React.ReactNode})=><section>{children}</section>,
- Checkbox:({label,checked,disabled}:{label:string;checked:boolean;disabled?:boolean})=><label><input type="checkbox" checked={checked} disabled={disabled} readOnly/>{label}</label>,
- Input:()=>null,Textarea:()=>null,State:()=>null,
+ Checkbox:({children,checked,disabled}:{children:React.ReactNode;checked:boolean;disabled:boolean})=><label><input type="checkbox" checked={checked} disabled={disabled} readOnly/>{children}</label>,
+ Input:()=>null,Textarea:()=>null,LoadingRows:()=>null,SectionState:()=>null,
+ StatusBadge:({children}:{children:React.ReactNode})=><span>{children}</span>,
 }));
 import { Issue, Review } from '../../../../web/features/repair-quotes/repair-page';
 import { authenticatedRequest } from '../../../../web/features/identity/session';

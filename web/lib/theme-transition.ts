@@ -6,8 +6,9 @@ import type { Theme } from './theme';
 type Transition = { finished: Promise<void>; skipTransition: () => void };
 type ThemeDocument = Document & { startViewTransition?: (update: () => void) => Transition };
 
-/** New controls use this path; existing preference controls retain their pacing.
- * Every control claims the same intent, so late old callbacks cannot win. */
+/** One document crossfade on the theme step and the standard curve, started
+ * in the same task as the click. Every control claims the same intent, so a
+ * late callback from an older change cannot win. */
 export function changeTheme(next: Theme, apply: (theme: Theme) => void, animate: boolean): void {
   const doc = typeof document === 'undefined' ? undefined : document as ThemeDocument;
   let transition: Transition | undefined;
@@ -22,7 +23,7 @@ export function changeTheme(next: Theme, apply: (theme: Theme) => void, animate:
     apply(next);
   };
   const duration = readMotionToken('--bt-motion-theme');
-  if (!doc || !animate || prefersReducedMotion() || !duration || !readEasingToken('--bt-ease-colour') || typeof doc.startViewTransition !== 'function') {
+  if (!doc || !animate || prefersReducedMotion() || !duration || !readEasingToken('--bt-ease-standard') || typeof doc.startViewTransition !== 'function') {
     doc?.documentElement.removeAttribute('data-bt-theme-transition');
     update();
     intent.release();

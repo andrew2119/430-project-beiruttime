@@ -4,8 +4,8 @@ import { quoteDecision, stableOperation } from '../../../web/features/pricing/qu
 import { parseMinor, money, editableAmount } from '../../../web/features/pricing/money';
 import { offerRoute } from '../../../web/features/offers/admission';
 import type { AssessedQuote } from '../../../packages/contracts-pricing/quotes/assessed';
-import en from '../../../web/features/pricing/quote-en.json';
-import ar from '../../../web/features/pricing/quote-ar.json';
+import en from '../../../web/features/pricing/s2-en.json';
+import ar from '../../../web/features/pricing/s2-ar.json';
 const quote={revision:1,terms_digest:'a'.repeat(64),lines:[{id:'required',kind:'part',amount_minor:400000,mandatory:true},{id:'optional',kind:'labor',amount_minor:100000,mandatory:false}],assessment_fee_minor:0,policy:{revision:2,buyer_fee_bps:0,business_fee_bps:500,seller_commission_bps:500}} as AssessedQuote;
 describe('exact USD job terms',()=>{
  it('does not charge an unselected optional line',()=>{const result=selectedAmounts(quote,['required']);expect(result.payable_minor).toBe(400000);expect(result.labor_minor).toBe(0);expect(result.seller_net_minor+result.seller_commission_minor).toBe(400000);});

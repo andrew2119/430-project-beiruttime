@@ -19,7 +19,7 @@ import OrderDetail from '../buy-now/order-detail';
 import { Select } from '@beirut-time/ui';
 
 const session=vi.hoisted(()=>({access_fingerprint:'visual-owner',principal:{actor:{subject_id:'00000000-0000-4000-8000-000000000001'},permissions:['orders.intake','orders.manage'],organization_grants:[]}}));
-vi.mock('@/features/identity/session',()=>({useSession:()=>session,useSessionState:()=>'authenticated',authenticatedRequest:vi.fn(),refreshSession:vi.fn(),signInHref:(next:string,locale:string)=>`/${locale}/account?next=${encodeURIComponent(next)}`}));
+vi.mock('@/features/identity/session',()=>({useSession:()=>session,authenticatedRequest:vi.fn(),refreshSession:vi.fn(),signInHref:(next:string,locale:string)=>`/${locale}/account?next=${encodeURIComponent(next)}`}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:session.access_fingerprint,roles:['buyer']})}));
 vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn()})}));
 const id='00000000-0000-4000-8000-000000000005';
@@ -41,13 +41,14 @@ function InboxFixture({notices}:{notices:Inbox}) {
   return <InboxPage/>;
 }
 describe('Buyer-area presentation contract',()=>{
-  it.each(['en','ar'] as const)('uses shared page headers, true navigation links and the public fee rule in %s',locale=>{
+  it.each(['en','ar'] as const)('uses shared page headers, true navigation links and menu-backed selects in %s',locale=>{
+    client.setQueryData(['l07','visual-owner','quotes'],{items:[]});
     const html=render(<PricingPage/>,locale);
     expect(html).toContain('hx-head');expect(html).toContain('data-opt="A"');
     expect(html).toContain(`href="/${locale}/inbox"`);expect(html).toContain('aria-current="page"');
-    expect(html).toContain(`href="/${locale}/help#help-fees"`);expect(html).toContain('type="radio"');
-    expect(html).not.toContain('<select');expect(html).not.toContain('pg-chonk');
-    expect(html).toContain('bt-state');
+    expect(html).toContain('ui-select');expect(html).toContain('aria-haspopup="menu"');
+    expect(html).not.toContain('<select');expect(html).toContain('pg-chonk');
+    expect(html).toContain('buyer-section-state');
   });
   it('keeps the controlled currency Select correct for USD → LBP → USD switch-back',()=>{
     const onValueChange=vi.fn();
@@ -59,7 +60,7 @@ describe('Buyer-area presentation contract',()=>{
     }
     expect(onValueChange).not.toHaveBeenCalled();
   });
-  it('picks readiness from the buyer's own lists with no reference, revision or dead button',()=>{
+  it('retains non-binding readiness, disabled payment and offer-send controls',()=>{
     const draftSubject='00000000-0000-4000-8000-000000000007';
     client.setQueryData<Readiness>(['l07','visual-owner','readiness',{reservation:'',quote:''}],{
       release:{payment:false,send_offer:false,accept_offer:false},reservation:{status:'not_selected'},
@@ -67,14 +68,11 @@ describe('Buyer-area presentation contract',()=>{
         currency:'USD',amount_minor:50000,revision:1,updated_at:'2030-01-01T00:00:00Z',status:'draft'}],
     });
     const html=render(<BuyingPage/>);
-    expect(html).toContain('bt-fold-group');
-    expect(button(html,buyingCopy.pickReservation)).not.toContain('disabled=""');
-    expect(button(html,buyingCopy.pickQuote)).not.toContain('disabled=""');
-    expect(html).not.toContain(draftSubject);expect(html).toContain(buyingCopy.draft);
+    expect(html).toContain('pg-list-item');expect(html).toContain('ui-select');
+    expect(html).toContain(draftSubject);expect(html).toContain(buyingCopy.draft);
     expect(button(html,buyingCopy.edit)).not.toContain('disabled=""');
-    expect(html).not.toMatch(/<button[^>]*disabled=""/);
-    expect(html).not.toContain('name="draft_subject"');expect(html).not.toContain('name="draft_revision"');
-    expect(html).toContain(buyingCopy.draftNeedsQuote);
+    expect(button(html,buyingCopy.sendOffer)).toContain('disabled=""');
+    expect(button(html,buyingCopy.pay)).toContain('disabled=""');
   });
   it('says the fee preview does not match the order instead of calling the service unavailable',()=>{
     client.setQueryData<Readiness>(['l07','visual-owner','readiness',{reservation:id,quote:''}],{
@@ -84,7 +82,6 @@ describe('Buyer-area presentation contract',()=>{
     const html=render(<BuyingPage reservationId={id}/>);
     expect(html).toContain(buyingCopy.bindingMismatch);
     expect(html).not.toContain(buyingCopy.unavailable);
-    expect(html).toContain(`href="/en/checkout/${id}"`);expect(html).toContain(buyingCopy.payFromReservation);
   });
   it.each(['en','ar'] as const)('renders the shared switch, unread status and independent notice actions in %s',locale=>{
     const copy=locale==='ar'?inboxAr:inboxEn;
