@@ -7,7 +7,7 @@ Import `{ useSession, useSessionState, authenticatedRequest, refreshSession, sig
 `authenticatedRequest<T>(gatewayPath, RequestInit & {accessFingerprint?: string})` adds the current memory-only Bearer token, attempts one coordinated refresh after 401, preserves cancellation and uses the foundation request deadline/error parser. For JSON, supply Content-Type application/json, JSON.stringify(body) and an Idempotency-Key per logical command (retain that key for uncertain retries). Example:
 
 ```tsx
-const result = await authenticatedRequest<MyDTO>('/api/web/v1/orders/v1/reservations', {
+const result = await authenticatedRequest<MyDTO>('/api/web/v1/orders/v1/exact-reservations', {
   method: 'POST', accessFingerprint: session.access_fingerprint, headers: {'Content-Type':'application/json','Idempotency-Key': operationId},
   body: JSON.stringify(command)
 });
