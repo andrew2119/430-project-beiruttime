@@ -22,7 +22,8 @@ test('every rail row names its motion and only the current row shows the halo', 
   for (const icon of halos) expect(icon.halo).toBe(icon.active ? 1 : 0);
 });
 
-test('hovering a row changes its colour and never replays the icon motion', async ({ page }) => {
+test('hovering a row changes its colour and never replays the icon motion', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'touch has no hover');
   const row = page.locator('.bt-shell-rail .bt-shell-navigation .bt-destination:not([aria-current])').first();
   const resting = await row.evaluate(node => getComputedStyle(node).backgroundColor);
   await row.hover();
@@ -37,7 +38,7 @@ test('footer and dock icons never draw the halo', async ({ page }) => {
 });
 
 test.describe('reduced motion', () => {
-  test.use({ reducedMotion: 'reduce' });
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
   test('pressing a destination keeps the glyph still', async ({ page }) => {
     const row = page.locator('.bt-shell-rail').getByRole('link', { name: 'Our perspective', exact: true });
     await row.click();

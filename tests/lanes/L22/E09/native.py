@@ -1256,6 +1256,9 @@ class Execution:
                 need(len(raw) <= 1048576, 'bounded-product-result')
                 result = json.loads(raw)
                 # HTTP success can also carry a business denial.
+                if payment and isinstance(result, dict):
+                    need((result.get('status'), result.get('code')) != ('denied', 'recovery_assignment_missing'),
+                         'orders-payment-recovery-assignment-missing')
                 for pointer, expected in step['expect'].items():
                     actual = result
                     for part in pointer.split('/'):

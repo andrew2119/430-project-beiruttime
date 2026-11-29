@@ -50,19 +50,19 @@ function privateReadImport(file,specifier) {
   const target = specifier.startsWith('@/') ? resolve('/web',specifier.slice(2)) : specifier.startsWith('.') ? resolve(dirname('/'+file),specifier) : '';
   if (!target.startsWith('/web/lib/page-speed/')) return false;
   const name = target.slice('/web/lib/page-speed/'.length).replace(/\.[jt]sx?$/,'').replace(/\/index$/,'');
-  if (['definition','read','paged','arrival','address','areas','shown'].includes(name)) return false;
+  if (['definition','read','arrival','address'].includes(name)) return false;
   const owners = {
-    scope:['web/lib/page-speed/memory.ts','web/lib/page-speed/provider.tsx','web/lib/page-speed/definition.ts','web/lib/page-speed/engine.ts','web/lib/page-speed/pages.ts','web/lib/page-speed/read.ts','web/lib/page-speed/paged.ts'],
+    scope:['web/lib/page-speed/memory.ts','web/lib/page-speed/provider.tsx','web/lib/page-speed/definition.ts','web/lib/page-speed/engine.ts','web/lib/page-speed/pages.ts','web/lib/page-speed/read.ts'],
     memory:['web/lib/page-speed/provider.tsx','web/shell/shell-boundary.tsx'],
-    provider:['web/lib/page-speed/read.ts','web/lib/page-speed/paged.ts','web/lib/page-speed/arrival.tsx','web/lib/page-speed/mount.tsx','web/shell/foundation/shell.tsx'],
-    engine:['web/lib/page-speed/mount.tsx'],settle:['web/lib/page-speed/engine.ts'],mount:['web/lib/page-speed/loader.tsx'],running:['web/lib/page-speed/mount.tsx','web/shell/foundation/destination.tsx'],
+    provider:['web/lib/page-speed/read.ts','web/lib/page-speed/arrival.tsx','web/lib/page-speed/mount.tsx','web/shell/foundation/shell.tsx'],
+    engine:['web/lib/page-speed/mount.tsx'],mount:['web/lib/page-speed/loader.tsx'],running:['web/lib/page-speed/mount.tsx','web/shell/foundation/destination.tsx'],
     delay:['web/shell/foundation/destination.tsx'],pages:['web/lib/page-speed/engine.ts','web/shell/foundation/destination.tsx'],'pages.json':['web/lib/page-speed/pages.ts','web/shell/foundation/page-registry.ts'],loader:['web/shell/foundation/shell.tsx'],
-    policy:['web/lib/page-speed/scope.ts','web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts','web/lib/page-speed/paged.ts','web/lib/page-speed/engine.ts','web/lib/page-speed/settle.ts'],
+    policy:['web/lib/page-speed/scope.ts','web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts','web/lib/page-speed/engine.ts'],
   };
   return !owners[name]?.includes(file);
 }
 export function directReadIssues(file,source) {
-  const importOwners = ['web/lib/page-speed/scope.ts','web/lib/page-speed/provider.tsx','web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts','web/lib/page-speed/paged.ts','web/lib/page-speed/settle.ts','web/lib/background-load.ts'];
+  const importOwners = ['web/lib/page-speed/scope.ts','web/lib/page-speed/provider.tsx','web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts'];
   const queryOwners = ['web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts'];
   const tree = ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true), errors = [];
   const specifier = value=>{if (/^@tanstack\/react-query(?:\/|$)/.test(value) && !importOwners.includes(file)) errors.push(`${file}: use shared page reads instead of a direct query import`);if (privateReadImport(file,value)) errors.push(`${file}: private page cache/warming parts have one integration owner`);};
@@ -109,27 +109,6 @@ export function redirectsOnly(source) {
   const call = body.length === 1 && ts.isExpressionStatement(body[0]) ? body[0].expression : null;
   return !markup && !!call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && names.has(call.expression.text);
 }
-/** The names a module exports as values: declarations, export lists and
- * re-exports; types and the default export are no read. */
-export function exportedNames(file, source) {
-  const tree = ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true), names = new Set();
-  const exported = node=>node.modifiers?.some(mod=>mod.kind === ts.SyntaxKind.ExportKeyword) && !node.modifiers.some(mod=>mod.kind === ts.SyntaxKind.DefaultKeyword || mod.kind === ts.SyntaxKind.DeclareKeyword);
-  for (const node of tree.statements) {
-    if (ts.isVariableStatement(node) && exported(node)) for (const declaration of node.declarationList.declarations) {if (ts.isIdentifier(declaration.name)) names.add(declaration.name.text);}
-    if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && exported(node) && node.name) names.add(node.name.text);
-    if (ts.isExportDeclaration(node) && !node.isTypeOnly && node.exportClause && ts.isNamedExports(node.exportClause)) for (const element of node.exportClause.elements) if (!element.isTypeOnly) names.add(element.name.text);
-  }
-  return names;
-}
-/** A feature's read id names the read itself, `web/features/<area>/<file>.ts#<export>`,
- * in the contract's own folder, so the page table can load it by that name. */
-export function readIdIssues(root, page, folder) {
-  const match = /^(web\/features\/[a-z0-9-]+\/[a-zA-Z0-9_-]+\.ts)#([A-Za-z_$][\w$]*)$/.exec(page.read);
-  if (!match || !match[1].startsWith(`${folder}/`)) return [`${page.route}: read id must be ${folder}/<file>.ts#<export>`];
-  const file = join(root,match[1]);
-  if (!existsSync(file)) return [`${page.route}: read id names a missing file ${match[1]}`];
-  return exportedNames(match[1],readFileSync(file,'utf8')).has(match[2]) ? [] : [`${page.route}: ${match[1]} does not export ${match[2]}`];
-}
 export function featurePageContracts(root=ROOT) {
   const entries = [], owners = new Map();
   const directory = join(root,'web/features');
@@ -146,7 +125,6 @@ export function pageContractIssues(root=ROOT) {
   let features;
   try {features = featurePageContracts(root);} catch {return ['Invalid feature delivery contract'];}
   const table = [...json(root,PAGE_TABLE), ...(existsSync(join(root,PUBLIC_PAGE_TABLE)) ? json(root,PUBLIC_PAGE_TABLE) : []), ...features.entries], migration = json(root,MIGRATION), errors = validatePageTable(table,features.owners);
-  for (const page of features.entries) if (page.kind === 'reads') errors.push(...readIdIssues(root,page,features.owners.get(page)));
   if (errors.length) return errors;
   const readOwned = file=>{try {const actual = realpathSync(join(root,file)), path = relative(realpathSync(root),actual);if (path === '..' || path.startsWith('../') || isAbsolute(path)) throw new Error('outside');return readFileSync(actual,'utf8');} catch {errors.push(`${file}: source is missing or outside this checkout`);return null;}};
   if (!migration.reason?.trim() || !Array.isArray(migration.pages)) return [...errors,'Migration debt needs its reason and exact pages'];

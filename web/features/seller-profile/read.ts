@@ -1,50 +1,37 @@
 'use client';
-import { useEffect } from 'react';
-import { definePageRead, scopeReference, warmPageRead, type PageReads } from '@/lib/page-speed/definition';
-import { useScopeReference } from '@/lib/page-speed/read';
+import { useEffect, useState } from 'react';
+import { definePageRead } from '@/lib/page-speed/definition';
 import { request } from '@/lib/api/client';
 import { validateProfile } from './validate';
 import { useAccessContext } from '@/shell/access-context';
 import { replacePageQuery } from '@/lib/page-speed/address';
-import { sellerPage } from './page';
 export const sellerRead = definePageRead({
  key:(id:string,page:number,operation:string)=>['public-profile.v1',id,page,operation],
  ask:(signal,id,page,operation)=>request<unknown>(`/api/web/v1/identity/public-profiles/${encodeURIComponent(id)}?page=${page}&operation_id=${encodeURIComponent(operation)}`,{signal}).then(value=>validateProfile(value,id,page,operation)),
- warm:'safe',
+ warm:'open-only', fresh:0,
 });
-
-/** One operation reference per person, seller and page: a warm and the open share it. */
-const operationKey=(person:string|null,id:string,page:number)=>`public-profile|${person===null?'public':`member:${person}`}|${id}|${page}`;
-const pageOf=(query:URLSearchParams)=>{const pages=query.getAll('page');return sellerPage(pages.length<=1?pages[0]:pages);};
-const only=(values:string[])=>values.length===1?values[0]:null;
-
-/** The address keeps the reference across a document reload, for the page it names; it grants no access. */
-function savedOperation(page:number):string|null {
- const query=new URL(window.location.href).searchParams;
- return pageOf(query)===page?only(query.getAll('profile_read')):null;
-}
-
-/** Locale changes and retries keep the reference; changed access or page replaces it. */
+/** The shared scope owns cancellation and access-bound answers. */
 export function useSellerRead(id:string,page:number) {
- const person=useAccessContext().fingerprint ?? null;
- const operation=useScopeReference(operationKey(person,id,page),()=>savedOperation(page));
- useEffect(()=>{if (operation) replacePageQuery({profile_read:operation});},[operation]);
- return operation?sellerRead(id,page,operation):null;
+ const scope=useAccessContext().fingerprint;
+ const [reference,setReference]=useState<{id:string;page:number;scope:string|null;operation:string}|null>(null);
+ const current=reference?.id===id && reference.page===page && reference.scope===scope?reference:null;
+ useEffect(()=>{
+  if (current) return;
+  const saved=new URL(window.location.href).searchParams.getAll('profile_read');
+  const operation=!reference && saved.length===1 && /^[a-zA-Z0-9-]{1,80}$/.test(saved[0]) ? saved[0] : crypto.randomUUID();
+  replacePageQuery({profile_read:operation});
+  let active=true;
+  queueMicrotask(()=>{if (active) setReference({id,page,scope,operation});});
+  return ()=>{active=false;};
+ },[id,page,scope,current,reference]);
+ return current?sellerRead(id,page,current.operation):null;
 }
 
-/** Current permission is read again when access changes in place. */
 export function useSellerRefresh(refetch:()=>unknown,enabled:boolean) {
  useEffect(()=>{
   const refresh=()=>{if (enabled) void refetch();};
   window.addEventListener('bt:access-change',refresh);
-  return ()=>{window.removeEventListener('bt:access-change',refresh);};
+  window.addEventListener('focus',refresh);
+  return ()=>{window.removeEventListener('bt:access-change',refresh);window.removeEventListener('focus',refresh);};
  },[enabled,refetch]);
 }
-
-/** The profile's first read, asked when a seller link is glanced at or opened. */
-export const sellerPageReads:PageReads=({scope,person,params,query})=>{
- const id=params.id, page=pageOf(query);
- if (!id) return;
- const operation=scopeReference(scope,operationKey(person,id,page),only(query.getAll('profile_read')));
- return warmPageRead(scope,sellerRead(id,page,operation));
-};

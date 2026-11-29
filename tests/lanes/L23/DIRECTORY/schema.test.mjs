@@ -27,7 +27,7 @@ test('services declares its feature-owned page and shared read composition',()=>
   assert.equal(declaration.file,'web/app/(service-directory)/services/page.tsx');
   assert.equal(declaration.view,'web/features/service-directory/view.tsx');
   assert.equal(declaration.kind,'reads');
-  assert.equal(declaration.read,'web/features/service-directory/reads.ts#directoryRead');
+  assert.equal(declaration.read,'usePageRead');
   assert.equal(declaration.proof,'owed');
   const view=readFileSync(new URL(declaration.view,root),'utf8');
   assert.ok(view.includes('<PageFrame>')&&view.includes('<PageHeader ')&&view.includes('usePageRead('));

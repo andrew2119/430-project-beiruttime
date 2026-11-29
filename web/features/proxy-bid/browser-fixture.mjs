@@ -29,7 +29,7 @@ const server=http.createServer(async(req,res)=>{
   if(path.endsWith('/availability'))return send({watch_id:id(6),listing_id:id(3),sale_mode:'fixed',status:'available',revision:1,is_demo:true});
   if(path==='/v1/orders')return send({items:mode==='empty'?[]:[order]});
   if(path==='/v1/orders/'+id(5))return send({order,history:[{action:'reserve',reason:'sample',revision:1,occurred_at:now}]});
-  if(path==='/v1/reservations')return send({id:id(12),request_id:'visual-reserve',status:'succeeded',resource_id:id(5),order});
+  if(path==='/v1/exact-reservations')return send({id:id(12),request_id:'visual-reserve',status:'succeeded',resource_id:id(5),order});
   if(path.endsWith('/transitions')||path.endsWith('/intake'))return send({id:id(12),request_id:'visual-operation',status:'succeeded',resource_id:id(5)});
   if(path==='/v1/quotes'&&req.method==='GET')return send({items:mode==='empty'?[]:[currentQuote]});
   if(path==='/v1/quotes'&&req.method==='POST'){currentQuote={...quote,...body};return send(currentQuote);}

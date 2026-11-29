@@ -47,7 +47,7 @@ it('declares the private page with its owned shared view and read identity',()=>
     kind:'reads',
     reason:expect.any(String),
     content:'[data-page-answer]',
-    read:'web/features/fit-measurement/api.ts#contextRead',
+    read:String(contextKey(scope,'current')[0]),
     proof:'owed',
   });
   const view=readFileSync(new URL('./view.tsx',import.meta.url),'utf8');

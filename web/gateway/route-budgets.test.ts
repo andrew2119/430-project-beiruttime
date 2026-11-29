@@ -210,7 +210,6 @@ it.each([
 });
 
 it.each([
-  ['POST', '/v1/reservations', 58600],
   ['GET', '/v1/orders', 7400],
   ['GET', '/v1/operations/test-record', 7400],
   ['GET', '/v1/orders/test-record', 12400],

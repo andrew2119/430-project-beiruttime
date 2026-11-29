@@ -10,7 +10,7 @@ import { inspectSource } from './ui-source.mjs';
 import { cleanupBoundaryHash } from './check-foundation-boundary.mjs';
 import { committedHistory, cssDeclarations, ledgerRegressions, regressions } from './check-ui-rules.mjs';
 import { createStartingPage, startingFiles } from './new-page.mjs';
-import { directReadIssues, exportedNames, PAGE_TABLE, pageContractIssues, readIdIssues, redirectsOnly, validatePageTable } from './check-page-contract.mjs';
+import { directReadIssues, PAGE_TABLE, pageContractIssues, redirectsOnly, validatePageTable } from './check-page-contract.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)),'../..'), rootFile = 'web/app/layout.tsx';
 const root = readFileSync(join(ROOT,rootFile),'utf8');
 const hash = source=>createHash('sha256').update(source).digest('hex');
@@ -153,33 +153,3 @@ test('compatibility rebuilds must render their declared canonical view',()=>temp
     } finally {writeFileSync(path,original);}
   }
 }));
-
-test('a read id names the exported read beside its own page, in one form',()=>{
-  const directory = mkdtempSync(join(tmpdir(),'page-read-id-'));
-  try {
-    mkdirSync(join(directory,'web/features/notes'),{recursive:true});
-    writeFileSync(join(directory,'web/features/notes/reads.ts'),"import {definePageRead} from '@/lib/page-speed/definition';\nconst inner = definePageRead({});\nexport const notesRead = inner;\nexport function notesPage(){}\nexport {inner as namedRead};\nexport type NotesRead = typeof inner;\nexport default inner;\n");
-    const page = read=>({route:'/notes',kind:'reads',read});
-    assert.deepEqual(readIdIssues(directory,page('web/features/notes/reads.ts#notesRead'),'web/features/notes'),[]);
-    assert.deepEqual(readIdIssues(directory,page('web/features/notes/reads.ts#namedRead'),'web/features/notes'),[]);
-    for (const [read,words] of [['notes','must be'],['web/features/notes/reads.ts','must be'],['web/features/notes/reads.tsx#notesRead','must be'],['web/features/other/reads.ts#notesRead','must be'],['web/features/notes/../other/reads.ts#notesRead','must be'],['web/features/notes/missing.ts#notesRead','missing file'],['web/features/notes/reads.ts#absentRead','does not export'],['web/features/notes/reads.ts#NotesRead','does not export'],['web/features/notes/reads.ts#inner','does not export'],['web/features/notes/reads.ts#default','does not export']]) {
-      const issues = readIdIssues(directory,page(read),'web/features/notes');
-      assert.equal(issues.length,1,read);assert.ok(issues[0].includes(words),`${read}: ${issues[0]}`);
-    }
-    assert.deepEqual([...exportedNames('a.ts','export declare const hidden: number; export let a = 1, b = 2; export class C {} export {a as d}; export type {C as E};')].sort(),['C','a','b','d']);
-  } finally {rmSync(directory,{recursive:true,force:true});}
-});
-test('every feature read id on disk resolves to an export of that feature',()=>{
-  const directory = join(ROOT,'web/features');
-  for (const folder of execFileSync('git',['-C',ROOT,'ls-files','web/features/*/delivery-contract.json'],{encoding:'utf8'}).trim().split('\n').map(file=>dirname(file))) {
-    const declared = JSON.parse(readFileSync(join(ROOT,folder,'delivery-contract.json'),'utf8'));
-    for (const page of (Array.isArray(declared) ? declared : [declared]).filter(page=>page.kind === 'reads')) assert.deepEqual(readIdIssues(ROOT,page,folder),[],`${page.route} in ${directory}`);
-  }
-});
-test('the settle watch, paged reads and background loads keep their single owners',()=>{
-  assert.ok(directReadIssues('web/features/new/view.tsx',"import {watchSettle} from '@/lib/page-speed/settle';").length);
-  assert.deepEqual(directReadIssues('web/lib/page-speed/engine.ts',"import {watchSettle} from './settle';"),[]);
-  for (const name of ['paged','areas','shown','arrival']) assert.deepEqual(directReadIssues('web/features/new/view.tsx',`import {x} from '@/lib/page-speed/${name}';`),[],name);
-  for (const file of ['web/lib/page-speed/paged.ts','web/lib/page-speed/settle.ts','web/lib/background-load.ts']) assert.deepEqual(directReadIssues(file,"import {useQuery} from '@tanstack/react-query';"),[],file);
-  assert.ok(directReadIssues('web/features/new/view.tsx',"import {useQuery} from '@tanstack/react-query';").length);
-});

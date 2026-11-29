@@ -73,7 +73,7 @@ class RunnerProof(unittest.TestCase):
 
     def test_invalid_race_contract_fails_closed(self):
         async def proof():
-            candidate = {"id": "buyer", "path": "/api/web/v1/orders/v1/reservations", "method": "POST"}
+            candidate = {"id": "buyer", "path": "/api/web/v1/orders/v1/exact-reservations", "method": "POST"}
             runner = Runner(
                 "http://localhost:3000",
                 {"steps": [{"id": "bad-race", "capability": "exclusive_reservation", "race": [candidate, candidate]}]},
@@ -84,7 +84,7 @@ class RunnerProof(unittest.TestCase):
                 base_url="http://localhost:3000",
                 transport=httpx.MockTransport(
                     lambda request: httpx.Response(
-                        200, json={"status": "succeeded", "order": {"state": "awaiting_payment"}}
+                        200, json={"status": "succeeded", "order": {"state": "awaiting_notification"}}
                     )
                 ),
             )
@@ -121,7 +121,7 @@ class RunnerProof(unittest.TestCase):
                     "actor": name,
                     "operation_key": "stable-" + name,
                     "method": "POST",
-                    "path": "/api/web/v1/orders/v1/reservations",
+                    "path": "/api/web/v1/orders/v1/exact-reservations",
                     "body": {"watch_id": "one-physical-watch", "quote_id": "quote-" + name, "expected_revision": 1},
                 }
                 for name in ("one", "two")
@@ -142,14 +142,14 @@ class RunnerProof(unittest.TestCase):
                 name = request.headers["Authorization"].removeprefix("Bearer ")
                 if name == "one" and not double:
                     return httpx.Response(
-                        200, json={"status": "denied", "payment_authority": False, "code": "watch_unavailable"}
+                        200, json={"status": "denied", "code": "watch_committed", "watch": {"id": "one-physical-watch"}}
                     )
                 return httpx.Response(
                     200,
                     json={
                         "status": "succeeded",
                         "order": {
-                            "state": "awaiting_payment",
+                            "state": "awaiting_notification",
                             "buyer_id": "foreign" if foreign else name,
                             "watch_id": "one-physical-watch",
                             "total_minor": 100,

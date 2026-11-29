@@ -554,11 +554,14 @@ before subsequent requests. The grant uses Identity's one-time seal and audit.
 The native Orders payment route checks the retained recovery assignment. Use
 the ordinary product journey to establish that authority once Orders exposes a
 supported command for newly created orders. Keep the buyer authorization and
-stable idempotency key on the payment attempt. The current release returns
-`recovery_assignment_unavailable` for a payable order with no assignment. The
-launcher records `orders-payment-recovery-assignment-command` in this case.
-The baseline fails and connected payment proof remains owed until the Orders
-command is available. The release build and service replacement cases still
+stable idempotency key on the payment attempt. A release that assigns the
+configured payments operator when an order is reserved refuses a payment start
+with `recovery_assignment_missing` when no operator was assigned, before any
+attempt exists. The launcher records `orders-payment-recovery-assignment-missing`
+in this case. An earlier release returns `recovery_assignment_unavailable` for
+a payable order with no assignment, which the launcher records as
+`orders-payment-recovery-assignment-command`. Either way the baseline fails and
+connected payment proof remains owed until the order has its assignment. The release build and service replacement cases still
 run and record their own outcomes.
 
 For Catalog and Orders requests that act on behalf of a business, add

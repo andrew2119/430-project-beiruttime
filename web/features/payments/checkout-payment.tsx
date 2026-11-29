@@ -31,6 +31,12 @@ function persist(owner:string,id:string,value:Pending|null){
   }catch{/* Storage must never change an acknowledged outcome. */}
 }
 
+// A start refused for a missing payments operator happens before any attempt, so nothing was charged.
+export function paymentErrorText(error:unknown,t:typeof en){
+  if(!(error instanceof ApiError))return t.unavailable;
+  return error.code==='recovery_assignment_missing'?t.notStarted:error.status<500?t.denied:t.unavailable;
+}
+
 export default function CheckoutPayment({orderId,onRefresh}:{orderId:string;onRefresh:()=>void}){
   const session=useSession();
   return session?<Payment key={session.access_fingerprint+orderId} orderId={orderId} owner={session.access_fingerprint} onRefresh={onRefresh}/>:null;
@@ -91,6 +97,6 @@ function Payment({orderId,owner,onRefresh}:{orderId:string;owner:string;onRefres
     {quote&&data&&financial&&movement==='none'&&!paid&&data.payable&&(!attempt||attempt.state==='declined')&&<>{needsReview&&<Checkbox checked={acceptedTotal} disabled={busy||!!pending} onChange={event=>setAcceptedTotal(event.target.checked)}>{t.acceptQuote}</Checkbox>}<Segmented aria-label={t.method} value={route} onChange={v=>{if(busy||pending)return;setRoute(v as PaymentRoute);if(data.order.notified_at)void run(`${root}/orders/${orderId}/payment-method`,{expected_revision:data.order.revision,route:v});}} options={(['card','whish','omt'] as const).map(value=>({value,label:t[value]}))}/>{routeDeadline&&<p>{t.routeDeadline}: {date(routeDeadline)}</p>}<Button disabled={busy||!!pending||!data.payable||!routeOpen||(needsReview&&!acceptedTotal)} onClick={()=>void run(`${root}/orders/${orderId}/payment-attempts`,{expected_revision:data.order.revision,route,quote_revision:quote.revision,total_minor:quote.payable_minor,currency:quote.currency})}>{busy?t.loading:attempt?t.newAttempt:t.start}</Button></>}
     {attempt&&<><StatusBadge hue={attempt.state==='confirmed'?'green':attempt.state==='declined'?'pink':'orange'}>{t[attempt.state]}</StatusBadge><p>{t.reference}: <BidiReference>{attempt.reference}</BidiReference></p>{financial&&movement==='none'&&!paid&&attempt.state==='pending'&&<div className="checkout-actions">{(['confirmed','declined','pending'] as const).map(outcome=><Button key={outcome} variant={outcome==='confirmed'?'default':'outline'} disabled={busy||!!pending} onClick={()=>void run(`${root}/payment-attempts/${attempt.id}/simulate`,{outcome})}>{outcome==='confirmed'?t.pay:outcome==='declined'?t.decline:t.leavePending}</Button>)}</div>}</>}
     {pending&&<><p role="status">{t.uncertain}</p><Button disabled={busy||!financial} onClick={()=>void run(pending.path,{})}>{busy?t.loading:t.retry}</Button></>}
-    {!!error&&<p role="alert">{error instanceof ApiError&&error.status<500?t.denied:t.unavailable}{error instanceof ApiError&&error.requestId&&<> {t.support}: <BidiReference>{error.requestId}</BidiReference></>}</p>}
+    {!!error&&<p role="alert">{paymentErrorText(error,t)}{error instanceof ApiError&&error.requestId&&<> {t.support}: <BidiReference>{error.requestId}</BidiReference></>}</p>}
   </Card>;
 }

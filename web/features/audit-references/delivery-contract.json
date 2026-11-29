@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Private owner references require current operator, organization and record permission on every read.",
   "content": "[data-page-answer]",
-  "read": "web/features/audit-references/read.ts#auditRead",
+  "read": "audit-references.v1",
   "proof": "owed"
 }

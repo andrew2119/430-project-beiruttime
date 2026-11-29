@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Private buyer wrist target; current scoped authority is required on every read and write.",
   "content": "[data-page-answer]",
-  "read": "web/features/fit-measurement/api.ts#contextRead",
+  "read": "fit-measurement.v1",
   "proof": "owed"
 }

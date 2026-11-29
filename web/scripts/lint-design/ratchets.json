@@ -47,6 +47,9 @@
       "web/app/(brand-decisions)/business/customizations/page.tsx": {
         "root-import": 1
       },
+      "web/app/(browse)/watches/page.tsx": {
+        "root-import": 1
+      },
       "web/app/(buyer)/buyer/auctions/[listingId]/page.tsx": {
         "flat-action": 1,
         "root-import": 1
@@ -66,6 +69,9 @@
       },
       "web/app/(reduction)/care/reduction/error.tsx": {
         "flat-action": 2
+      },
+      "web/app/(service-directory)/services/page.tsx": {
+        "root-import": 1
       },
       "web/app/global-error.tsx": {
         "raw-button": 1
@@ -239,11 +245,11 @@
       },
       "web/features/discovery/search-view.tsx": {
         "flat-action": 6,
-        "hand-built-card": 1,
+        "hand-built-card": 2,
         "root-import": 1
       },
       "web/features/discovery/seller-view.tsx": {
-        "flat-action": 4,
+        "flat-action": 5,
         "root-import": 1
       },
       "web/features/discovery/similar.tsx": {

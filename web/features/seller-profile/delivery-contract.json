@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Current permitted public seller identity and released-sale history",
   "content": "Identity, permitted city, membership, verification, sales, reviews and paginated listings",
-  "read": "web/features/seller-profile/read.ts#sellerRead",
+  "read": "public-profile.v1",
   "proof": "owed"
 }

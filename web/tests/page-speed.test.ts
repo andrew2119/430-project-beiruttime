@@ -2,13 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryObserver } from '@tanstack/react-query';
 import { createReadScope, type ReadScope } from '../lib/page-speed/scope';
 import { clearPageReadMemory, pageReadMemory, rememberPageInput } from '../lib/page-speed/memory';
-import { asRouteWarmRead, definePageRead, definePagedRead, foregroundRead, keptPageAnswer, optionsFor, pagedOptionsFor, warmPageRead } from '../lib/page-speed/definition';
-import { isPageRetrying } from '../lib/page-speed/read';
+import { definePageRead, keptPageAnswer, optionsFor, warmPageRead } from '../lib/page-speed/definition';
 import { ANSWER_FRESH_MS, ANSWER_HELD_MS } from '../lib/page-speed/policy';
 import { delayedPending } from '../lib/page-speed/delay';
 import { replacePageQuery } from '../lib/page-speed/address';
 import { demoRequest, demoRead } from '../internal/page/reads';
-import { BACKGROUND_LOAD } from '../lib/background-load';
 import { demoAnswer } from '../internal/page/demo-data';
 import { GET } from '../app/api/internal/page-data/route';
 import { NextRequest } from 'next/server';
@@ -22,40 +20,6 @@ describe('the actual shared read/cache contract, not a network timing proof',()=
     const current = scope(), pending = deferred<number>(), ask = vi.fn(()=>pending.promise), question = definePageRead({key:(id:string)=>['example',id],ask,warm:'safe'});
     const warming = warmPageRead(current,question('one')), opening = current.client.fetchQuery(optionsFor(current,question('one')));expect(ask).toHaveBeenCalledOnce();pending.resolve(7);await warming;expect(await opening).toBe(7);
     expect(await current.client.fetchQuery(optionsFor(current,question('one')))).toBe(7);expect(ask).toHaveBeenCalledOnce();expect(question('one').fresh).toBe(ANSWER_FRESH_MS);expect(current.client.getQueryDefaults([])).toEqual({});expect(optionsFor(current,question('one')).gcTime).toBe(ANSWER_HELD_MS);
-  });
-  it('paged intent and the visible page share the first cursor and never warm its successor',async()=>{
-    const current = scope(), ask = vi.fn(async (_signal: AbortSignal, cursor: number) => ({cursor, next: cursor + 1}));
-    const read = definePagedRead({key: (category: string) => ['paged', category], ask, first: 0, next: page => page.next, warm: 'safe'})('one');
-    await asRouteWarmRead(read).warmFirst(current);
-    const answer = await current.client.fetchInfiniteQuery(pagedOptionsFor(current, read));
-    expect(answer).toEqual({pages: [{cursor: 0, next: 1}], pageParams: [0]});expect(ask).toHaveBeenCalledOnce();
-  });
-  it('speculation never truncates a stale cursor chain already held at the same key',async()=>{
-    const current = scope(), ask = vi.fn(async (_signal: AbortSignal, cursor: number) => ({cursor, next: cursor + 1}));
-    const read = definePagedRead({key: () => ['held-cursors'], ask, first: 0, next: page => page.next, warm: 'safe', fresh: 0})();
-    const options = pagedOptionsFor(current, read);
-    const held = await current.client.fetchInfiniteQuery({...options, pages: 3});
-    expect(held.pageParams).toEqual([0, 1, 2]);expect(ask).toHaveBeenCalledTimes(3);
-    await asRouteWarmRead(read).warmFirst(current);
-    expect(ask).toHaveBeenCalledTimes(3);expect(current.client.getQueryData(options.queryKey)).toBe(held);
-  });
-  it('retry is signaled only for a still-pending first answer after a failed attempt',()=>{
-    expect(isPageRetrying({data: undefined, isFetching: true, failureCount: 0}, {})).toBe(false);
-    expect(isPageRetrying({data: undefined, isFetching: true, failureCount: 1}, {})).toBe(true);
-    expect(isPageRetrying({data: undefined, isFetching: true, failureCount: 1}, {background: true})).toBe(false);
-    expect(isPageRetrying({data: 0, isFetching: true, failureCount: 1}, {})).toBe(false);
-    expect(isPageRetrying({data: undefined, isFetching: false, failureCount: 1}, {})).toBe(false);
-  });
-  it.each([true, false])('an enabled foreground observer votes for a shared key regardless of order (%s)', backgroundFirst=>{
-    const current = scope(), key = ['same'], ask = async () => 1;
-    current.client.setQueryData(key, 1);
-    const dock = new QueryObserver(current.client, {queryKey:key,queryFn:ask,meta:BACKGROUND_LOAD});
-    const page = new QueryObserver(current.client, {queryKey:key,queryFn:ask});
-    const first = (backgroundFirst ? dock : page).subscribe(()=>{}), second = (backgroundFirst ? page : dock).subscribe(()=>{});
-    const query = current.client.getQueryCache().find({queryKey:key})!;
-    expect(foregroundRead(query)).toBe(true);
-    (backgroundFirst ? second : first)();expect(foregroundRead(query)).toBe(false);
-    (backgroundFirst ? first : second)();
   });
   it('a real QueryObserver retains content while stale data refreshes and on a failed refresh',async()=>{
     const current = scope(), next = deferred<number>(), ask = vi.fn().mockResolvedValueOnce(3).mockImplementationOnce(()=>next.promise).mockRejectedValueOnce(new Error('offline'));
@@ -81,14 +45,14 @@ describe('the actual shared read/cache contract, not a network timing proof',()=
     vi.stubGlobal('window',{});const first = pageReadMemory('a');first.client.setQueryData(['example'],1);expect(pageReadMemory('a')).toBe(first);expect(pageReadMemory('a').client.getQueryData(['example'])).toBe(1);
     const next = pageReadMemory('b');expect(first.valid()).toBe(false);expect(next.client.getQueryCache().getAll()).toHaveLength(0);clearPageReadMemory();expect(next.valid()).toBe(false);expect(pageReadMemory('b')).not.toBe(next);
   });
-  it('keyboard intent on a frozen route reaches the next adopted first answer with the same arrival as a pointer',()=>{
-    vi.stubGlobal('window',{});rememberPageInput('pointer');const first = pageReadMemory('a');rememberPageInput('keyboard');expect(pageReadMemory('a')).toBe(first);expect(first.claimArrival('not-yet-shown')).toBe(true);expect(first.claimArrival('not-yet-shown')).toBe(false);clearPageReadMemory();expect(pageReadMemory('b').input).toBe('keyboard');rememberPageInput('pointer');
+  it('keyboard intent on a frozen route reaches the next adopted first answer without a fade',()=>{
+    vi.stubGlobal('window',{});rememberPageInput('pointer');const first = pageReadMemory('a');rememberPageInput('keyboard');expect(pageReadMemory('a')).toBe(first);expect(first.claimArrival('not-yet-shown')).toBe(false);clearPageReadMemory();expect(pageReadMemory('b').input).toBe('keyboard');rememberPageInput('pointer');
   });
   it('open-only questions never warm, malformed policies fail closed and arrival never replays',async()=>{
     const current = scope(), ask = vi.fn(async()=>1), question = definePageRead({key:()=>['audited'],ask,warm:'open-only'})();await warmPageRead(current,question);expect(ask).not.toHaveBeenCalled();expect(await current.client.fetchQuery(optionsFor(current,question))).toBe(1);
     for (const fresh of [Infinity,-1,NaN,ANSWER_FRESH_MS+1]) expect(()=>definePageRead({key:()=>['bad'],ask,warm:'safe',fresh})).toThrow();expect(()=>definePageRead({key:()=>[],ask,warm:'safe'})()).toThrow();
     const specification = {key:()=>['fixed-policy'],ask,warm:'open-only' as 'safe'|'open-only'}, fixed = definePageRead(specification);specification.warm='safe';expect(fixed().warm).toBe('open-only');expect(Object.isFrozen(fixed())).toBe(true);expect(Object.isFrozen(fixed().key)).toBe(true);
-    expect(current.claimArrival('page')).toBe(true);expect(current.claimArrival('page')).toBe(false);expect(current.claimArrival('held', true)).toBe(false);expect(current.claimArrival('held')).toBe(false);current.input = 'keyboard';expect(current.claimArrival('other')).toBe(true);current.input = 'pointer';expect(current.claimArrival('other')).toBe(false);
+    expect(current.claimArrival('page')).toBe(true);expect(current.claimArrival('page')).toBe(false);current.input = 'keyboard';expect(current.claimArrival('other')).toBe(false);current.input = 'pointer';expect(current.claimArrival('other')).toBe(false);
   });
 });
 describe('real local review endpoint and bounded parser, no domain write/read',()=>{

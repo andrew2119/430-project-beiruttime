@@ -13,6 +13,34 @@ import { listingApiFor, scopedHref } from "./api";
 import { copy, type Copy } from "./copy";
 import { correctionFields } from "./validation";
 
+const WAITING: Record<string, keyof Copy> = {
+  possession_proof_required: "waitingForSeller",
+  possession_review_required: "waitingForReviewer",
+  possession_review_suspended: "waitingForSuspendedReview",
+  duplicate_stock_review_required: "waitingForStockReview",
+};
+/** A publication waiting for a person's review says who acts next and when, not that it failed. */
+export function ReviewWaiting({ error, t, locale, revision, retry }: {
+  error: ApiError; t: Copy; locale: string; revision: boolean; retry?: () => void;
+}) {
+  const { pending_reason: reason, next_actor: actor, next_review_at: at, subject_id: listing } = error.details;
+  const due = typeof at === "string" && !Number.isNaN(Date.parse(at))
+    ? new Date(at).toLocaleString(locale, { timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short" }) : null;
+  const key = typeof reason === "string" ? WAITING[reason] : undefined;
+  const step = key === "waitingForReviewer" && actor === "operator" ? "waitingForAssignment" : key ?? "waitingForReview";
+  const body = [revision ? t.waitingRevisionVisible : t.waitingDraftPrivate, t[step], due && actor !== "seller" ? t.waitingExpected.replace("{time}", due) : ""]
+    .filter(Boolean).join(" ");
+  return (
+    <div role="status">
+      <State title={key === "waitingForStockReview" ? t.waitingStockTitle : key ? t.waitingTitle : t.waitingReviewTitle} body={body}>
+        {actor === "seller" && typeof listing === "string" && (
+          <ButtonLink href={`/${locale}/seller/verification?listing=${encodeURIComponent(listing)}#possession`}>{t.startPossessionProof}</ButtonLink>
+        )}
+        {retry && <Button variant="outline" onClick={retry}>{t.checkAgain}</Button>}
+      </State>
+    </div>
+  );
+}
 export function Failure({
   error,
   t,
@@ -28,6 +56,8 @@ export function Failure({
 }) {
   const pathname = usePathname(),
     search = useSearchParams().toString();
+  if (error instanceof ApiError && error.status === 409 && error.code === "publication_review_pending")
+    return <ReviewWaiting error={error} t={t} locale={locale} revision={revision} retry={retry} />;
   const code = error instanceof ApiError ? error.code : "";
   const denied = error instanceof ApiError && error.status === 401;
   const messages:Record<string,string> = {
@@ -35,6 +65,7 @@ export function Failure({
     edit_pending:t.editPending,listing_frozen:t.revisionBlocked,
     auction_edit_denied:t.revisionBlocked,edit_denied:t.revisionBlocked,
     sale_mode_frozen:t.saleModeFrozen,
+    seller_scope_required:t.sellerScopeRequired,
     publication_review_pending:revision ? t.revisionReviewPending : t.publicationReviewPending,
     publication_review_denied:revision ? t.revisionReviewDenied : t.publicationReviewDenied,
   };
@@ -44,13 +75,24 @@ export function Failure({
   const fields = correctionFields(
     error instanceof ApiError ? error.details.fields : null,
   );
+  // A person in several selling businesses picks the one this page acts for.
+  const businesses = code === "seller_scope_required" && error instanceof ApiError && Array.isArray(error.details.organizations)
+    ? error.details.organizations.filter((id): id is string => typeof id === "string") : [];
+  const here = pathname + (search ? "?" + search : "");
   return (
     <div role="alert">
-      <State kind="error" title={denied ? t.signIn : t.errorTitle} body={message}>
+      <State kind="error" title={denied ? t.signIn : code === "seller_scope_required" ? t.sellerScopeTitle : t.errorTitle} body={message}>
       {fields.length > 0 && (
         <ul className="le-field-errors">
           {fields.map((field) => (
             <li key={field}>{t[field]}</li>
+          ))}
+        </ul>
+      )}
+      {businesses.length > 0 && (
+        <ul className="le-field-errors">
+          {businesses.map((id) => (
+            <li key={id}><Link href={scopedHref(here, id)}>{t.sellForBusiness} <BidiReference>{id}</BidiReference></Link></li>
           ))}
         </ul>
       )}
@@ -64,7 +106,7 @@ export function Failure({
           {t.signIn}
         </ButtonLink>
       ) : (
-        retry && <Button onClick={retry}>{t.retry}</Button>
+        retry && businesses.length === 0 && <Button onClick={retry}>{t.retry}</Button>
       )}
       {error instanceof ApiError && error.requestId && (
         <small>

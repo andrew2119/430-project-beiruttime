@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
+import { Skeleton } from '@beirut-time/ui';
 import ServiceDirectory from '@/features/service-directory/view';
 import { getLocale } from '@/shell/locale';
-import ServicesLoading from './loading';
-export async function generateMetadata() { return {title:{absolute:(await getLocale()) === 'ar' ? 'العناية الرسمية · بيروت تايم' : 'Official care · Beirut Time'}}; }
-export default function ServicesPage() {
-  return <Suspense fallback={<ServicesLoading/>}><ServiceDirectory/></Suspense>;
+export default async function ServicesPage() {
+  const locale = await getLocale();
+  return <Suspense fallback={<Skeleton label={locale==='ar'?'جارٍ تحميل الدليل…':'Loading the directory…'}/>}><ServiceDirectory/></Suspense>;
 }

@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Assigned private-sale inspection requires current access, paid readiness and expert custody.",
   "content": "form",
-  "read": "web/features/private-inspection/api.ts#inspectionRead",
+  "read": "private-inspection",
   "proof": "owed"
 }

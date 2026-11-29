@@ -12,6 +12,18 @@ spec = importlib.util.spec_from_file_location(
     'connected_walkthrough', Path(__file__).with_name('connected_walkthrough.py'))
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+PUBLICATION_DRIVER = module.ROOT / '.github/ci/walkthrough.py'
+
+
+def publication_driver():
+    """The checked-in driver that runs publication with a scripted review, when this tree has one."""
+    if not PUBLICATION_DRIVER.is_file():
+        return None
+    driver_spec = importlib.util.spec_from_file_location('publication_driver', PUBLICATION_DRIVER)
+    driver = importlib.util.module_from_spec(driver_spec)
+    with patch.object(sys, 'path', list(sys.path)):  # the driver adds its own helper folder
+        driver_spec.loader.exec_module(driver)
+    return driver
 
 
 class NativeWalkthroughTests(unittest.TestCase):
@@ -114,6 +126,82 @@ class NativeWalkthroughTests(unittest.TestCase):
             True: {'exit_code': None, 'timed_out': True, 'exception_type': 'TimeoutExpired',
                    'failure_category': 'timeout', 'http_status': None, 'upstream': None},
         })
+
+    def test_a_listing_waiting_for_its_review_is_the_expected_publication_step(self):
+        tag = module.PUBLICATION_FAILURE_PREFIX
+        waiting = tag + b'{"category":"publication_review_pending","http_status":409,"upstream":"identity"}\n'
+        outage = tag + b'{"category":"publication_review_pending","http_status":503,"upstream":"identity"}\n'
+        with patch.object(self.walk, 'login'), patch.object(self.walk, 'call') as http, \
+                patch('builtins.print') as printed, \
+                patch.object(module, 'run_publication_child',
+                             side_effect=[(1, waiting), (1, outage), (1, waiting), (1, waiting)]):
+            with self.assertRaises(Exception) as held:
+                self.walk.run_phase('publication')
+            self.assertEqual(type(held.exception).__name__, 'PublicationWaiting', held.exception)
+            self.assertIn('listing possession review', str(held.exception))
+            self.assertNotIn('publication', self.walk.state.get('completed_phases', []))
+            with self.assertRaisesRegex(RuntimeError, '^Local command failed;'):
+                self.walk.publication()
+            with patch.object(module, 'Walkthrough', return_value=self.walk), \
+                    patch.object(module.sys, 'argv', ['walkthrough', 'publication', '--backend',
+                                                     'native', '--run-dir', str(self.run)]):
+                with self.assertRaises(SystemExit) as stopped:
+                    module.main()
+            self.assertEqual(stopped.exception.code, module.REVIEW_WAITING_EXIT)
+            self.assertEqual(module.REVIEW_WAITING_EXIT, 3)
+            # The all command stops at the waiting listing with the same status and never runs later phases.
+            real_phase, ran = self.walk.run_phase, []
+            def phase(name):
+                ran.append(name)
+                if name == 'publication':
+                    real_phase(name)
+            with patch.object(module, 'Walkthrough', return_value=self.walk), \
+                    patch.object(self.walk, 'run_phase', side_effect=phase), \
+                    patch.object(module.sys, 'argv', ['walkthrough', 'all', '--backend',
+                                                     'native', '--run-dir', str(self.run)]):
+                with self.assertRaises(SystemExit) as stopped:
+                    module.main()
+            self.assertEqual(stopped.exception.code, module.REVIEW_WAITING_EXIT)
+            self.assertEqual(ran, ['accounts', 'bootstrap', 'onboard', 'contacts', 'publication'])
+        http.assert_not_called()
+        self.assertEqual(printed.call_count, 2)
+        for call in printed.call_args_list:
+            self.assertIn('rerun publication', call.args[0].args[0])
+        self.assertNotIn('publication', self.walk.state.get('completed_phases', []))
+        kinds = sorted(json.loads(path.read_text())['exception_type'] for path in self.run.glob('publication-child-*.json'))
+        self.assertEqual(kinds, ['PublicationUnavailable'] + ['PublicationWaiting'] * 3)
+
+    def test_a_publication_stop_at_a_possession_review_stays_recognisable_to_its_driver(self):
+        driver = publication_driver()
+        tag = module.PUBLICATION_FAILURE_PREFIX
+        waiting = tag + b'{"category":"publication_review_pending","http_status":409,"upstream":"identity"}\n'
+        with patch.object(self.walk, 'login'), patch.object(self.walk, 'call') as http, \
+                patch.object(module, 'run_publication_child', return_value=(1, waiting)):
+            # A caller that drives publication itself stops on RuntimeError, as on every unfinished command.
+            with self.assertRaises(RuntimeError) as stopped:
+                self.walk.run_phase('publication')
+        self.assertIsInstance(stopped.exception, module.PublicationWaiting)
+        self.assertNotIn('publication', self.walk.state.get('completed_phases', []))
+        http.assert_not_called()
+        [path] = self.run.glob('publication-child-*.json')
+        record = json.loads(path.read_text())
+        self.assertEqual(record, {'exit_code': 1, 'timed_out': False, 'exception_type': 'PublicationWaiting',
+                                  'failure_category': 'publication_review_pending', 'http_status': 409,
+                                  'upstream': 'identity'})
+        if driver is None:
+            return
+        # The driver's hold: the same six fields, and the same exit, category and upstream.
+        hold = json.loads(driver.HOLD)
+        self.assertEqual(set(record), set(hold))
+        for field in ('exit_code', 'timed_out', 'failure_category', 'upstream'):
+            self.assertEqual(record[field], hold[field], field)
+        # The answer the driver was written for is still the hold it reviews.
+        pending = tag + json.dumps(driver.coordinator.PENDING).encode() + b'\n'
+        entry = {'imports': 0}
+        with patch.object(self.walk, 'login'), patch.object(self.walk, 'call'), \
+                patch.object(module, 'run_publication_child', return_value=(1, pending)):
+            self.assertIsInstance(driver.attempt(self.walk, self.walk.run_phase, entry), RuntimeError)
+        self.assertEqual(entry['imports'], 1)
 
     def test_bootstrap_fresh_login_and_checkpoint(self):
         events = []
@@ -327,7 +415,7 @@ class NativeWalkthroughTests(unittest.TestCase):
 
     def test_pending_mutations_reuse_exact_command_after_restart(self):
         for service, route in (('auction', '/v1/auctions/lot/bids'),
-                               ('orders', '/v1/reservations')):
+                               ('orders', '/v1/exact-reservations')):
             with self.subTest(service=service):
                 self.walk.state = {'accounts': {'buyer-a': {'access_token': 'private-token'}}}
                 self.walk.phase = 'bids' if service == 'auction' else 'purchases'

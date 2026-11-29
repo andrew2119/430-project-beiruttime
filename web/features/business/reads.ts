@@ -1,5 +1,5 @@
 'use client';
-import { definePageRead, warmPageRead, type PageRead, type PageReads } from '@/lib/page-speed/definition';
+import { definePageRead, type PageRead } from '@/lib/page-speed/definition';
 import { usePageRead } from '@/lib/page-speed/read';
 import { businessRequest } from './transport';
 import { pagedRequest } from './pagination';
@@ -52,7 +52,3 @@ export const businessRouteReads = {
   '/business/membership': () => null,
   '/operations/verification': (access: string | null) => reviewQueueRead(access, 1),
 } as const;
-
-/** What the engine asks ahead of a press on Business: the directory's first page, the
- * one the view opens on. */
-export const directoryPageReads: PageReads = ({scope}) => warmPageRead(scope, directoryRead(1));

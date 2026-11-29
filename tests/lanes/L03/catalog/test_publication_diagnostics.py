@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from uuid import UUID
 
 import httpx
@@ -105,3 +106,42 @@ async def request_publication(app, *, headers=None):
         listing_id, quote_id = UUID(int=1), UUID(int=2)
         return await client.post(f"/v1/seller/listings/{listing_id}/publish", headers=headers,
                                  json={"fee_quote_id": str(quote_id), "rules_version": "usd-v2"})
+
+
+@pytest.mark.asyncio
+async def test_a_listing_waiting_for_its_review_is_reported_as_the_waiting_step(monkeypatch, capsys, tmp_path):
+    seed = listing_module().load("fixtures.py:seed")
+    fixture = seed.__globals__
+    root = Path(__file__).resolve().parents[4]
+    for name in ("images-manifest.json", "listings.json"):
+        (tmp_path / name).write_bytes((root / "demo" / name).read_bytes())
+    (tmp_path / "watches").symlink_to(root / "web/public/demo/watches")
+    for key, value in {"BT_ENVIRONMENT": "demo", "BT_DEMO_IMPORT_ACK": "illustrative-stock-only",
+                       "BT_DEMO_ROOT": str(tmp_path), "BT_DEMO_PRIVATE_DIAGNOSTICS": "1",
+                       "BT_DEMO_PRIVATE_TOKEN": "seller", "BT_DEMO_DEALER_TOKEN": "dealer",
+                       "BT_DEMO_DEALER_ORGANIZATION_ID": "00000000-0000-4000-8000-000000000001"}.items():
+        monkeypatch.setenv(key, value)
+    published = []
+
+    def catalog(request):
+        if request.method == "POST" and request.url.path == "/v1/seller/listings":
+            return httpx.Response(201, json={"id": "first"})
+        if request.url.path == "/v1/seller/listings/first/publish":
+            published.append(request.url.path)
+            # Identity holds the first private listing until its seller proves possession.
+            return httpx.Response(409, json={"error": {"code": "publication_review_pending", "message": "opaque",
+                                                       "details": {"next_actor": "seller"}}})
+        return httpx.Response(200, json={"id": "first", "status": "publication_pending", "photo_ids": ["photo"],
+                                         "revision": 2, "fee_snapshot": {"id": "quote", "schedule_id": "rules"}})
+
+    real = DependencyClient
+    monkeypatch.setitem(fixture, "DependencyClient",
+                        lambda name, base, **options: real(name, base, transport=httpx.MockTransport(catalog), **options))
+    with pytest.raises(Exception) as raised:
+        await seed(None)
+    assert type(raised.value).__name__ == "PublicationWaiting", raised.value
+    assert published == ["/v1/seller/listings/first/publish"]
+    prefix = fixture["PUBLICATION_FAILURE_PREFIX"]
+    lines = [line for line in capsys.readouterr().err.splitlines() if line.startswith(prefix)]
+    assert [json.loads(line[len(prefix):]) for line in lines] == [
+        {"category": "publication_review_pending", "http_status": 409, "upstream": "identity"}]

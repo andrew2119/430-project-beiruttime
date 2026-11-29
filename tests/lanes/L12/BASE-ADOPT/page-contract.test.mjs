@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pageContractIssues } from '../../../../web/scripts/check-page-contract.mjs';
 
-const page = {route:'/care/reduction',file:'web/app/(reduction)/care/reduction/page.tsx',view:'web/features/reduction/view.tsx',kind:'reads',reason:'Scoped care read.',content:'[data-page-answer]',read:'web/features/reduction/reads.ts#reductionRead',proof:'owed'};
+const page = {route:'/care/reduction',file:'web/app/(reduction)/care/reduction/page.tsx',view:'web/features/reduction/view.tsx',kind:'reads',reason:'Scoped care read.',content:'[data-page-answer]',read:'reduction',proof:'owed'};
 function fixture(run) {
   const root = mkdtempSync(join(tmpdir(),'page-contract-test-'));
   const put = (file,value)=>{mkdirSync(join(root,file,'..'),{recursive:true});writeFileSync(join(root,file),typeof value === 'string' ? value : JSON.stringify(value));};
@@ -13,7 +13,6 @@ function fixture(run) {
   put('web/app/internal/components/page.tsx','export default function Page(){return null;}');
   put('web/tests/page-migration.json',{reason:'No frozen pages.',pages:[],shell:{}});
   put(page.file,"import { View } from '@/features/reduction/view'; export default function Page(){return <View/>;}");
-  put('web/features/reduction/reads.ts',"export const reductionRead = null;");
   put(page.view,"import { PageFrame, PageHeader } from '@/shell/foundation/page'; import { usePageRead } from '@/lib/page-speed/read'; export function View(){const answer = usePageRead(null); return <PageFrame><PageHeader title='Care'/></PageFrame>;}");
   try {run(root,put);} finally {rmSync(root,{recursive:true,force:true});}
 }

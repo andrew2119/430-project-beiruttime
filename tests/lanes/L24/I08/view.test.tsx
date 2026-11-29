@@ -17,7 +17,7 @@ describe('private audit filters and bilingual states',()=>{
   it('declares the private feature page with the exact page-table fields',()=>{
     const declaration=JSON.parse(readFileSync(new URL('../../../../web/features/audit-references/delivery-contract.json',import.meta.url),'utf8'));
     expect(Object.keys(declaration).sort()).toEqual(['route','file','view','kind','reason','content','read','proof'].sort());
-    expect(declaration).toMatchObject({route:'/operations/audit',file:'web/app/(audit-references)/operations/audit/page.tsx',view:'web/features/audit-references/screen.tsx',kind:'reads',content:'[data-page-answer]',read:'web/features/audit-references/read.ts#auditRead',proof:'owed'});
+    expect(declaration).toMatchObject({route:'/operations/audit',file:'web/app/(audit-references)/operations/audit/page.tsx',view:'web/features/audit-references/screen.tsx',kind:'reads',content:'[data-page-answer]',read:'audit-references.v1',proof:'owed'});
     expect(declaration.reason.length).toBeGreaterThan(0);
   });
   it('keeps exact references and filters across language reads',()=>{

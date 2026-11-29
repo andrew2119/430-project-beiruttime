@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Service destinations and movement choices use current declared business capabilities.",
   "content": "Bilingual directory, scoped offering maintenance and movement selection; saving never confirms an appointment or authorizes work.",
-  "read": "web/features/service-directory/reads.ts#directoryRead",
+  "read": "usePageRead",
   "proof": "owed"
 }

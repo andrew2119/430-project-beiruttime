@@ -33,7 +33,7 @@ async def test_private_reserve_rechecks_current_owner_and_permission(monkeypatch
     handler = next(m for m in discover(Path('services/auction/modules')) if m.id == 'L12.extension-policy').load('routes.py:seller_policy')
     monkeypatch.setitem(handler.__globals__, 'get_kernel', lambda: SimpleNamespace(server_now=clock))
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=Reader(lot),
-        auction=SimpleNamespace(dependencies=SimpleNamespace(principal=current), owner=AuctionEngine.owner))))
+        auction=SimpleNamespace(dependencies=SimpleNamespace(seller=current), owner=AuctionEngine.owner))))
     if current_owner and current_permission:
         value = await handler(lot['id'], request)
         assert value['reserve_met'] is False and value['cancellation_eligible'] is True

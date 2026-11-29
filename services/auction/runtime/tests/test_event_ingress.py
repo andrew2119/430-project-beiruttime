@@ -67,7 +67,7 @@ async def test_first_publication_serializes_with_admission(database_url):
     catalog_listing = {'id': str(listing), 'seller_id': str(seller), 'watch_id': str(watch),
                        'seller_organization_id': None, 'revision': 1, 'status': 'published'}
     dependencies = SimpleNamespace(
-        principal=AsyncMock(return_value=CurrentPrincipal(
+        seller=AsyncMock(return_value=CurrentPrincipal(
             actor=Actor(subject_id=seller, session_id='seller-session'),
             permissions=['identity.listings.publish'])),
         listing=AsyncMock(return_value=catalog_listing),

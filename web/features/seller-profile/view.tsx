@@ -1,8 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Avatar, ImageFrame, Button, ButtonLink, Card, State, formatNumber } from '@beirut-time/ui/foundation';
-import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
-import { SellerCards } from './frame';
+import { PageFrame, PageHeader, PageBody, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { useSellerRead, useSellerRefresh } from './read';
@@ -28,11 +27,10 @@ export default function SellerProfile({id,initialPage=1}:{id:string;initialPage?
   <Button ref={node=>{node?.setAttribute('aria-disabled',String(nextBlocked));}} onClick={()=>{if (!nextBlocked) changePage(page+1);}}>{t.next}</Button>
  </nav>;
  const state=(value:string)=>value==='denied'?t.denied:value==='pending'?t.pending:value==='stale'?t.stale:t.unavailable;
- // A kept answer stays on screen while it is read again; a failed read hides it.
- const identity=!query.isError && data?.state==='ready'?data.identity:null;
+ const identity=!query.isError && !query.isFetching && data?.state==='ready'?data.identity:null;
 
  return <PageFrame><PageHeader title={t.title} actions={controls}/><PageBody>
- {query.isPending?<div className="bt-shape-stack" role="status" aria-label={t.loading} aria-busy="true"><SellerCards/></div>:
+ {query.isPending?<PageLoading label={t.loading}/>:
  !identity || !data?<State kind={query.isFetching?'loading':'error'} title={state(query.error instanceof ApiError && query.error.status===403?'denied':query.error instanceof ApiError && query.error.status===409?'stale':data?.state??'unavailable')} body={t.recovery}>{data?.operation_id && <p><bdi>{data.operation_id}</bdi></p>}</State>:
  <><Card>{identity.banner && <ImageFrame src={identity.banner} alt={identity.name} width={960} height={240} placeholder={<span>{identity.name}</span>}/>}<Avatar name={identity.name} label={identity.name} src={identity.logo}/><h2 className="bt-heading"><bdi>{identity.name}</bdi></h2><p>{t[identity.kind]}</p><p>{t[identity.verification]}</p><p>{t.city}: <bdi>{identity.city??t.missing}</bdi></p><p>{t.since}: <time dateTime={identity.member_since}>{new Intl.DateTimeFormat(locale,{timeZone:'UTC',year:'numeric',month:'long',day:'numeric',numberingSystem:locale==='ar'?'arab':'latn'}).format(new Date(identity.member_since))}</time></p></Card>
  <Card><h2 className="bt-heading">{t.sales}</h2>{data.sales.state==='ready'?<p>{data.sales.released_count===0?t.none:formatNumber(data.sales.released_count,locale)}</p>:<State kind="error" title={state(data.sales.state)} body={t.recovery}></State>}</Card>
