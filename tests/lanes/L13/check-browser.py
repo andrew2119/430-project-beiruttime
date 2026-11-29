@@ -6,8 +6,11 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
+import sys
+import tempfile
 import time
 import jwt
 import httpx
@@ -16,7 +19,11 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 from portable_paths import tool_bin
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "browser"))
+from bundled_browser import browser_path, stop_on_terminate  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[3]
+BROWSER = browser_path()
 TOOLS = tool_bin(ROOT)
 STATE = ROOT / ".venv/l13-live-proof"
 STATE.mkdir(parents=True, exist_ok=True)
@@ -166,6 +173,8 @@ def screenshots(path, name, *, selector=".payment-fees,.withdrawal-row"):
                         raise RuntimeError("Screenshot width mismatch")
 
 
+profile = None
+stop_on_terminate()
 try:
     for p in [58130, 58139, *PORTS.values()]:
         subprocess.run(
@@ -436,15 +445,18 @@ try:
     }
     browser_log = (STATE / "headless.log").open("w")
     handles.append(browser_log)
+    profile = tempfile.mkdtemp(prefix="bt-browser-")
     browser = subprocess.Popen(
         [
-            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            BROWSER,
             "--headless=new",
             "--disable-gpu",
             "--hide-scrollbars",
+            "--use-mock-keychain",
+            "--password-store=basic",
             "--remote-debugging-address=127.0.0.1",
             "--remote-debugging-port=58139",
-            "--user-data-dir=" + str(STATE / "headless"),
+            "--user-data-dir=" + profile,
             "about:blank",
         ],
         stdout=browser_log,
@@ -628,3 +640,5 @@ finally:
             child.wait()
     for handle in handles:
         handle.close()
+    if profile:
+        shutil.rmtree(profile, ignore_errors=True)
