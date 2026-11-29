@@ -40,11 +40,11 @@ To see what a change reaches locally: `python3 .github/ci/changed.py <path> ...`
 
 ## Tests (the full suite)
 
-`.github/workflows/tests.yml` runs the full suite on every push to any branch, on every pull request to `main`, and on demand from the Actions tab.
+`.github/workflows/tests.yml` runs the full suite on every pull request to `main`, on every push to `main`, and on demand from the Actions tab.
 
-- A push tests the pushed commit, so a branch is tested as soon as it is pushed, with no pull request needed.
 - A pull request tests its merge with `main`, so it shows what would land.
-- A push to a branch with an open pull request therefore starts two runs, one of each; they test different commits and never cancel each other.
+- A push to `main` tests the landed commit.
+- A push to any other branch starts no run by itself; open its pull request, or start the run from the Actions tab.
 
 Every matrix sets `fail-fast: false`.
 `tested commit` comes first and names the commit under test; the other jobs start together after it, and only the stage parts and the native stack lifecycle also wait for the build:
@@ -63,7 +63,7 @@ Every matrix sets `fail-fast: false`.
 | `stage (smokes)` | the HTTP smokes and the connected walkthrough, with a scripted possession review that is not physical inspection (see below) |
 | `stage (origin-proof)` | the origin proof, with its own production web build |
 | `stage (proxy-proof)` | the proxy proof, with its own production web build |
-| `stage (browser-desktop)` | the desktop browser matrix and its four locale and theme screenshots in headless Chrome |
+| `stage (browser-desktop)` | the desktop browser matrix and its four locale and theme screenshots in headless Chrome, set up as a mouse user |
 | `stage (browser-phone)` | the phone browser matrix and its four locale and theme screenshots |
 | `stage (scenarios-e06)` | the E06 contract tests and preparation manifest |
 | `stage (scenarios-e04)` | the E04 synthetic restore |
@@ -77,12 +77,11 @@ Nothing else passes between jobs, so rerunning only the failed jobs is always va
 Two jobs stay whole on purpose: the container smoke needs every image in the same Docker engine, and the native stack lifecycle is one start-to-stop run of the same stack.
 The container smoke stays short anyway: uploading the image layers is the slow part, and the four image cache jobs do it beside the smoke instead of before it.
 A Tests run has 33 jobs and a Light checks run at most 17, each within the account's 40 jobs at a time.
-Tests runs are grouped by branch and event, and each push to `main` by itself:
+Tests runs are grouped by pull request, and each push to `main` by itself:
 
-- a new push to a branch cancels that branch's push run still in progress, and a new push to a pull request cancels its pull request run still in progress;
+- a new push to a pull request cancels its run still in progress;
 - each push to `main` has a group of its own, so it neither waits nor is cancelled and every landed commit keeps its own result (a shared group would not do: it holds one running and one waiting run, and a newer arrival cancels the waiting one);
-- a dispatch never cancels a running one: in each dispatch group one runs and one waits, and a newer dispatch replaces the waiting one;
-- a push run and a pull request run never share a group, so neither cancels the other.
+- a dispatch never cancels a running one: in each dispatch group one runs and one waits, and a newer dispatch replaces the waiting one.
 
 ### The web shards
 
@@ -160,16 +159,17 @@ Without either block, `plan` succeeds in seconds and nothing else runs.
 ### The shots
 
 Each shot opens its own browser context in headless Chrome (a throwaway profile, `--use-mock-keychain`, `--password-store=basic`), four shots at a time.
+Desktop shots are a mouse user (a fine pointer and hover, which a hosted machine has to be told); phone shots are a touch screen.
 It sets the language and theme cookies, waits for the network to go quiet and the fonts to load, and holds every animation still.
 A page taller than the screen is shot as up to eight frames down its scrolling box.
 Pictures are named `<route>--<size>-<language>-<theme>-f<frame>.png`; `index.json` lists every shot with its address, result, problems and frames (file, bytes, sha256).
 
 A shot fails, with its route named in the job summary and the log, when:
 
-- the page did not load, the server answered 400 or more, or it landed on another address;
+- the page did not load, the server answered 400 or more, or it landed on another address (the home route `/` may also land on that language's `/watches`, the front of the site);
 - the app shell did not render, the main content is empty, or every pixel of the first frame is the same colour;
 - it shows the error or not-found screen;
-- its language, direction, theme, width or pixel ratio is not the one asked for, or its text is in the wrong script;
+- its language, direction, theme, width, pixel ratio or pointer is not the one asked for, or its text is in the wrong script;
 - a frame fails the screenshot check `browser.mjs` uses (`validateScreenshot`).
 
 A failed shot keeps its frames, so the gallery shows what went wrong.
