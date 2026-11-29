@@ -7,8 +7,15 @@ import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
 import { useSession, refreshSession, signInHref } from '@/features/identity/session';
 import { BidiReference, Button, ButtonLink, Card, HeaderTabs } from '@beirut-time/ui';
+import Link from 'next/link';
 import en from './en.json';
 import ar from './ar.json';
+/** Where Help explains a price page's terms, each opening its own Help section. */
+const HELP={fees:{en:'How fees work',ar:'كيف تعمل الرسوم'},buyer:{en:'How buying works',ar:'كيف يتم الشراء'}} as const;
+export function HelpLink({section}:{section:keyof typeof HELP}) {
+  const locale=useLocale();
+  return <p className="l07-muted"><Link href={`/${locale}/help#help-${section}`}>{HELP[section][locale==='ar'?'ar':'en']}</Link></p>;
+}
 export function useCopy() { const locale=useLocale(); return {locale,t:locale==='ar'?ar:en}; }
 export function Desk({children,title,intro,current}:{children:React.ReactNode;title:string;intro:string;current:'prices'|'inbox'|'buying'}) {
   const {locale,t}=useCopy();
@@ -24,7 +31,7 @@ export function PrivateGate({children,next}:{children:React.ReactNode;next:strin
   const [checked,setChecked]=useState(false),[restoreError,setRestoreError]=useState<unknown>(null);
   useEffect(()=>{if(session)return;let active=true;void refreshSession().then(()=>{if(active){setRestoreError(null);setChecked(true);}}).catch(error=>{if(active){setRestoreError(error);setChecked(true);}});return()=>{active=false;};},[session]);
   if(!session&&!checked) return <Card><LoadingRows label={t.loading}/></Card>;
-  if(!session) return <Card className="l07-stack"><SectionState title={t.signIn} body={t.signInBody} kind="locked"><ButtonLink href={signInHref(next,locale)}>{t.signIn}</ButtonLink></SectionState><Failure error={restoreError} retry={()=>{setRestoreError(null);setChecked(false);void refreshSession().then(()=>setChecked(true)).catch(error=>{setRestoreError(error);setChecked(true);});}}/></Card>;
+  if(!session) return <Card className="l07-stack"><SectionState title={t.signIn} body={t.signInBody} kind="locked"><ButtonLink href={signInHref(next,locale)}>{t.signIn}</ButtonLink></SectionState><HelpLink section="buyer"/><Failure error={restoreError} retry={()=>{setRestoreError(null);setChecked(false);void refreshSession().then(()=>setChecked(true)).catch(error=>{setRestoreError(error);setChecked(true);});}}/></Card>;
   return children;
 }
 export function Failure({error,retry}:{error:unknown;retry?:()=>void}) {

@@ -40,7 +40,6 @@ const PENDING: Record<string, number> = {
   'web/features/pricing/buying.tsx': 1,
   'web/features/pricing/quotes.tsx': 3,
   'web/features/pricing/s2-shared.tsx': 1,
-  'web/features/proxy-bid/buyer-workspace.tsx': 1,
   'web/features/request-drafts/request-drafts.tsx': 4,
   'web/features/request-drafts/submission.tsx': 2,
 };
