@@ -6,9 +6,13 @@ import { nextChoice } from '../../packages/ui/src/foundation/choice';
 import { retainExit } from '../../packages/ui/src/foundation/presence';
 import { stageSurfaceEntry } from '../../packages/ui/src/foundation/entrance';
 import { surfacePointer } from './helpers/component-cascade.mjs';
+import { readEasingToken } from '../../packages/ui/src/motion-easing';
 
 const css = readFileSync(new URL('../styles/bt-motion.css',import.meta.url),'utf8');
-const values = Object.fromEntries([...css.matchAll(/(--bt-(?:motion|ease)-[\w-]+):\s*([^;]+);/g)].map(match => [match[1],match[2]]));
+const declared = Object.fromEntries([...css.matchAll(/(--bt-(?:motion|ease)-[\w-]+):\s*([^;]+);/g)].map(match => [match[1],match[2]]));
+// A computed style resolves a plain token reference; the stub does the same.
+const resolve = (value:string):string => {const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];return name && declared[name] ? resolve(declared[name]) : value;};
+const values = Object.fromEntries(Object.entries(declared).map(([name,value]) => [name,resolve(value)]));
 let reduced = false;
 class Styles {
   translate = ''; transition = ''; transform = ''; opacity = '';
@@ -154,10 +158,11 @@ describe('transition-aware exit ownership', () => {
     cancel();ended(panel,'opacity');vi.runAllTimers();expect(first).not.toHaveBeenCalled();
     const second = vi.fn();cleanups.push(retainExit(element(panel),second));ended(panel,'transform');expect(second).not.toHaveBeenCalled();panel.style.opacity = '0';ended(panel,'opacity');ended(panel,'transform');vi.runAllTimers();expect(second).toHaveBeenCalledOnce();
   });
-  it('bounds missing events using current CSS duration and reduced mode lands without a hold', () => {
+  it('bounds missing events using current CSS duration, and reduced motion keeps the closing fade hold', () => {
     const panel = new Part(), finish = vi.fn();cleanups.push(retainExit(element(panel),finish));
-    vi.advanceTimersByTime(239);expect(finish).not.toHaveBeenCalled();vi.advanceTimersByTime(1);expect(finish).toHaveBeenCalledOnce();
-    reduced = true;const immediate = vi.fn();cleanups.push(retainExit(element(panel),immediate));vi.runAllTimers();expect(immediate).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(299);expect(finish).not.toHaveBeenCalled();vi.advanceTimersByTime(1);expect(finish).toHaveBeenCalledOnce();
+    reduced = true;const kept = vi.fn();cleanups.push(retainExit(element(panel),kept));
+    vi.advanceTimersByTime(299);expect(kept).not.toHaveBeenCalled();vi.advanceTimersByTime(1);expect(kept).toHaveBeenCalledOnce();
   });
 });
 
@@ -172,11 +177,13 @@ describe('actual first-frame fallback lifecycle with bounded frame scheduling',(
     const clock = scheduler(), panel = new Part(), shade = new Part();cleanups.push(stageSurfaceEntry([element(panel),element(shade)],()=> 'pointer'));
     expect(panel.dataset).toHaveProperty('starting');expect(shade.dataset).toHaveProperty('starting');clock.frame();expect(panel.dataset).toHaveProperty('starting');clock.frame();expect(panel.dataset).not.toHaveProperty('starting');expect(shade.dataset).not.toHaveProperty('starting');expect(clock.frames.size).toBe(0);
   });
-  it('preserves native starting-style and bypasses all scheduled work for keyboard/off/reduced input',()=>{
-    const clock = scheduler(), panel = new Part();
-    Object.assign(window,{CSSStartingStyleRule:class {}});stageSurfaceEntry([element(panel)],()=> 'pointer');expect(clock.frames.size).toBe(0);Reflect.deleteProperty(window,'CSSStartingStyleRule');
-    for (const input of ['keyboard','off']) stageSurfaceEntry([element(panel)],()=>input);
-    reduced = true;stageSurfaceEntry([element(panel)],()=> 'pointer');expect(panel.dataset).not.toHaveProperty('starting');expect(clock.frames.size).toBe(0);
+  it('preserves native starting-style, and stages the same entrance for keyboard, pointer and reduced motion',()=>{
+    const clock = scheduler();
+    Object.assign(window,{CSSStartingStyleRule:class {}});stageSurfaceEntry([element(new Part())],()=> 'pointer');expect(clock.frames.size).toBe(0);Reflect.deleteProperty(window,'CSSStartingStyleRule');
+    for (const [input,reduce] of [['pointer',false],['keyboard',false],[undefined,false],['pointer',true]] as const) {
+      reduced = reduce;const panel = new Part();cleanups.push(stageSurfaceEntry([element(panel)],()=>input));
+      expect(panel.dataset).toHaveProperty('starting');clock.frame();clock.frame();expect(panel.dataset).not.toHaveProperty('starting');expect(clock.frames.size).toBe(0);
+    }
   });
   it('cancels close/unmount and stale frame owners without clearing a reopened first frame',()=>{
     const clock = scheduler(), panel = new Part(), first = stageSurfaceEntry([element(panel)],()=> 'pointer');clock.frame();panel.dataset.state = 'closed';first();expect(clock.frames.size).toBe(0);expect(panel.dataset).not.toHaveProperty('starting');
@@ -191,8 +198,21 @@ describe('actual first-frame fallback lifecycle with bounded frame scheduling',(
     if (surfacePointer(['bt-shade','bt-surface-shade'],'closed') === 'none') trigger.dispatchEvent(new Event('click'));
     expect(panel.dataset.state).toBe('open');clock.frame();clock.frame();vi.runAllTimers();expect(finished).not.toHaveBeenCalled();expect(panel.dataset).not.toHaveProperty('starting');
   });
-  it('a mode change or close before the queued frame removes hidden start states immediately at the next frame',()=>{
-    const clock = scheduler(), panel = new Part();let input = 'pointer';stageSurfaceEntry([element(panel)],()=>input);input = 'keyboard';clock.frame();expect(panel.dataset).not.toHaveProperty('starting');expect(clock.frames.size).toBe(0);
+  it('an input change keeps the staged entrance, and a close before the queued frame removes hidden start states at the next frame',()=>{
+    const clock = scheduler(), panel = new Part();let input = 'pointer';cleanups.push(stageSurfaceEntry([element(panel)],()=>input));input = 'keyboard';clock.frame();expect(panel.dataset).toHaveProperty('starting');clock.frame();expect(panel.dataset).not.toHaveProperty('starting');expect(clock.frames.size).toBe(0);
     input = 'pointer';stageSurfaceEntry([element(panel)],()=>input);panel.dataset.state = 'closed';clock.frame();expect(panel.dataset).not.toHaveProperty('starting');expect(clock.frames.size).toBe(0);
+  });
+});
+
+describe('curve reads match the sheet',()=>{
+  it('resolves every shared curve, trimmed, to the value the sheets use',()=>{
+    const curves = Object.keys(declared).filter(name => name.startsWith('--bt-ease-'));
+    expect(curves.length).toBeGreaterThan(5);
+    for (const name of curves) expect(readEasingToken(name)).toBe(values[name]);
+    const sheet = values['--bt-ease-soft'];values['--bt-ease-soft'] = `  ${sheet} `;
+    expect(readEasingToken('--bt-ease-soft')).toBe(sheet);values['--bt-ease-soft'] = sheet;
+  });
+  it('has no value for a curve the page does not define',()=>{
+    expect(readEasingToken('--bt-ease-missing')).toBeUndefined();
   });
 });
