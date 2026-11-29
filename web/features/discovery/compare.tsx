@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQueries } from '@tanstack/react-query';
 import { Badge, Button, Card, Dialog, DialogContent, ScrollRegion } from '@beirut-time/ui/foundation';
@@ -16,12 +16,12 @@ export function toggleComparison(ids: string[], id: string): string[] {
 }
 
 type Copy = typeof en;
-const rows:{label:(t:Copy)=>string; value:(watch:WatchDetail,t:Copy,locale:'en'|'ar')=>ReactNode}[] = [
+const rows:{label:(t:Copy)=>string; value:(watch:WatchDetail,t:Copy,locale:'en'|'ar')=>string; business?:(watch:WatchDetail)=>string|null}[] = [
   {label:t=>t.year, value:(watch,t,locale)=>watch.year!=null?new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US',{useGrouping:false}).format(watch.year):t.notStated},
   {label:t=>t.reference, value:(watch,t)=>watch.reference||t.notStated},
   {label:t=>t.condition, value:(watch,t)=>watch.condition||t.notStated},
   {label:t=>t.documents, value:(watch,t)=>watch.no_documents===true?t.noDocuments:watch.no_documents===false?t.papers:t.documentsUnknown},
-  {label:t=>t.sellerRow, value:(watch,t)=><>{sellerLine(watch.seller,t)}{watch.seller.kind!=='private'&&<BusinessNote name={watch.seller.display_name}/>}</>},
+  {label:t=>t.sellerRow, value:(watch,t)=>sellerLine(watch.seller,t), business:watch=>watch.seller.kind==='private'?null:watch.seller.display_name},
 ];
 
 /** The tray of chosen watches, and the side-by-side table it opens. */
@@ -48,7 +48,7 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
             {watch?<><Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>{watch.title}</Link>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</>:query.isPending?t.loading:t.listingUnavailable}
           </th>;})}</tr></thead>
           <tbody>{rows.map(row=><tr key={row.label(t)}><th scope="row">{row.label(t)}</th>{queries.map((query,index)=>{const watch=query.isError?undefined:query.data;return <td key={chosen[index]}>
-            {watch&&watch.sale_state==='available'?row.value(watch,t,locale):<span className="sr-only">{query.isPending?t.loading:t.listingUnavailable}</span>}
+            {watch&&watch.sale_state==='available'?<>{row.value(watch,t,locale)}{row.business&&<BusinessNote name={row.business(watch)}/>}</>:<span className="sr-only">{query.isPending?t.loading:t.listingUnavailable}</span>}
           </td>;})}</tr>)}</tbody>
           <tfoot><tr><td/>{chosen.map(id=><td key={id}><Button variant="outline" size="sm" onClick={()=>{remove(id);if(chosen.length<=2)setOpen(false);}}>{t.removeComparison}</Button></td>)}</tr></tfoot>
         </table>

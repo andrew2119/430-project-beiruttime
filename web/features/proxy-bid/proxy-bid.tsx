@@ -1,24 +1,15 @@
 'use client';
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import { Gavel } from 'lucide-react';
-import {usePathname} from 'next/navigation';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {Button,ButtonLink,Card,Dialog,DialogContent,DialogTitle,Input,BidiReference} from '@beirut-time/ui';
+import {Button,ButtonLink,Card,Input,BidiReference} from '@beirut-time/ui';
 import {CardHead,LoadingRows,SectionState} from '@beirut-time/ui';
 import type {SlotContext} from '@/registry-types';
 import {ApiError} from '@/lib/api/client';
-import {amountText,bidMoney,takesBids} from '@/features/auction-management/api';
-import {BID_AGAIN,listingAuctionQuery,rememberSentBid,type BidAgain} from '@/features/auction-management/bid-slot';
-import bidEn from '@/features/auction-management/en.json';
-import bidAr from '@/features/auction-management/ar.json';
-import {discoveryApi} from '@/features/discovery/api';
-import {PublicPhoto} from '@/features/discovery/photo';
-import discoveryEn from '@/features/discovery/en.json';
-import discoveryAr from '@/features/discovery/ar.json';
-import LiveAuction from '@/features/live-bids/live-auction';
+import {listingAuctionQuery} from '@/features/auction-management/bid-slot';
 import {refreshSession,signInHref,useBuyerSession} from './session';
-import {previewMaximum,reviewMaximum,sendMaximum,type MaximumIntent,type MaximumQuote} from './maximum-api';
-import {parseMaximum} from './money';
+import {MAX_QUOTE_MINOR,previewMaximum,reviewMaximum,sendMaximum,type MaximumIntent,type MaximumQuote} from './maximum-api';
+import {formatMinor,parseMaximum} from './money';
 import en from './en.json';
 import ar from './ar.json';
 
@@ -30,81 +21,25 @@ export function sendFailure(error:unknown):'sampleReserved'|'stale'|'denied'|'un
   return [400,401,403,404,422].includes(error.status)?'denied':'uncertain';
 }
 
-/** The history receipts one accepted submission wrote. */
-type Receipts={after:number;through:number};
-/** A submission the service has not confirmed, kept by the surrounding page so a reopened dialog retries the same request. */
-export type Unconfirmed={auctionId:string;intent:MaximumIntent;review:{key:string;quote:MaximumQuote;acknowledged:boolean};value:string};
-type FormProps={auctionId:string;revision:number;currency:'USD'|'LBP';locale:'en'|'ar';onRefresh:()=>void;signInNext?:string;getQuote?:(amount:number,signal:AbortSignal)=>Promise<MaximumQuote>;
-  /** The history receipt the auction had reached at this revision. */
-  sequence?:number;
-  /** The sale is held: the auction accepts no new maximum, though an unconfirmed one can still be retried. */
-  held?:boolean;
-  /** The maximum the auction accepted, with the price it answered with and the history receipts it wrote. */
-  onSaved?:(amount:number,price?:number,receipts?:Receipts)=>void;
-  /** True while a submission is on its way, so a surrounding dialog stays open for the answer. */
-  onSendingChange?:(sending:boolean)=>void;
-  unconfirmed?:Unconfirmed|null;
-  onUnconfirmed?:(submission:Unconfirmed|null)=>void;
-  /** Where "Bid again" has no other bid field, the listing whose next minimum it fills in here. */
-  bidAgainFor?:string;
-  initialValue?:string;
-  /** Inside a dialog that carries the title, so without a card of its own. */
-  bare?:boolean;
-  footer?:ReactNode};
-/** The refusals that are about the amount itself; each says its reason beside the field. */
-const AMOUNT_REFUSALS=['bid_too_low','maximum_must_increase'] as const;
-const amountRefusal=(code?:string)=>AMOUNT_REFUSALS.find(reason=>reason===code);
-/** Milliseconds left until an instant, and not a number for an unreadable one. Read only while answering a submission. */
-const msUntil=(instant:string)=>Date.parse(instant)-Date.now();
-type FormState='idle'|'quoting'|'quoted'|'quoteUnavailable'|'quoteExpired'|'sending'|'acknowledged'|'invalidAmount'|(typeof AMOUNT_REFUSALS)[number]|'denied'|'sampleReserved'|'stale'|'uncertain'|'offline';
+type FormProps={auctionId:string;revision:number;currency:'USD'|'LBP';locale:'en'|'ar';onRefresh:()=>void;signInNext?:string;getQuote?:(amount:number,signal:AbortSignal)=>Promise<MaximumQuote>};
 export function MaximumForm(props:FormProps) {
   const session=useBuyerSession();
-  return <MaximumFormForBuyer key={`${session.fingerprint}:${props.auctionId}`} form={props} session={session}/>;
+  return <MaximumFormForBuyer key={`${session.fingerprint}:${props.auctionId}`} {...props} session={session}/>;
 }
-function MaximumFormForBuyer({form,session}:{form:FormProps;session:ReturnType<typeof useBuyerSession>}) {
-  const {auctionId,revision,sequence,held,currency,locale,onRefresh,getQuote,signInNext,onSaved,onSendingChange,onUnconfirmed,bidAgainFor,initialValue,bare,footer}=form;
-  const t=locale==='ar'?ar:en,bidCopy=locale==='ar'?bidAr:bidEn;
-  const kept=form.unconfirmed&&form.unconfirmed.auctionId===auctionId&&form.unconfirmed.intent.owner===session.fingerprint?form.unconfirmed:null;
-  const [value,setValue]=useState(kept?.value??initialValue??''),[savedQuote,setQuote]=useState<MaximumQuote|null>(kept?.review.quote??null);
+function MaximumFormForBuyer({auctionId,revision,currency,locale,onRefresh,getQuote,signInNext,session}:FormProps&{session:ReturnType<typeof useBuyerSession>}) {
+  const t=locale==='ar'?ar:en;
+  const [value,setValue]=useState(''),[savedQuote,setQuote]=useState<MaximumQuote|null>(null);
   const quote=savedQuote?.auction_revision===revision?savedQuote:null;
-  const [state,setState]=useState<FormState>(kept?'uncertain':'idle');
-  const [focusOn,setFocusOn]=useState<{control:'field'|'submit'}|null>(null);
-  const field=useRef<HTMLInputElement>(null),submitButton=useRef<HTMLButtonElement>(null);
+  const [state,setState]=useState<'idle'|'quoting'|'quoted'|'quoteUnavailable'|'quoteExpired'|'sending'|'acknowledged'|'invalidAmount'|'denied'|'sampleReserved'|'stale'|'uncertain'|'offline'>('idle');
   const intent=useRef<MaximumIntent|null>(null),generation=useRef(0),cancellation=useRef<AbortController|null>(null);
   const review=useRef<{key:string;quote:MaximumQuote;acknowledged:boolean}|null>(null);
   const allowed=Boolean(session.state==='authenticated'&&session.signedIn&&session.subjectId&&session.fingerprint&&!session.organizationId&&session.roles.includes('buyer'));
   useEffect(()=>()=>{generation.current++;cancellation.current?.abort();intent.current=null;review.current=null;},[]);
-  useEffect(()=>{if(focusOn)(focusOn.control==='field'?field:submitButton).current?.focus();},[focusOn]);
-  const sending=state==='sending',unsettled=sending||state==='uncertain';
-  const paused=Boolean(held)&&!unsettled;
-  useEffect(()=>{onSendingChange?.(sending);},[sending,onSendingChange]);
-  useEffect(()=>{
-    if(!bidAgainFor) return;
-    const fill=(event:Event)=>{
-      const {listingId,minimum}=(event as CustomEvent<BidAgain>).detail;
-      // A disabled field holds the exact amount of a submission still being confirmed.
-      if(listingId!==bidAgainFor||!field.current||field.current.disabled) return;
-      setValue(amountText(minimum));setQuote(null);setState('idle');setFocusOn({control:'field'});
-    };
-    window.addEventListener(BID_AGAIN,fill);
-    return ()=>window.removeEventListener(BID_AGAIN,fill);
-  },[bidAgainFor]);
-  /** Shows an answer and puts focus back where the buyer acts on it. */
-  function answer(next:FormState) {setState(next);setFocusOn({control:next==='quoted'||next==='uncertain'?'submit':'field'});}
-  /** The service answered: the submission is over. */
-  function settle(next:FormState) {intent.current=null;review.current=null;setQuote(null);onUnconfirmed?.(null);answer(next);}
-  /** No answer: the exact request and key stay, here and with the surrounding page. */
-  function unanswered(submission:MaximumIntent,acknowledgement:Unconfirmed['review']) {
-    onUnconfirmed?.({auctionId,intent:submission,review:acknowledgement,value});answer('uncertain');
-  }
   async function submit() {
     if(!allowed||state==='sending'||state==='quoting'||!session.fingerprint||!getQuote) return;
-    // A reopened dialog carries on with the submission it was closed on.
-    if(kept) {intent.current??=kept.intent;review.current??=kept.review;}
-    if(held&&!intent.current) return;
-    if(navigator.onLine===false) {answer(intent.current?'uncertain':'offline');return;}
+    if(navigator.onLine===false) {setState(intent.current?'uncertain':'offline');return;}
     const amount=parseMaximum(value);
-    if(amount===null) {answer('invalidAmount');return;}
+    if(amount===null) {setState('invalidAmount');return;}
     const epoch=generation.current;
     cancellation.current??=new AbortController();
     const signal=cancellation.current.signal;
@@ -115,17 +50,17 @@ function MaximumFormForBuyer({form,session}:{form:FormProps;session:ReturnType<t
         if(epoch!==generation.current) return;
         if(preview.amount_minor!==amount||preview.auction_revision!==revision||!Number.isSafeInteger(preview.buyer_fee_minor)||preview.buyer_fee_minor<0||
           !Number.isSafeInteger(preview.total_minor)||preview.total_minor<amount||preview.currency!==currency||
-          !preview.fee_quote_id||!(msUntil(preview.expires_at)>0)) throw new Error('invalid_quote');
-        setQuote(preview);answer('quoted');
+          !preview.fee_quote_id||!(Date.parse(preview.expires_at)>Date.now())) throw new Error('invalid_quote');
+        setQuote(preview);setState('quoted');
       } catch(error) {
-        if(epoch===generation.current) answer(error instanceof ApiError&&[401,403].includes(error.status)?'denied':error instanceof ApiError&&error.status===422?'invalidAmount':'quoteUnavailable');
+        if(epoch===generation.current) setState(error instanceof ApiError&&[401,403].includes(error.status)?'denied':error instanceof ApiError&&error.status===422?'invalidAmount':'quoteUnavailable');
       }
       return;
     }
     // An uncertain operation always retries the exact original body/key, even
     // after quote expiry. Only the authoritative runtime can reconcile it.
-    if(!intent.current&&quote&&msUntil(quote.expires_at)<=0) {setQuote(null);answer('quoteExpired');return;}
-    intent.current??={key:crypto.randomUUID(),amount_minor:amount,fee_quote_id:quote!.fee_quote_id,revision,owner:session.fingerprint,after:sequence};
+    if(!intent.current&&quote&&Date.parse(quote.expires_at)<=Date.now()) {setQuote(null);setState('quoteExpired');return;}
+    intent.current??={key:crypto.randomUUID(),amount_minor:amount,fee_quote_id:quote!.fee_quote_id,revision,owner:session.fingerprint};
     const pending=intent.current;
     review.current??={key:crypto.randomUUID(),quote:quote!,acknowledged:false};
     const acknowledgement=review.current;
@@ -137,121 +72,52 @@ function MaximumFormForBuyer({form,session}:{form:FormProps;session:ReturnType<t
       }
       const result=await sendMaximum(auctionId,pending,signal);
       if(epoch!==generation.current||pending.owner!==session.fingerprint) return;
-      if(result.status==='succeeded') {
-        settle('acknowledged');setValue('');onRefresh();
-        const receipts=pending.after!==undefined&&result.accepted_sequence!==undefined?{after:pending.after,through:result.accepted_sequence}:undefined;
-        onSaved?.(pending.amount_minor,result.current_minor,receipts);
-      } else if(result.status==='denied') {settle(amountRefusal(result.code)??'denied');onRefresh();}
-      else unanswered(pending,acknowledgement);
+      if(result.status==='succeeded') {intent.current=null;review.current=null;setValue('');setQuote(null);setState('acknowledged');onRefresh();}
+      else if(result.status==='denied') {intent.current=null;review.current=null;setQuote(null);setState('denied');onRefresh();}
+      else setState('uncertain');
     } catch(error) {
       if(epoch!==generation.current) return;
       const next=sendFailure(error);
-      if(next==='uncertain') {unanswered(pending,acknowledgement);return;}
-      // A conflict about the amount itself says that reason beside the field.
-      const reason=next==='stale'&&error instanceof ApiError?amountRefusal(error.code):undefined;
-      settle(reason??next);
-      if(reason) onRefresh();
+      if(next!=='uncertain') {intent.current=null;review.current=null;setQuote(null);}
+      setState(next);
     }
   }
-  const frozen=unsettled||state==='quoting';
-  const howId=`proxy-how-${auctionId}`,feedbackId=`proxy-feedback-${auctionId}`;
-  const body=session.state==='restoring'?<LoadingRows label={t.loading}/>:session.state==='unavailable'?<SectionState title={t.unavailable} kind="error"><Button chonk size="sm" onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></SectionState>:!allowed?<SectionState title={session.signedIn?t.accessDenied:t.signIn} kind="locked">{!session.signedIn&&<ButtonLink chonk size="sm" href={signInHref(signInNext??'/buyer',locale)}>{t.account}</ButtonLink>}</SectionState>:!getQuote?<SectionState title={t.unavailable} kind="error"/>:<form onSubmit={event=>{event.preventDefault();void submit();}}>
-    <label htmlFor={`maximum-${auctionId}`}>{t.maximumLabel} <BidiReference>{currency}</BidiReference></label>
-    <Input ref={field} id={`maximum-${auctionId}`} inputMode="decimal" autoComplete="off" type="text" value={value} maxLength={18}
-      disabled={frozen} aria-invalid={state==='invalidAmount'||amountRefusal(state)!==undefined||undefined} aria-describedby={`${howId} ${feedbackId}`} onChange={event=>{setValue(event.target.value);setQuote(null);setState('idle');}}/>
-    {quote&&<div className="proxy-quote"><p>{t.sampleFeePolicy}</p><p>{t.quoteBasis}</p><dl>
-      <div><dt>{t.quoteFee}</dt><dd><BidiReference>{bidMoney(quote.buyer_fee_minor,locale,quote.currency)}</BidiReference></dd></div>
-      <div><dt>{t.quoteTotal}</dt><dd><BidiReference>{bidMoney(quote.total_minor,locale,quote.currency)}</BidiReference></dd></div>
-    </dl></div>}
-    <p id={feedbackId} role="status" aria-live="polite">{state==='quoted'&&savedQuote&&!quote?t.stale:state==='idle'?'':state==='sending'?t.sending:t[state]}</p>
-    {paused&&<p role="status">{bidCopy.saleHeld}</p>}
-    <div className="proxy-actions"><Button ref={submitButton} chonk size="sm" type="submit" disabled={paused||sending||state==='quoting'}>{state==='uncertain'?t.retry:state==='sending'?t.sending:quote?t.setMaximum:t.previewMaximum}</Button>
-      {state==='stale'&&<Button chonk size="sm" variant="outline" type="button" onClick={onRefresh}>{t.refreshAuction}</Button>}</div>
-  </form>;
-  const how=<p id={howId}>{t.howItWorks}</p>;
-  if(bare) return <div className="proxy-panel">{how}{body}</div>;
-  return <Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/>{how}{body}{footer}</Card>;
-}
-
-/** Names the watch at the top of the buyer's own auction page. */
-function AuctionHead({listingId,locale,maximum}:{listingId:string;locale:'en'|'ar';maximum:string|null}) {
-  const t=locale==='ar'?ar:en,discovery=locale==='ar'?discoveryAr:discoveryEn;
-  const watch=useQuery({queryKey:['discovery','public','watch',listingId],queryFn:({signal})=>discoveryApi.detail(listingId,signal),retry:false});
-  return <Card className="buyer-activity">
-    {watch.data?<><PublicPhoto photo={watch.data.photos[0]??null} fallback={discovery.noPhoto} eager/>
-      <div><h2>{watch.data.title}</h2><p className="buyer-note">{watch.data.brand} · <BidiReference>{watch.data.model}</BidiReference></p></div></>
-      :watch.isError?<SectionState title={t.watchUnavailable} kind="error"><Button chonk size="sm" type="button" onClick={()=>void watch.refetch()}>{t.retry}</Button></SectionState>
-      :<LoadingRows label={t.watchLoading}/>}
-    {maximum&&<p><strong>{maximum}</strong></p>}
-    <div className="proxy-actions"><ButtonLink chonk size="sm" variant="outline" href={`/${locale}/watches/${listingId}`}>{t.viewWatch}</ButtonLink></div>
+  const frozen=state==='sending'||state==='uncertain'||state==='quoting';
+  const privacyId=`proxy-privacy-${auctionId}`,feedbackId=`proxy-feedback-${auctionId}`,limitId=`proxy-limit-${auctionId}`;
+  return <Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/><p id={privacyId}>{t.privacy}</p>
+    {session.state==='restoring'?<LoadingRows label={t.loading}/>:session.state==='unavailable'?<SectionState title={t.unavailable} kind="error"><Button chonk size="sm" onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></SectionState>:!allowed?<SectionState title={session.signedIn?t.accessDenied:t.signIn} kind="locked">{!session.signedIn&&<ButtonLink href={signInHref(signInNext??'/buyer',locale)}>{t.account}</ButtonLink>}</SectionState>:!getQuote?<SectionState title={t.unavailable} kind="error"/>:<form onSubmit={event=>{event.preventDefault();void submit();}}>
+      <label htmlFor={`maximum-${auctionId}`}>{t.maximumLabel} <BidiReference>{currency}</BidiReference></label>
+      <p id={limitId} className="buyer-note">{t.quoteLimit}: <BidiReference>{formatMinor(MAX_QUOTE_MINOR,currency,locale)}</BidiReference></p>
+      <Input id={`maximum-${auctionId}`} inputMode="decimal" autoComplete="off" type="text" value={value} maxLength={18}
+        disabled={frozen} aria-describedby={`${privacyId} ${feedbackId} ${limitId}`} onChange={event=>{setValue(event.target.value);setQuote(null);setState('idle');}}/>
+      {quote&&<div className="proxy-quote"><p>{t.sampleFeePolicy}</p><p>{t.quoteBasis}</p><dl>
+        <div><dt>{t.quoteFee}</dt><dd><BidiReference>{formatMinor(quote.buyer_fee_minor,quote.currency,locale)}</BidiReference></dd></div>
+        <div><dt>{t.quoteTotal}</dt><dd><BidiReference>{formatMinor(quote.total_minor,quote.currency,locale)}</BidiReference></dd></div>
+      </dl></div>}
+      <p id={feedbackId} role="status" aria-live="polite">{state==='quoted'&&savedQuote&&!quote?t.stale:state==='idle'?'':state==='sending'?t.sending:t[state]}</p>
+      <div className="proxy-actions"><Button chonk size="sm" type="submit" disabled={state==='sending'||state==='quoting'}>{state==='uncertain'?t.retry:state==='sending'?t.sending:quote?t.setMaximum:t.previewMaximum}</Button>
+        {state==='stale'&&<Button chonk size="sm" variant="outline" type="button" onClick={onRefresh}>{t.refreshAuction}</Button>}</div>
+    </form>}
   </Card>;
 }
-
-type SavedMaximum={auctionId:string;amount_minor:number;currency:'USD'|'LBP';price_minor:number};
-const savedKey=(buyer:string|null,listingId?:string)=>['L06','own-maximum',buyer,listingId] as const;
 
 /** L04 supplies the listing id; Auction owns its canonical lot and revision. */
 export default function ProxyBidSlot({locale,resourceId}:SlotContext) {
   const t=locale==='ar'?ar:en,cache=useQueryClient(),session=useBuyerSession();
-  // The same slot also makes up the buyer's own auction page, which names the watch and carries the history.
-  const ownPage=Boolean(usePathname()?.includes('/buyer/auctions/'));
-  const buyer=session.state==='authenticated'&&session.signedIn&&!session.organizationId&&session.roles.includes('buyer')?session.subjectId:null;
-  // The maximum the auction accepted during this visit, held in memory only: no read returns a buyer's own maximum yet.
-  const memory=useQuery<SavedMaximum|null>({queryKey:savedKey(buyer,resourceId),queryFn:()=>null,enabled:false,staleTime:Infinity,gcTime:Infinity});
   // SlotContext.resourceId is the listing id, as on the published manual bid slot.
   // Share its query, read and poll rule so two bid controls do not double the poll budget
   // and a watch with no running auction is not read every second.
   const query=useQuery(listingAuctionQuery(resourceId));
   const validPage=Array.isArray(query.data?.items)&&query.data.items.length<=100;
   const auction=validPage?query.data!.items[0]:undefined;
+  if(!resourceId||(!auction&&query.isSuccess&&validPage)) return null;
   const canonical=auction&&typeof auction.id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(auction.id)&&
     auction.listing_id===resourceId&&(auction.currency==='USD'||auction.currency==='LBP')&&Number.isSafeInteger(auction.revision)&&auction.revision>0;
-  const saved=buyer&&auction&&memory.data?.auctionId===auction.id?memory.data:null;
-  const [changing,setChanging]=useState<{value:string}|null>(null),[sending,setSending]=useState(false);
-  // A change the service has not confirmed outlives its dialog, for the same buyer and auction only.
-  const [unconfirmed,setUnconfirmed]=useState<Unconfirmed|null>(null);
-  const unconfirmedChange=unconfirmed&&unconfirmed.auctionId===auction?.id&&unconfirmed.intent.owner===session.fingerprint?unconfirmed:null;
-  const focusSaved=useRef(false);
-  // With a saved maximum on the buyer's own page, "Bid again" opens the change dialog at the next minimum.
-  const reopens=ownPage&&Boolean(saved)&&auction?.status==='live';
-  useEffect(()=>{
-    if(!reopens) return;
-    const open=(event:Event)=>{const {listingId,minimum}=(event as CustomEvent<BidAgain>).detail;if(listingId===resourceId) setChanging({value:amountText(minimum)});};
-    window.addEventListener(BID_AGAIN,open);
-    return ()=>window.removeEventListener(BID_AGAIN,open);
-  },[reopens,resourceId]);
-  if(!resourceId||(!ownPage&&!auction&&query.isSuccess&&validPage)) return null;
-  const pageLink=!ownPage&&buyer&&canonical?<ButtonLink chonk size="sm" variant="outline" href={`/${locale}/buyer/auctions/${resourceId}`}>{t.openAuctionPage}</ButtonLink>:null;
-  let maximum:ReactNode=null;
   if(canonical&&auction.status==='live') {
-    const refresh=()=>{void query.refetch();void cache.invalidateQueries({queryKey:['L06','buyer-workspace']});};
-    const form=(inDialog:boolean)=><MaximumForm auctionId={auction.id} revision={auction.revision} currency={auction.currency} locale={locale}
+    return <MaximumForm auctionId={auction.id} revision={auction.revision} currency={auction.currency} locale={locale}
       signInNext={`/buyer/auctions/${resourceId}`} getQuote={(amount,signal)=>previewMaximum(auction,amount,{subjectId:session.subjectId!,accessFingerprint:session.fingerprint!},signal)}
-      sequence={auction.accepted_sequence} held={!takesBids(auction)}
-      onRefresh={refresh} bare={inDialog} initialValue={inDialog?changing?.value:undefined} onSendingChange={inDialog?setSending:undefined}
-      unconfirmed={inDialog?unconfirmedChange:undefined} onUnconfirmed={inDialog?setUnconfirmed:undefined}
-      bidAgainFor={ownPage&&!inDialog?resourceId:undefined}
-      footer={pageLink&&<div className="proxy-actions">{pageLink}</div>}
-      onSaved={(amount,price,receipts)=>{
-        cache.setQueryData<SavedMaximum>(savedKey(buyer,resourceId),{auctionId:auction.id,amount_minor:amount,currency:auction.currency,price_minor:price??auction.current_minor});
-        // The history can then mark the row this maximum wrote.
-        if(buyer&&receipts) rememberSentBid(cache,buyer,auction.id,receipts);
-        if(inDialog) {setChanging(null);setSending(false);} else focusSaved.current=true;
-      }}/>;
-    const noteId=`proxy-saved-${auction.id}`;
-    maximum=!saved?form(false):<><Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/><p>{t.howItWorks}</p>
-      <div tabIndex={-1} aria-describedby={noteId} ref={node=>{if(node&&focusSaved.current){focusSaved.current=false;node.focus();}}}><strong>{t.yourMaximum.replace('{amount}',bidMoney(saved.amount_minor,locale,saved.currency))}</strong></div>
-      <p id={noteId} role="status">{unconfirmedChange?t.uncertain:saved.price_minor>saved.amount_minor?t.passed:auction.current_minor>saved.amount_minor?t.priceAbove:t.acknowledged}</p>
-      <div className="proxy-actions"><Button chonk size="sm" variant="outline" type="button" onClick={()=>setChanging({value:''})}>{t.change}</Button>{pageLink}</div>
-    </Card>
-    <Dialog open={Boolean(changing)} onOpenChange={open=>{if(!open&&!sending) setChanging(null);}}>
-      <DialogContent closeLabel={t.close} aria-describedby={undefined}><DialogTitle>{t.changeTitle}</DialogTitle>{form(true)}</DialogContent>
-    </Dialog></>;
-  } else if(query.isPending||auction||!query.isSuccess||!validPage) {
-    const message=query.isPending?t.loading:canonical&&auction.status==='scheduled'?t.auctionScheduled:canonical&&auction.status==='ended'?t.auctionEnded:t.unavailable;
-    maximum=<Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/><p>{t.privacy}</p>{query.isPending?<LoadingRows label={message}/>:<SectionState title={message} kind={query.isError?'error':'empty'} icon={Gavel}>{query.isError&&<Button chonk size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button>}</SectionState>}{pageLink&&<div className="proxy-actions">{pageLink}</div>}</Card>;
+      onRefresh={()=>{void query.refetch();void cache.invalidateQueries({queryKey:['L06','buyer-workspace']});}}/>;
   }
-  if(!ownPage) return maximum;
-  const headMaximum=!buyer?null:saved?t.headMaximum.replace('{amount}',bidMoney(saved.amount_minor,locale,saved.currency)):t.headMaximumUnknown;
-  return <><AuctionHead listingId={resourceId} locale={locale} maximum={headMaximum}/><LiveAuction key={resourceId} listingId={resourceId}/>{maximum}</>;
+  const message=query.isPending?t.loading:canonical&&auction.status==='scheduled'?t.auctionScheduled:canonical&&auction.status==='ended'?t.auctionEnded:t.unavailable;
+  return <Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/><p>{t.privacy}</p>{query.isPending?<LoadingRows label={message}/>:<SectionState title={message} kind={query.isError?'error':'empty'} icon={Gavel}>{query.isError&&<Button chonk size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button>}</SectionState>}</Card>;
 }

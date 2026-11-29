@@ -1,14 +1,13 @@
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuctionSnapshot } from '@contracts/contracts-catalog/discovery';
 import { LocaleContext } from '@/shell/locale-context';
 import LiveAuction from './live-auction';
+import type { CloseResult } from './outcome';
 import en from '../discovery/en.json';
 import ar from '../discovery/ar.json';
-import bidEn from '../auction-management/en.json';
-import bidAr from '../auction-management/ar.json';
 
 // The panel's state in render order: snapshot, connection, server clock, now.
 const harness=vi.hoisted(()=>({values:[] as unknown[],position:0}));
@@ -17,25 +16,38 @@ vi.mock('react',async original=>{
   return {...react,useEffect:()=>{},useState:(initial:unknown)=>harness.position<harness.values.length?[harness.values[harness.position++],()=>{}]:react.useState(initial)};
 });
 const snapshot:AuctionSnapshot={auction_id:'auction',listing_id:'watch',revision:7,last_sequence:1,current_price:{amount:'4300.00',currency:'USD'},server_time:'2026-01-01T00:02:00Z',ends_at:'2026-01-01T00:01:00Z',end_version:3,status:'ended',bids:[{sequence:1,bidder_label:'Bidder A19F',amount:{amount:'4300.00',currency:'USD'},accepted_at:'2026-01-01T00:00:00Z'}],history_truncated:false};
-function render(locale:'en'|'ar',value:AuctionSnapshot) {
+function render(locale:'en'|'ar',value:AuctionSnapshot,result?:CloseResult) {
   harness.values=[value,'connected',{serverMs:Date.parse(value.server_time),receivedAt:0,roundTripMs:0},0];harness.position=0;
-  return renderToStaticMarkup(createElement(QueryClientProvider,{client:new QueryClient()},createElement(LocaleContext,{value:locale},createElement(LiveAuction,{listingId:'watch'}))));
+  const client=new QueryClient();
+  if(result)client.setQueryData(['discovery','public','auction-result',value.auction_id],result);
+  return renderToStaticMarkup(createElement(QueryClientProvider,{client},createElement(LocaleContext,{value:locale},createElement(LiveAuction,{listingId:'watch'}))));
 }
 
 describe('live auction panel',()=>{
   for(const locale of ['en','ar'] as const) {
     it(`says an ended auction has ended and shows its final bid in ${locale}`,()=>{
-      const t=locale==='ar'?ar:en,copy=locale==='ar'?bidAr:bidEn;
+      const t=locale==='ar'?ar:en;
       const html=render(locale,snapshot);
       expect(html).toContain(`role="status" class="discovery-help">${t.ended}</p>`);
-      expect(html).not.toContain(copy.liveStatus);
+      expect(html).not.toContain(t.liveNow);
       expect(html).toContain(t.finalPrice);
       expect(html).not.toContain(t.currentPrice);
     });
+    it(`says what an ended auction came to in ${locale}`,()=>{
+      const t=locale==='ar'?ar:en,figure={closing_minor:430000,currency:'USD'};
+      const sold=render(locale,snapshot,{status:'closed',...figure});
+      expect(sold).toContain(`<strong>${t.outcomeSold}</strong>`);
+      expect(sold).toContain(t.outcomeSoldBody.split('{price}')[0]);
+      const unsold=render(locale,snapshot,{status:'no_sale',reason:'reserve_not_met',...figure});
+      expect(unsold).toContain(`<strong>${t.outcomeNoSale}</strong>`);
+      expect(unsold).not.toContain(t.outcomeSoldBody.split('{price}')[0]);
+      expect(render(locale,snapshot,{status:'allocation_denied',...figure})).toContain(t.outcomeReview);
+      expect(render(locale,{...snapshot,status:'open',ends_at:'2026-01-01T00:05:00Z'},{status:'closed',...figure})).not.toContain(t.outcomeSold);
+    });
     it(`keeps the live line and the current bid on an open auction in ${locale}`,()=>{
-      const t=locale==='ar'?ar:en,copy=locale==='ar'?bidAr:bidEn;
+      const t=locale==='ar'?ar:en;
       const html=render(locale,{...snapshot,status:'open',ends_at:'2026-01-01T00:05:00Z'});
-      expect(html).toContain(`role="status" class="discovery-help">${copy.liveStatus}</p>`);
+      expect(html).toContain(`role="status" class="discovery-help">${t.liveNow}</p>`);
       expect(html).toContain(t.currentPrice);
     });
   }

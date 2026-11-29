@@ -11,7 +11,7 @@ if(fixture.winnerCheckoutOnly){
   await until("document.body.innerText.includes('Auction result')");
 }
 if(fixture.auction.allocation==='pending'){
-  await until("document.body.innerText.includes('Bidding is decided. The order for the winner is still being set up.')");
+  await until("document.body.innerText.includes('Auction decided; order allocation is reconciling')");
   if(await page.eval(()=>[...document.querySelectorAll('a')].some(a=>a.textContent==='Continue to simulated payment')))throw Error('Unconfirmed allocation exposed a payment link');
   console.log(JSON.stringify({connectedWinner:true,allocation:'pending',noInventedPayment:true}));
 }else{

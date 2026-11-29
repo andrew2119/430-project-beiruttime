@@ -1,0 +1,10 @@
+{
+  "route": "/image-credits",
+  "file": "web/app/(image-credits)/image-credits/page.tsx",
+  "view": "web/features/image-credits/view.tsx",
+  "kind": "static",
+  "reason": "The bundled photograph credits are public and require no private or remote read.",
+  "content": ".discovery-similar-list",
+  "read": "none",
+  "proof": "owed"
+}

@@ -39,7 +39,7 @@ export function useQuoteScope(){
 }
 export function QuoteScope({value,onChange}:{value:string;onChange:(v:string)=>void}){
  const session=useSession(),{t}=useQuoteCopy();const orgs=session?.principal.organizations??[];
- return <label className="l14-scope">{t.scope}<Select aria-label={t.scope} value={value} onValueChange={onChange} options={[{value:'',label:t.personal},...orgs.map(id=>({value:id,label:`${t.business} · ${id.slice(0,8)}`}))]}/></label>;
+ return <label className="l14-scope">{t.scope}<Select aria-label={t.scope} value={value} onValueChange={onChange} options={[{value:'',label:t.personal},...orgs.map((id,index)=>({value:id,label:orgs.length>1?`${t.business} ${index+1}`:t.business}))]}/></label>;
 }
 export function SamplePolicy(){const {t}=useQuoteCopy();return <Notice>{t.sample}</Notice>;}
 export const quoteBase='/api/web/v1/pricing/v1';

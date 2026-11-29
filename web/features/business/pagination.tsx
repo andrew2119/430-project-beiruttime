@@ -14,7 +14,7 @@ export async function pagedRequest<T>(path:string,page:number,authenticated=true
 }
 export function PageControls({answer,change,disabled=false}: {answer:Pick<Page<unknown>,'page'|'page_size'|'total'>;change:(page:number)=>void;disabled?:boolean}) {
   const t=useCopy(),locale=useLocale();
-  return <div className="business-paging"><p>{t.serverTotal}: {formatNumber(answer.total,locale)}</p>
+  return <div><p>{t.serverTotal}: {formatNumber(answer.total,locale)}</p>
     <Button disabled={disabled || answer.page<=1} onClick={()=>change(answer.page-1)}>{t.previous}</Button>
     <Button disabled={disabled || answer.page*answer.page_size>=answer.total} onClick={()=>change(answer.page+1)}>{t.next}</Button>
   </div>;
