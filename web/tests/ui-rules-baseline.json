@@ -445,12 +445,6 @@
       "bt-style-opaque": 3
     }
   },
-  "web/features/pricing/buying.tsx": {
-    "sha256": "10cc9d083ce567a5322258a40ebd68a3145206b4f8f349d59afb15f43660f4ac",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "web/features/proxy-bid/proxy-bid.tsx": {
     "sha256": "fb37c3f8bf18880df7f6b096ad583585732fed6c74b23d513b17fc31f6e6ce99",
     "counts": {
