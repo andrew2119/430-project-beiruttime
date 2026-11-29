@@ -90,10 +90,11 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         const header=html.match(/<div class="hx-navrow"[^>]*>(.*?)<\/div>/)?.[1];
         const paging=html.match(/<div class="bt-page-tools"[^>]*>(.*?)<\/div>/)?.[1];
         expect(navigation).toBeDefined();expect(header).toBeDefined();expect(paging).toBeDefined();
-        for (const [source,count] of [[navigation,1],[header,2],[paging,2]] as const) {
+        for (const [source,count] of [[navigation,2],[header,2],[paging,2]] as const) {
           const links=anchors(source ?? '');expect(links).toHaveLength(count);
           for (const link of links) {expect(link).toMatch(/class="bt-destination (?:bt-destination-tab )?bt-pressable"/);expect(link).not.toContain('style=');expect(link).toContain('href=');}
         }
+        expect(navigation).toContain(`href="/${locale}/help"`);
         expect(anchors(paging ?? '').filter(link=>link.includes('aria-disabled="true"'))).toHaveLength(1);
       }
     }
@@ -106,8 +107,15 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
     expect(JSON.stringify(foundation.navigation)).not.toMatch(/Dashboard|لوحة التحكم/);
     for (const locale of ['en','ar'] as const) {state.locale=locale;const html=show('/settings',<SettingsPage/>);expect(html).toMatch(new RegExp(`<a [^>]*href="/${locale}/watches"[^>]*>(?:<[^>]+>)*${locale === 'ar' ? 'العودة إلى الساعات' : 'Back to watches'}`));expect(html).not.toMatch(/Back to dashboard|لوحة التحكم/);}
   });
-  it('the single intentional legacy-visible change is the bilingual default tab-title format',async()=>{
-    const {generateMetadata}=await import('../app/layout');state.locale='en';expect((await generateMetadata()).title).toEqual({default:'Time well chosen · Beirut Time',template:'%s · Beirut Time'});state.locale='ar';expect((await generateMetadata()).title).toEqual({default:'للوقت حُسن الاختيار · بيروت تايم',template:'%s · بيروت تايم'});
+  it('a tab names the page it shows, and the front door reads the brand alone',async()=>{
+    const {generateMetadata}=await import('../app/layout');
+    for (const [locale,brand,help] of [['en','Beirut Time','Help'],['ar','بيروت تايم','المساعدة']] as const) {
+      state.locale=locale;
+      state.path='/';expect((await generateMetadata()).title).toEqual({default:brand,template:`%s · ${brand}`});
+      state.path=`/${locale}/help`;expect((await generateMetadata()).title).toEqual({default:`${help} · ${brand}`,template:`%s · ${brand}`});
+      state.path='/help/fees';expect((await generateMetadata()).title).toEqual({default:`${help} · ${brand}`,template:`%s · ${brand}`});
+      expect(JSON.stringify(await generateMetadata())).not.toMatch(/Time well chosen|للوقت حُسن الاختيار/);
+    }
   });
   it('source owners retain providers and language behavior; scoped imports, demand helper and timing stay singular',()=>{
     const layout=readFileSync(new URL('../app/layout.tsx',import.meta.url),'utf8'), shell=readFileSync(new URL('../shell/foundation/shell.tsx',import.meta.url),'utf8'), globals=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8'), motion=readFileSync(new URL('../styles/bt-motion.css',import.meta.url),'utf8'), request=readFileSync(new URL('../lib/theme-request.ts',import.meta.url),'utf8');
