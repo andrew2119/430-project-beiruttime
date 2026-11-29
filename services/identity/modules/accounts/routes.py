@@ -6,6 +6,7 @@ import secrets
 from uuid import UUID, uuid4
 from typing import Literal
 import asyncpg
+import jwt
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -226,6 +227,37 @@ async def principal(request: Request, organization_id: UUID | None = None):
                 raise HTTPException(403)
             result.actor.organization_id = organization_id
         return result.model_dump(mode='json')
+
+
+class AccountNames(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    account_ids: list[UUID] = Field(min_length=1, max_length=100)
+
+
+def orders_service(request: Request):
+    settings = request.app.state.settings
+    if not settings.service_auth_public_key:
+        raise HTTPException(503)
+    scheme, _, token = request.headers.get('Authorization', '').partition(' ')
+    if scheme.lower() != 'bearer' or not token or len(token) > 8192:
+        raise HTTPException(401)
+    try:
+        claims = jwt.decode(token, settings.service_auth_public_key, algorithms=['RS256'],
+            issuer=settings.auth_issuer, audience='identity',
+            options={'require': ['exp', 'iat', 'iss', 'aud', 'sub', 'type']})
+    except jwt.InvalidTokenError:
+        raise HTTPException(401) from None
+    if claims['type'] != 'service' or claims['sub'] != 'orders':
+        raise HTTPException(403)
+
+
+@router.post('/internal/v1/accounts/names')
+async def account_names(body: AccountNames, request: Request):
+    # Orders alone asks, after it has checked that the reader may see these buyers' reservations.
+    orders_service(request)
+    async with unit_of_work(request.app.state.pool) as tx:
+        rows = await tx.fetch('SELECT id,display_name FROM identity_accounts WHERE id=ANY($1::uuid[])', body.account_ids)
+    return {'names': {str(row['id']): row['display_name'] for row in rows}}
 
 
 @router.get('/v1/accounts/me')
