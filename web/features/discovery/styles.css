@@ -129,6 +129,7 @@
  .discovery-watch,.discovery-watch:not(:has(>.discovery-watch-auction)) { grid-template-columns:minmax(0,1fr); grid-template-rows:none; gap:var(--ds-gap-content); }
  .discovery-watch>.discovery-buy,.discovery-watch:not(:has(>.discovery-watch-auction))>.discovery-buy { grid-column:1; grid-row:auto; position:static; }
  .discovery-buy-bar { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-gap-group); position:sticky; inset-block-end:0; z-index:var(--bt-layer-pinned); padding-block:var(--ds-space-3); padding-inline:var(--ds-space-4); background:var(--card); border-block-start:1px solid var(--border); box-shadow:var(--bt-shadow-bar-up); }
+ .discovery-buy-bar[data-buy-in-view] { display:none; }
 }
 @media (prefers-reduced-motion:reduce) { .discovery-photo img { transition:none; } }
 

@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, Button, ButtonLink, Card, State } from '@beirut-time/ui/foundation';
@@ -27,15 +28,24 @@ export function CaseStrip({cases,locale,t}:{cases:{id:string}[];locale:'en'|'ar'
 
 /**
  * One watch: the photo, then the price with the key facts and the way to buy it,
- * then what the seller states about it, with similar watches last. On a desktop
+ * with what was checked about it, then what the seller states about it, with
+ * similar watches last. On a desktop
  * the buy box holds the right column and stays in view for a fixed price or an
  * offer; an auction box is taller and scrolls with the page. On a phone a slim
- * bar at the bottom keeps the price and the main action one tap away.
+ * bar at the bottom keeps the price and the main action one tap away whenever
+ * the buy box itself is off screen, so it never covers it.
  */
 export default function WatchView({id}:{id:string}) {
   const locale=useLocale(),t=locale==='ar'?ar:en;
   const query=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),retry:false,refetchInterval:15000,refetchOnWindowFocus:true,staleTime:0});
   const cases=useOpenCases(query.data?{kind:'listing',id:query.data.id}:null);
+  const [buyBox,setBuyBox]=useState<HTMLElement|null>(null),[buyInView,setBuyInView]=useState(false);
+  useEffect(()=>{
+    if(!buyBox||typeof IntersectionObserver==='undefined')return;
+    const observer=new IntersectionObserver(([entry])=>setBuyInView(!!entry?.isIntersecting));
+    observer.observe(buyBox);
+    return ()=>observer.disconnect();
+  },[buyBox]);
   if(query.isPending)return <PageLoading label={t.watchLoading}/>;
   const denied=query.error instanceof ApiError&&query.error.status===403;
   const watch=query.data,notFound=query.error instanceof ApiError&&query.error.status===404;
@@ -64,7 +74,7 @@ export default function WatchView({id}:{id:string}) {
       <CaseStrip cases={cases} locale={locale} t={t}/>
       <div className="discovery-watch">
         <div className="discovery-watch-gallery"><Gallery photos={watch.photos} title={watch.title} unavailable={watch.media_state==='unavailable'}/></div>
-        <section id="watch-actions" className="discovery-buy" data-sale={watch.sale_mode} aria-labelledby="discovery-buy-title">
+        <section ref={setBuyBox} id="watch-actions" className="discovery-buy" data-sale={watch.sale_mode} aria-labelledby="discovery-buy-title">
           <Card className="discovery-buy-summary">
             <h2 id="discovery-buy-title" className="discovery-section-title">{t.saleNow}</h2>
             <p className="discovery-help">{t.listingPrice}</p>
@@ -80,6 +90,7 @@ export default function WatchView({id}:{id:string}) {
               {sellerName&&<div><dt>{t.seller}</dt><dd>{sellerName}</dd></div>}
             </dl>
           </Card>
+          <Card className="discovery-detail-section"><p className="discovery-help">{t.assurance}</p><h2 className="discovery-section-title">{assuranceTitle}</h2><p>{assurance.kind==='official_business'?(assurance.status==='onboarded'?t.officialBody:t.officialUnknownBody):t.privateBody}</p></Card>
           {available&&<WatchSlots key={watch.id} id={watch.id} locale={locale}/>}
           <p className="discovery-help">{t.actionsUnavailable}</p>
         </section>
@@ -90,11 +101,10 @@ export default function WatchView({id}:{id:string}) {
           <Card className="discovery-detail-section"><h2 className="discovery-section-title">{t.modifications}</h2><p>{watch.modified?t.modified:t.notModified}</p>{watch.modified&&<ul>{watch.modified_parts.map((part,index)=><li key={index}>{part}</li>)}</ul>}</Card>
           <SellerView key={watch.id} id={watch.id}/>
           <Card className="discovery-detail-section"><WatchHistory key={`${watch.id}:${watch.revision}:${watch.history_revision}`} watch={watch}/></Card>
-          <Card className="discovery-detail-section"><p className="discovery-help">{t.assurance}</p><h2 className="discovery-section-title">{assuranceTitle}</h2><p>{assurance.kind==='official_business'?(assurance.status==='onboarded'?t.officialBody:t.officialUnknownBody):t.privateBody}</p></Card>
         </div>
       </div>
       <SimilarWatches id={watch.id} brand={watch.brand} current={watch}/>
-      <aside className="discovery-buy-bar" aria-label={t.buyBarLabel}>
+      <aside className="discovery-buy-bar" data-buy-in-view={buyInView||undefined} aria-label={t.buyBarLabel}>
         <p className="discovery-buy-bar-price"><span className="discovery-help">{available?mode:saleStateLabel(watch.sale_state,t)}</span><strong>{price}</strong></p>
         {available&&<ButtonLink size="sm" href="#watch-actions">{action}</ButtonLink>}
       </aside>

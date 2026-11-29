@@ -182,7 +182,8 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(base)returnQuery.set('base',base);
   if(caliber)returnQuery.set('caliber',caliber);
   if(configurationId)returnQuery.set('configuration',configurationId);
-  const header=<PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>;
+  // The intro is a full sentence, so it sits under the header where it can wrap, not on the one-line count line.
+  const header=<><PageHeader lead={t.eyebrow} title={t.title}/><p className="bo-intro">{t.intro}</p></>;
   const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} appearance={appearance}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
