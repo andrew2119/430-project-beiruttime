@@ -76,21 +76,24 @@ for (const locale of ['en', 'ar'] as const) {
       expect(px(style['border-top-left-radius'])).toBeGreaterThan(0);
       const current = page.locator('.bt-shell-rail .bt-shell-navigation [aria-current="page"]');
       await expect(current).toHaveCount(1);
-      const resting = await styleOf(rows.filter({ hasNot: page.locator('[aria-current]') }).first(), 'font-weight', 'background-color');
+      // The current mark sits on the row itself, and the current row may be the first one.
+      const plain = page.locator('.bt-shell-rail .bt-shell-navigation .bt-destination:not([aria-current])').first();
+      const resting = await styleOf(plain, 'font-weight', 'background-color');
       const active = await styleOf(current, 'font-weight', 'background-color');
       expect(active['font-weight']).toBe('500');
       expect(resting['font-weight']).toBe('400');
       expect(active['background-color']).not.toBe(resting['background-color']);
     });
 
-    test('group labels are small, uppercase and tracked', async ({ page }) => {
+    test(locale === 'ar' ? 'group labels are small and never spaced apart or recased' : 'group labels are small, uppercase and tracked', async ({ page }) => {
       await open(page, locale);
       const label = page.locator('.bt-shell-rail .bt-navigation-heading').first();
       const style = await styleOf(label, 'font-size', 'font-weight', 'text-transform', 'letter-spacing', 'padding-bottom', 'padding-left');
       expect(px(style['font-size'])).toBe(10);
       expect(style['font-weight']).toBe('600');
-      expect(style['text-transform']).toBe('uppercase');
-      expect(px(style['letter-spacing'])).toBeCloseTo(1, 1);
+      expect(style['text-transform']).toBe(locale === 'ar' ? 'none' : 'uppercase');
+      if (locale === 'ar') expect(['normal', '0px']).toContain(style['letter-spacing']);
+      else expect(px(style['letter-spacing'])).toBeCloseTo(1, 1);
       expect(px(style['padding-bottom'])).toBe(6);
       expect(px(style['padding-left'])).toBe(8);
     });
@@ -98,6 +101,11 @@ for (const locale of ['en', 'ar'] as const) {
     test('every rail icon sits in a 1.25rem slot with a 1rem glyph from one stroke set', async ({ page }) => {
       await open(page, locale);
       const slots = page.locator('.bt-shell-rail .bt-shell-navigation .bt-nav-icon');
+      // The current row's glyph turns once as the page opens, so it is measured at rest.
+      await slots.evaluateAll(nodes => Promise.all(nodes
+        .flatMap(node => node.querySelector('svg')!.getAnimations())
+        .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+        .map(animation => animation.finished.catch(() => undefined))));
       const sizes = await slots.evaluateAll(nodes => nodes.map(node => {
         const slot = node.getBoundingClientRect(), glyph = node.querySelector('svg')!.getBoundingClientRect();
         return { slot: [slot.width, slot.height], glyph: [glyph.width, glyph.height], stroke: getComputedStyle(node.querySelector('svg')!).fill };
