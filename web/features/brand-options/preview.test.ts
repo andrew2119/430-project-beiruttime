@@ -1,27 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import type { Component, Configuration, Option } from '@contracts/contracts-catalog/options';
-import { previewPalette } from './preview';
-const color=(component:Component,swatch:string):Option=>({id:component,revision:1,kind:'color',component,label:{en:'Sample',ar:'نموذج'},base_models:['base'],calibers:['caliber'],available:true,
-  details:{color:{en:'Sample',ar:'نموذج'},finish:{en:'Brushed',ar:'مصقول'},coating:null,swatch}});
-function saved(...options:Option[]):Configuration {
-  return {id:'configuration',brand_id:'brand',base_model:'base',caliber:'caliber',revision:1,state:'saved_not_submitted',feasibility:'not_assessed',reference_ids:[],updated_at:'2026-11-04T07:00:00Z',
-    selections:options.map(option=>{const {id,revision,kind,...definition}=option;return {kind,component:option.component,option_id:id,option_revision:revision,reference_ids:[],definition,current:true};})};
-}
-describe('component-bound illustration colors',()=>{
+import type { Component, Option } from '@contracts/contracts-catalog/options';
+import { previewAppearance, type PreviewChoice } from './preview';
+const text={en:'Sample',ar:'نموذج'};
+const color=(component:Component,swatch:string):PreviewChoice=>({kind:'color',component,details:{color:text,finish:text,coating:null,swatch}});
+const material=(component:Component,extra:{swatch?:string;surface?:'metal'|'brushed'|'matte'|'gloss'}):PreviewChoice=>({kind:'material',component,
+  details:{material:text,grade:'316L',construction:'solid',substrate:null,thickness_micrometers:null,...extra} as Option['details']});
+describe('component-bound preview appearance',()=>{
   it('does not paint the dial when a case color is chosen',()=>{
-    const palette=previewPalette(null,color('case','#a8afb0'));
-    expect(palette.case).toBe('#a8afb0');expect(palette.dial).toBe('#243c54');
+    const appearance=previewAppearance([color('case','#a8afb0')]);
+    expect(appearance.case).toEqual({color:'#a8afb0'});expect(appearance.dial).toBeUndefined();
   });
-  it('preserves saved component colors and changes only the active preview component',()=>{
-    const palette=previewPalette(saved(color('case','#a8afb0'),color('bezel','#252b2a')),color('dial','#243c54'));
-    expect(palette.case).toBe('#a8afb0');expect(palette.bezel).toBe('#252b2a');expect(palette.dial).toBe('#243c54');
+  it('binds every component to its own part of the model',()=>{
+    const appearance=previewAppearance([color('crystal','#d8e8ff'),color('markers','#222222'),color('hands','#111111'),color('crown','#444444'),color('strap','#333333')]);
+    expect(appearance).toEqual({crystal:{color:'#d8e8ff'},indices:{color:'#222222'},hands:{color:'#111111'},crown:{color:'#444444'},strap:{color:'#333333'}});
+    expect(previewAppearance([color('bracelet','#555555')]).strap).toEqual({color:'#555555'});
+    expect(previewAppearance([color('package','#555555')])).toEqual({});
   });
-  it('binds hands, markers and strap colors to their respective illustration parts',()=>{
-    const palette=previewPalette(saved(color('hands','#111111'),color('markers','#222222'),color('strap','#333333')));
-    expect(palette.hands).toBe('#111111');expect(palette.markers).toBe('#222222');expect(palette.strap).toBe('#333333');
-    expect(previewPalette(null,color('bracelet','#444444')).strap).toBe('#444444');
+  it('takes the surface from the material and lets a color choice win over the material color',()=>{
+    const appearance=previewAppearance([color('case','#111111'),material('case',{swatch:'#c9a35c',surface:'brushed'})]);
+    expect(appearance.case).toEqual({color:'#111111',metalness:0.95,roughness:0.45});
+    expect(previewAppearance([material('case',{swatch:'#c9a35c'})]).case).toEqual({color:'#c9a35c'});
+    expect(previewAppearance([material('case',{})])).toEqual({});
   });
-  it('ignores injected CSS values rather than turning a swatch into a resource URL',()=>{
-    expect(previewPalette(null,color('case','url(https://invalid.example/pixel)')).case).toBe('var(--surface)');
+  it('ignores injected CSS values rather than passing them to the renderer',()=>{
+    expect(previewAppearance([color('case','url(https://invalid.example/pixel)')])).toEqual({});
   });
 });
