@@ -7,11 +7,11 @@ import type { DecisionReadiness } from '@contracts/contracts-catalog/brand-decis
 import en from './en.json';
 import ar from './ar.json';
 const state=vi.hoisted(()=>({
-  locale:'en',current:{} as Record<string,unknown>,ready:{} as Record<string,unknown>,
+  locale:'en',signedIn:true,current:{} as Record<string,unknown>,ready:{} as Record<string,unknown>,
   rules:{} as Record<string,unknown>,request:null as BrandRequest|null,
 }));
 vi.mock('@/features/identity/session',()=>({
-  useSession:()=>({access_fingerprint:'sample-brand',principal:{actor:{organization_id:brand},organizations:[brand]}}),
+  useSession:()=>state.signedIn?{access_fingerprint:'sample-brand',principal:{actor:{organization_id:brand},organizations:[brand]}}:null,
   signInHref:()=>'/en/account',authenticatedRequest:vi.fn(),
 }));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:'sample-brand',roles:['brand']})}));
@@ -70,5 +70,12 @@ describe('brand decision availability and private scope',()=>{
   });
   it('renders unavailable prerequisites and rule errors in Arabic',()=>{
     state.locale='ar';state.rules={error:new ApiError(503,'unavailable','')};const html=render();expect(html).toContain(ar.prerequisitesUnavailable);expect(html).toContain(ar.ruleError);
+  });
+  it.each(['en','ar'] as const)('shows a guest the sign-in state without the brand workspace choice in %s',locale=>{
+    state.locale=locale;state.signedIn=false;const t=locale==='ar'?ar:en;
+    const html=renderToStaticMarkup(createElement(BrandDecisions));
+    state.signedIn=true;
+    expect(html).toContain(t.signInBody);expect(html).toContain('href="/en/account"');
+    expect(html).not.toContain(t.chooseOrganization);expect(html).not.toContain(t.organization);expect(html).not.toContain('role="combobox"');expect(html).not.toContain('<select');
   });
 });

@@ -13,7 +13,7 @@ export function PageHeader({title,lead,count,actions,tools,tabs,notice}: {title:
     <header className="hx-head" data-opt="A" data-nav={tabs ? '' : undefined}>
       {lead && <div className="hx-lead">{lead}</div>}
       <div ref={row} className="hx-titlerow" data-fit={fit || undefined}>
-        <div className="hx-ident"><div className="hx-tblock"><div className="hx-titleline"><h1 id="page-title" className="hx-title">{title}</h1></div>{count != null && <p className="hx-count bt-number">{count}</p>}</div></div>
+        <div className="hx-ident"><div className="hx-tblock"><div className="hx-titleline"><h1 id="page-title" className="hx-title">{title}</h1></div>{count != null && <p className="hx-count">{count}</p>}</div></div>
         <div className="hx-actions">{actions}</div>
       </div>
       {tools && <div className="hx-row hx-tools-row">{tools}</div>}

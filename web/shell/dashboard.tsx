@@ -9,6 +9,7 @@ import { RouteIcon } from './route-icon';
 import { PageHeader, PageLayout } from './page-header';
 const descriptions:Record<string,{en:string;ar:string}>= {
  watches:{en:'Explore watches from independent sellers.',ar:'تصفح ساعات البائعين المستقلين.'}, search:{en:'Find the right watch, your way.',ar:'اعثر على الساعة المناسبة لك.'}, business:{en:'Meet official dealers and brands.',ar:'تعرّف على التجار والعلامات الرسمية.'}, prices:{en:'Understand prices, fees and exchange rates.',ar:'اطّلع على الأسعار والرسوم وأسعار الصرف.'}, customize:{en:'Request watch options from the brand.',ar:'اطلب خيارات الساعة من العلامة التجارية.'}, services:{en:'Find care from official providers.',ar:'اعثر على خدمات العناية الرسمية.'}, account:{en:'Manage your account and security.',ar:'أدر حسابك وأمانه.'}, settings:{en:'Profile, language and appearance.',ar:'الملف الشخصي واللغة والمظهر.'},
+ 'auction-policy':{en:'How bidding, reserve prices and auction endings work.',ar:'كيف تعمل المزايدة والسعر الأدنى وانتهاء المزادات.'}, about:{en:'Who we are and how Beirut Time works.',ar:'من نحن وكيف تعمل بيروت تايم.'}, 'image-credits':{en:'Who took the watch photographs, and their licences.',ar:'أصحاب صور الساعات وتراخيصها.'},
 };
 export function Dashboard() {
  const locale=useLocale(), access=useAccessContext(), ar=locale==='ar';

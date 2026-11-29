@@ -5,8 +5,8 @@ import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {Button,ButtonLink,Card,Input,BidiReference} from '@beirut-time/ui';
 import {CardHead,LoadingRows,SectionState} from '@beirut-time/ui';
 import type {SlotContext} from '@/registry-types';
-import type {AuctionSnapshot} from '@contracts/contracts-auction/core';
-import {ApiError,request} from '@/lib/api/client';
+import {ApiError} from '@/lib/api/client';
+import {listingAuctionQuery} from '@/features/auction-management/bid-slot';
 import {refreshSession,signInHref,useBuyerSession} from './session';
 import {MAX_QUOTE_MINOR,previewMaximum,reviewMaximum,sendMaximum,type MaximumIntent,type MaximumQuote} from './maximum-api';
 import {formatMinor,parseMaximum} from './money';
@@ -97,10 +97,9 @@ function MaximumFormForBuyer({auctionId,revision,currency,locale,onRefresh,getQu
 export default function ProxyBidSlot({locale,resourceId}:SlotContext) {
   const t=locale==='ar'?ar:en,cache=useQueryClient(),session=useBuyerSession();
   // SlotContext.resourceId is the listing id, as on the published manual bid slot.
-  // Share its canonical query so two bid controls do not double the poll budget.
-  const query=useQuery({queryKey:['listing-auction',resourceId],enabled:Boolean(resourceId),
-    queryFn:({signal})=>request<{items:AuctionSnapshot[]}>(
-      `/api/web/v1/auction/v1/auctions?listing_id=${encodeURIComponent(resourceId!)}`,{signal}),refetchInterval:1000,retry:false});
+  // Share its query, read and poll rule so two bid controls do not double the poll budget
+  // and a watch with no running auction is not read every second.
+  const query=useQuery(listingAuctionQuery(resourceId));
   const validPage=Array.isArray(query.data?.items)&&query.data.items.length<=100;
   const auction=validPage?query.data!.items[0]:undefined;
   if(!resourceId||(!auction&&query.isSuccess&&validPage)) return null;

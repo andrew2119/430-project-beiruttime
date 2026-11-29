@@ -99,7 +99,8 @@
  .discovery-search-row { flex-wrap:wrap; }
  .discovery-search { flex-basis:100%; }
  .discovery-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .discovery-filter :is(input,.ui-select) { font-size:1rem; }
+ .discovery-filter input { font-size:1rem; }
+ .discovery-field .ui-select { font-size:var(--text-sm,0.875rem); font-weight:var(--font-weight-medium,500); }
  .discovery-results-head { flex-direction:column; gap:var(--ds-gap-group); }
  .discovery-detail-grid,.discovery-dashboard-grid { grid-template-columns:minmax(0,1fr); gap:var(--ds-gap-content); }
  .discovery-service-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }

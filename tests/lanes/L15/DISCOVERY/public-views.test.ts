@@ -10,17 +10,17 @@ import en from '../../../../web/features/discovery/en.json';
 import ar from '../../../../web/features/discovery/ar.json';
 import type { WatchDetail } from '../../../../packages/contracts-catalog/discovery';
 
-const state=vi.hoisted(()=>({demo:true,empty:false,cursor:'',error:false}));
+const state=vi.hoisted(()=>({demo:true,empty:false,cursor:'',error:false,sales:0 as number|null,listings:null as unknown[]|null}));
 vi.mock('react',async importOriginal=>({
   ...await importOriginal<typeof import('react')>(),
   useState:()=>[state.cursor,vi.fn()],
 }));
 vi.mock('@tanstack/react-query',()=>({
   useQueries:()=>[{data:watch(),isPending:false,isError:false}],
-  useQuery:({queryKey}:{queryKey:unknown[]})=>({data:queryKey[2]==='watch'?watch():{items:state.empty?[]:[watch()],next_cursor:null},isPending:false,isError:queryKey[2]==='seller'&&state.error}),
+  useQuery:({queryKey}:{queryKey:unknown[]})=>({data:queryKey[2]==='watch'?watch():{items:state.empty?[]:state.listings??[watch()],next_cursor:null},isPending:false,isSuccess:!(queryKey[2]==='seller'&&state.error),isError:queryKey[2]==='seller'&&state.error}),
 }));
 function watch(): WatchDetail {
-  return {id:'watch',revision:3,title:'Sample ⌚ ساعة',brand:'Sample',model:'Model',location:'Beirut',sale_mode:'fixed',sale_state:'available',price:{amount:'5000.00',currency:'USD'},thumbnail:null,published_at:'2026-01-01T00:00:00Z',ends_at:null,demo:state.demo,description:'',condition:'Declared',included_items:[],modified:false,modified_parts:[],photos:[],seller:{id:'seller',display_name:'Seller',kind:'private',completed_sales:0,joined_at:null},assurance:{kind:'private_inspection',status:'unavailable'},history:[{occurred_at:'2026-01-01T00:00:00Z',summary_en:'Released record',summary_ar:'سجل مكتمل',user_note:'ملاحظة Watch ⌚'}],history_revision:1,history_next_cursor:'next'};
+  return {id:'watch',revision:3,title:'Sample ⌚ ساعة',brand:'Sample',model:'Model',location:'Beirut',sale_mode:'fixed',sale_state:'available',price:{amount:'5000.00',currency:'USD'},thumbnail:null,published_at:'2026-01-01T00:00:00Z',ends_at:null,demo:state.demo,description:'',condition:'Declared',included_items:[],modified:false,modified_parts:[],photos:[],seller:{id:'seller',display_name:'Seller',kind:'private',completed_sales:state.sales,joined_at:null},assurance:{kind:'private_inspection',status:'unavailable'},history:[{occurred_at:'2026-01-01T00:00:00Z',summary_en:'Released record',summary_ar:'سجل مكتمل',user_note:'ملاحظة Watch ⌚'}],history_revision:1,history_next_cursor:'next'};
 }
 describe('public disclosures and history controls',()=>{
   for(const locale of ['en','ar'] as const) {
@@ -55,6 +55,36 @@ describe('public disclosures and history controls',()=>{
         }
       });
     }
+    it(`leaves the watch being viewed out of the seller's other listings in ${locale}`,()=>{
+      const t=locale==='ar'?ar:en;
+      state.listings=[watch(),{...watch(),id:'other',title:'Other watch'}];
+      try {
+        const html=renderToStaticMarkup(createElement(LocaleContext,{value:locale},createElement(SellerView,{id:'watch'})));
+        expect(html).toContain(t.sellerListings);
+        expect(html).toContain(`/${locale}/watches/other`);
+        expect(html).not.toContain(`/${locale}/watches/watch`);
+        state.listings=[watch()];
+        const alone=renderToStaticMarkup(createElement(LocaleContext,{value:locale},createElement(SellerView,{id:'watch'})));
+        expect(alone).not.toContain(t.sellerListings);
+        expect(alone).not.toContain(`/${locale}/watches/watch`);
+      } finally {
+        state.listings=null;
+      }
+    });
+    it(`hides seller history lines that have no value in ${locale}`,()=>{
+      const t=locale==='ar'?ar:en;
+      state.sales=null;
+      try {
+        const html=renderToStaticMarkup(createElement(LocaleContext,{value:locale},createElement(SellerView,{id:'watch'})));
+        expect(html).not.toContain(t.historyUnavailable);
+        expect(html).not.toContain(t.sales);
+        expect(html).not.toContain(t.joined);
+        state.sales=4;
+        expect(renderToStaticMarkup(createElement(LocaleContext,{value:locale},createElement(SellerView,{id:'watch'})))).toContain(t.sales);
+      } finally {
+        state.sales=0;
+      }
+    });
     it(`links similar results to the complete filtered search in ${locale}`,()=>{
       const html=renderToStaticMarkup(createElement(LocaleContext,{value:locale},createElement(SimilarWatches,{id:'other',brand:'Sample'})));
       expect(html).toContain(`/${locale}/search?brand=Sample`);

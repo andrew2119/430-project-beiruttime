@@ -67,10 +67,13 @@ export const routeBudgets: readonly RouteBudget[] = [
   // accounts/routes me reads the account, session and grants in one transaction.
   ['identity', 'GET', '/v1/accounts/me', identityPrincipalMs + localWorkMs],
   // businesses/routes managed records adds one pool query after live authority.
+  // Each v2 business and private-review read here carries its v1 twin's budget.
   ['identity', 'GET', '/v1/businesses/manage/records', identityPrincipalMs + pooledReadMs + localWorkMs],
+  ['identity', 'GET', '/v2/businesses/manage/records', identityPrincipalMs + pooledReadMs + localWorkMs],
   // membership/routes checks the business and current staff grant, then reads
   // the roster on the same connection after the principal transaction.
   ['identity', 'GET', '/v1/businesses/:id/memberships', identityPrincipalMs + pooledReadMs + 2 * dbCommandMs + localWorkMs],
+  ['identity', 'GET', '/v2/businesses/:id/memberships', identityPrincipalMs + pooledReadMs + 2 * dbCommandMs + localWorkMs],
   // contacts/routes reads the contact and pending challenge after live authority.
   // The sample-code route reads one challenge after the same principal check.
   ['identity', 'GET', '/v1/contacts', identityPrincipalMs + pooledReadMs + dbCommandMs + localWorkMs],
@@ -116,9 +119,12 @@ export const routeBudgets: readonly RouteBudget[] = [
   // private-review/routes queue and mine read one page after the principal transaction.
   ['identity', 'GET', '/v1/private-reviews', identityPrincipalMs + pooledReadMs + localWorkMs],
   ['identity', 'GET', '/v1/private-reviews/mine', identityPrincipalMs + pooledReadMs + localWorkMs],
+  ['identity', 'GET', '/v2/private-reviews', identityPrincipalMs + pooledReadMs + localWorkMs],
+  ['identity', 'GET', '/v2/private-reviews/mine', identityPrincipalMs + pooledReadMs + localWorkMs],
   // Detail opens a second transaction for account and session, the review,
   // a three-command reviewer permission recheck, history, application and evidence kinds.
   ['identity', 'GET', '/v1/private-reviews/:id', identityPrincipalMs + transactionMs(9) + localWorkMs],
+  ['identity', 'GET', '/v2/private-reviews/:id', identityPrincipalMs + transactionMs(9) + localWorkMs],
   // private-review/routes assignment locks the operation and accounts,
   // checks live authority and replay, reads the application twice, checks
   // reviewer eligibility and uniqueness, then writes review and assignment

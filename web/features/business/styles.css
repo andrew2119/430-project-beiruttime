@@ -1,6 +1,9 @@
 /* Page composition consumes the shared control and spacing recipes. */
 .business-content { display: grid; gap: var(--bt-gap-content); min-inline-size: 0; overflow-wrap: anywhere; }
 .business-tabs { display: flex; flex-wrap: wrap; gap: var(--bt-gap-group); }
+/* The header's nav row is shaped for underline tabs on the card's bottom edge; these
+   are buttons, so the row keeps them inside the card with the card's own padding. */
+.hx-head[data-opt="A"] > .hx-navrow:has(> .business-tabs) { margin-inline: 0; padding: 0 0 var(--ds-pad-header-block); box-shadow: none; }
 .business-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap: var(--bt-gap-block); }
 .business-content .bt-card { min-inline-size: 0; display: grid; align-content: start; gap: var(--bt-gap-row); }
 .business-form, .business-command-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; gap: var(--bt-gap-block); min-inline-size: 0; }
