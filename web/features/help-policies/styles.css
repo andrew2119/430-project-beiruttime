@@ -1,3 +1,15 @@
+.l20-help-search {
+  display: flex;
+  align-items: end;
+  gap: var(--ds-gap-group);
+  inline-size: min(100%, 30rem);
+}
+
+.l20-help-field {
+  flex: 1;
+  min-inline-size: 0;
+}
+
 .l20-help-articles {
   display: grid;
   gap: var(--space-4);

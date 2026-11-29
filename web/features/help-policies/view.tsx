@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Search } from 'lucide-react';
-import { Button, ButtonLink, Card, State, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Input, State, formatNumber } from '@beirut-time/ui/foundation';
 import { HeaderTabs, PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { copy } from './copy';
@@ -20,8 +19,8 @@ export default function HelpPolicies() {
   const articles = helpMatches(query).filter(article=>section === 'all' || commercialSections.has(article.id));
   return <PageFrame>
     <PageHeader title={t.title} count={t.intro}
-      tools={<><label className="hx-search"><Search className="pg-search-icon" aria-hidden="true"/><span className="sr-only">{t.search}</span><input id="help-search" type="search" className="pg-search-field" placeholder={t.searchHint} value={query} onChange={event=>setQuery(event.currentTarget.value.slice(0,200))}/></label>
-        {query !== '' && <Button variant="outline" size="sm" onClick={()=>setQuery('')}>{t.clear}</Button>}</>}
+      tools={<div className="l20-help-search"><Input className="l20-help-field" label={t.search} id="help-search" type="search" placeholder={t.searchHint} value={query} onValueChange={value=>setQuery(value.slice(0,200))}/>
+        {query !== '' && <Button variant="outline" onClick={()=>setQuery('')}>{t.clear}</Button>}</div>}
       tabs={<HeaderTabs label={t.mode} value={section} onChange={setSection} items={[{id:'all',label:t.all},{id:'commercial',label:t.commercial}]}/>}/>
     <PageBody>
       <p className="bt-text">{t.version}: <time dateTime={updated}>{new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:'UTC'}).format(new Date(updated))}</time></p>
