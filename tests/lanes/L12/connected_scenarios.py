@@ -10,6 +10,7 @@ from uuid import uuid4
 import httpx
 
 PASSWORD='Sample-only-L12-passphrase!'
+SAMPLE_BIDDERS=('buyer-a','buyer-b')
 
 
 class Scenarios:
@@ -38,6 +39,11 @@ class Scenarios:
     def prepare(self):
         for name in ['operator','seller','dealer','buyer-a','buyer-b']:
             self.call('identity','POST','/v1/accounts/register',body={'email':name+'.l12@example.test','password':PASSWORD,'display_name':'Sample L12 '+name})
+            if name in SAMPLE_BIDDERS:
+                # Every lot here is a labelled sample lot, which takes bids from sample bidders only.
+                result=subprocess.run(['docker','exec',self.project+'-identity','python','-m','service_app.mark_sample_bidder',
+                    '--email',name+'.l12@example.test'],capture_output=True,text=True)
+                assert result.returncode==0,result.stderr
             self.login(name)
         result=subprocess.run(['docker','exec',self.project+'-identity','python','-m','service_app.bootstrap_operator',
             '--email','operator.l12@example.test','--reason','Synthetic isolated L12 acceptance operator'],capture_output=True,text=True)

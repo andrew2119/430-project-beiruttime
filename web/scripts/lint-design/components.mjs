@@ -83,6 +83,8 @@ export const DECLARED_CLASSES = new Set(webStylesheets().flatMap(file => [...dec
  * @type {Record<string, string>}
  */
 export const RECIPES_WITHOUT_A_COMPONENT = {
+  'bt-heading': 'the heading type style: any heading element carries it, and no component stands in for a heading',
+  'bt-text': 'the body type style: any element of running text carries it, and no component stands in for text',
   'bt-sr-only': 'the hidden label: words only a screen reader reads, written on the element that holds them',
   'ui-chip-input': 'the chip field of the older styles: ui.css gives it a recipe, and no foundation component draws it',
   'ui-kbd': 'the keyboard key of the older styles: ui.css gives it a recipe, and no foundation component draws it',
@@ -117,14 +119,10 @@ export const SHARED_COMPONENTS = [
   {name:'Card', from, doc, recipes:['bt-card']},
   {name:'Badge', from, doc, recipes:['bt-badge', 'ui-badge']},
   {name:'StatusBadge', from, doc, recipes:['bt-badge', 'ui-badge']},
-  {name:'Facts', from, doc, recipes:['bt-facts', 'bt-fact']},
   {name:'State', from, doc, recipes:['bt-state']},
   {name:'Skeleton', from, doc, recipes:['bt-skeleton', 'ui-skeleton']},
   {name:'RowSkeleton', from, doc, recipes:['bt-row-skeleton']},
-  {name:'AnimatedList', from, doc, recipes:['bt-live-list', 'bt-row-grid', 'bt-row-motion']},
-  {name:'MiddleTruncate', from, doc, recipes:['bt-middle-truncate']},
-  {name:'NumberFlowStill', from, doc, recipes:['bt-number-flow']},
-  {name:'NumberFlowLazy', from, doc, recipes:['bt-number-flow']},
+  {name:'AnimatedList', from, doc, recipes:['bt-live-list', 'bt-row-grid']},
   // The three image components share one frame.
   {name:'ImageFrame', from, doc, native:[{tag:'img'}], recipes:IMAGE},
   {name:'Avatar', from, doc, native:[{tag:'img'}], recipes:['bt-avatar', 'ui-avatar', ...IMAGE]},

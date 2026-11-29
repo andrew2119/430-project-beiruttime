@@ -7,19 +7,14 @@ import { initialsOf, usableImageSource } from './initials';
 import { decodeFrame, type FrameAnswer } from './image-decode';
 /* eslint @next/next/no-img-element: "error" */
 
-/** A frame either reserves its own picture geometry from `width` and
- * `height`, or, with `fill`, fills the box its parent already reserved. */
-export type ImageFrameProps = {src?:string|null; alt:string; placeholder:ReactNode; fallback?:ReactNode; priority?:boolean; className?:string} & ({fill?:false; width:number; height:number} | {fill:true; width?:undefined; height?:undefined});
-export function ImageFrame(props: ImageFrameProps) {
-  const {src, alt, placeholder, fallback, priority = false, className} = props;
-  if (!props.fill && (!Number.isFinite(props.width) || !Number.isFinite(props.height) || props.width <= 0 || props.height <= 0)) throw new RangeError('Image dimensions must be finite and positive.');
+export type ImageFrameProps = {src?:string|null; alt:string; width:number; height:number; placeholder:ReactNode; fallback?:ReactNode; priority?:boolean; className?:string};
+export function ImageFrame({src, alt, width, height, placeholder, fallback, priority = false, className}: ImageFrameProps) {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) throw new RangeError('Image dimensions must be finite and positive.');
   const source = usableImageSource(src);
-  return props.fill
-    ? <FrameSource key={source ?? ''} src={source} alt={alt} fill placeholder={placeholder} fallback={fallback} priority={priority} className={className}/>
-    : <FrameSource key={source ?? ''} src={source} alt={alt} width={props.width} height={props.height} placeholder={placeholder} fallback={fallback} priority={priority} className={className}/>;
+  return <FrameSource key={source ?? ''} src={source} alt={alt} width={width} height={height} placeholder={placeholder} fallback={fallback} priority={priority} className={className}/>;
 }
 /** The complete loading/error state belongs to this keyed pixel generation. */
-function FrameSource({src:source,alt,width,height,fill,placeholder,fallback,priority,className}:ImageFrameProps) {
+function FrameSource({src:source,alt,width,height,placeholder,fallback,priority,className}:ImageFrameProps) {
   const node = useRef<HTMLImageElement|null>(null), decoding = useRef<{image:HTMLImageElement;work:Promise<void>}|null>(null);
   const [answer, setAnswer] = useState<FrameAnswer|null>(null);
   const ready = !!source && answer?.src === source && answer.state === 'ready';
@@ -33,7 +28,7 @@ function FrameSource({src:source,alt,width,height,fill,placeholder,fallback,prio
     node.current = image;
     if (image?.complete) {if (image.naturalWidth > 0) void reveal(image,true);else setAnswer({src:source ?? '',state:'error'});}
   }, [reveal,source]);
-  return <span className={cn('bt-image-frame', className)} style={{aspectRatio:fill ? undefined : `${width} / ${height}`, maxWidth:fill ? undefined : width}} data-fill={fill ? '' : undefined} role={alt ? 'img' : undefined} aria-label={alt || undefined} data-image-state={ready ? 'ready' : failed ? 'error' : source ? 'loading' : 'placeholder'}>
+  return <span className={cn('bt-image-frame', className)} style={{aspectRatio:`${width} / ${height}`, maxWidth:width}} role={alt ? 'img' : undefined} aria-label={alt || undefined} data-image-state={ready ? 'ready' : failed ? 'error' : source ? 'loading' : 'placeholder'}>
     {source && !failed && (
       // eslint-disable-next-line @next/next/no-img-element -- This reserved frame alone gates whole-picture reveal on decode and owns native delivery attributes.
       <img key={source} ref={attach} src={source} alt="" width={width} height={height} decoding="async" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} draggable={false}

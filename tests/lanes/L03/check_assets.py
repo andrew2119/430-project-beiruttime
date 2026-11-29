@@ -8,7 +8,7 @@ from PIL import Image
 root = Path(__file__).resolve().parents[3]
 manifest = json.loads((root / "demo/images-manifest.json").read_text())
 fixtures = json.loads((root / "demo/listings.json").read_text())
-assert len(manifest["assets"]) == 3 and len(fixtures["listings"]) == 6
+assert len(manifest["assets"]) == 3 and len(fixtures["listings"]) == 8
 for asset in manifest["assets"]:
     for field in ("author", "source_url", "license", "license_url", "source_sha256", "local_sha256"):
         assert asset.get(field), (asset["id"], field)
@@ -28,4 +28,4 @@ for listing in fixtures["listings"]:
     assert listing["is_demo"]
     assert listing["payment_status"] is None and listing["inspection_result"] is None
     assert all(image in {asset["id"] for asset in manifest["assets"]} for image in listing["image_ids"])
-print("Three licensed local assets and six illustrative fixture records verified.")
+print("Three licensed local assets and eight illustrative fixture records verified.")

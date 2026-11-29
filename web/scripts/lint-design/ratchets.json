@@ -33,7 +33,7 @@
         "raw-button": 1
       },
       "packages/ui/src/filter-chips.tsx": {
-        "raw-button": 1
+        "raw-button": 2
       },
       "packages/ui/src/foundation/layout.tsx": {
         "flat-action": 1
@@ -543,9 +543,6 @@
       },
       "web/internal/page/view.tsx": {
         "flat-action": 2
-      },
-      "web/shell/dashboard.tsx": {
-        "hand-built-card": 2
       },
       "web/shell/foundation/about.tsx": {
         "flat-action": 1

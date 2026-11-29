@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from bt_bulkheads import DependencyClient, Unavailable
 
@@ -60,6 +61,44 @@ class PublicationWaiting(RuntimeError):
     emit_private_record = PublicationUnavailable.emit_private_record
 
 
+def selected_listings(listings, only):
+    """Return the listings named by a comma-separated key list, or all of them when it is empty."""
+    if not only.strip():
+        return listings
+    keys = [key.strip() for key in only.split(",")]
+    known = {item["id"] for item in listings}
+    if not all(keys) or len(set(keys)) != len(keys) or not set(keys) <= known:
+        raise RuntimeError("BT_DEMO_ONLY must name distinct listings from the demonstration stock")
+    return [item for item in listings if item["id"] in keys]
+
+
+def opens_lot(item):
+    return bool((item.get("auction") or {}).get("open_lot"))
+
+
+def lot_request(item, listing_id, now):
+    """Build the Auction open command for a listing whose fixture asks for a live lot."""
+    from bt_contracts.auction.core.models import CreateAuction
+
+    block = item.get("auction") or {}
+    hours = block.get("duration_hours")
+    if item["sale_mode"] != "auction" or type(hours) is not int:
+        raise RuntimeError(f"{item['id']}: invalid auction lot rules")
+    try:
+        command = CreateAuction(
+            listing_id=listing_id,
+            currency="USD",
+            opening_minor=block["opening_minor"],
+            increment_bands=[{"from_minor": 0, "step_minor": block["increment_minor"]}],
+            reserve_minor=block.get("reserve_minor"),
+            starts_at=now,
+            ends_at=now + timedelta(hours=hours),
+        )
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError(f"{item['id']}: invalid auction lot rules") from None
+    return command.model_dump(mode="json")
+
+
 def catalog_publication_error_code(response):
     try:
         error = response.json()["error"]
@@ -75,6 +114,10 @@ async def seed(settings):
     root = Path(os.getenv("BT_DEMO_ROOT", "/app/demo"))
     manifest = json.loads((root / "images-manifest.json").read_text())
     fixtures = json.loads((root / "listings.json").read_text())
+    listings = selected_listings(fixtures["listings"], os.getenv("BT_DEMO_ONLY", ""))
+    for item in listings:
+        if opens_lot(item):
+            lot_request(item, "00000000-0000-0000-0000-000000000000", datetime.now(timezone.utc))
     assets = {item["id"]: item for item in manifest["assets"]}
     # Validate every asset BEFORE creating any draft. There is no reset/delete mode.
     from PIL import Image
@@ -107,8 +150,10 @@ async def seed(settings):
     results = []
     catalog = DependencyClient("catalog-demo-import", base, timeout=15, concurrency=1, failure_threshold=1)
     pricing_client = DependencyClient("pricing-demo-import", pricing, timeout=15, concurrency=1, failure_threshold=1)
+    auction = os.getenv("BT_AUCTION_URL", os.getenv("AUCTION_URL", "http://auction:8000"))
+    auction_client = DependencyClient("auction-demo-import", auction, timeout=15, concurrency=1, failure_threshold=1)
     try:
-        for item in fixtures["listings"]:
+        for item in listings:
             token = os.environ["BT_DEMO_PRIVATE_TOKEN" if item["seller_type"] == "private" else "BT_DEMO_DEALER_TOKEN"]
             headers = {"Authorization": "Bearer " + token}
             organization = os.getenv("BT_DEMO_DEALER_ORGANIZATION_ID") if item["seller_type"] == "dealer" else None
@@ -128,7 +173,7 @@ async def seed(settings):
                 "modified": False,
                 "modifications": [],
                 "ownership_confirmed": True,
-                "sale_mode": "auction" if item["sale_mode"] == "auction" else "fixed_price",
+                "sale_mode": {"auction": "auction", "offer": "offer"}.get(item["sale_mode"], "fixed_price"),
                 "currency": "USD",
                 "price_minor": item["price_minor"],
             }
@@ -169,12 +214,36 @@ async def seed(settings):
                 response.raise_for_status()
                 return response.json()
 
+            async def open_lot(listing_id):
+                async def lots(method, path, **options):
+                    response = await auction_client.request(method, path, headers={**headers, **options.pop("headers", {})},
+                                                            **options)
+                    if isinstance(response, Unavailable):
+                        raise RuntimeError("Auction is temporarily unavailable; retry the guarded import")
+                    response.raise_for_status()
+                    return response.json()
+
+                # A lot is opened once per listing; a repeat import reads it instead of asking for a new schedule.
+                if (await lots("GET", "/v1/auctions", params={"listing_id": listing_id}))["items"]:
+                    return
+                outcome = await lots(
+                    "POST",
+                    "/v1/auctions",
+                    params=selected,
+                    headers={"Idempotency-Key": item["id"] + ":auction"},
+                    json=lot_request(item, listing_id, datetime.now(timezone.utc)),
+                )
+                if outcome.get("status") != "succeeded":
+                    raise RuntimeError(f"{item['id']}: auction lot is not confirmed; retry the guarded import")
+
             created = await command(
                 "POST", "/v1/seller/listings", {"facts": value, "demo_key": item["id"]}, item["id"] + ":create"
             )
             # Idempotent create returns its first receipt; reread current canonical state.
             row = await command("GET", f"/v1/seller/listings/{created['id']}")
             if row["status"] == "published":
+                if opens_lot(item):
+                    await open_lot(row["id"])
                 results.append(row["id"])
                 continue
             asset = assets[item["image_ids"][0]]
@@ -214,8 +283,13 @@ async def seed(settings):
                 row["revision"],
                 publication=True,
             )
+            if opens_lot(item):
+                if result.get("status") != "published":
+                    raise RuntimeError(f"{item['id']}: publication is pending; retry the guarded import to open its lot")
+                await open_lot(result["id"])
             results.append(result["id"])
     finally:
         await catalog.aclose()
         await pricing_client.aclose()
+        await auction_client.aclose()
     return {"published_listing_ids": results, "count": len(results), "mode": "illustrative-demo"}
