@@ -38,13 +38,17 @@ const MODIFIERS = new Set(['primary', 'neutral', 'destructive', 'default', 'outl
 const PAINT = /^(?:background|border|box-shadow|outline|color$)/;
 /** The pop-up parts that draw a button of their own: each one is an action like any other. */
 const ACTION_PARTS = new Set(['DialogTrigger', 'DialogClose', 'SheetTrigger', 'SheetClose', 'PopoverTrigger', 'DropdownMenuTrigger']);
-/** The headless pop-up packages, whose Trigger and Close parts draw a native button. */
+/** The headless pop-up packages, whose Trigger and Close parts draw a native button, as do the
+ * alert dialog's Cancel and Action. */
 const HEADLESS = /^@radix-ui\/react-(dialog|popover|dropdown-menu|alert-dialog)$/;
-/** The part a named import of a headless package brings in, under either of its exported names
- * (`Close` or `DialogClose` from the dialog package), or null for every other export. */
-function headlessPart(from, name) {
-  const prefix = HEADLESS.exec(from)?.[1].replace(/(?:^|-)(\w)/g, (_, letter) => letter.toUpperCase());
-  const part = prefix && new RegExp(`^(?:${prefix})?(Trigger|Close)$`).exec(name)?.[1];
+const buttonParts = pack => (pack === 'alert-dialog' ? ['Trigger', 'Close', 'Cancel', 'Action'] : ['Trigger', 'Close']);
+/** The button part `name` is in a headless package, or null for every other export: a named
+ * import under either exported name (`Close` or `DialogClose` from the dialog package), or the
+ * plain name read off a namespace import. Only Close is the close X; Cancel and Action are
+ * labelled actions like any other. */
+function headlessPart(pack, name, prefixed = true) {
+  const prefix = prefixed ? pack.replace(/(?:^|-)(\w)/g, (_, letter) => letter.toUpperCase()) : '';
+  const part = new RegExp(`^(?:${prefix})?(${buttonParts(pack).join('|')})$`).exec(name)?.[1];
   return part ? { from: 'headless', close: part === 'Close' } : null;
 }
 const FOUNDATION = 'packages/ui/src/foundation/';
@@ -97,7 +101,7 @@ function callsNamed(node, name) {
 }
 
 function importOrigins(file, source) {
-  const origins = new Map(), headless = new Set(), headlessNamed = new Map();
+  const origins = new Map(), headless = new Map(), headlessNamed = new Map();
   let rootImport = false;
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
@@ -111,10 +115,11 @@ function importOrigins(file, source) {
       origin = target.startsWith('packages/ui/src/foundation') ? 'foundation' : 'root';
     }
     const named = statement.importClause?.namedBindings;
-    if (HEADLESS.test(from) && named && ts.isNamespaceImport(named)) headless.add(named.name.text);
-    if (HEADLESS.test(from) && named && ts.isNamedImports(named) && !statement.importClause.isTypeOnly) {
+    const pack = HEADLESS.exec(from)?.[1];
+    if (pack && named && ts.isNamespaceImport(named)) headless.set(named.name.text, pack);
+    if (pack && named && ts.isNamedImports(named) && !statement.importClause.isTypeOnly) {
       for (const element of named.elements) {
-        const part = !element.isTypeOnly && headlessPart(from, (element.propertyName ?? element.name).text);
+        const part = !element.isTypeOnly && headlessPart(pack, (element.propertyName ?? element.name).text);
         if (part) headlessNamed.set(element.name.text, part);
       }
     }
@@ -177,8 +182,7 @@ export function auditSource(file, text, { buttonClasses = new Set() } = {}) {
     if (origin && ACTION_PARTS.has(origin.name)) return { from: origin.origin, close: origin.name.endsWith('Close') };
     if (headlessNamed.has(tag)) return headlessNamed.get(tag);
     const [space, name, ...rest] = tag.split('.');
-    if (!rest.length && headless.has(space) && ['Trigger', 'Close'].includes(name)) return { from: 'headless', close: name === 'Close' };
-    return null;
+    return name && !rest.length && headless.has(space) ? headlessPart(headless.get(space), name, false) : null;
   };
   // `closeX` is set on the one element a Close part draws through `asChild`: an icon-size Button
   // there whose content is icons only is the pop-up's close X, the only action that may stay flat.

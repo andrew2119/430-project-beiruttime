@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { anchoredCopies, git as gitAt } from './lint-design/anchors.mjs';
 
 export const LEGACY_UI_INVENTORY = 'web/tests/legacy-ui-sources.json';
 export const CLEANUP_BASE = '1016d21f88e713d21a197d85f65198fb8346d62e';
@@ -49,13 +50,16 @@ export function cleanupLedgerHashes(ledger) {
 
 /** Legacy component/style bytes are not a second editable primitive family.
  * Deleting a final implementation also removes its exports and consumers;
- * type checks and the per-component retirement review prove that removal. */
+ * type checks and the per-component retirement review prove that removal.
+ * The list is read from its anchored copies, as every other record is: an entry
+ * stands only at the hash that each copy holds for it (read across the one main
+ * cleanup), so a branch can drop an entry but never add one or commit a new hash. */
 export function legacyUiIssues(root) {
   const inventory = JSON.parse(readFileSync(join(root, LEGACY_UI_INVENTORY), 'utf8'));
-  const accepted = JSON.parse(git(['show',`HEAD:${LEGACY_UI_INVENTORY}`]));
+  const { copies } = anchoredCopies(gitAt(root, ['rev-parse', '--show-toplevel']).trim(), LEGACY_UI_INVENTORY);
   const failures = [];
   for (const [file, hash] of Object.entries(inventory)) {
-    if (!accepted[file] || cleanupBoundaryHash(file,accepted[file]) !== hash) failures.push(`${file}: bt-control-detour frozen inventory cannot grow or be rehashed`);
+    if (!copies.length || copies.some(({data}) => !data[file] || cleanupBoundaryHash(file,data[file]) !== hash)) failures.push(`${file}: bt-control-detour frozen inventory cannot grow or be rehashed`);
     if (!existsSync(join(root, file))) continue;
     if (digest(readFileSync(join(root, file))) !== hash) failures.push(`${file}: bt-control-detour frozen compatibility implementation/style cannot change`);
   }

@@ -123,6 +123,33 @@ test('the close X under asChild is an icon-size Button with icons only', () => {
   passes('packages/ui/src/review.tsx', shared('<SheetClose asChild><Button size="icon" aria-label="Close" /></SheetClose>'));
 });
 
+test('the alert dialog Cancel and Action are buttons through either import style, and neither is the close X', () => {
+  const alert = (imports, body) => `${imports} import { Button } from "./button"; import { X } from "lucide-react"; export function Part() { return ${body}; }`;
+  const space = 'import * as AlertDialog from "@radix-ui/react-alert-dialog";';
+  const named = names => `import { ${names} } from "@radix-ui/react-alert-dialog";`;
+  for (const [imports, cancel, action] of [
+    [space, 'AlertDialog.Cancel', 'AlertDialog.Action'],
+    [named('Cancel, Action'), 'Cancel', 'Action'],
+    [named('AlertDialogCancel, AlertDialogAction'), 'AlertDialogCancel', 'AlertDialogAction'],
+    [named('Cancel as Keep, AlertDialogAction as Remove'), 'Keep', 'Remove'],
+  ]) {
+    // Each draws a native button by hand outside the foundation.
+    fails('packages/ui/src/review.tsx', alert(imports, `<${cancel}>Keep listing</${cancel}>`), 'raw-button');
+    fails('packages/ui/src/review.tsx', alert(imports, `<${action}>Delete listing</${action}>`), 'raw-button');
+    // Through asChild each is a labelled action, so even an icon-only Button there must be raised.
+    fails('packages/ui/src/review.tsx', alert(imports, `<${cancel} asChild><Button size="icon" aria-label="Keep"><X aria-hidden="true" /></Button></${cancel}>`), 'flat-action');
+    fails('packages/ui/src/review.tsx', alert(imports, `<${action} asChild><Button>Delete listing</Button></${action}>`), 'flat-action');
+    passes('packages/ui/src/review.tsx', alert(imports, `<${action} asChild><Button chonk>Delete listing</Button></${action}>`));
+    // The foundation, where the headless buttons are defined, stays as it is.
+    passes('packages/ui/src/foundation/review.tsx', alert(imports, `<${cancel} className="bt-button">Keep listing</${cancel}>`));
+  }
+  // Cancel and Action are the alert dialog's own parts; the plain dialog and type imports have none.
+  passes('packages/ui/src/review.tsx', alert(named('Title, Description'), '<Title>Delete listing</Title>'));
+  passes('packages/ui/src/review.tsx', alert('import * as Primitive from "@radix-ui/react-dialog";', '<Primitive.Action>Delete listing</Primitive.Action>'));
+  passes('packages/ui/src/review.tsx', alert('import { Cancel, DialogAction } from "@radix-ui/react-dialog";', '<><Cancel>Keep</Cancel><DialogAction>Delete</DialogAction></>'));
+  passes('packages/ui/src/review.tsx', alert('import type { AlertDialogCancel } from "@radix-ui/react-alert-dialog";', '<AlertDialogCancel>Keep</AlertDialogCancel>'));
+});
+
 test('the ratchet records exact counts that only fall, and strict folders stay strict', () => {
   const file = 'web/features/review/view.tsx', measured = {[file]: {'raw-button': 2}};
   const recorded = {strict: [], files: {[file]: {'raw-button': 2}}};

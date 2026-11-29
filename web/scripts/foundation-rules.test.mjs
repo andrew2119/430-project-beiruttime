@@ -8,6 +8,7 @@ import { ROOT, LEDGER, census, cssDeclarations, declaredLayers, hashSource, insp
 import { CLEANUP_BASE, CLEANUP_FOUNDATION, CLEANUP_MAIN, LEGACY_UI_INVENTORY, cleanupBoundary, cleanupBoundaryHash, cleanupLedgerHashes, legacyUiIssues } from './check-foundation-boundary.mjs';
 import { FOUNDATION_ENTRY } from './foundation-boundary.mjs';
 import { splitOutside } from './token-cascade.mjs';
+import { scratchHistory } from './lint-design/scratch-history.mjs';
 import { surfacePointer, surfacePadding } from '../tests/helpers/component-cascade.mjs';
 
 const layers = declaredLayers(readFileSync(join(ROOT,'web/styles/tokens.css'),'utf8'));
@@ -105,6 +106,27 @@ test('a source released from the frozen list may change and can never be listed 
       assert.ok(legacyUiIssues(directory).includes(`${file}: bt-control-detour frozen inventory cannot grow or be rehashed`), file);
     }
   } finally {rmSync(directory,{recursive:true,force:true});}
+});
+
+test('a rehashed or added entry committed to the frozen list is caught against its anchored copies', t => {
+  const { root, git: scratchGit, commit, branch } = scratchHistory(t);
+  const file = 'packages/ui/src/review.tsx', other = 'packages/ui/src/other.tsx', added = 'packages/ui/src/added.tsx';
+  const source = 'export const Review = 1;\n', changed = 'export const Review = 2;\n', otherSource = 'export const Other = 1;\n';
+  const record = {[file]:hashSource(source), [other]:hashSource(otherSource)};
+  const caught = entry => `${entry}: bt-control-detour frozen inventory cannot grow or be rehashed`;
+  commit({[file]:source, [other]:otherSource, [LEGACY_UI_INVENTORY]:record}, 'first record');
+  assert.deepEqual(legacyUiIssues(root), []);
+  branch('review');
+  commit({[file]:changed, [LEGACY_UI_INVENTORY]:{...record, [file]:hashSource(changed)}}, 'rehash on a branch');
+  assert.deepEqual(legacyUiIssues(root), [caught(file)]);
+  commit({[file]:source, [added]:'export const Added = 1;\n', [LEGACY_UI_INVENTORY]:{...record, [added]:hashSource('export const Added = 1;\n')}}, 'grow on a branch');
+  assert.deepEqual(legacyUiIssues(root), [caught(added)]);
+  scratchGit('switch', '-q', '-c', 'release', 'main');
+  commit({[other]:'export const Other = 2;\n', [LEGACY_UI_INVENTORY]:{[file]:record[file]}}, 'release an entry');
+  assert.deepEqual(legacyUiIssues(root), []);
+  scratchGit('switch', '-q', 'main');
+  commit({[file]:changed, [LEGACY_UI_INVENTORY]:{...record, [file]:hashSource(changed)}}, 'rehash on main after the first record');
+  assert.deepEqual(legacyUiIssues(root), [caught(file)]);
 });
 
 test('canonical State announces errors without pretending the unchanged legacy gap is repaired', async () => {
