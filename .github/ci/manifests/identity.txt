@@ -24,6 +24,7 @@ services/identity/runtime/tests/test_demo_seed.py::test_a_failed_deploy_log_neve
 services/identity/runtime/tests/test_demo_seed.py::test_a_failed_deploy_log_never_changes_or_holds_up_the_pre_deploy_step[full]
 services/identity/runtime/tests/test_demo_seed.py::test_a_database_that_never_answers_costs_only_the_connect_limit
 services/identity/runtime/tests/test_demo_seed.py::test_a_database_that_refuses_costs_nothing
+services/identity/runtime/tests/test_demo_seed.py::test_the_demo_staff_keeps_an_earlier_membership_and_gains_a_second_at_its_staff_business
 services/identity/runtime/tests/test_demo_seed_rules.py::test_switch_acts_only_on_its_two_exact_values
 services/identity/runtime/tests/test_demo_seed_rules.py::test_switch_off_never_connects_or_discovers
 services/identity/runtime/tests/test_demo_seed_rules.py::test_a_failure_is_reported_and_never_raised_into_the_deploy
@@ -41,6 +42,7 @@ services/identity/runtime/tests/test_demo_seed_rules.py::test_a_seed_is_complete
 services/identity/runtime/tests/test_demo_seed_rules.py::test_the_sign_in_owner_check_is_only_for_the_sample_sign_in_roles
 services/identity/runtime/tests/test_demo_seed_rules.py::test_the_hard_deadline_bounds_the_whole_optional_seed
 services/identity/runtime/tests/test_demo_seed_rules.py::test_the_supervisor_stops_a_stalled_seed_and_ignores_a_failed_one
+services/identity/runtime/tests/test_demo_seed_rules.py::test_the_demo_set_profiles_are_the_listed_businesses_only
 
 # The sign-in proof's ids for identity: each must be collected and pass its setup, call and teardown.
 services/identity/runtime/tests/test_session_slot_rules.py::test_a_link_session_holds_only_under_its_own_open_activation_and_listed_account
