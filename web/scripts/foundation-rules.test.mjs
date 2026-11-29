@@ -47,7 +47,7 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/base.css', 'web/styles/motion.css'];
+const RELEASED = ['packages/ui/src/header-tabs.tsx', 'web/styles/base.css', 'web/styles/motion.css', 'web/styles/page-header.css', 'web/styles/sticky.css', 'web/styles/tabs.css'];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
 const LEGACY_FOLDERS = ['packages/ui/src', 'web/styles', 'web/shell/primitives.tsx'];
@@ -79,7 +79,8 @@ test('legacy components and styles keep exact reviewed bytes across the single m
     if (!RE_RECORDED.includes(file) && !RELEASED.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
   }
   assert.deepEqual(Object.keys(reviewed.data).filter(file => reviewed.data[file] !== before[file]), RE_RECORDED);
-  for (const file of RE_RECORDED) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
+  // A re-recorded source that is later released belongs to its owner again, so only the ones still frozen keep main's bytes.
+  for (const file of RE_RECORDED.filter(file => !RELEASED.includes(file))) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
   assert.deepEqual(legacyUiIssues(ROOT), []);
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   try {
@@ -107,10 +108,10 @@ test('a source released from the frozen list may change and can never be listed 
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   try {
     mkdirSync(join(directory,'web/tests'), {recursive:true});
-    mkdirSync(join(directory,'web/styles'), {recursive:true});
     for (const file of RELEASED) {
       assert.ok(!(file in inventory), file);
       const changed = `${git('show',`main:${file}`)}\n/* owned again */\n`;
+      mkdirSync(dirname(join(directory,file)), {recursive:true});
       writeFileSync(join(directory,file), changed);
       writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify(inventory));
       assert.deepEqual(legacyUiIssues(directory).filter(line => line.startsWith(`${file}:`)), []);
