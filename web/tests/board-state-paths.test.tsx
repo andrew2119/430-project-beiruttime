@@ -22,7 +22,7 @@ function render(run:()=>unknown) {hooks.cursor = 0;return run() as View;}
 function button(view:View,label:string) {const found = elements(view).find(node=>node.type === Button && node.props.children === label);expect(found,label).toBeDefined();return found!;}
 function click(node:View,extra:Record<string,unknown> = {}) {expect(node.props.disabled).not.toBe(true);(node.props.onClick as (event:unknown)=>void)({detail:1,...extra});}
 beforeEach(()=>{
-  hooks.slots = [];hooks.cursor = 0;hooks.dir = 'ltr';vi.stubGlobal('window',{matchMedia:()=>({matches:false})});vi.stubGlobal('document',{documentElement:{}});vi.stubGlobal('getComputedStyle',()=>({getPropertyValue:()=> '120ms'}));
+  vi.clearAllMocks();hooks.slots = [];hooks.cursor = 0;hooks.dir = 'ltr';vi.stubGlobal('window',{matchMedia:()=>({matches:false})});vi.stubGlobal('document',{documentElement:{}});vi.stubGlobal('getComputedStyle',()=>({getPropertyValue:()=> '120ms'}));
 });
 afterEach(()=>{clearToasts();vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();});
 describe('actual prototype component/controller paths, not catalogue metadata or a mounted DOM',()=>{
