@@ -1,0 +1,22 @@
+@layer components {
+  /* One line tall in the element around it (1lh follows that element's own line height), so a title,
+     a count or a card line keeps its final height before its words arrive. */
+  .bt-shape-line { display: flex; align-items: center; inline-size: 10rem; max-inline-size: 100%; block-size: 1lh; }
+  .bt-shape-line[data-width="short"] { inline-size: 5rem; }
+  .bt-shape-line[data-width="long"] { inline-size: 16rem; }
+  .bt-shape-line[data-width="full"] { inline-size: 100%; }
+  .bt-shape-line > .bt-skeleton { inline-size: 100%; }
+  /* The control's target box with its drawn face centred in it, at the control radius; a full one takes
+     the free room of its row. */
+  .bt-shape-control { display: inline-flex; vertical-align: middle; align-items: center; flex: none; inline-size: 6rem; max-inline-size: 100%; block-size: var(--ds-control-target, var(--bt-control-target)); }
+  .bt-shape-control > .bt-placeholder { display: block; inline-size: 100%; block-size: var(--ds-control, var(--bt-control-height)); border-radius: var(--ds-control-radius, var(--bt-control-radius)); }
+  .bt-shape-control[data-width="short"] { inline-size: 4rem; }
+  .bt-shape-control[data-width="long"] { inline-size: 9rem; }
+  .bt-shape-control[data-width="full"] { flex: 1 1 auto; inline-size: auto; min-inline-size: 0; }
+  /* A status chip's box: the chip's padding, its line of caption type and its round ends; the hold is one
+     line of that type, a short word wide. */
+  .bt-shape-mark { display: inline-flex; flex: none; align-items: center; padding: var(--bt-space-half) calc(var(--bt-space-2) + var(--bt-space-half)); border-radius: var(--bt-radius-pill); font-size: var(--bt-text-caption); line-height: var(--bt-leading-body); }
+  .bt-shape-hold { display: block; inline-size: 3rem; block-size: 1lh; }
+  /* A shaped region inside a real body keeps the body's own rhythm between its cards. */
+  .bt-shape-stack { display: grid; gap: inherit; min-inline-size: 0; }
+}
