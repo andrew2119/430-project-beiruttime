@@ -91,7 +91,7 @@ def directory(request):
         return httpx.Response(404)
     assert request.url.path == '/v1/directory/businesses'
     assert dict(request.url.params) == {'purpose': 'customization', 'limit': '20'}
-    return httpx.Response(200, json={'items': [directory_profile()], 'next_after': None})
+    return httpx.Response(200, json={'total': 1, 'items': [directory_profile()], 'next_after': None})
 
 
 @pytest_asyncio.fixture
