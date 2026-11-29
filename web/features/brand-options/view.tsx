@@ -151,7 +151,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         <section className="bo-binding" aria-label={t.brand}>
           <div><Label htmlFor="bo-brand">{t.brand}</Label><input type="hidden" name="brand" value={brand}/><Select id="bo-brand" value={brand} placeholder={t.chooseBrand} disabled={busy||!!ack}
             onValueChange={value=>{setBrand(value);setBase('');setCaliber('');setChosen('');updateUrl('',value);updateBindings('','');}}
-            options={[...(selectedBrand&&catalogQuery.data?[{value:selectedBrand,label:businessLabel(catalogQuery.data.brand.name[locale],locale,catalogQuery.data.brand.name.en)}]:[]),...listedBrands.map(b=>({value:b.organization_id,label:businessLabel(b.name[locale],locale,b.name.en)}))]}/></div>
+            options={[...(selectedBrand&&catalogQuery.data?[{value:selectedBrand,label:businessLabel(catalogQuery.data.brand.name[locale],locale)}]:[]),...listedBrands.map(b=>({value:b.organization_id,label:businessLabel(b.name[locale],locale)}))]}/></div>
           <div><Label htmlFor="bo-base">{t.base}</Label><input type="hidden" name="base_model" value={base}/><Select id="bo-base" value={base} placeholder={t.chooseBase} disabled={!brand||busy||!!ack}
             onValueChange={value=>{setBase(value);setCaliber('');setChosen('');updateBindings(value,'');}} options={bases.map(value=>({value,label:value}))}/></div>
           <div><Label htmlFor="bo-caliber">{t.caliber}</Label><input type="hidden" name="caliber" value={caliber}/><Select id="bo-caliber" value={caliber} placeholder={t.chooseCaliber} disabled={!base||busy||!!ack}
