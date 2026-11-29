@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Skeleton, State, StatusBadge } from '@beirut-time/ui/foundation';
@@ -69,7 +69,13 @@ function ConsentContent({fingerprint,request}:{fingerprint:string;request?:strin
   const failure=(readiness.error&&!readinessClosed?readiness.error:null)??records.error;
   const current=ask?records.data?.consents.find(record=>record.request_id===ask.request&&record.request_revision===ask.revision):undefined;
   const actions:Action[]=!ask||!records.data?[]:current?(current.status==='active'?[{value:'withdraw',label:t.withdraw,primary:false}]:[]):[{value:'agree',label:t.agree,primary:true},{value:'refuse',label:t.notNow,primary:false}];
-  function settled(status:string) {requestAnimationFrame(()=>document.getElementById(status)?.focus());}
+  // An answer moves focus to its status, which exists only once the saved answer has been drawn.
+  const focusNext=useRef<string|null>(null);
+  useEffect(()=>{
+    const target=focusNext.current?document.getElementById(focusNext.current):null;
+    if(target){focusNext.current=null;target.focus();}
+  });
+  function settled(status:string) {focusNext.current=status;}
   async function withdraw(record:PrivateConsent,row?:string) {
     if(pending)return;
     setPending({choice:'withdraw',row});setError(null);
