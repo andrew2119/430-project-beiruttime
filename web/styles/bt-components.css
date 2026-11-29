@@ -159,6 +159,10 @@
   :where(.bt-row-grid) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--bt-window-read) / 2)), 1fr)); gap: var(--bt-space-4); }
   @media (max-width: 850px) {
     :where(.bt-toast-outlet) { bottom: calc(var(--bt-space-16) + env(safe-area-inset-bottom, 0px)); }
+  }
+  /* The phone and responsive sheet forms dock at the bottom at the same width
+     their motion switches, so the layout and the travel always agree. */
+  @media (max-width: 640px) {
     :where(.bt-surface-stage[data-form="responsive"], .bt-surface-stage[data-form="phone"]) { align-items: end; justify-items: stretch; padding: 0; }
     :where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) { inline-size: 100%; block-size: auto; max-block-size: 90dvh; padding: var(--bt-space-6) var(--bt-space-4) max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-4), env(safe-area-inset-right, 0px)); border-radius: var(--bt-radius-2xl) var(--bt-radius-2xl) 0 0; }
   }

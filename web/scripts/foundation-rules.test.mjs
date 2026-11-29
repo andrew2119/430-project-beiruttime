@@ -46,7 +46,7 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/base.css'];
+const RELEASED = ['web/styles/base.css', 'web/styles/motion.css'];
 test('legacy components and styles keep exact reviewed bytes across the single main cleanup', () => {
   const inventory = JSON.parse(readFileSync(join(ROOT, LEGACY_UI_INVENTORY), 'utf8'));
   const paths = git('ls-tree', '-r', '--name-only', 'main', '--', 'packages/ui/src', 'web/styles', 'web/shell/primitives.tsx').trim().split('\n').filter(file => !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...RELEASED].includes(file));
