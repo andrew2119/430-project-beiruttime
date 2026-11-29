@@ -61,7 +61,7 @@ JS
         chrome-devtools-axi run <<'JS' > "tests/lanes/L14/.local/browser/${route}-${width}-${locale}-${theme}.json"
 await page.wait('.l14-desk [data-kind=empty]');
 await page.wait(150);
-const result=await page.eval(()=>({viewport:innerWidth,locale:document.documentElement.lang,dir:document.documentElement.dir,theme:document.documentElement.dataset.theme,heading:document.querySelector('.l14-desk h1')?.textContent,empty:document.querySelector('.l14-desk [data-kind=empty]')?.textContent,overflow:document.documentElement.scrollWidth>innerWidth,cards:[...document.querySelectorAll('.l14-desk .ui-card')].map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right};}),unauthorized:!!document.querySelector('.l14-desk a[href*=account]')}));
+const result=await page.eval(()=>({viewport:innerWidth,locale:document.documentElement.lang,dir:document.documentElement.dir,theme:document.documentElement.dataset.theme,heading:document.querySelector('h1')?.textContent,empty:document.querySelector('.l14-desk [data-kind=empty]')?.textContent,overflow:document.documentElement.scrollWidth>innerWidth,cards:[...document.querySelectorAll('.l14-desk .bt-card')].map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right};}),unauthorized:!!document.querySelector('.l14-desk a[href*=account]')}));
 if(result.overflow||result.unauthorized||!result.empty||result.cards.some(card=>card.left< -1||card.right>result.viewport+1))throw new Error('Real private shell geometry failed: '+JSON.stringify(result));
 console.log(JSON.stringify(result,null,2));
 JS
