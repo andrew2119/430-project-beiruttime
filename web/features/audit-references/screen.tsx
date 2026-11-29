@@ -2,7 +2,7 @@
 
 import { Component, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
-import { Button, ButtonLink, Card, Dialog, DialogContent, Input, RowSkeleton, Select, State, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Dialog, DialogContent, Input, RowSkeleton, Select, State, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { refreshSession, useSession, useSessionState } from '@/features/identity/session';
@@ -106,7 +106,7 @@ export function SourcePanel({source,initial,scope}:{source:Source;initial:AuditQ
 
 function Reference({item,t}:{item:AuditReference;t:Copy}) {
   const locale=useLocale();
-  const date=(value:string)=>new Intl.DateTimeFormat(locale==='ar'?'ar-u-nu-arab':'en-u-nu-latn',{dateStyle:'medium',timeStyle:'long',timeZone:'Asia/Beirut'}).format(new Date(value));
+  const date=(value:string)=>formatDateTime(value,locale);
   return <dl className="audit-reference">
     <dt>{t.operation}</dt><dd><bdi>{item.operation_id}</bdi></dd>
     <dt>{t.subject}</dt><dd><bdi>{item.subject_id}</bdi></dd>

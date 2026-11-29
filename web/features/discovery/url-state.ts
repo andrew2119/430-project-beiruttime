@@ -1,4 +1,5 @@
 import { normalizeDigits } from '@beirut-time/i18n';
+import { formatAmount } from '@beirut-time/ui/foundation';
 export const fields = ['q','brand','model','location','min_price','max_price','currency','sale_mode','sort','cursor'] as const;
 export type SearchField = typeof fields[number];
 export type SearchState = Record<SearchField, string>;
@@ -53,10 +54,5 @@ export function saleStateLabel(state: string, t: Record<string,string>): string 
   return state==='not_started'?t.awaitingAuction:state==='unavailable'?t.saleUnavailable:t[state];
 }
 export function exactMoney(amount: string, currency: string, locale: 'en'|'ar'): string {
-  if(!/^-?\d+(\.\d{1,4})?$/.test(amount)) return '—';
-  const [whole,fraction=''] = amount.split('.');
-  const digits = new Intl.NumberFormat(locale === 'ar' ? 'ar-LB' : 'en-US', {maximumFractionDigits:0}).format(BigInt(whole));
-  const decimals = fraction.padEnd(2,'0');
-  const decimalDigits = locale === 'ar' ? decimals.replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[Number(d)]) : decimals;
-  return `${digits}${decimals ? (locale === 'ar' ? '٫' : '.')+decimalDigits : ''} ${currency}`;
+  return formatAmount(amount, locale, currency, '—');
 }
