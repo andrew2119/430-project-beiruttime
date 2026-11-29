@@ -22,7 +22,8 @@ export default function SellerProfile({id,initialPage=1}:{id:string;initialPage?
  const previousBlocked=busy || page===1;
  const nextBlocked=busy || data?.listings.state!=='ready' || page*20>=(data.listings.total??0);
  // The native ref exposes blocked semantics without disabling the focused control.
- const controls=<nav aria-label={t.listings}>
+ // Three worded buttons take the header's second row: beside the title they crush it on a phone.
+ const controls=<nav className="bt-page-tools" aria-label={t.listings}>
   <Button ref={node=>{node?.setAttribute('aria-disabled',String(busy));}} onClick={()=>{if (!busy) void query.refetch();}}>{t.retry}</Button>
   <Button ref={node=>{node?.setAttribute('aria-disabled',String(previousBlocked));}} onClick={()=>{if (!previousBlocked) changePage(page-1);}}>{t.previous}</Button>
   <Button ref={node=>{node?.setAttribute('aria-disabled',String(nextBlocked));}} onClick={()=>{if (!nextBlocked) changePage(page+1);}}>{t.next}</Button>
@@ -30,7 +31,7 @@ export default function SellerProfile({id,initialPage=1}:{id:string;initialPage?
  const state=(value:string)=>value==='denied'?t.denied:value==='pending'?t.pending:value==='stale'?t.stale:t.unavailable;
  const identity=!query.isError && !query.isFetching && data?.state==='ready'?data.identity:null;
 
- return <PageFrame><PageHeader title={t.title} actions={controls}/><PageBody>
+ return <PageFrame><PageHeader title={t.title} tools={controls}/><PageBody>
  {query.isPending?<PageLoading label={t.loading}/>:
  !identity || !data?<State kind={query.isFetching?'loading':'error'} title={state(query.error instanceof ApiError && query.error.status===403?'denied':query.error instanceof ApiError && query.error.status===409?'stale':data?.state??'unavailable')} body={t.recovery}>{data?.operation_id && <p><bdi>{data.operation_id}</bdi></p>}</State>:
  <><Card>{identity.banner && <ImageFrame src={identity.banner} alt={identity.name} width={960} height={240} placeholder={<span>{identity.name}</span>}/>}<Avatar name={identity.name} label={identity.name} src={identity.logo}/><BusinessName name={identity.name} person={identity.kind==='private'} className="bt-heading"/><p>{t[identity.kind]}</p><p>{t[identity.verification]}</p><p>{t.city}: <bdi>{identity.city??t.missing}</bdi></p><p>{t.since}: <time dateTime={identity.member_since}>{new Intl.DateTimeFormat(locale,{timeZone:'UTC',year:'numeric',month:'long',day:'numeric',numberingSystem:locale==='ar'?'arab':'latn'}).format(new Date(identity.member_since))}</time></p></Card>
