@@ -1,19 +1,23 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import Link from 'next/link';
 import {useQuery} from '@tanstack/react-query';
-import {BidiReference,Button,Card,CardHead,Checkbox,LoadingRows,Notice,SectionState,Segmented,StatusBadge} from '@beirut-time/ui';
-import {CreditCard} from 'lucide-react';
+import {Badge,Button,ButtonLink,Card,Checkbox,RowSkeleton,Segmented,State} from '@beirut-time/ui/foundation';
 import {useLocale} from '@/shell/locale-context';
 import {authenticatedRequest,useSession} from '@/features/identity/session';
 import {ApiError} from '@/lib/api/client';
 import {readNonSecretDraft,saveNonSecretDraft} from '@/shell/private-state';
 import type {CheckoutContext,PaymentOperation,PaymentRoute} from '@contracts/contracts-orders/payments';
-import {formatQuotedMoney} from '@/features/buy-now/money';
+import {formatMinor} from '@/features/buy-now/money';
+import {feesHref,supportHref,useNow} from '@/features/buy-now/copy';
+import {fill} from '@/features/buy-now/connected-copy';
+import {formatTimeLeft} from '../../../packages/ui/src/foundation/numbers';
 import en from './en.json';
 import ar from './ar.json';
 
 type Pending={owner:string;path:string;body:string;key:string};
 const root='/api/web/v1/orders/v1';
+const routes=['card','whish','omt'] as const;
 function restore(owner:string,id:string):Pending|null{
   try{const v=JSON.parse(readNonSecretDraft(owner,'payment:'+id)??'null');return v&&v.owner===owner&&typeof v.key==='string'&&typeof v.body==='string'&&typeof v.path==='string'&&v.path.startsWith(root+'/')?v:null;}catch{return null;}
 }
@@ -37,20 +41,20 @@ export function paymentErrorText(error:unknown,t:typeof en){
   return error.code==='recovery_assignment_missing'?t.notStarted:error.status<500?t.denied:t.unavailable;
 }
 
-export default function CheckoutPayment({orderId,onRefresh}:{orderId:string;onRefresh:()=>void}){
+export default function CheckoutPayment({orderId,onRefresh,onRouteChange}:{orderId:string;onRefresh:()=>void;onRouteChange?:(route:PaymentRoute|null)=>void}){
   const session=useSession();
-  return session?<Payment key={session.access_fingerprint+orderId} orderId={orderId} owner={session.access_fingerprint} onRefresh={onRefresh}/>:null;
+  return session?<Payment key={session.access_fingerprint+orderId} orderId={orderId} owner={session.access_fingerprint} onRefresh={onRefresh} onRouteChange={onRouteChange}/>:null;
 }
-function Payment({orderId,owner,onRefresh}:{orderId:string;owner:string;onRefresh:()=>void}){
+function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:string;onRefresh:()=>void;onRouteChange?:(route:PaymentRoute|null)=>void}){
   const locale=useLocale(),t=locale==='ar'?ar:en;
   const detail=useQuery({queryKey:['l13-checkout',owner,orderId],queryFn:({signal})=>authenticatedRequest<CheckoutContext>(`${root}/orders/${orderId}/checkout`,{signal,accessFingerprint:owner}),retry:false,refetchInterval:10000});
-  const[selectedRoute,setRoute]=useState<PaymentRoute|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null),[acceptedTotal,setAcceptedTotal]=useState(false);
+  const[selectedRoute,setRoute]=useState<PaymentRoute|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null),[failedStart,setFailedStart]=useState(false),[acceptedTotal,setAcceptedTotal]=useState(false);
   const[pending,setPending]=useState<Pending|null>(()=>restore(owner,orderId));
-  const alive=useRef(true),inflight=useRef(false);
+  const alive=useRef(true),inflight=useRef(false),payButton=useRef<HTMLButtonElement|null>(null);
   useEffect(()=>{alive.current=true;const purge=()=>{alive.current=false;persist(owner,orderId,null);};window.addEventListener('bt:access-change',purge);return()=>{alive.current=false;window.removeEventListener('bt:access-change',purge);};},[orderId,owner]);
   async function run(path:string,body:unknown){
     if(inflight.current||!alive.current||detail.isError||!detail.data?.financial_readiness)return;
-    inflight.current=true;setBusy(true);setError(null);
+    inflight.current=true;setBusy(true);setError(null);setFailedStart(false);
     const op=pending??{owner,path,body:JSON.stringify(body),key:crypto.randomUUID()};
     setPending(op);persist(owner,orderId,op);
     try{
@@ -69,7 +73,7 @@ function Payment({orderId,owner,onRefresh}:{orderId:string;owner:string;onRefres
       }else if(!value.attempt||value.attempt.order_id!==orderId||value.attempt.simulated!==true)throw new ApiError(503,'binding_invalid','');
       if(!alive.current)return;
       setPending(null);persist(owner,orderId,null);void detail.refetch();onRefresh();
-    }catch(reason){if(alive.current){setError(reason);if(reason instanceof ApiError&&reason.status<500){setPending(null);persist(owner,orderId,null);void detail.refetch();}}}
+    }catch(reason){if(alive.current){setError(reason);setFailedStart(op.path.endsWith('/payment-attempts'));if(reason instanceof ApiError&&reason.status<500){setPending(null);persist(owner,orderId,null);void detail.refetch();}}}
     finally{inflight.current=false;if(alive.current)setBusy(false);}
   }
   const data=detail.data,quote=data?.quote,attempt=data?.attempts[0];
@@ -77,26 +81,66 @@ function Payment({orderId,owner,onRefresh}:{orderId:string;owner:string;onRefres
   const paid=financial?.state==='paid_held';
   const movement=financial?.movement_status;
   const isJob=data?.order.order_kind==='service_job'||data?.order.order_kind==='customization_job';
-  const route=selectedRoute??pendingRoute(pending)??data?.order.payment_method??'card';
+  // Card is preselected on screen, but only a real choice is reported to the order page.
+  const picked=selectedRoute??pendingRoute(pending)??data?.order.payment_method??null;
+  const route=picked??'card';
+  useEffect(()=>{onRouteChange?.(picked);},[picked,onRouteChange]);
+  const offset=data?Date.parse(data.server_time)-detail.dataUpdatedAt:0;
+  const now=useNow(!!data&&!paid,Number.isFinite(offset)?offset:0);
   const needsReview=!!quote&&!quote.reviewed_at;
   const routeDeadline=data?.method_deadlines?.[route]??null;
-  const routeOpen=!!data&&!!routeDeadline&&Date.parse(data.server_time)<Date.parse(routeDeadline);
-  const date=(value:string)=><time dateTime={value}>{new Date(value).toLocaleString(locale,{timeZone:'Asia/Beirut'})}</time>;
-  const money=(n:number,currency:'USD'|'LBP')=><BidiReference>{formatQuotedMoney(n,currency,locale)}</BidiReference>;
-  return <Card className="checkout-slot"><CardHead title={t.title} icon={CreditCard}/><Notice>{t.intro}</Notice>
-    {detail.isPending&&<LoadingRows label={t.loading}/>}
-    {detail.error&&<SectionState title={detail.error instanceof ApiError&&detail.error.status===403?t.denied:t.unavailable} kind="error"><Button onClick={()=>void detail.refetch()}>{t.reload}</Button></SectionState>}
-    {data&&!quote&&<SectionState title={t.legacy} kind="locked"/>}
-    {data?.pricing_commit_state==='pending'&&<Notice>{t.sourceSync}</Notice>}
-    {data?.pricing_commit_state==='reconciliation'&&<SectionState title={t.sourceHold} kind="locked"/>}
-    {quote&&<><h3>{t.retained}</h3>{quote.sample&&<Notice>{t.sample}</Notice>}<Notice>{isJob?t.jobFeeTerms:t.feeTerms}</Notice><dl className="payment-fees">{(isJob?['price_minor','payable_minor'] as const:['price_minor','buyer_fee_minor','shipping_minor','tax_minor','payable_minor'] as const).map(field=><div key={field}><dt>{{price_minor:isJob?t.jobAmount:t.price,buyer_fee_minor:t.buyerFee,shipping_minor:t.shipping,tax_minor:t.tax,payable_minor:t.total}[field]}</dt><dd>{money(quote[field],quote.currency)}</dd></div>)}</dl>{isJob&&quote.return_fee_minor!=null&&<p>{t.conditionalReturn}: {money(quote.return_fee_minor,quote.currency)}</p>}<p>{t.quoteRevision}: <BidiReference>{quote.revision}</BidiReference></p></>}
-    {data&&!paid&&data.order.state!=='paid_held'&&<><Notice>{t.clockTerms}</Notice>{data.order.notified_at?<p>{t.notifiedAt}: {date(data.order.notified_at)}</p>:<SectionState title={t.notificationPending} kind="locked"/>}{data.order.initiation_extended_until&&<p>{t.extensionUntil}: {date(data.order.initiation_extended_until)}</p>}{data.order.state==='expired_released'&&<Notice>{t.unpaidReleased}</Notice>}{data.order.state==='expired_fenced'&&<Notice>{t.hold}</Notice>}</>}
-    {data&&!financial&&<SectionState title={t.financialUnavailable} kind="locked"><Button onClick={()=>void detail.refetch()}>{t.reload}</Button></SectionState>}
-    {movement&&movement!=='none'&&<Notice>{t[movement]} <Button onClick={()=>void detail.refetch()}>{t.reload}</Button></Notice>}
-    {paid?<Notice>{isJob?t.jobHeld:t.paid}</Notice>:data&&quote&&!attempt&&!data.payable?<SectionState title={t.notPayable} kind="locked"/>:null}
-    {quote&&data&&financial&&movement==='none'&&!paid&&data.payable&&(!attempt||attempt.state==='declined')&&<>{needsReview&&<Checkbox checked={acceptedTotal} disabled={busy||!!pending} onChange={event=>setAcceptedTotal(event.target.checked)}>{t.acceptQuote}</Checkbox>}<Segmented aria-label={t.method} value={route} onChange={v=>{if(busy||pending)return;setRoute(v as PaymentRoute);if(data.order.notified_at)void run(`${root}/orders/${orderId}/payment-method`,{expected_revision:data.order.revision,route:v});}} options={(['card','whish','omt'] as const).map(value=>({value,label:t[value]}))}/>{routeDeadline&&<p>{t.routeDeadline}: {date(routeDeadline)}</p>}<Button disabled={busy||!!pending||!data.payable||!routeOpen||(needsReview&&!acceptedTotal)} onClick={()=>void run(`${root}/orders/${orderId}/payment-attempts`,{expected_revision:data.order.revision,route,quote_revision:quote.revision,total_minor:quote.payable_minor,currency:quote.currency})}>{busy?t.loading:attempt?t.newAttempt:t.start}</Button></>}
-    {attempt&&<><StatusBadge hue={attempt.state==='confirmed'?'green':attempt.state==='declined'?'pink':'orange'}>{t[attempt.state]}</StatusBadge><p>{t.reference}: <BidiReference>{attempt.reference}</BidiReference></p>{financial&&movement==='none'&&!paid&&attempt.state==='pending'&&<div className="checkout-actions">{(['confirmed','declined','pending'] as const).map(outcome=><Button key={outcome} variant={outcome==='confirmed'?'default':'outline'} disabled={busy||!!pending} onClick={()=>void run(`${root}/payment-attempts/${attempt.id}/simulate`,{outcome})}>{outcome==='confirmed'?t.pay:outcome==='declined'?t.decline:t.leavePending}</Button>)}</div>}</>}
-    {pending&&<><p role="status">{t.uncertain}</p><Button disabled={busy||!financial} onClick={()=>void run(pending.path,{})}>{busy?t.loading:t.retry}</Button></>}
-    {!!error&&<p role="alert">{paymentErrorText(error,t)}{error instanceof ApiError&&error.requestId&&<> {t.support}: <BidiReference>{error.requestId}</BidiReference></>}</p>}
+  const routeOpen=!!routeDeadline&&Date.parse(routeDeadline)>now;
+  const left=routeDeadline?formatTimeLeft(routeDeadline,now,locale):null;
+  const live=!!data&&!paid&&(data.order.state==='awaiting_notification'||data.order.state==='awaiting_payment'||data.order.state==='payment_unknown');
+  const canStart=!!quote&&!!data&&!!financial&&movement==='none'&&!paid&&data.payable&&!pending&&(!attempt||attempt.state==='declined');
+  const startFailed=!!error&&!pending&&failedStart;
+  useEffect(()=>{if(startFailed)payButton.current?.focus();},[startFailed]);
+  const amount=quote?formatMinor(quote.payable_minor,quote.currency,locale):'';
+  const reason=!canStart?null:needsReview&&!acceptedTotal?t.acceptFirst:!routeDeadline?t.notOpen:!routeOpen?t.routeClosed:null;
+  const lines=isJob?(['price_minor','payable_minor'] as const):(['price_minor','buyer_fee_minor','shipping_minor','tax_minor','payable_minor'] as const);
+  const label={price_minor:isJob?t.jobAmount:t.price,buyer_fee_minor:t.buyerFee,shipping_minor:t.shipping,tax_minor:t.tax,payable_minor:t.total};
+  const reference=error instanceof ApiError&&error.requestId?error.requestId:orderId;
+  return <Card className="checkout-panel checkout-payment">
+    <h2 className="bt-heading">{t.title}</h2>
+    <p className="bt-caption">{t.demo}</p>
+    {!data&&!detail.error&&<div className="checkout-wait" role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>}
+    {detail.error&&<State kind="error" headingLevel={3} title={t.loadFailed} body={detail.error instanceof ApiError&&detail.error.status===403?t.deniedRead:t.unavailable}><Button raised onClick={()=>void detail.refetch()}>{t.retry}</Button></State>}
+    {data&&!quote&&<div className="checkout-outcome"><p className="bt-text">{t.legacy}</p><div className="checkout-actions"><ButtonLink raised variant="outline" href={supportHref(locale,orderId)}>{t.support}</ButtonLink></div></div>}
+    {data?.pricing_commit_state==='pending'&&<p className="bt-text" role="status">{t.sourceSync}</p>}
+    {data?.pricing_commit_state==='reconciliation'&&<p className="bt-text">{t.sourceHold}</p>}
+    {quote&&<p className="bt-caption">{isJob?t.jobFeeTerms:t.feeTerms} <Link className="checkout-link" href={feesHref(locale)}>{t.feesLink}</Link></p>}
+    {live&&<p className="bt-caption">{t.clockTerms}</p>}
+    {data?.order.state==='expired_released'&&<p className="bt-text">{t.unpaidReleased}</p>}
+    {data?.order.state==='expired_fenced'&&<p className="bt-text">{t.hold}</p>}
+    {data&&!financial&&<div className="checkout-outcome"><p className="bt-text">{t.financialUnavailable}</p><Button raised variant="outline" onClick={()=>void detail.refetch()}>{t.reload}</Button></div>}
+    {movement&&movement!=='none'&&<div className="checkout-outcome"><p className="bt-text">{t[movement]}</p><Button raised variant="outline" onClick={()=>void detail.refetch()}>{t.reload}</Button></div>}
+    {paid?<p className="bt-text" role="status">{isJob?t.jobHeld:t.paid}</p>:data&&quote&&!attempt&&!data.payable?<p className="bt-text">{t.notPayable}</p>:null}
+    {canStart&&<>
+      <Segmented label={t.method} locale={locale} value={route} disabled={busy} onValueChange={value=>{if(busy||pending)return;setRoute(value as PaymentRoute);if(data!.order.notified_at)void run(`${root}/orders/${orderId}/payment-method`,{expected_revision:data!.order.revision,route:value});}} options={routes.map(value=>({value,label:t[value]}))}/>
+      {needsReview&&<Checkbox id={`payment-accept-${orderId}`} label={fill(t.acceptQuote,{amount})} checked={acceptedTotal} disabled={busy} onCheckedChange={setAcceptedTotal}/>}
+    </>}
+    {quote&&<dl className="checkout-lines">
+      {lines.map(field=><div key={field} className="checkout-line" data-total={field==='payable_minor'?'':undefined}><dt className="bt-text">{label[field]}</dt><dd className="bt-number">{formatMinor(quote[field],quote.currency,locale)}</dd></div>)}
+      {isJob&&quote.return_fee_minor!=null&&<div className="checkout-line"><dt className="bt-caption">{t.conditionalReturn}</dt><dd className="bt-number">{formatMinor(quote.return_fee_minor,quote.currency,locale)}</dd></div>}
+    </dl>}
+    {canStart&&<div className="checkout-pay">
+      <Button raised ref={payButton} busy={busy} disabled={!!reason} onClick={()=>void run(`${root}/orders/${orderId}/payment-attempts`,{expected_revision:data!.order.revision,route,quote_revision:quote!.revision,total_minor:quote!.payable_minor,currency:quote!.currency})}>{startFailed?t.retry:fill(t.start,{amount})}</Button>
+      {reason&&<p className="bt-caption checkout-reason">{reason}</p>}
+    </div>}
+    {attempt&&<div className="checkout-outcome">
+      <p><Badge tone={attempt.state==='confirmed'?'success':attempt.state==='declined'?'error':'warning'}>{t[attempt.state]}</Badge></p>
+      <p className="bt-caption">{t.reference}: <bdi dir="ltr">{attempt.reference}</bdi></p>
+      {financial&&movement==='none'&&!paid&&!pending&&attempt.state==='pending'&&<div className="checkout-actions">{(['confirmed','declined','pending'] as const).map(outcome=><Button raised key={outcome} variant={outcome==='confirmed'?'default':'outline'} busy={busy} onClick={()=>void run(`${root}/payment-attempts/${attempt.id}/simulate`,{outcome})}>{outcome==='confirmed'?t.pay:outcome==='declined'?t.decline:t.leavePending}</Button>)}</div>}
+    </div>}
+    {pending&&<div className="checkout-outcome">
+      <p className="bt-text" role="status">{t.uncertain}</p>
+      <div className="checkout-actions"><Button raised busy={busy} disabled={!financial} onClick={()=>void run(pending.path,{})}>{t.retry}</Button><ButtonLink raised variant="outline" href={supportHref(locale,orderId)}>{t.support}</ButtonLink></div>
+      {!financial&&<p className="bt-caption checkout-reason">{t.financialUnavailable}</p>}
+    </div>}
+    {!!error&&!pending&&<div className="checkout-outcome">
+      <p className="bt-text" role="alert">{paymentErrorText(error,t)}</p>
+      {left&&live&&<p className="bt-caption">{fill(t.timeLeft,{left})}</p>}
+      <div className="checkout-actions"><ButtonLink raised variant="outline" href={supportHref(locale,reference)}>{t.support}</ButtonLink></div>
+    </div>}
   </Card>;
 }
