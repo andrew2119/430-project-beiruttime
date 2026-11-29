@@ -71,7 +71,8 @@ for (const { locale, theme } of PREFERENCES) {
       await page.goto(localePath(locale, '/seller/verification'));
       await expect(page.getByText(id.reviewingApplication)).toBeVisible();
       await expect(page.getByText(sentOn(id.submittedOn, locale))).toBeVisible();
-      await expect(page.locator('main')).not.toContainText(id.revision);
+      // The internal "Revision 3" line is gone. Its Arabic word also means "review", so only the word with a number counts.
+      await expect(page.locator('main')).not.toContainText(new RegExp(`${id.revision}\\s*[0-9\u0660-\u0669]`));
       await expect(page.locator('main')).not.toContainText(id.saved);
     });
   });

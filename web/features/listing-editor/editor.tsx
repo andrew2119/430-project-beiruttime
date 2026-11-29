@@ -195,9 +195,13 @@ function DraftEditor({
     retry: false,
   });
   const publishPlace = useRef<HTMLDivElement>(null);
+  // The methods are disabled while a save runs, so the focus for a new ask waits until the save has ended.
+  const focusedAsk = useRef(0);
   useEffect(() => {
-    if (saleAsk) document.getElementById("sale-mode-fixed_price")?.focus();
-  }, [saleAsk]);
+    if (saleAsk <= focusedAsk.current || busy) return;
+    focusedAsk.current = saleAsk;
+    document.getElementById("sale-mode-fixed_price")?.focus();
+  }, [saleAsk, busy]);
   useEffect(() => {
     // A publish answer is read where the button is, so it is brought into view there.
     if (error && errorAt === "publish") publishPlace.current?.scrollIntoView?.({ block: "nearest" });

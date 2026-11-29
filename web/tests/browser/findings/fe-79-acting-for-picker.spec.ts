@@ -16,6 +16,17 @@ const BUSINESSES = [
   { id: '2a1b0c9d-8e7f-4a6b-9c5d-4e3f2a1b0c9d', name: 'Atelier Khoury Horlogerie' },
 ] as const;
 const PERMISSIONS = ['business.stock.write', 'identity.listings.publish', 'business.staff.manage', 'business.jobs.write'];
+/** Empty answers for the pages' own reads, so each page shows its picker rather than a sign-in wall. */
+const NO_WATCHES = { items: [], next_cursor: null, counts: { draft: 0, publication_pending: 0, published: 0 } };
+const PAGE_READS: readonly [string, unknown][] = [
+  ['/api/web/v1/catalog/v1/seller/listings', NO_WATCHES],
+  ['/api/web/v1/communications/v1/seller/workspace', {
+    listings: { status: 'available', data: NO_WATCHES }, bids: { status: 'available', data: { items: [] } },
+    sales: { status: 'available', data: { items: [] } }, payout: { status: 'not_started', reason: '' },
+  }],
+  ['/api/web/v1/identity/v1/private-seller/applications/me', { application: null }],
+  ['/api/web/v1/pricing/v1/repair-quotes', { items: [], page: 1, page_size: 20, total: 0 }],
+];
 
 /** Each page with the picker, whether it is a seller page, and whether Myself is a choice there. */
 const ROUTES = [
@@ -51,6 +62,7 @@ for (const { locale, theme } of PREFERENCES) {
         await chooseTheme(context, baseURL!, theme);
         for (const business of BUSINESSES)
           await answerWith(page, `/api/web/v1/service-operations/v1/directory/businesses/${business.id}`, { display_name: business.name });
+        for (const [path, body] of PAGE_READS) await answerWith(page, path, body);
       });
 
       test('names every business and offers Myself where it applies', async ({ page }) => {
