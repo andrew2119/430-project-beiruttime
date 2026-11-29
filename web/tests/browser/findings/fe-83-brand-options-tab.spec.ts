@@ -66,6 +66,8 @@ for(const {locale,theme} of PREFERENCES){
   expect(writes,'nothing incomplete is sent').toEqual([]);
   await main.getByRole('combobox',{name:new RegExp(`^${copy.component}: `)}).click();
   await page.getByRole('option',{name:copy.part,exact:true}).click();
+  // The list fades out before it leaves, and a scroll in that moment can move it over the next control.
+  await expect(page.locator('.bt-popover')).toHaveCount(0);
   for(const [label,value] of Object.entries(copy.fields))await main.getByRole('textbox',{name:label,exact:true}).fill(value);
   await save.click();
   await expect(main.getByText(copy.pending,{exact:true})).toBeVisible();

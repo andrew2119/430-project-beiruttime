@@ -62,6 +62,8 @@ for(const {locale,theme} of PREFERENCES){
   const choose=async(label:string,option:string)=>{
    await main.getByRole('combobox',{name:new RegExp(`^${label}: `)}).click();
    await page.getByRole('option',{name:option,exact:true}).click();
+   // The list fades out before it leaves, and a scroll in that moment can move it over the next control.
+   await expect(page.locator('.bt-popover')).toHaveCount(0);
   };
   await choose(copy.movement,copy.chosen.movement);
   await choose(copy.base,'Base-1');
