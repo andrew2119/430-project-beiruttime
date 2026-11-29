@@ -1,12 +1,5 @@
 # Exceptional auction actions v1
 
-Current status: this interface is not connected, and no route serves it.
-Retracting a ceiling and removing a bid are not built, because both change bids other people placed; the operator page refuses them in plain words.
-The only exceptions in service are the seller's own, on an auction nobody has bid on.
-They are served by the Auction kernel at `POST /v1/auctions/{auction_id}/exceptions` (seller principal, `If-Match` with the current revision, `Idempotency-Key`, and a reason of 10 to 2,000 characters), with the outcome read back at `GET /v1/auction-operations/by-key/{key}`.
-A cancel is allowed until the end and stays pending until Orders frees the watch; ending early is allowed only once the auction has started, and the close then records no sale.
-The text below describes the unconnected interface as designed.
-
 Private operation lookup: `GET /internal/v1/auction-exceptions/operations/{operation_id}`.
 Command: `POST /internal/v1/auction-exceptions` with the exact Command fields in current.py.
 The authenticated actor is server-derived. Body identity never grants authority.
