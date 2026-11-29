@@ -74,12 +74,14 @@ jobs:
 
       - name: Summary
         if: ${{ !cancelled() }}
-        run: infra/k8s/demo.sh summary >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+        run: infra/k8s/demo.sh summary | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Reads registry manifests and HTTP headers only; the Mac list in infra/k8s/MAC.md comes from it.
       - name: List the downloads for a Mac
         if: ${{ !cancelled() && steps.cluster.outcome == 'success' }}
-        run: infra/k8s/downloads.sh >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+        run: infra/k8s/downloads.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Diagnostics
         if: ${{ failure() && steps.cluster.outcome == 'success' }}
