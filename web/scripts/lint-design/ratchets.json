@@ -175,7 +175,7 @@
         "flat-action": 5
       },
       "web/features/business/review-history.tsx": {
-        "flat-action": 3
+        "flat-action": 2
       },
       "web/features/business/styles.css": {
         "family-redraw": 1
@@ -217,8 +217,7 @@
         "hand-built-card": 1
       },
       "web/features/consent/consent-view.tsx": {
-        "flat-action": 2,
-        "root-import": 1
+        "flat-action": 2
       },
       "web/features/counteroffers/view.tsx": {
         "flat-action": 8
@@ -291,7 +290,7 @@
         "flat-action": 2
       },
       "web/features/identity/account-view.tsx": {
-        "flat-action": 8
+        "flat-action": 7
       },
       "web/features/identity/possession-view.tsx": {
         "flat-action": 4
@@ -420,11 +419,11 @@
         "root-import": 1
       },
       "web/features/pricing/s2-shared.tsx": {
-        "flat-action": 3,
+        "flat-action": 2,
         "root-import": 1
       },
       "web/features/pricing/shared.tsx": {
-        "flat-action": 2,
+        "flat-action": 1,
         "root-import": 1
       },
       "web/features/private-inspection/view.tsx": {
@@ -455,7 +454,7 @@
         "root-import": 1
       },
       "web/features/request-drafts/request-drafts.tsx": {
-        "flat-action": 18,
+        "flat-action": 17,
         "root-import": 1
       },
       "web/features/request-drafts/submission.tsx": {

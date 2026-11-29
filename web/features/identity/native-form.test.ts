@@ -2,13 +2,15 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Session } from '@contracts/contracts-identity/accounts';
-const owner = vi.hoisted(()=>({ session:null as Session|null,locale:'en' as 'en'|'ar' }));
+const owner = vi.hoisted(()=>({ session:null as Session|null,locale:'en' as 'en'|'ar',request:'0f8e1d3c-2b4a-4c6d-8e9f-a1b2c3d4e5f6',
+  readiness:{draft:{id:'0f8e1d3c-2b4a-4c6d-8e9f-a1b2c3d4e5f6',status:'draft',kind:'customization',brand_id:'6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c2d',revision:3},
+    brand:{status:'available',data:{id:'6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c2d',name:'Sample Atelier',kind:'brand'}}} }));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>owner.locale}));
 vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn()})}));
 vi.mock('next/link',()=>({default:'a'}));
 vi.mock('@tanstack/react-query',()=>({
   useQueryClient:()=>({setQueryData:vi.fn(),invalidateQueries:vi.fn()}),
-  useQuery:()=>({data:{application:null,consents:[]},isPending:false,error:null})
+  useQuery:({queryKey}:{queryKey:readonly unknown[]})=>queryKey[0]==='consent-request'?{data:owner.readiness,isPending:false,error:null}:{data:{application:null,consents:[]},isPending:false,error:null}
 }));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:undefined,error:null,refetch:vi.fn()})}));
 vi.mock('@/lib/page-speed/arrival',()=>({AnswerArrival:({children}:{children:unknown})=>children}));
@@ -40,7 +42,12 @@ it('uses POST for private seller evidence fallback',()=>{
   expect(shell).toContain('aria-busy="true"');
 });
 it('uses POST for private consent fallback',()=>{
-  owner.session=sample;expectPrivateFormsPost(renderToStaticMarkup(createElement(ConsentView)));
+  owner.session=sample;
+  const html=renderToStaticMarkup(createElement(ConsentView,{binding:{request:owner.request}}));
+  expectPrivateFormsPost(html);
+  expect(html).toMatch(/<button[^>]*type="submit"/);
+  expect(html).toContain('Sample Atelier');
+  expect(html).not.toContain('name="request_id"');
 });
 
 it.each(['en','ar'] as const)('renders the same account field names in %s',locale=>{
