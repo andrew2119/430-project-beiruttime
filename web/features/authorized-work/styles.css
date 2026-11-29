@@ -1,0 +1,21 @@
+.bt-work-jobs ul {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: 0;
+  list-style: none;
+}
+.bt-work-job dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--ds-space-1) var(--ds-space-3);
+}
+.bt-work-job dd {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bt-work-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
