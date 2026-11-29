@@ -1,10 +1,11 @@
-# The screenshot gallery of a check pull request. See .github/ci/README.md.
-# Runs only on pull requests to main whose head branch starts with bt/check-, and only when the
-# pull request body holds a screenshot-routes block. It shoots every listed route at desktop
-# 1440x900 and phone 390x844 at pixel ratio 3, in every language and theme, on the same stack as
-# the Tests workflow's browser stages, and uploads the pictures with index.json as one artifact.
-name: Screenshot gallery
-run-name: ${{ format('Screenshot gallery for pull request {0}', github.event.pull_request.number) }}
+# The screenshot gallery and browser specs of a pull request. See .github/ci/README.md.
+# Runs on pull requests to main whose body holds a screenshot-routes or browser-specs block,
+# and on no other pull request. On the same stack as the Tests workflow's browser stages it
+# shoots every listed route at desktop 1440x900 and phone 390x844 at pixel ratio 3, in every
+# language and theme, and runs every listed spec at both sizes, then uploads the pictures,
+# results and index.json as one artifact.
+name: Gallery and browser specs
+run-name: ${{ format('Gallery and browser specs for pull request {0}', github.event.pull_request.number) }}
 
 on:
   pull_request:
@@ -15,15 +16,17 @@ permissions:
   contents: read
 
 jobs:
-  # Reads the route list. No concurrency group, so an edit that plans nothing never cancels
-  # a gallery that is still shooting.
-  routes:
-    name: route list
-    if: startsWith(github.head_ref, 'bt/check-')
+  # Reads both lists. No concurrency group, so an edit that plans nothing never cancels a run
+  # that is still going. The condition only spares a machine for bodies that name neither block
+  # (it ignores case); gallery_plan.py reads the blocks exactly.
+  plan:
+    name: plan
+    if: contains(github.event.pull_request.body, 'screenshot-routes') || contains(github.event.pull_request.body, 'browser-specs')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       run: ${{ steps.plan.outputs.run }}
+      specs: ${{ steps.plan.outputs.specs }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,27 +35,28 @@ jobs:
             .github
             packages/i18n/src
             web/lib
+            web/tests/browser
           persist-credentials: false
-      - name: Read the route list from the pull request body
+      - name: Read the route and spec lists from the pull request body
         id: plan
         env:
           BODY: ${{ github.event.pull_request.body }}
           ACTION: ${{ github.event.action }}
           OLD_BODY: ${{ github.event.changes.body.from }}
           BODY_CHANGED: ${{ github.event.changes.body && 'yes' || 'no' }}
-        run: python3 .github/ci/gallery_routes.py "$RUNNER_TEMP/gallery-plan.json"
+        run: python3 .github/ci/gallery_plan.py "$RUNNER_TEMP/gallery-plan.json"
 
-  # One job on purpose: building the web takes most of the time, and the shots run four at a
-  # time inside it, so a second machine would mostly repeat the build.
+  # One job on purpose: building the web takes most of the setup, and the shots and specs share
+  # the stack it serves, so a second machine would mostly repeat the build.
   gallery:
-    name: gallery
-    needs: routes
-    if: needs.routes.outputs.run == 'true'
+    name: gallery and specs
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     concurrency:
       group: gallery-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 75
     services:
       postgres:
         image: postgres:17.6-alpine@sha256:747d5ed1fdeeb124b880fbe3d7c6557d2c4064ae41d6b6297d417882effce4be
@@ -66,20 +70,36 @@ jobs:
           persist-credentials: false
       - name: Write the plan
         env:
-          PLAN: ${{ needs.routes.outputs.plan }}
+          PLAN: ${{ needs.plan.outputs.plan }}
         run: printf '%s\n' "$PLAN" > "$RUNNER_TEMP/gallery-plan.json"
       - uses: ./.github/actions/python-env
       - uses: ./.github/actions/node-env
+      # The specs run in Playwright's own Chromium, of the version the lockfile pins.
+      - name: Restore the specs' browser
+        if: needs.plan.outputs.specs == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install the specs' browser
+        if: needs.plan.outputs.specs == 'true'
+        run: pnpm --filter beirut-time-web exec playwright install --with-deps chromium
       - name: Production web build
         run: pnpm --filter beirut-time-web build
       - name: Create the service databases
         run: bash .github/ci/db-init.sh
       - name: Let headless Chrome use its sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Shoot the gallery
+      - name: Shoot the gallery and run the specs
         env:
           BT_PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: python .github/ci/gallery.py "$RUNNER_TEMP/gallery-plan.json" "$RUNNER_TEMP/gallery"
+      # A step before the shots failed (most often the build): the artifact still says so.
+      - name: Record why nothing was shot
+        if: failure()
+        env:
+          BT_PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: python3 .github/ci/gallery.py --setup-failed "$RUNNER_TEMP/gallery-plan.json" "$RUNNER_TEMP/gallery"
       - name: Publish the gallery
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
