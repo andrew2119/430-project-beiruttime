@@ -30,7 +30,8 @@ for (const locale of ['en', 'ar'] as const) for (const screen of screens) {
 }
 test('only the first row of photos loads at once, each within the interim ceiling', async ({ page }) => {
   const sizes = new Map<string, number>();
-  page.on('response', async (response) => { const url = new URL(response.url()); if (url.pathname.startsWith('/demo/watches/') && response.status() === 200) sizes.set(url.pathname, (await response.body()).byteLength); });
+  // A bare public path is first sent to its language address, so the photo itself answers there.
+  page.on('response', async (response) => { const photoPath = /^(?:\/(?:en|ar))?(\/demo\/watches\/.+)$/.exec(new URL(response.url()).pathname)?.[1]; if (photoPath && response.status() === 200) sizes.set(photoPath, (await response.body()).byteLength); });
   await serveCatalog(page, Array.from({ length: 12 }, (_, i) => listing(i + 1, { thumbnail: photo(i + 1) })));
   await openWatches(page, '/en/watches');
   const images = page.locator('.discovery-listing img');
