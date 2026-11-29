@@ -1,8 +1,7 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Request
 from bt_contracts_core.errors import AccessDenied, PublicError
-from bt_runtime.principal import require_scope
-from service_app.orders_dependencies import principal, service
+from service_app.orders_dependencies import principal, service, require_order_read
 from bt_contracts.orders.journal.v2 import PaidOrderFactV2
 
 from bt_contracts.orders.journal.v3 import Movement, FinancialReadiness
@@ -24,7 +23,7 @@ def readable(actor, row):
         return
     if row["organization_id"] is None:
         raise AccessDenied("Order participation required")
-    require_scope(actor, "orders.read", row["organization_id"])
+    require_order_read(actor, row["organization_id"])
 
 
 @router.get("/internal/v1/orders/{order_id}/paid-fact")
