@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 const state = vi.hoisted(()=>({locale:'en' as 'en'|'ar',status:'authenticated',data:undefined as unknown,error:null as unknown}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>null,useSessionState:()=>state.status,refreshSession:vi.fn()}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:vi.fn(()=>({data:state.data,isError:!!state.error,error:state.error,isPending:false,isFetching:false,refetch:vi.fn()}))}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:vi.fn(()=>({data:state.data,isError:!!state.error,error:state.error,isPending:false,isFetching:false,refetch:vi.fn()}))}));
 vi.mock('@/lib/page-speed/arrival',()=>({AnswerArrival:({children}:{children:unknown})=>children}));
 vi.mock('./api',()=>({operationRead:vi.fn(),releaseRead:vi.fn(),submit:vi.fn(),recover:vi.fn()}));
 import PayoutsUnavailable, { ReleaseDesk } from './view';

@@ -7,7 +7,7 @@ vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams('request
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:state.access})}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>null,authenticatedRequest:vi.fn()}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:state.data,isPending:state.pending,isError:state.error,error:state.readError,refetch:vi.fn()})}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:state.data,isPending:state.pending,isError:state.error,error:state.readError,refetch:vi.fn()})}));
 import Cleaning from './view';
 import { copy } from './copy';
 import { ApiError } from '@/lib/api/client';

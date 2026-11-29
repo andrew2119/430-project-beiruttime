@@ -2,7 +2,7 @@ async function until(expression){for(let i=0;i<100;i++){if(await page.eval(expre
 const evidence=[];
 for(const locale of ['en','ar'])for(const theme of ['light','dark']){
  await page.open(fixture.origin+'/'+locale+'/watches/'+fixture.auction.listingId);
- const expected=fixture.auction.allocation==='pending'?(locale==='ar'?'حُسم المزاد؛ تخصيص الطلب قيد المطابقة':'Auction decided; order allocation is reconciling'):(locale==='ar'?'أُغلق المزاد':'Auction closed');
+ const expected=fixture.auction.allocation==='pending'?(locale==='ar'?'حُسمت المزايدة. لا يزال طلب الفائز قيد الإعداد.':'Bidding is decided. The order for the winner is still being set up.'):(locale==='ar'?'أُغلق المزاد':'Auction closed');
  await until('document.body.innerText.includes('+JSON.stringify(expected)+')');
  if(await page.eval(()=>document.documentElement.dataset.theme)!==theme){
    let snapshot=await page.snapshot(),drawer=false;

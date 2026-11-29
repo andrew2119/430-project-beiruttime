@@ -1,76 +1,108 @@
 "use client";
-/* The page header's pinned, condensing top card.
+/* Shared sticky page headers stay visible while their content scrolls.
  *
- * One small observer per page header (mounted by the page header). It finds the box
- * that can stick (the header's outermost wrapper inside the page), marks it, and
- * measures the header once per layout change. Everything that moves is driven off
- * the main thread's script: sticky positioning
- * (web/styles/sticky.css) plus one scroll-linked progress on the tray's scroll
- * timeline, so scrolling never runs layout script and the page never reflows (the
- * header keeps its full open height in the page at all times).
+ * One small observer per page header (mounted by PageHeader and PageToolbar). It finds
+ * the box that can stick (the header's outermost wrapper inside the page), marks it,
+ * and measures the header once per layout change into a few CSS custom properties.
+ * Everything that moves is CSS (web/styles/sticky.css): sticky positioning plus one
+ * scroll-linked timeline on the tray, so scrolling never runs script and the page
+ * never reflows (the header keeps its full height in the page at all times).
  *
- * The card is pinned where it sits, with a crisp top and a clean lower edge. The
- * title, actions and tabs never fade. The fold follows scroll position frame by frame:
- * progress p = how far the page has scrolled / how much the card can shrink, so the
- * card's bottom edge rides on the page and it opens exactly as you scroll back up.
- * Browsers with scroll-driven animations run p as an animation on the tray's scroll
- * timeline whose range is the measured reach (no script while scrolling); elsewhere
- * one passive scroll listener scrubs a held copy of that animation in the same frame.
- * Reduced motion: no
- * in-between, the card sits open or condensed.
+ * B "Condense" is fixed: a solid fold with a crisp top and clean lower edge.
+ * The title, actions and tabs never fade. The fold follows scroll position
+ * frame by frame. Progress p = how far the page has scrolled / how
+ * much the card can shrink, so the card's bottom edge rides on the page and it opens
+ * exactly as you scroll back up. Browsers with scroll-driven animations run p on the
+ * tray's scroll timeline (no script while scrolling); elsewhere one passive scroll
+ * listener writes p in the same frame. Reduced motion: no in-between, the card sits
+ * open or condensed. The card's open height stays reserved, so the page never
+ * reflows.
+ *
+ * A "Whole card" and C "Controls only" (C: the title area slides away under the
+ * card's top edge, the controls stay, a detail tab's toolbar pins under them) stay
+ * in the code, unused.
  *
  * Measured, never guessed: both states are read from the layout in one synchronous
  * pass with motion switched off. Its precise natural height stays reserved for the
- * condensed read (see holdRoom). Once measured, the resting reserve is the whole-pixel
- * offsetHeight. A measured value reaches the page only as the layout property it sizes
- * (a row's own maximum height, margins and padding, written as a straight line on the
- * progress), never as a custom property: the progress is the one value the card shares. */
+ * condensed read (see holdRoom; incident 2026-10-11, docs/frontend-quality-law.md).
+ * Once measured, the resting reserve is the lab's whole-pixel offsetHeight. */
 import * as React from "react";
-import { readMotionToken } from "@beirut-time/ui/motion";
 
-type ScrollTimelineMaker = new (options: { source: Element; axis?: "block" | "inline" }) => AnimationTimeline;
-type RangedAnimation = Animation & { rangeStart: unknown; rangeEnd: unknown };
+export type StickyOption = "A" | "B" | "C";
+export const STICKY_OPTIONS: [StickyOption, string][] = [
+  ["A", "Whole card"],
+  ["B", "Condense"],
+  ["C", "Controls only"],
+];
+/** B "Condense" is fixed. A and C remain unused. */
+const LOCKED: StickyOption = "B";
 
-/** The browser's scroll timeline, where it also takes a range on a script animation;
- *  null sends the card to the scroll listener instead. */
-const scrollTimelineMaker = (): ScrollTimelineMaker | null => {
-  if (typeof window === "undefined" || typeof Animation === "undefined" || !("rangeEnd" in Animation.prototype)) return null;
-  const maker = (window as unknown as { ScrollTimeline?: ScrollTimelineMaker }).ScrollTimeline;
-  return typeof maker === "function" ? maker : null;
+/* ── one lab-bar switch however many headers are on screen ─────────────────── */
+
+const owners: symbol[] = [];
+const ownerSubs = new Set<() => void>();
+const ownerNotify = () => ownerSubs.forEach((l) => l());
+const ownerSubscribe = (l: () => void) => {
+  ownerSubs.add(l);
+  return () => ownerSubs.delete(l);
 };
-
-/** p from 0 to 1 over the first `reach` pixels of the tray's scroll, holding either
- *  end outside it. The page's own scroll is the clock, so the progress is constant. */
-function progressOn(w: HTMLElement, tray: HTMLElement, Maker: ScrollTimelineMaker, reach: number) {
-  const run = w.animate([{ "--sx-p": 0 }, { "--sx-p": 1 }], {
-    timeline: new Maker({ source: tray, axis: "block" }),
-    fill: "both",
-  }) as RangedAnimation;
-  run.rangeStart = "0px";
-  run.rangeEnd = `${reach}px`;
-  return run;
+/** True for the first page header on screen (it alone shows the lab-bar switch). */
+function useIsFirst(enabled: boolean) {
+  const me = React.useRef<symbol>(Symbol("sticky"));
+  React.useEffect(() => {
+    if (!enabled) return;
+    const id = me.current;
+    owners.push(id);
+    ownerNotify();
+    return () => {
+      const i = owners.indexOf(id);
+      if (i >= 0) owners.splice(i, 1);
+      ownerNotify();
+    };
+  }, [enabled]);
+  return React.useSyncExternalStore(
+    ownerSubscribe,
+    () => enabled && owners[0] === me.current,
+    () => false,
+  );
 }
 
-/** The same progress held still, for the scroll listener to set by hand: it never plays,
- *  so its length is only the scale its place is read on (a motion token, so no time is
- *  written here). Null where the browser cannot animate a property at all. */
-function progressHeld(w: HTMLElement) {
-  const span = readMotionToken("--bt-motion-overlay", w);
-  if (!span || typeof w.animate !== "function") return null;
-  const run = w.animate([{ "--sx-p": 0 }, { "--sx-p": 1 }], { duration: span, fill: "both" });
-  run.pause();
-  return { set: (p: number) => { run.currentTime = p * span; }, cancel: () => run.cancel() };
+/* ── measuring ───────────────────────────────────────────────────────────── */
+
+const supportsScrollTimeline = () =>
+  typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("animation-timeline", "scroll()");
+
+/** Layout offset of `el` inside `anc` (a positioned ancestor), ignoring transforms. */
+function offsetIn(el: HTMLElement, anc: HTMLElement) {
+  let x = 0;
+  let y = 0;
+  let n: HTMLElement | null = el;
+  while (n && n !== anc) {
+    x += n.offsetLeft;
+    y += n.offsetTop;
+    const p = n.offsetParent as HTMLElement | null;
+    if (p && p !== anc) {
+      x += p.clientLeft;
+      y += p.clientTop;
+    }
+    n = p;
+  }
+  return n === anc ? { x, y } : null;
 }
-
-/** A straight line from a measured open value to its condensed value on the progress. */
-const along = (open: string, shut: string) => `calc(${open} + (${shut} - ${open}) * var(--sx-p))`;
-
+/** The children of `el` that draw a box, looking through boxless (display: contents)
+ *  wrappers (the phone title line lays its pieces out on one grid). */
+function boxes(el: HTMLElement): HTMLElement[] {
+  return [...el.children].flatMap((c) =>
+    c instanceof HTMLElement && getComputedStyle(c).display === "contents" ? boxes(c) : c instanceof HTMLElement ? [c] : [],
+  );
+}
 const shown = (el: Element | null | undefined): el is HTMLElement =>
   !!el && el instanceof HTMLElement && el.offsetParent !== null && el.offsetHeight > 0;
 
 /** The box that sticks: the header's outermost wrapper that holds nothing else (its
- *  parent is taller), skipping boxless (display: contents) wrappers. */
-function findRoot(wrap: HTMLElement, tray: HTMLElement) {
+ *  parent is taller), skipping boxless (display: contents) wrappers. A toolbar may
+ *  sit in a small wrapper of its own (the Posts tab), so it may climb one more. */
+function findRoot(wrap: HTMLElement, tray: HTMLElement, toolbar: boolean) {
   let root = wrap;
   let n = wrap.parentElement;
   while (n && n !== tray) {
@@ -80,7 +112,9 @@ function findRoot(wrap: HTMLElement, tray: HTMLElement) {
     }
     // The box already pinned keeps its open height reserved while the card inside is
     // condensed, so it still counts as the header's own wrapper.
-    if (!n.hasAttribute("data-sx-root") && n.offsetHeight > root.offsetHeight + 1) break;
+    const pure = n.hasAttribute("data-sx-root") || n.offsetHeight <= root.offsetHeight + 1;
+    const snug = toolbar && n.offsetHeight < root.offsetHeight * 2.5 && n.childElementCount <= 3;
+    if (!pure && !snug) break;
     root = n;
     n = n.parentElement;
   }
@@ -90,23 +124,128 @@ function findRoot(wrap: HTMLElement, tray: HTMLElement) {
   return { root, host };
 }
 
+type Vars = Record<string, number>;
+/** A piece that fades out while the page scrolls from `from` to `to` (px). */
+type Fade = [HTMLElement, number, number];
+type Measured = { vars: Vars; stuck: number; fades: Fade[] };
+
+function measureHeader(root: HTMLElement, wrap: HTMLElement, opt: StickyOption): Measured | null {
+  const head = wrap.querySelector<HTMLElement>(".hx-head");
+  const zone = wrap.querySelector<HTMLElement>(".hx-zone");
+  if (!head || !zone) return null;
+  const phone = wrap.clientWidth <= 480;
+  const H = head.offsetHeight;
+  const headAt = offsetIn(head, root)?.y ?? 0;
+  const zoneAt = offsetIn(zone, root)?.y ?? 0;
+  // The status line and notice under the card: they slide away under it.
+  const E = Math.max(0, zone.offsetHeight - (headAt - zoneAt) - H);
+  const at = (el: HTMLElement) => offsetIn(el, head) ?? { x: 0, y: 0 };
+  const rows = {
+    lead: head.querySelector<HTMLElement>(":scope > .hx-lead"),
+    title: head.querySelector<HTMLElement>(":scope > .hx-titlerow"),
+    views: head.querySelector<HTMLElement>(":scope > .hx-views-row"),
+    tools: head.querySelector<HTMLElement>(":scope > .hx-tools-row"),
+    nav: head.querySelector<HTMLElement>(":scope > .hx-navrow"),
+  };
+  const pmode = rows.title?.querySelector<HTMLElement>(":scope > .hx-pmode");
+  const slop = phone ? 4 : 0; // the invisible part of a phone control's 44 tap area
+  const vars: Vars = { "--sx-d": 0, "--sx-e": E };
+  const none: Fade[] = [];
+
+  if (opt === "A") return { vars, stuck: H, fades: none };
+
+  if (opt === "C") {
+    const pin = [pmode, rows.views, rows.tools, rows.nav].find(shown);
+    let D = 0;
+    if (pin) {
+      // A bar of controls: 12 above the first one (8 above a phone control, whose
+      // 44 box already carries 4 of air), the tabs keep their own 8.
+      const air = pin === rows.nav ? 8 : 12 - slop;
+      D = at(pin).y - air;
+    } else if (shown(rows.lead) && shown(rows.title)) {
+      // No controls under the title: the row above it (a back link) scrolls away.
+      D = at(rows.title).y - (parseFloat(getComputedStyle(head).paddingTop) || 0);
+    }
+    D = Math.max(0, Math.round(D));
+    // What slides away under the top edge fades as it gets there, so a line of
+    // text is never seen sliced in half.
+    const leaving = [rows.lead, ...(rows.title ? boxes(rows.title) : [])].filter(
+      (el): el is HTMLElement => shown(el) && el !== pmode && el !== pin,
+    );
+    const fades: Fade[] = leaving
+      .map((el): Fade => {
+        const y = at(el).y;
+        return [el, Math.max(0, y - 8), Math.min(D, y + el.offsetHeight * 0.6)];
+      })
+      .filter(([, a, b]) => b > a && a < D);
+    return { vars: { ...vars, "--sx-d": D }, stuck: H - D, fades };
+  }
+
+  // B "Condense" has its own controller (a solid fold, see the hook below).
+  return { vars, stuck: H, fades: none };
+}
+
+/** Where a box sits in the tray's content when nothing is stuck (a sticky box's own
+ *  offsetTop includes how far it is pushed while stuck, so read its neighbours). */
+function naturalTop(root: HTMLElement, host: HTMLElement, tray: HTMLElement) {
+  const mt = (el: Element) => parseFloat(getComputedStyle(el).marginTop) || 0;
+  let prev = root.previousElementSibling as HTMLElement | null;
+  while (prev && (!(prev instanceof HTMLElement) || prev.offsetParent === null || getComputedStyle(prev).position === "absolute")) {
+    prev = prev.previousElementSibling as HTMLElement | null;
+  }
+  if (prev) {
+    const at = offsetIn(prev, tray);
+    if (!at) return null;
+    const mb = parseFloat(getComputedStyle(prev).marginBottom) || 0;
+    return at.y + prev.offsetHeight + Math.max(mb, mt(root));
+  }
+  const at = offsetIn(host, tray);
+  if (!at) return null;
+  return at.y + host.clientTop + (parseFloat(getComputedStyle(host).paddingTop) || 0) + mt(root);
+}
+
+/** A detail tab's toolbar (C): it pins under the header's bar with the body card's
+ *  own top padding above it, on a strip of the card's paint. */
+function measureToolbar(root: HTMLElement, host: HTMLElement, wrap: HTMLElement, tray: HTMLElement): Vars | null {
+  const card = wrap.closest<HTMLElement>(".hx-detail-body");
+  const body = wrap.querySelector<HTMLElement>(".hx-toolbar-body");
+  const hs = parseFloat(tray.style.getPropertyValue("--sx-hs"));
+  if (!card || !body || !Number.isFinite(hs)) return null;
+  const cs = getComputedStyle(card);
+  const pt = parseFloat(cs.paddingTop) || 0;
+  const px = parseFloat(cs.paddingLeft) || 0;
+  const bh = (offsetIn(body, root)?.y ?? 0) + body.offsetHeight;
+  const gap = (parseFloat(getComputedStyle(root).getPropertyValue("--sx-gap")) || 24) + (parseFloat(tray.style.getPropertyValue("--sx-lift")) || 0);
+  const nat = naturalTop(root, host, tray);
+  if (nat == null) return null;
+  return {
+    "--sx-tb-pt": pt,
+    "--sx-tb-px": px,
+    "--sx-tb-bh": bh,
+    "--sx-tb-e": Math.max(0, root.offsetHeight - bh),
+    "--sx-tb-at": Math.max(0, nat - (gap + hs + pt)),
+  };
+}
+
+/* ── B "Condense": the solid fold ───────────────────────────────────────── */
+
 /** The pieces that fold away when the card condenses: the row above the title (a
- *  back control or a family bar), the count or sub line, the filters row, the pills when the page also has tabs, and whatever sits under the card
- *  (status line, notice). The title line (with its actions) and the tabs always stay.
- *  Read while open. */
+ *  back link), the count line, the phone's mode line, the filters row, the pills when
+ *  the page also has tabs, and whatever sits under the card (status line, notice).
+ *  The title line (with its actions) and the tabs always stay. Read while open. */
 function foldPieces(wrap: HTMLElement): HTMLElement[] {
-  const head = wrap.querySelector<HTMLElement>(".bt-header-panel");
-  const zone = wrap.querySelector<HTMLElement>(".bt-header-zone");
+  const head = wrap.querySelector<HTMLElement>(".hx-head");
+  const zone = wrap.querySelector<HTMLElement>(".hx-zone");
   if (!head || !zone) return [];
-  const title = head.querySelector<HTMLElement>(":scope > .bt-header-titlerow");
-  const nav = head.querySelector<HTMLElement>(":scope > .bt-header-nav");
+  const title = head.querySelector<HTMLElement>(":scope > .hx-titlerow");
+  const nav = head.querySelector<HTMLElement>(":scope > .hx-navrow");
   const pieces = [
-    head.querySelector<HTMLElement>(":scope > .bt-header-lead"),
-    title?.querySelector<HTMLElement>(".bt-header-count"),
-    title?.querySelector<HTMLElement>(".bt-header-sub"),
-    head.querySelector<HTMLElement>(":scope > .bt-header-tools"),
-    shown(nav) ? head.querySelector<HTMLElement>(":scope > .bt-header-views") : null,
-    ...[...zone.children].filter((c) => c !== head && !c.matches(".bt-header-strip")),
+    head.querySelector<HTMLElement>(":scope > .hx-lead"),
+    title?.querySelector<HTMLElement>(".hx-count"),
+    title?.querySelector<HTMLElement>(":scope > .hx-pmode"),
+    head.querySelector<HTMLElement>(":scope > .hx-tools-row"),
+    shown(nav) ? head.querySelector<HTMLElement>(":scope > .hx-views-row") : null,
+    ...[...zone.children].filter((c) => c !== head),
   ];
   return pieces.filter((el): el is HTMLElement => shown(el));
 }
@@ -114,9 +253,9 @@ function foldPieces(wrap: HTMLElement): HTMLElement[] {
 /** The rows that stay and only tighten their spacing: the tabs, or the pills when the
  *  page has no tabs. */
 function keptRows(wrap: HTMLElement, folding: HTMLElement[]): HTMLElement[] {
-  const head = wrap.querySelector<HTMLElement>(".bt-header-panel");
+  const head = wrap.querySelector<HTMLElement>(".hx-head");
   if (!head) return [];
-  return [head.querySelector<HTMLElement>(":scope > .bt-header-nav"), head.querySelector<HTMLElement>(":scope > .bt-header-views")].filter(
+  return [head.querySelector<HTMLElement>(":scope > .hx-navrow"), head.querySelector<HTMLElement>(":scope > .hx-views-row")].filter(
     (el): el is HTMLElement => shown(el) && !folding.includes(el),
   );
 }
@@ -150,215 +289,201 @@ const heightOf = (el: Element) => el.getBoundingClientRect().height;
  *  so everything after it stays in place at layout precision. Blocks stacked in plain
  *  flow share one margin, the larger of the box's bottom and the next block's top, so
  *  the loan goes on top of that one; in a flex or grid box the margins stand apart and
- *  it goes on the box's own. An inline margin outranks every stylesheet margin (none
- *  forces its priority), so the loan always holds. Returns the way back. */
+ *  it goes on the box's own. Returns the way back. */
 function holdRoom(root: HTMLElement, room: number) {
   const parent = root.parentElement;
   const next = parent && !/flex|grid/.test(getComputedStyle(parent).display) ? blockAfter(root) : null;
   const own = parseFloat(getComputedStyle(root).marginBottom) || 0;
   const shared = next ? Math.max(own, parseFloat(getComputedStyle(next).marginTop) || 0) : own;
-  const before = root.style.marginBlockEnd;
-  root.style.marginBlockEnd = `${shared + room}px`;
+  const value = root.style.getPropertyValue("margin-block-end");
+  const priority = root.style.getPropertyPriority("margin-block-end");
+  root.style.setProperty("margin-block-end", `${shared + room}px`, "important");
   return () => {
-    root.style.marginBlockEnd = before;
+    if (value) root.style.setProperty("margin-block-end", value, priority);
+    else root.style.removeProperty("margin-block-end");
   };
 }
 
-/** The layout properties a folding row is written on. */
-const FOLD_STYLE = ["max-block-size", "margin-block-start", "margin-block-end"];
-const STATE_MARKS = ["data-sx-c", "data-sx-rest", "data-sx-under", "data-sx-still", "data-sx-measuring", "data-sx-ready"];
+/* ── the hook ───────────────────────────────────────────────────────────── */
 
-/** Mounted inside the header's `.bt-header`; draws only the solid strip behind the
- *  pinned card (sticky.css), whose lower edge it places. */
-export function StickyHeader({ wrap }: { wrap: React.RefObject<HTMLDivElement | null> }) {
-  const stripRef = React.useRef<HTMLSpanElement>(null);
+const UNITLESS = new Set(["--sx-k", "--sx-km"]);
+const ALL_VARS = [
+  "--sx-d", "--sx-e", "--sx-k", "--sx-km", "--sx-ty-t", "--sx-tx-t", "--sx-ty-m", "--sx-ty-a", "--sx-tx-a", "--sx-ty-k",
+  "--sx-tb-pt", "--sx-tb-px", "--sx-tb-bh", "--sx-tb-e", "--sx-tb-at",
+];
+function setVars(el: HTMLElement, vars: Vars) {
+  for (const k of ALL_VARS) if (!(k in vars)) el.style.removeProperty(k);
+  for (const [k, v] of Object.entries(vars)) {
+    el.style.setProperty(k, UNITLESS.has(k) ? String(Math.round(v * 1000) / 1000) : `${Math.round(v * 10) / 10}px`);
+  }
+}
+
+/** Mounted inside the header's `.hx-wrap`. Renders the solid strip that covers the
+ *  tray above a pinned card, and (once per screen) the lab-bar switch. `toolbar` = a
+ *  detail tab's own toolbar, which pins under the header in C only. */
+export function StickyHeader({ wrap, toolbar = false }: { wrap: React.RefObject<HTMLDivElement | null>; toolbar?: boolean }) {
+  const option = LOCKED;
+  const first = useIsFirst(!toolbar);
+
+  React.useEffect(() => {
+    if (first) document.documentElement.dataset.sticky = option;
+  }, [first, option]);
+
   React.useEffect(() => {
     const w = wrap.current;
-    const strip = stripRef.current;
     const tray = w?.closest<HTMLElement>(".pg-tray");
     if (!w || !tray) return;
+    // C needs the scroll-linked timeline; without it C pins the whole card.
+    const opt: StickyOption = option === "C" && !supportsScrollTimeline() ? "A" : option;
+    const attr = toolbar ? "data-sx-tb" : "data-sx-root";
     let root: HTMLElement | null = null;
     let frame = 0;
+    let faded = new Set<HTMLElement>();
+    const unfade = (el: HTMLElement) => {
+      el.removeAttribute("data-sx-fade");
+      el.style.removeProperty("--sx-f0");
+      el.style.removeProperty("--sx-f1");
+    };
 
-    // Progress p = scrolled / reach, frame by frame.
+    // ── B "Condense": progress p = scrolled / reach, frame by frame ──
     let reach = 0; // how much the card shrinks, so how far the page scrolls while it does
-    let below = 0; // the page's own gap under the header box, which the strip covers
-    let clipped = "";
     let folds: HTMLElement[] = [];
     let kept: HTMLElement[] = [];
-    let padded: HTMLElement | null = null;
     let scrollFrame = 0;
-    const Maker = scrollTimelineMaker();
-    let progress: RangedAnimation | null = null;
-    let held: ReturnType<typeof progressHeld> = null;
-    /** The progress follows the measured reach: on the tray's scroll timeline where the
-     *  browser has one, otherwise held for the scroll listener. None while nothing folds. */
-    const follow = () => {
-      if (reach < 1) {
-        progress?.cancel();
-        progress = null;
-        held?.cancel();
-        held = null;
-        return;
-      }
-      if (!Maker) held ??= progressHeld(w);
-      else if (!progress) progress = progressOn(w, tray, Maker, reach);
-      else progress.rangeEnd = `${reach}px`;
-    };
+    const timeline = supportsScrollTimeline();
     const reduce = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+    const FOLD_VARS = ["--sx-fh", "--sx-fmt", "--sx-fmb"];
+    const ROOT_VARS = ["--sx-h", "--sx-k", "--sx-below", "--sx-lip", "--sx-reach", "--sx-pt0", "--sx-pb0", "--sx-m0", "--sx-m1"];
     const unfold = (el: HTMLElement) => {
       el.removeAttribute("data-sx-fold");
-      FOLD_STYLE.forEach((k) => el.style.removeProperty(k));
+      FOLD_VARS.forEach((k) => el.style.removeProperty(k));
     };
     const unkeep = (el: HTMLElement) => {
       el.removeAttribute("data-sx-keep");
-      el.style.removeProperty("margin-block-start");
+      el.style.removeProperty("--sx-km");
     };
-    const unpad = () => {
-      padded?.style.removeProperty("padding-block-start");
-      padded?.style.removeProperty("padding-block-end");
-      padded = null;
-    };
-    const unclip = (r: HTMLElement) => {
-      r.style.removeProperty("clip-path");
-      clipped = "";
-    };
-    const releaseCard = (r: HTMLElement) => {
+    const releaseB = (r: HTMLElement) => {
       folds.forEach(unfold);
       kept.forEach(unkeep);
-      unpad();
-      unclip(r);
       folds = [];
       kept = [];
       reach = 0;
-      below = 0;
-      follow();
-      STATE_MARKS.forEach((a) => r.removeAttribute(a));
-      r.style.removeProperty("min-block-size");
-      r.style.removeProperty("--sx-reach");
-      strip?.style.removeProperty("bottom");
+      ["data-sx-c", "data-sx-rest", "data-sx-under", "data-sx-measuring", "data-sx-ready"].forEach((a) => r.removeAttribute(a));
+      ROOT_VARS.forEach((k) => r.style.removeProperty(k));
+      w.style.removeProperty("--sx-p");
     };
     /** Reads the open and condensed card in one synchronous pass: the open layout,
      *  every piece's own height and margins, then the layout at p = 1. Keeps the exact
      *  natural border-box height reserved, so the box and page below stay in place in
      *  every layout the pass asks for; returns the whole-pixel condensed reading. */
-    const measure = (r: HTMLElement) => {
+    const measureB = (r: HTMLElement) => {
       r.setAttribute("data-sx-measuring", "0");
       r.removeAttribute("data-sx-ready");
       folds.forEach(unfold);
       kept.forEach(unkeep);
-      unpad();
-      unclip(r);
       // The card opens under the reserve, and only then does the reserve come off. A
       // browser that sizes the box once more before it restyles the card inside (the
       // card sits in a size container) would otherwise meet the condensed card with no
       // reserve: a page one fold shorter for that layout. Settle the card itself before
       // reading the wrapper's natural height, not its previous rounded reserve.
       void w.offsetHeight;
-      r.style.removeProperty("min-block-size");
-      const head = w.querySelector<HTMLElement>(".bt-header-panel");
+      r.style.removeProperty("--sx-h");
+      const head = w.querySelector<HTMLElement>(".hx-head");
       const list = foldPieces(w);
       const keepList = keptRows(w, list);
-      // Every open value is read before any is written, so the pass lays out once.
-      const opened = list.map((el) => {
+      for (const el of list) {
         const cs = getComputedStyle(el);
-        return { el, height: el.offsetHeight, top: cs.marginTop, bottom: cs.marginBottom };
-      });
-      const keptOpen = keepList.map((el) => ({ el, top: getComputedStyle(el).marginTop }));
-      const pad = head ? getComputedStyle(head) : null;
-      const padTop = pad?.paddingTop ?? "0px";
-      const padBottom = pad?.paddingBottom ?? "0px";
-      // Each piece runs from its open value at p = 0 to its condensed value at p = 1.
-      for (const piece of opened) {
-        piece.el.style.maxBlockSize = `calc((1 - var(--sx-p)) * ${piece.height}px)`;
-        piece.el.style.marginBlockStart = `calc((1 - var(--sx-p)) * ${piece.top})`;
-        piece.el.style.marginBlockEnd = `calc((1 - var(--sx-p)) * ${piece.bottom})`;
-        piece.el.setAttribute("data-sx-fold", "");
+        el.style.setProperty("--sx-fh", `${el.offsetHeight}px`);
+        el.style.setProperty("--sx-fmt", cs.marginTop);
+        el.style.setProperty("--sx-fmb", cs.marginBottom);
+        el.setAttribute("data-sx-fold", "");
       }
-      for (const row of keptOpen) {
-        const nav = row.el.matches(".bt-header-nav");
-        row.el.style.marginBlockStart = along(row.top, nav ? "var(--ds-space-2)" : "(var(--ds-gap-row) - var(--bt-header-slop))");
-        row.el.setAttribute("data-sx-keep", nav ? "nav" : "views");
+      for (const el of keepList) {
+        el.style.setProperty("--sx-km", getComputedStyle(el).marginTop);
+        el.setAttribute("data-sx-keep", el.matches(".hx-navrow") ? "nav" : "views");
       }
-      // The card's padding tightens to the slim bar's; under tabs the row keeps its own.
       if (head) {
-        head.style.paddingBlockStart = along(padTop, "(var(--ds-space-3) - var(--bt-header-slop))");
-        if (!head.hasAttribute("data-nav")) head.style.paddingBlockEnd = along(padBottom, "(var(--ds-space-3) - var(--bt-header-slop))");
-        padded = head;
+        const hcs = getComputedStyle(head);
+        r.style.setProperty("--sx-pt0", hcs.paddingTop);
+        r.style.setProperty("--sx-pb0", hcs.paddingBottom);
       }
+      const cover = w.querySelector<HTMLElement>(".hx-detail-cover");
+      if (cover) {
+        r.style.setProperty("--sx-m0", `${cover.offsetWidth}px`);
+        r.style.setProperty("--sx-m1", `${w.clientWidth <= 480 ? 28 : 32}px`);
+      }
+      const title = w.querySelector<HTMLElement>(".hx-title");
+      const fs = title ? parseFloat(getComputedStyle(title).fontSize) || 24 : 24;
+      const k = Math.min(1, (w.clientWidth <= 480 ? 17 : 18) / fs);
+      r.style.setProperty("--sx-k", String(Math.round(k * 1000) / 1000));
       const open = r.offsetHeight;
       // The exact open border-box height goes on reserve before the card condenses.
       // The condensed box can only be read with the reserve off, so for that layout its
       // bottom margin holds the exact room the card gives up, read at layout precision.
-      const zone = w.querySelector<HTMLElement>(".bt-header-zone");
+      const zone = w.querySelector<HTMLElement>(".hx-zone");
       const openBox = heightOf(r);
       const around = zone ? openBox - heightOf(zone) : 0;
-      r.style.minBlockSize = `${openBox}px`;
+      r.style.setProperty("--sx-h", `${openBox}px`);
       r.setAttribute("data-sx-ready", "");
       r.setAttribute("data-sx-measuring", "1");
       const room = zone ? heightOf(r) - heightOf(zone) - around : 0;
       const release = room > 0 ? holdRoom(r, room) : null;
-      r.style.removeProperty("min-block-size");
+      r.style.removeProperty("--sx-h");
       const shut = r.offsetHeight;
-      r.style.minBlockSize = `${openBox}px`;
+      r.style.setProperty("--sx-h", `${openBox}px`);
       release?.();
-      below = gapBelow(r);
-      strip?.style.setProperty("bottom", `${-below}px`);
+      // A detail page: the body card is joined under the header, so the strip under
+      // the card is the body card's own top padding, in the card's paint.
+      const body = r.nextElementSibling;
+      const joined = body instanceof HTMLElement && body.matches(".hx-detail-body");
+      r.style.setProperty("--sx-below", `${joined ? 0 : gapBelow(r)}px`);
+      r.style.setProperty("--sx-lip", `${joined ? parseFloat(getComputedStyle(body).paddingTop) || 0 : 0}px`);
       reach = Math.max(0, open - shut);
-      // The measured reach stays readable on the box, in pixels (the browser fold
-      // helper, tests/browser/helpers/header-fold.ts, reads this property).
       r.style.setProperty("--sx-reach", `${Math.max(1, reach)}px`);
       void r.offsetHeight;
       r.removeAttribute("data-sx-measuring");
       // Keep fractional precision during the loan, but rest on the same whole pixel
-      // as the open read. Rounding the loan itself would move the page during that read.
-      r.style.minBlockSize = `${open}px`;
+      // as the lab. Rounding the loan itself would move the page during that read.
+      r.style.setProperty("--sx-h", `${open}px`);
       folds = list;
       kept = keepList;
       return shut;
     };
     /** Each scroll frame: the light state flags, and p itself where the browser has no
-     *  scroll timeline (set in the same frame, so it never trails the page). */
-    const evaluate = () => {
+     *  scroll timeline (written in the same frame, so it never trails the page). */
+    const evaluateB = () => {
       scrollFrame = 0;
       const r = root;
-      if (!r) return;
+      if (!r || r.getAttribute("data-sx-root") !== "B") return;
       const scrollTop = tray.scrollTop;
       const top = Math.max(0, scrollTop);
       const done = reach >= 1 && top >= reach;
-      const rest = scrollTop === 0;
-      r.toggleAttribute("data-sx-rest", rest);
+      r.toggleAttribute("data-sx-rest", scrollTop === 0);
       r.toggleAttribute("data-sx-under", top > 0.5);
       r.toggleAttribute("data-sx-c", done);
-      // At rest nothing is under the card, yet as the page's top layer it would draw
-      // over the first card below it: the strip would hide that card's top ring and the
-      // card's own shadow would wash out its top. At rest the header stops just above
-      // the next block, clear of the 1 px ring every card draws. Once the page moves,
-      // every frame is as before.
-      const clip = rest && r.hasAttribute("data-sx-ready") ? `inset(-100vmax -100vmax ${Math.min(0, 1 - below)}px -100vmax)` : "";
-      if (clip !== clipped) {
-        r.style.clipPath = clip;
-        clipped = clip;
+      if (!timeline) {
+        const p = reach < 1 ? 0 : reduce?.matches ? (done ? 1 : 0) : Math.min(1, top / reach);
+        w.style.setProperty("--sx-p", String(Math.round(p * 10000) / 10000));
       }
-      // A tray with nothing left to scroll has no scroll timeline, and the browser then
-      // holds the fold where it last was: a page that lost its scroll room under a
-      // folded card kept the card folded at its top, with no scroll left to open it.
-      // That card rests open.
-      if (Maker) r.toggleAttribute("data-sx-still", tray.scrollHeight <= tray.clientHeight);
-      else held?.set(reach < 1 ? 0 : reduce?.matches ? (done ? 1 : 0) : Math.min(1, top / reach));
     };
     const onScroll = () => {
-      if (!scrollFrame) scrollFrame = requestAnimationFrame(evaluate);
+      if (!scrollFrame) scrollFrame = requestAnimationFrame(evaluateB);
     };
 
     const release = () => {
+      faded.forEach(unfade);
+      faded = new Set();
       if (!root) return;
-      releaseCard(root);
-      root.removeAttribute("data-sx-root");
-      root.style.removeProperty("top");
-      tray.style.removeProperty("scroll-padding-block-start");
-      tray.removeAttribute("data-sx-on");
-      tray.removeAttribute("data-sx-hs");
+      releaseB(root);
+      root.removeAttribute(attr);
+      ALL_VARS.forEach((k) => root?.style.removeProperty(k));
+      if (toolbar) tray.style.removeProperty("--sx-tb-h");
+      else {
+        tray.style.removeProperty("--sx-hs");
+        tray.style.removeProperty("--sx-lift");
+        tray.removeAttribute("data-sx-on");
+        tray.removeAttribute("data-sx-hs");
+      }
       root = null;
     };
 
@@ -367,14 +492,23 @@ export function StickyHeader({ wrap }: { wrap: React.RefObject<HTMLDivElement | 
       if (!w.isConnected) return;
       // Only the page's own header sticks: the first one in the tray, sitting in a
       // box at least half the page's height (a gallery's sample headers never do).
-      if (tray.querySelector(".bt-header:has(> .bt-header-zone)") !== w) return release();
-      const { root: found, host } = findRoot(w, tray);
+      if (!toolbar && tray.querySelector(".hx-wrap:has(> .hx-zone)") !== w) return release();
+      const { root: found, host } = findRoot(w, tray, toolbar);
       const tall = !!host && host.offsetHeight >= Math.min(tray.scrollHeight * 0.5, tray.clientHeight) - 1;
       const grid = !!host && getComputedStyle(host).display.includes("grid");
-      if (!host || !tall || grid) return release();
+      // A toolbar pins only in C, only on a detail tab, under a pinned header.
+      const toolbarOk = opt === "C" && !!w.closest(".hx-detail-body") && tray.getAttribute("data-sx-on") === "C";
+      if (!host || !tall || grid || (toolbar && !toolbarOk)) return release();
       if (root && root !== found) release();
       root = found;
-      root.setAttribute("data-sx-root", "B");
+      root.setAttribute(attr, opt);
+      if (toolbar) {
+        const v = measureToolbar(root, host, w, tray);
+        if (!v) return release();
+        setVars(root, v);
+        tray.style.setProperty("--sx-tb-h", `${Math.round(v["--sx-tb-pt"] + v["--sx-tb-bh"] + 12)}px`);
+        return;
+      }
       // A notice the page pins to the very top of the tray (offline) stays above the
       // header: the header pins under it.
       let lift = 0;
@@ -383,41 +517,73 @@ export function StickyHeader({ wrap }: { wrap: React.RefObject<HTMLDivElement | 
         if (c.contains(w)) break;
         if (c instanceof HTMLElement && getComputedStyle(c).position === "sticky") lift += c.offsetHeight;
       }
-      // Its own top edge, under any such notice (the stylesheet holds the air above it).
-      if (lift) root.style.top = `calc(var(--sx-gap) + ${lift}px)`;
-      else root.style.removeProperty("top");
-      const shut = measure(root);
-      if (tray.getAttribute("data-sx-on") !== "B") tray.setAttribute("data-sx-on", "B");
-      const hs = String(Math.round(shut));
-      // Whatever the page brings into view (a focus move, a section link) lands below
-      // the pinned card, not under it.
-      tray.style.scrollPaddingBlockStart = `calc(var(--sx-gap) + ${lift + Math.round(shut)}px)`;
-      // The pinned height as an attribute too, so the page's own pinned pieces follow it.
+      tray.style.setProperty("--sx-lift", `${lift}px`);
+      if (opt === "B") {
+        const shut = measureB(root);
+        if (tray.getAttribute("data-sx-on") !== "B") tray.setAttribute("data-sx-on", "B");
+        const hsB = String(Math.round(shut));
+        tray.style.setProperty("--sx-hs", `${hsB}px`);
+        if (tray.getAttribute("data-sx-hs") !== hsB) tray.setAttribute("data-sx-hs", hsB);
+        evaluateB();
+        return;
+      }
+      let used = opt;
+      let m = measureHeader(root, w, opt);
+      // A page too short to scroll the whole way would leave B or C stopped half way
+      // (a row half faded): such a page keeps the whole card, like A.
+      if (m && opt !== "A" && tray.scrollHeight - tray.clientHeight < (m.vars["--sx-d"] ?? 0)) {
+        used = "A";
+        root.setAttribute(attr, used);
+        m = measureHeader(root, w, used);
+      }
+      if (!m) return release();
+      setVars(root, m.vars);
+      const now = new Set(m.fades.map(([el]) => el));
+      faded.forEach((el) => {
+        if (!now.has(el)) unfade(el);
+      });
+      for (const [el, a, b] of m.fades) {
+        el.setAttribute("data-sx-fade", "");
+        el.style.setProperty("--sx-f0", `${Math.round(a)}px`);
+        el.style.setProperty("--sx-f1", `${Math.round(b)}px`);
+      }
+      faded = now;
+      if (tray.getAttribute("data-sx-on") !== used) tray.setAttribute("data-sx-on", used);
+      const hs = String(Math.round(m.stuck));
+      tray.style.setProperty("--sx-hs", `${hs}px`);
+      // The pinned height as an attribute too, so a toolbar below can follow it.
       if (tray.getAttribute("data-sx-hs") !== hs) tray.setAttribute("data-sx-hs", hs);
-      follow();
-      evaluate();
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
 
-    // The card changes height every scroll frame by design (its open height stays
-    // reserved), so only the tray and the page around it are watched, never the card.
     const ro = new ResizeObserver(schedule);
     update();
     ro.observe(tray);
+    // B's card changes height every scroll frame by design (its open height stays
+    // reserved), so only A, C and toolbars watch the card itself.
+    if (toolbar || opt !== "B") {
+      ro.observe(w);
+      const card = w.querySelector(".hx-head, .hx-toolbar");
+      if (card) ro.observe(card);
+    }
     // The page growing or shrinking (a list loads, a filter narrows it) changes how far
     // the tray can scroll.
     for (const page of tray.children) ro.observe(page);
     // Rows come and go (a notice, a status line, a tab count): re-measure.
     const mo = new MutationObserver(schedule);
     mo.observe(w, { childList: true, subtree: true });
+    // A toolbar follows the header above it (it pins only under a C header).
     const trayMo = new MutationObserver(schedule);
-    trayMo.observe(tray, { childList: true });
+    if (toolbar) trayMo.observe(tray, { attributes: true, attributeFilter: ["data-sx-on", "data-sx-hs"] });
+    else trayMo.observe(tray, { childList: true });
     const fonts = typeof document !== "undefined" ? document.fonts : undefined;
     fonts?.addEventListener?.("loadingdone", schedule);
-    tray.addEventListener("scroll", onScroll, { passive: true });
-    reduce?.addEventListener?.("change", onScroll);
+    if (!toolbar && opt === "B") {
+      tray.addEventListener("scroll", onScroll, { passive: true });
+      reduce?.addEventListener?.("change", onScroll);
+    }
     return () => {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(scrollFrame);
@@ -429,7 +595,11 @@ export function StickyHeader({ wrap }: { wrap: React.RefObject<HTMLDivElement | 
       fonts?.removeEventListener?.("loadingdone", schedule);
       release();
     };
-  }, [wrap]);
+  }, [wrap, option, toolbar]);
 
-  return <span ref={stripRef} className="bt-header-strip" aria-hidden="true" />;
+  return (
+    <>
+      <div className="sx-band" aria-hidden />
+    </>
+  );
 }

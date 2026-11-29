@@ -10,7 +10,7 @@ vi.mock('@tanstack/react-query',()=>({
   useQueryClient:()=>({setQueryData:vi.fn(),invalidateQueries:vi.fn()}),
   useQuery:()=>({data:{application:null,consents:[]},isPending:false,error:null})
 }));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:undefined,error:null,refetch:vi.fn()})}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:undefined,error:null,refetch:vi.fn()})}));
 vi.mock('@/lib/page-speed/arrival',()=>({AnswerArrival:({children}:{children:unknown})=>children}));
 vi.mock('./session',()=>({
   useSession:()=>owner.session,useSessionState:()=>owner.session?'authenticated':'signed-out',

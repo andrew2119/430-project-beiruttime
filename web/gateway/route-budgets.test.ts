@@ -232,6 +232,8 @@ it.each([
   ['GET', '/v1/buying/drafts/test-record', 7400],
   ['POST', '/v1/buying/drafts/test-record/send', 7400],
   ['POST', '/v1/buying/drafts/test-record/accept', 7400],
+  ['GET', '/v1/audit-references', 3700],
+  ['GET', '/v1/audit-references/operations/test-record', 3700],
 ] as const)('assigns Communications %s %s the expected override (%s)', (method, path, budget) => {
   expect(routeBudget('communications', method, path)).toBe(budget);
 });

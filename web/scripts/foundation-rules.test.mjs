@@ -34,20 +34,20 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   const write = (file, source) => {mkdirSync(dirname(join(directory,file)), {recursive:true}); writeFileSync(join(directory,file), source);};
   try {
-    const file = 'web/shell/toaster.tsx', source = git('show', `HEAD:${file}`);
+    const file = 'web/shell/pwa.tsx', source = git('show', `HEAD:${file}`);
     write(file, source);
     assert.equal(census(directory)[file].counts['bt-control-detour'] ?? 0, 0);
     write(file, source + '\n/* changed */');
     assert.ok(census(directory)[file].counts['bt-control-detour']);
-    write('web/features/review/toaster.tsx', source);
-    assert.ok(census(directory)['web/features/review/toaster.tsx'].counts['bt-control-detour']);
+    write('web/features/review/pwa.tsx', source);
+    assert.ok(census(directory)['web/features/review/pwa.tsx'].counts['bt-control-detour']);
     write(file, source.replace("'@beirut-time/ui'", "'@beirut-time/ui/foundation'"));
     assert.equal(census(directory)[file].counts['bt-control-detour'] ?? 0, 0);
   } finally {rmSync(directory, {recursive:true, force:true});}
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['packages/ui/src/header-tabs.tsx', 'web/styles/base.css', 'web/styles/motion.css', 'web/styles/page-header.css', 'web/styles/sticky.css', 'web/styles/tabs.css'];
+const RELEASED = ['web/styles/base.css', 'web/styles/motion.css', ...['button','dialog','direction-provider','dropdown-menu','popover','sheet','toaster'].map(name => `packages/ui/src/${name}.tsx`)];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
 const LEGACY_FOLDERS = ['packages/ui/src', 'web/styles', 'web/shell/primitives.tsx'];
@@ -79,20 +79,19 @@ test('legacy components and styles keep exact reviewed bytes across the single m
     if (!RE_RECORDED.includes(file) && !RELEASED.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
   }
   assert.deepEqual(Object.keys(reviewed.data).filter(file => reviewed.data[file] !== before[file]), RE_RECORDED);
-  // A re-recorded source that is later released belongs to its owner again, so only the ones still frozen keep main's bytes.
-  for (const file of RE_RECORDED.filter(file => !RELEASED.includes(file))) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
+  for (const file of RE_RECORDED) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
   assert.deepEqual(legacyUiIssues(ROOT), []);
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   try {
     mkdirSync(join(directory,'web/tests'), {recursive:true});
-    writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify({'packages/ui/src/button.tsx':inventory['packages/ui/src/button.tsx']}));
+    writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify({'packages/ui/src/card.tsx':inventory['packages/ui/src/card.tsx']}));
     mkdirSync(join(directory,'packages/ui/src'), {recursive:true});
-    const file = join(directory,'packages/ui/src/button.tsx');
-    writeFileSync(file, git('show','main:packages/ui/src/button.tsx'));
+    const file = join(directory,'packages/ui/src/card.tsx');
+    writeFileSync(file, git('show','main:packages/ui/src/card.tsx'));
     assert.deepEqual(legacyUiIssues(directory), []);
     writeFileSync(file, readFileSync(file,'utf8') + '\n/* changed */');
     assert.ok(legacyUiIssues(directory).some(line => line.includes('frozen compatibility')));
-    writeFileSync(join(directory,LEGACY_UI_INVENTORY),JSON.stringify({'packages/ui/src/button.tsx':hashSource(readFileSync(file,'utf8'))}));
+    writeFileSync(join(directory,LEGACY_UI_INVENTORY),JSON.stringify({'packages/ui/src/card.tsx':hashSource(readFileSync(file,'utf8'))}));
     assert.ok(legacyUiIssues(directory).some(line=>line.includes('inventory cannot grow or be rehashed')));
     const migrated = 'packages/ui/src/animated-list.tsx', pair = cleanupBoundary(migrated);
     writeFileSync(join(directory,LEGACY_UI_INVENTORY),JSON.stringify({[migrated]:pair.after}));
@@ -109,9 +108,9 @@ test('a source released from the frozen list may change and can never be listed 
   try {
     mkdirSync(join(directory,'web/tests'), {recursive:true});
     for (const file of RELEASED) {
+      mkdirSync(dirname(join(directory,file)), {recursive:true});
       assert.ok(!(file in inventory), file);
       const changed = `${git('show',`main:${file}`)}\n/* owned again */\n`;
-      mkdirSync(dirname(join(directory,file)), {recursive:true});
       writeFileSync(join(directory,file), changed);
       writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify(inventory));
       assert.deepEqual(legacyUiIssues(directory).filter(line => line.startsWith(`${file}:`)), []);

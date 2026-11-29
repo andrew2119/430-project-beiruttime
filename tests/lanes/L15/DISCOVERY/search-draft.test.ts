@@ -6,7 +6,7 @@ import en from '../../../../web/features/discovery/en.json';
 
 const harness=vi.hoisted(()=>({
   params:new URLSearchParams(),pathname:'/en/search',position:0,values:[] as unknown[],
-  inputs:{} as Record<string,{value:string;onChange:(event:{target:{value:string}})=>void}>,
+  inputs:{} as Record<string,{value:string;onValueChange:(value:string)=>void}>,
   links:{} as Record<string,string>,total:null as number|null,
 }));
 vi.mock('react',async original=>({...await original<typeof import('react')>(),
@@ -25,14 +25,15 @@ vi.mock('../../../../web/shell/page-header',()=>({
   PageLayout:({children}:{children:ReactNode})=>children,
   PageHeader:({tools}:{tools:ReactNode})=>tools,
 }));
-vi.mock('../../../../web/node_modules/@beirut-time/ui',()=>({
-  Input:(props:{name:string;value:string;onChange:(event:{target:{value:string}})=>void})=>{harness.inputs[props.name]=props;return null;},
+vi.mock('../../../../packages/ui/src/foundation/index',async original=>({...await original<object>(),
+  Input:(props:{name:string;value:string;onValueChange:(value:string)=>void})=>{harness.inputs[props.name]=props;return null;},
   ButtonLink:({href,children}:{href:string;children:string})=>{harness.links[children]=href;return null;},
-  Button:()=>null,Select:()=>null,Label:()=>null,State:()=>null,AnimatedList:()=>null,
-  Skeleton:()=>null,StatusBadge:()=>null,BidiReference:()=>null,Checkbox:()=>null,
+  Fold:({children}:{children:ReactNode})=>children,
+  Button:()=>null,Select:()=>null,Sheet:()=>null,State:()=>null,AnimatedList:()=>null,
+  Skeleton:()=>null,Badge:()=>null,Card:()=>null,Checkbox:()=>null,
 }));
 function render(){harness.position=0;renderToStaticMarkup(createElement(SearchView));}
-function edit(name:string,value:string){harness.inputs[name].onChange({target:{value}});render();}
+function edit(name:string,value:string){harness.inputs[name].onValueChange(value);render();}
 
 describe('search draft navigation',()=>{
   it('retains unsent fields across next, first and locale changes and resets on changed criteria',()=>{
@@ -55,7 +56,7 @@ describe('search draft navigation',()=>{
   it('hides the matching total line when the total is not known',()=>{
     harness.values=[];harness.params=new URLSearchParams('brand=Applied');harness.pathname='/en/search';harness.position=0;
     harness.total=null;
-    expect(renderToStaticMarkup(createElement(SearchView))).toContain('<p class="discovery-help" role="status"></p><details');
+    expect(renderToStaticMarkup(createElement(SearchView))).toContain('<p class="discovery-help" role="status"></p></div>');
     harness.total=3;harness.position=0;
     try {
       expect(renderToStaticMarkup(createElement(SearchView))).toContain(`${en.total}: 3`);

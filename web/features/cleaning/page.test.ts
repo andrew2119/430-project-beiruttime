@@ -8,7 +8,7 @@ vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams('request
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:'current'})}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>null,authenticatedRequest:vi.fn()}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:{record:{...fixtures.request,state:'requested',revision:1},quote:fixtures.quote,binding:fixtures.request},isPending:false,isError:false,refetch:vi.fn()})}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:{record:{...fixtures.request,state:'requested',revision:1},quote:fixtures.quote,binding:fixtures.request},isPending:false,isError:false,refetch:vi.fn()})}));
 import CleaningPage from '../../app/(cleaning)/care/cleaning/page';
 import Cleaning from './view';
 import { copy } from './copy';

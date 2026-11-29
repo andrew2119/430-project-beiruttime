@@ -27,6 +27,7 @@ def load(name, path):
 
 
 models = load('bt_contracts.comms.audit_references.models', CONTRACT / 'models.py')
+owner = load('bt_contracts.comms.audit_references.owner', CONTRACT / 'owner.py')
 routes = load('l24_audit_routes', ROOT / 'services/communications/modules/audit-references/routes.py')
 fixture = json.loads((CONTRACT / 'fixtures.json').read_text())
 ORG = fixture['query']['organization_id']
@@ -132,6 +133,80 @@ async def test_wrong_organization_and_revocation_during_read(app, monkeypatch):
     assert (await get(app)).status_code == 403
 
 
+def platform_reader(**changes):
+    value = {'actor': {'subject_id': READER, 'organization_id': None, 'session_id': 'current'},
+             'organizations': [], 'organization_grants': [], 'permissions': ['audit.references.read']}
+    value.update(changes)
+    return principal(**value)
+
+
+@pytest.mark.asyncio
+async def test_platform_reader_queries_any_business_read_only(app, monkeypatch):
+    count = 0
+
+    async def current(*args):
+        nonlocal count
+        count += 1
+        return platform_reader()
+    monkeypatch.setattr(routes, 'current_principal', current)
+    answer = await get(app)
+    assert answer.status_code == 200
+    assert [r['state'] for r in answer.json()['results']] == ['ready', 'ready', 'ready']
+    row = copy.deepcopy(fixture['success']['items'][0])
+    app.state.audit_reference_clients['orders'].body = row
+    path = '/v1/audit-references/operations/' + row['operation_id']
+    lookup = await get(app, path, {'source': 'orders', 'organization_id': ORG, 'expected_revision': row['revision']})
+    assert lookup.status_code == 200 and lookup.json()['item'] == row
+    assert count == 4
+    for source in routes.SOURCES:
+        calls = app.state.audit_reference_clients[source].calls
+        assert calls and all(method == 'GET' for method, _, _ in calls)
+        assert all(kwargs['headers']['Authorization'] == 'Bearer synthetic' for _, _, kwargs in calls)
+
+    async def revoked(*args):
+        nonlocal count
+        count += 1
+        return platform_reader(permissions=[] if count % 2 == 0 else ['audit.references.read'])
+    count = 0
+    monkeypatch.setattr(routes, 'current_principal', revoked)
+    assert (await get(app)).status_code == 403
+
+    async def buyer(*args):
+        return platform_reader(roles=['buyer'])
+    app.state.audit_reference_clients = {name: Owner() for name in (*routes.SOURCES, 'identity')}
+    monkeypatch.setattr(routes, 'current_principal', buyer)
+    assert (await get(app)).status_code == 403
+    assert all(not app.state.audit_reference_clients[s].calls for s in routes.SOURCES)
+
+
+@pytest.mark.asyncio
+async def test_business_reader_without_selected_organization_reads_own_business(app, monkeypatch):
+    async def current(*args):
+        return principal(actor={'subject_id': READER, 'organization_id': None, 'session_id': 'current'})
+    monkeypatch.setattr(routes, 'current_principal', current)
+    answer = await get(app)
+    assert answer.status_code == 200
+    assert [r['state'] for r in answer.json()['results']] == ['ready', 'ready', 'ready']
+    other = {**fixture['query'], 'organization_id': '90000000-0000-4000-8000-000000000001'}
+    app.state.audit_reference_clients = {name: Owner() for name in (*routes.SOURCES, 'identity')}
+    assert (await get(app, params=other)).status_code == 403
+    assert all(not app.state.audit_reference_clients[s].calls for s in routes.SOURCES)
+
+
+@pytest.mark.parametrize('changes,allowed', [
+    ({}, True),
+    ({'actor': {'subject_id': READER, 'organization_id': None, 'session_id': 'current'}}, True),
+    ({'actor': {'subject_id': READER, 'organization_id': '90000000-0000-4000-8000-000000000001', 'session_id': 'current'}}, False),
+    ({'organization_grants': [{'organization_id': ORG, 'roles': [], 'permissions': ['orders.manage']}]}, False),
+    ({'organizations': []}, False),
+    ({'roles': ['reviewer']}, False),
+    ({'organizations': [], 'organization_grants': [], 'permissions': ['audit.references.read']}, True),
+    ({'organizations': [], 'organization_grants': [], 'permissions': ['audit.references.read'], 'roles': ['buyer']}, False),
+])
+def test_one_reader_rule_for_adapter_and_owners(changes, allowed):
+    assert owner.may_read(principal(**changes), UUID(ORG)) is allowed
+
+
 @pytest.mark.asyncio
 async def test_lost_response_duplicate_and_restart_requery(app):
     first = await get(app)
@@ -176,6 +251,17 @@ async def test_lookup_binding_and_stale(app):
     row['operation_id'] = fixture['query']['operation_id']
     result = (await get(app, path, params)).json()
     assert result['state'] == 'unavailable' and result['item'] is None
+
+
+@pytest.mark.asyncio
+async def test_a_lookup_the_owner_does_not_have_reads_as_no_matching_reference(app):
+    row = fixture['success']['items'][0]
+    path = '/v1/audit-references/operations/' + row['operation_id']
+    params = {'source': 'trust', 'organization_id': ORG, 'expected_revision': row['revision']}
+    app.state.audit_reference_clients['trust'].status = 404
+    assert (await get(app, path, params)).json() == {'schema_version': 'audit-references.v1', 'source': 'trust', 'state': 'empty', 'item': None}
+    app.state.audit_reference_clients['trust'].status = 'timeout'
+    assert (await get(app, path, params)).json()['state'] == 'unavailable'
 
 
 @pytest.mark.parametrize('instant,valid', [('2026-10-31T23:59:59Z', False), ('2026-11-01T00:00:00Z', True), ('2026-11-01T00:00:01Z', True), ('2026-11-01T23:59:59Z', True), ('2026-11-02T00:00:00Z', False), ('2026-11-02T00:00:01Z', False)])
