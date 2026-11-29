@@ -486,6 +486,9 @@ class Runner:
                 saved['bid_request'] = {'amount_minor': 400000,
                     'fee_quote_id': quote['id'], 'expected_revision': lot['revision']}
                 walk.save()
+            # DEMO-WATCH-01 is a labelled sample lot; the bootstrap phase marks its bidders.
+            if not walk.is_sample_bidder('buyer-a'):
+                raise MissingCapability('auction.sample_bidder_mark')
             bid = self.call('auction', 'POST', route + '/bids', 'buyer-a',
                             saved['bid_request'], key=self.stable_key('auction-bid'))
             if bid['status'] != 'succeeded':

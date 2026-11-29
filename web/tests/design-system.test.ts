@@ -16,7 +16,7 @@ describe('Beirut Time foundation contract',()=>{
  it('retains native button/form/label semantics and existing variants',()=>{
   const button=renderToStaticMarkup(h(Button,{type:'submit',disabled:true,chonk:true},'Save'));
   expect(button).toContain('type="submit"');expect(button).toContain('disabled');expect(button).toContain('pg-chonk-primary');
-  expect(renderToStaticMarkup(h(Button,{className:'button-secondary'},'Cancel'))).toContain('ui-btn-outline');
+  expect(renderToStaticMarkup(h(Button,{className:'button-secondary'},'Cancel'))).toContain('data-variant="outline"');
   expect(renderToStaticMarkup(h(ButtonLink,{href:'/en/watches',variant:'outline'},'Browse'))).toContain('href="/en/watches"');
   expect(renderToStaticMarkup(h(Label,{htmlFor:'email'},'Email'))).toContain('for="email"');
   expect(renderToStaticMarkup(h(Input,{id:'email',name:'email',type:'email',required:true}))).toContain('ui-input');
@@ -63,7 +63,6 @@ describe('Beirut Time foundation contract',()=>{
   expect(read('../shell/theme-provider.tsx')).toContain('doc.startViewTransition(() =>');
   expect(read('../styles/mobile.css')).toContain('(max-width: 850px)');
   expect(read('../shell/foundation/shell.tsx')).toContain('</div>{!pageOwnsToasts(path) && <Toaster');
-  expect(read('../shell/dashboard.tsx')).toContain('className="pg-home-page"');
   expect(read('../styles/mobile.css')).toContain('.pg-home-page .pg-dept-grid { grid-template-columns: minmax(0, 1fr); }');
   expect(read('../../packages/ui/src/button-variants.ts')).not.toContain('use client');
  });

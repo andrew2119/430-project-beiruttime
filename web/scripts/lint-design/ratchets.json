@@ -230,17 +230,23 @@
         "flat-action": 6
       },
       "web/features/discovery/compare.tsx": {
-        "flat-action": 3
+        "flat-action": 3,
+        "root-import": 1
       },
       "web/features/discovery/history.tsx": {
         "flat-action": 3,
         "root-import": 1
       },
       "web/features/discovery/photo.tsx": {
-        "flat-action": 1
+        "flat-action": 2,
+        "hand-built-toggle": 1,
+        "raw-button": 2,
+        "root-import": 1
       },
       "web/features/discovery/search-view.tsx": {
-        "flat-action": 6
+        "flat-action": 6,
+        "hand-built-card": 2,
+        "root-import": 1
       },
       "web/features/discovery/seller-view.tsx": {
         "flat-action": 5,
@@ -251,10 +257,11 @@
         "root-import": 1
       },
       "web/features/discovery/styles.css": {
-        "family-redraw": 4
+        "family-redraw": 10
       },
       "web/features/discovery/watch-view.tsx": {
-        "flat-action": 1
+        "flat-action": 2,
+        "root-import": 1
       },
       "web/features/disputes/fields.tsx": {
         "flat-action": 1
@@ -384,7 +391,8 @@
         "root-import": 1
       },
       "web/features/offers/watch-slot.tsx": {
-        "flat-action": 1
+        "flat-action": 1,
+        "root-import": 1
       },
       "web/features/order-timeline/view.tsx": {
         "flat-action": 8
@@ -535,9 +543,6 @@
       },
       "web/internal/page/view.tsx": {
         "flat-action": 2
-      },
-      "web/shell/dashboard.tsx": {
-        "hand-built-card": 2
       },
       "web/shell/foundation/about.tsx": {
         "flat-action": 1

@@ -6,8 +6,9 @@ import { spawnSync } from 'node:child_process';
 import ts from 'typescript';
 import { ESLint } from 'eslint';
 import nextVitals from 'eslint-config-next/core-web-vitals';
-import { SEMANTIC_PLUGIN, SEMANTIC_RULES } from './ui-source.mjs';
+import { LONG_TIMES, SEMANTIC_PLUGIN, SEMANTIC_RULES } from './ui-source.mjs';
 import { cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
+import { reviewedRecord } from './lint-design/anchors.mjs';
 import { scratchHistory } from './lint-design/scratch-history.mjs';
 import { INTERFACE_CHECKS, LEDGER, RATCHETS, RATCHET_CHECKS, ROOT, RULE_COUNT, SPACING_GATE, acceptedRatchets, census, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, measureReference, metadataIssues, motionTokenMs, ratchetIssues, regressions, rulebookIssues, sourceFiles, spacingGateIssues, verifyMeasurements } from './check-ui-rules.mjs';
 
@@ -387,7 +388,7 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
   assert.ok(ledgerRegressions(growth,initial).some(line=>line.includes('cannot grow or return')));
   const reduced = structuredClone(active);delete reduced[file].counts['bt-focus-lost'];
   assert.ok(ledgerRegressions(active,reduced).some(line=>line.includes('cannot grow or return')));
-  const restoredRoot = {'web/app/layout.tsx':history.initial['web/app/layout.tsx']};
+  const restoredRoot = {'web/app/layout.tsx':history.first['web/app/layout.tsx']};
   assert.ok(ledgerRegressions(restoredRoot,ledger).length,'The retired root entry cannot return');
   const directory = mkdtempSync(join(ROOT,'.bt-cleanup-probe-'));
   const write = (path,text)=>{mkdirSync(dirname(join(directory,path)),{recursive:true});writeFileSync(join(directory,path),text);};
@@ -413,6 +414,31 @@ test('rulebook synchronization is bidirectional, including advertised bare names
   assert.ok(rulebookIssues(fake).some(line => line.includes('missing-rule-check')));
   assert.ok(rulebookIssues(law.replace('`bt-fold-detour`', '`nonexistent-check`')).length);
   assert.ok(rulebookIssues(law, ['invented-check']).length);
+});
+
+/** How the rulebook's long-token table (Named allowances) and the checker's long-token list disagree, by token name. */
+function longTokenDrift(law, granted = Object.keys(LONG_TIMES)) {
+  const section = law.split(/^### Named allowances$/m)[1]?.split(/^#{2,3} /m)[0] ?? '';
+  const listed = [...section.matchAll(/^\| `(--[a-z0-9-]+)` \| [^|]+ \|$/gm)].map(([, token]) => token);
+  return [
+    ...(listed.length ? [] : ['the rulebook lists no long tokens']),
+    ...listed.filter((token, index) => listed.indexOf(token) !== index).map(token => `${token} is listed twice in the rulebook`),
+    ...listed.filter(token => !granted.includes(token)).map(token => `${token} is in the rulebook but not granted by web/scripts/ui-source.mjs`),
+    ...granted.filter(token => !listed.includes(token)).map(token => `${token} is granted by web/scripts/ui-source.mjs but not in the rulebook`),
+  ];
+}
+
+test('allowance sync: the rulebook long-token table and the checker long-token list name the same tokens', () => {
+  const law = readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8');
+  assert.deepEqual(longTokenDrift(law), []);
+  const row = '| `--bt-motion-safety` | Safety deadline, not visible motion. |\n';
+  assert.ok(law.includes(row), 'the planted drift below edits a real row');
+  assert.deepEqual(longTokenDrift(law.replace(row, '')), ['--bt-motion-safety is granted by web/scripts/ui-source.mjs but not in the rulebook']);
+  assert.deepEqual(longTokenDrift(law.replace(row, `${row}| \`--bt-motion-sheet\` | A long sheet transition. |\n`)), ['--bt-motion-sheet is in the rulebook but not granted by web/scripts/ui-source.mjs']);
+  assert.deepEqual(longTokenDrift(law.replace(row, row + row)), ['--bt-motion-safety is listed twice in the rulebook']);
+  assert.deepEqual(longTokenDrift(law, [...Object.keys(LONG_TIMES), '--bt-motion-sheet']), ['--bt-motion-sheet is granted by web/scripts/ui-source.mjs but not in the rulebook']);
+  assert.deepEqual(longTokenDrift(law, Object.keys(LONG_TIMES).filter(token => token !== '--bt-motion-icon')), ['--bt-motion-icon is in the rulebook but not granted by web/scripts/ui-source.mjs']);
+  assert.deepEqual(longTokenDrift(law.replace('### Named allowances', '### Allowances')), ['the rulebook lists no long tokens', ...Object.keys(LONG_TIMES).map(token => `${token} is granted by web/scripts/ui-source.mjs but not in the rulebook`)]);
 });
 
 test('a ratchet ceiling holds edited files to their count and only goes down', () => {
@@ -607,6 +633,40 @@ test('main-derived bootstrap and both committed ceilings agree with the real mea
   for (const file of ['packages/ui/src/image-frame.tsx', 'web/features/discovery/styles.css']) assert.ok(files.includes(file));
   assert.ok(!files.some(file => /node_modules|\.test\.|\/fixtures\//.test(file)));
   assert.ok(Object.keys(census()).length > 100);
+});
+
+test('the reviewed ledger re-record is admitted once at its exact bytes, and every later copy only lowers it', t => {
+  const reviewed = reviewedRecord(ROOT, LEDGER);
+  assert.ok(reviewed, 'the ledger is its reviewed re-record or a later copy of it');
+  const record = reviewed.data, [file] = Object.keys(record), [check] = Object.keys(record[file].counts);
+  const caught = (candidate, history) => [...ledgerRegressions(candidate, history.initial), ...ledgerRegressions(candidate, history.accepted)];
+  const { root, git, commit, branch } = scratchHistory(t);
+  commit({ [LEDGER]: {} }, 'first record');
+  branch('older');
+  git('switch', '-q', 'main');
+  assert.deepEqual(committedHistory(root), { initial: {}, accepted: {}, first: {} });
+  // Before it is committed, the exact re-record is read as the bootstrap and the accepted copy.
+  writeFileSync(join(root, LEDGER), reviewed.text);
+  assert.deepEqual(committedHistory(root), { initial: record, accepted: record, first: {} });
+  commit({ [LEDGER]: reviewed.text }, 'reviewed re-record');
+  const history = committedHistory(root);
+  assert.deepEqual(history, { initial: record, accepted: record, first: {} });
+  assert.deepEqual(caught(record, history), []);
+  // A later copy that raises a count, or adds an entry, is held to the re-record.
+  const raised = structuredClone(record); raised[file].counts[check] += 1;
+  commit({ [LEDGER]: raised }, 'raise after the re-record');
+  assert.ok(caught(raised, committedHistory(root)).includes(`${file}: baseline ${check} cannot grow or return`));
+  // Lowering stays possible, and a lowered entry cannot return.
+  const lowered = structuredClone(record); delete lowered[file];
+  commit({ [LEDGER]: lowered }, 'lower after the re-record');
+  assert.deepEqual(caught(lowered, committedHistory(root)), []);
+  assert.ok(caught(record, committedHistory(root)).some(line => line.startsWith(`${file}: baseline file/hash cannot be added or replaced`)));
+  // Other bytes match no pin: a forged record, here on a branch cut before the re-record, admits nothing.
+  git('switch', '-q', 'older');
+  const forged = structuredClone(record); forged[file].counts[check] += 1;
+  commit({ [LEDGER]: forged }, 'forged record');
+  assert.equal(reviewedRecord(root, LEDGER), null);
+  assert.ok(caught(forged, committedHistory(root)).includes(`${file}: baseline file/hash cannot be added or replaced`));
 });
 
 test('raw images are errors and the one root lint command fails a planted shared-package warning', async () => {
