@@ -2,10 +2,14 @@
 import asyncio
 import json
 import re
-import sqlite3
-from pathlib import Path
 import unicodedata
 from datetime import datetime, timezone
+
+import asyncpg
+
+# A listing's commands and an operation reference each serialize on one transaction lock.
+LISTING_LOCK = 'l18.listing-questions.listing:'
+OPERATION_LOCK = 'l18.listing-questions.operation:'
 
 
 def normalized(text):
@@ -21,12 +25,10 @@ class Rejected(Exception):
 
 
 class Questions:
-    def __init__(self, database, authority, assessment=None):
+    def __init__(self, pool, authority, assessment=None):
+        self.pool = pool
         self.authority = authority
         self.assessment = assessment
-        self.db = sqlite3.connect(database, isolation_level=None, timeout=0.2)
-        self.db.row_factory = sqlite3.Row
-        self.db.executescript((Path(__file__).parent / 'migrations/L18_0001_listing_questions.sql').read_text())
 
     async def access(self, actor, organization, listing):
         try:
@@ -39,7 +41,7 @@ class Questions:
             raise Rejected('denied')
         if any(not isinstance(scope.get(key), str) or not scope[key] for key in ('watch_id', 'seller_id')) or type(scope.get('revision')) is not int or scope['revision'] < 0:
             raise Rejected('unavailable')
-        for permission in ('can_ask', 'can_answer', 'can_report', 'assigned_moderator'):
+        for permission in ('can_ask', 'can_answer', 'can_report', 'assigned_moderator', 'moderates_listing'):
             if permission in scope and type(scope[permission]) is not bool:
                 raise Rejected('unavailable')
         assignments = scope.get('assigned_question_ids', [])
@@ -47,36 +49,55 @@ class Questions:
             raise Rejected('unavailable')
         return scope
 
+    @staticmethod
+    def moderates(scope, question):
+        """A listing-wide moderator may review and hide any question on the listing; an assigned one only their questions."""
+        return scope.get('assigned_moderator') is True and (
+            scope.get('moderates_listing') is True or question in scope.get('assigned_question_ids', []))
+
     async def listing(self, actor, organization, listing, page=0, match=None):
         scope = await self.access(actor, organization, listing)
         if type(page) is not int or not 0 <= page <= 50000:
             raise Rejected('invalid')
-        where = "listing=? AND watch=? AND state='published'"
+        where = "listing=$1 AND watch=$2 AND state='published'"
         args = [listing, scope['watch_id']]
         if match is not None:
             if not isinstance(match, str) or len(match) > 2000:
                 raise Rejected('invalid')
-            where += " AND answer IS NOT NULL AND normalized=?"
+            where += ' AND answer IS NOT NULL AND normalized=$3'
             args.append(normalized(match))
-        total = self.db.execute('SELECT count(*) FROM l18_questions WHERE ' + where, args).fetchone()[0]
-        rows = self.db.execute('SELECT * FROM l18_questions WHERE ' + where + ' ORDER BY id LIMIT 20 OFFSET ?', [*args, page*20]).fetchall()
-        return {'items': [self.public(r) for r in rows], 'total': total, 'page': page, 'watch_id': scope['watch_id'], 'source_revision': scope['revision'], 'can_answer': actor == scope['seller_id'] and scope.get('can_answer') is True, 'can_moderate': scope.get('assigned_moderator') is True and bool(scope.get('assigned_question_ids')), 'assigned_question_ids': scope.get('assigned_question_ids', []) if actor and scope.get('assigned_moderator') is True else []}
+        moderator = bool(actor) and scope.get('assigned_moderator') is True
+        listing_wide = moderator and scope.get('moderates_listing') is True
+        assigned = scope.get('assigned_question_ids', []) if moderator else []
+        async with self.pool.acquire(timeout=.5) as conn:
+            total = await conn.fetchval('SELECT count(*) FROM l18_questions WHERE ' + where, *args)
+            rows = await conn.fetch('SELECT * FROM l18_questions WHERE ' + where + f' ORDER BY id LIMIT 20 OFFSET ${len(args) + 1}', *args, page * 20)
+            if listing_wide:
+                # Every question on the listing this moderator may review: never their own, their listing's or one they reported.
+                assigned = [r['id'] for r in await conn.fetch(
+                    'SELECT q.id FROM l18_questions q WHERE q.listing=$1 AND q.watch=$2 AND $3 NOT IN (q.author, q.seller) '
+                    'AND NOT EXISTS (SELECT 1 FROM l18_question_reports r WHERE r.question=q.id AND r.reporter=$3) ORDER BY q.id LIMIT 1000',
+                    listing, scope['watch_id'], actor)]
+        return {'items': [self.public(r) for r in rows], 'total': total, 'page': page, 'watch_id': scope['watch_id'], 'source_revision': scope['revision'], 'can_answer': actor == scope['seller_id'] and scope.get('can_answer') is True, 'can_moderate': moderator and (listing_wide or bool(assigned)), 'assigned_question_ids': assigned}
 
     async def review(self, actor, organization, listing, question, reports_page=0, appeals_page=0):
         scope = await self.access(actor, organization, listing)
-        if scope.get('assigned_moderator') is not True or question not in scope.get('assigned_question_ids', []):
-            raise Rejected('denied')
-        row = self.db.execute('SELECT * FROM l18_questions WHERE id=? AND listing=? AND watch=?', (question, listing, scope['watch_id'])).fetchone()
-        reported = self.db.execute('SELECT 1 FROM l18_reports WHERE question=? AND reporter=? LIMIT 1', (question, actor)).fetchone()
-        if not row or actor in (row['author'], row['seller']) or reported:
+        if not self.moderates(scope, question):
             raise Rejected('denied')
         if any(type(page) is not int or not 0 <= page <= 50000 for page in (reports_page, appeals_page)):
             raise Rejected('invalid')
-        reports_total = self.db.execute('SELECT count(*) FROM l18_reports WHERE question=?', (question,)).fetchone()[0]
-        appeals_total = self.db.execute('SELECT count(*) FROM l18_appeals WHERE question=?', (question,)).fetchone()[0]
-        reports = self.db.execute('SELECT reason,created_at FROM l18_reports WHERE question=? ORDER BY created_at DESC,operation DESC LIMIT 20 OFFSET ?', (question, reports_page*20)).fetchall()
-        appeals = self.db.execute('SELECT reason,created_at FROM l18_appeals WHERE question=? ORDER BY created_at DESC,operation DESC LIMIT 20 OFFSET ?', (question, appeals_page*20)).fetchall()
-        return dict(self.public(row), state=row['state'], reports_total=reports_total, reports_page=reports_page, appeals_total=appeals_total, appeals_page=appeals_page, reports=[dict(r) for r in reports], appeals=[dict(r) for r in appeals])
+        async with self.pool.acquire(timeout=.5) as conn:
+            row = await conn.fetchrow('SELECT * FROM l18_questions WHERE id=$1 AND listing=$2 AND watch=$3', question, listing, scope['watch_id'])
+            reported = await conn.fetchval('SELECT 1 FROM l18_question_reports WHERE question=$1 AND reporter=$2 LIMIT 1', question, actor)
+            if not row or actor in (row['author'], row['seller']) or reported:
+                raise Rejected('denied')
+            reports_total = await conn.fetchval('SELECT count(*) FROM l18_question_reports WHERE question=$1', question)
+            appeals_total = await conn.fetchval('SELECT count(*) FROM l18_question_appeals WHERE question=$1', question)
+            reports = await conn.fetch('SELECT reason,created_at FROM l18_question_reports WHERE question=$1 ORDER BY created_at DESC,operation DESC LIMIT 20 OFFSET $2', question, reports_page * 20)
+            appeals = await conn.fetch('SELECT reason,created_at FROM l18_question_appeals WHERE question=$1 ORDER BY created_at DESC,operation DESC LIMIT 20 OFFSET $2', question, appeals_page * 20)
+        return dict(self.public(row), state=row['state'], reports_total=reports_total, reports_page=reports_page, appeals_total=appeals_total, appeals_page=appeals_page,
+                    reports=[{'reason': r['reason'], 'created_at': r['created_at'].isoformat()} for r in reports],
+                    appeals=[{'reason': r['reason'], 'created_at': r['created_at'].isoformat()} for r in appeals])
 
     @staticmethod
     def public(row):
@@ -84,7 +105,8 @@ class Questions:
 
     async def lookup(self, actor, organization, listing, operation):
         await self.access(actor, organization, listing)
-        row = self.db.execute('SELECT * FROM l18_receipts WHERE operation=?', (operation,)).fetchone()
+        async with self.pool.acquire(timeout=.5) as conn:
+            row = await conn.fetchrow('SELECT binding,result FROM l18_question_receipts WHERE operation=$1', operation)
         if not row:
             return {'state': 'pending', 'operation_id': operation}
         binding = json.loads(row['binding'])
@@ -107,7 +129,7 @@ class Questions:
         permission = {'ask': 'can_ask', 'answer': 'can_answer', 'report': 'can_report', 'hide': 'assigned_moderator', 'appeal': 'can_report'}[body['kind']]
         if scope.get(permission) is not True or (body['kind'] == 'answer' and actor != scope['seller_id']):
             raise Rejected('denied')
-        if body['kind'] == 'hide' and body['question_id'] not in scope.get('assigned_question_ids', []):
+        if body['kind'] == 'hide' and not self.moderates(scope, body['question_id']):
             raise Rejected('denied')
         publish = False
         if body['kind'] in ('ask', 'answer') and self.assessment and not sensitive(text):
@@ -115,42 +137,41 @@ class Questions:
                 publish = await asyncio.wait_for(self.assessment(text, body['kind']), 1.2) is True
             except (TimeoutError, OSError):
                 publish = False
+        # Authority is rechecked after assessment and before any lock: no transaction waits on HTTP.
         scope = await self.access(actor, organization, listing)
-        if scope.get(permission) is not True or (body['kind'] == 'answer' and actor != scope['seller_id']) or (body['kind'] == 'hide' and body['question_id'] not in scope.get('assigned_question_ids', [])):
+        if scope.get(permission) is not True or (body['kind'] == 'answer' and actor != scope['seller_id']) or (body['kind'] == 'hide' and not self.moderates(scope, body['question_id'])):
             raise Rejected('denied')
         binding = json.dumps(dict(body, actor_id=actor, organization_id=organization, listing_id=listing), sort_keys=True)
-        self.db.execute('BEGIN IMMEDIATE')
-        try:
-            old = self.db.execute('SELECT * FROM l18_receipts WHERE operation=?', (body['operation_id'],)).fetchone()
-            if old:
-                if old['binding'] != binding:
-                    raise Rejected('conflict')
-                result = json.loads(old['result'])
-            else:
-                result = self.apply(actor, listing, body, scope, publish)
+        async with self.pool.acquire(timeout=.5) as conn:
+            async with conn.transaction():
+                await conn.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', OPERATION_LOCK + body['operation_id'])
+                await conn.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', LISTING_LOCK + listing)
+                old = await conn.fetchrow('SELECT binding,result FROM l18_question_receipts WHERE operation=$1', body['operation_id'])
+                if old:
+                    if old['binding'] != binding:
+                        raise Rejected('conflict')
+                    return json.loads(old['result'])
+                result = await self.apply(conn, actor, listing, body, scope, publish)
                 result.update(subject_id=listing, watch_id=body['watch_id'], actor_id=actor, organization_id=organization, expected_revision=body['expected_revision'], source_revision=body['source_revision'], pending_reason='content_review' if result['state'] == 'held' else None, next_actor='moderator' if result['state'] in ('held', 'reported') else None, next_review_at=None)
-                self.db.execute('INSERT INTO l18_receipts VALUES (?,?,?)', (body['operation_id'], binding, json.dumps(result)))
+                await conn.execute('INSERT INTO l18_question_receipts(operation,binding,result) VALUES ($1,$2,$3::jsonb)', body['operation_id'], binding, json.dumps(result))
                 event = {key: result[key] for key in ('schema_version', 'operation_id', 'question_id', 'state', 'revision')}
-                self.db.execute('INSERT INTO l18_outbox VALUES (?,?)', (body['operation_id'], json.dumps(event)))
-            self.db.execute('COMMIT')
-            return result
-        except BaseException:
-            self.db.execute('ROLLBACK')
-            raise
+                await conn.execute('INSERT INTO l18_question_outbox(operation,payload) VALUES ($1,$2::jsonb)', body['operation_id'], json.dumps(event))
+                return result
 
-    def apply(self, actor, listing, body, scope, publish):
+    async def apply(self, conn, actor, listing, body, scope, publish):
         if scope['watch_id'] != body['watch_id'] or scope['revision'] != body['source_revision']:
             raise Rejected('stale')
         kind, key, text = body['kind'], body['question_id'], body['text'].strip()
-        row = self.db.execute('SELECT * FROM l18_questions WHERE id=? AND listing=?', (key, listing)).fetchone()
-        now = datetime.now(timezone.utc).isoformat()
+        row = await conn.fetchrow('SELECT * FROM l18_questions WHERE id=$1 AND listing=$2 FOR UPDATE', key, listing)
+        now = datetime.now(timezone.utc)
         if kind == 'ask':
-            if self.db.execute('SELECT 1 FROM l18_questions WHERE id=? AND listing<>?', (key, listing)).fetchone():
+            if await conn.fetchval('SELECT 1 FROM l18_questions WHERE id=$1 AND listing<>$2', key, listing):
                 raise Rejected('conflict')
             if row or body['expected_revision'] != 0:
                 raise Rejected('stale')
             state = 'held' if not publish else 'published'
-            self.db.execute('INSERT INTO l18_questions VALUES (?,?,?,?,?,?,?,NULL,?,1)', (key, listing, body['watch_id'], actor, scope['seller_id'], text, normalized(text), state))
+            await conn.execute('INSERT INTO l18_questions(id,listing,watch,author,seller,question,normalized,answer,state,revision) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,$8,1)',
+                               key, listing, body['watch_id'], actor, scope['seller_id'], text, normalized(text), state)
             revision = 1
         else:
             if not row or row['watch'] != scope['watch_id'] or row['revision'] != body['expected_revision']:
@@ -162,20 +183,23 @@ class Questions:
                 if row['state'] != 'published':
                     raise Rejected('denied')
                 state = 'held' if not publish else 'published'
-                self.db.execute('UPDATE l18_questions SET answer=?,state=?,revision=? WHERE id=?', (text, state, revision, key))
+                await conn.execute('UPDATE l18_questions SET answer=$1,state=$2,revision=$3 WHERE id=$4', text, state, revision, key)
             elif kind == 'report':
-                self.db.execute('INSERT INTO l18_reports VALUES (?,?,?,?,?)', (body['operation_id'], key, actor, text, now))
+                await conn.execute('INSERT INTO l18_question_reports(operation,question,reporter,reason,created_at) VALUES ($1,$2,$3,$4,$5)', body['operation_id'], key, actor, text, now)
                 state = 'reported'
             elif kind == 'appeal':
                 if actor not in (row['author'], row['seller']) or row['state'] == 'published':
                     raise Rejected('denied')
-                self.db.execute('INSERT INTO l18_appeals VALUES (?,?,?,?,?)', (body['operation_id'], key, actor, text, now))
+                await conn.execute('INSERT INTO l18_question_appeals(operation,question,actor,reason,created_at) VALUES ($1,$2,$3,$4,$5)', body['operation_id'], key, actor, text, now)
             else:
-                reported = self.db.execute('SELECT 1 FROM l18_reports WHERE question=? AND reporter=? LIMIT 1', (key, actor)).fetchone()
+                reported = await conn.fetchval('SELECT 1 FROM l18_question_reports WHERE question=$1 AND reporter=$2 LIMIT 1', key, actor)
                 if scope.get('assigned_moderator') is not True or actor in (row['author'], row['seller']) or reported:
                     raise Rejected('denied')
-                self.db.execute('INSERT INTO l18_audit VALUES (?,?,?,?,?)', (body['operation_id'], actor, key, text, now))
+                await conn.execute('INSERT INTO l18_question_audit(operation,actor,question,reason,created_at) VALUES ($1,$2,$3,$4,$5)', body['operation_id'], actor, key, text, now)
                 state = 'hidden'
             if kind != 'answer':
-                self.db.execute('UPDATE l18_questions SET state=?,revision=? WHERE id=?', (state, revision, key))
+                await conn.execute('UPDATE l18_questions SET state=$1,revision=$2 WHERE id=$3', state, revision, key)
         return {'schema_version': 'listing-questions.v1', 'operation_id': body['operation_id'], 'question_id': key, 'state': state, 'revision': revision}
+
+
+UNAVAILABLE = (TimeoutError, OSError, asyncpg.PostgresError, asyncpg.InterfaceError)

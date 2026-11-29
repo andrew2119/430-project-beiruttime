@@ -50,16 +50,21 @@ class CurrentProvider(Protocol):
     async def command(self, request: Request, command: BrowserCommand) -> dict: ...
 
 
-async def invoke(request, command=None):
-    provider = getattr(request.app.state, 'two_factor_current_provider', None)
+def composed(app):
+    # Run as a package inside the service, the module supplies identity's own provider.
+    if not __package__:
+        return None
+    from .current import provider
+    return provider(app)
+
+
+async def answer(call):
     headers = {'Cache-Control': 'no-store', 'Pragma': 'no-cache'}
-    if provider is None:
+    if call is None:
         return JSONResponse({'error': {'code': 'unavailable'}}, status_code=503, headers=headers)
     try:
-        # The provider owns current principal, exact origin, password proof and
-        # source checks; request body never supplies an actor or a session.
         async with asyncio.timeout(2):
-            result = await (provider.status(request) if command is None else provider.command(request, command))
+            result = await call()
         return JSONResponse(result, headers=headers)
     except Exception as error:
         code = getattr(error, 'code', 'unavailable')
@@ -68,6 +73,15 @@ async def invoke(request, command=None):
         if code not in statuses:
             code = 'unavailable'
         return JSONResponse({'error': {'code': code}}, status_code=statuses.get(code, 503), headers=headers)
+
+
+async def invoke(request, command=None):
+    provider = getattr(request.app.state, 'two_factor_current_provider', None) or composed(request.app)
+    if provider is None:
+        return await answer(None)
+    # The provider owns current principal, exact origin, password proof and
+    # source checks; request body never supplies an actor or a session.
+    return await answer(lambda: provider.status(request) if command is None else provider.command(request, command))
 
 
 @router.get('/v1/two-factor')

@@ -54,7 +54,8 @@ def test_full_additive_migration_plan():
         "L13.allocation/L13_0004_quote_commitments.sql"
     )
     assert {module.id for module in discover(modules_path)} == {
-        "L08.allocation", "L13.allocation", "L13.journal", "L13.payments"
+        "L08.allocation", "L13.allocation", "L13.cancellations", "L13.journal", "L13.payments",
+        "L13.payout-recipients",
     }
 
 
@@ -67,7 +68,7 @@ def test_service_identity_and_empty_application(tmp_path):
 
 def test_public_gateway_remains_bounded_and_internal_receipts_private():
     source = (ROOT / "web/registrations/L13.ts").read_text()
-    assert source.count("{maxBodyBytes:65536,maxResponseBytes:262144,service:") == 14
+    assert source.count("{maxBodyBytes:65536,maxResponseBytes:262144,service:") == 15
     assert "/internal/" not in source
     assert "/callbacks/" not in source
     assert source.count("id:'l13-auction-winner'") == 1
