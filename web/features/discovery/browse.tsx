@@ -18,13 +18,14 @@ export function useBrowse(enabled:boolean) {
   const read=(search:string,on:boolean)=>({queryKey:['discovery','public','browse',search],queryFn:({signal}:{signal:AbortSignal})=>discoveryApi.browse(search,signal),enabled:on,retry:false,staleTime:0,refetchOnWindowFocus:true,refetchOnReconnect:true});
   const collection=useQuery(read('limit=24',enabled));
   const closing=useQuery(read('sale_mode=auction&sort=ending_soon&limit=3',enabled));
-  const noneClosing=closing.isError||closing.data?.items.length===0;
+  // The section says these are auctions, so nothing else is shown under it.
+  const auctions=closing.data?.items.filter(watch=>watch.sale_mode==='auction');
+  const noneClosing=closing.isError||auctions?.length===0;
   const priciest=useQuery(read('sort=price_desc&limit=3',enabled&&noneClosing));
-  const lead=noneClosing?priciest:closing;
   return {
     collection,
     rule:noneClosing?'price' as const:'closing' as const,
-    featured:lead.data?.items??[],
+    featured:(noneClosing?priciest.data?.items:auctions)??[],
     isPending:collection.isPending||closing.isPending||(noneClosing&&priciest.isPending),
   };
 }

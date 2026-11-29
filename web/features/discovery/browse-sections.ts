@@ -22,20 +22,25 @@ export function browseSections(featured: WatchSummary[], collection: WatchSummar
   const tiles = Math.min(new Set(collection.map(watch => watch.brand)).size, 12) + modes.filter(mode => collection.some(watch => watch.sale_mode === mode)).length;
   // A second row of newest watches only when enough are left over to give every tile its own photo.
   const newest = take(collection.filter(watch => !leading.has(watch.id)), collection.length - lead.length - tiles >= 8 ? 8 : 4);
-  const cover = (watches: WatchSummary[]) => {
-    const watch = watches.find(item => !shown.has(photoOf(item))) ?? watches[0];
-    shown.add(photoOf(watch));
-    return watch;
-  };
   const byBrand = new Map<string, WatchSummary[]>();
   for (const watch of collection) byBrand.set(watch.brand, [...(byBrand.get(watch.brand) ?? []), watch]);
-  const brands = [...byBrand]
+  const brandGroups = [...byBrand]
     .sort(([a, first], [b, second]) => second.length - first.length || a.localeCompare(b, 'en'))
     .slice(0, 12)
-    .map(([value, watches]) => ({value, count: watches.length, cover: cover(watches)}));
-  const categories = modes.flatMap(value => {
-    const watches = collection.filter(watch => watch.sale_mode === value);
-    return watches.length ? [{value, count: watches.length, cover: cover(watches)}] : [];
-  });
+    .map(([value, watches]) => ({value, watches}));
+  const modeGroups = modes.map(value => ({value, watches: collection.filter(watch => watch.sale_mode === value)})).filter(group => group.watches.length);
+  const unshown = (watches: WatchSummary[]) => watches.filter(item => !shown.has(photoOf(item)));
+  // The tile with the fewest photos still unshown chooses first, so another tile does not take its only one.
+  const covers = new Map<WatchSummary[], WatchSummary>();
+  const waiting = [...brandGroups, ...modeGroups].map(group => group.watches);
+  while (waiting.length) {
+    waiting.sort((a, b) => unshown(a).length - unshown(b).length);
+    const watches = waiting.shift()!;
+    const watch = unshown(watches)[0] ?? watches[0];
+    shown.add(photoOf(watch));
+    covers.set(watches, watch);
+  }
+  const brands = brandGroups.map(({value, watches}) => ({value, count: watches.length, cover: covers.get(watches)!}));
+  const categories = modeGroups.map(({value, watches}) => ({value, count: watches.length, cover: covers.get(watches)!}));
   return {lead, newest, brands, categories};
 }

@@ -29,6 +29,13 @@ describe('browsing sections', () => {
     expect(sections.newest).toHaveLength(8);
     expect([sections.brands[0].cover.id, sections.categories[0].cover.id]).toEqual(['w8', 'w9']);
   });
+  it('gives a tile with one unshown photo that photo before a tile with more takes it', () => {
+    const all = [watch('a', 'Omega', 'fixed'), watch('b', 'Omega', 'fixed'), watch('c', 'Omega', 'fixed'), watch('d', 'Omega', 'fixed'),
+      watch('e', 'Seiko', 'auction'), watch('f', 'Seiko', 'fixed')];
+    const sections = browseSections([], all);
+    expect(ids(sections.newest)).toEqual(['a', 'b', 'c', 'd']);
+    expect(sections.categories.map(category => [category.value, category.cover.id])).toEqual([['auction', 'e'], ['fixed', 'f']]);
+  });
   it('shows no section for an empty collection', () => {
     expect(browseSections([], [])).toEqual({lead: [], newest: [], brands: [], categories: []});
   });
