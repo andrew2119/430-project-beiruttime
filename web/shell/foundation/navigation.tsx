@@ -32,15 +32,17 @@ export function ShellNavigation({entries,locale,path}: {entries:NavEntry[];local
   })}</nav>;
 }
 /** The phone's collapsed navigation: the first permitted dock destinations and
- * one control that opens the full rail in the drawer. */
+ * one control that opens the full rail in the drawer. The bare address only
+ * waits for the person's landing page, so there the dock marks nothing, and no
+ * mark appears on Menu only to move when the landing opens. */
 export function ShellDock({entries,locale,path,open,onMenu}: {entries:NavEntry[];locale:Locale;path:string;open:boolean;onMenu:(button:HTMLButtonElement)=>void}) {
   const access = useAccessContext(), t = SHELL_COPY[locale], allowed = permitted(entries,access.roles), here = currentHref(allowed,path);
-  const shown = allowed.filter(entry=>entry.bottom).slice(0,DOCK_SIZE);
-  const tab = open ? undefined : shown.find(entry=>entry.href === here)?.href;
+  const shown = allowed.filter(entry=>entry.bottom).slice(0,DOCK_SIZE), landing = shellPath(path) === '/';
+  const tab = open ? undefined : shown.find(entry=>entry.href === here)?.href, menu = !tab && !landing;
   return <nav className="bt-shell-dock" aria-label={t.shortcuts}>
     {shown.map(entry=><DestinationLink key={entry.id} href={`/${locale}${entry.href}`} label={entry.label[locale]} icon={iconFor(entry)} active={tab === entry.href} path={path} appearance="dock"/>)}
-    <Button variant="ghost" className={tab ? 'bt-destination bt-destination-dock bt-shell-dock-menu' : 'bt-destination bt-destination-dock bt-shell-dock-menu bt-shell-dock-menu-current'} aria-haspopup="dialog" aria-expanded={open} onClick={event=>onMenu(event.currentTarget)}>
-      <span className="bt-nav-icon" aria-hidden="true" data-active={tab ? undefined : ''}><Menu className="bt-nav-glyph" aria-hidden="true"/></span><span className="bt-destination-label">{t.more}</span>
+    <Button variant="ghost" className={menu ? 'bt-destination bt-destination-dock bt-shell-dock-menu bt-shell-dock-menu-current' : 'bt-destination bt-destination-dock bt-shell-dock-menu'} aria-haspopup="dialog" aria-expanded={open} onClick={event=>onMenu(event.currentTarget)}>
+      <span className="bt-nav-icon" aria-hidden="true" data-active={menu ? '' : undefined}><Menu className="bt-nav-glyph" aria-hidden="true"/></span><span className="bt-destination-label">{t.more}</span>
     </Button>
   </nav>;
 }
