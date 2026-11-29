@@ -1,10 +1,13 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Dialog, DialogTrigger, DialogContent, DialogTitle } from '@beirut-time/ui';
+import { Button, Dialog, DialogContent, ScrollRegion, Segmented } from '@beirut-time/ui/foundation';
 import type { Photo } from '@contracts/contracts-catalog/discovery';
 import { useLocale } from '@/shell/locale-context';
+import { fill } from './url-state';
 import en from './en.json';
 import ar from './ar.json';
+
+const digits=(value:number,locale:'en'|'ar')=>new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(value);
 
 export function publicImageURL(url: string): string | null {
   // Public media is same-origin; never render an arbitrary/private evidence URL.
@@ -30,14 +33,25 @@ export function PublicPhoto({photo,fallback,eager=false}:{photo:Photo|null;fallb
   </div>;
 }
 export function Gallery({photos,unavailable=false}:{photos:Photo[];unavailable?:boolean}) {
-  const locale=useLocale(),t=locale==='ar'?ar:en, [selected,setSelected]=useState(0), trigger=useRef<HTMLButtonElement>(null), zoom=useRef<HTMLDivElement>(null);
+  const locale=useLocale(),t=locale==='ar'?ar:en, [selected,setSelected]=useState(0), [open,setOpen]=useState(false);
+  const trigger=useRef<HTMLButtonElement>(null), zoom=useRef<HTMLDivElement>(null);
   const current=Math.min(selected,Math.max(0,photos.length-1));
   const photo=photos[current]??null;
-  function step(delta:number){if(photos.length)setSelected((current+delta+photos.length)%photos.length);}
-  return <Dialog><section className="discovery-gallery" aria-label={t.photo}>
-    <DialogTrigger asChild><button ref={trigger} className="discovery-hero-photo" type="button" aria-label={photo?t.zoom:unavailable?t.photoUnavailable:t.noPhoto} disabled={!photo}><PublicPhoto key={photo?.id} photo={photo} fallback={unavailable?t.photoUnavailable:t.noPhoto} eager/>{photo&&<span className="discovery-zoom-label">{t.zoom} ↗</span>}</button></DialogTrigger>
-    {photos.length>1&&<div className="discovery-thumbnails">{photos.map((item,index)=><button key={item.id} type="button" aria-label={`${t.photo} ${index+1}`} aria-pressed={current===index} onClick={()=>setSelected(index)}><PublicPhoto photo={item} fallback={t.noPhoto}/></button>)}</div>}
+  const count=photos.length;
+  const number=(index:number)=>fill(t.photoNumber,{index:digits(index+1,locale),count:digits(count,locale)});
+  const choices=photos.map((item,index)=>({value:String(index),label:<PublicPhoto photo={item} fallback={t.noPhoto}/>,'aria-label':number(index)}));
+  const choose=(value:string)=>setSelected(Number(value));
+  return <section className="discovery-gallery" aria-label={t.photo}>
+    <div className="discovery-hero-photo"><PublicPhoto key={photo?.id} photo={photo} fallback={unavailable?t.photoUnavailable:t.noPhoto} eager/>
+      {photo&&<div className="discovery-zoom-control"><Button ref={trigger} variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{t.zoom}</Button></div>}
+    </div>
+    {count>1&&<Segmented className="discovery-thumbnails" label={t.choosePhoto} value={String(current)} onValueChange={choose} options={choices} locale={locale}/>}
     {photo?.credit&&<p className="discovery-help">{photo.credit}</p>}
-    <DialogContent className="discovery-zoom" closeLabel={t.close} aria-describedby={undefined} onCloseAutoFocus={event=>{event.preventDefault();trigger.current?.focus({preventScroll:true});}} onOpenAutoFocus={()=>{requestAnimationFrame(()=>{const el=zoom.current;if(el)el.scrollTo({left:(el.scrollWidth-el.clientWidth)/2*(locale==='ar'?-1:1),top:(el.scrollHeight-el.clientHeight)/2});});}}><DialogTitle>{t.zoom}</DialogTitle><div className="discovery-zoom-controls">{photos.length>1&&<><Button variant="outline" size="sm" onClick={()=>step(-1)}>{t.previousPhoto}</Button><Button variant="outline" size="sm" onClick={()=>step(1)}>{t.nextPhoto}</Button></>}</div><div ref={zoom} className="discovery-zoom-scroll" tabIndex={0} role="region" aria-label={t.photo}><PublicPhoto key={photo?.id} photo={photo} fallback={t.noPhoto} eager/></div></DialogContent>
-  </section></Dialog>;
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent size="wide" className="discovery-zoom" title={count>1?number(current):t.zoom} closeLabel={t.close}
+      onCloseAutoFocus={event=>{event.preventDefault();trigger.current?.focus({preventScroll:true});}}
+      onOpenAutoFocus={()=>{requestAnimationFrame(()=>{const el=zoom.current?.querySelector<HTMLElement>('.bt-scroll-region');if(el)el.scrollTo({left:(el.scrollWidth-el.clientWidth)/2*(locale==='ar'?-1:1),top:(el.scrollHeight-el.clientHeight)/2});});}}>
+      <div ref={zoom} className="discovery-zoom-scroll"><ScrollRegion axis="both" label={t.photo}><PublicPhoto key={photo?.id} photo={photo} fallback={t.noPhoto} eager/></ScrollRegion></div>
+      {count>1&&<Segmented className="discovery-thumbnails" label={t.choosePhoto} value={String(current)} onValueChange={choose} options={choices} locale={locale}/>}
+    </DialogContent></Dialog>
+  </section>;
 }
