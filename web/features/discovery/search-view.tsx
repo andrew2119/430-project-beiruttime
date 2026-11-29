@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Input, Select, Sheet, SheetContent, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, FoldPanel, Input, Select, Sheet, SheetContent, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
@@ -189,7 +189,7 @@ export default function SearchView() {
         <div className="discovery-sort-row discovery-desktop-only"><SaleFields draft={draft} edit={edit} t={t}/>
           <Button id={`${moreId}-trigger`} variant="outline" className="discovery-more-filters" aria-controls={moreId} aria-expanded={more} onClick={()=>setMore(!more)}>{t.moreFilters}<ChevronDown aria-hidden="true"/></Button>
           {(!browsing||writeSearch(draft)!=='')&&<Link className="discovery-more" href={pathname} onClick={clearDraft}>{t.reset}</Link>}</div>
-        <div id={moreId} className="bt-fold discovery-desktop-only" data-state={more?'open':'closed'} role="region" aria-labelledby={`${moreId}-trigger`} aria-hidden={more?undefined:true} inert={more?undefined:true}><div className="bt-fold-content"><div className="bt-fold-body"><FilterFields draft={draft} edit={edit} t={t}/></div></div></div>
+        <FoldPanel id={moreId} labelledBy={`${moreId}-trigger`} open={more} className="discovery-desktop-only"><FilterFields draft={draft} edit={edit} t={t}/></FoldPanel>
       </div>}/>
     </form>
     <Sheet open={refine} onOpenChange={setRefine}><SheetContent form="bottom" title={t.filters} closeLabel={t.closeFilters} onCloseAutoFocus={event=>{event.preventDefault();refineButton.current?.focus({preventScroll:true});}}>
