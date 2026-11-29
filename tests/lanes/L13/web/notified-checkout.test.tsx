@@ -100,7 +100,7 @@ for(const locale of ['en','ar'] as const){
     client.setQueryData(['l13-close-lot',id],{items:[{id}]});
     client.setQueryData(['l13-close',id],{status:'ended_legacy_review'});
     const html=renderToStaticMarkup(<QueryClientProvider client={client}><WinnerSlot resourceId={id} locale={locale}/></QueryClientProvider>);
-    expect(html).toContain(locale==='ar'?'شراء سابق لهذه الساعة':'earlier purchase of this watch');
+    expect(html).toContain(locale==='ar'?'نتيجة الشراء السابق':'legacy purchase outcome');
     expect(html).not.toContain('/checkout/');
   });
 }

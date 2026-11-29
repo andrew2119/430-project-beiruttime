@@ -12,6 +12,7 @@ import en from './en.json';
 import ar from './ar.json';
 import { operationsRequest } from './api';
 import { freshData } from './privacy';
+import { OperationsTabs } from '@/shell/foundation/operations-tabs';
 
 export function useCopy() { const locale=useLocale(); const dictionary:Record<string,string>=locale==='ar'?ar:en; return {locale,t:(key:string)=>dictionary[key]??dictionary.unknownState}; }
 
@@ -21,10 +22,11 @@ export function FeatureFrame({title,intro,children,actions}:{title:string;intro:
   const router=useRouter();
   const roles=useSession()?.principal.roles??[];
   const entries=[{id:'/operations/dashboard',key:'dashboard',roles:['operator'],icon:LayoutDashboard},{id:'/operations/moderation',key:'moderation',roles:['operator'],icon:ShieldCheck},{id:'/business-intake',key:'intake',roles:['brand','dealer'],icon:Wrench}];
+  const operating=pathname.startsWith('/operations/')&&roles.includes('operator');
   const visibleEntries=entries.filter(item=>item.roles.some(role=>roles.includes(role))).map(item=>({...item,label:t(item.key),href:`/${locale}${item.id}`}));
   const active=visibleEntries.find(item=>pathname===item.id||pathname.startsWith(item.id+'/'))?.id??pathname;
   return <PageLayout className="ops-page"><PageHeader title={t(title)} count={t(intro)} actions={actions} lead={<p className="ops-muted">{t('eyebrow')}</p>}
-    nav={visibleEntries.length?<HeaderTabs nav label={t('eyebrow')} items={visibleEntries} value={active} onChange={id=>router.push(`/${locale}${id}`)}/>:undefined}/><div className="ops-content">{children}</div></PageLayout>;
+    nav={operating?<OperationsTabs locale={locale} path={pathname}/>:visibleEntries.length?<HeaderTabs nav label={t('eyebrow')} items={visibleEntries} value={active} onChange={id=>router.push(`/${locale}${id}`)}/>:undefined}/><div className="ops-content">{children}</div></PageLayout>;
 }
 
 export function ErrorNotice({error,retry}:{error:unknown;retry?:()=>void}) {
