@@ -336,12 +336,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/features/auction-management/bid-slot.tsx": {
-    "sha256": "d14aa8ce9b0e8809631db77f0188e21bebb0dc432a3e172194c7060235e03904",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "web/features/auction-management/notices-slot.tsx": {
     "sha256": "3d3caa70d663049f2ace694da51b00190255aae0aaeb1e1b12283f4194eb5ae9",
     "counts": {
