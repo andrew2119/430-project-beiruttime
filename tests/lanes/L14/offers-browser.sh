@@ -75,7 +75,7 @@ python3 - <<'PY'
 import json,pathlib
 root=pathlib.Path('tests/lanes/L14/.local/offers-browser')
 proof=json.loads(pathlib.Path('tests/lanes/L14/.local/q02-connected/browser-actions.json').read_text())
-copy={locale:json.loads(pathlib.Path(f'web/features/pricing/s2-{locale}.json').read_text()) for locale in ['en','ar']}
+copy={locale:json.loads(pathlib.Path(f'web/features/pricing/quote-{locale}.json').read_text()) for locale in ['en','ar']}
 observations=list(root.glob('compose-*.json'))+list(root.glob('accepted-*.json'));assert len(observations)==16
 for path in observations:
     data=json.loads(path.read_text());phase,width,locale,theme=path.stem.rsplit('-',3)
