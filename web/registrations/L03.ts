@@ -111,6 +111,12 @@ export default {
       roles: ["public"],
     },
     {
+      service: "catalog",
+      path: "/v1/operator/possession-listings",
+      methods: ["GET"],
+      roles: ["operator"],
+    },
+    {
       service: "communications",
       path: "/v1/seller/workspace",
       methods: ["GET"],

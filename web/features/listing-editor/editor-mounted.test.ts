@@ -144,12 +144,14 @@ it("reviews the current version before retrying stale dirty facts", async () => 
 });
 
 
-it.each(["pending", "lost_response"])("retries the retained publication after preflight %s across a language change", async outcome => {
+it.each(["pending", "lost_response", "waiting_for_review"] as const)("retries the retained publication after preflight %s across a language change", async outcome => {
   const quote = {id: "test-quote", price_minor: 500000, currency: "USD", seller_fee_minor: 25000, buyer_fee_minor: 15000};
   const draft = {...initial, fee_snapshot: quote};
   state.read.mockReturnValue(draft);
-  state.publish.mockRejectedValueOnce(outcome === "pending"
-    ? new ApiError(503, "publication_review_pending", "") : new TypeError("lost response"));
+  state.publish.mockRejectedValueOnce(outcome === "pending" ? new ApiError(503, "publication_review_pending", "")
+    : outcome === "waiting_for_review" ? new ApiError(409, "publication_review_pending", "", {
+      pending_reason: "possession_review_required", next_actor: "assigned_reviewer", next_review_at: "2026-11-17T12:00:00Z",
+    }) : new TypeError("lost response"));
   state.publish.mockResolvedValueOnce({...draft, status: "published", revision: 2});
   await render("en");
   await act(async () => state.tabs!.onChange("3"));
