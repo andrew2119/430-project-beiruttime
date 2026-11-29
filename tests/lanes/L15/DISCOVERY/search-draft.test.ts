@@ -2,11 +2,12 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import SearchView from '../../../../web/features/discovery/search-view';
+import en from '../../../../web/features/discovery/en.json';
 
 const harness=vi.hoisted(()=>({
   params:new URLSearchParams(),pathname:'/en/search',position:0,values:[] as unknown[],
   inputs:{} as Record<string,{value:string;onChange:(event:{target:{value:string}})=>void}>,
-  links:{} as Record<string,string>,
+  links:{} as Record<string,string>,total:null as number|null,
 }));
 vi.mock('react',async original=>({...await original<typeof import('react')>(),
   useState:(initial:unknown)=>{
@@ -16,7 +17,7 @@ vi.mock('react',async original=>({...await original<typeof import('react')>(),
   },
 }));
 vi.mock('../../../../web/node_modules/next/navigation',()=>({useSearchParams:()=>harness.params,usePathname:()=>harness.pathname,useRouter:()=>({push:(href:string)=>{harness.params=new URL(href,'https://example.test').searchParams;}})}));
-vi.mock('@tanstack/react-query',()=>({useQueryClient:()=>({prefetchQuery:vi.fn()}),useQuery:()=>({data:{items:[],next_cursor:null},isPending:false,isError:false})}));
+vi.mock('@tanstack/react-query',()=>({useQueryClient:()=>({prefetchQuery:vi.fn()}),useQuery:()=>({data:{items:[],next_cursor:null,total:harness.total},isPending:false,isError:false})}));
 vi.mock('../../../../web/registry-loader',()=>({hasRoute:()=>false}));
 vi.mock('../../../../web/features/discovery/compare',()=>({Comparison:()=>null,toggleComparison:vi.fn()}));
 vi.mock('../../../../web/features/discovery/photo',()=>({PublicPhoto:()=>null}));
@@ -50,5 +51,16 @@ describe('search draft navigation',()=>{
     expect(harness.inputs.brand.value).toBe('Changed');
     expect(harness.inputs.q.value).toBe('');
     expect(harness.inputs.min_price.value).toBe('');
+  });
+  it('hides the matching total line when the total is not known',()=>{
+    harness.values=[];harness.params=new URLSearchParams('brand=Applied');harness.pathname='/en/search';harness.position=0;
+    harness.total=null;
+    expect(renderToStaticMarkup(createElement(SearchView))).toContain('<p class="discovery-help" role="status"></p><details');
+    harness.total=3;harness.position=0;
+    try {
+      expect(renderToStaticMarkup(createElement(SearchView))).toContain(`${en.total}: 3`);
+    } finally {
+      harness.total=null;
+    }
   });
 });

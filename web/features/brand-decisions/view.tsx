@@ -24,7 +24,7 @@ export default function BrandDecisions(){
  const organizations=session?.principal.organizations??[];
  const businesses=useQuery({queryKey:['brand-workspace-labels',access.fingerprint],queryFn:()=>publicRequest<{items:{id:string;public_name:string}[]}>('/api/web/v1/identity/v1/businesses'),enabled:!!session,retry:false});
  const organizationLabel=(id:string)=>businesses.data?.items.find(item=>item.id===id)?.public_name??`\u2066${id}\u2069`;
- return <PageLayout><PageHeader title={t.title} count={t.intro} tools={<label className="bd-org">{t.organization}<Select aria-label={t.organization} value={org} options={[{value:'',label:t.chooseOrganization},...organizations.map(id=>({value:id,label:organizationLabel(id)}))]} onValueChange={id=>router.push(`/${locale}/business/customizations?organization_id=${encodeURIComponent(id)}`)}/></label>}/>
+ return <PageLayout><PageHeader title={t.title} count={t.intro} tools={session&&<label className="bd-org">{t.organization}<Select aria-label={t.organization} value={org} options={[{value:'',label:t.chooseOrganization},...organizations.map(id=>({value:id,label:organizationLabel(id)}))]} onValueChange={id=>router.push(`/${locale}/business/customizations?organization_id=${encodeURIComponent(id)}`)}/></label>}/>
  {!session?<State title={t.title} body={t.signInBody}><ButtonLink href={signInHref('/business/customizations',locale)}>{t.signIn}</ButtonLink></State>:!org?<State title={t.chooseOrganization} body={t.intro}/>:<Board key={`${access.fingerprint}:${org}`} organization={org}/>}
  </PageLayout>;
 }
