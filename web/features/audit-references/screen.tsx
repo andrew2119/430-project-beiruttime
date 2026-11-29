@@ -2,46 +2,65 @@
 
 import { Component, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
-import { Button, ButtonLink, Card, Dialog, DialogContent, Input, RowSkeleton, Select, State, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Dialog, DialogContent, Input, RowSkeleton, Select, State, formatNumber } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { refreshSession, useSession, useSessionState } from '@/features/identity/session';
 import { usePageRead } from '@/lib/page-speed/read';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import type { AuditQuery, AuditReference, ResultState, Source } from '@contracts/contracts-comms/audit-references';
-import { auditRead, operationRead } from './read';
+import type { CurrentPrincipal } from '@contracts/contracts-identity/accounts';
+import { auditRead, businessesRead, operationRead } from './read';
 import { copy } from './copy';
 import { emptyFilters, queryFrom } from './filters';
 import './styles.css';
 
 type Copy = typeof copy.en | typeof copy.ar;
+type Messages = {placeholder:string;filter:string;emptyTitle:string;emptyBody:string;close:string;loading:string;errorTitle:string;errorBody:string;retry:string};
 const sources:Source[] = ['trust','orders','service-operations'];
+const PERMISSION = 'audit.references.read';
+// The rule every owner applies: an operator reads at platform level, or reads a business it belongs to and holds a grant for.
+export function readerAccess(principal:CurrentPrincipal) {
+  if (!principal.roles.includes('operator')) return {platform:false,businesses:[] as string[]};
+  if (principal.permissions.includes(PERMISSION)) return {platform:true,businesses:[] as string[]};
+  const selected = principal.actor.organization_id;
+  const businesses = principal.organization_grants.filter(grant=>grant.permissions.includes(PERMISSION)
+    && principal.organizations.includes(grant.organization_id) && (selected===null||selected===grant.organization_id)).map(grant=>grant.organization_id);
+  return {platform:false,businesses:[...new Set(businesses)]};
+}
 export default function AuditScreen() {
   const session = useSession(), state = useSessionState(), locale = useLocale(), t = copy[locale];
-  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>{session ? <AuditForm key={session.access_fingerprint} scope={session.access_fingerprint}
-    organization={session.principal.actor.organization_id ?? ''} allowed={session.principal.roles.includes('operator') && session.principal.organization_grants.some(grant=>grant.organization_id===session.principal.actor.organization_id&&grant.permissions.includes('audit.references.read'))}/>
+  const access = session ? readerAccess(session.principal) : null;
+  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>{session&&access ? <AuditForm key={session.access_fingerprint} scope={session.access_fingerprint}
+    organization={session.principal.actor.organization_id ?? ''} platform={access.platform} businesses={access.businesses}/>
     : state==='restoring' ? <State kind="loading" title={t.loading} body={t.intro}><RowSkeleton/></State>
-    : state==='unavailable' ? <State kind="error" title={t.unavailable} body={t.recovery}><Button onClick={()=>{void refreshSession().catch(()=>{});}}>{t.retry}</Button></State>
+    : state==='unavailable' ? <State kind="error" title={t.unavailable} body={t.recovery}><Retry label={t.retry} onClick={()=>{void refreshSession().catch(()=>{});}}/></State>
     : <State title={t.signIn} body={t.deniedBody}><ButtonLink href={`/${locale}/account`}>{t.account}</ButtonLink></State>}
   </PageBody></PageFrame>;
 }
 
-function AuditForm({scope,organization,allowed}:{scope:string;organization:string;allowed:boolean}) {
+function AuditForm({scope,organization,platform,businesses}:{scope:string;organization:string;platform:boolean;businesses:string[]}) {
   const locale=useLocale(), t=copy[locale];
-  const [filters,setFilters]=useState({...emptyFilters,organization});
+  const choose=platform||businesses.length>1;
+  const [filters,setFilters]=useState({...emptyFilters,organization:platform||businesses.includes(organization)?organization:businesses.length===1?businesses[0]:''});
   const [query,setQuery]=useState<AuditQuery|null>(null);
   const [invalid,setInvalid]=useState(false);
+  const [missing,setMissing]=useState(false);
   const [generation,setGeneration]=useState(0);
-  if (!allowed) return <State kind="error" title={t.denied} body={t.deniedBody}/>;
+  if (!platform&&!businesses.length) return <State kind="error" title={t.denied} body={t.deniedBody}/>;
   const messages={placeholder:t.select,filter:t.filter,emptyTitle:t.noOptions,emptyBody:t.noOptionsBody,close:t.close,loading:t.loading,errorTitle:t.unavailable,errorBody:t.recovery,retry:t.retry};
   return <div className="audit-stack" data-page-answer><Card><form className="audit-filters" onSubmit={event=>{
     event.preventDefault();
     const next={...filters,operation:filters.operation||crypto.randomUUID()};
     setFilters(next);
-    const value=queryFrom(next);setInvalid(!value);
+    const value=queryFrom(next);setMissing(!next.organization);
+    // A missing business has its own message; the general one is kept for the other fields, checked as if one were chosen.
+    setInvalid(!value&&(!!next.organization||!queryFrom({...next,organization:next.operation})));
     if(value){setQuery(value);setGeneration(value=>value+1);}
   }}>
-    <Input label={t.organization} value={filters.organization} readOnly/>
+    {choose ? <AuditReadBoundary t={t}><BusinessChoice scope={scope} platform={platform} businesses={businesses} value={filters.organization} missing={missing} messages={messages}
+      onValueChange={organization=>{setFilters({...filters,organization});setMissing(false);}}/></AuditReadBoundary>
+      : <Input label={t.organization} value={filters.organization} readOnly/>}
     <Input label={t.actor} value={filters.actor} onValueChange={actor=>setFilters({...filters,actor})}/>
     <Input label={t.resource} value={filters.resource} onValueChange={resource=>setFilters({...filters,resource})}/>
     <Select label={t.outcome} messages={messages} value={filters.outcome} options={['','accepted','denied','pending','cancelled'].map(value=>({value,label:value?t[value as 'accepted'|'denied'|'pending'|'cancelled']:t.all}))} onValueChange={outcome=>setFilters({...filters,outcome})}/>
@@ -54,6 +73,28 @@ function AuditForm({scope,organization,allowed}:{scope:string;organization:strin
   {query ? <AuditReadBoundary key={generation} t={t}><AnswerArrival view="audit-references"><div className="audit-stack">{sources.map(source=><SourcePanel key={`${source}:${generation}`} source={source} initial={query} scope={scope}/>)}</div></AnswerArrival></AuditReadBoundary>
     : <State title={t.initial} body={t.initialBody}/>}
   </div>;
+}
+
+function BusinessChoice({scope,platform,businesses,value,missing,messages,onValueChange}:{scope:string;platform:boolean;businesses:string[];value:string;missing:boolean;messages:Messages;onValueChange:(value:string)=>void}) {
+  const t=copy[useLocale()];
+  const directory=usePageRead(businessesRead(scope));
+  const listed=directory.isError?[]:directory.data??[];
+  const names=new Map(listed.map(business=>[business.id,business.public_name]));
+  // A business reader still chooses among its own businesses by reference when the directory cannot be read.
+  const ids=platform?listed.map(business=>business.id):businesses;
+  const options=[...ids,...(value&&!ids.includes(value)?[value]:[])].map(id=>({value:id,label:names.get(id)??id}));
+  const waiting=platform&&directory.isPending, failed=platform&&directory.isError;
+  return <>
+    <Select label={t.business} hint={waiting?t.businessesLoading:t.businessHint} required searchable disabled={waiting||failed}
+      messages={{...messages,placeholder:t.chooseBusiness}} value={value||null} options={options}
+      error={failed?t.businessesUnavailable:missing?t.businessRequired:undefined} onValueChange={onValueChange}/>
+    {failed&&<Retry label={t.retry} variant="outline" busy={directory.isFetching} onClick={()=>{void directory.refetch();}}/>}
+  </>;
+}
+
+// Every retry on the page is drawn by this one Button, so a retry looks and behaves the same wherever it is offered.
+function Retry({label,onClick,variant,busy,disabled}:{label:string;onClick:()=>void;variant?:'outline';busy?:boolean;disabled?:boolean}) {
+  return <Button variant={variant} busy={busy} disabled={disabled} onClick={onClick}>{label}</Button>;
 }
 
 export class AuditReadBoundary extends Component<{t:Copy;children:ReactNode},{unavailable:boolean}> {
@@ -73,7 +114,7 @@ function ReadFailure({error,retry}:{error:unknown;retry:()=>void}) {
 function Recovery({state,t,retry}:{state:ResultState;t:Copy;retry:()=>void}) {
   return <State kind={state==='denied'||state==='stale'||state==='unavailable'?'error':state==='pending'?'loading':'empty'}
     title={t[state]} body={state==='denied'?t.deniedBody:state==='stale'?t.staleBody:t.recovery}>
-    {state!=='stale'&&<Button onClick={retry}>{t.retry}</Button>}
+    {state!=='stale'&&<Retry label={t.retry} onClick={retry}/>}
   </State>;
 }
 
@@ -96,7 +137,7 @@ export function SourcePanel({source,initial,scope}:{source:Source;initial:AuditQ
         <Button variant="outline" onClick={()=>setSelected(item)}>{t.inspect}</Button></li>)}</ol>
       <div className="audit-actions"><Button variant="outline" disabled={query.offset===0||result.isFetching} onClick={()=>move(Math.max(0,query.offset-query.limit))}>{t.previous}</Button>
         <Button variant="outline" disabled={page.next_offset===null||result.isFetching} onClick={()=>{if(page.next_offset!==null)move(page.next_offset);}}>{t.next}</Button>
-        <Button variant="outline" disabled={result.isFetching} onClick={retry}>{t.retry}</Button></div></>}
+        <Retry label={t.retry} variant="outline" disabled={result.isFetching} onClick={retry}/></div></>}
     <Dialog open={selected!==null&&!result.isError&&part?.state==='ready'} onOpenChange={open=>{if(!open)setSelected(null);}}>
       <DialogContent title={t.inspect} description={t.intro} closeLabel={t.close}>
         {selected&&!result.isError&&part?.state==='ready'&&<Operation scope={scope} source={source} item={selected}/>}</DialogContent>
@@ -106,7 +147,7 @@ export function SourcePanel({source,initial,scope}:{source:Source;initial:AuditQ
 
 function Reference({item,t}:{item:AuditReference;t:Copy}) {
   const locale=useLocale();
-  const date=(value:string)=>formatDateTime(value,locale);
+  const date=(value:string)=>new Intl.DateTimeFormat(locale==='ar'?'ar-u-nu-arab':'en-u-nu-latn',{dateStyle:'medium',timeStyle:'long',timeZone:'Asia/Beirut'}).format(new Date(value));
   return <dl className="audit-reference">
     <dt>{t.operation}</dt><dd><bdi>{item.operation_id}</bdi></dd>
     <dt>{t.subject}</dt><dd><bdi>{item.subject_id}</bdi></dd>

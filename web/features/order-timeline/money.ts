@@ -1,5 +1,7 @@
-import { formatMoney } from '@beirut-time/ui/foundation';
+import { formatAmount } from '@beirut-time/ui/foundation';
 export function money(minor: number, locale: 'en' | 'ar') {
-  const missing = locale === 'ar' ? 'غير متاح' : 'Unavailable';
-  return minor < 0 ? missing : formatMoney(minor, 'USD', locale, missing);
+  if (!Number.isSafeInteger(minor) || minor < 0) return locale === 'ar' ? 'غير متاح' : 'Unavailable';
+  const cents = BigInt(minor);
+  const decimal = `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`;
+  return formatAmount(decimal, locale, locale === 'ar' ? 'دولار أمريكي' : 'USD', locale === 'ar' ? 'غير متاح' : 'Unavailable');
 }

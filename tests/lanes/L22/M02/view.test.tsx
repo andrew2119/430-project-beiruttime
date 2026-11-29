@@ -15,7 +15,7 @@ describe('private saved watch view',()=>{
     state.read.data={items:[{watch_id:'watch-1',revision:1,saved:true,alerts:[],status:'unavailable',title:null,price_minor:null},{watch_id:'watch-2',revision:1,saved:true,alerts:['ending'],status:'available',title:'ساعة طويلة / Long watch ⌚ '.repeat(30),price_minor:500001}],total:1000,offset:0,limit:20};
     const html=render(locale);
     expect(html).toContain(copy[locale].unavailable);expect(html).toContain(copy[locale].unnamed);expect(html).toContain(copy[locale].priceMissing);
-    expect(html).toContain(locale==='ar'?'٥٬٠٠٠٫٠١ USD':'5,000.01 USD');
+    expect(html).toContain(locale==='ar'?'٥٬٠٠٠٫٠١ دولار أمريكي':'5,000.01 USD');
     expect((html.match(/<h1\b/g)??[]).length).toBe(1);
     expect(html).toContain(copy[locale].next);expect(html).toContain('Long watch ⌚');
   });

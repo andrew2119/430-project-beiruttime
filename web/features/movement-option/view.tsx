@@ -112,8 +112,8 @@ export default function MovementOption({ brandId, sample, onLockChange }: { bran
     {stored && <div className="movement-snapshot" role="group" aria-label={t.restored}>
       <p className="eyebrow">{t.restored}</p>
       <dl>
-        <div><dt>{t.savedOption}</dt><dd><bdi>{stored.option_id}</bdi> · {t.revision} {formatNumber(stored.option_revision,locale)}</dd></div>
-        <div><dt>{t.impact}</dt><dd><bdi>{formatMinor(stored.quote_impact.minor, stored.quote_impact.currency, locale, t.minorUnits)}</bdi></dd></div>
+        <div><dt>{t.savedOption}</dt><dd><bdi>{stored.option_id} · v{stored.option_revision}</bdi></dd></div>
+        <div><dt>{t.impact}</dt><dd><bdi>{formatMinor(stored.quote_impact.minor, stored.quote_impact.currency, locale)}</bdi></dd></div>
         {(['case', 'dial', 'hands'] as const).map(field => <div key={field}><dt>{t[field]}</dt><dd><bdi>{stored.configuration[field]}</bdi></dd></div>)}
         <div><dt>{t.functions}</dt><dd><bdi>{stored.configuration.functions.join(', ') || '—'}</bdi></dd></div>
       </dl>
@@ -132,7 +132,7 @@ export default function MovementOption({ brandId, sample, onLockChange }: { bran
       {options.data?.next_after&&<Button type="button" variant="outline" disabled={options.isFetching||staffLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>{setOptionId(selected.id);setCursors(value=>[...value,options.data?.next_after??null]);}}>{t.more}</Button>}
       <div className="movement-facts">
         <span>{t.caliber}<br /><strong><bdi>{selected.caliber}</bdi></strong></span>
-        <span>{t.impact}<br /><strong><bdi>{formatMinor(selected.quote_minor, selected.currency, locale, t.minorUnits)}</bdi></strong></span>
+        <span>{t.impact}<br /><strong><bdi>{formatMinor(selected.quote_minor, selected.currency, locale)}</bdi></strong></span>
       </div>
       <p className="directory-muted">{t.units}</p>
       <div className="movement-fields">

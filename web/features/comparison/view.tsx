@@ -1,18 +1,18 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Button, Input, State, Skeleton, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Input, State, Skeleton, formatAmount, formatNumber } from '@beirut-time/ui/foundation';
 import { PageFrame, PageBody, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
 import type { Column, Facts, Selection } from '@contracts/contracts-catalog/comparison';
 import { comparisonRead } from './read';
-import { addSelection, compareBody } from './state';
+import { addSelection, compareBody, minorDecimal } from './state';
 import { messages } from './messages';
 import './styles.css';
 
 export function FactsView({ facts }: { facts: Facts }) {
   const locale = useLocale(), t = messages[locale];
-  const money = (value: number | null) => value === null ? t.missing : formatMoney(value, 'USD', locale, t.missing);
+  const money = (value: number | null) => value === null ? t.missing : formatAmount(minorDecimal(value), locale, locale === 'ar' ? 'دولار أمريكي' : 'USD', t.missing);
   const row = (label: string, content: ReactNode) => <div className="comparison-row"><dt>{label}</dt><dd>{content}</dd></div>;
   return <><h2 className="bt-heading">{facts.title[locale]}</h2>{facts.demo && <p className="bt-text">{t.demo}</p>}<dl>
     {row(t.specification, <>{facts.brand[locale]} · {facts.model[locale]}<br/><bdi>{facts.reference || t.missing}</bdi> · {formatNumber(facts.year, locale, { useGrouping: false }, t.missing)}</>)}

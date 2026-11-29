@@ -2,7 +2,7 @@
 import { flushSync } from 'react-dom';
 import { printCurrent } from './print-current';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, ButtonLink, Card, RowSkeleton, Segmented, Select, State, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, RowSkeleton, Segmented, Select, State, formatNumber } from '@beirut-time/ui/foundation';
 import { PageFrame as PageLayout, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
@@ -106,6 +106,6 @@ function ReceiptContent({row,locale}:{row:Receipt;locale:'en'|'ar'}) {
     <div><dt>{t.quote}</dt><dd><bdi>{row.quote_id}</bdi> · {t.revision} <span className="bt-number">{formatNumber(row.quote_revision,locale)}</span></dd></div>
     <div><dt>{t.policy}</dt><dd><bdi>{row.policy_revision}</bdi></dd></div>
     <div><dt>{t.revision}</dt><dd className="bt-number">{formatNumber(row.revision,locale)}</dd></div>
-    <div><dt>{t.time}</dt><dd><time dateTime={row.occurred_at}>{formatDateTime(row.occurred_at,locale)}</time></dd></div>
+    <div><dt>{t.time}</dt><dd><time dateTime={row.occurred_at}>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(row.occurred_at))}</time></dd></div>
   </dl><Amounts value={row} t={t} locale={locale}/></article>;
 }

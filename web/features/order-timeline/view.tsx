@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Button, ButtonLink, Card, RowSkeleton, State, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, RowSkeleton, State, formatNumber } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { usesFoundationShell } from '@/shell/foundation/path';
 import { useLocale } from '@/shell/locale-context';
@@ -30,7 +30,7 @@ function TimelineView({id, organization, active}: {id: string | null; organizati
   const read = usePageRead(active ? timelineRead(id, organization, offset) : null);
   const denied = !active || read.error instanceof ApiError && [401,403,404].includes(read.error.status);
   const data = !denied && !read.error ? read.data : undefined;
-  const time = (value: string) => formatDateTime(value, locale);
+  const time = (value: string) => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LB-u-nu-arab' : 'en-US-u-nu-latn', {timeZone: 'Asia/Beirut', dateStyle: 'medium', timeStyle: 'short'}).format(new Date(value));
   return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
     {active && read.isPending && <Card><State kind="loading" title={t.loading} body={t.recovery}/><RowSkeleton/></Card>}
     {(denied || read.error) && <State kind="error" title={denied ? t.denied : t.unavailable} body={t.recovery}>{active ? <Button onClick={() => void read.refetch()}>{t.retry}</Button> : <ButtonLink href={signInHref(id ? '/orders/'+id : '/orders',locale)}>{t.signIn}</ButtonLink>}</State>}

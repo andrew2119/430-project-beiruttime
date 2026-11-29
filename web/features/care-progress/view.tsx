@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { usesFoundationShell } from '@/shell/foundation/path';
-import { Button, Card, Input, State, formatAmount, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, State, formatAmount, formatNumber } from '@beirut-time/ui/foundation';
 import { PageFrame as PageLayout, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
@@ -27,7 +27,7 @@ export function ProgressContent({fingerprint}:{fingerprint:string|null}) {
   const [draft,setDraft] = useState(''), [subject,setSubject] = useState(''), [offset,setOffset] = useState(0), [invalid,setInvalid] = useState(false);
   const query = usePageRead(subject && fingerprint ? progressRead(subject,offset,fingerprint) : null);
   const data = query.isError ? undefined : query.data;
-  const timestamp = (value:string) => formatDateTime(value,locale);
+  const timestamp = (value:string) => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LB' : 'en-LB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut',numberingSystem:locale === 'ar' ? 'arab' : 'latn'}).format(new Date(value));
   const error = query.error instanceof ApiError && [401,403,404].includes(query.error.status) ? t.denied : t.unavailable;
   return <PageLayout><PageHeader title={t.title} lead={t.intro} notice={<p>{t.zone}</p>}/><PageBody>
     <form className="care-progress-search" onSubmit={event=>{event.preventDefault();if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draft.trim())) {setSubject(draft.trim());setOffset(0);setInvalid(false);} else {setInvalid(true);}}}>
@@ -41,7 +41,7 @@ export function ProgressContent({fingerprint}:{fingerprint:string|null}) {
       {data.total === 0 && <State title={t.title} body={t.empty}/>}
       <ul className="care-progress-lines">{data.items.map(line=><li key={line.line_id}><Card>
         <h2>{locale === 'ar' ? line.title_ar : line.title_en}</h2><p>{line.required ? t.required : t.optional} · {t[line.state]}</p>
-        <p>{t.amount}: <span className="bt-number">{formatAmount(`${Math.floor(line.amount_minor/100)}.${String(line.amount_minor%100).padStart(2,'0')}`,locale,'USD',t.missing)}</span></p>
+        <p>{t.amount}: <span className="bt-number">{formatAmount(`${Math.floor(line.amount_minor/100)}.${String(line.amount_minor%100).padStart(2,'0')}`,locale,t.currency,t.missing)}</span></p>
         {!line.report ? <p>{t.noReport}</p> : <dl>
           <dt>{t.step}</dt><dd dir="auto">{locale === 'ar' ? line.report.step_ar : line.report.step_en}</dd>
           <dt>{t.actor}</dt><dd><bdi>{line.report.actor_id}</bdi></dd>
