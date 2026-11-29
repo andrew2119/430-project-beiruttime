@@ -56,6 +56,8 @@ async function measureFrame() {
       // On a phone the preferences live in the menu; checkNavigation opens it and checks them there.
       preferencesVisible: phone ? !!topbar.querySelector('button[aria-haspopup="dialog"]')
         : !!rail.querySelector('.bt-locale-control') && !!rail.querySelector('.bt-theme-switch'),
+      // A fine pointer gets the compact rail (bt-shell.css), so its floor is 24 px; any other pointer keeps 44 px.
+      targetFloor: matchMedia('(pointer: fine)').matches ? 24 : 44,
       targetSizes: [...navigation.querySelectorAll('a,button'), ...(phone ? dock.querySelectorAll('a,button') : []), ...main.querySelectorAll('a,button')].filter(visible).map(node => {
         const box = node.getBoundingClientRect();
         return { label: node.getAttribute('aria-label') || node.textContent.trim(), w: box.width, h: box.height };
@@ -99,6 +101,7 @@ async function waitForMenuFocus() {
 }
 
 async function checkNavigation(locale, theme, phone) {
+  let dialogFloor = null;
   if (phone) {
     await page.click(menuTrigger);
     await waitForMenuFocus();
@@ -109,6 +112,7 @@ async function checkNavigation(locale, theme, phone) {
         overflow: [document.documentElement, document.body, panel, ...panel.querySelectorAll('.bt-surface-body')]
           .some(node => node.scrollWidth > node.clientWidth),
         preferences: !!panel.querySelector('.bt-locale-control') && !!panel.querySelector('.bt-theme-switch'),
+        targetFloor: matchMedia('(pointer: fine)').matches ? 24 : 44,
         targetSizes: [...panel.querySelectorAll('a,button')].map(node => {
           const box = node.getBoundingClientRect();
           return { label: node.getAttribute('aria-label') || node.textContent.trim(), w: box.width, h: box.height };
@@ -117,9 +121,11 @@ async function checkNavigation(locale, theme, phone) {
     });
     await reportOverflow(dialog);
     if (dialog.dir !== (locale === 'ar' ? 'rtl' : 'ltr') || dialog.overflow || !dialog.preferences ||
-        !dialog.targetSizes.length || dialog.targetSizes.some(box => box.w < 44 || box.h < 44)) {
+        ![24, 44].includes(dialog.targetFloor) ||
+        !dialog.targetSizes.length || dialog.targetSizes.some(box => box.w < dialog.targetFloor || box.h < dialog.targetFloor)) {
       throw new Error('Navigation dialog geometry: ' + JSON.stringify(dialog));
     }
+    dialogFloor = dialog.targetFloor;
     await page.press('Escape');
     await waitFor(() => {
       const trigger = document.querySelector('.bt-shell-topbar button[aria-haspopup="dialog"]');
@@ -155,7 +161,7 @@ async function checkNavigation(locale, theme, phone) {
   }), state => state.path === `/${other}/about` && state.locale === other && state.shellLocale === other &&
     state.dir === (other === 'ar' ? 'rtl' : 'ltr') && state.shellDir === state.dir && state.theme === theme,
   'Locale switch lost the route, direction or theme');
-  checks.push({ locale, theme, phone, navigation: phone ? 'dialog focus, Escape and destination focus passed' : 'destination focus passed', localeSwitch: 'route, direction and theme preserved' });
+  checks.push({ locale, theme, phone, ...(phone ? { dialogTargetFloor: dialogFloor } : {}), navigation: phone ? 'dialog focus, Escape and destination focus passed' : 'destination focus passed', localeSwitch: 'route, direction and theme preserved' });
 }
 
 // The bare language address must lead to Watches in that language, by an HTTP redirect or an
@@ -190,7 +196,8 @@ for (const locale of ['en', 'ar']) for (const theme of ['light', 'dark']) {
         check.theme !== theme || check.dir !== (locale === 'ar' ? 'rtl' : 'ltr') || check.shellDir !== check.dir || check.overflow || !check.heading || check.mainCount !== 1) {
       throw new Error(JSON.stringify(check));
     }
-    if (!check.navVisible || !check.responsive || !check.separated || !check.withinViewport || !check.preferencesVisible || !check.targetSizes.length || check.targetSizes.some(box => box.w < 44 || box.h < 44)) {
+    if (!check.navVisible || !check.responsive || !check.separated || !check.withinViewport || !check.preferencesVisible || ![24, 44].includes(check.targetFloor) ||
+        !check.targetSizes.length || check.targetSizes.some(box => box.w < check.targetFloor || box.h < check.targetFloor)) {
       throw new Error('Shell geometry: ' + JSON.stringify(check));
     }
     checks.push(check);
