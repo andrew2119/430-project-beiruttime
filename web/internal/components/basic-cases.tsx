@@ -25,7 +25,18 @@ export function BasicCases({mode,locale,copy}: {mode:ReviewDataMode; locale:Boar
     <ComponentCase id="button" title={copy.headings.button}><div className="bt-board-row">
       <Button>{copy.primary}</Button><Button variant="outline">{copy.secondary}</Button><Button variant="ghost">{copy.quiet}</Button><Button variant="destructive">{copy.remove}</Button>
       <Button disabled>{copy.primary}</Button><Button busy aria-label={copy.busy}>{copy.primary}</Button><Button success aria-label={copy.saved}>{copy.primary}</Button><Button size="icon" aria-label={copy.iconAction}><Watch aria-hidden="true"/></Button>
-    </div></ComponentCase>
+    </div>
+    {(['default','sm'] as const).map(size=><div key={size} className="bt-board-row" data-raised-size={size}>
+      <Button raised size={size}>{copy.primary}</Button><Button raised size={size} variant="outline">{copy.secondary}</Button><Button raised size={size} variant="ghost">{copy.quiet}</Button><Button raised size={size} variant="destructive">{copy.remove}</Button>
+      <Button raised size={size} disabled>{copy.primary}</Button><Button raised size={size} busy aria-label={copy.busy}>{copy.primary}</Button><Button raised size={size} success aria-label={copy.saved}>{copy.primary}</Button>
+      <Button raised size={size}><Watch aria-hidden="true"/>{copy.secondary}</Button><ButtonLink raised size={size} href="#data-preview">{copy.link}</ButtonLink>
+    </div>)}
+    <div className="bt-board-row">
+      <Button raised size="icon" aria-label={copy.iconAction}><Watch aria-hidden="true"/></Button><Button raised size="icon" variant="outline" aria-label={copy.iconAction}><Watch aria-hidden="true"/></Button><Button raised size="icon" variant="destructive" aria-label={copy.remove}><Watch aria-hidden="true"/></Button>
+      <Button raised size="icon-sm" aria-label={copy.iconAction}><Watch aria-hidden="true"/></Button><Button raised size="icon-sm" variant="outline" aria-label={copy.iconAction}><Watch aria-hidden="true"/></Button><Button raised size="icon-sm" variant="destructive" aria-label={copy.remove}><Watch aria-hidden="true"/></Button>
+    </div>
+    <div className="bt-board-row"><Button raised disabled reason={copy.reason}>{copy.primary}</Button><Button raised size="sm" variant="outline" disabled reason={copy.reason}>{copy.secondary}</Button></div>
+    </ComponentCase>
     <ComponentCase id="link" title={copy.headings.link}><div className="bt-board-row"><ButtonLink href="#data-preview">{copy.link}</ButtonLink><ButtonLink href="#data-preview" disabled>{copy.disabled}</ButtonLink></div></ComponentCase>
     <ComponentCase id="input" title={copy.headings.input}>
       <Input label={copy.displayName} value={value} onValueChange={next=>setEdited({mode,value:next})} hint={copy.hint} placeholder={copy.placeholder}/>
