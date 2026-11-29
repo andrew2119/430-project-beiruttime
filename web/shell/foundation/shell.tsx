@@ -13,6 +13,7 @@ import { ShellUpdates } from './updates';
 import { ShellProfile } from './profile';
 import { SHELL_COPY } from './copy';
 import { DemoSiteNotice } from '../demo-notice';
+import { LiveDealsGate } from '@/features/live-deals/gate';
 import { pageOwnsToasts } from './path';
 import { fitVisualViewport, watchKeyboard } from './viewport';
 const subscribeOnline = (run:()=>void)=>{window.addEventListener('online',run);window.addEventListener('offline',run);return()=>{window.removeEventListener('online',run);window.removeEventListener('offline',run);};};
@@ -78,5 +79,5 @@ export function FoundationShell({locale,entries,path,children,accessRevision=0}:
       </SheetContent></Sheet><BrandLink locale={locale}/></header>
     <PageReadProvider key={accessRevision}><main ref={content} id="main-content" className="pg-tray bt-shell-content" tabIndex={-1}>{!online && <p role="status" className="bt-shell-connectivity">{t.offline}</p>}<ShellUpdates locale={locale}/>{children}<DemoSiteNotice locale={locale}/></main><PageWarmingLoader/></PageReadProvider>
     <ShellDock entries={entries} locale={locale} path={path} open={open} onMenu={openFrom}/>
-  </div>{!pageOwnsToasts(path) && <Toaster label={t.toasts} dismissLabel={t.dismiss} contentRef={content}/>}</DirectionProvider>;
+  </div>{!pageOwnsToasts(path) && <Toaster label={t.toasts} dismissLabel={t.dismiss} contentRef={content}/>}<LiveDealsGate locale={locale} path={path}/></DirectionProvider>;
 }

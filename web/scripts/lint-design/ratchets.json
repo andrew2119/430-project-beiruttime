@@ -80,9 +80,6 @@
       "web/app/internal/error.tsx": {
         "flat-action": 1
       },
-      "web/features/auction-exceptions/view.tsx": {
-        "flat-action": 4
-      },
       "web/features/auction-management/bid-slot.tsx": {
         "root-import": 1
       },
@@ -95,7 +92,7 @@
         "root-import": 1
       },
       "web/features/auction-policy/panel.tsx": {
-        "flat-action": 2,
+        "flat-action": 1,
         "root-import": 1
       },
       "web/features/auction-policy/prebid-slot.tsx": {
@@ -133,19 +130,30 @@
         "root-import": 1
       },
       "web/features/brand-quotes/page.tsx": {
-        "flat-action": 11,
-        "root-import": 1
+        "flat-action": 11
       },
       "web/features/browser-push/page.tsx": {
         "flat-action": 6
       },
+      "web/features/business/boundary.tsx": {
+        "flat-action": 2
+      },
       "web/features/business/command-form.tsx": {
         "flat-action": 6
+      },
+      "web/features/business/components.tsx": {
+        "flat-action": 3
       },
       "web/features/business/contacts.tsx": {
         "flat-action": 4
       },
       "web/features/business/directory.tsx": {
+        "flat-action": 1
+      },
+      "web/features/business/form-select.tsx": {
+        "root-import": 1
+      },
+      "web/features/business/history.tsx": {
         "flat-action": 1
       },
       "web/features/business/membership.tsx": {
@@ -155,13 +163,16 @@
         "flat-action": 2
       },
       "web/features/business/possession.tsx": {
-        "flat-action": 4
+        "flat-action": 5
       },
       "web/features/business/review-history.tsx": {
         "flat-action": 3
       },
       "web/features/business/styles.css": {
         "family-redraw": 1
+      },
+      "web/features/business/verification.tsx": {
+        "flat-action": 5
       },
       "web/features/buy-now/watch-slot.tsx": {
         "flat-action": 1,
@@ -174,7 +185,7 @@
         "flat-action": 5
       },
       "web/features/cleaning/view.tsx": {
-        "flat-action": 8
+        "flat-action": 7
       },
       "web/features/comparison/view.tsx": {
         "flat-action": 5,
@@ -238,7 +249,7 @@
         "flat-action": 12
       },
       "web/features/fit-measurement/view.tsx": {
-        "flat-action": 4
+        "flat-action": 3
       },
       "web/features/fraud-signals/view.tsx": {
         "flat-action": 4
@@ -313,19 +324,28 @@
         "flat-action": 4
       },
       "web/features/moderation/common.tsx": {
-        "flat-action": 1
+        "flat-action": 1,
+        "root-import": 1
+      },
+      "web/features/moderation/dashboard-screen.tsx": {
+        "flat-action": 1,
+        "root-import": 1
       },
       "web/features/moderation/evidence-panel.tsx": {
-        "flat-action": 1
+        "flat-action": 1,
+        "root-import": 1
       },
       "web/features/moderation/intake-screen.tsx": {
-        "flat-action": 6
+        "flat-action": 6,
+        "root-import": 1
       },
       "web/features/moderation/moderation-screen.tsx": {
-        "flat-action": 9
+        "flat-action": 9,
+        "root-import": 1
       },
       "web/features/moderation/session-boundary.tsx": {
-        "flat-action": 1
+        "flat-action": 1,
+        "root-import": 1
       },
       "web/features/movement-option/offering.tsx": {
         "flat-action": 9
@@ -334,8 +354,7 @@
         "flat-action": 10
       },
       "web/features/offers/page.tsx": {
-        "flat-action": 11,
-        "root-import": 1
+        "flat-action": 10
       },
       "web/features/offers/watch-slot.tsx": {
         "flat-action": 1
@@ -354,20 +373,8 @@
         "flat-action": 5,
         "root-import": 1
       },
-      "web/features/pricing/buying.tsx": {
-        "root-import": 1
-      },
-      "web/features/pricing/quotes.tsx": {
-        "flat-action": 2,
-        "root-import": 1
-      },
-      "web/features/pricing/s2-shared.tsx": {
-        "flat-action": 3,
-        "root-import": 1
-      },
-      "web/features/pricing/shared.tsx": {
-        "flat-action": 2,
-        "root-import": 1
+      "web/features/pricing/quote-shared.tsx": {
+        "flat-action": 3
       },
       "web/features/private-inspection/view.tsx": {
         "flat-action": 11
@@ -383,7 +390,7 @@
         "flat-action": 7
       },
       "web/features/reduction/view.tsx": {
-        "flat-action": 7
+        "flat-action": 6
       },
       "web/features/refunds/view.tsx": {
         "flat-action": 7
@@ -392,8 +399,7 @@
         "flat-action": 13
       },
       "web/features/repair-quotes/repair-page.tsx": {
-        "flat-action": 8,
-        "root-import": 1
+        "flat-action": 8
       },
       "web/features/request-drafts/request-drafts.tsx": {
         "flat-action": 18,

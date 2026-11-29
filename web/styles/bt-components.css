@@ -64,6 +64,7 @@
   :where(.bt-field-label) { display: block; min-inline-size: 0; overflow-wrap: anywhere; color: var(--bt-foreground); font-size: var(--bt-text-small); font-weight: var(--bt-weight-strong); line-height: var(--bt-leading-body); }
   :where(.bt-input) { display: block; box-sizing: border-box; inline-size: 100%; min-inline-size: 0; min-block-size: var(--bt-hit-target); padding: var(--bt-space-2) var(--bt-space-3); border: var(--bt-border-width) solid var(--bt-input); border-radius: var(--bt-radius-lg); background: var(--bt-card); color: var(--bt-card-foreground); font: inherit; font-size: var(--bt-text-body); line-height: var(--bt-leading-body); }
   :where(.bt-input::placeholder) { color: var(--bt-muted-foreground); opacity: 1; }
+  :where(.bt-input[dir="auto"]:placeholder-shown) { direction: inherit; unicode-bidi: isolate; }
   :where(.bt-input:disabled) { opacity: 0.6; cursor: not-allowed; }
   :where(.bt-input[aria-invalid="true"]) { border-color: var(--bt-destructive-ink); }
   :where(.bt-textarea) { resize: vertical; overflow-wrap: anywhere; }

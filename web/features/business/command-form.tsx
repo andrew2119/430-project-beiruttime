@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ReactNode, type Ref, type FormEventHa
 import { Button, State } from '@beirut-time/ui/foundation';
 import type { BusinessResult } from '@contracts/contracts-identity/businesses/workspace_v2';
 import { ApiError } from '@/lib/api/client';
-import { useLocale } from '@/shell/locale-context';
 import { BusinessOperation } from './operation-v2';
 import { Feedback, useAction, useCopy } from './components';
 
@@ -45,16 +44,6 @@ export function useCommandSnapshot<T>(value: T, pending: boolean, scope: string 
   return denied ? undefined : pending && snapshot.scope === scope ? snapshot.value : value;
 }
 
-/** A server time, read in Beirut; an unreadable value is shown as sent. */
-function BeirutTime({ value }: { value: string }) {
-  const locale = useLocale();
-  return <time dateTime={value}>{Number.isNaN(Date.parse(value)) ? value
-    : new Date(value).toLocaleString(locale, { timeZone: 'Asia/Beirut', dateStyle: 'medium', timeStyle: 'short' })}</time>;
-}
-
-/** One command. An answer the server gives to the first attempt is final: a refusal
- * shows its reason and hands the fields back for editing. Only an attempt whose outcome
- * is unknown (the connection failed) stays pending, with recover and retry. */
 export function CommandForm({ children, submit, onComplete, onPending, disabled=false, formRef, onChange }: {
   children: ReactNode;
   formRef?: Ref<HTMLFormElement>;
@@ -68,20 +57,13 @@ export function CommandForm({ children, submit, onComplete, onPending, disabled=
   const retry = useRef<(() => Promise<BusinessResult>) | null>(null);
   const operation = useRef<BusinessOperation | null>(null);
   const resolved = useRef(false);
-  // Set once an attempt's outcome is unknown; a later refusal may then answer a copy of
-  // an attempt that already went through, so the command stays pending.
-  const uncertain = useRef(false);
   const [started, setStarted] = useState(false);
+  const [reference, setReference] = useState('');
   const [rejected, setRejected] = useState(false);
   const [result, setResult] = useState<BusinessResult | null>(null);
   useEffect(() => () => { if (resolved.current) operation.current?.dispose(); }, []);
-  const blocked = action.pending || (disabled && result?.operation_state === 'committed');
+  const blocked = action.pending || (disabled && (rejected || result?.operation_state === 'committed'));
   const isBlocked = () => action.pending || (disabled && resolved.current);
-  const release = () => {
-    if (operation.current) onPending?.(false, operation.current.id);
-    operation.current?.dispose(); operation.current = null; retry.current = null; uncertain.current = false;
-    setStarted(false); setResult(null);
-  };
   const run = (invoke: () => Promise<BusinessResult>) => {
     if (isBlocked()) return;
     void action.run(async () => {
@@ -93,15 +75,12 @@ export function CommandForm({ children, submit, onComplete, onPending, disabled=
       const response = await invoke();
       setResult(response);
       if (response.operation_state === 'committed') {resolved.current = true; onPending?.(false, operation.current!.id); onComplete();}
-      else uncertain.current = true;
     } catch (error) {
-      if (knownRejection(error) && (!uncertain.current || !accessDenied(error))) {resolved.current = true; setRejected(true); release();}
-      else uncertain.current = true;
+      if (knownRejection(error) && !accessDenied(error)) {resolved.current = true; setRejected(true);onPending?.(false, operation.current!.id);}
       throw error;
     }
   }, false);
   };
-  const committed = result?.operation_state === 'committed';
   return <div>
     <form ref={formRef} onChange={onChange} className="business-form" onSubmit={event => {
       event.preventDefault();
@@ -109,6 +88,7 @@ export function CommandForm({ children, submit, onComplete, onPending, disabled=
       const data = new FormData(event.currentTarget);
       operation.current ??= new BusinessOperation();
       const current = operation.current;
+      setReference(current.id);
       setStarted(true);
       onPending?.(true, operation.current!.id, operation.current!);
       retry.current = () => submit(data, current);
@@ -116,19 +96,18 @@ export function CommandForm({ children, submit, onComplete, onPending, disabled=
       run(retry.current);
     }}>
       <fieldset disabled={started || action.pending || disabled} className="business-command-fields">{children}</fieldset>
-      <Button type="submit" disabled={started || disabled} busy={action.pending}>{rejected ? t.editRetry : t.save}</Button>
+      <Button type="submit" disabled={started || disabled} busy={action.pending}>{t.save}</Button>
     </form>
     {started && <>
-      <State kind={committed ? "empty" : "loading"} title={committed ? t[result.state] : t.pending} body={committed ? undefined : t.operationHelp} />
+      <p>{t.actionReference}: <bdi dir="ltr">{reference}</bdi></p>
+      <State kind={rejected ? "error" : result?.operation_state === "committed" ? "empty" : "loading"} title={rejected ? t.checkFields : result?.operation_state === "committed" ? t[result.state] : t.pending} body={rejected ? t.reviewChanges : t.operationHelp} />
       {result?.next_actor && <p>{t.responsible}: <bdi>{result.next_actor}</bdi></p>}
-      {result?.next_review_at && <p>{t.followUp}: <BeirutTime value={result.next_review_at} /></p>}
-      {!committed && <>
-        <Button disabled={blocked} onClick={() => run(() => operation.current!.recover())}>{t.recoverAction}</Button>
-        <Button disabled={blocked} onClick={() => run(() => retry.current!())}>{t.retry}</Button>
-      </>}
-      {committed && <Button disabled={blocked} onClick={() => {
+      {result?.next_review_at && <p>{t.followUp}: <bdi>{result.next_review_at}</bdi></p>}
+      <Button disabled={blocked} onClick={() => run(() => operation.current!.recover())}>{t.recoverAction}</Button>
+      <Button disabled={blocked} onClick={() => run(() => retry.current!())}>{t.retry}</Button>
+      {(rejected || (result && result.operation_state === 'committed')) && <Button disabled={blocked} onClick={() => {
         if (isBlocked() || !resolved.current) return;
-        release(); onComplete();
+        onPending?.(false, operation.current!.id); operation.current?.dispose(); operation.current = null; setStarted(false); setResult(null); setRejected(false); retry.current = null; onComplete();
       }}>{t.newAction}</Button>}
     </>}
     <Feedback error={action.error} />
