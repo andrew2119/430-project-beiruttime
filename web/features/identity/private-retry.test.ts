@@ -13,7 +13,7 @@ vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams(state.se
 vi.mock('./session',()=>({authenticatedRequest:state.invoke,useSession:()=>({access_fingerprint:'test-access'})}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:scope.client.getQueryData(optionsFor(scope,sellerApplicationRead('test-access')).queryKey) ?? {application:null},error:null,refetch:state.refetch})}));
 vi.mock('@/lib/page-speed/arrival',()=>({AnswerArrival:({children}:{children:unknown})=>children}));
-vi.mock('./shared',()=>({useIdentityCopy:()=>({locale:'en',t:new Proxy({},{get:(_target,key)=>String(key)})}),ErrorNotice:()=>null,SessionPrompt:()=>null,syntheticFile:async()=> 'DEMO: test proof'}));
+vi.mock('./shared',()=>({useIdentityCopy:()=>({locale:'en',t:new Proxy({},{get:(_target,key)=>String(key)})}),ErrorNotice:()=>null,SessionPrompt:()=>null,submittedOn:()=>'',syntheticFile:async()=> 'DEMO: test proof'}));
 import SellerView from './seller-view';
 import { PossessionForm } from './possession-view';
 import { ApiError } from '@/lib/api/client';
