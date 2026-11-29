@@ -56,7 +56,13 @@ for(const {locale,theme} of PREFERENCES){
     await expect(slot.getByRole('link',{name:buy.title})).toBeVisible();
    }
    const bar=page.getByRole('complementary',{name:t.buyBarLabel});
-   if((page.viewportSize()?.width??0)<=PHONE_WIDTH)await expect(bar.getByRole('link',{name:t.buyBarFixed})).toBeVisible();
+   if((page.viewportSize()?.width??0)<=PHONE_WIDTH){
+    // The bar steps aside while the buy box is on screen, so it never covers it, and returns once the box is scrolled past.
+    await page.locator('#watch-actions').scrollIntoViewIfNeeded();
+    await expect(bar).toBeHidden();
+    await page.evaluate(()=>window.scrollTo(0,document.getElementById('watch-actions')!.getBoundingClientRect().bottom+window.scrollY+8));
+    await expect(bar.getByRole('link',{name:t.buyBarFixed})).toBeVisible();
+   }
    else await expect(bar).toBeHidden();
    for(const old of ['Exclusive Buy Now','Reserve your watch','Finding available watches'])await expect(page.getByText(old)).toHaveCount(0);
   });

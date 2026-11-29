@@ -88,6 +88,10 @@ async function serve(page: Page) {
         current_price: price, opening_price: price, server_time: NOW.toISOString(), starts_at: minutes(-10), ends_at: minutes(50), end_version: 1,
         status: 'open', bids: [], history_truncated: false } });
     }
+    // Buy Now asks the orders side whether the watch can be bought; it answers for the demo watches the same way.
+    const stock = path.match(new RegExp(`^${API}/orders/v1/listings/([^/]+)/availability$`));
+    const held = stock ? items.findIndex((item) => item.id === decodeURIComponent(stock[1])) : -1;
+    if (stock && held >= 0) return reply({ watch_id: items[held].id, listing_id: items[held].id, sale_mode: items[held].sale_mode, status: 'available', revision: 1, is_demo: true });
     return route.continue();
   });
 }
