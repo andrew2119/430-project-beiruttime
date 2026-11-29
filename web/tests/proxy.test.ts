@@ -58,3 +58,34 @@ it.each([
   expect(response.headers.get('location')).toBe(origin + proof.destination + '?view=open');
   expect(response.headers.has('x-middleware-rewrite')).toBe(false);
 });
+
+it.each([
+  { path: '/en/search', query: '?q=Seiko&sort=newest', cookie: 'ar', destination: '/en/watches' },
+  { path: '/ar/search', query: '?q=%D8%B3%D8%A7%D8%B9%D8%A9', cookie: 'en', destination: '/ar/watches' },
+  { path: '/en/search', query: '', cookie: 'en', destination: '/en/watches' },
+])('moves the retired $path (query $query) to Watches in its own language with one permanent redirect', proof => {
+  const response = proxy(new NextRequest(origin + proof.path + proof.query, { headers: { Cookie: `bt-locale=${proof.cookie}` } }));
+  expect(response.status).toBe(308);
+  expect(response.headers.get('location')).toBe(origin + proof.destination + proof.query);
+  expect(response.headers.has('x-middleware-rewrite')).toBe(false);
+  // The address names its language, so the same redirect is right for everyone.
+  expect(response.headers.has('Cache-Control')).toBe(false);
+});
+
+it.each([
+  { cookie: '', destination: '/en/watches' },
+  { cookie: 'bt-locale=ar', destination: '/ar/watches' },
+  { cookie: 'bt-locale=invalid', destination: '/en/watches' },
+])('moves a bare /search (cookie $cookie) to $destination in one hop, query kept, and keeps that redirect out of every cache', proof => {
+  const headers = proof.cookie ? { Cookie: proof.cookie } : undefined;
+  const response = proxy(new NextRequest(origin + '/search?q=Seiko', { headers }));
+  expect(response.status).toBe(308);
+  expect(response.headers.get('location')).toBe(origin + proof.destination + '?q=Seiko');
+  expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+});
+
+it.each(['/en/watches', '/en/search/saved', '/en/searches'])('leaves %s to the language rewrite', path => {
+  const response = proxy(new NextRequest(origin + path + '?q=Seiko'));
+  expect(response.status).toBe(200);
+  expect(response.headers.has('location')).toBe(false);
+});
