@@ -1,8 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
-import { PolicyFacts } from './panel';
-import type { PolicySnapshot } from '@contracts/contracts-auction/policy';
+import { PolicyFacts, SellerActions, outcomeCopy, reasonFits, sellerChoices } from './panel';
+import type { PolicySnapshot, SellerPolicySnapshot } from '@contracts/contracts-auction/policy';
 import en from './en.json';
 import ar from './ar.json';
 vi.mock('@/features/identity/session',()=>({useSession:()=>null,authenticatedRequest:vi.fn()}));
@@ -24,4 +24,39 @@ it.each(['en','ar'] as const)('heads each auction with the watch name and a form
  expect(html).toContain('<h2>Omega Seamaster</h2>');expect(html).not.toContain(`<h2>${t.title}</h2>`);
  expect(html).toContain(`<time dateTime="2026-11-16T15:00:00Z">${new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date('2026-11-16T15:00:00Z'))}</time>`);
  expect(html).not.toContain('>2026-11-16T15:00:00Z<');expect(html).toContain(t.held);expect(html).toContain(t.frozen);
+});
+const seller=(changes:Partial<SellerPolicySnapshot>={}):SellerPolicySnapshot=>({...policy,frozen:false,mode:'bidding',schedule_state:'live',reserve_met:false,cancellation_eligible:true,...changes});
+const actions=(value:SellerPolicySnapshot,locale:'en'|'ar'='en')=>renderToStaticMarkup(createElement(SellerActions,{policy:value,locale,send:vi.fn(),done:vi.fn()}));
+it('offers the seller cancel before the start, cancel or end now once live, and nothing once anyone has bid',()=>{
+ expect(sellerChoices(seller({schedule_state:'scheduled'}))).toEqual(['cancel']);
+ expect(sellerChoices(seller())).toEqual(['cancel','seller_end']);
+ expect(sellerChoices(seller({cancellation_eligible:false}))).toEqual([]);
+ expect(actions(seller({cancellation_eligible:false}))).toBe('');
+});
+it.each(['en','ar'] as const)('shows the seller both actions on a live no-bid auction in %s, with no form until one is chosen',locale=>{
+ const t=locale==='ar'?ar:en;
+ const html=actions(seller(),locale);
+ expect(html).toContain(t.cancelAction);expect(html).toContain(t.endAction);
+ expect(html).not.toContain('<form');expect(html).not.toContain('<textarea');
+ expect(actions(seller({schedule_state:'scheduled'}),locale)).not.toContain(t.endAction);
+});
+it.each(['en','ar'] as const)('tells the seller a cancel is under way, then done, in %s',locale=>{
+ const t=locale==='ar'?ar:en;
+ const pending=renderToStaticMarkup(createElement(PolicyFacts,{locale,policy:seller({mode:'cancellation_pending',frozen:true,cancellation_eligible:false})}));
+ expect(pending).toContain(t.cancelling);expect(pending).not.toContain(t.held);
+ const done=renderToStaticMarkup(createElement(PolicyFacts,{locale,policy:seller({mode:'cancelled',frozen:true,cancellation_eligible:false})}));
+ expect(done).toContain(t.cancelled);expect(done).not.toContain(t.held);
+});
+it('counts the reason by character after trimming, as the server does',()=>{
+ expect(reasonFits('  too short ')).toBe(false);
+ expect(reasonFits('No longer for sale')).toBe(true);
+ expect(reasonFits('\u231A'.repeat(9))).toBe(false);
+ expect(reasonFits('\u{1F570}'.repeat(10))).toBe(true);
+ expect(reasonFits('x'.repeat(2000))).toBe(true);expect(reasonFits('x'.repeat(2001))).toBe(false);
+});
+it.each(['en','ar'] as const)('gives every server answer its own plain words in %s',locale=>{
+ const t=locale==='ar'?ar:en;
+ for(const code of ['seller_ended','cancellation_pending','cancelled','bids_present','cancellation_denied','seller_end_denied','stale_revision','auction_ended','auction_final','follow_up_unavailable','reason_required','revision_required','idempotency_conflict','legacy_reconciliation','forbidden','not_found'])
+  expect(outcomeCopy(code,t)).not.toBe(t.outcome_unavailable);
+ expect(outcomeCopy('something_new',t)).toBe(t.outcome_unavailable);
 });
