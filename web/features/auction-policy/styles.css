@@ -4,6 +4,8 @@
 .auction-policy-row,.auction-policy-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-space-3); flex-wrap:wrap; }
 .auction-policy-actions { justify-content:flex-start; }
 .auction-policy-panel h2,.auction-policy-panel p { margin:0; }
+/* The panel grid already spaces its rows, so the shared card head adds no gap or height of its own. */
+.auction-policy-panel>.bt-card-head { min-block-size:0; margin-block-end:0; }
 .auction-policy-panel dl { display:grid; gap:var(--ds-space-2); }
 .auction-policy-panel dl>div { display:flex; flex-wrap:wrap; gap:var(--ds-space-2); justify-content:space-between; }
 .auction-policy-panel dd { margin:0; }
