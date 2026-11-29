@@ -54,8 +54,7 @@ def test_full_additive_migration_plan():
         "L13.allocation/L13_0004_quote_commitments.sql"
     )
     assert {module.id for module in discover(modules_path)} == {
-        "L08.allocation", "L13.allocation", "L13.cancellations", "L13.journal", "L13.payments",
-        "L24.audit-references",
+        "L08.allocation", "L13.allocation", "L13.journal", "L13.payments"
     }
 
 

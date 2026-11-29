@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { PageControls, pagedRequest } from "./pagination";
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands } from "./command-form";
 import { Checkbox } from "./checkbox";
 import { useBusinessRead, directoryRead } from "./reads";
 import { Button, Card, StatusBadge } from "@beirut-time/ui/foundation";
 import type { OfficialBusiness } from "@contracts/contracts-identity/businesses";
+import type { Page } from "@contracts/contracts-identity/businesses/workspace_v2";
 import {
   BusinessEmpty,
   BusinessLoading,
@@ -17,18 +19,28 @@ import {
   Workspace,
 } from "./components";
 import { useAccessContext } from "@/shell/access-context";
-import { useSession } from "@/features/identity/session";
+import { useLocale } from "@/shell/locale-context";
+import { useSession, useSessionState } from "@/features/identity/session";
 import { usePublicBusinessDraft } from "./drafts";
+
+/** Paging shows only when there is another page to move to. */
+const morePages = (answer: Pick<Page<unknown>, "page" | "page_size" | "total">) =>
+  answer.total > answer.page_size || answer.page > 1;
 
 export default function BusinessDirectory() {
   const t = useCopy(),
+    locale = useLocale(),
     access = useAccessContext();
   const { busy, onPending, recovery } = usePendingCommands();
   const [page,setPage]=useState(1),[managedPage,setManagedPage]=useState(1);
-  const session = useSession();
+  const session = useSession(),
+    sessionState = useSessionState();
   const canManage =
     session?.principal.permissions.includes("identity.businesses.manage") ??
     false;
+  // Anyone who is neither an operator nor a member of a business is told how to join,
+  // once the session is known, so a member never sees the question while it restores.
+  const outsider = !canManage && (session ? !session.principal.organizations.length : sessionState === "signed-out");
   const {
     attachForm,
     save: saveDraft,
@@ -67,28 +79,35 @@ export default function BusinessDirectory() {
                 {business.kind === "brand" ? t.brand : t.dealer}
               </p>
               <h2>{business.public_name}</h2>
-              {business.sample && <StatusBadge tone="neutral">{t.sample}</StatusBadge>}
-              <p>{t.onboarded}</p>
               <ul>
                 {business.capabilities.map((capability) => (
                   <li key={capability}>{t[capability]}</li>
                 ))}
               </ul>
-              <small>
-                {t.recordRef}: <bdi dir="ltr">{business.id}</bdi>
-              </small>
             </Card>
           ))}
         </div>
       )}
-      {query.data && !query.isError && <PageControls answer={query.data} change={setPage} />}
+      {query.data && !query.isError && morePages(query.data) && <PageControls answer={query.data} change={setPage} />}
+      {outsider && (
+        <p>
+          {t.joinAsk}{" "}
+          <Link className="text-primary-ink underline underline-offset-2" href={`/${locale}/help#help-support`}>
+            {t.joinContact}
+          </Link>
+        </p>
+      )}
     {busy && !records ? <PendingRecovery recovery={recovery} onPending={onPending} refresh={() => void managed.refetch()} /> : null}
       {records?.items.map((business) => (
         <Card key={`${business.id}:${business.revision}`}>
           <h2>{business.public_name}</h2>
+          {business.sample && <StatusBadge tone="neutral">{t.sample}</StatusBadge>}
           <p>
             {t[business.state]} · {t.revision} {business.revision}
           </p>
+          <small>
+            {t.recordRef}: <bdi dir="ltr">{business.id}</bdi>
+          </small>
           <CommandForm disabled={busy} onPending={onPending}
             onComplete={() => { void query.refetch(); void managed.refetch(); }}
             submit={(data, operation) => operation.membership(`/v1/businesses/${business.id}`, {
@@ -107,11 +126,10 @@ export default function BusinessDirectory() {
         </Card>
       ))}
       <Feedback error={managed.error} />
-      {records && <PageControls answer={records} change={setManagedPage} disabled={busy} />}
-      <Card>
-        <h2>{t.onboard}</h2>
-        <p>{t.operatorOnly}</p>
-        {canManage && (
+      {records && morePages(records) && <PageControls answer={records} change={setManagedPage} disabled={busy} />}
+      {canManage && (
+        <Card>
+          <h2>{t.onboard}</h2>
           <CommandForm disabled={busy} onPending={onPending}
             formRef={attachForm}
             onChange={saveDraft}
@@ -183,8 +201,8 @@ export default function BusinessDirectory() {
             />
             <Checkbox name="sample" className="business-check">{t.sampleInput}</Checkbox>
           </CommandForm>
-        )}
-      </Card>
+        </Card>
+      )}
     </Workspace>
   );
 }

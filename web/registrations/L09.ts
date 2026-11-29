@@ -14,7 +14,7 @@ export default {
   navigation:[
     {id:'operator-desk',href:'/operations/dashboard',label:{en:'Operations',ar:'العمليات'},order:70,area:'operator',roles:['operator'],bottom:true},
     {id:'moderation',href:'/operations/moderation',label:{en:'Trust & safety',ar:'الثقة والسلامة'},order:71,area:'operator',roles:['operator']},
-    {id:'business-intake',href:'/business-intake',label:{en:'Technical intake',ar:'الاستلام الفني'},order:72,area:'seller',roles:['dealer','brand']}
+    {id:'business-intake',href:'/business-intake',label:{en:'Workshop intake',ar:'استلام الورشة'},order:72,area:'seller',roles:['dealer','brand']}
   ],
   dictionaries:{en,ar},
   gateway:[
@@ -27,8 +27,6 @@ export default {
     {service:'trust',path:'/v1/moderation/cases/:id/appeals',methods:['POST'],roles:accounts,maxBodyBytes:32768},
     {service:'communications',path:'/v1/operator-workspace/queues',methods:['GET'],roles:['operator']},
     {service:'communications',path:'/v1/operator-workspace/queues/:key',methods:['GET'],roles:['operator']},
-    {service:'communications',path:'/v1/audit-references',methods:['GET'],roles:['operator']},
-    {service:'communications',path:'/v1/audit-references/operations/:id',methods:['GET'],roles:['operator']},
     {service:'service-operations',path:'/v1/intake/records',methods:['GET','POST'],roles:['dealer','brand'],maxBodyBytes:65536},
     {service:'service-operations',path:'/v1/intake/records/:id',methods:['GET','PUT'],roles:['dealer','brand'],maxBodyBytes:65536},
     {service:'service-operations',path:'/v1/intake/records/:id/evidence',methods:['GET','POST'],roles:['dealer','brand'],maxBodyBytes:524288},

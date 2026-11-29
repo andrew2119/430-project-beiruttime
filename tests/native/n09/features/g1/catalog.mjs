@@ -114,7 +114,7 @@ async function publicWatches(ctx, count=1) {
   return answer.json.items.slice(0,count);
 }
 async function browse(ctx,mode) {
-  const actor=await open(ctx,'/search');
+  const actor=await open(ctx,'/watches');
   const t=await copy(ctx,'discovery');
   const [watch]=await publicWatches(ctx);
   await ctx.page.waitFor('[name="q"]',{timeout:10000});

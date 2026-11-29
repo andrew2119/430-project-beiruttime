@@ -1,8 +1,9 @@
 'use client';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { localizePath } from './paths';
-import { captureLocaleLink } from './locale-change';
+import { captureLocaleLink, crossfadeLocale } from './locale-change';
 import type { Locale } from '@beirut-time/i18n';
 export const LocaleContext = createContext<Locale | null>(null);
 export const useLocale = (fallback: Locale = 'en') => useContext(LocaleContext) ?? fallback;
@@ -27,8 +28,7 @@ export function LocaleProvider({ locale, children }: { locale: Locale; children:
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, []);
-  const change = (next: Locale) => {
-    if (next === current) return;
+  const commit = (next: Locale) => {
     const url = new URL(window.location.href);
     url.pathname = localizePath(url.pathname, next);
     document.cookie = `bt-locale=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
@@ -42,6 +42,12 @@ export function LocaleProvider({ locale, children }: { locale: Locale; children:
     setCurrent(next);
     // Merge fresh server copy and locale props into the mounted client tree.
     router.refresh();
+  };
+  // Every caller, the language row, a captured language link or the settings
+  // page, switches through the same crossfade.
+  const change = (next: Locale) => {
+    if (next === current) return;
+    crossfadeLocale(next, () => flushSync(() => commit(next)));
   };
   useEffect(() => {
     const click = (event: MouseEvent) => captureLocaleLink(event, change);

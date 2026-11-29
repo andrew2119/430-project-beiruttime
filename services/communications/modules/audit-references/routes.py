@@ -6,10 +6,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from bt_bulkheads import DependencyClient, Unavailable
-from bt_contracts_core.errors import AccessDenied
-from bt_runtime.principal import current_principal
+from bt_runtime.principal import current_principal, require_scope
 from bt_contracts.comms.audit_references.models import AuditQuery, AuditReference, OwnerPage, Source
-from bt_contracts.comms.audit_references.owner import may_read
 
 router = APIRouter(prefix='/v1/audit-references', tags=['audit references'])
 SOURCES = ('trust', 'orders', 'service-operations')
@@ -45,23 +43,20 @@ async def principal(request: Request):
 
 
 def scope(p, organization):
-    # Platform readers hold the permission at platform level; business readers hold it for the asked business.
-    if not may_read(p, organization):
-        raise AccessDenied('Permission or organization scope denied')
+    require_scope(p, 'audit.references.read', organization)
 
 
 def headers(request):
     return {'Authorization': 'Bearer ' + bearer(request), 'X-Request-ID': request.state.request_id}
 
 
-async def owner_read(request, source, path, params, missing='unavailable'):
+async def owner_read(request, source, path, params):
     try:
         async with asyncio.timeout(0.9):
             answer = await clients(request.app)[source].request('GET', path, params=params, headers=headers(request))
         if isinstance(answer, Unavailable):
             return 'unavailable', None
-        # A listing is always answered, so its 404 means the owner is not there; a lookup's 404 is the owner saying it has no such operation.
-        state = {202: 'pending', 401: 'denied', 403: 'denied', 404: missing, 409: 'stale'}.get(answer.status_code)
+        state = {202: 'pending', 401: 'denied', 403: 'denied', 409: 'stale'}.get(answer.status_code)
         if state:
             return state, None
         if answer.status_code != 200 or len(answer.content) > 262144:
@@ -118,7 +113,7 @@ async def lookup(operation_id: UUID, request: Request, response: Response, sourc
                  organization_id: UUID, expected_revision: int = Query(ge=1, le=9007199254740991), p=Depends(principal)):
     scope(p, organization_id)
     state, answer = await owner_read(request, source, '/internal/v1/audit-references/operations/' + str(operation_id),
-        {'organization_id': str(organization_id), 'expected_revision': expected_revision}, missing='empty')
+        {'organization_id': str(organization_id), 'expected_revision': expected_revision})
     item = None
     if answer is not None:
         try:

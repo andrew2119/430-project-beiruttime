@@ -45,7 +45,8 @@ class WatchFacts(Wire):
 
 class CreateDraft(Wire):
     facts: WatchFacts = Field(default_factory=WatchFacts)
-    demo_key: str | None = Field(default=None, pattern=r"^DEMO-WATCH-0[1-6]$")
+    # Sample stock keys run from DEMO-WATCH-01 to DEMO-WATCH-99, always two digits.
+    demo_key: str | None = Field(default=None, pattern=r"^DEMO-WATCH-(0[1-9]|[1-9][0-9])$")
 
 
 class SaveDraft(Wire):
