@@ -1,6 +1,5 @@
 import { request, ApiError } from '@/lib/api/client';
 import { authenticatedRequest } from '@/features/identity/session';
-import { exactMoney } from '../discovery/url-state';
 import type { QuoteInput } from '@contracts/contracts-pricing/quotes';
 export const auctionBase = '/api/web/v1/auction/v1';
 export type ScheduleReview={starts:import('@/gateway/beirut-time').BeirutInstant;ends:import('@/gateway/beirut-time').BeirutInstant};
@@ -90,21 +89,6 @@ export function displayMinor(value:number,currency:string,locale:string) {
   // Format the integer and replace only its fraction: no binary floating-point cent rounding.
   return new Intl.NumberFormat(language,{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:2})
     .formatToParts(exact/100n).map(part=>part.type==='fraction'?fraction:part.value).join('');
-}
-/** The one price format of the buying pages, the same text as the public bid history: "4,300.00 USD". */
-export function bidMoney(value:number,locale:'en'|'ar',currency='USD') {
-  if(!Number.isSafeInteger(value)||value<0) throw new Error('invalid_minor_units');
-  const exact=BigInt(value);
-  return exactMoney(`${exact/100n}.${String(exact%100n).padStart(2,'0')}`,currency,locale);
-}
-/** An amount as the buyer would type it in a bid field: "210" or "210.50". */
-export function amountText(value:number) {
-  const exact=BigInt(value),cents=exact%100n;
-  return `${exact/100n}${cents?`.${String(cents).padStart(2,'0')}`:''}`;
-}
-/** A date and time on the Beirut clock; the text around it says that it is Beirut time. */
-export function beirutTime(value:string,locale:'en'|'ar',seconds=false) {
-  return new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',...(seconds?{second:'2-digit' as const}:{})}).format(new Date(value));
 }
 export function errorCopy(error:unknown,t:Record<string,string>) {
   if(error instanceof ApiError) return t[error.code]??(error.status===403?t.denied:error.status===401?t.signin:error.status>=500?t.unavailable:t.invalid);

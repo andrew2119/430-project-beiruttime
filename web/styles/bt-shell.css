@@ -142,3 +142,15 @@
  * compatibility overrides also cover unlayered phone scroll declarations. */
 .bt-shell-content.pg-tray { --dock-room: 0px; --end-room: 0px; scroll-padding-block-end: var(--bt-space-4); }
 .bt-shell-content.pg-tray::after { content: none; }
+
+/* Logo options under review (web/shell/brand-logo.tsx); `current` keeps the rules above. */
+@layer components {
+  .bt-logo { display: inline-flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; }
+  .bt-logo[data-logo="wordmark"] { flex-direction: column; gap: 0; }
+  .bt-logo-crown { inline-size: 24px; block-size: 14px; color: var(--color-bordeaux-700); }
+  .bt-logo-flat { inline-size: 32px; block-size: 32px; flex: none; color: var(--color-bordeaux-700); }
+  .bt-logo-flat-dial { fill: var(--bt-card); }
+  .bt-logo-emblem { inline-size: 32px; block-size: 32px; flex: none; color: var(--color-bordeaux-700); }
+  .bt-logo-emblem .bt-image-frame { inline-size: 32px; }
+  [data-theme="dark"] :is(.bt-logo-crown, .bt-logo-flat, .bt-logo-emblem) { color: var(--color-bordeaux-400); }
+}

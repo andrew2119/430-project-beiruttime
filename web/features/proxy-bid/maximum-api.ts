@@ -11,8 +11,7 @@ export type MaximumQuote={
   fee_quote_id:string;amount_minor:number;currency:'USD'|'LBP';buyer_fee_minor:number;total_minor:number;
   expires_at:string;auction_revision:number;quote_revision:number;owner_id:string;access_fingerprint:string;sample:true;binding:QuoteInput;
 };
-/** `after` is the history receipt the auction had reached at `revision`; it is not sent. */
-export type MaximumIntent=Readonly<{key:string;amount_minor:number;fee_quote_id:string;revision:number;owner:string;after?:number}>;
+export type MaximumIntent=Readonly<{key:string;amount_minor:number;fee_quote_id:string;revision:number;owner:string}>;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const minor=(value:number,max=MAX_QUOTE_MINOR)=>Number.isSafeInteger(value)&&value>=0&&value<=max;
 const instant=(value:unknown)=>typeof value==='string'&&/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value)&&Number.isFinite(Date.parse(value));

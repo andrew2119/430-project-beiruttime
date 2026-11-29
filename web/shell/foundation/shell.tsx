@@ -13,6 +13,7 @@ import { ShellUpdates } from './updates';
 import { ShellProfile } from './profile';
 import { SHELL_COPY } from './copy';
 import { DemoSiteNotice } from '../demo-notice';
+import { BrandLogo, useLogoVariant } from '../brand-logo';
 import { pageOwnsToasts } from './path';
 import { fitVisualViewport, watchKeyboard } from './viewport';
 const subscribeOnline = (run:()=>void)=>{window.addEventListener('online',run);window.addEventListener('offline',run);return()=>{window.removeEventListener('online',run);window.removeEventListener('offline',run);};};
@@ -47,7 +48,7 @@ export function focusRouteHeading(main:HTMLElement|null, view:Window = window): 
   return ()=>{view.cancelAnimationFrame(frame);observer?.disconnect();};
 }
 /** The mark is the way back to the marketplace's front: Watches. */
-function BrandLink({locale}: {locale:Locale}) {return <Link href={`/${locale}/watches`} prefetch={true} className="bt-shell-brand bt-pressable"><svg className="bt-brand-mark" viewBox="0 0 43 32" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M17 7V2h9v5M17 25v5h9v-5"/><circle cx="21.5" cy="16" r="10"/><path d="M21.5 10v6l4 2M32 14h2v4h-2"/></svg><span>{SHELL_COPY[locale].brand}</span></Link>;}
+function BrandLink({locale}: {locale:Locale}) {const variant = useLogoVariant();return <Link href={`/${locale}/watches`} prefetch={true} className="bt-shell-brand bt-pressable" data-logo={variant}><BrandLogo name={SHELL_COPY[locale].brand} variant={variant}/></Link>;}
 /** Same frame exists in server HTML, while identity and route answers restore.
  * There is no auth animation or duplicate boot shell to hand off at hydration. */
 export function FoundationShell({locale,entries,path,children,accessRevision=0}: {locale:Locale;entries:NavEntry[];path:string;children:ReactNode;accessRevision?:number}) {
