@@ -1,8 +1,5 @@
-import { LandingRedirect } from '@/shell/foundation/landing';
-
-/** The bare address has no page of its own: it shows the shared loading frame
- * until the landing rule answers, then replaces itself with the person's landing
- * page in the reader's language. */
-export default function Home() {
-  return <LandingRedirect/>;
-}
+import { redirect } from 'next/navigation';
+import { getLocale } from '@/shell/locale';
+/** The front of the marketplace is Watches; the bare address leads there in the reader's language. */
+export default async function Home() { redirect(`/${await getLocale()}/watches`); }
+export async function generateMetadata() { return {title:{absolute:(await getLocale()) === 'ar' ? 'الساعات · بيروت تايم' : 'Watches · Beirut Time'}}; }
