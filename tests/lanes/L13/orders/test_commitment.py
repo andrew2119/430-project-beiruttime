@@ -120,3 +120,46 @@ async def test_v1_fence_remains_conservatively_committed(market):
         c, service, watch, "withdraw", uuid4(), 2, "withdraw", "catalog"
     )
     assert result.json()["code"] == "watch_committed"
+
+
+async def test_auction_release_frees_only_the_empty_fence_of_that_auction(market):
+    app, c, user, service, stock, *_ = market
+    watch = await stock("auction")
+    auction = uuid4()
+    opened = await execute(c, service, watch, "auction_open", auction, 1, "open")
+    assert opened.json()["status"] == "succeeded", opened.text
+    other = await execute(c, service, watch, "auction_release", uuid4(), 2, "other")
+    assert other.json()["code"] == "watch_committed", other.text
+    catalog = await execute(
+        c, service, watch, "auction_release", auction, 2, "catalog", "catalog"
+    )
+    assert catalog.status_code == 403, catalog.text
+    released = await execute(c, service, watch, "auction_release", auction, 2, "free")
+    assert released.json()["status"] == "succeeded", released.text
+    assert released.json()["watch"]["status"] == "available"
+    assert released.json()["watch"]["source_id"] is None
+    assert released.json()["watch"]["revision"] == 3
+    again = await execute(c, service, watch, "auction_release", auction, 2, "free")
+    assert again.json() == released.json()
+    state = await c.get(
+        "/internal/v2/watches/" + watch["watch_id"], headers=service("auction")
+    )
+    assert state.json()["status"] == "available"
+    reopened = await execute(c, service, watch, "auction_open", uuid4(), 3, "reopen")
+    assert reopened.json()["status"] == "succeeded", reopened.text
+
+
+async def test_auction_release_never_frees_a_watch_with_a_committed_bid(market):
+    app, c, user, service, stock, *_ = market
+    watch = await stock("auction")
+    auction = uuid4()
+    await execute(c, service, watch, "auction_open", auction, 1, "open")
+    bid = await execute(c, service, watch, "first_bid", auction, 2, "bid")
+    assert bid.json()["watch"]["auction_committed"] is True, bid.text
+    released = await execute(c, service, watch, "auction_release", auction, 3, "free")
+    assert released.json()["code"] == "watch_committed", released.text
+    state = await c.get(
+        "/internal/v2/watches/" + watch["watch_id"], headers=service("auction")
+    )
+    assert state.json()["status"] == "fenced"
+    assert state.json()["auction_committed"] is True

@@ -143,6 +143,40 @@ async def commitment(
             if not empty_auction or row["source_id"] != body.source_id:
                 return denied("watch_committed", row)
             state, committed = "fenced", True
+        elif body.kind == "auction_release":
+            # Only the auction that holds the fence, and only while no bid is committed.
+            if not empty_auction or row["source_id"] != body.source_id:
+                return denied("watch_committed", row)
+            row = await tx.fetchrow(
+                """UPDATE l08_watches SET status='available',source_id=NULL,source_kind=NULL,
+                revision=revision+1 WHERE id=$1 RETURNING *""",
+                body.watch_id,
+            )
+            await audit(
+                tx,
+                body.watch_id,
+                "service:" + caller,
+                body.kind,
+                body.reason.strip() or "No-bid auction cancelled",
+                row["revision"],
+            )
+            await record_fact(
+                tx,
+                request.state.request_id,
+                "commitment-changed",
+                body.watch_id,
+                row["revision"],
+                {
+                    "listing_id": str(body.listing_id),
+                    "status": row["status"],
+                    "kind": body.kind,
+                },
+            )
+            return {
+                "status": "succeeded",
+                "watch": watch_fact(row),
+                "resource_id": str(body.watch_id),
+            }
         else:
             if not (ordinary or empty_auction):
                 return denied("watch_committed", row)
