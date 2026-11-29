@@ -231,6 +231,9 @@ async def test_catalog_accepts_auction_command_events(runtime, monkeypatch):
         async def principal(self, request):
             return principal
 
+        async def seller(self, request):
+            return principal
+
         async def listing(self, request, listing_id):
             assert listing_id == listing
             return {'id': str(listing), 'watch_id': str(watch), 'seller_id': str(seller),

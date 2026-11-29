@@ -50,10 +50,13 @@ test('a language-only change keeps focus on the language row and the scroll wher
   await expect(page.locator('main h1')).not.toBeFocused();
   const row = page.locator('.bt-shell-rail').getByRole('button', { name: 'English' });
   await expect(row).toBeFocused();
-  expect(await page.locator('main').evaluate(node => node.scrollTop)).toBeCloseTo(before, -1);
+  // The new language's page may be shorter, so it keeps the old scroll as far as it can reach.
+  const after = await page.locator('main').evaluate(node => ({ top: node.scrollTop, reach: node.scrollHeight - node.clientHeight }));
+  expect(after.top).toBeCloseTo(Math.min(before, after.reach), -1);
 });
 
-test('the language switch cross-fades once and settles in the new direction', async ({ page }) => {
+test('the language switch cross-fades once and settles in the new direction', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.use.contextOptions?.reducedMotion === 'reduce', 'reduced motion switches without the cross-fade; the reduced motion block covers it');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/en/watches');
   await page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' }).click();
@@ -64,7 +67,7 @@ test('the language switch cross-fades once and settles in the new direction', as
 });
 
 test.describe('reduced motion', () => {
-  test.use({ reducedMotion: 'reduce' });
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
   test('the language switch changes in place without a cross-fade', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/en/watches');

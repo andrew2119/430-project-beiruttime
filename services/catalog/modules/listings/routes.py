@@ -415,6 +415,36 @@ async def report_subject(listing_id: UUID, request: Request):
     }
 
 
+POSSESSION_REVIEW = ("identity.private-seller.assign", "identity.private-seller.review")
+
+
+@router.get("/v1/operator/possession-listings")
+async def possession_listings(request: Request, ids: str = Query(..., max_length=1900)):
+    """Titles and watch references of private listings on the possession review desk."""
+    person = await principal(request)
+    if person.actor.organization_id or not any(item in person.permissions for item in POSSESSION_REVIEW):
+        raise AccessDenied("Current possession review permission required")
+    try:
+        wanted = sorted({UUID(item) for item in ids.split(",")})
+    except ValueError:
+        raise PublicError("invalid_listing", "Choose valid listings.", status=422) from None
+    if not 1 <= len(wanted) <= 50:
+        raise PublicError("invalid_listing", "Choose between 1 and 50 listings.", status=422)
+    async with request.app.state.pool.acquire() as tx:
+        rows = await tx.fetch(
+            "SELECT id,revision,status,physical_watch_id,facts FROM catalog_listings"
+            " WHERE id=ANY($1::uuid[]) AND organization_id IS NULL ORDER BY id",
+            wanted,
+        )
+    items = []
+    for row in rows:
+        watch = unpack(row["facts"]) or {}
+        items.append(dict(id=str(row["id"]), revision=row["revision"], status=row["status"],
+                          watch_id=str(row["physical_watch_id"]), brand=watch.get("brand"),
+                          model=watch.get("model"), reference=watch.get("reference")))
+    return {"items": items}
+
+
 @router.get("/v1/listings/{listing_id}/publication")
 async def publication(listing_id: UUID, request: Request):
     # A minimal public, canonical publication proof for downstream sale commands.

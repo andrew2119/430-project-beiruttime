@@ -1,6 +1,5 @@
 """Current internal publication authority with a serialized review boundary."""
 import asyncio
-from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 
@@ -92,21 +91,21 @@ async def validate(body: Binding, request: Request, response: Response,
         result = dict(binding, state="denied", revision=revision, current=True,
                       duplicate_review="denied", pending_reason=None, next_actor=None, next_review_at=None)
         if allowed:
-            result.update(state="pending", duplicate_review="required", pending_reason="listing_review_required", next_actor="assigned_reviewer",
-                          next_review_at=datetime.now(timezone.utc) + timedelta(hours=24))
             provider = getattr(request.app.state, "listing_eligibility_review", None)
-            if provider is not None:
-                try:
-                    async with asyncio.timeout(2):
-                        # The provider must hold canonical review and duplicate fences until this transaction ends.
-                        decision = await provider.validate(tx, dict(binding))
-                    proof = PublicationEligibility.model_validate(decision)
-                    projected = proof.model_dump(mode="json")
-                    if any(projected[name] != value for name, value in binding.items()):
-                        raise ValueError("Review binding differs")
-                    if proof.state == "eligible" and (not proof.current or proof.duplicate_review != "clear"):
-                        raise ValueError("Review is not current")
-                    result = projected
-                except (TimeoutError, OSError, ValidationError, ValueError, TypeError):
-                    pass
+            try:
+                if provider is None:
+                    raise OSError("Listing review is not connected")
+                async with asyncio.timeout(2):
+                    # The provider must hold canonical review and duplicate fences until this transaction ends.
+                    decision = await provider.validate(tx, dict(binding))
+                proof = PublicationEligibility.model_validate(decision)
+                projected = proof.model_dump(mode="json")
+                if any(projected[name] != value for name, value in binding.items()):
+                    raise ValueError("Review binding differs")
+                if proof.state == "eligible" and (not proof.current or proof.duplicate_review != "clear"):
+                    raise ValueError("Review is not current")
+                result = projected
+            except (TimeoutError, OSError, ValidationError, ValueError, TypeError):
+                # An unanswered review is an outage, never a reviewer's queue.
+                raise PublicError("listing_review_unavailable", "Listing review is temporarily unavailable.", status=503) from None
         return PublicationEligibility.model_validate(result).model_dump(mode="json")

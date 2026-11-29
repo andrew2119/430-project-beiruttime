@@ -102,7 +102,7 @@ class AuctionEngine:
         return outcome
 
     async def create(self, request, command):
-        principal = await self.dependencies.principal(request)
+        principal = await self.dependencies.seller(request)
         require_scope(principal, 'identity.listings.publish', principal.actor.organization_id)
         key = key_for(request)
         digest = fingerprint('create', command.listing_id, command)
@@ -176,7 +176,7 @@ class AuctionEngine:
             raise AccessDenied('Not the listing owner')
 
     async def update_rules(self, request, auction_id, command):
-        principal = await self.dependencies.principal(request)
+        principal = await self.dependencies.seller(request)
         require_scope(principal, 'identity.listings.publish', principal.actor.organization_id)
         key = key_for(request)
         revision = request.headers.get('if-match', '').strip('"')

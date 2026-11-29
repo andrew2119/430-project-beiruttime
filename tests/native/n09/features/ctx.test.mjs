@@ -97,3 +97,46 @@ test('browser start failures report a known reason and the failed command, never
   assert.equal(ctx.launchReason?.(Object.assign(new Error('EACCES: permission denied, access \'/opt/secret/chrome\''),{code:'EACCES'})),'EACCES');
   assert.equal(ctx.launchReason?.(Object.assign(new Error('/opt/secret/chrome failed'),{method:'/opt/secret'})),'unexpected error');
 });
+
+// Stands in for Chrome starting on a cold machine: it answers the first command after startDelay, and with
+// dropPipe it closes its end of the command pipe at that moment, the way a dying browser does, so the next
+// command meets a broken pipe. It exits on SIGTERM.
+const startingBrowser=({startDelay=0,dropPipe=false})=>`#!${process.execPath}
+const {Socket}=require('node:net');
+const replies=new Socket({fd:4,readable:false,writable:true});let buffer='';
+const commands=new Socket({fd:3,readable:true,writable:false});
+const answer=(id,method)=>replies.write(JSON.stringify({id,result:method==='Target.createTarget'?{targetId:'page'}:method==='Target.attachToTarget'?{sessionId:'page'}:{}})+'\\0');
+commands.on('data',chunk=>{
+  buffer+=chunk;let end;
+  while((end=buffer.indexOf('\\0'))>=0) {
+    const {id,method}=JSON.parse(buffer.slice(0,end));buffer=buffer.slice(end+1);
+    if(method!=='Target.createTarget'){answer(id,method);continue;}
+    if(${dropPipe})commands.destroy();
+    setTimeout(()=>answer(id,method),${startDelay});
+  }
+});
+setInterval(()=>{},1000);
+process.on('SIGTERM',()=>process.exit(0));
+`;
+async function startSession(source,temporary,root) {
+  const browserPath=join(root,'browser');await writeFile(browserPath,source,{mode:0o700});
+  const directory=await mkdtemp(join(temporary,'bt-session-'));
+  return ctx.serveSession({config:{browserPath,origin:'http://127.0.0.1:9',cell},socket:join(directory,'page.sock'),directory},
+    undefined,{listen:quietServer,secure:async()=>{}});
+}
+
+test('a browser that drops its command pipe during start reports why and leaves nothing behind',async()=>{
+  await withTemporaryFolder(async({root,temporary})=>{
+    const failure=await startSession(startingBrowser({startDelay:200,dropPipe:true}),temporary,root).then(()=>null,error=>error);
+    assert.equal(ctx.launchReason(failure),'Browser closed in Target.attachToTarget');
+    assert.deepEqual(await readdir(temporary),[]);
+  });
+});
+
+test('a browser that takes longer than one command budget to start still opens',{timeout:45000},async()=>{
+  await withTemporaryFolder(async({root,temporary})=>{
+    const handle=await startSession(startingBrowser({startDelay:13000}),temporary,root);
+    await handle.close();
+    assert.deepEqual(await readdir(temporary),[]);
+  });
+});

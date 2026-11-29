@@ -8,15 +8,15 @@ import { ComponentBoard } from '../internal/components/client';
 import { PageFrame, PageHeader, PageLoading } from '../shell/foundation/page';
 import { shellForPath, usesFoundationShell, shellPath, pageOwnsToasts } from '../shell/foundation/path';
 import { AboutPage } from '../shell/foundation/about';
-import { HomePage } from '../shell/foundation/home';
 import { SettingsPage } from '../shell/settings';
 import { LocaleContext } from '../shell/locale-context';
 import { StartingPage } from '../internal/page/view';
 import { demoAnswer } from '../internal/page/demo-data';
 import { TEXT } from './fixtures/worst-case';
+const redirect = vi.hoisted(()=>vi.fn());
 const state = vi.hoisted(()=>({client:false,path:'/en/internal/page',phone:false,locale:'en' as 'en'|'ar',answer:undefined as unknown,isFetching:false,isError:false}));
 vi.mock('react',async()=>{const real = await vi.importActual<typeof import('react')>('react');return {...real,useSyncExternalStore:(subscribe:unknown,get:()=>unknown,server:()=>unknown)=>state.client ? get() : server()};});
-vi.mock('next/navigation',()=>({usePathname:()=>state.path.split('?')[0],useSearchParams:()=>new URLSearchParams(state.path.split('?')[1] ?? ''),useRouter:()=>({prefetch:vi.fn()})}));
+vi.mock('next/navigation',()=>({redirect,usePathname:()=>state.path.split('?')[0],useSearchParams:()=>new URLSearchParams(state.path.split('?')[1] ?? ''),useRouter:()=>({prefetch:vi.fn()})}));
 vi.mock('next/link',()=>({default:({href,children,prefetch,...props}:Record<string,unknown>)=>{void prefetch;return <a href={String(href)} {...props}>{children as never}</a>;},useLinkStatus:()=>({pending:false})}));
 vi.mock('next/dynamic',()=>({default:()=>()=>null}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:null,roles:['public']})}));
@@ -55,22 +55,21 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
       state.locale=locale;
       for (const [path,page,title] of [
         ['/about',<AboutPage key="about"/>,locale === 'ar' ? 'بيروت' : ''],
-        ['/',<HomePage key="home" entries={entries}/>,locale === 'ar' ? 'لوحة التحكم' : 'Dashboard'],
         ['/settings',<SettingsPage key="settings"/>,locale === 'ar' ? 'الإعدادات' : 'Settings'],
       ] as const) {
         const html=show(path,page);
         expect(html.match(/<main\b/g)).toHaveLength(1);
         expect(html.match(/<h1\b/g)).toHaveLength(1);
         expect(html.match(/data-toast-outlet/g)).toHaveLength(1);
-        expect(html).toContain('bt-page-header bt-header hx-wrap hx-sys hx-onpage');expect(html).toContain('bt-header-panel hx-head');expect(html).toContain('bt-header-titlerow');expect(html).toContain(title);
+        expect(html).toContain('bt-page-header hx-wrap hx-sys hx-onpage');expect(html).toContain('hx-head');expect(html).toContain('hx-titlerow');expect(html).toContain(title);
         expect(html).not.toContain(`href="/${locale === 'en' ? 'ar' : 'en'}/account"`);
         if (path === '/about') expect(html).toContain(`href="/${locale}"`);
-        if (path === '/settings') {expect(html).toContain('id="settings-language"');expect(html).toContain('bt-segmented');expect(html).not.toContain('proto-set-');expect(html).toContain('bt-settings-index');expect(html).toContain('bt-settings-tabs');expect(html).toContain('hx-tabs');expect(html).toContain('data-look="pane"');expect(html).toContain('bt-header-tabs-ruler');expect(html).toContain('bt-settings-shot');}
+        if (path === '/settings') {expect(html).toContain('id="settings-language"');expect(html).toContain('bt-segmented');expect(html).not.toContain('proto-set-');expect(html).toContain('bt-settings-index');expect(html).toContain('bt-settings-tabs');expect(html).toContain('hx-tabs');expect(html).toContain('data-look="pane"');expect(html).toContain('hx-tabs-ruler');expect(html).toContain('bt-settings-shot');}
       }
     }
   });
   it('all frame states use the real shared composition with whole words, counts and labeled shapes',()=>{
-    const html=renderToStaticMarkup(<PageFrame><PageHeader title={'نور '.repeat(100)} lead="Long content" count="١٠٤٬٢٣٣٬٩١٨" actions={<button type="button">A whole action</button>}/></PageFrame>);expect(html.match(/<h1\b/g)).toHaveLength(1);expect(html).toContain('bt-header-title');expect(html).toContain('١٠٤٬٢٣٣٬٩١٨');expect(html).not.toContain('title=');const wait=renderToStaticMarkup(<PageLoading label="Loading page"/>);expect(wait).toContain('role="status"');expect(wait.match(/bt-row-skeleton"/g)).toHaveLength(3);
+    const html=renderToStaticMarkup(<PageFrame><PageHeader title={'نور '.repeat(100)} lead="Long content" count="١٠٤٬٢٣٣٬٩١٨" actions={<button type="button">A whole action</button>}/></PageFrame>);expect(html.match(/<h1\b/g)).toHaveLength(1);expect(html).toContain('hx-title');expect(html).toContain('١٠٤٬٢٣٣٬٩١٨');expect(html).not.toContain('title=');const wait=renderToStaticMarkup(<PageLoading label="Loading page"/>);expect(wait).toContain('role="status"');expect(wait.match(/bt-row-skeleton"/g)).toHaveLength(3);
   });
   it('actual starting page keeps retained/empty data visible and only has shapes without an answer',()=>{
     const render=()=>show('/internal/page',<StartingPage locale={state.locale}/>);
@@ -88,7 +87,7 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         const html=show('/internal/page',<StartingPage locale={locale}/>);
         const anchors=(source:string)=>source.match(/<a\b[^>]*>/g) ?? [];
         const navigation=html.match(/<nav class="bt-shell-navigation"[^>]*>(.*?)<\/nav>/)?.[1];
-        const header=html.match(/<div class="bt-header-nav hx-navrow"[^>]*>(.*?)<\/div>/)?.[1];
+        const header=html.match(/<div class="hx-navrow"[^>]*>(.*?)<\/div>/)?.[1];
         const paging=html.match(/<div class="bt-page-tools"[^>]*>(.*?)<\/div>/)?.[1];
         expect(navigation).toBeDefined();expect(header).toBeDefined();expect(paging).toBeDefined();
         for (const [source,count] of [[navigation,1],[header,2],[paging,2]] as const) {
@@ -98,6 +97,14 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         expect(anchors(paging ?? '').filter(link=>link.includes('aria-disabled="true"'))).toHaveLength(1);
       }
     }
+  });
+  it('the bare address leads to Watches in the reader\'s language, and no destination is the Dashboard',async()=>{
+    const {default:Home}=await import('../app/(home)/page');
+    for (const locale of ['en','ar'] as const) {state.locale=locale;redirect.mockClear();await Home();expect(redirect).toHaveBeenCalledOnce();expect(redirect).toHaveBeenCalledWith(`/${locale}/watches`);}
+    const {default:foundation}=await import('../registrations/L00');
+    expect(foundation.navigation.some(entry=>entry.id === 'home' || entry.href === '')).toBe(false);
+    expect(JSON.stringify(foundation.navigation)).not.toMatch(/Dashboard|لوحة التحكم/);
+    for (const locale of ['en','ar'] as const) {state.locale=locale;const html=show('/settings',<SettingsPage/>);expect(html).toMatch(new RegExp(`<a [^>]*href="/${locale}/watches"[^>]*>(?:<[^>]+>)*${locale === 'ar' ? 'العودة إلى الساعات' : 'Back to watches'}`));expect(html).not.toMatch(/Back to dashboard|لوحة التحكم/);}
   });
   it('the single intentional legacy-visible change is the bilingual default tab-title format',async()=>{
     const {generateMetadata}=await import('../app/layout');state.locale='en';expect((await generateMetadata()).title).toEqual({default:'Time well chosen · Beirut Time',template:'%s · Beirut Time'});state.locale='ar';expect((await generateMetadata()).title).toEqual({default:'للوقت حُسن الاختيار · بيروت تايم',template:'%s · بيروت تايم'});
@@ -114,8 +121,8 @@ it('canonical headers retain the shared sticky and measured responsive recipes',
   expect(header).toContain('<StickyHeader wrap={wrap}/>');
   expect(header).toContain('useTitleFit(row)');
   expect(header).toContain('useHeaderTips(wrap)');
-  for(const row of ['bt-header-zone','bt-header-panel','bt-header-titlerow','bt-header-ident','bt-header-tblock','bt-header-titleline','bt-header-actions','bt-header-nav']) expect(header).toContain(row);
+  for(const row of ['hx-zone','hx-head','hx-titlerow','hx-ident','hx-tblock','hx-titleline','hx-actions','hx-navrow']) expect(header).toContain(row);
   expect(read('../shell/settings.tsx')).toContain('<HeaderTabs items={sections}');
-  expect(read('../styles/page-header.css')).toContain('@container bt-header (max-width: 30rem)');
+  expect(read('../styles/page-header.css')).toContain('@container hx (max-width: 30rem)');
   expect(read('../styles/sticky.css')).toContain('position: sticky');
 });

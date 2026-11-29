@@ -398,12 +398,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // lookup, then reads the lot and database clock on one pool connection.
   ['auction', 'GET', '/v2/seller/auctions/:id/policy', standardCallMs + pooledReadMs + dbCommandMs + localWorkMs],
 
-  // orders_dependencies gives principal, listing and quote calls 1.2 s each.
-  // allocation/routes reserve checks replay in the pool before the transaction.
-  // Its 14 commands include three from orders_kernel.command (operation lock,
-  // replay and receipt), watch lock, clock, order insert, watch update, two
-  // audit rows, two reservation event rows, one notice and two payment notice writes.
-  ['orders', 'POST', '/v1/reservations', 2 * standardCallMs + pooledReadMs + transactionMs(14) + localWorkMs],
   // allocation/routes orders and operation resolve the principal via
   // orders_dependencies (1.2 s) and each runs one pool query.
   ['orders', 'GET', '/v1/orders', standardCallMs + pooledReadMs + localWorkMs],

@@ -68,6 +68,8 @@
 .discovery-zoom-scroll>.discovery-photo { inline-size:1400px; block-size:1400px; max-inline-size:none; }
 .discovery-text-link { color:var(--primary-ink); }
 .discovery-text-link:hover { text-decoration:underline; }
+/* The credits link stands alone under the results, so it keeps a full touch target. */
+.discovery-help>.discovery-text-link { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); }
 .live-auction-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-space-4); }
 .live-auction-heading h2 { font-size:1rem; }
 .live-auction-stats { display:flex; flex-wrap:wrap; gap:var(--ds-space-6); align-items:center; margin-block:var(--ds-space-4); }

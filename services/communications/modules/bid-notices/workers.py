@@ -14,7 +14,7 @@ async def bridge(app, stop):
         for name in ('identity', 'auction')}
     inbox = DependencyClient('inbox', os.environ.get('COMMUNICATIONS_URL', 'http://communications:8000'),
         timeout=1.2, concurrency=1)
-    key = os.environ.get('BT_SERVICE_AUTH_PRIVATE_KEY', '')
+    key = os.environ.get('BT_SERVICE_AUTH_PRIVATE_KEY', '').replace('\\n','\n')
     try:
         if not key:
             await stop.wait()

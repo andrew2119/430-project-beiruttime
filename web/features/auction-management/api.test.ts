@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/features/identity/session',()=>({authenticatedRequest:vi.fn()}));
 import { authenticatedRequest } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
-import { command, displayMinor, incrementBands, minor, quotePreview } from './api';
+import { command, displayMinor, errorCopy, incrementBands, minor, quotePreview } from './api';
 import en from './en.json';
 import ar from './ar.json';
 const send=vi.mocked(authenticatedRequest);
@@ -44,3 +44,8 @@ describe('a real fee preview is required before confirmation',()=>{
   it.each([{id:'not-a-uuid'},{owner_id:auction},{subject_id:owner},{subject_revision:1},{purpose:'purchase'},{currency:'LBP'},{price_minor:410001},{sample:false},{source_verified:true},{schedule_id:'sample-v1'},{schedule_id:'production-v1'},{revision:0},{minor_unit_exponent:0},{buyer_fee_minor:NaN},{payable_minor:Infinity},{payable_minor:409999},{payable_minor:9000000000000001},{expires_at:'2026-11-04T12:00:00'}])('rejects malformed, cross-owner or stale preview %s',change=>expect(()=>validate({...preview,...change})).toThrow(ApiError));
 });
 it('has complete Arabic and English feature keys',()=>expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort()));
+it.each([['en',en],['ar',ar]] as const)('asks a person in two selling businesses to choose the represented business in %s',(_,t)=>{
+  const answer=errorCopy(new ApiError(409,'seller_scope_required','',{organizations:['a','b']}),t);
+  expect(answer).toBe(t.seller_scope_required);
+  expect(answer).not.toBe(t.invalid);
+});

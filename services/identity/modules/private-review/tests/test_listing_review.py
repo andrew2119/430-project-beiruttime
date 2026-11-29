@@ -76,6 +76,42 @@ async def test_private_approval_duplicate_and_identity_change():
 
 
 @pytest.mark.asyncio
+async def test_waiting_listing_names_who_acts_next():
+    from dataclasses import asdict
+    from datetime import timedelta
+    import json
+    module = next(m for m in discover(MODULES) if m.id == 'L02.private-review')
+    provider = module.load('listing_review.py:ReviewProvider')()
+    transitions = module.load('listing_review.py:possession')
+    listing, actor, watch = uuid4(), uuid4(), uuid4()
+    binding = dict(schema_version='listing-eligibility.v1', operation_id='test-waiting',
+                   subject_id=str(listing), listing_id=str(listing), actor_id=str(actor), watch_id=str(watch),
+                   organization_id=None, expected_revision=1, identity_digest='0' * 64)
+    tx = Transaction()
+
+    async def step(proof=None):
+        if proof is not None:
+            tx.rows[listing]['proof'] = json.dumps(asdict(proof), default=str)
+        result = PublicationEligibility.model_validate(await provider.validate(tx, binding))
+        assert result.state == 'pending' and result.current
+        return result.pending_reason, result.next_actor, result.next_review_at
+
+    reason, role, _ = await step()
+    assert (reason, role) == ('possession_proof_required', 'seller')
+    facts = module.load('listing_review.py:facts')(binding)
+    now, challenge, reviewer = datetime.now(timezone.utc), uuid4(), uuid4()
+    proof = transitions.issue(facts, actor, challenge, '123456', now)
+    assert await step(proof) == ('possession_proof_required', 'seller', now + timedelta(hours=24))
+    proof = transitions.submit(proof, facts, actor, 1, challenge, '123456', uuid4(), now, evidence_owned=True)
+    assert await step(proof) == ('possession_review_required', 'operator', now + timedelta(hours=24))
+    proof = transitions.assign(proof, facts, 2, reviewer, operator_permitted=True, reviewer_qualified=True)
+    assert await step(proof) == ('possession_review_required', 'assigned_reviewer', now + timedelta(hours=24))
+    proof = transitions.decide(proof, facts, reviewer, 3, 1, 'correction', 'Photo is too dark', reviewer_qualified=True)
+    reason, role, _ = await step(proof)
+    assert (reason, role) == ('possession_proof_required', 'seller')
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('organization', [uuid4(), uuid4()])
 async def test_business_stock_admission_without_private_proof(organization):
     module = next(m for m in discover(MODULES) if m.id == 'L02.private-review')

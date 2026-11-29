@@ -181,6 +181,18 @@ export default {
     },
     {
       service: "identity",
+      path: "/v1/listing-reviews",
+      methods: ["GET"],
+      roles: ["operator"],
+    },
+    {
+      service: "identity",
+      path: "/v1/listing-reviews/:id/review",
+      methods: ["GET"],
+      roles: ["operator"],
+    },
+    {
+      service: "identity",
       path: "/v1/listing-reviews/:id/challenges",
       methods: ["POST"],
       roles: ["private_seller", "dealer", "brand"],

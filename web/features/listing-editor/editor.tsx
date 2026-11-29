@@ -229,7 +229,8 @@ function DraftEditor({
       setFacts(result.facts);
       setNotice(t.published);
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status < 500 && ![401, 403].includes(cause.status)) {
+      // A publication waiting for review keeps its operation, so checking again asks about the same request.
+      if (cause instanceof ApiError && cause.status < 500 && ![401, 403].includes(cause.status) && cause.code !== "publication_review_pending") {
         pendingPublication.current = null;
         setPublicationUncertain(false);
         publicationKey.current = crypto.randomUUID();

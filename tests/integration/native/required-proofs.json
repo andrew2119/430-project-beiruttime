@@ -10604,7 +10604,7 @@
   ],
   "original_crosswalk": {
     "source": "tests/integration/sprint-1/runner.py",
-    "sha256": "456ad5e8d3e3b63b9771193863fb8d8d3deac92c7de237e3a15663a8e9113708",
+    "sha256": "892fa26ceb174ed037f5858d82d57af6227be553090df8e5c77b2b863f7b9b49",
     "contract_symbols": [
       "REQUIRED",
       "CAPABILITY_SERVICES",

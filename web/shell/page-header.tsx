@@ -1,37 +1,25 @@
 'use client';
-/* The older page-header entry point. The header itself lives in foundation/page.tsx;
- * this adapter keeps the older call sites' names (`nav` for the tab row) and the list
- * page's layout wrapper. */
-import type { ReactNode } from 'react';
-import { PageHeader as Header, type PageHeaderProps as HeaderProps } from './foundation/page';
-export { HeaderTabs, type HeaderAction } from './foundation/page';
-
-export type PageHeaderProps = Omit<HeaderProps, 'tabs'> & { nav?: ReactNode };
-
-export function PageHeader({ title, count, sub, back, family, lead, media, tag, actions, tools, views, search, nav, status, notice }: PageHeaderProps) {
-  return <Header title={title} count={count} sub={sub} back={back} family={family} lead={lead} media={media} tag={tag} actions={actions}
-    tools={tools} views={views} search={search} tabs={nav} status={status} notice={notice}/>;
+import { useRef, type ReactNode } from 'react';
+import { Search, type LucideIcon } from 'lucide-react';
+import { Button } from '@beirut-time/ui';
+import { cn } from '@/lib/utils';
+import { StickyHeader } from './sticky-header';
+import { TipBubble, useHeaderTips, useTitleFit } from './header-tips';
+export { HeaderTabs } from '@beirut-time/ui';
+export type HeaderAction = { id: string; label: string; icon: LucideIcon; primary?: boolean; disabled?: boolean; busy?: boolean; onSelect?: () => void; phoneLabel?: string };
+export type PageHeaderProps = { title: ReactNode; count?: ReactNode; lead?: ReactNode; media?: ReactNode; tag?: ReactNode; actions?: HeaderAction[]; tools?: ReactNode; views?: ReactNode; nav?: ReactNode; status?: ReactNode; notice?: ReactNode; search?: { label: string; placeholder: string; value: string; onChange: (value: string) => void } };
+/** Shared Calm card DOM and recipe. Domain queries and actions remain page-owned. */
+export function PageHeader(p: PageHeaderProps) {
+  const wrap=useRef<HTMLDivElement>(null);
+  const tip=useHeaderTips(wrap);
+  const row=useRef<HTMLDivElement>(null);
+  const fit=useTitleFit(row);
+  return <div ref={wrap} className="hx-wrap hx-sys hx-onpage"><TipBubble tip={tip}/><StickyHeader wrap={wrap}/><div className="hx-zone"><header className="hx-head" data-opt="A" data-nav={p.nav?'':undefined}>
+    {p.lead && <div className="hx-lead">{p.lead}</div>}
+    <div ref={row} className="hx-titlerow" data-media={p.media?'':undefined} data-fit={fit||undefined}><div className="hx-ident">{p.media && <div className="hx-media">{p.media}</div>}<div className="hx-tblock"><div className="hx-titleline"><h1 className="hx-title">{p.title}</h1>{p.tag}</div>{p.count!=null && <p className="hx-count">{p.count}</p>}</div></div><div className="hx-actions">{p.actions?.map(a=><Button key={a.id} type="button" chonk size="sm" variant={a.primary?'default':'outline'} className={`hx-act${a.primary?' hx-act-primary':''}`} aria-label={a.label} aria-busy={a.busy||undefined} disabled={a.disabled||a.busy} data-hx-tip={a.label} onClick={a.onSelect}><a.icon className={a.busy?'motion-safe:animate-spin':undefined} aria-hidden="true"/><span className={`hx-act-label${a.primary&&a.phoneLabel?' hx-act-label-desk':''}`}>{a.label}</span>{a.primary&&a.phoneLabel && <span className="hx-act-label hx-act-label-phone">{a.phoneLabel}</span>}</Button>)}</div></div>
+    {p.views && <div className="hx-row hx-views-row"><div className="hx-scroll hx-group">{p.views}</div></div>}
+    {(p.tools||p.search) && <div className="hx-row hx-tools-row">{p.search && <label className="hx-search"><Search aria-hidden="true"/><span className="sr-only">{p.search.label}</span><input type="search" className="pg-search-field" placeholder={p.search.placeholder} value={p.search.value} onChange={e=>p.search?.onChange(e.target.value)}/></label>}{p.tools}</div>}
+    {p.nav && <div className="hx-navrow">{p.nav}</div>}
+  </header>{p.status && <div className="hx-status">{p.status}</div>}{p.notice}</div></div>;
 }
-
-/** The list pages' layout: the shared list frame, under one of the page looks in use.
- * Each look is spelled out whole so the class a page gets is always a known one. */
-export type PageLayoutLook =
-  'auction-feature auction-studio' | 'auction-policy-page' | 'bo-page' | 'buyer-workspace' | 'checkout-page' | 'discovery-page' | 'identity-page' | 'l07' | 'l14-desk' | 'le-page' | 'ops-page' | 'pg-home-page' | 'request-page' | 'withdrawal-page';
-export function PageLayout({ children, className }: { children: ReactNode; className?: PageLayoutLook }) {
-  const look = className === 'auction-feature auction-studio' ? 'pg-list-page auction-feature auction-studio'
-    : className === 'auction-policy-page' ? 'pg-list-page auction-policy-page'
-    : className === 'bo-page' ? 'pg-list-page bo-page'
-    : className === 'buyer-workspace' ? 'pg-list-page buyer-workspace'
-    : className === 'checkout-page' ? 'pg-list-page checkout-page'
-    : className === 'discovery-page' ? 'pg-list-page discovery-page'
-    : className === 'identity-page' ? 'pg-list-page identity-page'
-    : className === 'l07' ? 'pg-list-page l07'
-    : className === 'l14-desk' ? 'pg-list-page l14-desk'
-    : className === 'le-page' ? 'pg-list-page le-page'
-    : className === 'ops-page' ? 'pg-list-page ops-page'
-    : className === 'pg-home-page' ? 'pg-list-page pg-home-page'
-    : className === 'request-page' ? 'pg-list-page request-page'
-    : className === 'withdrawal-page' ? 'pg-list-page withdrawal-page'
-    : 'pg-list-page';
-  return <div className={look}>{children}</div>;
-}
+export function PageLayout({ children, className }: { children: ReactNode; className?: string }) { return <div className={cn('pg-list-page',className)}>{children}</div>; }

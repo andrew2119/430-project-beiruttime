@@ -11,6 +11,8 @@ services:
       CATALOG_API_URL: http://catalog:8000
       BT_COMMUNICATIONS_SERVICE_TOKEN: ${BT_PRICING_COMMS_TOKEN:-}
       BT_PRICING_EVENT_PRIVATE_KEY: ${BT_PRICING_EVENT_PRIVATE_KEY:-}
+      BT_SERVICE_AUTH_PUBLIC_KEY: ${BT_SERVICE_AUTH_PUBLIC_KEY:-}
+      BT_SERVICE_AUTH_PRIVATE_KEY: ${BT_SERVICE_AUTH_PRIVATE_KEY:-}
   pricing-migrate:
     image: beirut-time/pricing:local
     build:
@@ -27,7 +29,10 @@ services:
       IDENTITY_API_URL: http://identity:8000
       PRICING_API_URL: http://pricing:8000
       ORDERS_API_URL: http://orders:8000
+      BT_AUTH_PUBLIC_KEY: ${BT_AUTH_PUBLIC_KEY:-}
       BT_SERVICE_AUTH_PUBLIC_KEY: ${BT_SERVICE_AUTH_PUBLIC_KEY:-}
+      BT_SERVICE_AUTH_PRIVATE_KEY: ${BT_SERVICE_AUTH_PRIVATE_KEY:-}
+      BT_PAYMENT_NOTICE_OPERATOR_ID: ${BT_PAYMENT_NOTICE_OPERATOR_ID:-}
   communications-migrate:
     image: beirut-time/communications:local
     build:
