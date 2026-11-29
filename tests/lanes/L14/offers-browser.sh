@@ -2,6 +2,8 @@
 # Requires a current production build. Native actions only; artifact capture via CDP.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
+. tests/browser/bundled-browser.sh
+browser=$(bt_test_browser)
 : "${BT_L14_BROWSER_CONTEXT:?Supply current synthetic native login context}"
 export CHROME_DEVTOOLS_AXI_SESSION=bt-s2-l14-q02
 export CHROME_DEVTOOLS_AXI_BROWSER_URL=http://127.0.0.1:19615
@@ -20,7 +22,9 @@ cleanup(){
   rm -rf -- "$profile"
 }
 trap cleanup EXIT
-'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --headless=new --disable-gpu --hide-scrollbars --no-first-run --remote-debugging-address=127.0.0.1 --remote-debugging-port=19615 --user-data-dir="$profile" about:blank > tests/lanes/L14/.local/q02-chrome.log 2>&1 &
+trap 'exit 130' INT
+trap 'exit 143' TERM
+"$browser" --headless=new --disable-gpu --hide-scrollbars --use-mock-keychain --password-store=basic --no-first-run --remote-debugging-address=127.0.0.1 --remote-debugging-port=19615 --user-data-dir="$profile" about:blank > tests/lanes/L14/.local/q02-chrome.log 2>&1 &
 chrome_pid=$!
 python3 - <<'PY'
 import time,urllib.request

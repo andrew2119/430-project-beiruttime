@@ -4,10 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
-import { ROOT, LEDGER, census, cssDeclarations, declaredLayers, hashSource, inspectSource, measureReference, committedHistory } from './check-ui-rules.mjs';
+import { ROOT, LEDGER, census, cssDeclarations, declaredLayers, hashSource, inspectSource, ledgerDebt, ledgerRegressions, measureReference, committedHistory } from './check-ui-rules.mjs';
 import { CLEANUP_BASE, CLEANUP_FOUNDATION, CLEANUP_MAIN, LEGACY_UI_INVENTORY, cleanupBoundary, cleanupBoundaryHash, cleanupLedgerHashes, legacyUiIssues } from './check-foundation-boundary.mjs';
 import { FOUNDATION_ENTRY } from './foundation-boundary.mjs';
 import { splitOutside } from './token-cascade.mjs';
+import { anchoredCopies, reviewedRecord } from './lint-design/anchors.mjs';
 import { scratchHistory } from './lint-design/scratch-history.mjs';
 import { surfacePointer, surfacePadding } from '../tests/helpers/component-cascade.mjs';
 
@@ -46,10 +47,16 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['packages/ui/src/header-tabs.tsx', 'web/styles/base.css', 'web/styles/page-header.css', 'web/styles/sticky.css', 'web/styles/tabs.css'];
+const RELEASED = ['web/styles/base.css', 'web/styles/motion.css'];
+// The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
+const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
+const LEGACY_FOLDERS = ['packages/ui/src', 'web/styles', 'web/shell/primitives.tsx'];
+const treeAt = commit => git('ls-tree', '-r', '--name-only', commit, '--', ...LEGACY_FOLDERS).trim().split('\n');
 test('legacy components and styles keep exact reviewed bytes across the single main cleanup', () => {
   const inventory = JSON.parse(readFileSync(join(ROOT, LEGACY_UI_INVENTORY), 'utf8'));
-  const paths = git('ls-tree', '-r', '--name-only', 'main', '--', 'packages/ui/src', 'web/styles', 'web/shell/primitives.tsx').trim().split('\n').filter(file => !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...RELEASED].includes(file));
+  // Legacy means a source main already held before the foundation began; canonical sources added since are not frozen.
+  const legacy = new Set(treeAt(CLEANUP_BASE));
+  const paths = treeAt('main').filter(file => legacy.has(file) && !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...RELEASED].includes(file));
   assert.deepEqual(Object.keys(inventory), paths);
   for (const file of paths) {
     if (file === 'packages/ui/src/image-frame.tsx') {
@@ -60,14 +67,19 @@ test('legacy components and styles keep exact reviewed bytes across the single m
   }
   const original = JSON.parse(git('show',`${CLEANUP_FOUNDATION}:${LEGACY_UI_INVENTORY}`));
   assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !RELEASED.includes(file)));
-  const rebound = Object.keys(inventory).filter(file=>original[file] !== inventory[file]);
-  assert.equal(rebound.length,24);
+  const reviewed = reviewedRecord(ROOT, LEGACY_UI_INVENTORY);
+  assert.ok(reviewed, 'the legacy inventory is its reviewed re-record or a later copy of it');
+  const before = JSON.parse(git('show', `${reviewed.commit ? `${reviewed.commit}^` : 'HEAD'}:${LEGACY_UI_INVENTORY}`));
+  const rebound = Object.keys(before).filter(file=>original[file] !== before[file]);
+  assert.equal(rebound.length,28);
   for (const file of rebound) {
     assert.equal(hashSource(git('show',`${CLEANUP_FOUNDATION}:${file}`)),original[file]);
     assert.equal(git('show',`${CLEANUP_FOUNDATION}:${file}`),git('show',`${CLEANUP_BASE}:${file}`));
-    assert.equal(inventory[file],cleanupBoundaryHash(file,original[file]));
-    assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
+    assert.equal(before[file],cleanupBoundaryHash(file,original[file]));
+    if (!RE_RECORDED.includes(file) && !RELEASED.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
   }
+  assert.deepEqual(Object.keys(reviewed.data).filter(file => reviewed.data[file] !== before[file]), RE_RECORDED);
+  for (const file of RE_RECORDED) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
   assert.deepEqual(legacyUiIssues(ROOT), []);
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   try {
@@ -95,10 +107,10 @@ test('a source released from the frozen list may change and can never be listed 
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   try {
     mkdirSync(join(directory,'web/tests'), {recursive:true});
+    mkdirSync(join(directory,'web/styles'), {recursive:true});
     for (const file of RELEASED) {
       assert.ok(!(file in inventory), file);
       const changed = `${git('show',`main:${file}`)}\n/* owned again */\n`;
-      mkdirSync(dirname(join(directory,file)), {recursive:true});
       writeFileSync(join(directory,file), changed);
       writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify(inventory));
       assert.deepEqual(legacyUiIssues(directory).filter(line => line.startsWith(`${file}:`)), []);
@@ -129,17 +141,42 @@ test('a rehashed or added entry committed to the frozen list is caught against i
   assert.deepEqual(legacyUiIssues(root), [caught(file)]);
 });
 
+test('the reviewed inventory re-record stands for every copy taken before it, and no other bytes do', t => {
+  const reviewed = reviewedRecord(ROOT, LEGACY_UI_INVENTORY);
+  assert.ok(reviewed, 'the legacy inventory is its reviewed re-record or a later copy of it');
+  const [file] = RE_RECORDED, prior = {...reviewed.data, [file]:hashSource('export const Prior = 1;\n')};
+  const copies = root => anchoredCopies(root, LEGACY_UI_INVENTORY).copies.map(copy => copy.data);
+  const { root, git, commit, branch } = scratchHistory(t);
+  commit({[LEGACY_UI_INVENTORY]:prior}, 'first record');
+  branch('older');
+  git('switch', '-q', '-c', 'review', 'main');
+  assert.deepEqual(copies(root), [prior]);
+  commit({[LEGACY_UI_INVENTORY]:reviewed.text}, 'reviewed re-record');
+  // The first copy, which is also where HEAD left main, is read as the re-record; HEAD holds it.
+  assert.deepEqual(copies(root), [reviewed.data, reviewed.data]);
+  const rehashed = {...reviewed.data, [file]:hashSource('export const Later = 1;\n')};
+  commit({[LEGACY_UI_INVENTORY]:rehashed}, 'rehash after the re-record');
+  assert.deepEqual(copies(root), [reviewed.data, rehashed]);
+  // A branch cut before the re-record that writes other bytes finds no reviewed record at all.
+  git('switch', '-q', 'older');
+  commit({[LEGACY_UI_INVENTORY]:rehashed}, 'forged record');
+  assert.equal(reviewedRecord(root, LEGACY_UI_INVENTORY), null);
+  assert.deepEqual(copies(root), [prior, rehashed]);
+});
+
 test('canonical State announces errors without pretending the unchanged legacy gap is repaired', async () => {
   const canonical = 'packages/ui/src/foundation/state.tsx';
   assert.ok(existsSync(join(ROOT,canonical)));
   assert.deepEqual(inspectSource(canonical, readFileSync(join(ROOT,canonical),'utf8')), {});
   assert.equal(inspectSource('packages/ui/src/index.tsx', git('show','main:packages/ui/src/index.tsx'), {legacyMotionAllowed:true})['bt-state-alert-gap'], 1);
   const ledger = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
-  assert.equal(Object.keys(ledger).length,91);
-  assert.equal(Object.values(ledger).flatMap(entry => Object.values(entry.counts)).reduce((a,b)=>a+b,0),321);
-  const {initial} = committedHistory(ROOT);
-  assert.deepEqual(await measureReference(),cleanupLedgerHashes(initial));
-  const retiredRoot = cleanupLedgerHashes(initial);delete retiredRoot['web/app/layout.tsx'];assert.deepEqual(ledger,retiredRoot);
+  const {initial, first} = committedHistory(ROOT), reviewed = reviewedRecord(ROOT,LEDGER);
+  // The reviewed re-record states main's debt exactly as main held it; the ledger may only lower it from there.
+  assert.ok(reviewed, 'the ledger is its reviewed re-record or a later copy of it');
+  assert.deepEqual(initial,reviewed.data);
+  assert.deepEqual(ledgerDebt(await measureReference(reviewed.commit ?? 'main')),cleanupLedgerHashes(initial));
+  assert.deepEqual(ledgerRegressions(ledger,initial),[]);
+  assert.ok(first['web/app/layout.tsx'] && !ledger['web/app/layout.tsx'], 'the retired root stays retired');
   assert.equal(ledger['packages/ui/src/index.tsx'].counts['bt-state-alert-gap'],1);
 });
 

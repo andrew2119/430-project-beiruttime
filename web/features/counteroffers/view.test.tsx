@@ -7,7 +7,7 @@ import { currentCounter } from './model';
 import type { Counter } from '@contracts/contracts-pricing/counteroffers';
 import fixture from '../../../packages/contracts-pricing/counteroffers/fixtures/success.v1.json';
 const state=vi.hoisted(()=>({counter:null as Counter|null,pending:false,error:false,cause:null as unknown}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:state.counter,isPending:state.pending,isError:state.error,error:state.cause,isSuccess:!state.pending&&!state.error,refetch:vi.fn()})}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:state.counter,isPending:state.pending,isError:state.error,error:state.cause,isSuccess:!state.pending&&!state.error,refetch:vi.fn()})}));
 const noCommand=vi.fn(),lookup=vi.fn(),quote=vi.fn();
 const terms={quote_id:fixture.current.economics.quote_id,quote_revision:1,terms_revision:1,
   en:{terms:'Retained sale terms',returns:'Controlled return conditions',assurance:'Private inspection conditions'},

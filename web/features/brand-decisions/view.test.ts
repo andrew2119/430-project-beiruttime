@@ -11,7 +11,7 @@ const state=vi.hoisted(()=>({
   rules:{} as Record<string,unknown>,request:null as BrandRequest|null,
 }));
 vi.mock('@/features/identity/session',()=>({
-  useSession:()=>state.signedIn?{access_fingerprint:'sample-brand',principal:{actor:{organization_id:brand},organizations:[brand]}}:null,
+  useSession:()=>state.signedIn?{access_fingerprint:'sample-brand',principal:{actor:{organization_id:brand},organizations:[brand],organization_grants:[{organization_id:brand,roles:['brand'],permissions:[]}]}}:null,
   signInHref:()=>'/en/account',authenticatedRequest:vi.fn(),
 }));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:'sample-brand',roles:['brand']})}));
@@ -75,7 +75,7 @@ describe('brand decision availability and private scope',()=>{
     state.locale=locale;state.signedIn=false;const t=locale==='ar'?ar:en;
     const html=renderToStaticMarkup(createElement(BrandDecisions));
     state.signedIn=true;
-    expect(html).toContain(t.signInBody);expect(html).toContain('href="/en/account"');
+    expect(html).toContain(t.brandsOnly);expect(html).toContain(t.signInBody);expect(html).toContain('href="/en/account"');
     expect(html).not.toContain(t.chooseOrganization);expect(html).not.toContain(t.organization);expect(html).not.toContain('role="combobox"');expect(html).not.toContain('<select');
   });
 });

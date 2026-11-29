@@ -1,5 +1,40 @@
 import type {Locale} from '@beirut-time/i18n';
+import {prefersReducedMotion,readMotionToken} from '@beirut-time/ui/motion';
 import {localizePath,stripLocale} from './paths';
+/** The shell sends this once a new language's server copy has merged in. */
+export const LOCALE_SETTLED='bt:locale-settled';
+/** The old language never holds the screen longer than this while copy loads. */
+const SETTLE_LIMIT=900;
+/** Marks the document while one crossfade runs; the theme and the language share it. */
+const CROSSFADE='data-bt-theme-transition';
+type Crossfade={finished:Promise<void>};
+type CrossfadeView=Pick<Window,'setTimeout'|'clearTimeout'|'addEventListener'|'removeEventListener'>&{document:Document&{startViewTransition?:(update:()=>Promise<void>)=>Crossfade}};
+function settled(view:CrossfadeView,next:Locale):Promise<void>{
+  return new Promise(resolve=>{
+    const done=()=>{view.clearTimeout(timer);view.removeEventListener(LOCALE_SETTLED,hear);resolve();};
+    const hear=(event:Event)=>{if((event as CustomEvent<Locale>).detail===next)done();};
+    const timer=view.setTimeout(done,SETTLE_LIMIT);
+    view.addEventListener(LOCALE_SETTLED,hear);
+  });
+}
+/** Every language switch is one document crossfade on the theme's pacing: the
+ * current language holds still until the next one is mirrored and filled in,
+ * then the two blend, with nothing moving. The first switch after a load runs
+ * the same way as every later one. A crossfade already under way carries the
+ * switch itself, so two never nest; reduced motion, or no snapshot support,
+ * switches in place, and so does a view with no document to snapshot. */
+export function crossfadeLocale(next:Locale,update:()=>void,view:CrossfadeView=window):void{
+  const doc=view?.document,root=doc?.documentElement;
+  if(!doc||!root||root.hasAttribute(CROSSFADE)||typeof doc.startViewTransition!=='function'||prefersReducedMotion()||!readMotionToken('--bt-locale-fade')){update();return;}
+  root.setAttribute(CROSSFADE,'');
+  try{
+    const transition=doc.startViewTransition(async()=>{const ready=settled(view,next);update();await ready;});
+    void transition.finished.catch(()=>{}).finally(()=>root.removeAttribute(CROSSFADE));
+  }catch{
+    root.removeAttribute(CROSSFADE);
+    update();
+  }
+}
 type Browser={location:{pathname:string;search:string;hash:string;origin:string};history:{replaceState(data:unknown,unused:string,url:string):void};document:{cookie:string;documentElement:{lang:string;dir:string}}};
 export function applyLocale(next:Locale,browser:Browser=window){
   browser.document.cookie=`bt-locale=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
