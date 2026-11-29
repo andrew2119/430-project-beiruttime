@@ -439,12 +439,6 @@
       "bt-style-opaque": 1
     }
   },
-  "web/features/moderation/intake-screen.tsx": {
-    "sha256": "4ae1405522622edab926c4479c90989fce5b60e180370a05a994301d40edf38c",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "web/features/moderation/moderation-screen.tsx": {
     "sha256": "48e4edce6bbf4fc16c6d7b2886b74bc8262b1cf630833b2b66d4167a7b02549d",
     "counts": {
