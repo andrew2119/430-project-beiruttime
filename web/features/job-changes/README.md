@@ -1,12 +1,10 @@
 # Material change review
 
-The feature delivery contract declares /business/job-changes.
-The page uses the shared foundation layout, and its two reads are defined in `read.ts` and asked through the shared page read hook.
-`page-boundary.ts` is no longer imported; its removal is owed.
+The feature delivery contract declares /business/job-changes. PageFrame and usePageRead currently resolve through a local compatibility boundary to the existing shared layout and root query cache. Adoption of the incoming shared definitions and validation by the shared page check remain owed; no shared registration is changed here.
 
-The page uses the existing shell, PageFrame, PageHeader, Card, State, Button, Textarea and bidirectional references. Locale is absent from component keys and command identity. Reason and uncertain request bodies stay in mounted memory; no browser persistence is used. Identity, business or subject changes remount private forms. No files or passwords are requested here.
+The page uses the existing shell, PageLayout, PageHeader, Card, State, Button, Textarea and bidirectional references. Locale is absent from component keys and command identity. Reason and uncertain request bodies stay in mounted memory; no browser persistence is used. Identity, business or subject changes remount private forms. No files or passwords are requested here.
 
-Read keys are job-change-operation plus current access fingerprint, business and operation; job-change-review binds the subject and any operation being accepted. Current private reads use the shared request deadline and no-store policy. Failed current reads hide retained private details. First loading shows the shared state face; refresh keeps previously loaded content only while the current access binding remains valid. There is no additional arrival motion or query provider.
+Read keys are job-changes.v1 plus current access fingerprint, business and operation; job-change-review.v1 additionally binds the subject. Current private reads use the shared request deadline and no-store policy. Failed current reads hide retained private details. First loading shows the shared state face; refresh keeps previously loaded content only while the current access binding remains valid. There is no additional arrival motion or query provider.
 
 Ready-before-press and data-on-intent warming are deferred to the route owner because private warming requires current scope. Kept answers use the existing root query cache, never as command authority. Content during refresh, first-load-only placeholders and one shared arrival are composed through existing boundaries. Per-page size measurement, first-frame rendering and newer source speed behavior remain unmeasured source-version gaps. No speculative speed claim is made.
 
