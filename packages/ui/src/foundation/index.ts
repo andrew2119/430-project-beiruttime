@@ -1,7 +1,13 @@
 /** Canonical shared controls; the package root is a frozen migration boundary. */
 export { Button, ButtonLink, buttonVariants } from './button';
 export { Input, Textarea, Label, Checkbox, Radio, Switch } from './fields';
-export { Card, Badge, StatusBadge, State, Skeleton, RowSkeleton } from './state';
+export { Card, CardHead, Facts, StatusChip, Badge, StatusBadge, CardActions, auditCardActions, State, Skeleton, RowSkeleton } from './state';
+export type { Fact, ChipHue, BadgeTone, CardAction, CardActionProblem, StateKind } from './state';
+export { MiddleTruncate, splitMiddle } from './middle-truncate';
+export type { MiddleKind } from './middle-truncate';
+export { NumberFlowStill, NumberFlowLazy } from './number-flow';
+export type { NumberFlowValueProps } from './number-flow';
+export { useMountFocus } from './mount-focus';
 export { Avatar, ImageFrame, WatchImage } from './image-frame';
 export { ScrollRegion, Fold } from './layout';
 export { Segmented } from './segmented';
