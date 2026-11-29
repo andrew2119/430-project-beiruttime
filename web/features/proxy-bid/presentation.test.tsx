@@ -68,7 +68,7 @@ describe('Buyer-area presentation contract',()=>{
         currency:'USD',amount_minor:50000,revision:1,updated_at:'2030-01-01T00:00:00Z',status:'draft'}],
     });
     const html=render(<BuyingPage/>);
-    expect(html).toContain('pg-list-item');expect(html).toContain('ui-select');
+    expect(html).toContain('bt-row-motion');expect(html).toContain('ui-select');
     expect(html).toContain(draftSubject);expect(html).toContain(buyingCopy.draft);
     expect(button(html,buyingCopy.edit)).not.toContain('disabled=""');
     expect(button(html,buyingCopy.sendOffer)).toContain('disabled=""');
