@@ -93,21 +93,32 @@ function rendersDeclaredView(file, source, view) {
   const walk = node=>{if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && names.has(node.tagName.getText(tree))) found = true;ts.forEachChild(node,walk);};
   walk(tree);return found;
 }
-/** A redirect row's page draws nothing: its default export only calls the
- * router's redirect, and the file holds no markup a reader could ever see. */
+/** A redirect row's page draws nothing of its own: its default export either
+ * only calls the router's redirect, or only hands the reader to the shared
+ * landing redirect, which shows the shared loading frame until it replaces the
+ * address. The file holds no other markup a reader could ever see. */
 export function redirectsOnly(source) {
-  const tree = ts.createSourceFile('page.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX), names = new Set();
-  for (const node of tree.statements) if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier) && node.moduleSpecifier.text === 'next/navigation') {
-    const bindings = node.importClause?.namedBindings;
-    if (bindings && ts.isNamedImports(bindings)) for (const binding of bindings.elements) if ((binding.propertyName ?? binding.name).text === 'redirect') names.add(binding.name.text);
+  const tree = ts.createSourceFile('page.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX), names = new Set(), landings = new Set();
+  for (const node of tree.statements) if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier) && !node.importClause?.isTypeOnly) {
+    const bindings = node.importClause?.namedBindings, from = node.moduleSpecifier.text;
+    if (bindings && ts.isNamedImports(bindings)) for (const binding of bindings.elements) {
+      const imported = (binding.propertyName ?? binding.name).text;
+      if (binding.isTypeOnly) continue;
+      if (from === 'next/navigation' && imported === 'redirect') names.add(binding.name.text);
+      if (from === '@/shell/foundation/landing' && imported === 'LandingRedirect') landings.add(binding.name.text);
+    }
   }
-  let markup = false;
-  const walk = node=>{if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) markup = true;ts.forEachChild(node,walk);};
-  walk(tree);
   const page = tree.statements.find(node=>ts.isFunctionDeclaration(node) && node.modifiers?.some(mod=>mod.kind === ts.SyntaxKind.DefaultKeyword));
   const body = page?.body?.statements ?? [];
   const call = body.length === 1 && ts.isExpressionStatement(body[0]) ? body[0].expression : null;
-  return !markup && !!call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && names.has(call.expression.text);
+  const redirects = !!call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && names.has(call.expression.text);
+  let handOff = body.length === 1 && ts.isReturnStatement(body[0]) ? body[0].expression : null;
+  while (handOff && ts.isParenthesizedExpression(handOff)) handOff = handOff.expression;
+  const lands = !!handOff && ts.isJsxSelfClosingElement(handOff) && ts.isIdentifier(handOff.tagName) && landings.has(handOff.tagName.text) && handOff.attributes.properties.length === 0;
+  let markup = false;
+  const walk = node=>{if ((ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) && !(lands && node === handOff)) markup = true;ts.forEachChild(node,walk);};
+  walk(tree);
+  return !markup && (redirects || lands);
 }
 export function featurePageContracts(root=ROOT) {
   const entries = [], owners = new Map();

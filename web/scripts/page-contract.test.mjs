@@ -126,7 +126,7 @@ test('public rebuild contracts cannot claim unrelated routes, reads or swapped v
   for (const change of [{view:'web/shell/settings.tsx'},{kind:'reads',read:'page-demo'},{file:'web/app/(browse)/watches/page.tsx',route:'/watches'},{proof:'passed'}]) assert.ok(validatePageTable([{...about,...change}]).length);
 });
 
-test('the bare address is a redirect row that names no view, no read and no content, and its page only redirects',()=>{
+test('the bare address is a redirect row that names no view, no read and no content, and its page only redirects or hands over to the landing rule',()=>{
   const table=JSON.parse(readFileSync(join(ROOT,'web/shell/foundation/pages.json'),'utf8'));
   const front=table.find(page=>page.route === '/');
   assert.deepEqual(front,{route:'/',file:'web/app/(home)/page.tsx',kind:'redirect',reason:front.reason,content:'none',read:'none',proof:'owed'});
@@ -135,7 +135,17 @@ test('the bare address is a redirect row that names no view, no read and no cont
   for (const change of [{view:'web/shell/foundation/about.tsx'},{read:'page-demo'},{content:'[data-page-answer]'},{proof:'passed'},{reason:' '}]) assert.ok(validatePageTable([{...front,...change}]).length,JSON.stringify(change));
   assert.ok(redirectsOnly(readFileSync(join(ROOT,'web/app/(home)/page.tsx'),'utf8')));
   assert.ok(redirectsOnly("import {redirect} from 'next/navigation';\nexport default function Home(){redirect('/en/watches');}"));
+  assert.ok(redirectsOnly("import { LandingRedirect } from '@/shell/foundation/landing';\nexport default function Home(){return <LandingRedirect/>;}"));
+  assert.ok(redirectsOnly("import { LandingRedirect as Land } from '@/shell/foundation/landing';\nexport default function Home(){return (<Land/>);}"));
   for (const source of [
+    "import { LandingRedirect } from './landing';\nexport default function Home(){return <LandingRedirect/>;}",
+    "import { LandingRedirect } from '@/shell/foundation/landing';\nexport default function Home(){return <LandingRedirect>Hello</LandingRedirect>;}",
+    "import { LandingRedirect } from '@/shell/foundation/landing';\nexport default function Home(){return <LandingRedirect note=\"x\"/>;}",
+    "import { LandingRedirect } from '@/shell/foundation/landing';\nexport default function Home(){return <><h1>Hi</h1><LandingRedirect/></>;}",
+    "import { LandingRedirect } from '@/shell/foundation/landing';\nexport default function Home(){track();return <LandingRedirect/>;}",
+    "import { LandingRedirect } from '@/shell/foundation/landing';\nconst Note=()=><p/>;\nexport default function Home(){return <LandingRedirect/>;}",
+    "import { useLanding } from '@/shell/foundation/landing';\nexport default function Home(){return <useLanding/>;}",
+    "import type { LandingRedirect } from '@/shell/foundation/landing';\nexport default function Home(){return <LandingRedirect/>;}",
     "export default function Home(){return null;}",
     "import {redirect} from 'next/navigation';\nexport default function Home(){return <main/>;}",
     "import {redirect} from 'next/navigation';\nexport default function Home(){track();redirect('/en/watches');}",
