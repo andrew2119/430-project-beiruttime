@@ -43,7 +43,7 @@ async def get_policy(auction_id: UUID, request: Request):
 @router.get('/v2/seller/auctions/{auction_id}/policy', response_model=SellerPolicySnapshot)
 async def seller_policy(auction_id: UUID, request: Request):
     engine = request.app.state.auction
-    principal = await engine.dependencies.principal(request)
+    principal = await engine.dependencies.seller(request)
     require_scope(principal, 'identity.listings.publish', principal.actor.organization_id)
     async with request.app.state.pool.acquire() as tx:
         lot = await tx.fetchrow('SELECT * FROM auction_lots WHERE id=$1', auction_id)
@@ -56,6 +56,6 @@ async def seller_policy(auction_id: UUID, request: Request):
 @router.patch('/v1/auctions/{auction_id}/policy')
 async def configure(auction_id: UUID, request: Request):
     engine = request.app.state.auction
-    principal = await engine.dependencies.principal(request)
+    principal = await engine.dependencies.seller(request)
     require_scope(principal, 'identity.listings.publish', principal.actor.organization_id)
     raise PublicError('fixed_end_policy', 'Auctions have a fixed scheduled end and no purchase option.', status=409)

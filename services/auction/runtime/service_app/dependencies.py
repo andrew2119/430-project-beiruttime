@@ -10,6 +10,8 @@ from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import CurrentPrincipal, current_principal
 from .fee_quote import BidFeeSnapshot
 
+SELLING = ('business.stock.write', 'identity.listings.publish')
+
 
 class Dependencies:
     def __init__(self, clients=None, service_key=None):
@@ -64,6 +66,21 @@ class Dependencies:
             principal = await current_principal(self.clients['identity'], token, request.state.request_id)
         if isinstance(principal, Unavailable):
             raise PublicError('identity_unavailable', 'Current access cannot be verified.', status=503)
+        return principal
+
+    async def seller(self, request: Request):
+        """The caller as a seller: with no personal selling approval they sell for their one selling business."""
+        principal = await self.principal(request)
+        if principal.actor.organization_id is None and 'identity.listings.publish' not in principal.permissions:
+            businesses = sorted({grant.organization_id for grant in principal.organization_grants
+                                 if grant.organization_id in principal.organizations
+                                 and all(permission in grant.permissions for permission in SELLING)}, key=str)
+            if len(businesses) == 1:
+                # Identity's principal for a named business is this same projection with that business set.
+                principal.actor.organization_id = businesses[0]
+            elif businesses:
+                raise PublicError('seller_scope_required', 'Choose which business you are selling for.', status=409,
+                                  details={'organizations': [str(business) for business in businesses]})
         return principal
 
     async def listing(self, request, listing_id):
