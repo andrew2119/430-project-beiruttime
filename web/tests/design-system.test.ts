@@ -16,7 +16,7 @@ describe('Beirut Time foundation contract',()=>{
  it('retains native button/form/label semantics and existing variants',()=>{
   const button=renderToStaticMarkup(h(Button,{type:'submit',disabled:true,chonk:true},'Save'));
   expect(button).toContain('type="submit"');expect(button).toContain('disabled');expect(button).toContain('pg-chonk-primary');
-  expect(renderToStaticMarkup(h(Button,{className:'button-secondary'},'Cancel'))).toContain('ui-btn-outline');
+  expect(renderToStaticMarkup(h(Button,{className:'button-secondary'},'Cancel'))).toContain('data-variant="outline"');
   expect(renderToStaticMarkup(h(ButtonLink,{href:'/en/watches',variant:'outline'},'Browse'))).toContain('href="/en/watches"');
   expect(renderToStaticMarkup(h(Label,{htmlFor:'email'},'Email'))).toContain('for="email"');
   expect(renderToStaticMarkup(h(Input,{id:'email',name:'email',type:'email',required:true}))).toContain('ui-input');
