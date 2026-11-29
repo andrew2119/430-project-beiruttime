@@ -6,15 +6,25 @@ const words = (copy: Record<string, unknown>) => Object.fromEntries(Object.entri
 const business = ['brand', 'dealer'] as const;
 export default {
   lane:'L19',namespace:'authorized-work',
-  routes:[{path:'/business/work',roles:[...business],area:'seller'}],
-  navigation:[{id:'business-work',href:'/business/work',label:{en:'Authorized work',ar:'العمل المصرح به'},order:73,area:'seller',roles:[...business]}],
+  routes:[{path:'/business/work',roles:[...business],area:'seller'},{path:'/care/jobs',roles:['buyer'],area:'account'}],
+  navigation:[
+    {id:'business-work',href:'/business/work',label:{en:'Care jobs',ar:'أعمال العناية'},order:73,area:'seller',roles:[...business]},
+    {id:'my-care-jobs',href:'/care/jobs',label:{en:'My care jobs',ar:'أعمال العناية بساعاتي'},order:47,area:'account',roles:['buyer']}
+  ],
   dictionaries:{en:words(en),ar:words(ar)},
-  // Orders answers every current fact behind these routes; the browser reaches Service Operations only.
+  // Service Operations answers the work record and asks Orders for every current fact. Only the watch's arrival
+  // is written to Orders directly.
   gateway:[
     {service:'service-operations',path:'/v1/authorized-work/jobs',methods:['GET'],roles:[...business]},
     {service:'service-operations',path:'/v1/authorized-work/subjects/:id',methods:['GET'],roles:[...business]},
     {service:'service-operations',path:'/v1/authorized-work/subjects/:id/observations',methods:['GET'],roles:[...business]},
     {service:'service-operations',path:'/v1/authorized-work/commands',methods:['POST'],roles:[...business],maxBodyBytes:131072},
-    {service:'service-operations',path:'/v1/authorized-work/operations/:operation',methods:['GET'],roles:[...business]}
+    {service:'service-operations',path:'/v1/authorized-work/operations/:operation',methods:['GET'],roles:[...business]},
+    {service:'service-operations',path:'/v1/authorized-work/mine/:id',methods:['GET'],roles:['buyer']},
+    {service:'orders',path:'/v1/work-authority/jobs/:id/received',methods:['POST'],roles:[...business]},
+    // A shop answers a saved request with its diagnosis; the customer's agreed price then opens the job.
+    {service:'service-operations',path:'/v1/service-cases',methods:['GET'],roles:[...business]},
+    {service:'service-operations',path:'/v1/service-cases/:id/diagnosis',methods:['PUT'],roles:[...business]},
+    {service:'orders',path:'/v1/work-authority/jobs/from-quote',methods:['POST'],roles:['buyer']}
   ],slots:[]
 } satisfies import('../registry-types').Registration;

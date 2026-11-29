@@ -2,6 +2,7 @@
 
 Every read and write rechecks the member's current identity and business capability, the job's
 business, its accepted lines, the watch commitment, custody and held payment, within two seconds.
+A member who may work on the business's jobs also records the watch's arrival here, once per job.
 A hold only records that the work, the handover and the payout are held: it never moves, captures,
 refunds or releases money and never calls a payment provider. Release stays Orders' own incident
 resolution; there is no resume command here.
@@ -13,10 +14,11 @@ import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal
-from uuid import UUID
+from typing import Annotated, Literal
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
 from bt_contracts.service.authorized_work.v1 import Command
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import require_scope
@@ -26,10 +28,18 @@ from service_app.orders_dependencies import principal
 from service_app.orders_kernel import audit, decoded
 
 router = APIRouter(prefix="/v1/work-authority", tags=["work-authority-v1"])
-financial_readiness = Module(
-    id="L13.journal", root=Path(__file__).resolve().parents[1] / "journal",
-    routes=(), migrations=(), authorization=None, fixtures={}, hooks={}, workers=(),
-).load("movements.py:financial_readiness")
+
+
+def sibling(identifier, folder, reference):
+    """One step owned by another module of this service."""
+    return Module(
+        id=identifier, root=Path(__file__).resolve().parents[1] / folder,
+        routes=(), migrations=(), authorization=None, fixtures={}, hooks={}, workers=(),
+    ).load(reference)
+
+
+financial_readiness = sibling("L13.journal", "journal", "movements.py:financial_readiness")
+order_event = sibling("L08.allocation", "allocation", "repository.py:event")
 
 DEADLINE_SECONDS = 2
 AUTHORITY_SECONDS = 60
@@ -82,8 +92,8 @@ async def payment(tx, order_id, state):
     return "pending" if state in PENDING else "unpaid"
 
 
-async def current_job(db, order_id, organization_id, lock=False):
-    """The job row with every current fact the work depends on, or a typed refusal."""
+async def committed_job(db, order_id, organization_id, lock=False):
+    """This business's job while the watch is still committed to it, or a typed refusal."""
     job = await db.fetchrow(JOB + (" FOR UPDATE OF o" if lock else ""), order_id)
     # Another business's job answers exactly like an unknown one.
     if not job or job["organization_id"] != organization_id:
@@ -94,6 +104,12 @@ async def current_job(db, order_id, organization_id, lock=False):
         or job["state"] in ("expired_fenced", "expired_released")
     ):
         raise refused("commitment_not_current", "The watch is no longer committed to this job.")
+    return job
+
+
+async def current_job(db, order_id, organization_id, lock=False):
+    """The job row with every current fact the work depends on, or a typed refusal."""
+    job = await committed_job(db, order_id, organization_id, lock)
     custody = await db.fetchval(CUSTODY, order_id)
     if custody is None:
         raise refused("custody_not_current", "The watch has not been received for this job.")
@@ -143,6 +159,46 @@ async def authority(
         }
 
     return await bounded(answer())
+
+
+class Arrival(BaseModel):
+    """What the business saw when the customer's watch arrived."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    actual_watch: str = Field(min_length=1, max_length=300)
+    accessories: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=20)
+    location: str = Field(min_length=1, max_length=200)
+    condition: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/jobs/{order_id}/received")
+async def received(order_id: UUID, body: Arrival, request: Request, organization_id: UUID = Query()):
+    """Records the watch's arrival once; asking again changes nothing. It moves no money."""
+
+    async def apply():
+        actor = (await scoped(request, organization_id, (WRITE,))).actor.subject_id
+        async with unit_of_work(request.app.state.pool) as tx:
+            # The order row stays locked until the record is written, so two arrivals cannot both be first.
+            await committed_job(tx, order_id, organization_id, lock=True)
+            answer = {"subject_id": str(order_id), "custody_current": True}
+            if await tx.fetchval(CUSTODY, order_id) is not None:
+                return answer | {"recorded": False}
+            revision = await tx.fetchval(
+                "UPDATE l08_orders SET revision=revision+1 WHERE id=$1 RETURNING revision", order_id
+            )
+            await tx.execute(
+                """INSERT INTO l08_intake(id,order_id,actor_id,actual_watch,accessories,location,condition,
+                occurred_at,revision) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,clock_timestamp(),$8)""",
+                uuid4(), order_id, actor, body.actual_watch, json.dumps(body.accessories), body.location,
+                body.condition, revision,
+            )
+            await audit(
+                tx, order_id, "user:" + str(actor), "pre-release-intake", "Watch received for the job", revision
+            )
+            await order_event(tx, request, "intake-recorded", order_id, revision)
+            return answer | {"recorded": True}
+
+    return await bounded(apply())
 
 
 def receipt(command, hold_revision):

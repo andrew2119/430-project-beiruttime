@@ -453,3 +453,70 @@ async def test_jobs_page_lists_this_business_newest_first(orders):
     assert (await orders.client.get(
         "/v1/work-authority/jobs", params={"organization_id": str(org)}, headers=nothing
     )).status_code == 403
+
+
+ARRIVAL = {"actual_watch": "Steel dress watch", "location": "Service counter", "condition": "Light wear on the case"}
+
+
+async def receive(o, org, headers, item, **changes):
+    return await o.client.post(
+        f"/v1/work-authority/jobs/{item['order']}/received", params={"organization_id": str(org)},
+        json=ARRIVAL | changes, headers=headers,
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_business_records_the_watch_arrival_once(orders):
+    org = uuid4()
+    actor, headers = orders.member(org)
+    item = await orders.job(org, custody=False)
+    before = await counts(orders)
+    first = await receive(orders, org, headers, item, accessories=["Original box"])
+    assert first.status_code == 200, first.text
+    assert first.json() == {"subject_id": str(item["order"]), "custody_current": True, "recorded": True}
+    again = await receive(orders, org, headers, item, condition="A second report")
+    assert again.status_code == 200 and again.json()["recorded"] is False
+    rows = await orders.owner.fetch("SELECT * FROM l08_intake WHERE order_id=$1", item["order"])
+    assert len(rows) == 1 and rows[0]["actor_id"] == actor and rows[0]["condition"] == ARRIVAL["condition"]
+    assert json.loads(rows[0]["accessories"]) == ["Original box"]
+    order = await orders.owner.fetchrow("SELECT state,revision FROM l08_orders WHERE id=$1", item["order"])
+    assert order["state"] == "awaiting_payment" and order["revision"] == rows[0]["revision"]
+    history = await orders.owner.fetch(
+        "SELECT actor_key,revision FROM l08_audit WHERE resource_id=$1 AND action='pre-release-intake'", item["order"]
+    )
+    assert [(row["actor_key"], row["revision"]) for row in history] == [("user:" + str(actor), order["revision"])]
+    sent = await orders.owner.fetchval(
+        "SELECT count(*) FROM outbox WHERE envelope->>'type'='orders.intake-recorded.v1'"
+    )
+    assert sent == 2
+    assert await counts(orders) == before
+    # The job now answers the work checks, with the member who received the watch responsible for it.
+    answer = await read(orders, org, headers, item)
+    assert answer.status_code == 200 and answer.json()["responsible_actor_id"] == str(actor)
+
+
+@pytest.mark.asyncio
+async def test_two_arrivals_at_once_record_one(orders):
+    org = uuid4()
+    _, headers = orders.member(org)
+    item = await orders.job(org, custody=False)
+    answers = await asyncio.gather(*(receive(orders, org, headers, item) for _ in range(3)))
+    assert sorted(answer.json()["recorded"] for answer in answers) == [False, False, True]
+    assert await orders.owner.fetchval("SELECT count(*) FROM l08_intake WHERE order_id=$1", item["order"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_only_the_jobs_own_staff_record_an_arrival(orders):
+    org, other = uuid4(), uuid4()
+    _, headers = orders.member(org)
+    _, records_only = orders.member(org, (RECORDS,))
+    _, outsider = orders.member(other)
+    item = await orders.job(org, custody=False)
+    assert (await receive(orders, org, records_only, item)).status_code == 403
+    assert (await receive(orders, org, outsider, item)).status_code == 403
+    assert code(await receive(orders, other, outsider, item)) == "job_unknown"
+    assert (await receive(orders, org, headers, item, condition="   ")).status_code == 422
+    assert (await receive(orders, org, headers, item, actor_id=str(uuid4()))).status_code == 422
+    await orders.owner.execute("UPDATE l08_orders SET state='expired_fenced' WHERE id=$1", item["order"])
+    assert code(await receive(orders, org, headers, item)) == "commitment_not_current"
+    assert await orders.owner.fetchval("SELECT count(*) FROM l08_intake WHERE order_id=$1", item["order"]) == 0
