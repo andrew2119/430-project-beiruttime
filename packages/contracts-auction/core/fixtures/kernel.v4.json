@@ -198,6 +198,60 @@
       "pending_reason": "currency_reconciliation_required",
       "next_actor": "00000000-0000-0000-0000-000000000005",
       "next_review_at": "2026-11-18T00:00:00Z"
+    },
+    {
+      "schema_version": "auction-kernel.v4",
+      "operation_id": "00000000-0000-0000-0000-000000000001",
+      "auction_id": "00000000-0000-0000-0000-000000000003",
+      "watch_id": "00000000-0000-0000-0000-000000000002",
+      "actor_id": "00000000-0000-0000-0000-000000000004",
+      "organization_id": null,
+      "expected_revision": 1,
+      "policy_revision": 1,
+      "revision": 2,
+      "server_time": "2026-11-17T00:00:00Z",
+      "state": "denied",
+      "code": "bids_present",
+      "mode": "bidding",
+      "pending_reason": null,
+      "next_actor": null,
+      "next_review_at": null
+    },
+    {
+      "schema_version": "auction-kernel.v4",
+      "operation_id": "00000000-0000-0000-0000-000000000001",
+      "auction_id": "00000000-0000-0000-0000-000000000003",
+      "watch_id": "00000000-0000-0000-0000-000000000002",
+      "actor_id": "00000000-0000-0000-0000-000000000004",
+      "organization_id": null,
+      "expected_revision": 1,
+      "policy_revision": 1,
+      "revision": 2,
+      "server_time": "2026-11-17T00:00:00Z",
+      "state": "denied",
+      "code": "seller_end_denied",
+      "mode": "bidding",
+      "pending_reason": null,
+      "next_actor": null,
+      "next_review_at": null
+    },
+    {
+      "schema_version": "auction-kernel.v4",
+      "operation_id": "00000000-0000-0000-0000-000000000001",
+      "auction_id": "00000000-0000-0000-0000-000000000003",
+      "watch_id": "00000000-0000-0000-0000-000000000002",
+      "actor_id": "00000000-0000-0000-0000-000000000004",
+      "organization_id": null,
+      "expected_revision": 1,
+      "policy_revision": 1,
+      "revision": 2,
+      "server_time": "2026-11-17T00:00:00Z",
+      "state": "succeeded",
+      "code": "seller_ended",
+      "mode": "bidding",
+      "pending_reason": null,
+      "next_actor": null,
+      "next_review_at": null
     }
   ],
   "messages": {
@@ -244,6 +298,18 @@
     "currency_reconciliation_required": {
       "en": "This auction is unavailable while its currency is under review. Contact support.",
       "ar": "هذا المزاد غير متاح أثناء مراجعة عملته. تواصل مع الدعم."
+    },
+    "bids_present": {
+      "en": "Bids are in, so this auction runs to its end.",
+      "ar": "توجد مزايدات، لذا يستمر هذا المزاد حتى نهايته."
+    },
+    "seller_end_denied": {
+      "en": "Only a live auction with no bids can end early. Before it starts, cancel it instead.",
+      "ar": "يمكن إنهاء المزاد مبكراً فقط إذا كان جارياً ودون مزايدات. قبل بدئه، ألغِه بدلاً من ذلك."
+    },
+    "seller_ended": {
+      "en": "The auction ended early with no bids.",
+      "ar": "انتهى المزاد مبكراً دون مزايدات."
     }
   },
   "recovery": {
