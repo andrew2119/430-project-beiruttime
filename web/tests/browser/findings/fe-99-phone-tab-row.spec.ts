@@ -31,6 +31,8 @@ const SCREENS=[
  {path:'/operations/dashboard',row:operationsTabRow,tabs:6,first:'.ops-queue-grid h2',paging:0},
  {path:'/operations/dashboard/queues/verification',row:operationsTabRow,tabs:6,first:'.ops-records li',paging:0},
  {path:'/operations/moderation',row:operationsTabRow,tabs:6,first:`${TRAY} h2`,paging:0},
+ {path:'/operations/auction-exceptions',row:operationsTabRow,tabs:6,first:'main h2',paging:0,short:true},
+ {path:'/operations/audit',row:operationsTabRow,tabs:6,first:'main h2',paging:0,short:true},
 ] as const;
 
 for(const {locale,theme} of PREFERENCES){
@@ -61,6 +63,8 @@ for(const {locale,theme} of PREFERENCES){
    await expectOneLinePaging(page,screen.paging);
    expect(await tray.evaluate(node=>node.scrollWidth-node.clientWidth),'nothing widens the page').toBeLessThanOrEqual(0);
 
+   // A page that fits the screen has nothing to scroll away.
+   if('short' in screen)return;
    const before=(await row.boundingBox())!.y;
    const scrolled=await tray.evaluate(node=>{node.scrollTo({top:300,behavior:'instant'});return node.scrollTop;});
    expect(scrolled,'the page is long enough to scroll').toBeGreaterThan(0);

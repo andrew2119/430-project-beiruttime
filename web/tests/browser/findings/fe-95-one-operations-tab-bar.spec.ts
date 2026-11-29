@@ -14,6 +14,8 @@ const SCREENS=[
  {path:'/operations/verification',current:'/operations/verification'},
  {path:'/operations/moderation',current:'/operations/moderation'},
  {path:'/operations/inspections',current:'/operations/inspections'},
+ {path:'/operations/auction-exceptions',current:'/operations/auction-exceptions'},
+ {path:'/operations/audit',current:'/operations/audit'},
 ] as const;
 
 for(const {locale,theme} of PREFERENCES){
@@ -37,7 +39,7 @@ for(const {locale,theme} of PREFERENCES){
   await serveOperations(page,OPERATOR);
   await page.goto(`/${locale}/operations/dashboard`);
   const row=operationsTabRow(page);
-  for(const href of ['/operations/verification','/operations/moderation','/operations/inspections']){
+  for(const href of ['/operations/verification','/operations/moderation','/operations/inspections','/operations/auction-exceptions','/operations/audit']){
    await row.locator(`a[href="/${locale}${href}"]`).click();
    await expect(page).toHaveURL(new RegExp(`/${locale}${href}$`));
    await expect(row.locator('a[aria-current="page"]')).toHaveAttribute('href',`/${locale}${href}`);
