@@ -19,6 +19,10 @@ describe('safe intended destination',()=>{
     expect(safeReturnPath('/careers')).toBe('/account');
     expect(signInHref('/operations/verification','ar')).toBe('/ar/account?next=%2Foperations%2Fverification');
     expect(safeReturnPath('/watches/%2e%2e/operations/dashboard')).toBe('/account');
+    expect(safeReturnPath('/ar/offers?listing=sample')).toBe('/offers?listing=sample');
+    expect(safeReturnPath('/brand-quotes?organization_id=sample')).toBe('/brand-quotes?organization_id=sample');
+    expect(safeReturnPath('/repair-quotes')).toBe('/repair-quotes');
+    for(const below of ['/offers/anything','/brand-quotes/anything','/repair-quotes/anything'])expect(safeReturnPath(below)).toBe('/account');
   });
 });
 it('coalesces refresh and retains credentials only in module memory',async()=>{
@@ -26,22 +30,6 @@ it('coalesces refresh and retains credentials only in module memory',async()=>{
   const one=api.refreshSession(),two=api.refreshSession();expect(invoke).toHaveBeenCalledTimes(1);
   pending.resolve(sample);expect(await one).toEqual(sample);expect(await two).toEqual(sample);
   expect(access).toHaveBeenLastCalledWith('one-way-fingerprint',['buyer']);
-});
-it('keeps an unavailable restore on screen while a later screen retries quietly',async()=>{
-  const api=await import('./session');const {ApiError}=await import('@/lib/api/client');
-  invoke.mockRejectedValueOnce(new ApiError(503,'unavailable',''));
-  await expect(api.refreshSession()).rejects.toBeTruthy();expect(api.sessionRestoreState()).toBe('unavailable');
-  const quiet=deferred<typeof sample>();invoke.mockReturnValueOnce(quiet.promise);
-  const background=api.refreshSession({quiet:true});expect(api.sessionRestoreState()).toBe('unavailable');
-  quiet.resolve(sample);await background;expect(api.sessionRestoreState()).toBe('authenticated');
-});
-it('shows the restore starting again on an explicit retry',async()=>{
-  const api=await import('./session');const {ApiError}=await import('@/lib/api/client');
-  invoke.mockRejectedValueOnce(new ApiError(503,'unavailable',''));
-  await expect(api.refreshSession()).rejects.toBeTruthy();
-  const retry=deferred<typeof sample>();invoke.mockReturnValueOnce(retry.promise);
-  const again=api.refreshSession();expect(api.sessionRestoreState()).toBe('restoring');
-  retry.resolve(sample);await again;expect(api.sessionRestoreState()).toBe('authenticated');
 });
 it('fences late refresh publication after logout and revokes after cookie rotation',async()=>{
   const api=await import('./session');const pending=deferred<typeof sample>();

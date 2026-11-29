@@ -33,7 +33,7 @@ export async function openForReading(page: Page, path: string) {
   const response = await page.goto(path);
   expect(response?.ok(), `${path} answers`).toBe(true);
   await expect(page.locator('#main-content')).toBeVisible();
-  await expect(page.locator('.bt-page-wait, .bt-placeholder:visible, .ui-skeleton:visible')).toHaveCount(0);
+  await expect(page.locator('.bt-page-wait, .bt-skeleton:visible, .ui-skeleton:visible')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 

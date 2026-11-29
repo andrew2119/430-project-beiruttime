@@ -1,6 +1,6 @@
 'use client';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, State } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, RowSkeleton, State } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { readRecentLots, takesBids, type Auction } from '@/features/auction-management/api';
@@ -29,7 +29,7 @@ function PolicyList({locale,t}:{locale:Locale;t:Copy}){
 }
 /** What an auction is, said once for every auction; the header's action opens the full article in Help. */
 export function HowAuctionsWork({t}:{t:Copy}){
-  return <Card className="auction-policy-panel"><CardHead title={t.howTitle}/>
+  return <Card className="auction-policy-panel"><h2 className="bt-card-title">{t.howTitle}</h2>
     <p className="bt-text">{t.howBid}</p><p className="bt-text">{t.howReserve}</p><p className="bt-text">{t.howEnd}</p><p className="bt-text">{t.howWin}</p>
     <p className="bt-description">{t.excluded}</p>
   </Card>;
@@ -48,7 +48,7 @@ function OpenAuctions({lots,locale,t}:{lots:UseQueryResult<{items:Auction[];full
 /** One open auction: the watch, when bidding ends and whether a reserve is set. */
 export function OpenAuction({lot,locale,t}:{lot:Auction;locale:Locale;t:Copy}){
   const ends=new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(lot.ends_at));
-  return <Card className="auction-policy-panel"><CardHead headingLevel={3} title={<WatchName listingId={lot.listing_id} t={t}/>}/>
+  return <Card className="auction-policy-panel"><h3 className="bt-card-title"><WatchName listingId={lot.listing_id} t={t}/></h3>
     <dl><div><dt>{t.ends}</dt><dd><time dateTime={lot.ends_at}>{ends}</time></dd></div><div><dt>{t.reserveLabel}</dt><dd>{lot.reserve_set?t.reserveYes:t.reserveNo}</dd></div></dl>
     <div className="auction-policy-actions"><ButtonLink raised variant="outline" href={`/${locale}/watches/${encodeURIComponent(lot.listing_id)}`}>{t.public}</ButtonLink></div>
   </Card>;

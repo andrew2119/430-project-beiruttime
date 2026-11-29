@@ -37,16 +37,11 @@ function setup() {
 export function acceptSession(session: Session) {
   generation++; leaving = false; restored = true; setup(); publish(session); channel?.postMessage('session-changed');
 }
-/**
- * A quiet refresh retries in the background: while the restore is unavailable it leaves that state
- * on screen until an answer arrives, so a screen mounting later cannot make the recovery notice flicker.
- * An explicit retry is not quiet and shows the restore starting again.
- */
-export async function refreshSession({ quiet = false }: { quiet?: boolean } = {}): Promise<Session | null> {
+export async function refreshSession(): Promise<Session | null> {
   if (leaving) return null;
   setup();
   if (!refreshFlight) {
-    if (!current && !(quiet && restoreState === 'unavailable')) { restoreState = 'restoring'; listeners.forEach(callback => callback()); }
+    if (!current) { restoreState = 'restoring'; listeners.forEach(callback => callback()); }
     const expected = generation;
     const refresh = async () => {
       if (leaving || generation !== expected) return current;
@@ -95,13 +90,11 @@ export async function signOut() {
 }
 export function useSession() {
   const session = useSyncExternalStore(callback => { listeners.add(callback); return () => listeners.delete(callback); }, () => current, () => null);
-  useEffect(() => { if (!restored && !leaving) void refreshSession({ quiet: true }).catch(() => { /* Feature renders explicit unavailable recovery. */ }); }, []);
+  useEffect(() => { if (!restored && !leaving) void refreshSession().catch(() => { /* Feature renders explicit unavailable recovery. */ }); }, []);
   return session;
 }
-/** Where restoring the session stands right now. */
-export function sessionRestoreState() { return restoreState; }
 export function useSessionState() {
-  return useSyncExternalStore(callback => { listeners.add(callback); return () => listeners.delete(callback); }, sessionRestoreState, () => 'restoring' as const);
+  return useSyncExternalStore(callback => { listeners.add(callback); return () => listeners.delete(callback); }, () => restoreState, () => 'restoring' as const);
 }
 export type AuthenticatedRequestInit = RequestInit & { accessFingerprint?: string };
 export async function authenticatedRequest<T>(path: string, options: AuthenticatedRequestInit = {}): Promise<T> {
@@ -135,7 +128,9 @@ export function safeReturnPath(value: string | null): string {
   if (parsed.origin !== 'https://beirut-time.invalid' || /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(parsed.pathname)) return '/account';
   const path = (parsed.pathname.replace(/^\/(en|ar)(?=\/|$)/, '') || '/') + parsed.search;
   const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/cancellations','/custom-requests','/care','/consent','/account','/inbox','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
-  return allowed.some(prefix => path === prefix || path.startsWith(prefix + '/') || path.startsWith(prefix + '?')) ? path : '/account';
+  // Single pages: they come back with their query, and nothing exists below them.
+  const pages = ['/offers','/brand-quotes','/repair-quotes'];
+  return pages.includes(path.split('?')[0]) || allowed.some(prefix => path === prefix || path.startsWith(prefix + '/') || path.startsWith(prefix + '?')) ? path : '/account';
 }
 export function signInHref(next: string, locale: 'en' | 'ar' = 'en') { return `/${locale}/account?next=${encodeURIComponent(safeReturnPath(next))}`; }
 export const accountApi = base;

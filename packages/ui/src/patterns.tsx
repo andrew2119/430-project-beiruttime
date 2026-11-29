@@ -1,17 +1,14 @@
 import type { ReactNode } from 'react';
 import { Info, Inbox, type LucideIcon } from 'lucide-react';
-import { CardHead as FoundationCardHead, State } from './foundation/state';
 import { Skeleton } from './skeleton';
 
-/** The workspace card heading: the foundation heading with its tone icon,
- * keeping the `buyer-card-head` hook page sheets still select. */
-export function CardHead({title,icon=Inbox,count}:{title:string;icon?:LucideIcon;count?:ReactNode}) {
-  return <FoundationCardHead className="buyer-card-head" title={title} icon={icon} count={count}/>;
+/** Dashboard CardHead/ToneIcon, shared across marketplace workspaces. */
+export function CardHead({title,icon:Icon=Inbox,count}:{title:string;icon?:LucideIcon;count?:ReactNode}) {
+  return <div className="buyer-card-head"><span className="buyer-tone-icon" aria-hidden="true"><Icon/></span><div className="buyer-card-titles"><h2>{title}{count!=null&&<span className="buyer-card-count">{count}</span>}</h2></div></div>;
 }
-/** A compact empty, unavailable or error state inside a card, announced when
- * it appears; an error is an alert. */
-export function SectionState({title,body,children,kind='empty',icon=Inbox}:{title:string;body?:ReactNode;children?:ReactNode;kind?:'empty'|'error'|'locked';icon?:LucideIcon}) {
-  return <State className="buyer-section-state" kind={kind} icon={icon} title={title} body={body} live>{children}</State>;
+/** Compact Calm card state for empty, unavailable and error states. */
+export function SectionState({title,body,children,kind='empty',icon:Icon=Inbox}:{title:string;body?:ReactNode;children?:ReactNode;kind?:'empty'|'error'|'locked';icon?:LucideIcon}) {
+  return <div className="buyer-section-state" data-kind={kind} role={kind==='error'?'alert':'status'}><span className="buyer-state-icon" aria-hidden="true"><Icon/></span><div className="buyer-state-text"><h2>{title}</h2>{body&&<p>{body}</p>}</div>{children&&<div className="buyer-state-actions">{children}</div>}</div>;
 }
 export function LoadingRows({label}:{label:string}) {
   return <div className="buyer-loading" role="status" aria-label={label}><span className="sr-only">{label}</span><Skeleton/><Skeleton/><Skeleton/></div>;

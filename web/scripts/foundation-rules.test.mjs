@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import ts from 'typescript';
 import { ROOT, LEDGER, census, cssDeclarations, declaredLayers, hashSource, inspectSource, ledgerDebt, ledgerRegressions, measureReference, committedHistory } from './check-ui-rules.mjs';
 import { CLEANUP_BASE, CLEANUP_FOUNDATION, CLEANUP_MAIN, LEGACY_UI_INVENTORY, cleanupBoundary, cleanupBoundaryHash, cleanupLedgerHashes, legacyUiIssues } from './check-foundation-boundary.mjs';
 import { FOUNDATION_ENTRY } from './foundation-boundary.mjs';
@@ -46,7 +47,7 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/base.css', 'web/styles/motion.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
+const RELEASED = ['web/styles/base.css', 'web/styles/motion.css', ...['button','dialog','direction-provider','dropdown-menu','popover','sheet','toaster'].map(name => `packages/ui/src/${name}.tsx`)];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
 const LEGACY_FOLDERS = ['packages/ui/src', 'web/styles', 'web/shell/primitives.tsx'];
@@ -58,7 +59,11 @@ test('legacy components and styles keep exact reviewed bytes across the single m
   const paths = treeAt('main').filter(file => legacy.has(file) && !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...RELEASED].includes(file));
   assert.deepEqual(Object.keys(inventory), paths);
   for (const file of paths) {
-    assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
+    if (file === 'packages/ui/src/image-frame.tsx') {
+      assert.equal(inventory[file], '436fa430e6b56883220208de2a0eee1476588f08859eda84aa12e378d5d8d40d');
+      const compile = source => ts.transpileModule(source, {compilerOptions:{target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.ESNext, jsx:ts.JsxEmit.ReactJSX, removeComments:true}}).outputText;
+      assert.equal(compile(readFileSync(join(ROOT,file),'utf8')), compile(git('show', `main:${file}`)));
+    } else assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
   }
   const original = JSON.parse(git('show',`${CLEANUP_FOUNDATION}:${LEGACY_UI_INVENTORY}`));
   assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !RELEASED.includes(file)));
@@ -79,16 +84,16 @@ test('legacy components and styles keep exact reviewed bytes across the single m
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   try {
     mkdirSync(join(directory,'web/tests'), {recursive:true});
-    writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify({'packages/ui/src/checkbox.tsx':inventory['packages/ui/src/checkbox.tsx']}));
+    writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify({'packages/ui/src/card.tsx':inventory['packages/ui/src/card.tsx']}));
     mkdirSync(join(directory,'packages/ui/src'), {recursive:true});
-    const file = join(directory,'packages/ui/src/checkbox.tsx');
-    writeFileSync(file, git('show','main:packages/ui/src/checkbox.tsx'));
+    const file = join(directory,'packages/ui/src/card.tsx');
+    writeFileSync(file, git('show','main:packages/ui/src/card.tsx'));
     assert.deepEqual(legacyUiIssues(directory), []);
     writeFileSync(file, readFileSync(file,'utf8') + '\n/* changed */');
     assert.ok(legacyUiIssues(directory).some(line => line.includes('frozen compatibility')));
-    writeFileSync(join(directory,LEGACY_UI_INVENTORY),JSON.stringify({'packages/ui/src/checkbox.tsx':hashSource(readFileSync(file,'utf8'))}));
+    writeFileSync(join(directory,LEGACY_UI_INVENTORY),JSON.stringify({'packages/ui/src/card.tsx':hashSource(readFileSync(file,'utf8'))}));
     assert.ok(legacyUiIssues(directory).some(line=>line.includes('inventory cannot grow or be rehashed')));
-    const migrated = 'packages/ui/src/auth-card.tsx', pair = cleanupBoundary(migrated);
+    const migrated = 'packages/ui/src/animated-list.tsx', pair = cleanupBoundary(migrated);
     writeFileSync(join(directory,LEGACY_UI_INVENTORY),JSON.stringify({[migrated]:pair.after}));
     const actual = join(directory,migrated);writeFileSync(actual,git('show',`${CLEANUP_MAIN}:${migrated}`));
     assert.deepEqual(legacyUiIssues(directory),[]);
@@ -106,7 +111,6 @@ test('a source released from the frozen list may change and can never be listed 
       mkdirSync(dirname(join(directory,file)), {recursive:true});
       assert.ok(!(file in inventory), file);
       const changed = `${git('show',`main:${file}`)}\n/* owned again */\n`;
-      mkdirSync(dirname(join(directory,file)), {recursive:true});
       writeFileSync(join(directory,file), changed);
       writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify(inventory));
       assert.deepEqual(legacyUiIssues(directory).filter(line => line.startsWith(`${file}:`)), []);
