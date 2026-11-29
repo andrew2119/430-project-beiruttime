@@ -8,7 +8,7 @@ vi.mock('react',async()=>{
 });
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>state.session?{access_fingerprint:'current-access'}:null,useSessionState:()=>state.status,refreshSession:vi.fn(),authenticatedRequest:vi.fn()}));
-vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:unknown)=>{
+vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:(read:unknown)=>{
   state.reads.push(read);
   return {isPending:false,isError:state.error,isFetching:false,error:null,refetch:vi.fn(),data:state.error?undefined:{total:1000,page_size:20,items:[{operation_id:'operation-0001',state:'review_required',reasons:[{kind:'exact_photo_reuse',count:1}],next_review_at:'2026-11-18T00:00:00Z'}]}};
 }}));
