@@ -100,7 +100,32 @@ async def principal(request):
     return result
 
 
+SELLING = ("business.stock.write", "identity.listings.publish")
+
+
+def selling_businesses(person):
+    """The businesses this person may sell for, from Identity's own grants."""
+    return sorted({grant.organization_id for grant in person.organization_grants
+                   if grant.organization_id in person.organizations
+                   and all(permission in grant.permissions for permission in SELLING)}, key=str)
+
+
+def act_for_business(person):
+    """A person with no personal selling approval sells for their one selling business."""
+    if person.actor.organization_id or "identity.listings.publish" in person.permissions:
+        return
+    businesses = selling_businesses(person)
+    if len(businesses) == 1:
+        # Identity's principal for a named business is this same projection with that
+        # business set (`/internal/v1/principal?organization_id=`), so no second read is needed.
+        person.actor.organization_id = businesses[0]
+    elif businesses:
+        raise PublicError("seller_scope_required", "Choose which business you are selling for.", status=409,
+                          details={"organizations": [str(business) for business in businesses]})
+
+
 def seller_scope(person, permission=None):
+    act_for_business(person)
     org = person.actor.organization_id
     if org:
         require_scope(person, "business.stock.write", org)

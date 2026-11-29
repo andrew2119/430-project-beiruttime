@@ -22,10 +22,13 @@ def require_eligible(value, binding):
         projected = proof.model_dump(mode="json")
         if any(projected[name] != expected for name, expected in binding.items()):
             raise ValueError("Eligibility scope mismatch")
-        if not proof.current or proof.state == "pending" or proof.duplicate_review == "required":
-            details = {name: projected[name] for name in (
-                "operation_id", "subject_id", "revision", "pending_reason", "next_actor", "next_review_at",
-            )}
+        details = {name: projected[name] for name in (
+            "operation_id", "subject_id", "revision", "pending_reason", "next_actor", "next_review_at",
+        )}
+        if proof.state == "pending":
+            # Waiting for a person is a known state, not an outage: say who acts next and by when.
+            raise PublicError("publication_review_pending", "This listing is waiting for its review before it can be published.", status=409, details=details)
+        if not proof.current or proof.duplicate_review == "required":
             raise PublicError("publication_review_pending", "Current listing possession and duplicate-stock review are not confirmed. Retry the same publication.", status=503, details=details)
         if proof.state != "eligible" or proof.duplicate_review != "clear":
             raise PublicError("publication_review_denied", "Resolve the listing possession or duplicate-stock review before publishing.", status=409)
