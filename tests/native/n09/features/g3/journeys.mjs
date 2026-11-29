@@ -236,7 +236,7 @@ export async function options(ctx, mode) {
   for (const kind of ['color', 'material', 'dial', 'sophistication']) {
     const item = requireValue(catalog.items.find(item => item.kind === kind && item.available &&
       item.base_models.includes(base) && item.calibers.includes(caliber)), `supported ${kind} option`);
-    await click(ctx, t[kind]);
+    await click(ctx, t.parts[item.component]);
     await click(ctx, item.label[ctx.cell.locale], 'choice');
     await arm(ctx, `/catalog/v1/brand-options/configurations/[^/]+/${kind}$`, mode);
     await click(ctx, t.save);
