@@ -91,7 +91,7 @@ spec:
           command:
             - "sh"
             - "-c"
-            - "unset BT_MIGRATION_DATABASE_URL; exec uvicorn bt_runtime.app.main:create_app --factory --host 0.0.0.0 --port 8000 --no-access-log"
+            - "unset BT_MIGRATION_DATABASE_URL; exec uvicorn service_app.bootstrap:create_app --factory --host 0.0.0.0 --port 8000 --no-access-log"
           ports:
             - name: http
               containerPort: 8000
@@ -113,6 +113,8 @@ spec:
               value: "http://communications:8000"
             - name: BT_IDENTITY_URL
               value: "http://identity:8000"
+            - name: BT_PAYMENT_RECOVERY_OPERATOR_ID
+              value: ""
             - name: BT_PRICING_URL
               value: "http://pricing:8000"
             - name: BT_SERVICE_AUTH_PRIVATE_KEY
@@ -127,6 +129,8 @@ spec:
                   key: service-public-key
             - name: BT_SERVICE_NAME
               value: "orders"
+            - name: BT_SIMULATED_PAYMENT_SECRET
+              value: ""
           startupProbe:
             httpGet:
               path: /health/ready

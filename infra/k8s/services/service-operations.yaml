@@ -123,6 +123,11 @@ spec:
                 secretKeyRef:
                   name: signing-keys
                   key: service-private-key
+            - name: BT_SERVICE_AUTH_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: signing-keys
+                  key: service-public-key
             - name: BT_SERVICE_NAME
               value: "service-operations"
             - name: BT_SERVICE_OPERATIONS_URL

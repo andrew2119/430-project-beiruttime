@@ -103,6 +103,8 @@ spec:
                   key: PRICING_DB_PASSWORD
             - name: BT_DATABASE_URL
               value: "postgresql://bt_pricing:$(DB_PASSWORD)@postgres:5432/bt_pricing"
+            - name: AUCTION_API_URL
+              value: "http://auction:8000"
             - name: BT_AUTH_AUDIENCE
               value: "beirut-time"
             - name: BT_AUTH_ISSUER
@@ -114,6 +116,16 @@ spec:
                 secretKeyRef:
                   name: signing-keys
                   key: service-private-key
+            - name: BT_SERVICE_AUTH_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: signing-keys
+                  key: service-private-key
+            - name: BT_SERVICE_AUTH_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: signing-keys
+                  key: service-public-key
             - name: BT_SERVICE_NAME
               value: "pricing"
             - name: CATALOG_API_URL
@@ -122,6 +134,10 @@ spec:
               value: "http://communications:8000"
             - name: IDENTITY_API_URL
               value: "http://identity:8000"
+            - name: ORDERS_API_URL
+              value: "http://orders:8000"
+            - name: SERVICE_OPERATIONS_API_URL
+              value: "http://service-operations:8000"
           startupProbe:
             httpGet:
               path: /health/ready

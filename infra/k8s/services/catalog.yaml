@@ -91,7 +91,7 @@ spec:
           command:
             - "sh"
             - "-c"
-            - "unset BT_MIGRATION_DATABASE_URL; exec uvicorn bt_runtime.app.main:create_app --factory --host 0.0.0.0 --port 8000 --no-access-log"
+            - "unset BT_MIGRATION_DATABASE_URL; exec uvicorn service_app.app:create_app --factory --host 0.0.0.0 --port 8000 --no-access-log"
           ports:
             - name: http
               containerPort: 8000
@@ -114,6 +114,8 @@ spec:
                 secretKeyRef:
                   name: signing-keys
                   key: user-public-key
+            - name: BT_ELIGIBILITY_URL
+              value: "http://eligibility:8000"
             - name: BT_ENVIRONMENT
               value: "local"
             - name: BT_OPTIONS_EVENT_TOKEN
@@ -132,6 +134,8 @@ spec:
                   key: service-public-key
             - name: BT_SERVICE_NAME
               value: "catalog"
+            - name: BT_SERVICE_OPERATIONS_URL
+              value: "http://service-operations:8000"
             - name: CATALOG_MEDIA_API_URL
               value: "http://127.0.0.1:8000"
             - name: COMMUNICATIONS_API_URL
