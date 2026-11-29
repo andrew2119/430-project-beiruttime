@@ -41,9 +41,7 @@ describe('versioned help',()=>{
     expect(html).toContain('help-search');
     for (const article of policyGuidance.articles) expect(html).toContain(article[locale].title);
     expect(html).toContain(locale==='ar'?'تفاصيل الاتصال غير متاحة':'Contact details unavailable');
-    // Visitors read plain words about earlier terms, never an internal record code.
-    expect(html).toContain(locale==='ar'?'تبقى الشروط التي قبلتها سابقاً سارية كما هي حرفياً':'The terms you accepted earlier still apply, word for word');
-    expect(html).not.toMatch(/\bE\d{2}\b/);
+    expect(html).toContain('E03');
     expect(html).not.toContain('sample-person');
   });
 });

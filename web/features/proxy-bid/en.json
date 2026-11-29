@@ -48,7 +48,7 @@
   "quoteBasis": "Fee preview at your maximum, not a payment or a final auction price.",
   "quoteFee": "Buyer fee at maximum",
   "quoteLimit": "Current fee-preview limit",
-  "sampleFeePolicy": "Sample fee policy — not an approved production tariff.",
+  "sampleFeePolicy": "Practice fees for this demo. No money moves.",
   "quoteTotal": "Total at maximum",
   "acknowledged": "Maximum accepted. The displayed price may be below your ceiling.",
   "invalidAmount": "Enter a positive amount within the preview limit, with up to two decimals and no thousands separators.",

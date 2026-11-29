@@ -13,6 +13,8 @@
   :where(.bt-shell-navigation) { display: grid; align-content: start; gap: var(--bt-space-4); min-inline-size: 0; }
   :where(.bt-navigation-group) { display: grid; align-content: start; min-inline-size: 0; }
   :where(.bt-navigation-heading) { margin: 0; padding: 0 var(--bt-space-2) calc(var(--bt-space-1) + var(--bt-space-half)); color: var(--bt-muted-foreground); font-size: var(--bt-text-label, 0.625rem); font-weight: 600; line-height: 1.5; letter-spacing: 0.1em; text-transform: uppercase; }
+  /* Arabic letters join, so the group label keeps its case and is never spaced apart. */
+  :where([lang="ar"]) :where(.bt-navigation-heading) { letter-spacing: 0; text-transform: none; }
   :where(.bt-navigation-rows) { display: grid; gap: var(--bt-space-half); min-inline-size: 0; }
   /* One row recipe: 36px, a 1.25rem icon slot, colour-only hover and the shared press. */
   :where(.bt-destination) { display: flex; align-items: center; gap: calc(var(--bt-space-2) + var(--bt-space-half)); min-inline-size: 0; min-block-size: var(--bt-touch-target); padding: var(--bt-space-2) calc(var(--bt-space-2) + var(--bt-space-half)); border-radius: var(--bt-radius-md); background: transparent; color: var(--bt-muted-foreground); font-size: 0.875rem; line-height: 1.25rem; text-decoration: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y pinch-zoom; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
@@ -66,6 +68,10 @@
   /* The page inset: the pinned header's own top air on top (sticky.css --sx-gap, so it
      rests where it pins), the list-page inset on the sides and the end. */
   :where(.bt-page) { min-inline-size: 0; min-block-size: 100%; padding: var(--sx-gap) var(--bt-page-inset-inline, calc(var(--bt-space-6) + var(--bt-space-1))) var(--bt-page-inset-end, calc(var(--bt-space-6) + var(--bt-space-1))); }
+  /* The site note closes every page. The page frame gives it its room, so a short page shows it without scrolling. */
+  :where(.bt-shell-content) > .bt-demo-footer { display: flex; align-items: center; justify-content: center; min-block-size: var(--bt-space-8); padding: var(--bt-space-2) var(--bt-space-4); text-align: center; }
+  .bt-shell-content > .bt-page { min-block-size: calc(100% - var(--bt-space-8)); }
+  :where(.bt-demo-business) { display: block; }
   /* Trim the sticky strip at the page edges without creating a scroll container. */
   :where(.bt-page:has([data-sx-root])) { overflow-x: clip; }
   :where(.bt-page-header:not(.hx-wrap)) { display: grid; gap: var(--bt-space-4); min-inline-size: 0; padding: var(--bt-pad-header-block) var(--bt-pad-header-inline); border-block-end: var(--bt-border-width) solid var(--bt-border); }
@@ -97,6 +103,9 @@
     :where(.bt-shell) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--bt-space-2); padding-block: max(var(--bt-space-2), env(safe-area-inset-top)) 0; padding-left: max(var(--bt-space-2), env(safe-area-inset-left)); padding-right: max(var(--bt-space-2), env(safe-area-inset-right)); }
     :where(.bt-shell-rail) { display: none; }
     :where(.bt-page) { --bt-page-inset-inline: var(--bt-phone-gutter); --bt-page-inset-end: var(--bt-phone-gutter); }
+    /* The site note takes two lines on a phone. */
+    :where(.bt-shell-content) > .bt-demo-footer { min-block-size: var(--bt-space-12); }
+    .bt-shell-content > .bt-page { min-block-size: calc(100% - var(--bt-space-12)); }
     :where(.bt-shell-topbar) { grid-row: 1; display: flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; min-block-size: var(--bt-space-12); padding-inline: var(--bt-space-1) var(--bt-space-3); border-radius: var(--bt-radius-xl); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-low); }
     :where(.bt-shell-topbar .bt-shell-brand) { min-block-size: var(--bt-touch-target); padding-block-start: 0; font-weight: var(--bt-weight-heavy); }
     .bt-shell-content.pg-tray { grid-row: 2; }
@@ -133,15 +142,3 @@
  * compatibility overrides also cover unlayered phone scroll declarations. */
 .bt-shell-content.pg-tray { --dock-room: 0px; --end-room: 0px; scroll-padding-block-end: var(--bt-space-4); }
 .bt-shell-content.pg-tray::after { content: none; }
-
-/* Logo options under review (web/shell/brand-logo.tsx); `current` keeps the rules above. */
-@layer components {
-  .bt-logo { display: inline-flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; }
-  .bt-logo[data-logo="wordmark"] { flex-direction: column; gap: 0; }
-  .bt-logo-crown { inline-size: 24px; block-size: 14px; color: var(--color-bordeaux-700); }
-  .bt-logo-flat { inline-size: 32px; block-size: 32px; flex: none; color: var(--color-bordeaux-700); }
-  .bt-logo-flat-dial { fill: var(--bt-card); }
-  .bt-logo-emblem { inline-size: 32px; block-size: 32px; flex: none; color: var(--color-bordeaux-700); }
-  .bt-logo-emblem .bt-image-frame { inline-size: 32px; }
-  [data-theme="dark"] :is(.bt-logo-crown, .bt-logo-flat, .bt-logo-emblem) { color: var(--color-bordeaux-400); }
-}

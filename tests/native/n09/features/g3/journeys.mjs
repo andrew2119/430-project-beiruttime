@@ -41,20 +41,16 @@ async function preview(ctx, actor) {
   return { quote: result.json.id, watch: item.id };
 }
 
-async function clickRecord(ctx, reference, name) {
-  const selector = await ctx.page.evaluate(({ reference, name }) => {
-    const leaf = [...document.querySelectorAll('*')].find(element =>
-      element.children.length === 0 && element.textContent.trim() === reference);
-    for (let parent = leaf?.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-      const button = [...parent.querySelectorAll('button,[role=button]')].find(item => item.textContent.trim() === name);
-      if (button) {
-        button.setAttribute('data-n09-record-action', 'current');
-        return '[data-n09-record-action="current"]';
-      }
-    }
-    return null;
-  }, { reference, name });
-  await ctx.page.click(requireValue(selector, `${name} on ${reference}`));
+async function clickNotice(ctx, id, name) {
+  // The inbox names no raw reference; each notice card is labelled by its own title.
+  const selector = await ctx.page.evaluate(({ id, name }) => {
+    const card = document.getElementById(`notice-${id}`)?.closest('article');
+    const button = card && [...card.querySelectorAll('button,[role=button]')].find(item => item.textContent.trim() === name);
+    if (!button) return null;
+    button.setAttribute('data-n09-record-action', 'current');
+    return '[data-n09-record-action="current"]';
+  }, { id, name });
+  await ctx.page.click(requireValue(selector, `${name} on notice ${id}`));
 }
 
 
@@ -100,9 +96,9 @@ export async function inbox(ctx, mode) {
   requireValue(notice, 'the fresh preview notice has reached the private inbox');
   await start(ctx, '/inbox');
   const t = await words(ctx, 'inbox');
-  await visible(ctx, source.quote);
+  await visible(ctx, t.quote_ready);
   await arm(ctx, '/communications/v1/inbox/[^/]+/read$', mode);
-  await clickRecord(ctx, source.quote, t.markRead);
+  await clickNotice(ctx, notice.id, t.markRead);
   if (mode !== 'negative') requireValue((await response(ctx)).json.read_at, 'confirmed read time');
   return finish(ctx, actor, mode, undefined, t.read);
 }
@@ -236,7 +232,7 @@ export async function options(ctx, mode) {
   for (const kind of ['color', 'material', 'dial', 'sophistication']) {
     const item = requireValue(catalog.items.find(item => item.kind === kind && item.available &&
       item.base_models.includes(base) && item.calibers.includes(caliber)), `supported ${kind} option`);
-    await click(ctx, t.parts[item.component]);
+    await click(ctx, t[kind]);
     await click(ctx, item.label[ctx.cell.locale], 'choice');
     await arm(ctx, `/catalog/v1/brand-options/configurations/[^/]+/${kind}$`, mode);
     await click(ctx, t.save);

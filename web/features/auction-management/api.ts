@@ -7,8 +7,6 @@ export const reviewSchedule=(starts:string,ends:string,owner:string,signal?:Abor
 import type { AuctionSnapshot, AuctionOutcome as Outcome } from '@contracts/contracts-auction/core';
 export type { AuctionOutcome as Outcome } from '@contracts/contracts-auction/core';
 export type Auction = AuctionSnapshot & {mode?:'bidding'|'listing_edit_pending'|'first_bid_pending'|'prebid_pending'|'prebid_reserved'|'closed_no_sale'|'closed_winner'};
-/** The one sale mode in which the auction accepts bids and maximums; a read that names no mode is in it. */
-export const takesBids=(lot:Pick<Auction,'mode'>)=>(lot.mode??'bidding')==='bidding';
 // Mode/end-version are an explicit v2 projection; strict v1 DTOs intentionally omit them.
 async function readCurrent<T>(suffix:string,signal?:AbortSignal):Promise<T>{
   try{return await request<T>(`/api/web/v1/auction/v2/auctions${suffix}`,{signal});}
@@ -23,13 +21,6 @@ export const readAuction = async (id:string, signal?:AbortSignal) => {
 export const readLots = async (listingId?:string, signal?:AbortSignal) => {
   const result=await readCurrent<{items:Auction[]}>(listingId?`?listing_id=${encodeURIComponent(listingId)}`:'',signal);
   return {...result,items:result.items.filter(lot=>lot.currency==='USD')};
-};
-/** The largest page the auction list serves; it has no cursor, so a full page may leave older auctions out. */
-const LIST_LIMIT=100;
-/** The most recently added auctions, as many as the list serves; `full` says older ones may be missing. */
-export const readRecentLots = async (signal?:AbortSignal) => {
-  const result=await readCurrent<{items:Auction[]}>(`?limit=${LIST_LIMIT}`,signal);
-  return {...result,full:result.items.length>=LIST_LIMIT,items:result.items.filter(lot=>lot.currency==='USD')};
 };
 // Keep the exact logical command and key during uncertain reconciliation.
 export async function command(path:string, body:unknown, key:string, signal?:AbortSignal, accessFingerprint?:string):Promise<Outcome> {

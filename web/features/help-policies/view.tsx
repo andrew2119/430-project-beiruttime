@@ -8,9 +8,7 @@ import { copy } from './copy';
 import { helpMatches, policyGuidance } from './model';
 import './styles.css';
 
-// The guidance revision starts with the date it was last updated, for example 2026-11-29.1.
-// Each section is reachable from other pages at /<locale>/help#help-<id>; the precise
-// rules kept beside a section for operators are never shown here.
+// The guidance revision starts with the date it was last updated, for example 2026-11-16.1.
 const updated = policyGuidance.revision.slice(0,10);
 const commercialSections = new Set(['fees','jobs','payments','failed-inspection','returns','warranty']);
 export default function HelpPolicies() {

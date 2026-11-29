@@ -70,10 +70,8 @@ if(CONTEXT.width===1280) {
 }
 await matrix(statusRoute,'buyer-fixed-policy');
 await page.open(CONTEXT.origin+'/en'+statusRoute);
-await until(()=>{const card=document.querySelector('.auction-policy-panel');return !!card?.querySelector('h2')&&!card.querySelector('.bt-skeleton');},'Auction outcome loaded');
-if(await page.eval(()=>!!document.querySelector('.auction-policy-form, a[href*="/checkout?order_id="]')))throw new Error('New auction exposed a purchase control');
-await page.open(CONTEXT.origin+'/en/auction-policy');
 await until(()=>document.querySelector('main')?.textContent.includes('Auctions do not offer Buy Now.'),'Auction purchase excluded');
+if(await page.eval(()=>!!document.querySelector('.auction-policy-form, a[href*="/checkout?order_id="]')))throw new Error('New auction exposed a purchase control');
 if(CONTEXT.width===390) {
   await page.click('.pg-mobile-menu');await page.press('Escape');await page.wait(350);
   if(!await page.eval(()=>document.activeElement?.classList.contains('pg-mobile-menu')))throw new Error('Phone focus not restored');

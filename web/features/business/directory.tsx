@@ -20,6 +20,7 @@ import {
 } from "./components";
 import { useAccessContext } from "@/shell/access-context";
 import { useLocale } from "@/shell/locale-context";
+import { BusinessName, hasBusinessNote } from "@/shell/business-name";
 import { useSession, useSessionState } from "@/features/identity/session";
 import { usePublicBusinessDraft } from "./drafts";
 
@@ -78,7 +79,7 @@ export default function BusinessDirectory() {
               <p className="business-eyebrow">
                 {business.kind === "brand" ? t.brand : t.dealer}
               </p>
-              <h2>{business.public_name}</h2>
+              <BusinessName name={business.public_name} />
               <ul>
                 {business.capabilities.map((capability) => (
                   <li key={capability}>{t[capability]}</li>
@@ -100,8 +101,8 @@ export default function BusinessDirectory() {
     {busy && !records ? <PendingRecovery recovery={recovery} onPending={onPending} refresh={() => void managed.refetch()} /> : null}
       {records?.items.map((business) => (
         <Card key={`${business.id}:${business.revision}`}>
-          <h2>{business.public_name}</h2>
-          {business.sample && <StatusBadge tone="neutral">{t.sample}</StatusBadge>}
+          <BusinessName name={business.public_name} />
+          {business.sample && !hasBusinessNote(business.public_name) && <StatusBadge tone="neutral">{t.sample}</StatusBadge>}
           <p>
             {t[business.state]} · {t.revision} {business.revision}
           </p>
