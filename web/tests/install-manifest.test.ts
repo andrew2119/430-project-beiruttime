@@ -1,5 +1,4 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { SITE_COPY } from '../lib/site';
 import { THEME_PAGE_COLOR } from '../lib/theme';
 
 const locale = vi.hoisted(() => ({ current: 'en' as 'en' | 'ar' }));
@@ -15,10 +14,16 @@ async function manifest(current: 'en' | 'ar') {
   return response.json();
 }
 
+// The wording is written out here, so a change to it has to be made on purpose.
+const WORDING = {
+  en: { name: 'Beirut Time', description: 'Lebanon’s independent watch marketplace.' },
+  ar: { name: 'بيروت تايم', description: 'سوق الساعات المستقل في لبنان.' },
+} as const;
+
 for (const current of ['en', 'ar'] as const) {
-  test(`the ${current} install manifest names and describes the site as the page head does`, async () => {
+  test(`the ${current} install manifest names and describes the site`, async () => {
     const body = await manifest(current);
-    expect(body).toMatchObject({ name: SITE_COPY[current].name, short_name: SITE_COPY[current].name, description: SITE_COPY[current].description, lang: current, dir: current === 'ar' ? 'rtl' : 'ltr', start_url: `/${current}` });
+    expect(body).toMatchObject({ name: WORDING[current].name, short_name: WORDING[current].name, description: WORDING[current].description, lang: current, dir: current === 'ar' ? 'rtl' : 'ltr', start_url: `/${current}` });
   });
 }
 
