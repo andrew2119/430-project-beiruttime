@@ -19,8 +19,14 @@ export function SettingsPage() {
     const tray = document.getElementById('main-content');
     if (!tray) return;
     const spy = () => {
-      const line = tray.getBoundingClientRect().top + tray.clientHeight * .3;
-      const active = ['profile','language','appearance'].filter(id => (document.getElementById(`settings-${id}`)?.getBoundingClientRect().top ?? Infinity) <= line).pop();
+      const top = tray.getBoundingClientRect().top, pinned = parseFloat(getComputedStyle(tray).scrollPaddingTop) || 0;
+      const active = ['profile','language','appearance'].filter(id => {
+        const node = document.getElementById(`settings-${id}`);
+        if (!node) return false;
+        // A section jumped to lands under the pinned header, which in a short window is below the usual line.
+        const landing = pinned + (parseFloat(getComputedStyle(node).scrollMarginTop) || 0) + 1;
+        return node.getBoundingClientRect().top <= top + Math.max(tray.clientHeight * .3, landing);
+      }).pop();
       if (active) setSection(active);
     };
     tray.addEventListener('scroll', spy, {passive:true});
