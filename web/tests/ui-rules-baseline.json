@@ -244,12 +244,6 @@
       "bt-title-format": 2
     }
   },
-  "web/app/(image-credits)/image-credits/page.tsx": {
-    "sha256": "7df04119115dd3e2691368e599547281647612b5c4b695d6a41d0ed02cc2e157",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(inbox)/inbox/page.tsx": {
     "sha256": "a2807d32434e97064ce530bf4f446ba9e19d5cbd6efb81eaa08068ff369cf1e9",
     "counts": {
@@ -357,12 +351,6 @@
     "sha256": "0d26cc68f3c609640935afbcaade7a4b1a4ada6e0cf209d17f4a8a4a9767f42b",
     "counts": {
       "bt-style-opaque": 2
-    }
-  },
-  "web/features/discovery/photo.tsx": {
-    "sha256": "eccbd385be7ff63092c24e0b789a7b2d3cc57d49c71e13887ef8293fd1e52e0c",
-    "counts": {
-      "jsx-a11y": 1
     }
   },
   "web/features/identity/styles.css": {
