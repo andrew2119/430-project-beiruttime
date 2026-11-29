@@ -1,88 +1,123 @@
 'use client';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useBusinessRead } from './reads';
-import { Button, Card, Checkbox, Input, Label, State, formatNumber } from '@beirut-time/ui/foundation';
-import type { ListingProof, Page, ProofHistory } from '@contracts/contracts-identity/businesses/workspace_v2';
+import { Button, ButtonLink, Card, Input, State, formatNumber } from '@beirut-time/ui/foundation';
+import type { Page } from '@contracts/contracts-identity/businesses/workspace_v2';
+import type { PossessionStep } from '@/features/identity/possession-view';
 import { useAccessContext } from '@/shell/access-context';
-import { useSession } from '@/features/identity/session';
+import { authenticatedRequest, useSession } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
 import { businessFile, businessRequest } from './transport';
-import { BusinessLoading, Feedback, Select, integer, text, useAction, useCopy } from './components';
+import { PageControls } from './pagination';
+import { BusinessEmpty, BusinessLoading, Feedback, Select, text, useAction, useCopy } from './components';
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands, type PendingChange } from './command-form';
 
-export function ProofControls({ proof, refresh, onPending, onDenied }: { proof: ListingProof; refresh: () => void; onPending?: PendingChange; onDenied?: (error: unknown) => void }) {
-  const t = useCopy(), session = useSession(), fileId = useId(), action = useAction();
-  const [safe, setSafe] = useState(false);
+/** A submitted possession proof still waiting for a decision. */
+export type PossessionWaiting = {
+  listing_id: string; watch_id: string; listing_revision: number; revision: number;
+  seller_id: string; seller_name: string | null; reviewer_id: string | null; reviewer_name: string | null; waiting_since: string;
+};
+export type PossessionTitle = { id: string; revision: number; status: string; watch_id: string; brand: string | null; model: string | null; reference: string | null };
+export type PossessionReview = PossessionStep & {
+  seller_id: string; seller_name: string | null; reviewer_id: string | null; reviewer_name: string | null;
+  can_assign: boolean; can_assign_self: boolean; can_decide: boolean; evidence_available: boolean;
+};
+export const reviewPath = (listing: string) => `/v1/listing-reviews/${encodeURIComponent(listing)}`;
+const titlesPath = (ids: string[]) => `/api/web/v1/catalog/v1/operator/possession-listings?ids=${ids.map(encodeURIComponent).join(',')}`;
+const when = (value: string, locale: string) => Number.isNaN(Date.parse(value)) ? value
+  : new Date(value).toLocaleString(locale, { timeZone: 'Asia/Beirut', dateStyle: 'medium', timeStyle: 'short' });
+// A reviewer may suspend an approved proof; a waiting proof gets the first decision.
+const VERDICTS = { pending: ['approved', 'correction', 'rejected'], approved: ['suspended'] } as const;
+
+export function PossessionReviewControls({ review, refresh, onPending, onDenied }: { review: PossessionReview; refresh: () => void; onPending?: PendingChange; onDenied?: (error: unknown) => void }) {
+  const t = useCopy(), locale = useLocale(), session = useSession(), action = useAction();
   const {busy, onPending: setBusy} = usePendingCommands(!onPending);
   const pending: PendingChange = (value, operationId, operation) => {setBusy(value, operationId, operation);onPending?.(value, operationId, operation);};
-  const envelope = { actor_id: session?.principal.actor.subject_id, subject_id: proof.subject_id, watch_id: proof.watch_id,
-    watch_revision: proof.watch_revision, listing_revision: proof.listing_revision, expected_revision: proof.revision };
+  const self = session?.principal.actor.subject_id;
+  const path = reviewPath(review.listing_id);
+  const verdicts = VERDICTS[review.state as keyof typeof VERDICTS] ?? [];
   return <Card>
-    <p>{proof.state ? t[proof.state] : t.unverified} · {t.revision} {proof.revision}</p>
-    <p>{t.watchRevision}: {proof.watch_revision} · {t.listingRevision}: {proof.listing_revision}</p>
-    {proof.expires_at && <p>{t.codeExpiry}: <time dateTime={proof.expires_at}>{proof.expires_at}</time></p>}
-    {proof.can_issue && <CommandForm disabled={busy} onPending={pending} onComplete={refresh} submit={(_, operation) => operation.send('/v2/listing-possession/challenges',{...envelope,kind:'issue'})}>
-      <p>{t.issueProof}</p>
-    </CommandForm>}
-    {proof.can_submit && <CommandForm disabled={busy} onPending={pending} onComplete={refresh} submit={async (data, operation) => {
-      const file = data.get('photo');
-      if (!(file instanceof File) || !file.size || !safe || !proof.challenge_id) throw new ApiError(422,'private_evidence_required','');
-      const evidence = await operation.photo(file, {watch_id:proof.watch_id, listing_revision:String(proof.listing_revision), challenge_id:proof.challenge_id});
-      return operation.send('/v2/listing-possession/submissions', {...envelope,kind:'submit',challenge_id:proof.challenge_id,code:text(data,'code'),evidence_ref:evidence});
+    <p>{t[review.state as 'pending'] ?? review.state} · {t.revision} {formatNumber(review.revision, locale)}</p>
+    <p>{t.possessionSeller}: <bdi>{review.seller_name ?? review.seller_id}</bdi> · {t.listingRevision} {formatNumber(review.listing_revision, locale)}</p>
+    {review.submitted_at && <p>{t.waitingSince}: <time dateTime={review.submitted_at}>{when(review.submitted_at, locale)}</time></p>}
+    <p>{t.assignedTo}: {review.reviewer_id ? <bdi>{review.reviewer_name ?? review.reviewer_id}</bdi> : t.notAssigned}</p>
+    {review.can_assign && <CommandForm disabled={busy} onPending={pending} onComplete={refresh} submit={(data, operation) => {
+      const reviewer = text(data, 'assignee') === 'self' ? self : text(data, 'reviewer');
+      if (!reviewer) throw new ApiError(422, 'reviewer_required', '');
+      return operation.membership(`${path}/assignment`, {revision: review.revision, reviewer_id: reviewer});
     }}>
-      <Input name="code" label={t.code} inputMode="numeric" required />
-      <Label htmlFor={fileId}>{t.privatePhoto}</Label><input id={fileId} name="photo" type="file" accept="image/jpeg,image/png,image/webp" required />
-      <Checkbox label={t.safePhoto} checked={safe} onCheckedChange={setSafe} required />
+      <Select name="assignee" label={t.assignReviewer} options={[
+        ...(review.can_assign_self && self ? [{value: 'self', label: t.assignToMe}] : []), {value: 'other', label: t.assignOther},
+      ]} />
+      <Input name="reviewer" label={t.reviewer} hint={t.reviewerHint} />
     </CommandForm>}
-    {proof.can_assign && <CommandForm disabled={busy} onPending={pending} onComplete={refresh} submit={(data, operation) => operation.send('/v2/listing-possession/assignments', {
-      ...envelope,kind:'assign',reviewer_id:text(data,'reviewer'),reason:text(data,'reason'),
-    })}><Input name="reviewer" label={t.reviewer} required /><Input name="reason" label={t.reason} required /></CommandForm>}
-    {proof.can_decide && <>
-      {proof.evidence_available ? <Button disabled={action.pending} onClick={() => void action.run(async () => {
+    {review.can_decide && <>
+      {review.evidence_available ? <Button disabled={action.pending} onClick={() => void action.run(async () => {
         try {
-        const blob = await businessFile(`/v2/listing-possession/evidence/${proof.watch_id}`,session?.access_token ?? null);
-        const url = URL.createObjectURL(blob), link = document.createElement('a');
-        link.href=url; link.download='private-watch-photo'; link.click(); URL.revokeObjectURL(url);
+          const blob = await businessFile(`${path}/photo`, session?.access_token ?? null);
+          const url = URL.createObjectURL(blob), link = document.createElement('a');
+          link.href = url; link.download = 'private-watch-photo.png'; link.click(); URL.revokeObjectURL(url);
         } catch (error) { if (accessDenied(error)) onDenied?.(error); throw error; }
-      },false)}>{t.openEvidence}</Button> : <State title={t.evidenceIncomplete} body={t.noAuthority} />}
-      <CommandForm disabled={busy} onPending={pending} onComplete={refresh} submit={(data, operation) => operation.send('/v2/listing-possession/decisions', {
-        ...envelope,kind:'decide',assignment_revision:proof.assignment_revision,verdict:text(data,'verdict'),reason:text(data,'reason'),
-      })}><Select name="verdict" label={t.decision} options={(['approved','correction','rejected','suspended'] as const).map(value => ({value,label:t[value]}))} />
-        <Input name="reason" label={t.reason} required /></CommandForm>
+      }, false)}>{t.openEvidence}</Button> : <State title={t.evidenceIncomplete} body={t.noAuthority} />}
+      {verdicts.length > 0 && <CommandForm disabled={busy} onPending={pending} onComplete={refresh} submit={(data, operation) => operation.membership(`${path}/decision`, {
+        revision: review.revision, assignment_revision: review.assignment_revision, verdict: text(data, 'verdict'), reason: text(data, 'reason'),
+      })}><Select name="verdict" label={t.decision} options={verdicts.map(value => ({value, label: t[value]}))} />
+        <Input name="reason" label={t.reason} hint={t.reasonHint} required /></CommandForm>}
     </>}
-    {!proof.can_issue && !proof.can_submit && !proof.can_assign && !proof.can_decide && <State title={t.pending} body={t.noAuthority} />}
+    {!review.can_assign && !review.can_decide && <State title={t.pending} body={t.noAuthority} />}
     <Feedback error={action.error} />
   </Card>;
 }
+
+/** The operator desk list of listings waiting for a possession decision, oldest first. */
 export function ListingPossession() {
   const t = useCopy(), locale = useLocale(), access = useAccessContext();
-  const [selection,setSelection] = useState<{watch:string;revision:number}|null>(null), [page,setPage] = useState(1);
+  const [selection, setSelection] = useState<string | null>(null), [page, setPage] = useState(1);
   const {busy, onPending: setBusy, recovery} = usePendingCommands();
   const [denial, setDenial] = useState<unknown>(null);
-  const proof = useBusinessRead({queryKey:['business-v2','possession',access.fingerprint,selection],
-    queryFn:() => businessRequest<ListingProof>(`/v2/listing-possession/listings/${encodeURIComponent(selection!.watch)}?listing_revision=${selection!.revision}`),enabled:!!selection,retry:false});
-  const history = useBusinessRead({queryKey:['business-v2','possession-history',access.fingerprint,selection,page],
-    queryFn:() => businessRequest<Page<ProofHistory>>(`/v2/listing-possession/history/${encodeURIComponent(selection!.watch)}?page=${page}&page_size=25`),enabled:!!selection,retry:false});
-  if (!denial && accessDenied(history.error)) setDenial(history.error);
-  const denied = !!denial || accessDenied(proof.error) || accessDenied(history.error);
-  const commandProof = useCommandSnapshot(proof.isError || denied ? undefined : proof.data, busy, access.fingerprint, denied);
-  return <Card><h2>{t.listingProof}</h2><p>{t.listingHelp}</p>
-    <form className="business-form" onSubmit={event => {event.preventDefault();if (busy) return;const data=new FormData(event.currentTarget);setPage(1);setSelection({watch:text(data,'watch'),revision:integer(data,'listing_revision')});}}>
-      <Input name="watch" label={t.watchId} required /><Input name="listing_revision" label={t.listingRevision} inputMode="numeric" required />
-      <Button type="submit" disabled={busy}>{t.open}</Button>
-    </form>
-    {selection && <Button disabled={busy} onClick={() => {void Promise.all([proof.refetch(),history.refetch()]).then(([record, rows]) => { if (!record.isError && !rows.isError) setDenial(null); });}}>{t.reload}</Button>}
-    {selection && proof.isPending && <BusinessLoading />}
-    <Feedback error={denial ?? proof.error} />
-    {busy && !commandProof ? <PendingRecovery recovery={recovery} onPending={setBusy} refresh={() => void proof.refetch()} /> : null}
-    {commandProof && <ProofControls key={`${access.fingerprint}:${commandProof.watch_id}:${commandProof.revision}`} proof={commandProof} onDenied={setDenial} onPending={setBusy} refresh={() => {void proof.refetch();void history.refetch();}} />}
-    {selection && <><h3>{t.proofHistory}</h3><Feedback error={history.error} />{history.isPending && <BusinessLoading />}</>}
-    {commandProof && !proof.isError && history.data && !history.isError && <><p>{t.serverTotal}: {formatNumber(history.data.total,locale)}</p>
-      {!history.data.items.length && <State title={t.noReviews} body="" />}
-      <ol>{history.data.items.map(item => <li key={item.revision}><p>{t[item.state]} · {t.revision} {item.revision}</p><p>{item.reason}</p><time dateTime={item.recorded_at}>{item.recorded_at}</time></li>)}</ol>
-      <Button disabled={busy || page<=1} onClick={() => setPage(value=>value-1)}>{t.previous}</Button>
-      <Button disabled={busy || page*history.data.page_size>=history.data.total} onClick={() => setPage(value=>value+1)}>{t.next}</Button>
-    </>}
+  const queue = useBusinessRead({queryKey: ['business-v2', 'possession-queue', access.fingerprint, page],
+    queryFn: () => businessRequest<Page<PossessionWaiting>>(`/v1/listing-reviews?page=${page}&page_size=25`), retry: false});
+  const ids = queue.data && !queue.isError ? queue.data.items.map(item => item.listing_id) : [];
+  const titles = useBusinessRead({queryKey: ['business-v2', 'possession-titles', access.fingerprint, ids.join(',')],
+    queryFn: () => authenticatedRequest<{items: PossessionTitle[]}>(titlesPath(ids)), enabled: ids.length > 0, retry: false});
+  const review = useBusinessRead({queryKey: ['business-v2', 'possession-review', access.fingerprint, selection],
+    queryFn: () => businessRequest<PossessionReview>(`${reviewPath(selection!)}/review`), enabled: !!selection, retry: false});
+  if (!denial && accessDenied(review.error)) setDenial(review.error);
+  const denied = !!denial || accessDenied(queue.error);
+  const current = useCommandSnapshot(review.isError || denied ? undefined : review.data, busy, access.fingerprint, denied);
+  const named = new Map((titles.data && !titles.isError ? titles.data.items : []).map(item => [item.id, item]));
+  const reload = () => {void queue.refetch();if (selection) void review.refetch();};
+  return <Card><h2 id="possession-queue">{t.possessionQueue}</h2><p>{t.possessionQueueHelp}</p>
+    {queue.isPending ? <BusinessLoading /> : queue.isError ? <><Feedback error={queue.error} /><Button onClick={() => void queue.refetch()}>{t.retry}</Button></>
+      : !queue.data.items.length ? <BusinessEmpty text={t.noPossessionWaiting} /> : <>
+        <ol className="business-list">{queue.data.items.map(item => {
+          const title = named.get(item.listing_id);
+          return <li key={item.listing_id}>
+            <p><strong>{title ? [title.brand, title.model].filter(Boolean).join(' ') || t.untitledListing : t.untitledListing}</strong>
+              {title?.reference && <> · <bdi>{title.reference}</bdi></>}</p>
+            <p>{t.possessionSeller}: <bdi>{item.seller_name ?? item.seller_id}</bdi> · {t.listingRevision} {formatNumber(item.listing_revision, locale)}</p>
+            <p>{t.waitingSince}: <time dateTime={item.waiting_since}>{when(item.waiting_since, locale)}</time></p>
+            <p>{t.assignedTo}: {item.reviewer_id ? <bdi>{item.reviewer_name ?? item.reviewer_id}</bdi> : t.notAssigned}</p>
+            <Button disabled={busy} onClick={() => {setDenial(null);setSelection(item.listing_id);}}>{t.open}</Button>
+          </li>;
+        })}</ol>
+        {titles.isError && <p role="status">{t.titlesUnavailable}</p>}
+        <PageControls answer={queue.data} change={setPage} disabled={busy} />
+      </>}
+    {selection && review.isPending && <BusinessLoading />}
+    <Feedback error={denial ?? review.error} />
+    {busy && !current ? <PendingRecovery recovery={recovery} onPending={setBusy} refresh={reload} /> : null}
+    {current && <PossessionReviewControls key={`${access.fingerprint}:${current.listing_id}:${current.revision}`} review={current} onDenied={setDenial} onPending={setBusy} refresh={reload} />}
+  </Card>;
+}
+
+/** Sellers prove possession from their own listing; this points them there. */
+export function SellerPossession() {
+  const t = useCopy(), locale = useLocale();
+  return <Card><h2>{t.listingProof}</h2>
+    <State title={t.sellerPossessionTitle} body={t.sellerPossessionBody}>
+      <ButtonLink href={`/${locale}/seller/verification#possession`}>{t.openPossessionProof}</ButtonLink>
+    </State>
   </Card>;
 }
