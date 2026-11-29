@@ -1,5 +1,5 @@
 'use client';
-import { Button, Skeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, Skeleton, State } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import type { PassportState } from '../../../packages/contracts-trust/passports/v1';
@@ -13,7 +13,7 @@ export function PassportView({answer,retry}:{answer:PassportState;retry:()=>void
     {answer.state === 'verified' ? <section aria-label={copy.summary}>
       <p>{copy.historical}</p><dl>
         <dt>{copy.issuer}</dt><dd><bdi>{answer.document.summary.issuer_id}</bdi></dd>
-        <dt>{copy.date}</dt><dd><time dateTime={answer.document.summary.inspected_at}>{formatDateTime(answer.document.summary.inspected_at,locale)}</time></dd>
+        <dt>{copy.date}</dt><dd><time dateTime={answer.document.summary.inspected_at}>{new Intl.DateTimeFormat(locale, {dateStyle:'long',timeStyle:'short',timeZone:'UTC'}).format(new Date(answer.document.summary.inspected_at))} {copy.utc}</time></dd>
         <dt>{copy.scope}</dt><dd>{copy.inspection}</dd>
         <dt>{copy.reference}</dt><dd><bdi>{answer.document.summary.watch_reference}</bdi></dd>
       </dl><p>{copy.privacy}</p>

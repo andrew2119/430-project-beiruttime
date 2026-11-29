@@ -1,0 +1,12 @@
+# minikube start settings for the demo; demo.sh passes each one to `minikube start` as a flag.
+# One node on the docker driver with no CPU or memory cap of its own, so it shares every CPU and all
+# the memory Docker has, as a kind node did (`max` would claim all of it and leave the machine none).
+# The site's NodePort is published on 127.0.0.1:3000 only, the same address the local Compose stack
+# uses, so nothing is reachable from outside the machine. minikube's own ports (its API server and
+# SSH) are published on 127.0.0.1 only as well.
+driver: docker
+nodes: 1
+cpus: no-limit
+memory: no-limit
+ports:
+  - 127.0.0.1:3000:30080

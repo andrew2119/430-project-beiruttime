@@ -1,6 +1,6 @@
 'use client';
 import { useReducer, useState } from 'react';
-import { Button, Card, Input, Textarea, State, Skeleton, Select, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, Textarea, State, Skeleton, Select, formatNumber } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
@@ -111,7 +111,7 @@ function WorkForm({ fingerprint }: { fingerprint: string | null }) {
       {history.data && !privateDenied && <section aria-label={t.history}>
         <h2 className="bt-heading">{t.history} · {formatNumber(history.data.total,locale)}</h2>
         {history.data.items.length===0 && <State title={t.empty} body={t.notice}/>}
-        {history.data.items.map(row=><Card key={row.operation_id}><p className="bt-text">{String(t[row.kind as keyof typeof t] ?? t.note)}</p><p className="bt-text" dir="auto">{row.note}</p><p className="bt-text" dir="auto">{row.next_action}</p><time dateTime={row.observed_at}>{formatDateTime(row.observed_at,locale)}</time></Card>)}
+        {history.data.items.map(row=><Card key={row.operation_id}><p className="bt-text">{String(t[row.kind as keyof typeof t] ?? t.note)}</p><p className="bt-text">{row.note}</p><p className="bt-text">{row.next_action}</p><time dateTime={row.observed_at}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut'}).format(new Date(row.observed_at))}</time></Card>)}
         <Button disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>{t.previous}</Button>
         <Button disabled={history.data.next_offset===null} onClick={()=>setOffset(history.data?.next_offset ?? offset)}>{t.next}</Button>
       </section>}

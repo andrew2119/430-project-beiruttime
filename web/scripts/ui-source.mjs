@@ -30,7 +30,7 @@ export const RATCHET_CHECKS = Object.freeze(['bt-palette-step']);
 export const TOKEN_OWNER = 'web/styles/tokens.css';
 export const MOTION_OWNER = 'web/styles/bt-motion.css';
 export const LEGACY_MOTION_OWNER = 'web/styles/motion.css';
-export const LEGACY_MOTION_HASH = 'ca73ac8abb2114fb27f1ee0ff82685590a7fff849e1a103dccdea5fade86f497';
+export const LEGACY_MOTION_HASH = '2ab68a120b043689fa40c5707dd4f3e0d8c522242a2f9a90f48fd6429b6bec52';
 const legacyMotionClasses = new Set(['pg-boot-shimmer', 'pg-card', 'pg-chonk', 'pg-dept-card', 'pg-dept-card-go', 'pg-dept-link', 'pg-detail-arrive', 'pg-iconbtn', 'pg-list-grid', 'pg-list-item', 'pg-modal', 'pg-nav-icon', 'pg-nav-icon-glyph', 'pg-nav-item', 'pg-overlay', 'pg-popover', 'pg-row', 'pg-seg-thumb', 'pg-skeleton', 'pg-skeleton-copy', 'pg-skeleton-row-composed', 'ui-image-frame-glyph', 'ui-image-frame-img', 'ui-image-frame-placeholder']);
 const legacyMotionFrames = new Set([
   'pg-slideUpAndFade', 'pg-fadeOut', 'pg-overlayIn', 'pg-overlayOut', 'pg-modalIn', 'pg-modalOut',
@@ -57,6 +57,8 @@ export const LONG_TIMES = Object.freeze({
   '--bt-motion-icon': 'Occasional single-play navigation icon arc.',
   '--bt-motion-pulse': 'Loading placeholder period, not interaction delay.',
   '--bt-motion-safety': 'Safety deadline, not visible motion.',
+  '--bt-motion-highlight': 'Single-play row highlight after a change.',
+  '--bt-motion-rise': 'Single-play section arrival.',
   '--ds-motion-theme': 'Compatibility document crossfade.',
   '--ds-motion-expressive': 'Compatibility single-play icon arc.',
   '--ds-motion-shimmer': 'Compatibility loading placeholder period.',

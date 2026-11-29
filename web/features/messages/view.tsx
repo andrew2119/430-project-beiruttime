@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { useLocale } from '@/shell/locale-context';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
-import { Button, Card, formatNumber, Input, RowSkeleton, Segmented, State, Textarea, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, Card, formatNumber, Input, RowSkeleton, Segmented, State, Textarea } from '@beirut-time/ui/foundation';
 import { useSession } from '@/features/identity/session';
 import { authenticatedRequest } from '@/features/identity/session';
 import { usePageRead } from '@/lib/page-speed/read';
@@ -76,7 +76,7 @@ function Conversation({initial,scope,back}:{initial:Thread;scope:string;back:()=
       {read.data.thread.original_work_id && <p>{t.original}: <bdi>{read.data.thread.original_work_id}</bdi></p>}
       {read.data.thread.active_support && <State title={t.support} body={t.recovery}/>}
       {read.data.items.length===0 && <State title={t.empty} body={t.emptyBody}/>}
-      <div className="l22-message-list">{read.data.items.map(message=><Card key={message.sequence}><p><bdi>{message.actor_id}</bdi> · <time dateTime={message.sent_at}>{formatDateTime(message.sent_at,locale)}</time></p><p className="l22-message-body" dir="auto">{message.correction_required?message.preview:message.body}</p>{message.correction_required && <p role="status">{t.warning}</p>}<div className="l22-actions"><Button variant="outline" disabled={busy || !!reference || !reason.trim()} onClick={()=>void submit('report',reason,message.sequence)}>{t.report}</Button>{message.correction_required && <Button variant="outline" disabled={busy || !!reference || !reason.trim()} onClick={()=>void submit('appeal',reason,message.sequence)}>{t.appeal}</Button>}</div></Card>)}</div>
+      <div className="l22-message-list">{read.data.items.map(message=><Card key={message.sequence}><p><bdi>{message.actor_id}</bdi> · <time dateTime={message.sent_at}>{new Date(message.sent_at).toLocaleString(locale==='ar'?'ar-LB':'en-GB',{timeZone:'Asia/Beirut'})}</time></p><p className="l22-message-body" dir="auto">{message.correction_required?message.preview:message.body}</p>{message.correction_required && <p role="status">{t.warning}</p>}<div className="l22-actions"><Button variant="outline" disabled={busy || !!reference || !reason.trim()} onClick={()=>void submit('report',reason,message.sequence)}>{t.report}</Button>{message.correction_required && <Button variant="outline" disabled={busy || !!reference || !reason.trim()} onClick={()=>void submit('appeal',reason,message.sequence)}>{t.appeal}</Button>}</div></Card>)}</div>
       <div className="l22-actions">{cursor>0 && <Button variant="outline" onClick={()=>setCursor(0)}>{t.back}</Button>}{read.data.next_cursor!==null && <Button onClick={()=>setCursor(read.data!.next_cursor!)}>{t.next}</Button>}<Button variant="outline" disabled={busy || !!reference || !read.data.items.length} onClick={()=>void submit('read',undefined,read.data!.items.at(-1)!.sequence)}>{t.read}</Button></div>
       <Textarea label={t.reason} value={reason} onValueChange={setReason} disabled={!!reference}/>
       <Textarea label={t.draft} hint={t.limit} value={draft} onValueChange={setDraft} disabled={!!reference}/>

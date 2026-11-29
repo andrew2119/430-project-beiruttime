@@ -11,7 +11,7 @@ describe('exact localized money',()=>{
   it.each([['4100',410000],['٤١٠٠',410000],['۴۱۰۰٫۱۲',410012],['0.01',1],['90000000000000',9000000000000000]])('normalizes %s without binary arithmetic',(text,want)=>expect(minor(text)).toBe(want));
   it.each(['NaN','Infinity','-10','1.111','1e3','1,000','','0','90000000000000.01'])('refuses %s',text=>expect(()=>minor(text)).toThrow());
   it('formats both languages with a currency',()=>{expect(displayMinor(410000,'USD','en')).toContain('4,100.00');expect(displayMinor(410000,'USD','ar')).toContain('٤');});
-  it('retains every cent at the maximum supported magnitude',()=>expect(displayMinor(8999999999999999,'USD','en')).toBe('89,999,999,999,999.99 USD'));
+  it('retains every cent at the maximum supported magnitude',()=>expect(displayMinor(8999999999999999,'USD','en')).toBe('$89,999,999,999,999.99'));
   it('localizes the exact two-digit Arabic fraction',()=>expect(displayMinor(410001,'USD','ar')).toContain('٫٠١'));
   it('keeps historic non-USD money outside active dollar displays',()=>expect(()=>displayMinor(410000,'LBP','en')).toThrow());
   it.each([NaN,Infinity,-1,1.5,9000000000000001])('refuses malformed display money %s',value=>expect(()=>displayMinor(value,'USD','en')).toThrow());

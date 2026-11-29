@@ -1,7 +1,8 @@
 import asyncio
+from datetime import datetime
 from uuid import UUID, uuid4
 import pytest
-from L11.conftest import BRAND, DEALER
+from L11.conftest import BRAND, BUYER, DEALER
 
 
 def headers(token='brand',key='directory-proof-v1'):
@@ -168,7 +169,8 @@ async def test_filtered_scan_stays_bounded_and_keeps_a_progress_cursor(directory
     identity.requests.clear()
     first=await client.get('/v1/directory/businesses?limit=20')
     assert first.status_code==200
-    assert first.json()=={'items':[],'next_after':str(identifiers[19])}
+    # The page also carries the published total, counted before fresh verification filters rows.
+    assert first.json()=={'total':21,'items':[],'next_after':str(identifiers[19])}
     assert len(identity.requests)==20
     identity.requests.clear()
     second=await client.get('/v1/directory/businesses',params={'after':first.json()['next_after']})
@@ -193,3 +195,66 @@ async def test_principal_authentication_scope_and_malformed_responses_stay_disti
     async with app.state.pool.acquire() as tx:
         assert await tx.fetchval('SELECT count(*) FROM directory_profiles')==0
         assert await tx.fetchval('SELECT count(*) FROM outbox')==0
+
+
+@pytest.mark.asyncio
+async def test_business_sees_its_own_customer_choices_by_identifier_only(directory):
+    # A business that a customer chose for servicing can see that choice, but never who made it.
+    client,app,identity=directory
+    assert (await client.put(f'/v1/directory/businesses/{BRAND}',json=profile(),headers=headers())).status_code==200
+    body={'organization_id':str(BRAND),'capability':'maintenance','purpose':'servicing','expected_revision':0,'profile_revision':1}
+    saved=await client.post('/v1/directory/choices',json=body,headers=headers('buyer','choice-for-brand-v1'))
+    assert saved.status_code==200
+    response=await client.get(f'/v1/directory/maintenance/{BRAND}/choices',headers=headers())
+    assert response.status_code==200
+    page=response.json()
+    assert page['next_after'] is None and len(page['items'])==1
+    item=page['items'][0]
+    assert set(item)=={'id','purpose','chosen_at'}
+    assert item['id']==saved.json()['id'] and item['purpose']=='servicing'
+    assert datetime.fromisoformat(item['chosen_at']).tzinfo is not None
+    assert str(BUYER) not in response.text
+
+
+@pytest.mark.asyncio
+async def test_business_choices_stay_scoped_to_the_callers_own_business(directory):
+    client,app,identity=directory
+    assert (await client.put(f'/v1/directory/businesses/{BRAND}',json=profile(),headers=headers())).status_code==200
+    assert (await client.put(f'/v1/directory/businesses/{DEALER}',json=profile(capabilities=['repair']),headers=headers('dealer','dealer-proof-v1'))).status_code==200
+    body={'organization_id':str(DEALER),'capability':'repair','purpose':'servicing','expected_revision':0,'profile_revision':1}
+    assert (await client.post('/v1/directory/choices',json=body,headers=headers('buyer','choice-for-dealer-v1'))).status_code==200
+    # The dealer's customer choice never appears in the brand's list, and other callers cannot read the brand's list.
+    assert (await client.get(f'/v1/directory/maintenance/{BRAND}/choices',headers=headers())).json()=={'items':[],'next_after':None}
+    assert len((await client.get(f'/v1/directory/maintenance/{DEALER}/choices',headers=headers('dealer'))).json()['items'])==1
+    for token in ('dealer','cross','buyer'):
+        assert (await client.get(f'/v1/directory/maintenance/{BRAND}/choices',headers=headers(token))).status_code==403,token
+    assert (await client.get(f'/v1/directory/maintenance/{BRAND}/choices')).status_code==401
+    identity.permissions=['business.stock.write']
+    assert (await client.get(f'/v1/directory/maintenance/{DEALER}/choices',headers=headers('dealer'))).status_code==403
+
+
+@pytest.mark.asyncio
+async def test_business_choices_page_newest_first_with_a_cursor(directory):
+    client,app,identity=directory
+    assert (await client.put(f'/v1/directory/businesses/{BRAND}',json=profile(),headers=headers())).status_code==200
+    assert (await client.put(f'/v1/directory/businesses/{DEALER}',json=profile(capabilities=['repair']),headers=headers('dealer','dealer-proof-v1'))).status_code==200
+    chosen=[uuid4() for _ in range(21)]
+    other=uuid4()
+    async with app.state.pool.acquire() as tx:
+        for index,identifier in enumerate(chosen):
+            await tx.execute("""INSERT INTO directory_choices(actor_id,id,organization_id,capability,purpose,revision,profile_revision,updated_at)
+                VALUES($1,$2,$3,'maintenance',$4,1,1,now()-make_interval(mins=>$5))""",
+                uuid4(),identifier,BRAND,'customization' if index%2 else 'servicing',100-index)
+        await tx.execute("""INSERT INTO directory_choices(actor_id,id,organization_id,capability,purpose,revision,profile_revision)
+            VALUES($1,$2,$3,'repair','servicing',1,1)""",uuid4(),other,DEALER)
+    first=(await client.get(f'/v1/directory/maintenance/{BRAND}/choices',headers=headers())).json()
+    assert [item['id'] for item in first['items']]==[str(identifier) for identifier in reversed(chosen[1:])]
+    assert first['next_after']==str(chosen[1])
+    second=(await client.get(f'/v1/directory/maintenance/{BRAND}/choices',params={'after':first['next_after']},headers=headers())).json()
+    assert second=={'items':[{'id':str(chosen[0]),'purpose':'servicing','chosen_at':second['items'][0]['chosen_at']}],'next_after':None}
+    small=(await client.get(f'/v1/directory/maintenance/{BRAND}/choices?limit=2',headers=headers())).json()
+    assert [item['id'] for item in small['items']]==[str(chosen[20]),str(chosen[19])] and small['next_after']==str(chosen[19])
+    # Another business's choice is not a cursor into this list.
+    refused=await client.get(f'/v1/directory/maintenance/{BRAND}/choices',params={'after':str(other)},headers=headers())
+    assert refused.status_code==422 and refused.json()['error']['code']=='invalid_cursor'
+    assert (await client.get(f'/v1/directory/maintenance/{BRAND}/choices?limit=21',headers=headers())).status_code==422

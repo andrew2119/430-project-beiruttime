@@ -23,7 +23,7 @@ vi.mock('./drafts', () => ({ usePublicBusinessDraft: () => ({ attachForm: vi.fn(
 vi.mock('next/navigation', () => ({ usePathname: () => '/business' }));
 vi.mock('./transport', () => ({ businessRequest: state.request }));
 vi.mock('@/shell/access-context', () => ({ useAccessContext: () => ({ fingerprint: state.scope }) }));
-vi.mock('@/features/identity/session', () => ({ useSession: () => ({ principal: { permissions: ['identity.businesses.manage'] } }) }));
+vi.mock('@/features/identity/session', () => ({ useSession: () => ({ principal: { permissions: ['identity.businesses.manage'] } }), useSessionState: () => 'authenticated' }));
 import { CommandForm } from './command-form';
 import BusinessDirectory from './directory';
 import { BusinessOperation } from './operation-v2';

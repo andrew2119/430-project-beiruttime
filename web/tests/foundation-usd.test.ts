@@ -29,7 +29,7 @@ describe('exact dollar input and integer cents', () => {
   });
   it('displays exact cents in both languages, with explicit absent values', () => {
     expect(formatUsd(500001, 'en')).toBe('5,000.01 USD');
-    expect(formatUsd(500001, 'ar')).toBe('٥٬٠٠٠٫٠١ USD');
+    expect(formatUsd(500001, 'ar')).toBe('٥٬٠٠٠٫٠١ دولار أمريكي');
     expect(formatUsd(null, 'en')).toBe('Unavailable');
     expect(formatUsd(undefined, 'ar')).toBe('غير متاح');
   });

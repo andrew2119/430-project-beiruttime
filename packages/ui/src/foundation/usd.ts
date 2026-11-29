@@ -34,7 +34,7 @@ export function usdInputValue(minor: number): string {
 export function formatUsd(minor: number | null | undefined, locale: Locale): string {
   const missing = locale === 'ar' ? 'غير متاح' : 'Unavailable';
   if (minor == null || !Number.isSafeInteger(minor) || minor < 0) return missing;
-  return formatAmount(usdInputValue(minor), locale, 'USD', missing);
+  return formatAmount(usdInputValue(minor), locale, locale === 'ar' ? 'دولار أمريكي' : 'USD', missing);
 }
 
 /** Nonnegative percentage basis points, rounded half up to one cent. */

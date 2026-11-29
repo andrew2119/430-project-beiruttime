@@ -1,7 +1,7 @@
 'use client';
 import type { Inbox, Notice } from '@contracts/contracts-comms/inbox';
 import type { Locale } from '@beirut-time/i18n';
-import { AnimatedList, Badge, Button, Card, formatNumber, RowSkeleton, State, Switch, formatDateTime } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, Card, formatNumber, RowSkeleton, State, Switch } from '@beirut-time/ui/foundation';
 import type { NoticePreferences } from './reads';
 import en from './en.json';
 import ar from './ar.json';
@@ -31,7 +31,7 @@ export function InboxContent({locale,scope,status,data,preferences,pending,faile
         <div className="l22-inbox-actions"><Badge>{notice.required?copy.required:copy.optional}</Badge><span className="bt-text">{notice.read_at?copy.read:copy.unread}</span></div>
         <h2 className="bt-heading">{copy[notice.kind]}</h2>
         {notice.sample&&<p className="bt-text">{copy.sampleNotice}</p>}
-        <p className="bt-text">{copy.eventTime}: <time dateTime={notice.event_time}>{formatDateTime(notice.event_time,locale)}</time></p>
+        <p className="bt-text">{copy.eventTime}: <time dateTime={notice.event_time}>{new Date(notice.event_time).toLocaleString(locale==='ar'?'ar-LB':'en-GB',{timeZone:'Asia/Beirut'})}</time></p>
         <p className="bt-text"><bdi dir="ltr">{notice.resource_id}</bdi>{notice.resource_revision!==null&&<> · {copy.revision} <span className="bt-number">{formatNumber(notice.resource_revision,locale)}</span></>}</p>
         <div className="l22-inbox-actions">{!notice.read_at&&<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'read')}>{copy.markRead}</Button>}<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'clear')}>{copy.clearNotice}</Button>{notice.destination?<Button disabled={blocked} onClick={()=>onOpen(notice)}>{copy.openRecord}</Button>:<p className="bt-text">{copy.linkUnavailable}</p>}</div>
       </article></Card>}

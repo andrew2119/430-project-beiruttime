@@ -13,8 +13,9 @@ it('displays exact retained cents across the supported range in both languages',
     [9007199254740991, '90,071,992,547,409.91', '٩٠٬٠٧١٬٩٩٢٬٥٤٧٬٤٠٩٫٩١'],
   ];
   for (const [minor, en, ar] of cases) {
-    expect(formatUsdMinor(minor, 'en')).toBe(`${en} USD`);
-    expect(formatUsdMinor(minor, 'ar')).toBe(`${ar} USD`);
+    expect(formatUsdMinor(minor, 'en')).toBe(`$${en}`);
+    const arabicDigits = new Intl.NumberFormat('ar').resolvedOptions().numberingSystem === 'arab';
+    expect(formatUsdMinor(minor, 'ar')).toBe(`\u200f${arabicDigits ? ar : en}\u00a0US$`);
   }
 });
 

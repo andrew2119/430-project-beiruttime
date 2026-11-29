@@ -2,106 +2,25 @@ type Locale = 'en'|'ar';
 type NumberOptions = Omit<Intl.NumberFormatOptions,'numberingSystem'>;
 /** Digit shape is a product contract, not an ICU or browser default. */
 export function numberFormatter(locale:Locale,options:NumberOptions = {}) {return new Intl.NumberFormat(locale,{...options,numberingSystem:locale === 'ar' ? 'arab' : 'latn'});}
-/** Whole numbers, money and dates are written from these shapes, never from the
- * runtime's locale data, so they read the same in every browser. */
-const SHAPES:Record<Locale,{digits:string; group:string; decimal:string; minus:string}> = {
-  en:{digits:'0123456789',group:',',decimal:'.',minus:'-'},
-  ar:{digits:'٠١٢٣٤٥٦٧٨٩',group:'٬',decimal:'٫',minus:'\u061c-'},
-};
-/** Latin digits written in the language's own digit shape. */
-function digitsOf(text:string,locale:Locale) {return text.replace(/[0-9]/g,digit=>SHAPES[locale].digits[Number(digit)]);}
-/** A whole number with its thousands grouped, exact at any size. */
-function whole(value:bigint,locale:Locale) {
-  const {group,minus} = SHAPES[locale], size = String(value < 0n ? -value : value);
-  return `${value < 0n ? minus : ''}${digitsOf(size.replace(/\B(?=(?:\d{3})+$)/g,group),locale)}`;
-}
 export function formatNumber(value:number|bigint|null|undefined,locale:Locale,options?:NumberOptions,missing = '—'):string {
   if (value == null || typeof value === 'number' && !Number.isFinite(value)) return missing;
-  if (!options && (typeof value === 'bigint' || Number.isInteger(value))) return whole(BigInt(value),locale);
-  return numberFormatter(locale,options).format(value);
+  return (options ? numberFormatter(locale,options) : formatters(locale).number).format(value);
 }
 export type CountWords = Record<Intl.LDMLPluralRule,string>;
-const plurals = new Map<Locale,Intl.PluralRules>();
+const formats = new Map<Locale,{number:Intl.NumberFormat; plural:Intl.PluralRules; decimal:string; digits:string[]}>();
+function formatters(locale:Locale) {
+  let found = formats.get(locale);
+  if (!found) {const number = numberFormatter(locale), integer = numberFormatter(locale,{useGrouping:false});found = {number,plural:new Intl.PluralRules(locale),decimal:number.formatToParts(1.1).find(part=>part.type === 'decimal')?.value ?? '.',digits:Array.from({length:10},(_,digit)=>integer.format(digit))};formats.set(locale,found);}
+  return found;
+}
 export function formatCount(value:number|null|undefined,locale:Locale,words:CountWords,missing:string):string {
   if (value == null || !Number.isSafeInteger(value) || value < 0) return missing;
-  let plural = plurals.get(locale);
-  if (!plural) plurals.set(locale,plural = new Intl.PluralRules(locale));
-  return words[plural.select(value)].replaceAll('{count}',whole(BigInt(value),locale));
+  const {number,plural} = formatters(locale);return words[plural.select(value)].replaceAll('{count}',number.format(value));
 }
 /** Decimal strings stay exact, including values beyond safe floating-point
- * precision: an optional sign, always two decimals, and the currency code after
- * the number. Zeros written past the cents are dropped; a finer amount is never
- * rounded, it reads as missing. The caller supplies the missing-value label. */
+ * precision. The caller supplies currency words and the missing-value label. */
 export function formatAmount(value:string|null|undefined,locale:Locale,currency:string,missing:string):string {
-  const match = value?.match(/^(-?)(\d+)(?:\.(\d{1,4}))?$/);if (!match || /[1-9]/.test((match[3] ?? '').slice(2))) return missing;
-  const {decimal,minus} = SHAPES[locale], cents = (match[3] ?? '').slice(0,2).padEnd(2,'0');
-  return `${match[1] && /[1-9]/.test(match[2] + cents) ? minus : ''}${whole(BigInt(match[2]),locale)}${decimal}${digitsOf(cents,locale)} ${currency}`;
-}
-
-/** The one money form in both languages: exact minor units, two decimals and
- * the currency code after the number ("2,100.00 USD", "٢٬١٠٠٫٠٠ USD"). */
-export function formatMoney(minor:number|bigint|null|undefined,currency:string,locale:Locale,missing = '—'):string {
-  if (minor == null || typeof minor === 'number' && !Number.isSafeInteger(minor) || !/^[A-Z]{3}$/.test(currency)) return missing;
-  const value = BigInt(minor), size = value < 0n ? -value : value;
-  return formatAmount(`${value < 0n ? '-' : ''}${size / 100n}.${String(size % 100n).padStart(2,'0')}`,locale,currency,missing);
-}
-
-const ZONE = 'Asia/Beirut';
-const MONTHS:Record<Locale,readonly string[]> = {
-  en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
-  ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],
-};
-const HALVES:Record<Locale,readonly [string,string]> = {en:['AM','PM'],ar:['ص','م']};
-const ZONE_LABEL:Record<Locale,string> = {en:'Beirut',ar:'بتوقيت بيروت'};
-const COMMA:Record<Locale,string> = {en:',',ar:'،'};
-/** Beirut wall-clock fields only; every word and digit shape is ours, so the
- * output is identical in every browser and runtime. */
-let wallClock:Intl.DateTimeFormat|undefined;
-export type Moment = string|number|Date;
-type Civil = {year:number; month:number; day:number; hour?:number; minute?:number};
-function civil(value:Moment|null|undefined):Civil|null {
-  if (value == null || value === '') return null;
-  if (typeof value === 'string') {
-    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    // A calendar date names a day, not an instant: it never shifts by zone.
-    if (day) {const [year,month,date] = day.slice(1).map(Number), check = new Date(Date.UTC(year,month - 1,date));return check.getUTCMonth() === month - 1 && check.getUTCDate() === date ? {year,month,day:date} : null;}
-  }
-  // Microsecond stamps are cut to milliseconds, which every engine parses.
-  const time = value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(value.replace(/(\.\d{3})\d+/,'$1'));
-  if (!Number.isFinite(time)) return null;
-  wallClock ??= new Intl.DateTimeFormat('en-US',{timeZone:ZONE,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23',numberingSystem:'latn'});
-  const parts = Object.fromEntries(wallClock.formatToParts(time).map(part=>[part.type,part.value]));
-  return {year:Number(parts.year),month:Number(parts.month),day:Number(parts.day),hour:Number(parts.hour) % 24,minute:Number(parts.minute)};
-}
-function calendar({year,month,day}:Civil,locale:Locale) {return `${digitsOf(String(day),locale)} ${MONTHS[locale][month - 1]} ${digitsOf(String(year),locale)}`;}
-/** The one date form: "29 Nov 2026", "٢٩ تشرين الثاني ٢٠٢٦". Instants read as their Beirut day. */
-export function formatDate(value:Moment|null|undefined,locale:Locale,missing = '—'):string {
-  const found = civil(value);return found ? calendar(found,locale) : missing;
-}
-/** The one date and time form, always in Beirut and always labelled:
- * "29 Nov 2026, 4:50 AM Beirut", "٢٩ تشرين الثاني ٢٠٢٦، ٤:٥٠ ص بتوقيت بيروت".
- * A calendar date without a time reads as the date alone. */
-export function formatDateTime(value:Moment|null|undefined,locale:Locale,missing = '—'):string {
-  const found = civil(value);if (!found) return missing;
-  if (found.hour == null || found.minute == null) return calendar(found,locale);
-  const hour = found.hour % 12 || 12, minute = String(found.minute).padStart(2,'0');
-  return `${calendar(found,locale)}${COMMA[locale]} ${digitsOf(`${hour}:${minute}`,locale)} ${HALVES[locale][found.hour < 12 ? 0 : 1]} ${ZONE_LABEL[locale]}`;
-}
-
-/** Known Lebanese place names in both languages, with the common other
- * spellings a person types; anything else is shown exactly as written. */
-const PLACES:readonly (readonly [en:string,ar:string,...other:string[]])[] = [
-  ['Beirut','بيروت'],['Tripoli','طرابلس'],['Sidon','صيدا','Saida'],['Tyre','صور','Sour','Sur'],
-  ['Jounieh','جونية','Jounie'],['Byblos','جبيل','Jbeil'],['Zahle','زحلة','Zahleh'],['Baalbek','بعلبك'],
-  ['Batroun','البترون'],['Nabatieh','النبطية','Nabatiyeh'],['Aley','عاليه'],['Broummana','برمانا','Brummana'],
-  ['Antelias','أنطلياس'],['Dbayeh','ضبية'],['Baabda','بعبدا'],
-];
-const placeKey = (text:string) => text.trim().toLocaleLowerCase('en');
-let placeIndex:Map<string,readonly [string,string]>|undefined;
-/** A known place in the reader's language: "Beirut" reads "بيروت" in Arabic. */
-export function placeName(value:string|null|undefined,locale:Locale,missing = '—'):string {
-  if (value == null || value.trim() === '') return missing;
-  placeIndex ??= new Map(PLACES.flatMap(([en,ar,...other])=>[en,ar,...other].map(name=>[placeKey(name),[en,ar] as const])));
-  const known = placeIndex.get(placeKey(value));
-  return known ? known[locale === 'ar' ? 1 : 0] : value;
+  const match = value?.match(/^(\d+)(?:\.(\d{1,2}))?$/);if (!match) return missing;
+  const {number,decimal,digits} = formatters(locale), fraction = (match[2] ?? '').padEnd(2,'0').replace(/\d/g,digit=>digits[Number(digit)]);
+  return `${number.format(BigInt(match[1]))}${decimal}${fraction} ${currency}`;
 }

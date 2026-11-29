@@ -17,7 +17,7 @@ vi.mock('@/shell/locale-context', () => ({ useLocale: () => state.locale }));
 vi.mock('@/shell/access-context', () => ({ useAccessContext: () => ({ fingerprint: 'test-access' }) }));
 vi.mock('@/features/identity/session', () => ({ useSession: () => ({
   principal: { permissions: ['identity.businesses.manage'], roles: ['operator'] },
-}) }));
+}), useSessionState: () => 'authenticated' }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/business' }));
 import BusinessDirectory from './directory';
 import { BusinessOperation } from './operation-v2';
