@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PageReadProvider } from '@/lib/page-speed/provider';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Session } from '@contracts/contracts-identity/accounts';
 import AuctionStudio from './studio';
@@ -19,7 +20,7 @@ vi.mock('@/features/identity/session',()=>({useSession:()=>state.session,useSess
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/shell/private-state',()=>({readNonSecretDraft:()=>null,saveNonSecretDraft:vi.fn()}));
 beforeEach(()=>{state.locale='en';state.status='signed-out';state.session=null;state.selectOptions=[];});
-function render(){return renderToStaticMarkup(createElement(QueryClientProvider,{client:new QueryClient()},createElement(AuctionStudio)));}
+function render(){return renderToStaticMarkup(createElement(PageReadProvider,null,createElement(QueryClientProvider,{client:new QueryClient()},createElement(AuctionStudio))));}
 function signedIn(permissions:string[]=[]):Session {
   return {access_token:'test-only',token_type:'Bearer',expires_in:300,access_fingerprint:'test-owner',
     account:{id:'test-buyer',email:'sample@example.test',display_name:'Sample buyer'},

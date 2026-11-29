@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { FormSelect } from '../business/form-select';
+import { useBusinessLabel } from '../business/mine';
 import { normalizeDigits } from '@beirut-time/i18n';
 import { BidiReference, Button, Card, Checkbox, Input, StatusBadge, Textarea } from '@beirut-time/ui';
 import { operationsRequest, mutation, type IntakeBody, type IntakeDetail, type IntakeSummary } from './api';
@@ -15,8 +16,9 @@ const checkFields=['diagnostic_opening_permission','no_polish_acknowledged','fee
 export default function IntakeScreen({token,organizations}:{token:string;organizations:string[]}) {
   const {t}=useCopy();
   const [organizationId,setOrganizationId]=useState(()=>organizationChoice(token,organizations));
+  const businessLabel=useBusinessLabel(organizations.length>0);
   useEffect(()=>saveOrganizationChoice(token,organizationId),[token,organizationId]);
-  return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect dir="ltr" value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{organizations.map(id=><option key={id} value={id}>{id}</option>)}</FormSelect></label></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
+  return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect dir="ltr" value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{organizations.map(id=><option key={id} value={id}>{businessLabel(id)}</option>)}</FormSelect></label></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
 }
 
 function OrganizationIntake({token,organizationId}:{token:string;organizationId:string}) {
@@ -60,5 +62,5 @@ function IntakeForm({token,id,data,query,onSave}:{token:string;id:string|null;da
     <form className="ops-form" onSubmit={save} autoComplete="off" aria-busy={command.pending}><fieldset className="ops-form-fields" disabled={command.pending}><label>{t('order_id')}<Input dir="ltr" required readOnly={!!id} maxLength={36} pattern="[0-9a-fA-F-]{36}" value={form.order_id} onChange={e=>setForm({...form,order_id:e.target.value})}/></label><label>{t('custody_receipt_id')}<Input dir="ltr" maxLength={36} pattern="[0-9a-fA-F-]{36}" readOnly={!!data?.custody_receipt_id} value={form.custody_receipt_id??''} onChange={e=>setForm({...form,custody_receipt_id:e.target.value||null})}/></label><p className="ops-muted">{t('custodyHint')}</p>
     <div className="ops-field-grid">{textFields.map(field=><label key={field}>{t(field)}{['serial','reference','movement'].includes(field)?<Input required dir={field==='movement'?undefined:'ltr'} maxLength={160} value={form[field]} onChange={e=>setForm({...form,[field]:e.target.value})}/>:<Textarea required={['received_condition','reported_issue'].includes(field)} maxLength={2000} rows={3} value={form[field]} onChange={e=>setForm({...form,[field]:e.target.value})}/>}</label>)}</div>
     <fieldset className="ops-checks">{checkFields.map(field=><Checkbox key={field} checked={form[field]} onChange={e=>setForm({...form,[field]:e.target.checked})}>{t(field)}</Checkbox>)}</fieldset>
-    <div className="ops-field-grid"><label>{t('fee_minor')}<Input required inputMode="numeric" pattern="[0-9٠-٩۰-۹]{1,12}" value={fee} onChange={e=>setFee(e.target.value)}/></label><label>{t('currency')}<FormSelect dir="ltr" value={form.currency} onChange={e=>setForm({...form,currency:e.target.value as 'USD'|'LBP'})}><option value="USD">USD</option><option value="LBP">LBP</option></FormSelect></label></div><p className="ops-muted">{t('feeHint')}</p><Button chonk type="submit" disabled={command.pending}>{t('saveIntake')}</Button><CommandState {...command}/></fieldset></form></Card>;
+    <div className="ops-field-grid"><label>{t('fee_minor')}<Input required inputMode="numeric" pattern="[0-9٠-٩۰-۹]{1,12}" value={fee} onChange={e=>setFee(e.target.value)}/></label><label>{t('currency')}<FormSelect dir="ltr" value={form.currency} onChange={e=>setForm({...form,currency:e.target.value as 'USD'|'LBP'})}><option value="USD">USD</option><option value="LBP">LBP</option></FormSelect></label></div><p className="ops-muted">{t('feeHint')}</p><Button chonk type="submit" disabled={command.pending}>{t('saveIntake')}</Button><CommandState pending={command.pending} error={command.error} saved={command.saved}/></fieldset></form></Card>;
 }

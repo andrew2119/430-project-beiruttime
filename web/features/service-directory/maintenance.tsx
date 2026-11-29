@@ -6,6 +6,7 @@ import { usePageRead } from '@/lib/page-speed/read';
 import { useSession } from '@/features/identity/session';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
+import { useBusinessLabel } from '@/features/business/mine';
 import type { Business, Capability } from '@contracts/contracts-service/directory';
 import { directoryPath, privateRequest, useCommandMutation, useJsonCommand } from './api';
 import { selectMessages } from './select-messages';
@@ -20,10 +21,11 @@ export function OfferingMaintenance({onLockChange}:{onLockChange?:(locked:boolea
   const grants=session?.principal.organization_grants?.filter(grant=>grant.permissions.includes('business.jobs.write'))??[];
   const [business,setBusiness]=useState(''),[locked,setLocked]=useState(false);
   const lock=useCallback((value:boolean)=>{setLocked(value);onLockChange?.(value);},[onLockChange]);
+  const businessLabel=useBusinessLabel(grants.length>0);
   if(!grants.length)return null;
   const selected=grants.some(grant=>grant.organization_id===business)?business:grants[0].organization_id;
   return <Card className="directory-maintenance"><h2>{t.maintain}</h2><p className="bt-text">{t.maintenanceNotice}</p>
-    <Select disabled={locked} label={t.business} value={selected} onValueChange={setBusiness} messages={selectMessages(locale)} options={grants.map(grant=>({value:grant.organization_id,label:grant.organization_id}))}/>
+    <Select disabled={locked} label={t.business} value={selected} onValueChange={setBusiness} messages={selectMessages(locale)} options={grants.map(grant=>({value:grant.organization_id,label:businessLabel(grant.organization_id)}))}/>
     <MaintenanceForm key={`${access.fingerprint}:${selected}`} business={selected} onLock={lock}/>
   </Card>;
 }

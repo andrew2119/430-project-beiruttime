@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[3]
 STATE = ROOT / 'artifacts/accept'
 PASSWORD = 'Course-demo-passphrase!'
 ACCOUNTS = ['operator', 'seller', 'dealer', 'brand', 'colleague', 'buyer-a', 'buyer-b']
+# The sample business owner manages staff; the colleague holds ordinary permissions only.
+COLLEAGUE = ['business.stock.write', 'business.jobs.write', 'business.records.read']
 
 
 PUBLICATION_FAILURE_PREFIX = b'BT_PUBLICATION_FAILURE_V1 '
@@ -286,8 +288,8 @@ class Walkthrough:
         if phase == 'onboard':
             operator = self.state['accounts']['operator']
             assert 'identity.businesses.manage' in operator['principal']['permissions']
-            required = {'business.stock.write', 'business.jobs.write',
-                        'business.records.read', 'business.staff.manage'}
+            colleague = set(COLLEAGUE)
+            owner = colleague | {'business.staff.manage'}
             for kind in ('dealer', 'brand'):
                 identifier = self.state['businesses'][kind]['id']
                 business = self.call('identity', 'GET', '/v1/businesses/' + identifier)
@@ -297,7 +299,9 @@ class Walkthrough:
                 for name in [kind] + (['colleague'] if kind == 'dealer' else []):
                     subject = self.state['accounts'][name]['account']['id']
                     member = next(row for row in members['items'] if row['subject_id'] == subject)
-                    assert member['state'] == 'active' and required <= set(member['capabilities'])
+                    required = colleague if name == 'colleague' else owner
+                    assert member['state'] == 'active' and set(member['capabilities']) >= required
+                    assert name != 'colleague' or 'business.staff.manage' not in member['capabilities']
             application = self.call('identity', 'GET', '/v1/private-seller/applications/me', 'seller')['application']
             assert application['id'] == self.state['application']['id']
             assert application['status'] == 'approved'
@@ -451,7 +455,7 @@ class Walkthrough:
             for name in [kind]+(['colleague'] if kind=='dealer' else []):
                 self.call('identity','POST','/v1/memberships','operator',{
                     'business_id':business['id'],'subject_id':self.state['accounts'][name]['account']['id'],
-                    'capabilities':['business.stock.write','business.jobs.write','business.records.read','business.staff.manage'],
+                    'capabilities':COLLEAGUE+([] if name=='colleague' else ['business.staff.manage']),
                     'qualifications':['Sample authorized course colleague'],'intervention_scope':'Synthetic demonstration records only',
                     'reason':'Authorize sample business colleague for course demonstration'}, operation='membership:' + kind + ':' + name)
             self.login(kind)
