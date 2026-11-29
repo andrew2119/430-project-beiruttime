@@ -25,6 +25,10 @@ def normalize(value: str) -> str:
     return ' '.join(re.sub('[ـً-ٰٟ]','',value).split())
 
 
+# Every listing is a watch, so these words describe the whole catalog rather than narrow it.
+CATEGORY_WORDS=frozenset(normalize(word)for word in('watch','watches','ساعة','ساعات'))
+
+
 @dataclass(frozen=True)
 class Filters:
     seller_id: str = ''
@@ -96,7 +100,8 @@ async def conditions(conn, filters, window):
             expression="concat_ws(' ',facts->>'model',facts->>'reference')"if field=='model'else"facts->>'"+field+"'"
             clauses.append(f'strpos({norm(expression)},{bind(value)})>0')
     haystack=norm("concat_ws(' ',facts->>'brand',facts->>'model',facts->>'reference',facts->>'location',facts->>'condition')")
-    for word in alias(filters.q).split():clauses.append(f'strpos({haystack},{bind(word)})>0')
+    for word in alias(filters.q).split():
+        if word not in CATEGORY_WORDS:clauses.append(f'strpos({haystack},{bind(word)})>0')
     for value,operator in ((filters.min_minor,'>='),(filters.max_minor,'<=')):
         if value is not None:clauses.append(f"(facts->>'price_minor')::numeric{operator}{bind(Decimal(value))}")
     if filters.sale_mode:clauses.append(f"facts->>'sale_mode'={bind({'fixed':'fixed_price','auction':'auction','offer':'offer'}[filters.sale_mode])}")
