@@ -1,8 +1,9 @@
 "use client";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button, ButtonLink, Input, RowSkeleton, State } from "@beirut-time/ui/foundation";
 import { usePathname } from "next/navigation";
 import { PageHeader, PageFrame, PageBody } from "@/shell/foundation/page";
+import { OperationsTabs } from "@/shell/foundation/operations-tabs";
 import { fieldLimits } from "./field-limits";
 import { CanonicalSelect as FormSelect } from "./canonical-select";
 import { useSession } from "@/features/identity/session";
@@ -39,16 +40,26 @@ export function Workspace({
   const pathname = usePathname().replace(/^\/(en|ar)(?=\/|$)/, "");
   const session = useSession();
   const entries = [
-    { id: "/business", label: t.directory, visible: true },
-    { id: "/business/contacts", label: t.contacts, visible: !!session },
-    { id: "/business/review-history", label: t.myReviewHistory, visible: !!session },
-    { id: "/business/membership", label: t.membership, visible: !!session },
-    { id: "/operations/verification", label: t.operations, visible: session?.principal.roles.includes("operator") || session?.principal.permissions.includes("identity.private-seller.review") },
+    { id: "/business", label: t.tabDirectory, visible: true },
+    { id: "/business/contacts", label: t.tabContacts, visible: !!session },
+    { id: "/business/review-history", label: t.tabHistory, visible: !!session },
+    { id: "/business/membership", label: t.tabMembership, visible: !!session },
+    { id: "/operations/verification", label: t.tabVerification, visible: session?.principal.roles.includes("operator") || session?.principal.permissions.includes("identity.private-seller.review") },
   ].filter(item => item.visible).map(item => ({ ...item, href: `/${locale}${item.id}` }));
+  const operating = pathname.startsWith("/operations/") && !!session?.principal.roles.includes("operator");
+  // The tab row is swiped sideways on a phone, so the current page's tab starts in
+  // view. Only the row moves: the page stays where the reader left it.
+  const row = useRef<HTMLElement>(null), shown = entries.length;
+  useEffect(() => {
+    const nav = row.current, tab = nav?.querySelector('[aria-current="page"]')?.closest("a");
+    if (!nav || !tab) return;
+    const outer = nav.getBoundingClientRect(), own = tab.getBoundingClientRect();
+    nav.scrollBy({ left: own.left + own.width / 2 - outer.left - outer.width / 2, behavior: "instant" });
+  }, [pathname, shown]);
   return (
     <PageFrame>
-      <PageHeader title={title} tabs={<nav className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
-      <PageBody><div className="business-content"><p className="business-intro">{intro}</p>{children}</div></PageBody>
+      <PageHeader title={title} lead={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <nav ref={row} className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
+      <PageBody><div className="business-content">{children}</div></PageBody>
     </PageFrame>
   );
 }
@@ -110,7 +121,6 @@ export function Feedback({
     const api = error instanceof ApiError ? error : null;
     const message =
       api?.code === "private_evidence_required" ? t.photoRequired :
-      api?.code === "decision_required" ? t.decisionRequired :
       api?.status === 413 || api?.status === 415 ? t.photoRequired :
       api?.code === "invalid_credentials" ||
       api?.code === "reauthentication_required"
@@ -142,6 +152,7 @@ export function Feedback({
         {api?.status === 401 && api.code !== "invalid_credentials" && (
           <ButtonLink href={`/${locale}/account`}>{t.signin}</ButtonLink>
         )}
+        {api?.requestId && <bdi dir="ltr">{api.requestId}</bdi>}
         </State>
       </div>
     );

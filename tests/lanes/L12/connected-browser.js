@@ -66,12 +66,14 @@ if(CONTEXT.width===1280) {
   await until(()=>document.querySelector('.auction-bid-panel')?.textContent.includes('Bid confirmed'),'Lost-response reconciliation');
   if(!await page.eval(()=>window.__l12LostResponse))throw new Error('Network fault was not exercised');
   await page.open(watchRoute);
-  await until(()=>document.querySelectorAll('.auction-history li').length===1,'Fresh-page authoritative bid history');
+  await until(()=>document.querySelectorAll('.live-auction-history [role=listitem]').length===1,'Fresh-page authoritative bid history');
 }
 await matrix(statusRoute,'buyer-fixed-policy');
 await page.open(CONTEXT.origin+'/en'+statusRoute);
-await until(()=>document.querySelector('main')?.textContent.includes('Auctions do not offer Buy Now.'),'Auction purchase excluded');
+await until(()=>{const card=document.querySelector('.auction-policy-panel');return !!card?.querySelector('h2')&&!card.querySelector('.bt-skeleton');},'Auction outcome loaded');
 if(await page.eval(()=>!!document.querySelector('.auction-policy-form, a[href*="/checkout?order_id="]')))throw new Error('New auction exposed a purchase control');
+await page.open(CONTEXT.origin+'/en/auction-policy');
+await until(()=>document.querySelector('main')?.textContent.includes('Auctions do not offer Buy Now.'),'Auction purchase excluded');
 if(CONTEXT.width===390) {
   await page.click('.pg-mobile-menu');await page.press('Escape');await page.wait(350);
   if(!await page.eval(()=>document.activeElement?.classList.contains('pg-mobile-menu')))throw new Error('Phone focus not restored');
