@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { listing, serveCatalog } from '../fixtures/catalog';
-import { openAtRest } from '../visual/at-rest';
+import { listing, openWatches, serveCatalog } from '../fixtures/catalog';
 
 /** A signed-in buyer sees their own hold on the card, with the Beirut deadline and the way to pay. */
 const identity = '/api/web/v1/identity/v1/accounts';
@@ -17,7 +16,7 @@ for (const locale of ['en', 'ar'] as const) {
   test(`a card the buyer holds says so and links to payment (${locale})`, async ({ page }) => {
     await signInBuyer(page);
     await serveCatalog(page, [listing(1), listing(2)]);
-    await openAtRest(page, `/${locale}/watches`);
+    await openWatches(page, `/${locale}/watches`);
     const held = page.locator('.discovery-listing').nth(1).locator('.discovery-listing-foot a');
     await expect(held).toHaveAttribute('href', `/${locale}/checkout/hold%201`);
     await expect(held).toContainText(locale === 'en' ? 'Reserved by you · pay by' : 'محجوزة لك');
@@ -27,7 +26,7 @@ for (const locale of ['en', 'ar'] as const) {
 }
 test('a signed-out visitor sees no hold marker', async ({ page }) => {
   await serveCatalog(page, [listing(1), listing(2)]);
-  await openAtRest(page, '/en/watches');
+  await openWatches(page, '/en/watches');
   await expect(page.locator('.discovery-listing-foot a')).toHaveCount(0);
   await expect(page.locator('.discovery-reserved')).toHaveCount(0);
 });
@@ -36,7 +35,7 @@ test('a held watch outside the results is still named, priced and payable', asyn
   await serveCatalog(page, [listing(1), listing(2)], {
     list: () => ({ status: 200, body: { items: [listing(1)], next_cursor: null, total: 1, server_time: new Date().toISOString() } }),
   });
-  await openAtRest(page, '/en/watches');
+  await openWatches(page, '/en/watches');
   const held = page.locator('.discovery-reserved .discovery-held');
   await expect(held.getByRole('link', { name: 'Steel diver 2' })).toHaveAttribute('href', '/en/watches/watch-2');
   await expect(held).toContainText('4,200.00 USD');

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { listing, serveCatalog } from '../fixtures/catalog';
-import { PHONE_WIDTH, openAtRest } from '../visual/at-rest';
+import { listing, openWatches, serveCatalog } from '../fixtures/catalog';
+import { PHONE_WIDTH } from '../visual/at-rest';
 
 /** The first screen: a phone gets one Refine control, a desktop a folded row; only the first row of photos loads at once. */
 const photo = (n: number) => ({ id: `p${n}`, url: n % 2 ? '/demo/watches/seiko-5.jpg' : '/demo/watches/review-portrait.svg', alt: `Watch ${n}`, alt_ar: null, credit: null });
@@ -10,7 +10,7 @@ for (const locale of ['en', 'ar'] as const) for (const screen of screens) {
   test(`the first screen holds the search and one way to refine it (${locale}, ${screen.width} wide)`, async ({ page }) => {
     await page.setViewportSize(screen);
     await serveCatalog(page, Array.from({ length: 12 }, (_, i) => listing(i + 1, { thumbnail: photo(i + 1) })));
-    await openAtRest(page, `/${locale}/watches`);
+    await openWatches(page, `/${locale}/watches`);
     const phone = screen.width <= PHONE_WIDTH;
     const refine = page.getByRole('button', { name: locale === 'en' ? 'Refine your search' : 'تخصيص البحث' });
     if (phone) {
@@ -30,9 +30,9 @@ for (const locale of ['en', 'ar'] as const) for (const screen of screens) {
 }
 test('only the first row of photos loads at once, each within the interim ceiling', async ({ page }) => {
   const sizes = new Map<string, number>();
-  page.on('response', async (response) => { const url = new URL(response.url()); if (url.pathname.startsWith('/demo/watches/')) sizes.set(url.pathname, (await response.body()).byteLength); });
+  page.on('response', async (response) => { const url = new URL(response.url()); if (url.pathname.startsWith('/demo/watches/') && response.status() === 200) sizes.set(url.pathname, (await response.body()).byteLength); });
   await serveCatalog(page, Array.from({ length: 12 }, (_, i) => listing(i + 1, { thumbnail: photo(i + 1) })));
-  await openAtRest(page, '/en/watches');
+  await openWatches(page, '/en/watches');
   const images = page.locator('.discovery-listing img');
   await expect(images.nth(0)).toHaveAttribute('loading', 'eager');
   await expect(images.nth(3)).toHaveAttribute('loading', 'eager');

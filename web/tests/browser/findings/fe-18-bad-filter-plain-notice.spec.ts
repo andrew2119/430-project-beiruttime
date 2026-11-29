@@ -8,7 +8,7 @@ for (const locale of ['en', 'ar'] as const) {
     await page.goto(`/${locale}/watches?sale_mode=offers&brand=Atelier`);
     await expect(page).toHaveURL(new RegExp(`/${locale}/watches\\?brand=Atelier$`));
     await expect(page.locator('.notice[role="status"]')).toHaveText(locale === 'en' ? 'That filter is not available.' : 'هذا الفلتر غير متاح.');
-    await expect(page.locator('[role="alert"]')).toHaveCount(0);
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
     await expect(page.locator('.discovery-listing')).toHaveCount(1);
   });
 }
@@ -19,6 +19,6 @@ test('a filter the server refuses is taken out of the address and the search run
   await page.goto('/en/watches?location=Tripoli&brand=Atelier');
   await expect(page).toHaveURL(/\/en\/watches\?brand=Atelier$/);
   await expect(page.locator('.notice[role="status"]')).toBeVisible();
-  await expect(page.locator('[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
   await expect(page.locator('.discovery-listing')).toHaveCount(1);
 });

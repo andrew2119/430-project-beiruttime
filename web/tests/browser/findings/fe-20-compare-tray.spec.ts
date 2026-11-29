@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { listing, serveCatalog } from '../fixtures/catalog';
-import { openAtRest } from '../visual/at-rest';
+import { listing, openWatches, serveCatalog } from '../fixtures/catalog';
 
 /** Chosen watches gather in a tray; the tray opens them side by side and gives focus back on close. */
 for (const screen of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) test(`the compare tray counts, caps at three and opens a side-by-side table (${screen.width} wide)`, async ({ page }) => {
   await page.setViewportSize(screen);
   await serveCatalog(page, [1, 2, 3, 4].map((n) => listing(n)));
-  await openAtRest(page, '/en/watches');
+  await openWatches(page, '/en/watches');
   const boxes = page.locator('.discovery-listing').getByRole('checkbox');
   await boxes.nth(0).check();
   await boxes.nth(1).check();
@@ -27,7 +26,7 @@ for (const screen of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
 });
 test('the compare tray reads right to left in Arabic', async ({ page }) => {
   await serveCatalog(page, [1, 2].map((n) => listing(n)));
-  await openAtRest(page, '/ar/watches');
+  await openWatches(page, '/ar/watches');
   const boxes = page.locator('.discovery-listing').getByRole('checkbox');
   await boxes.nth(0).check();
   await expect(page.locator('.discovery-compare-tray')).toContainText('١ من ٣ محددة');
