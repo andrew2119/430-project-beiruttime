@@ -44,7 +44,6 @@
     "web/shell/sticky-header.tsx":"2969ef32534ae35a8c72f8fd1cdeb71eb2c8a097d392358af43b3cbf9a9bfc62",
     "web/shell/route-icon.tsx":"b4506cd05af9d05776355e9282568730f9a99edb1db0603fe5af97300bdd98c6",
     "web/shell/layouts.tsx":"a861d5d005a982d9453a36620e9b810ac27fee29f2de2c48fda7687ef57cf6ed",
-    "web/shell/brand.tsx":"896b34d0704fa7a144bfb39dcd8dd4cb1e0089f9178a7d717f67290819f449a3",
     "web/shell/pwa.tsx":"5ed8a3bb02e6dcc46a612ef23be8ba2e419a14b6effda98350ec6168931e7ee1"
   }
 }

@@ -16,7 +16,7 @@ import { openAtRest, PHONE_WIDTH } from '../visual/at-rest';
  * the public pages. They join this list once a test session exists.
  */
 const ROUTES = [
-  { name: 'home', route: '' },
+  { name: 'watches', route: '/watches' },
   { name: 'about', route: '/about' },
 ] as const;
 
