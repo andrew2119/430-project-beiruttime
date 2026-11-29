@@ -15,6 +15,12 @@ export function SurfaceProvider({open, onOpenChange, children, initialInput = 'n
   const value = useMemo(()=>({open,contentId:`${id}-content`,triggerId:`${id}-trigger`,input,skipExit,mark,change,dismissInstant}),[open,id,input,skipExit,mark,change,dismissInstant]);
   return <Context value={value}>{children}</Context>;
 }
+/** Open state the caller may own, or leave to the surface itself. */
+export function useOwnedOpen(open:boolean|undefined, defaultOpen:boolean, onOpenChange?:(open:boolean)=>void) {
+  const [own,setOwn] = useState(defaultOpen);
+  const change = useCallback((next:boolean)=>{if (open === undefined) setOwn(next);onOpenChange?.(next);},[open,onOpenChange]);
+  return [open ?? own,change] as const;
+}
 export function useSurface():Surface {const value = useContext(Context); if (!value) throw new Error('Surface parts must be inside their shared root.'); return value;}
 
 export function inToastRegion(target:EventTarget|null):target is Element {return typeof Element !== 'undefined' && target instanceof Element && !!target.closest('[data-bt-toast-region],[data-sonner-toaster]');}

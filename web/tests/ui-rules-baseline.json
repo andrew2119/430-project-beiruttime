@@ -29,20 +29,6 @@
       "bt-style-opaque": 1
     }
   },
-  "packages/ui/src/dialog.tsx": {
-    "sha256": "0d44c35250030b40f384c8f9226b0f8843660810e7f45250198d49f683e523ce",
-    "counts": {
-      "bt-stack-escape": 1,
-      "bt-palette-inline": 1,
-      "bt-style-opaque": 3
-    }
-  },
-  "packages/ui/src/dropdown-menu.tsx": {
-    "sha256": "c4f6a675213e7b7b6f8c8f60d3ef9d09598048e28031b92b00007debd70bed9e",
-    "counts": {
-      "bt-style-opaque": 5
-    }
-  },
   "packages/ui/src/header-tabs.tsx": {
     "sha256": "49979506dc7bcaf790d0799e1639fc47b6f0cfc5adbbc5eddac9138439f4cc19",
     "counts": {
@@ -72,12 +58,6 @@
     "sha256": "e6e26dcb0e00e08a9bd10949e08ba36ddd3859f9d7e16cc78637910592dba6dc",
     "counts": {
       "bt-modal-detour": 1
-    }
-  },
-  "packages/ui/src/popover.tsx": {
-    "sha256": "be4f94128b8a868d2156e90af0d8ccd2399da319b73dcaf7c901aa0db5e789b3",
-    "counts": {
-      "bt-style-opaque": 1
     }
   },
   "packages/ui/src/radio.tsx": {
@@ -122,24 +102,10 @@
       "bt-style-opaque": 3
     }
   },
-  "packages/ui/src/sheet.tsx": {
-    "sha256": "8e709ba20dfab5dbfb9aa86b63321a82fd28966cdf1b028df313292b5a9cbf46",
-    "counts": {
-      "bt-stack-escape": 2,
-      "bt-palette-inline": 1,
-      "bt-style-opaque": 1
-    }
-  },
   "packages/ui/src/skeleton.tsx": {
     "sha256": "999b6c9c98dccf345be9c24db3165a0d85f3796436785f3977f4e3d650c2c2a1",
     "counts": {
       "bt-style-opaque": 2
-    }
-  },
-  "packages/ui/src/toaster.tsx": {
-    "sha256": "5ec72ecee7de3ae637429661ebb6f7006ea7961d4676c75594c811c963b68a0d",
-    "counts": {
-      "bt-style-opaque": 1
     }
   },
   "web/app/(accounts)/account/page.tsx": {
@@ -264,12 +230,6 @@
   },
   "web/app/(image-credits)/image-credits/page.tsx": {
     "sha256": "7a60d5ba1591214a26b86142c4f04ff5fd3c8d76d2d6ca4ae513e2230ffc7c68",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
-  "web/app/(inbox)/inbox/page.tsx": {
-    "sha256": "a2807d32434e97064ce530bf4f446ba9e19d5cbd6efb81eaa08068ff369cf1e9",
     "counts": {
       "bt-title-absent": 1
     }
@@ -405,12 +365,6 @@
     "sha256": "0d26cc68f3c609640935afbcaade7a4b1a4ada6e0cf209d17f4a8a4a9767f42b",
     "counts": {
       "bt-style-opaque": 2
-    }
-  },
-  "web/features/discovery/photo.tsx": {
-    "sha256": "d454e7a7c2949e0a9c4adb529176161a2f1836c876538370039cb1baa39105d8",
-    "counts": {
-      "jsx-a11y": 1
     }
   },
   "web/features/identity/styles.css": {

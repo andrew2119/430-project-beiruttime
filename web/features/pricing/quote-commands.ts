@@ -1,5 +1,4 @@
 import type { AssessedQuote } from '@contracts/contracts-pricing/quotes/assessed';
-import { ApiError } from '../../lib/api/client';
 import { selectedAmounts } from './assessed-amounts';
 
 export function quoteDecision(quote:AssessedQuote,action:'accept'|'decline',selected:string[],assessment:boolean,returnTransport:boolean){
@@ -10,9 +9,4 @@ export function stableOperation(keys:Map<string,string>,payload:unknown,create:(
  const fingerprint=JSON.stringify(payload);
  if(!keys.has(fingerprint))keys.set(fingerprint,create());
  return keys.get(fingerprint)!;
-}
-/** A write whose outcome is unknown: it may have landed, so it is only ever repeated with the same operation key. */
-export function unconfirmedWrite(error:unknown){
- if(!error||(error instanceof Error&&['invalidMoney','invalidFields'].includes(error.message)))return false;
- return !(error instanceof ApiError)||error.status>=500||error.status===408;
 }
