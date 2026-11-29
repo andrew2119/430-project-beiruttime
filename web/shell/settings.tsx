@@ -7,11 +7,12 @@ import { useTheme } from './theme-provider';
 import { useLocale, useLocaleChange } from './locale-context';
 import { PageFrame, PageHeader, PageBody, HeaderTabs } from '@/shell/foundation/page';
 import { usePageTitle } from './foundation/page-title';
+import { backToLanding, GUEST_LANDING, landingHref, useLanding } from './foundation/landing';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 
 export function SettingsPage() {
   const locale = useLocale(), ar = locale === 'ar', changeLocale = useLocaleChange();
-  const session = useSession(), sessionState = useSessionState();
+  const session = useSession(), sessionState = useSessionState(), landing = useLanding();
   const { theme, cycleTheme } = useTheme();
   usePageTitle(ar ? 'الإعدادات' : 'Settings', locale);
   const [section, setSection] = useState('profile');
@@ -40,12 +41,12 @@ export function SettingsPage() {
     onClick={event => {if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;event.preventDefault();setSection(item.id);document.getElementById(`settings-${item.id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});}}>{item.label}</ButtonLink>);
   const sectionLabel = ar ? 'أقسام الإعدادات' : 'Settings sections';
   return <div className="bt-settings-page"><PageFrame>
-    <PageHeader title={ar ? 'الإعدادات' : 'Settings'} lead={ar ? 'الملف الشخصي واللغة ومظهر بيروت تايم.' : 'Your profile, language and Beirut Time’s appearance.'}
+    <PageHeader title={ar ? 'الإعدادات' : 'Settings'} count={ar ? 'الملف الشخصي واللغة ومظهر بيروت تايم.' : 'Your profile, language and Beirut Time’s appearance.'}
       tabs={<div className="bt-settings-tabs"><HeaderTabs items={sections} value={section} label={sectionLabel} nav onChange={id => {
         setSection(id);
         document.getElementById(`settings-${id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
       }}/></div>}
-      actions={<ButtonLink prefetch variant="outline" href={`/${locale}/watches`}>{ar ? 'العودة إلى الساعات' : 'Back to watches'}</ButtonLink>}/>
+      actions={<ButtonLink prefetch variant="outline" disabled={!landing} href={landingHref(locale, landing ?? GUEST_LANDING)}>{landing ? backToLanding(locale, landing) : ar ? 'العودة' : 'Back'}</ButtonLink>}/>
     <PageBody><AnswerArrival view="settings"><div className="bt-settings-layout">
       <aside className="bt-settings-index"><Card><nav aria-label={sectionLabel}>{sectionLinks()}</nav><p className="bt-text">{ar ? 'تُحفظ تفضيلات المظهر واللغة في هذا المتصفح.' : 'Appearance and language are kept in this browser.'}</p></Card></aside>
       <div className="bt-page-example-stack">
