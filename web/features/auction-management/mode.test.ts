@@ -14,3 +14,10 @@ function render(mode:Auction['mode'],locale:'en'|'ar'){
 }
 it.each(['listing_edit_pending','first_bid_pending','prebid_pending','prebid_reserved','closed_no_sale','closed_winner'] as const)('removes bid controls in canonical mode %s',mode=>{for(const locale of ['en','ar'] as const){const html=render(mode,locale),t=locale==='ar'?ar:en;expect(html).toContain(t.saleHeld);expect(html).toContain(t.heldStatus);expect(html).not.toContain('<form');}});
 it.each([undefined,'bidding'] as const)('preserves v1 and active v2 bidding controls for mode %s',mode=>{expect(render(mode,'en')).toContain('<form');});
+it.each([['cancellation_pending','cancellingStatus','saleCancelling'],['cancelled','cancelledStatus','saleCancelled']] as const)('tells buyers a seller cancel in mode %s in its own words, with no bid controls',(mode,status,body)=>{
+ for(const locale of ['en','ar'] as const){
+  const html=render(mode,locale),t=locale==='ar'?ar:en;
+  expect(html).toContain(t[status]);expect(html).toContain(t[body]);
+  expect(html).not.toContain(t.heldStatus);expect(html).not.toContain(t.saleHeld);expect(html).not.toContain('<form');
+ }
+});
