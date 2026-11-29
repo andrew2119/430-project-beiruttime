@@ -31,6 +31,7 @@ A newer pull request run cancels the one in progress, whichever pull request it 
 | `demo.sh` | Every step, from building the images to the smoke check and the run summary. |
 | `downloads.sh` | Lists what a Mac downloads to run the demo, with sizes, from registry manifests and HTTP headers only. |
 | `start-mac.sh` | Starts the demo on an Apple silicon Mac with Docker Desktop. |
+| `MAC.md` | What a Mac needs, every download with its size, and what one full run took. |
 | `check.py` | Fails when a manifest drifts from `infra/railway/` or the Compose stack, or when the cluster would publish anything beyond the site on 127.0.0.1:3000. |
 
 When a service gains a variable in Compose or a new command in `infra/railway/<service>.json`, or a new service appears, `demo.sh check` names what to change here.
