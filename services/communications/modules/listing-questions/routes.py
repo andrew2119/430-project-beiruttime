@@ -1,11 +1,10 @@
 """Additive route factory; composition supplies current authentication and storage."""
 import json
 import asyncio
-import sqlite3
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from .adapter import dispatch
-from .model import Rejected
+from .model import Rejected, UNAVAILABLE
 
 ERRORS = {
     'invalid': (422, 'Check the question and action reference.', 'تحقق من السؤال ومرجع الإجراء.'),
@@ -17,6 +16,7 @@ ERRORS = {
 
 
 def build_router(store, authenticate):
+    """`store` is a store, or a function giving the store for the current request."""
     router = APIRouter(prefix='/v1/listing-questions')
 
     async def invoke(request, listing, operation, payload):
@@ -31,8 +31,9 @@ def build_router(store, authenticate):
                         raise Rejected('invalid')
                     payload[key] = int(value)
             principal = await asyncio.wait_for(authenticate(request), 1.2)
-            return await dispatch(store, principal, listing, operation, payload)
-        except (TimeoutError, OSError, sqlite3.OperationalError):
+            current = store(request) if callable(store) else store
+            return await dispatch(current, principal, listing, operation, payload)
+        except UNAVAILABLE:
             status, en, ar = ERRORS['unavailable']
             return JSONResponse(status_code=status, content={'error': {'code': 'unavailable', 'request_id': getattr(request.state, 'request_id', ''), 'message': {'en': en, 'ar': ar}, 'details': {}}})
         except Rejected as error:
