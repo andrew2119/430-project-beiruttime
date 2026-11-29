@@ -1,13 +1,13 @@
 """Fail when the Kubernetes demo drifts from the Railway and Compose definitions it mirrors.
 
-Usage: python3 infra/k8s/check.py <compose-config.json> <rendered-manifests.json> <minikube-settings.json>
+Usage: python3 infra/k8s/check.py <compose-config.json> <rendered-manifests.json> <minikube-settings.json> \
+           <kustomization.json>
 
 The first file is the merged local stack, `infra/foundation/compose.sh config --format json`.
 The second is `kubectl kustomize infra/k8s` as one JSON array (`yq ea -o=json '[.]'`).
-The third is infra/k8s/minikube.yaml as JSON (`yq -o=json`).
-`infra/k8s/demo.sh check` produces all three and runs this script.
-It also reads infra/railway/*.json, infra/foundation/postgres-init.sh and infra/k8s/kustomization.yaml
-itself. This script needs only the Python standard library; producing its inputs needs Compose,
+The third is infra/k8s/minikube.yaml and the fourth infra/k8s/kustomization.yaml, each as JSON
+(`yq -o=json`). `infra/k8s/demo.sh check` produces all four and runs this script.
+It also reads infra/railway/*.json and infra/foundation/postgres-init.sh itself. This script needs only the Python standard library; producing its inputs needs Compose,
 kubectl and yq, but no cluster.
 
 What it holds the demo to, beyond matching Railway and Compose:
@@ -15,7 +15,8 @@ What it holds the demo to, beyond matching Railway and Compose:
   127.0.0.1:3000; every other Service stays inside the cluster, and no Service sets externalIPs,
   a load balancer or any other way out;
 - the stack is exactly the namespace, one Deployment, Job and Service per Railway service, and the
-  site's and Postgres's Deployment and Service;
+  site's and Postgres's Deployment and Service, and Compose runs exactly the same services, their
+  migrations and Postgres;
 - no pod uses the node's network, process or IPC namespace, a node folder or a host port;
 - every app variable is listed one by one (no envFrom), so each one is compared with Compose;
 - the images are built with Compose's context, Dockerfile and build arguments and nothing else.
@@ -56,7 +57,14 @@ URL = re.compile(r'postgresql://(?P<user>[^:@/]+):(?P<password>[^@]*)@(?P<host>[
 COMPOSE_UNITS = {'': 1, 'b': 1, 'k': 1024, 'kb': 1024, 'm': 1024 ** 2, 'mb': 1024 ** 2, 'g': 1024 ** 3, 'gb': 1024 ** 3}
 K8S_UNITS = {'': 1, 'Ki': 1024, 'Mi': 1024 ** 2, 'Gi': 1024 ** 3, 'k': 1000, 'M': 1000 ** 2, 'G': 1000 ** 3}
 
+# Values of these variables are never printed, only that they differ.
+HIDDEN = re.compile(r'SECRET|PASSWORD|PRIVATE_KEY|PUBLIC_KEY|TOKEN')
+
 problems = []
+
+
+def shown(key, value):
+    return '(hidden)' if HIDDEN.search(key) else repr(value)
 
 
 def expect(condition, where, message):
@@ -355,7 +363,7 @@ def check_python_service(name, railway, compose, objects, databases, origins):
                 expect(origins is not None and literal(entry) == origins, dep_where,
                        f'BT_ALLOWED_WEB_ORIGINS must equal the site BT_PUBLIC_WEB_ORIGINS ({origins})')
             else:
-                expect(literal(entry) == value, dep_where, f'{key} is {literal(entry)!r}, Compose has {value!r}')
+                expect(literal(entry) == value, dep_where, f'{key} is {shown(key, literal(entry))}, Compose has {shown(key, value)}')
         defined_before(dep_where, container, 'DB_PASSWORD', 'BT_DATABASE_URL')
         expect(database in databases, dep_where, f'database {database} is not created by postgres-init.sh')
     check_service(where, objects, name, 'service', SERVICE_PORT)
@@ -410,7 +418,7 @@ def check_web(railway, compose, objects):
                f'{sorted(set(wanted) - set(env))}, extra {sorted(set(env) - set(wanted))}')
         for key, value in sorted(wanted.items()):
             if key in env:
-                expect(literal(env[key]) == value, dep_where, f'{key} is {literal(env[key])!r}, Compose has {value!r}')
+                expect(literal(env[key]) == value, dep_where, f'{key} is {shown(key, literal(env[key]))}, Compose has {shown(key, value)}')
         origins = literal(env.get('BT_PUBLIC_WEB_ORIGINS', {'valueFrom': {}}))
         expect(origins and all(f'{host}:{SITE_PORT}' in origins.split(',') for host in
                                ('http://localhost', 'http://127.0.0.1')), dep_where,
@@ -475,9 +483,10 @@ def check_postgres(compose, objects, databases):
     check_service(where, objects, 'postgres', 'database', 5432)
 
 
-def check_kustomization(objects):
-    text = (K8S / 'kustomization.yaml').read_text()
-    listed = set(re.findall(r'^\s*-\s+(\S+\.yaml)\s*$', text, re.M))
+def check_kustomization(kustomization, objects):
+    resources = kustomization.get('resources') or []
+    expect(all(isinstance(r, str) for r in resources), 'kustomization.yaml', 'resources must be file paths')
+    listed = {Path(r).as_posix() for r in resources if isinstance(r, str)}
     present = {p.relative_to(K8S).as_posix() for p in K8S.rglob('*.yaml')} - {'kustomization.yaml', 'minikube.yaml'}
     expect(listed == present, 'kustomization.yaml', f'resources must list every manifest: missing '
            f'{sorted(present - listed)}, unknown {sorted(listed - present)}')
@@ -490,7 +499,7 @@ def check_kustomization(objects):
             expect(deep(item, 'metadata', 'namespace') == NAMESPACE, where, f'must live in namespace {NAMESPACE}')
 
 
-def main(compose_path, rendered_path, minikube_path):
+def main(compose_path, rendered_path, minikube_path, kustomization_path):
     compose = json.loads(Path(compose_path).read_text()).get('services') or {}
     objects = index(json.loads(Path(rendered_path).read_text()))
     check_minikube(json.loads(Path(minikube_path).read_text()))
@@ -499,7 +508,9 @@ def main(compose_path, rendered_path, minikube_path):
     databases = init_databases()
     expect(databases, 'postgres-init.sh', 'no `for service in ...; do` database list found')
     expect('web' in railway, 'infra/railway', 'has no web.json')
-    check_kustomization(objects)
+    expect(set(compose) == set(railway) | {f'{name}-migrate' for name in services} | {'postgres'}, 'compose',
+           f'Compose services {sorted(compose)} must be the Railway services, their migrations and postgres')
+    check_kustomization(json.loads(Path(kustomization_path).read_text()), objects)
     origins = check_web(railway, compose, objects)
     check_postgres(compose, objects, databases)
     used = [check_python_service(name, railway, compose, objects, databases, origins) for name in services]
@@ -529,6 +540,6 @@ def main(compose_path, rendered_path, minikube_path):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         raise SystemExit(__doc__)
     sys.exit(main(*sys.argv[1:]))

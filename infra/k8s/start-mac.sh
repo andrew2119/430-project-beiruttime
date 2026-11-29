@@ -28,6 +28,14 @@ ask() {
 
 docker info >/dev/null 2>&1 \
   || stop "Docker is not running: install Docker Desktop (see infra/k8s/MAC.md), start it and run this again"
+# Builds, pulls and the cluster must all stay on this Mac: only Docker Desktop's own local socket counts.
+docker_host=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null || true)}
+case $docker_host in
+  unix://*) ;;
+  *) stop "Docker points at ${docker_host:-an unknown endpoint}, not this Mac; run: docker context use desktop-linux" ;;
+esac
+[ "$(docker info --format '{{.OperatingSystem}}')" = 'Docker Desktop' ] \
+  || stop "Docker here is not Docker Desktop; start Docker Desktop and run: docker context use desktop-linux"
 docker buildx version >/dev/null 2>&1 || stop "Docker has no buildx; update Docker Desktop"
 docker compose version >/dev/null 2>&1 || stop "Docker has no compose; update Docker Desktop"
 

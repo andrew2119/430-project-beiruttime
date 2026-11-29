@@ -23,6 +23,7 @@ WORK=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/beirut-time-k8s
 NAME_LABEL=app.kubernetes.io/name
 COMPONENT_LABEL=app.kubernetes.io/component
 mkdir -p "$WORK"
+chmod 700 "$WORK"
 
 # The services are the Railway services; the databases are the ones the Postgres init script creates.
 SERVICES=()
@@ -42,9 +43,18 @@ fail() {
 group() { if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::group::$*"; else echo "== $*"; fi; }
 endgroup() { if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::endgroup::"; fi; }
 
-# Free space on / in KiB and bytes received so far (Linux only, 0 elsewhere), recorded at each stage so
-# the summary shows what the run used and downloaded.
-received() { cat /sys/class/net/*/statistics/rx_bytes 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'; }
+# Free space on / in KiB and bytes received so far on the interface of the default route (Linux only, 0
+# elsewhere), recorded at each stage so the summary shows what the run used and took from the network.
+# Loopback and the Docker bridges are left out: loading a local image into the node downloads nothing.
+received() {
+  local dev
+  dev=$(ip route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')
+  if [ -n "$dev" ] && [ -r "/sys/class/net/$dev/statistics/rx_bytes" ]; then
+    cat "/sys/class/net/$dev/statistics/rx_bytes"
+  else
+    echo 0
+  fi
+}
 disk_mark() { printf '%s\t%s\t%s\n' "$1" "$(df -Pk / | awk 'NR == 2 {print $4}')" "$(received)" >>"$WORK/disk.tsv"; }
 
 render() {
@@ -52,7 +62,17 @@ render() {
   yq ea -o=json '[.]' "$WORK/rendered.yaml" >"$WORK/rendered.json"
 }
 
-compose_config() { infra/foundation/compose.sh config --format json >"$WORK/compose.json"; }
+# The merged Compose stack as Compose resolves it with its own defaults: every variable the Compose files
+# read is unset first, so no key or password this shell holds is written out or compared.
+compose_config() {
+  (
+    umask 077
+    for name in $(grep -ohE '[$][{][A-Za-z_][A-Za-z0-9_]*' infra/compose/*.yaml | cut -c3- | sort -u); do
+      unset "$name"
+    done
+    infra/foundation/compose.sh config --format json >"$WORK/compose.json"
+  )
+}
 
 # manifests COMPONENT [NAME...]: the rendered objects of one component (optionally only some names),
 # as one v1 List for kubectl apply.
@@ -100,7 +120,9 @@ step_check() {
   compose_config
   render
   yq -o=json '.' infra/k8s/minikube.yaml >"$WORK/minikube.json"
-  python3 -I infra/k8s/check.py "$WORK/compose.json" "$WORK/rendered.json" "$WORK/minikube.json"
+  yq -o=json '.' infra/k8s/kustomization.yaml >"$WORK/kustomization.json"
+  python3 -I infra/k8s/check.py "$WORK/compose.json" "$WORK/rendered.json" "$WORK/minikube.json" \
+    "$WORK/kustomization.json"
 }
 
 step_tools() {
@@ -147,8 +169,24 @@ step_images() {
   disk_mark 'images built'
 }
 
+# The cluster must be the one this script starts, whether new or reused: one node on the docker driver,
+# with the site's NodePort published on 127.0.0.1:3000 and every other published port on 127.0.0.1 too.
+check_profile() {
+  local config site others
+  config=$(minikube profile list --output json | jq -c --arg name "$CLUSTER" \
+    '[.valid[]? | select(.Name == $name) | .Config][0] // empty')
+  [ -n "$config" ] || fail "minikube profile $CLUSTER is not usable; delete it with infra/k8s/demo.sh down"
+  jq -e '.Driver == "docker" and (.Nodes | length) == 1' <<<"$config" >/dev/null \
+    || fail "minikube profile $CLUSTER is not one node on the docker driver; delete it with infra/k8s/demo.sh down"
+  site=$(docker port "$CLUSTER" 30080/tcp 2>/dev/null || true)
+  [ "$site" = 127.0.0.1:3000 ] \
+    || fail "minikube profile $CLUSTER publishes the site as ${site:-nothing}, not 127.0.0.1:3000; delete it with infra/k8s/demo.sh down"
+  others=$(docker port "$CLUSTER" | awk '$3 !~ /^127[.]0[.]0[.]1:[0-9]+$/' || true)
+  [ -z "$others" ] || fail "minikube profile $CLUSTER publishes beyond this machine: $others"
+}
+
 step_cluster() {
-  local images=() flags=() flag image revision loaded
+  local images=() flags=() flag image revision loaded want host_layers node_layers
   disk_mark 'before cluster'
   while IFS= read -r flag; do flags+=("$flag"); done < <(start_flags)
   if cluster_exists; then
@@ -157,6 +195,8 @@ step_cluster() {
   else
     minikube start --profile "$CLUSTER" "${flags[@]}" --wait=all
   fi
+  check_profile
+  want=$(git rev-parse HEAD)
   [ -s "$WORK/rendered.json" ] || render
   while IFS= read -r image; do images+=("$image"); done < <(images_in_manifests)
   minikube --profile "$CLUSTER" image load --daemon "${images[@]}"
@@ -172,7 +212,17 @@ step_cluster() {
     loaded=$(jq -r 'first(.. | objects | select(has("Labels")) | .Labels | objects
       | .["org.opencontainers.image.revision"] // empty) // ""' <<<"$node_image") \
       || fail "cannot read the labels of $image on the minikube node"
-    [ "$loaded" = "$revision" ] || fail "$image on the node is from ${loaded:-elsewhere}, here from ${revision:-elsewhere}"
+    # The images built here carry this checkout's commit on both sides; every image, built or pulled,
+    # has the same layers on the node as here.
+    case $image in
+      beirut-time/*)
+        [ "$revision" = "$want" ] && [ "$loaded" = "$want" ] \
+          || fail "$image is from ${revision:-elsewhere} here and ${loaded:-elsewhere} on the node, not $want"
+        ;;
+    esac
+    host_layers=$(docker image inspect "$image" --format '{{json .RootFS.Layers}}' | jq -c .)
+    node_layers=$(jq -c 'first(.. | objects | select(has("diff_ids")) | .diff_ids) // empty' <<<"$node_image")
+    [ -n "$node_layers" ] && [ "$node_layers" = "$host_layers" ] || fail "$image on the node has other layers than here"
     printf '%s\t%s\t%s\n' "$image" "$(docker image inspect "$image" --format '{{.Id}}')" "$revision" >>"$WORK/images.tsv"
   done
   kubectl --context "$CONTEXT" apply -f infra/k8s/namespace.yaml
@@ -269,8 +319,9 @@ step_migrate() {
 }
 
 step_deploy() {
-  local deadline=$((SECONDS + 300)) name migrated=() ready=() skipped=() waiting commit
+  local deadline=$((SECONDS + 300)) name migrated=() ready=() skipped=() waiting commit existing
   [ -s "$WORK/rendered.json" ] || render
+  existing=$(k get deployments -l "$COMPONENT_LABEL in (service,site)" -o jsonpath='{.items[*].metadata.name}')
   while IFS= read -r name; do migrated+=("$name"); done < <(migrated_services)
   # A service starts only after its own migration completed, as Railway's pre-deploy command requires.
   for name in "${SERVICES[@]}"; do
@@ -278,9 +329,10 @@ step_deploy() {
   done
   if [ ${#ready[@]} -gt 0 ]; then manifests service "${ready[@]}" | k apply -f -; fi
   manifests site | k apply -f -
-  commit=${BT_K8S_HEAD:-$(git rev-parse HEAD)}
-  kubectl --context "$CONTEXT" annotate namespace "$NAMESPACE" --overwrite "beirut-time/commit=$commit" \
-    "beirut-time/built-from=$(git rev-parse HEAD)"
+  # A pod already running keeps the image it started with under the same tag, so restart those.
+  for name in $existing; do
+    if [ "$name" = web ] || contains "$name" ${ready[@]+"${ready[@]}"}; then k rollout restart "deployment/$name"; fi
+  done
   while :; do
     waiting=$(k get deployments -l "$COMPONENT_LABEL in (service,site)" -o json | jq -r '[.items[]
       | select((.status.observedGeneration // 0) < .metadata.generation
@@ -296,6 +348,10 @@ step_deploy() {
   [ -z "$waiting" ] || echo "not ready after 300 s: $waiting"
   [ ${#skipped[@]} -eq 0 ] || echo "not deployed because the migration did not complete: ${skipped[*]}"
   [ -z "$waiting" ] && [ ${#skipped[@]} -eq 0 ] || fail "not running: ${skipped[*]:-} ${waiting}"
+  # Recorded only once every pod of this build is ready.
+  commit=${BT_K8S_HEAD:-$(git rev-parse HEAD)}
+  kubectl --context "$CONTEXT" annotate namespace "$NAMESPACE" --overwrite "beirut-time/commit=$commit" \
+    "beirut-time/built-from=$(git rev-parse HEAD)"
 }
 
 # Runs inside the site's pod: proves the site reaches each service at its in-cluster address.
@@ -312,6 +368,15 @@ fetch(url, { signal: AbortSignal.timeout(5000) })
     }
   })
   .catch((error) => { console.error(error.message); process.exit(1); });
+'
+
+# Runs inside a service's pod: proves the site answers at its in-cluster address.
+SITE_PY='
+import json, sys, urllib.request
+with urllib.request.urlopen(sys.argv[1], timeout=5) as response:
+    body = json.load(response)
+if response.status != 200 or body.get("status") != "ok" or body.get("service") != "web":
+    sys.exit(f"{response.status} {json.dumps(body)[:200]}")
 '
 
 # Reads the sign-in page the way a browser does (the tokenizer of the HTML standard, with the rules
@@ -694,6 +759,12 @@ step_smoke() {
     done
   done
 
+  if k exec "deploy/${SERVICES[0]}" -- python3 -I -c "$SITE_PY" http://web:3000/api/health; then
+    result ok "site http://web:3000/api/health from the ${SERVICES[0]} pod"
+  else
+    result failed "site http://web:3000/api/health from the ${SERVICES[0]} pod"
+  fi
+
   if fetch "$SITE/api/health" | jq -e '.status == "ok" and .service == "web"' >/dev/null; then
     result ok "site /api/health"
   else
@@ -771,7 +842,11 @@ step_summary() {
     echo "Cluster: minikube \`$CLUSTER\` on the docker driver, $(minikube version --short), Kubernetes \
 $(kubectl --context "$CONTEXT" version -o json 2>/dev/null | jq -r '.serverVersion.gitVersion // "unknown"')."
     echo "Deployed commit recorded on the namespace: \`${commit:-none}\`."
-    echo "The site was served at $SITE inside the runner only; the cluster is deleted with the runner."
+    if grep -qxF 'ok: site /api/health' "$WORK/smoke.txt" 2>/dev/null; then
+      echo "The site answered at $SITE, on this machine only."
+    else
+      echo "The site did not answer at $SITE in this run (see the smoke check)."
+    fi
     echo "Ports the node publishes: $(docker port "$CLUSTER" 2>/dev/null | sed 's/ -> / on /' | paste -sd ',' - | sed 's/,/, /g')."
     echo "Memory the node uses now: $(docker stats --no-stream --format '{{.MemUsage}}' "$CLUSTER" 2>/dev/null || echo unknown)."
     echo
@@ -800,7 +875,7 @@ $(kubectl --context "$CONTEXT" version -o json 2>/dev/null | jq -r '.serverVersi
   if [ -s "$WORK/disk.tsv" ]; then
     disk_mark 'end of run'
     echo
-    echo '| Stage | Free disk on / | Downloaded since the start |'
+    echo '| Stage | Free disk on / | Received from the network since the start |'
     echo '| --- | --- | --- |'
     awk -F '\t' 'NR == 1 { net = $3 } { printf "| %s | %.1f GiB | %s |\n", $1, $2 / 1048576,
       ($3 > 0 ? sprintf("%.2f GiB", ($3 - net) / 1073741824) : "not measured here") }
