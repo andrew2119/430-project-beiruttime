@@ -12,10 +12,18 @@ import { surfacePointer, surfacePadding } from '../tests/helpers/component-casca
 
 const layers = declaredLayers(readFileSync(join(ROOT,'web/styles/tokens.css'),'utf8'));
 const git = (...args) => execFileSync('git', args, {cwd:ROOT, encoding:'utf8'});
-test('one exact canonical entry extends exports without any dependency or version change', () => {
+// Every package the shared package may depend on, at its exact specifier; a change here is a reviewed change.
+const UI_DEPENDENCIES = {
+  '@number-flow/react':'^0.6.1', '@radix-ui/react-compose-refs':'^1.1.3', '@radix-ui/react-dialog':'^1.3.1',
+  '@radix-ui/react-direction':'^1.2.0', '@radix-ui/react-dropdown-menu':'^2.2.1', '@radix-ui/react-focus-scope':'^1.1.12',
+  '@radix-ui/react-popover':'^1.3.1', 'class-variance-authority':'^0.7.1', 'clsx':'2.1.1', 'lucide-react':'^1.68.0',
+  'sonner':'^2.0.8', 'tailwind-merge':'3.5.0',
+};
+const UI_DEV_DEPENDENCIES = {'@types/react':'19.2.2'};
+test('one exact canonical entry extends exports and the shared package depends on exactly its pinned set', () => {
   const manifest = JSON.parse(readFileSync(join(ROOT, 'packages/ui/package.json'), 'utf8'));
   const original = JSON.parse(git('show', 'main:packages/ui/package.json'));
-  assert.deepEqual(manifest, {...original, exports:{...original.exports, './motion':'./src/motion-tokens.ts', './motion-easing':'./src/motion-easing.ts', './foundation':'./src/foundation/index.ts'}});
+  assert.deepEqual(manifest, {...original, exports:{...original.exports, './motion':'./src/motion-tokens.ts', './motion-easing':'./src/motion-easing.ts', './foundation':'./src/foundation/index.ts'}, dependencies:UI_DEPENDENCIES, devDependencies:UI_DEV_DEPENDENCIES});
   assert.deepEqual(inspectSource('web/features/review/control.tsx', `import {Button} from '${FOUNDATION_ENTRY}'; export default()=> <Button>Review</Button>;`), {});
   assert.ok(inspectSource('web/features/review/control.tsx', "import {Button} from '@beirut-time/ui/foundation/button';")['bt-control-detour']);
 });
