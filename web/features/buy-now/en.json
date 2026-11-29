@@ -66,5 +66,6 @@
   "reason": "Reason",
   "recordIntake": "Record intake fact",
   "intakeSaved": "Pre-release intake recorded. Not final handover.",
-  "paid_held": "Simulated funds held"
+  "paid_held": "Simulated funds held",
+  "zone": "Beirut"
 }
