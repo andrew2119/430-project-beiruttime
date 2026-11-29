@@ -438,6 +438,10 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['communications', 'GET', '/v1/seller/workspace', 2 * 1500 + localWorkMs],
   ['communications', 'GET', '/v1/operator-workspace/queues', 3 * standardCallMs + localWorkMs],
   ['communications', 'GET', '/v1/operator-workspace/queues/:key', 2 * standardCallMs + localWorkMs],
+  // Audit references check the principal before and after one parallel owner
+  // wave, at 0.8 s per Identity call, and wait 0.9 s for the owners.
+  ['communications', 'GET', '/v1/audit-references', 2 * 800 + 900 + localWorkMs],
+  ['communications', 'GET', '/v1/audit-references/operations/:id', 2 * 800 + 900 + localWorkMs],
   // Communications runtime main uses 1.2 s for each call. Readiness resolves
   // principal, reservation and quote, then purchase-readiness/routes reads
   // saved drafts in one pool query.
