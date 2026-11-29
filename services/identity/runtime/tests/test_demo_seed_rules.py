@@ -369,3 +369,24 @@ def test_the_demo_set_profiles_are_the_listed_businesses_only():
     # Care jobs go to Maison Cadrans; only Chronaq offers customization.
     assert [item.public_name for item in found if "customization" in item.capabilities] == ["Chronaq"]
     assert "servicing" in next(item for item in found if item.public_name == "Maison Cadrans").capabilities
+
+
+def test_the_made_up_customization_brand_matches_its_data_file():
+    demo = next(path for path in Path(__file__).resolve().parents if (path / "demo" / "customization.json").is_file())
+    data = demo_seed.customization({"BT_DEMO_ROOT": str(demo / "demo")})
+    brand = demo_seed.customization_brand()
+    assert str(brand.id) == data["brand"]["id"] == "20e9a782-02a0-5f64-b75b-dda7e66f442c"
+    assert (brand.legal_name, brand.public_name) == ("Atelier Arz demonstration brand", "Atelier Arz")
+    assert (brand.kind, brand.capabilities, brand.sample_set) == ("brand", ("customization",), "demo")
+    # Fictional and apart: never one of the listed real businesses or the staff business.
+    assert brand.id not in {item.id for item in (*demo_seed.profiles(), *demo_seed.businesses())}
+    assert {item["kind"] for item in data["options"]} <= {"color", "material", "dial", "sophistication"}
+    assert len({(item["kind"], item["id"]) for item in data["options"]}) == len(data["options"]) == 44
+
+
+def test_the_customization_file_must_name_the_made_up_brand(tmp_path):
+    (tmp_path / "customization.json").write_text('{"version": 1, "brand": {"id": "00000000-0000-0000-0000-000000000000"}}')
+    with pytest.raises(ValueError, match="another brand"):
+        demo_seed.customization({"BT_DEMO_ROOT": str(tmp_path)})
+    with pytest.raises(FileNotFoundError):
+        demo_seed.customization({"BT_DEMO_ROOT": str(tmp_path / "missing")})
