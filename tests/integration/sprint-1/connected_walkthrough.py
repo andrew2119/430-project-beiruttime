@@ -904,7 +904,7 @@ class Walkthrough:
         discovery=self.call('catalog','GET','/v1/discovery/watches')
         assert discovery['items'] and all(item['demo'] for item in discovery['items'])
         self.save()
-        print('Eight labeled sample listings published; auctions enter browse after scheduling.')
+        print(f'{len(listings)} labeled sample listings published; auctions enter browse after scheduling.')
 
 
 def main():
