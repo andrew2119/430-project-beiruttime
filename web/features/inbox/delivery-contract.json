@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Rebuild the private inbox through its existing feature entry point.",
   "content": "Current personal notices, preferences, pagination and stable command recovery.",
-  "read": "inbox",
+  "read": "web/features/inbox/reads.ts#inboxRead",
   "proof": "owed"
 }

@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Public listing questions with current scoped seller and moderation actions.",
   "content": "[data-page-answer]",
-  "read": "listing-questions.v1",
+  "read": "web/features/listing-questions/reads.ts#questionsRead",
   "proof": "owed"
 }

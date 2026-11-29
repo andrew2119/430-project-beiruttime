@@ -5,12 +5,11 @@ import { PageHeader, PageFrame } from '@/shell/foundation/page';
 import { request, ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest, useSession, signInHref } from '@/features/identity/session';
-import { definePageRead } from '@/lib/page-speed/definition';
 import { usePageRead } from '@/lib/page-speed/read';
-import type { Command, ListingQuestions, Question, PrivateReview, Receipt } from '@contracts/contracts-comms/listing-questions';
+import type { Command, Question, PrivateReview, Receipt } from '@contracts/contracts-comms/listing-questions';
 import { copy } from './copy';
-const base='/api/web/v1/communications/v1/listing-questions/';
-const read=definePageRead({key:(listing:string,page:number,signedIn:boolean)=>['listing-questions.v1',listing,page,signedIn],ask:(signal,listing:string,page:number,signedIn:boolean)=>(signedIn?authenticatedRequest<ListingQuestions>:request<ListingQuestions>)(`${base}${encodeURIComponent(listing)}?page=${page}`,{signal}),warm:'open-only',fresh:0});
+import { questionsBase, questionsRead } from './reads';
+const base=questionsBase,read=questionsRead;
 type Status='pending'|'held'|'done'|'denied'|'stale'|'unavailable';
 const valid=(text:string)=>text.trim().length>0 && text.length<=2000;
 export function Questions({listing,onPending,signedIn}:{listing:string;onPending:(value:boolean)=>void;signedIn:boolean}) {

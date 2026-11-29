@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Private seller application read is scoped to current access; possession commands require explicit action.",
   "content": "[data-page-answer]",
-  "read": "sellerApplicationRead",
+  "read": "web/features/identity/reads.ts#sellerApplicationRead",
   "proof": "owed"
 }

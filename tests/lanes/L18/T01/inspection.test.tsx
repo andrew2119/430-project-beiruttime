@@ -20,7 +20,7 @@ describe('private inspection screen',()=>{
       view:'web/features/private-inspection/view.tsx',
       kind:'reads',
       reason:'Assigned private-sale inspection requires current access, paid readiness and expert custody.',
-      content:'form',read:'private-inspection',proof:'owed',
+      content:'form',read:'web/features/private-inspection/api.ts#inspectionRead',proof:'owed',
     });
   });
   it.each(['en','ar'] as const)('renders complete account recovery in %s',locale=>{
