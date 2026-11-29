@@ -21,6 +21,7 @@ from bt_runtime.app.main import create_app
 from bt_runtime.app.settings import Settings
 
 _paths = runpy.run_path(str(Path(__file__).resolve().parents[2] / "L04/browser_fixture.py"))
+ELIGIBLE = json.loads((Path(__file__).resolve().parents[4] / "packages/contracts-catalog/listings/fixtures/eligibility-v1.json").read_text())["success"]
 
 
 def catalog_modules():
@@ -111,6 +112,15 @@ async def api(database_url, monkeypatch):
                         "independent_watch_authentication_required": False,
                     },
                 )
+            if request.url.path == "/internal/v1/listing-eligibility/validate":
+                binding = json.loads(request.content)
+                # The listing's possession and duplicate-stock review are both already settled.
+                return httpx.Response(200, json={
+                    **ELIGIBLE, **binding,
+                    "proof_listing_id": binding["listing_id"], "proof_watch_id": binding["watch_id"],
+                    "proof_identity_digest": binding["identity_digest"], "proof_revision": binding["expected_revision"],
+                    "revision": binding["expected_revision"],
+                })
             name = request.headers.get("Authorization", "")[7:]
             return httpx.Response(200, json=tokens[name]) if name in tokens else httpx.Response(401)
         if dependency == "pricing":
