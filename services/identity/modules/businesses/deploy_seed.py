@@ -5,7 +5,9 @@ onboarded event), marked sample, with the deploy seed as the recorded actor, and
 the seed's ownership record. It is not an assurance or review decision about any real company, and it
 grants nothing by itself: staff access comes only from the membership seed, through the app's own
 membership grant code. A profile business gets its own kind and capabilities and nothing else: no member,
-grant, handoff or stock. A pinned id held by a row the seed did not insert is logged and never touched.
+grant, handoff or stock. The made-up customization brand is written the same way under its own pinned id, with
+the legal name its data file gives it. A pinned id held by a row the seed did not insert is logged and never
+touched.
 """
 from bt_contracts_core.models import EventEnvelope
 from bt_events import enqueue
@@ -20,16 +22,16 @@ async def apply(settings):
         return {'skipped': 'switch'}
     counts = {'created': 0, 'kept': 0, 'foreign': 0}
     async with demo_seed.transaction(settings.database_url, 'identity-businesses') as tx:
-        for business in [*demo_seed.businesses(), *demo_seed.profiles()]:
+        for business in [*demo_seed.businesses(), *demo_seed.profiles(), demo_seed.customization_brand()]:
             if await demo_seed.owned(tx, 'l02_businesses', {'id': business.id}, business.key):
                 counts['kept'] += 1
                 continue
             row = await tx.fetchrow(
                 '''INSERT INTO l02_businesses
                 (id,legal_name,public_name,kind,capabilities,assurance_reference,sample,created_by)
-                VALUES($1,$2,$2,$3,$4,$5,true,$6) ON CONFLICT DO NOTHING RETURNING *''',
-                business.id, business.public_name, business.kind, list(business.capabilities), ASSURANCE,
-                demo_seed.ACTOR)
+                VALUES($1,$2,$3,$4,$5,$6,true,$7) ON CONFLICT DO NOTHING RETURNING *''',
+                business.id, business.legal_name, business.public_name,
+                business.kind, list(business.capabilities), ASSURANCE, demo_seed.ACTOR)
             if row is None:
                 demo_seed.report('identity-businesses', f'foreign {business.key}: pinned id already in use')
                 counts['foreign'] += 1

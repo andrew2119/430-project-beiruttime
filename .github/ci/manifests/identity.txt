@@ -43,6 +43,8 @@ services/identity/runtime/tests/test_demo_seed_rules.py::test_the_sign_in_owner_
 services/identity/runtime/tests/test_demo_seed_rules.py::test_the_hard_deadline_bounds_the_whole_optional_seed
 services/identity/runtime/tests/test_demo_seed_rules.py::test_the_supervisor_stops_a_stalled_seed_and_ignores_a_failed_one
 services/identity/runtime/tests/test_demo_seed_rules.py::test_the_demo_set_profiles_are_the_listed_businesses_only
+services/identity/runtime/tests/test_demo_seed_rules.py::test_the_made_up_customization_brand_matches_its_data_file
+services/identity/runtime/tests/test_demo_seed_rules.py::test_the_customization_file_must_name_the_made_up_brand
 
 # The sign-in proof's ids for identity: each must be collected and pass its setup, call and teardown.
 services/identity/runtime/tests/test_session_slot_rules.py::test_a_link_session_holds_only_under_its_own_open_activation_and_listed_account
