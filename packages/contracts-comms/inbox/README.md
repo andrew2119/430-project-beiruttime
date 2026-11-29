@@ -14,6 +14,18 @@ Inbox V1 input follows `models.py:NoticeInput`. Event ID deduplicates transport;
 
 `GET /v1/inbox?cursor=<notice UUID>&limit=20`, `POST /v1/inbox/:id/{read|clear}` with `{expected_revision}` and Idempotency-Key, GET/PUT preferences, and `GET /v1/inbox/:id/destination`. Each request rechecks current Identity and owner scope. Represented-organization sessions cannot open a personal inbox. Destinations recheck their owner API: a historical notice cannot grant current access. Listing never implicitly marks read; clear is a distinct durable marker. Canonical polling is bounded while personal-stream delivery is unavailable.
 
+## Business inbox
+
+The `L07.business-notices` module keeps one notice per business in its own tables, separate from personal notices.
+`POST /internal/v1/inbox/business-notices/events` accepts only `service.directory-choice-saved.v2` from `service-operations` (service JWT, `aud=communications`).
+The envelope subject must equal `data.organization_id`, the chosen business; the v1 receipt names no business and is refused here.
+Envelope `(source, event id)` deduplicates the occurrence, because each event has exactly one recipient business.
+A redelivery with the same facts answers `{accepted:false}`; the same envelope ID with different facts, including the same ID naming another business, answers 409 and stores nothing.
+`GET /v1/inbox/businesses/:organization_id?cursor=<notice UUID>&limit=20` and `POST /v1/inbox/businesses/:organization_id/:id/{read|clear}` with `{expected_revision}` and Idempotency-Key recheck, on every request, that the caller currently holds `business.jobs.write` for that business through Identity's `GET /internal/v1/principal?organization_id=`.
+Read and clear are shared by the whole business, like a team inbox: one staff member's action shows for every colleague.
+A business notice carries identifiers only (`BusinessNotice` in `index.ts`), never a customer name or contact detail, and opens nothing.
+Business read and clear emit no invalidation event; the inbox page refreshes its own read after each command.
+
 Buying APIs: `/v1/buying/drafts` POST/GET; `/:id` GET/PUT; `readiness?reservation_id=&quote_id=`; `payment`; `drafts/:id/{send|accept}`. Payment/send/accept always deny `capability_not_released` in Sprint 1. A saved owner/revision-bound draft is not an offer sent or accepted.
 
 Readiness consumes owner-authorized Orders `GET /v1/orders/:id` -> `{order,history}` and projects only the current buyer's order ID/state/currency/total/deadline/revision/quote_id, never history or custody evidence. The retained quote_id is auto-resolved through Pricing and its owner/currency/total/source/deadline bindings are checked. A different selected quote denies 409, never silently substitutes. If the Orders projection has not supplied its quote_id yet, the honest state is `binding_unavailable`; the real reserved total remains visible, but an unrelated preview is never presented as that order's fee basis.
