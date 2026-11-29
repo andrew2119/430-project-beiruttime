@@ -1,8 +1,8 @@
 export type Kind = 'color' | 'material' | 'dial' | 'sophistication';
 export type Localized = { en: string; ar: string };
-export type Component = 'case' | 'bezel' | 'dial' | 'hands' | 'markers' | 'strap' | 'bracelet' | 'package';
-export type ColorDetails = { color: Localized; finish: Localized; coating: Localized | null; swatch: string };
-export type MaterialDetails = { material: Localized; grade: string; construction: 'solid' | 'plating' | 'coating'; substrate: Localized | null; thickness_micrometers: number | null };
+export type Component = 'case' | 'bezel' | 'crystal' | 'dial' | 'hands' | 'markers' | 'crown' | 'strap' | 'bracelet' | 'package';
+export type ColorDetails = { color: Localized; finish: Localized; coating: Localized | null; swatch: string; price_change_usd_minor?: number | null };
+export type MaterialDetails = { material: Localized; grade: string; construction: 'solid' | 'plating' | 'coating'; substrate: Localized | null; thickness_micrometers: number | null; price_change_usd_minor?: number | null; swatch?: string | null; surface?: 'metal' | 'brushed' | 'matte' | 'gloss' | null };
 export type DialDetails = { dial: Localized; hands: Localized; markers: Localized; provenance: 'original' | 'aftermarket'; source_reference: string };
 export type SophisticationDetails = { interventions: Localized[]; exclusions: Localized[]; required_tests: Localized[]; price_reference: string; price_minor: number; currency: 'USD' | 'LBP'; conversion: 'none' };
 export type Option = { id: string; revision: number; component: Component; label: Localized; base_models: string[]; calibers: string[]; available: boolean } & (
