@@ -16,6 +16,11 @@ export type Decision = {
 };
 export type ReviewDetail = PersonReviewHistory;
 
+/** A decision's time as Beirut reads it; a value that is not a time shows as sent. */
+function beirutTime(value: string, locale: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(locale === "ar" ? "ar-LB" : "en-GB", { timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short" }).format(date);
+}
 /** Read-only paging of acknowledged history; this owns no verification state. */
 export function DecisionHistory({
   reviewId,
@@ -48,9 +53,7 @@ export function DecisionHistory({
             <div className="business-step-body">
               <StatusBadge tone={item.state === "approved" ? "success" : item.state === "rejected" ? "error" : "warning"}>{t[item.state]}</StatusBadge>
               <p>{item.reason}</p>
-              <time dateTime={item.created_at}>
-                <bdi dir="ltr">{item.created_at}</bdi>
-              </time>
+              <time dateTime={item.created_at}>{beirutTime(item.created_at, locale)}</time>
             </div>
           </li>
         ))}

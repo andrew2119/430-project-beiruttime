@@ -94,7 +94,7 @@
   "approved": "مقبول",
   "rejected": "مرفوض",
   "correction": "تصحيح مطلوب",
-  "assigned": "معيّن",
+  "assigned": "تم إسناد مراجع",
   "verdict": "تسجيل قرار معلّل",
   "decision": "القرار",
   "reload": "إعادة تحميل السجلات الحالية",
@@ -156,5 +156,9 @@
   "reasonHint": "من ٥ إلى ٥٠٠ حرف.",
   "sellerPossessionTitle": "إثبات الحيازة جزء من النشر",
   "sellerPossessionBody": "عندما يحتاج الإعلان إليه، تربطك خطوة النشر بإثبات الحيازة مع تعبئة الإعلان مسبقاً.",
-  "openPossessionProof": "افتح إثبات الحيازة"
+  "openPossessionProof": "افتح إثبات الحيازة",
+  "editRetry": "عدّل وحاول مرة أخرى",
+  "outcome": "النتيجة",
+  "chooseDecision": "اختر قراراً",
+  "decisionRequired": "اختر قراراً قبل الحفظ."
 }
