@@ -18,5 +18,122 @@
     "author":"Chris Gaunt",
     "checked_on":"2026-11-04",
     "passage":"licensetpl_short: CC BY 3.0; licensetpl_long: Creative Commons Attribution 3.0. Exact image file-page author: Chris Gaunt."
+  },
+  {
+    "id":"IMG-04",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Rolex_GMT_Master_II_Pepsi.jpg",
+    "license":"CC BY-SA 4.0",
+    "license_url":"https://creativecommons.org/licenses/by-sa/4.0",
+    "author":"OpaleHorse",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY-SA 4.0; artist OpaleHorse. File SHA-1 10b2b776006662085aa5e7c70326403abad2cfa2."
+  },
+  {
+    "id":"IMG-05",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Seiko_5_Sports_SNZH53K1.jpg",
+    "license":"CC BY 2.0",
+    "license_url":"https://creativecommons.org/licenses/by/2.0",
+    "author":"Daniel Zimmermann",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY 2.0; artist Daniel Zimmermann. File SHA-1 b9dc260b41512151c4f2a6e3195e42d126ad156d."
+  },
+  {
+    "id":"IMG-06",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Calatrava1.jpg",
+    "license":"Public domain",
+    "license_url":"https://creativecommons.org/publicdomain/mark/1.0/",
+    "author":"Jeff Muscato",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license Public domain; artist Jeff Muscato. File SHA-1 ee16ccf12b332992948593d5338b53a5e9c92695."
+  },
+  {
+    "id":"IMG-07",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Citizen_Promaster_Eco-Drive_AP0440-14F_Diver%27s_200_m_(edited,_cropped_to_casing).jpg",
+    "license":"Public domain",
+    "license_url":"https://creativecommons.org/publicdomain/mark/1.0/",
+    "author":"Francis Flinch (photo), Pittigrilli (edit)",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license Public domain; artist Francis Flinch (photo), Pittigrilli (edit). File SHA-1 272e707939366741de342cdf028f141f12e0cf8f."
+  },
+  {
+    "id":"IMG-08",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Rolex_Explorer_II_(edited).jpg",
+    "license":"CC BY-SA 4.0",
+    "license_url":"https://creativecommons.org/licenses/by-sa/4.0",
+    "author":"TheMonster17 (photo), Pittigrilli (edit)",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY-SA 4.0; artist TheMonster17 (photo), Pittigrilli (edit). File SHA-1 30a4bb93366ab954829a2983e4eea2e4811fcbd7."
+  },
+  {
+    "id":"IMG-09",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Seiko_SKX007.jpg",
+    "license":"CC BY-SA 4.0",
+    "license_url":"https://creativecommons.org/licenses/by-sa/4.0",
+    "author":"Ashley Pomeroy",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY-SA 4.0; artist Ashley Pomeroy. File SHA-1 1289a36ba3c9e0bff7514a27aded75512144a126."
+  },
+  {
+    "id":"IMG-10",
+    "source_url":"https://commons.wikimedia.org/wiki/File:DW5600UEI_01.jpg",
+    "license":"CC0",
+    "license_url":"https://creativecommons.org/publicdomain/zero/1.0/",
+    "author":"עמית לונן",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC0; artist עמית לונן. File SHA-1 1009af72e550511794f9d9ca887a8ba949f27b20."
+  },
+  {
+    "id":"IMG-11",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Casio_G-SHOCK_FROGMAN_GWF-1000BP-1JF_01.JPG",
+    "license":"CC BY-SA 3.0",
+    "license_url":"https://creativecommons.org/licenses/by-sa/3.0",
+    "author":"Kansai explorer",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY-SA 3.0; artist Kansai explorer. File SHA-1 adb6cea341114b70c738564a525c02052742e2c9."
+  },
+  {
+    "id":"IMG-12",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Casio_F-91W_5051.jpg",
+    "license":"CC BY-SA 3.0",
+    "license_url":"https://creativecommons.org/licenses/by-sa/3.0",
+    "author":"Ashley Pomeroy",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY-SA 3.0; artist Ashley Pomeroy. File SHA-1 e3cd47e4788bb18007cc915a640e1ced9ec6e3bd."
+  },
+  {
+    "id":"IMG-13",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Casio_Edifice_EQB-1100D-1A_wrist_watch.jpg",
+    "license":"CC BY-SA 4.0",
+    "license_url":"https://creativecommons.org/licenses/by-sa/4.0",
+    "author":"RGZ95",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY-SA 4.0; artist RGZ95. File SHA-1 31697439c8598be7caa7f29441905fcebf879149."
+  },
+  {
+    "id":"IMG-14",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Casio_OCEANUS_OCW-P500TDJ-1A1JF_01.JPG",
+    "license":"CC BY-SA 3.0",
+    "license_url":"https://creativecommons.org/licenses/by-sa/3.0",
+    "author":"Kansai explorer",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY-SA 3.0; artist Kansai explorer. File SHA-1 50cabb9cc57d2614fd54826c96216176bfdda879."
+  },
+  {
+    "id":"IMG-15",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Citizen_EcoDrive_RC_noBg.jpg",
+    "license":"CC BY-SA 4.0",
+    "license_url":"https://creativecommons.org/licenses/by-sa/4.0",
+    "author":"Auge=mit",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY-SA 4.0; artist Auge=mit. File SHA-1 021f32fcbf1f86f3b9a0916d7a25e21c420d7661."
+  },
+  {
+    "id":"IMG-16",
+    "source_url":"https://commons.wikimedia.org/wiki/File:Frontalansicht_Zifferblatt_laufender_Sekundenzeiger_Seiko_Prospex_SNJ025-P1_2020.jpg",
+    "license":"CC BY-SA 4.0",
+    "license_url":"https://creativecommons.org/licenses/by-sa/4.0",
+    "author":"VSchagow",
+    "checked_on":"2026-11-27",
+    "passage":"Wikimedia Commons imageinfo extmetadata: license CC BY-SA 4.0; artist VSchagow. File SHA-1 f2b9115976d748170896d1a5b77dd08b6b17958e."
   }
 ]
