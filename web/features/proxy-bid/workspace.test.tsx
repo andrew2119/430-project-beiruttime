@@ -4,6 +4,8 @@ import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {LocaleContext} from '@/shell/locale-context';
 import BuyerWorkspace from './buyer-workspace';
 const session=vi.hoisted(()=>({state:'authenticated' as 'restoring'|'unavailable'|'signed-out'|'authenticated',fingerprint:'owner-A' as string|null,subjectId:'00000000-0000-0000-0000-000000000001',signedIn:true,organizationId:null as string|null,roles:['buyer']}));
+// Notices are the Inbox's own page read; here they stay loading so the workspace's own states are what is checked.
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:undefined,isPending:true,isError:false})}));
 vi.mock('./session',()=>({useBuyerSession:()=>session,authenticatedRequest:vi.fn(),refreshSession:vi.fn(),signInHref:(next:string,locale:string)=>`/${locale}/account?next=${encodeURIComponent(next)}`}));
 const activity={version:1,as_of:'2030-01-01T10:00:00Z',final_results_available:false,
   bids:{state:'available',next_cursor:null,items:[{auction_id:'auction-A',listing_id:'watch-A',status:'leading',current_price_minor:16000,currency:'USD',revision:1,ends_at:'2030-01-01T12:00:00Z',is_demo:true,private_maximum_minor:450000}]},
