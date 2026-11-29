@@ -9,7 +9,10 @@ const registration = {
     en: { pending: 'The result is pending. Retry with the same action reference.', unavailable: 'The service is unavailable. Try again later.' },
     ar: { pending: 'النتيجة قيد الانتظار. أعد المحاولة باستخدام مرجع الإجراء نفسه.', unavailable: 'الخدمة غير متاحة. حاول مجددًا لاحقًا.' },
   },
-  gateway: [],
+  gateway: [
+    // The public seller profile: anyone may read it; identity answers only for a seller cleared for visitors.
+    { service: 'identity', path: '/v1/public-profiles/:id', methods: ['GET'], roles: ['public'] },
+  ],
   slots: [],
 } satisfies Registration;
 
