@@ -21,10 +21,18 @@ function Fees({quote,seller=false}:{quote:Quote;seller?:boolean}){
  const rows=([['price_minor',t.price],['buyer_fee_minor',t.buyerFee],['payable_minor',t.total],['seller_commission_minor',t.commission],['seller_net_minor',t.net]] as const).filter(([field])=>seller||(field!=='seller_commission_minor'&&field!=='seller_net_minor'));
  return <dl className="l14-fees">{rows.map(([field,label])=><div key={field} className={field==='payable_minor'?'l14-total':undefined}><dt>{label}</dt><dd><bdi dir="ltr">{money(quote[field],quote.currency,locale)}</bdi></dd></div>)}</dl>;
 }
+function useOfferListing(listingId:string){
+ return useQuery({queryKey:['l14','offer-source',listingId],queryFn:({signal})=>request<Listing>(`/api/web/v1/catalog/v1/listings/${listingId}`,{signal})});
+}
+/** Names the watch an offer is for. Until that is known, the card keeps its link to the watch alone. */
+function WatchName({listingId}:{listingId:string}){
+ const facts=useOfferListing(listingId).data?.facts;
+ return facts?<h2 className="bt-heading">{facts.brand} · {facts.model}</h2>:null;
+}
 function Make({listingId,onSaved}:{listingId:string;onSaved:()=>void}){
  const {locale,t}=useQuoteCopy(),[amount,setAmount]=useState(''),[amountError,setAmountError]=useState(''),[preview,setPreview]=useState<Quote|null>(null),keys=useRef(new Map<string,string>()),field=useRef<HTMLInputElement>(null);
  const stable=(name:string)=>{if(!keys.current.has(name))keys.current.set(name,crypto.randomUUID());return keys.current.get(name)!;};
- const source=useQuery({queryKey:['l14','offer-source',listingId],queryFn:({signal})=>request<Listing>(`/api/web/v1/catalog/v1/listings/${listingId}`,{signal})});
+ const source=useOfferListing(listingId);
  const availability=useQuery({queryKey:['l14','offer-availability',listingId],queryFn:({signal})=>request<Availability>(`/api/web/v1/orders/v1/listings/${listingId}/availability`,{signal})});
  const build=useMutation({mutationFn:async(price_minor:number)=>{
   const listing=source.data!;const body:QuoteInput={subject_id:listing.id,subject_revision:listing.revision,purpose:'offer',currency:listing.facts.currency,price_minor,schedule_id:'usd-v2',source:'sample'};
@@ -92,13 +100,15 @@ function Offers({initialListing}:{initialListing?:string}){
    <div className="l14-grid">{items.map(offer=>{
     const isBuyer=offer.buyer_id===session!.principal.actor.subject_id&&!organization;
     return <article key={offer.id} data-offer-id={offer.id} className="l14-stack"><Card className="l14-stack">
+     <p className="l14-copy">{isBuyer?t.yourOffer:t.receivedOffer}</p>
+     <WatchName listingId={offer.listing_id}/>
      <div className="l14-row"><ButtonLink variant="ghost" href={`/${locale}/watches/${offer.listing_id}`}>{t.watchContext}</ButtonLink><Badge tone={offer.state==='accepted'?'success':offer.state==='acceptance_pending'?'warning':'neutral'}>{t[offer.state]}</Badge></div>
      <Fees quote={offer.quote} seller={!isBuyer}/>
      <p className="l14-copy">{t.expires}: <bdi dir="ltr">{expiry(offer.expires_at,locale)}</bdi></p>
      {!isBuyer&&offer.state==='open'&&<div className="l14-actions"><Button disabled={action.isPending} onClick={()=>action.mutate({offer,kind:'accept'})}>{t.acceptOffer}</Button><Button variant="outline" disabled={action.isPending} onClick={()=>action.mutate({offer,kind:'reject'})}>{t.rejectOffer}</Button></div>}
      {offer.state==='acceptance_pending'&&<p className="bt-text" role="status">{t.pending}</p>}
      {!isBuyer&&offer.state==='acceptance_pending'&&<div className="l14-actions"><Button variant="outline" disabled={action.isPending} onClick={()=>action.mutate({offer,kind:'reconcile'})}>{t.reconcile}</Button></div>}
-     {offer.order_id&&<div className="l14-actions"><ButtonLink href={orderReviewHref(locale,offer.order_id)}>{t.review}</ButtonLink></div>}
+     {offer.order_id&&<div className="l14-actions"><ButtonLink href={orderReviewHref(locale,offer.order_id)}>{t.openOrder}</ButtonLink></div>}
      <div className="l14-actions"><Button variant="ghost" disabled={action.isPending} onClick={()=>action.mutate({offer,kind:'block'})}>{t.block}</Button><Button variant="ghost" disabled={action.isPending} onClick={()=>action.mutate({offer,kind:'unblock'})}>{t.unblock}</Button></div>
     </Card></article>;
    })}</div>

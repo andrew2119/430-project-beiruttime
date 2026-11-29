@@ -50,7 +50,7 @@ await page.eval(`()=>{for(const [name,value] of Object.entries({display_name:'Sa
 await page.wait('.identity-actions');
 await page.open(origin+'/en/offers');
 await page.wait('.l14-desk [data-kind=empty]');
-if(!await page.eval(()=>document.querySelector('.l14-desk [data-kind=empty]')?.textContent.includes('Nothing to review yet')))throw new Error('Real Pricing empty state not reached');
+if(!await page.eval(()=>document.querySelector('.l14-desk [data-kind=empty]')?.textContent.includes('Nothing here yet')))throw new Error('Real Pricing empty state not reached');
 console.log('Real synthetic personal buyer restored; no offer, diagnosis, payment or reservation seeded.');
 JS
   for locale in en ar; do
