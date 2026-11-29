@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Command } from '@contracts/contracts-orders/releases';
-import { Button, ButtonLink, Card, Input, RowSkeleton, State, formatAmount } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Input, RowSkeleton, State, formatAmount, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState, refreshSession } from '@/features/identity/session';
@@ -25,8 +25,8 @@ export function ReleaseDesk({actor,organization,fingerprint}: {actor:string;orga
   const restored = usePageRead(existingId ? operationRead(existingId,actor,organization,order,fingerprint) : null);
   const resumed:Memory|null = restored.data ? {command:commandOf(restored.data),result:restored.data} : null;
   const memory = localMemory ?? resumed;
-  const money = (amount:number)=>formatAmount(dollars(amount),locale,t.currency,'—');
-  const date = (value:string)=>new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut',numberingSystem:locale === 'ar' ? 'arab' : 'latn'}).format(new Date(value));
+  const money = (amount:number)=>formatAmount(dollars(amount),locale,'USD','—');
+  const date = (value:string)=>formatDateTime(value,locale);
   async function act() {
     if (!alive.current || flight.current || (existingId && !memory) || (!memory && (!answer || query.isFetching || query.isError || answer.missing.length))) return;
     flight.current = true;setBusy(true);setError(null);
