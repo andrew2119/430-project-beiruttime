@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe,expect,it,vi } from 'vitest';
 vi.mock('@/shell/locale-context',()=>({useLocale:()=> 'en'}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:null})}));
-vi.mock('@/features/identity/session',()=>({useSession:()=>null}));
+vi.mock('@/features/identity/session',()=>({useSession:()=>null,useSessionState:()=>'signed-out'}));
 vi.mock('next/navigation',()=>({usePathname:()=>'/business'}));
 import en from './en.json';
 import BusinessDirectory from './directory';

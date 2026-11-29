@@ -22,7 +22,7 @@ export function criteria(draft:Draft):Criteria {
 export function fromSaved(row:SavedSearch):Draft {return {id:row.id,revision:row.revision,name:row.name,q:row.criteria.q,brand:row.criteria.brand,model:row.criteria.model,location:row.criteria.location,minimum:amount(row.criteria.min_minor),maximum:amount(row.criteria.max_minor),sale_mode:row.criteria.sale_mode,sort:row.criteria.sort,alerts:row.alerts_enabled};}
 export function makeCommand(draft:Draft,kind:Command['kind']='save'):Command {return {schema_version:'saved-searches.v1',operation_id:crypto.randomUUID(),subject_id:draft.id??crypto.randomUUID(),expected_revision:draft.revision,kind,name:draft.name,criteria:criteria(draft),alerts_enabled:draft.alerts};}
 // Presentation language is deliberately absent from the immutable operation.
-export function searchHref(value:Criteria):string {const params=new URLSearchParams();for(const [key,item]of Object.entries(value))if(item!==null&&item!=='')params.set(key,String(item));return `/search?${params}`;}
+export function searchHref(value:Criteria):string {const params=new URLSearchParams();for(const [key,item]of Object.entries(value))if(item!==null&&item!=='')params.set(key,String(item));return `/watches?${params}`;}
 export function fromQuery(params:URLSearchParams):Draft {
   const draft={...emptyDraft};
   for(const field of ['q','brand','model','location'] as const)draft[field]=params.get(field)??'';

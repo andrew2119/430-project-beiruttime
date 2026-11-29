@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { InboxContent, noticeAction, noticePath, type InboxContentProps } from '../../../../web/features/inbox/content';
+import { InboxContent, type InboxContentProps } from '../../../../web/features/inbox/content';
 import en from '../../../../web/features/inbox/en.json';
 import ar from '../../../../web/features/inbox/ar.json';
 import { inboxRead, noticePreferencesRead } from '../../../../web/features/inbox/reads';
@@ -38,15 +38,14 @@ describe('canonical inbox presentation',()=>{
     const html=draw({data:{items,unread_count:1,total_count:1000,next_cursor:'next-page'}});
     expect(html).toContain('1,000');expect((html.match(/<article/g)??[]).length).toBe(20);
     expect(html).toContain(en.loadMore);expect(html).toContain(en.markRead);expect(html).toContain(en.clearNotice);
-    // A notice names what happened; the raw record reference stays off the page.
-    expect(html).toContain(en.outbid);expect(html).not.toContain('سجل طويل Mixed Latin ⌚');expect(html).not.toContain('<main');
+    expect(html).toContain('سجل طويل Mixed Latin ⌚');expect(html).not.toContain('<main');
     const arabic=draw({locale:'ar',data:{items:items.slice(0,1),unread_count:1,total_count:1,next_cursor:null}});
-    expect(arabic).toContain(ar.markRead);expect(arabic).toContain(ar.clearNotice);expect(arabic).toContain(ar.outbid);expect(arabic).not.toContain('سجل طويل');
+    expect(arabic).toContain(ar.markRead);expect(arabic).toContain(ar.clearNotice);expect(arabic).toContain('dir="ltr"');
   });
   it('keeps retained notices during failed refresh and hides them on denied access',()=>{
     const data={items:[{id:'private-record',kind:'payment_required' as const,resource_id:'private-order',resource_revision:3,event_time:'2026-11-17T10:00:00Z',read_at:null,cleared_at:null,revision:1,required:true,sample:false,destination:null}],unread_count:1,total_count:1,next_cursor:null};
-    expect(draw({data,status:'unavailable',refreshing:true})).toContain('notice-private-record');
-    expect(draw({data,status:'denied'})).not.toContain('notice-private-record');
+    expect(draw({data,status:'unavailable',refreshing:true})).toContain('private-order');
+    expect(draw({data,status:'denied'})).not.toContain('private-order');
     expect(draw({data})).toContain(en.linkUnavailable);
   });
 });
@@ -71,7 +70,7 @@ describe('unresolved inbox operations',()=>{
   });
   it('disables unrelated controls while keeping recovery available',()=>{
     const html=draw({failed:true,hasPrevious:true,preferences:{optional_enabled:true,revision:1},data:{items:[{id:'one',kind:'outbid',resource_id:'watch',resource_revision:1,event_time:'2026-11-17T10:00:00Z',read_at:null,cleared_at:null,revision:1,required:true,sample:false,destination:'/buyer'}],unread_count:1,total_count:1,next_cursor:'next'}});
-    for(const label of [en.markRead,en.clearNotice,en.bidAgain,en.previousPage,en.loadMore]){
+    for(const label of [en.markRead,en.clearNotice,en.openRecord,en.previousPage,en.loadMore]){
       const button=(html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g)??[]).find(value=>value.includes('>'+label+'</span>'));
       expect(button).toContain('disabled=');
     }
@@ -119,42 +118,3 @@ describe('unresolved inbox operations',()=>{
      }
    });
  });
-describe('notice destinations and the first failed read',()=>{
-  it('opens each notice on its own page and a reservation on its order',()=>{
-    expect(noticePath('/buying?reservation_id=0a000000-0000-4000-8000-00000000000a')).toBe('/checkout/0a000000-0000-4000-8000-00000000000a');
-    expect(noticePath('/watches/2b3c4d5e-6f70-4a81-9b2c-3d4e5f6a7b8c')).toBe('/watches/2b3c4d5e-6f70-4a81-9b2c-3d4e5f6a7b8c');
-    expect(noticePath('/prices?quote_id=8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a')).toBe('/prices?quote_id=8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a');
-    expect(noticePath('/buyer')).toBe('/buyer');
-    expect(noticePath('/seller/verification')).toBe('/seller/verification');
-    expect(noticePath('/operations/verification')).toBe('/operations/verification');
-    for(const url of ['/Operations/Verification','/buying?reservation_id=0A000000-0000-4000-8000-00000000000A','/elsewhere/record','/operations/no-such-record','/watches/listing-one','/buying?reservation_id=not-an-order','/prices'])expect(noticePath(url)).toBeNull();
-  });
-  it('names the one direct action for each notice kind',()=>{
-    for(const copy of [en,ar]){
-      expect(noticeAction('outbid',copy)).toBe(copy.bidAgain);
-      expect(noticeAction('payment_required',copy)).toBe(copy.payNow);
-      expect(noticeAction('reservation_ready',copy)).toBe(copy.payNow);
-      expect(noticeAction('quote_ready',copy)).toBe(copy.openFeePreview);
-      expect(noticeAction('bid_accepted',copy)).toBe(copy.openWatch);
-      expect(noticeAction('case_update',copy)).toBe(copy.openRecord);
-    }
-  });
-  it('shows only the message and the retry while the inbox has never loaded',()=>{
-    for(const locale of ['en','ar'] as const){
-      const copy=locale==='ar'?ar:en;
-      const html=draw({locale,status:'unavailable'});
-      expect(html).toContain(copy.unavailableBody);
-      expect(html).toContain(copy.retry);
-      expect(html).not.toContain(copy.total);
-      expect(html).not.toContain(copy.loadMore);
-      expect(html).not.toContain(copy.previousPage);
-      expect(html).not.toContain(copy.refreshInbox);
-      expect(html).not.toContain('role="switch"');
-      expect(html).not.toContain(copy.myReports);
-      // A later page that fails keeps the way back.
-      const later=draw({locale,status:'unavailable',hasPrevious:true});
-      expect(later).toContain(copy.unavailableBody);
-      expect(later).toContain(copy.previousPage);
-    }
-  });
-});

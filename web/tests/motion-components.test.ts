@@ -8,15 +8,15 @@ import { ThemeSwitch } from '../shell/theme-switch';
 const state = vi.hoisted(() => ({theme:'light' as 'light'|'dark', apply:vi.fn(), transition:vi.fn(), click:undefined as ((detail:number)=>void)|undefined, key:undefined as (()=>void)|undefined, pointer:undefined as (()=>void)|undefined, focus:undefined as (()=>void)|undefined, target:{dataset:{} as Record<string,string>,matches:():boolean=>true}, pending:false}));
 vi.mock('next/link', () => ({useLinkStatus:() => ({pending:state.pending})}));
 vi.mock('@/shell/theme-provider', () => ({useTheme:() => ({theme:state.theme, applyTheme:state.apply})}));
-vi.mock('@/lib/theme-request', () => ({warmThemeTransition:()=>{},requestTheme:(theme:string,apply:(theme:string)=>void,animate:boolean) => {state.transition(theme,animate);apply(theme);}}));
+vi.mock('@/lib/theme-request', () => ({requestTheme:(theme:string,apply:(theme:string)=>void,animate:boolean) => {state.transition(theme,animate);apply(theme);}}));
 vi.mock('@beirut-time/ui/foundation', async () => {
   const {createElement:element}=await import('react');
   return {Button:({children,variant,size,onClick,onKeyDown,onPointerDown,onFocus,...props}:ComponentProps<'button'> & {variant?:string;size?:string}) => {
     void variant;void size;
     state.click=detail => onClick?.({detail} as MouseEvent<HTMLButtonElement>);
-    state.key=()=>onKeyDown?.({currentTarget:state.target} as unknown as KeyboardEvent<HTMLButtonElement>);
-    state.pointer=()=>onPointerDown?.({currentTarget:state.target} as unknown as PointerEvent<HTMLButtonElement>);
-    state.focus=()=>onFocus?.({currentTarget:state.target} as unknown as FocusEvent<HTMLButtonElement>);
+    state.key=onKeyDown && (()=>onKeyDown({currentTarget:state.target} as unknown as KeyboardEvent<HTMLButtonElement>));
+    state.pointer=onPointerDown && (()=>onPointerDown({currentTarget:state.target} as unknown as PointerEvent<HTMLButtonElement>));
+    state.focus=onFocus && (()=>onFocus({currentTarget:state.target} as unknown as FocusEvent<HTMLButtonElement>));
     return element('button',props,children);
   }};
 });
@@ -63,19 +63,18 @@ describe('new translated theme switch', () => {
     state.theme='dark';
     expect(renderToStaticMarkup(createElement(ThemeSwitch,{lightLabel:'Use light',darkLabel:'Use dark'}))).toContain('aria-label="Use light"');
   });
-  it('marks keyboard focus/press before CSS feedback and restores pointer mode on a real press', () => {
-    renderToStaticMarkup(createElement(ThemeSwitch,{lightLabel:'Use light',darkLabel:'Use dark'}));
-    state.focus?.();expect(state.target.dataset.btMotionInput).toBe('keyboard');
-    state.pointer?.();expect(state.target.dataset.btMotionInput).toBe('pointer');
-    state.target.matches=()=>false;
-    state.focus?.();expect(state.target.dataset.btMotionInput).toBe('pointer');
-    state.key?.();expect(state.target.dataset.btMotionInput).toBe('keyboard');
+  it('gives keyboard and pointer the same motion: no input mark and no handler that picks one', () => {
+    const markup=renderToStaticMarkup(createElement(ThemeSwitch,{lightLabel:'Use light',darkLabel:'Use dark'}));
+    expect(markup).not.toContain('data-bt-motion-input');
+    expect(state.key).toBeUndefined();
+    expect(state.pointer).toBeUndefined();
+    expect(state.focus).toBeUndefined();
   });
-  it('keyboard is immediate and rapid pointer requests toggle the desired state, not a stale render', () => {
+  it('a key press, a tap and a click all crossfade, and rapid requests toggle the desired state, not a stale render', () => {
     renderToStaticMarkup(createElement(ThemeSwitch,{lightLabel:'Use light',darkLabel:'Use dark'}));
     state.click?.(0);
     state.click?.(1);
-    expect(state.transition.mock.calls).toEqual([['dark',false],['light',true]]);
+    expect(state.transition.mock.calls).toEqual([['dark',true],['light',true]]);
     expect(state.apply.mock.calls).toEqual([['dark'],['light']]);
   });
 });

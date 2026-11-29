@@ -15,6 +15,10 @@ from .dependencies import Dependencies
 from .kernel import require_bidding
 from .proxy_validation import validate_result, expected_result
 
+# Identity's platform role for bidders allowed on labelled sample lots
+# (packages/contracts-identity/accounts/INTERNAL.md, "Sample bidders").
+SAMPLE_BIDDER = 'sample_bidder'
+
 
 def decoded(value):
     return json.loads(value) if isinstance(value, str) else value
@@ -279,6 +283,10 @@ class AuctionEngine:
             raise PublicError('stale_revision', 'Review the current auction and fee preview.', status=409)
         listing = await self.dependencies.listing(request, preflight['listing_id'])
         self.published(listing, preflight['listing_id'])
+        # A labelled sample lot stays a closed demonstration: only bidders Identity marks
+        # as sample bidders may move its price, so a real buyer never commits to it.
+        if listing['is_demo'] and SAMPLE_BIDDER not in principal.roles:
+            raise PublicError('sample_lot_reserved', 'This sample lot takes bids from sample bidders only.', status=403)
         if (listing['revision'] != preflight['listing_revision'] or UUID(listing['seller_id']) != preflight['seller_id']
                 or listing.get('seller_organization_id') != (str(preflight['seller_organization_id']) if preflight['seller_organization_id'] else None)):
             raise PublicError('listing_changed', 'The listing seller has changed.', status=409)

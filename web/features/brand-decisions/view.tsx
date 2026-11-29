@@ -20,22 +20,28 @@ function path(value:string,organization:string){return root+value+(value.include
 function label(value:unknown,locale:'en'|'ar'){if(typeof value==='string')return value;if(value&&typeof value==='object'&&locale in value&&typeof (value as Record<string,unknown>)[locale]==='string')return String((value as Record<string,unknown>)[locale]);return '—';}
 export default function BrandDecisions(){
  const locale=useLocale(),t=locale==='ar'?ar:en,session=useSession(),access=useAccessContext(),router=useRouter(),params=useSearchParams();
- const org=params.get('organization_id')??session?.principal.actor.organization_id??'';
- const organizations=session?.principal.organizations??[];
- const businesses=useQuery({queryKey:['brand-workspace-labels',access.fingerprint],queryFn:()=>publicRequest<{items:{id:string;public_name:string}[]}>('/api/web/v1/identity/v1/businesses'),enabled:!!session,retry:false});
- const organizationLabel=(id:string)=>businesses.data?.items.find(item=>item.id===id)?.public_name??`\u2066${id}\u2069`;
- return <PageLayout><PageHeader title={t.title} count={t.intro} tools={session&&<label className="bd-org">{t.organization}<Select aria-label={t.organization} value={org} options={[{value:'',label:t.chooseOrganization},...organizations.map(id=>({value:id,label:organizationLabel(id)}))]} onValueChange={id=>router.push(`/${locale}/business/customizations?organization_id=${encodeURIComponent(id)}`)}/></label>}/>
- {!session?<State title={t.title} body={t.signInBody}><ButtonLink href={signInHref('/business/customizations',locale)}>{t.signIn}</ButtonLink></State>:!org?<State title={t.chooseOrganization} body={t.intro}/>:<Board key={`${access.fingerprint}:${org}`} organization={org}/>}
+ // Only the brand workspaces the person belongs to, and a linked workspace only when it is one of them.
+ const organizations=session?.principal.organization_grants.filter(grant=>grant.roles.includes('brand')).map(grant=>grant.organization_id)??[];
+ const brand=!!session&&access.roles.includes('brand')&&organizations.length>0;
+ const actor=session?.principal.actor.organization_id;
+ const asked=params.get('organization_id');
+ const org=asked&&organizations.includes(asked)?asked:actor&&organizations.includes(actor)?actor:organizations.length===1?organizations[0]:'';
+ // Each workspace's own public record names it, however long the public directory grows.
+ const businesses=useQuery({queryKey:['brand-workspace-labels',access.fingerprint,organizations],queryFn:async()=>({items:(await Promise.all(organizations.map(id=>publicRequest<{id:string;public_name:string}>(`/api/web/v1/identity/v1/businesses/${encodeURIComponent(id)}`).catch(()=>null)))).filter((item):item is {id:string;public_name:string}=>item!==null)}),enabled:brand,retry:false});
+ const brandName=(id:string)=>businesses.data?.items.find(item=>item.id===id)?.public_name;
+ const organizationLabel=(id:string)=>brandName(id)??`\u2066${id}\u2069`;
+ return <PageLayout><PageHeader title={t.title} count={brand?t.intro:undefined} tools={brand&&organizations.length>1&&<label className="bd-org">{t.organization}<Select aria-label={t.organization} value={org} options={[{value:'',label:t.chooseOrganization},...organizations.map(id=>({value:id,label:organizationLabel(id)}))]} onValueChange={id=>router.push(`/${locale}/business/customizations?organization_id=${encodeURIComponent(id)}`)}/></label>}/>
+ {!session?<State title={t.brandsOnly} body={t.signInBody}><ButtonLink href={signInHref('/business/customizations',locale)}>{t.signIn}</ButtonLink></State>:!brand?<State title={t.brandsOnly} body={t.brandsOnlyBody}/>:!org?<State title={t.chooseOrganization} body={t.chooseOrganizationBody}/>:<Board key={`${access.fingerprint}:${org}`} organization={org} brand={brandName(org)??t.yourBrand}/>}
  </PageLayout>;
 }
-function Board({organization}:{organization:string}){
+function Board({organization,brand}:{organization:string;brand:string}){
  const locale=useLocale(),t=locale==='ar'?ar:en,access=useAccessContext();
  const query=useInfiniteQuery({queryKey:['brand-requests',access.fingerprint,organization],initialPageParam:null as string|null,queryFn:({signal,pageParam})=>authenticatedRequest<{items:BrandRequest[];next_cursor:string|null}>(path('/customization-requests'+(pageParam?'?before='+encodeURIComponent(pageParam):''),organization),{signal,accessFingerprint:access.fingerprint??undefined}),getNextPageParam:last=>last.next_cursor??undefined,retry:false});
  if(query.isPending)return <State kind="loading" title={t.title} body={t.loading}/>;
  if(!query.data)return <State kind="error" title={t.title} body={query.error instanceof ApiError&&query.error.status===403?t.denied:t.error}><Button onClick={()=>void query.refetch()}>{t.reload}</Button></State>;
  const byId=new Map<string,BrandRequest>();for(const item of query.data.pages.flatMap(page=>page.items)){if((byId.get(item.id)?.revision??0)<item.revision)byId.set(item.id,item);}
  const items=[...byId.values()];
- if(!items.length)return <State title={t.empty} body={t.intro}><Button onClick={()=>void query.refetch()}>{t.reload}</Button></State>;
+ if(!items.length)return <State title={t.empty} body={t.emptyBody.replace('{brand}',()=>brand)}><Button onClick={()=>void query.refetch()}>{t.reload}</Button></State>;
  return <><AnimatedList className="bd-grid" role="list" aria-label={t.title} items={items} getKey={request=>request.id}>{request=><div role="listitem"><DecisionCard key={`${request.id}:${request.revision}`} request={request} organization={organization}/></div>}</AnimatedList>{query.error&&<p role="alert">{t.error}</p>}{query.hasNextPage&&<Button variant="outline" disabled={query.isFetchingNextPage} onClick={()=>void query.fetchNextPage()}>{t.moreRequests}</Button>}</>;
 }
 function DecisionCard({request,organization}:{request:BrandRequest;organization:string}){

@@ -45,7 +45,7 @@ describe('native row batch with mocked current visual geometry',()=>{
   });
   it('closes the removed gap only at completion then FLIPs remaining rows, with immediate keyboard cleanup',()=>{
     const root = new Row(), a = new Row(), b = new Row();b.y = 100;const nodes = new Map<ListKey,HTMLElement>([['a',element(a)],['b',element(b)]]), finish = vi.fn();batch.update(element(root),nodes,['a','b'],phases([['a','steady'],['b','steady']]),true,finish);
-    batch.update(element(root),nodes,['a','b'],phases([['a','exit'],['b','steady']]),false,finish);expect(b.style.transform).toBe('');vi.advanceTimersByTime(240);expect(finish).toHaveBeenCalledExactlyOnceWith('a');
+    batch.update(element(root),nodes,['a','b'],phases([['a','exit'],['b','steady']]),false,finish);expect(b.style.transform).toBe('');vi.advanceTimersByTime(2*Number.parseFloat(values['--bt-motion-exit']));expect(finish).toHaveBeenCalledExactlyOnceWith('a');
     nodes.delete('a');batch.remove('a');b.y = 0;batch.update(element(root),nodes,['b'],phases([['b','steady']]),false,finish);expect(b.flags.has('data-reorder')).toBe(true);expect(b.writes).toContain('transform:translate(0px, 100px)');
     batch.update(element(root),nodes,['b'],phases([['b','steady']]),true,finish);expect(b.flags.size).toBe(0);expect(vi.getTimerCount()).toBe(0);
   });

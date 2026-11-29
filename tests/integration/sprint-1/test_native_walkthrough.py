@@ -52,10 +52,38 @@ class NativeWalkthroughTests(unittest.TestCase):
             name: {'access_token': name + '-private-token'} for name in ('seller', 'dealer')},
             'businesses': {'dealer': {'id': 'business-reference'}}}
 
+    def sample_bidder_login(self, name):
+        # Identity's sign-in answer: every principal is a buyer, plus each active grant role.
+        result = {'access_token': name, 'principal': {
+            'permissions': [], 'roles': ['buyer', module.SAMPLE_BIDDER]}}
+        self.walk.state.setdefault('accounts', {})[name] = result
+        return result
+
+    def marking(self, marked, takes=True):
+        """Stand-ins for Identity: sign-in answers carry current roles; the mark command sets one."""
+        sign_ins, commands = [], []
+
+        def call(service, method, route, actor=None, body=None, **kwargs):
+            self.assertEqual((service, method, route), ('identity', 'POST', '/v1/accounts/login'))
+            sign_ins.append(body['email'])
+            name = body['email'].removesuffix('.s1@example.test')
+            return {'access_token': name, 'principal': {
+                'permissions': [], 'roles': ['buyer', module.SAMPLE_BIDDER] if name in marked else ['buyer']}}
+
+        def run(command, **kwargs):
+            commands.append(command)
+            self.assertEqual(kwargs['cwd'], self.run)
+            if takes:
+                marked.add(command[-1].removesuffix('.s1@example.test'))
+            return Mock(returncode=0)
+
+        self.client.cookies.get.return_value = None
+        return sign_ins, commands, call, run
 
     def test_publication_plan_and_real_result_checks(self):
         private = {'DEMO-WATCH-01', 'DEMO-WATCH-03', 'DEMO-WATCH-05'}
-        references = [*sorted(private), 'DEMO-WATCH-02', 'DEMO-WATCH-04', 'DEMO-WATCH-06']
+        references = [*sorted(private), 'DEMO-WATCH-02', 'DEMO-WATCH-04', 'DEMO-WATCH-06',
+                      'DEMO-WATCH-07', 'DEMO-WATCH-08']
         rows = [{'id': str(number), 'is_demo': True, 'status': 'published', 'revision': 3,
                  'physical_watch_id': f'watch-{number}', 'facts': {'reference': ref},
                  'seller_type': 'private' if ref in private else 'dealer'}
@@ -204,23 +232,99 @@ class NativeWalkthroughTests(unittest.TestCase):
         self.assertEqual(entry['imports'], 1)
 
     def test_bootstrap_fresh_login_and_checkpoint(self):
-        events = []
+        events, marked = [], set()
         def login(name):
-            self.assertNotIn('operator', self.walk.state['accounts'])
+            self.assertNotIn(name, self.walk.state['accounts'])
             events.append(name)
-            self.walk.state['accounts'][name] = {'principal': {
-                'permissions': [] if len(events) == 1 else ['identity.businesses.manage']}}
+            authorized = name == 'operator' and events.count('operator') > 1
+            result = {'principal': {
+                'permissions': ['identity.businesses.manage'] if authorized else [],
+                'roles': ['buyer', module.SAMPLE_BIDDER] if name in marked else ['buyer']}}
+            self.walk.state['accounts'][name] = result
+            return result
+        def run(command, **kwargs):
+            if command[2] == 'service_app.mark_sample_bidder':
+                marked.add(command[-1].removesuffix('.s1@example.test'))
+            return Mock(returncode=0)
         with patch.object(self.walk, 'login', side_effect=login), \
+                patch.object(module.subprocess, 'run', side_effect=run) as process:
+            self.walk.bootstrap()
+            self.walk.bootstrap()
+        # The second pass finds operator authority and both marks in place and runs no command.
+        self.assertEqual(events, ['operator', 'operator', 'buyer-a', 'buyer-a', 'buyer-b', 'buyer-b',
+                                  'operator', 'buyer-a', 'buyer-b'])
+        commands = [call.args[0] for call in process.call_args_list]
+        self.assertEqual([command[1:3] for command in commands], [
+            ['-m', 'service_app.bootstrap_operator'], ['-m', 'service_app.mark_sample_bidder'],
+            ['-m', 'service_app.mark_sample_bidder']])
+        for call in process.call_args_list:
+            self.assertNotIn('docker', call.args[0])
+            self.assertEqual(call.kwargs['cwd'], self.run)
+        self.assertEqual(self.client.cookies.clear.call_count, 9)
+
+    def test_sample_bidders_are_marked_in_order_with_fresh_sign_ins(self):
+        # A sign-in cached before the mark still lists the old roles, so it never counts.
+        self.walk.state['accounts']['buyer-a'] = {
+            'access_token': 'x.eyJleHAiOjk5OTk5OTk5OTl9.y', 'principal': {'roles': ['buyer']}}
+        sign_ins, commands, call, run = self.marking(set())
+        with patch.object(self.walk, 'call', side_effect=call), \
+                patch.object(module.subprocess, 'run', side_effect=run):
+            self.walk.mark_sample_bidders()
+        self.assertEqual([command[1:] for command in commands], [
+            ['-m', 'service_app.mark_sample_bidder', '--email', 'buyer-a.s1@example.test'],
+            ['-m', 'service_app.mark_sample_bidder', '--email', 'buyer-b.s1@example.test']])
+        self.assertNotIn('docker', ' '.join(commands[0]))
+        self.assertEqual(sign_ins, ['buyer-a.s1@example.test'] * 2 + ['buyer-b.s1@example.test'] * 2)
+        for name in module.SAMPLE_BIDDERS:
+            self.assertIn(module.SAMPLE_BIDDER, self.walk.state['accounts'][name]['principal']['roles'])
+        self.assertEqual(self.client.cookies.clear.call_count, 4)
+        self.assertEqual(self.walk.evidence, [{'transport': 'native', 'status': 0}] * 2)
+
+    def test_resumed_marking_with_the_marks_in_place_runs_no_command(self):
+        sign_ins, commands, call, run = self.marking({'buyer-a', 'buyer-b'})
+        with patch.object(self.walk, 'call', side_effect=call), \
+                patch.object(module.subprocess, 'run', side_effect=run):
+            self.walk.mark_sample_bidders()
+        self.assertEqual(commands, [])
+        self.assertEqual(sign_ins, ['buyer-a.s1@example.test', 'buyer-b.s1@example.test'])
+
+    def test_unresolved_sample_bidder_mark_stops_the_run(self):
+        sign_ins, commands, call, run = self.marking(set(), takes=False)
+        with patch.object(self.walk, 'call', side_effect=call), \
+                patch.object(module.subprocess, 'run', side_effect=run):
+            with self.assertRaisesRegex(RuntimeError, '^Sample bidder mark unresolved;'):
+                self.walk.mark_sample_bidders()
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(sign_ins, ['buyer-a.s1@example.test'] * 2)
+
+    def test_bootstrap_confirms_operator_authority_before_marking(self):
+        order = []
+        with patch.object(self.walk, 'bootstrap_operator', side_effect=lambda: order.append('operator')), \
+                patch.object(self.walk, 'mark_sample_bidders', side_effect=lambda: order.append('mark')):
+            self.walk.bootstrap()
+        self.assertEqual(order, ['operator', 'mark'])
+        # Operator authority that stays missing stops the run before any bidder is marked.
+        with patch.object(self.walk, 'login', side_effect=self.unprivileged_login), \
                 patch.object(module.subprocess, 'run', return_value=Mock(returncode=0)) as process:
-            self.walk.bootstrap()
-            self.walk.bootstrap()
-        self.assertEqual(events, ['operator', 'operator', 'operator'])
-        process.assert_called_once()
-        command = process.call_args.args[0]
-        self.assertEqual(command[1:3], ['-m', 'service_app.bootstrap_operator'])
-        self.assertNotIn('docker', command)
-        self.assertEqual(process.call_args.kwargs['cwd'], self.run)
-        self.assertEqual(self.client.cookies.clear.call_count, 3)
+            with self.assertRaisesRegex(RuntimeError, '^Operator authority unresolved;'):
+                self.walk.bootstrap()
+        self.assertEqual([call.args[0][2] for call in process.call_args_list], ['service_app.bootstrap_operator'])
+        self.assertEqual(set(self.walk.state['accounts']), {'seller', 'dealer', 'operator'})
+
+    def test_bid_phase_refuses_an_unmarked_bidder_before_any_auction_call(self):
+        self.walk.state['auctions'] = {'DEMO-WATCH-01': {'auction_id': 'lot'}}
+        sign_ins, commands, call, run = self.marking(set())
+        with patch.object(self.walk, 'call', side_effect=call) as calls, \
+                patch.object(self.walk, 'wait_for_live') as live, \
+                patch.object(self.walk, 'quote') as quote, \
+                patch.object(module.subprocess, 'run', side_effect=run):
+            with self.assertRaisesRegex(AssertionError, '^Run Identity sample-bidder CLI first$'):
+                self.walk.bids()
+        self.assertEqual({entry.args[0] for entry in calls.call_args_list}, {'identity'})
+        live.assert_not_called()
+        quote.assert_not_called()
+        self.assertEqual(commands, [])
+        self.assertNotIn('bid_proof', self.walk.state)
 
     def test_failure_redacts_output_and_does_not_seal(self):
         with patch.object(self.walk, 'login', side_effect=self.unprivileged_login), \
@@ -256,8 +360,10 @@ class NativeWalkthroughTests(unittest.TestCase):
             self.walk.state['operator_bootstrap_pending'] = pending
             def login(name):
                 self.assertNotIn(name, self.walk.state['accounts'])
-                self.walk.state['accounts'][name] = {'principal': {
-                    'permissions': ['identity.businesses.manage']}}
+                result = {'principal': {'permissions': ['identity.businesses.manage'],
+                                        'roles': ['buyer', module.SAMPLE_BIDDER]}}
+                self.walk.state['accounts'][name] = result
+                return result
             with patch.object(self.walk, 'login', side_effect=login), \
                     patch.object(module.subprocess, 'run') as process:
                 self.walk.bootstrap()
@@ -269,8 +375,11 @@ class NativeWalkthroughTests(unittest.TestCase):
         events = []
         def login(name):
             events.append(name)
-            self.walk.state['accounts'][name] = {'principal': {
-                'permissions': [] if len(events) == 1 else ['identity.businesses.manage']}}
+            result = {'principal': {
+                'permissions': [] if len(events) == 1 else ['identity.businesses.manage'],
+                'roles': ['buyer', module.SAMPLE_BIDDER]}}
+            self.walk.state['accounts'][name] = result
+            return result
         save = self.walk.save
         def save_until_committed():
             if self.walk.state.get('operator_bootstrapped'):
@@ -313,7 +422,8 @@ class NativeWalkthroughTests(unittest.TestCase):
                     return {'items': [{'auction_id': 'lot',
                                        'my_status': 'leading' if leading else 'outbid'}]}
                 return {'revision': 1, 'current_minor': prices[max(index, 0)]}
-            with patch.object(self.walk, 'login'), patch.object(self.walk, 'wait_for_live'), \
+            with patch.object(self.walk, 'login', side_effect=self.sample_bidder_login), \
+                    patch.object(self.walk, 'wait_for_live'), \
                     patch.object(self.walk, 'quote', return_value={'id': 'quote'}), \
                     patch.object(self.walk, 'call', side_effect=call):
                 if wrong_leader or extra_bid:
@@ -381,7 +491,8 @@ class NativeWalkthroughTests(unittest.TestCase):
             self.assertEqual((method, route), ('GET', '/v1/auctions/lot'))
             return {'revision': lot['revision'], 'current_minor': lot['current_minor']}
 
-        with patch.object(self.walk, 'login'), patch.object(self.walk, 'wait_for_live'), \
+        with patch.object(self.walk, 'login', side_effect=self.sample_bidder_login), \
+                patch.object(self.walk, 'wait_for_live'), \
                 patch.object(self.walk, 'quote', return_value={'id': 'quote'}), \
                 patch.object(self.walk, 'call', side_effect=call):
             self.walk.bids()
@@ -644,6 +755,35 @@ class NativeWalkthroughTests(unittest.TestCase):
             self.walk.call('service-operations', 'POST', '/v1/directory/choices')
         self.client.request.assert_not_called()
 
+    def directory_walk(self, customization):
+        self.walk.state['businesses'] = {'dealer': {'id': 'dealer-reference'}, 'brand': {'id': 'brand-reference'}}
+        self.walk.state['directory'] = {kind: {'organization_id': kind + '-reference', 'revision': 1, 'published': True}
+                                        for kind in ('dealer', 'brand')}
+        self.walk.state['service_choice'] = {'id': 'choice-reference'}
+        servicing = {'items': [{'organization_id': kind + '-reference', 'revision': 1, 'capabilities': ['maintenance']}
+                               for kind in ('dealer', 'brand')]}
+        reads = {'/v1/directory/businesses': servicing, '/v1/directory/businesses?purpose=servicing': servicing,
+                 '/v1/directory/businesses?purpose=customization': {'items': customization},
+                 '/v1/directory/choices/current': {'choice': {'id': 'choice-reference'}}}
+        return patch.object(self.walk, 'call', side_effect=lambda service, method, route, actor=None: reads[route])
+
+    def test_completed_directory_requires_the_published_brand_under_customization(self):
+        # Regression: the hosted brand showed customization nowhere, and the walk's reconcile read never looked.
+        with self.directory_walk([]):
+            with self.assertRaises(AssertionError):
+                self.walk.reconcile_phase('directory')
+        unpublished = [{'organization_id': 'brand-reference', 'revision': 2, 'capabilities': ['customization']}]
+        with self.directory_walk(unpublished):
+            with self.assertRaises(AssertionError):
+                self.walk.reconcile_phase('directory')
+
+    def test_completed_directory_accepts_each_published_care_profile(self):
+        with self.directory_walk([{'organization_id': 'brand-reference', 'revision': 1, 'capabilities': ['customization']}]) as call:
+            self.walk.reconcile_phase('directory')
+        self.assertEqual([item.args[2] for item in call.call_args_list], [
+            '/v1/directory/businesses?purpose=servicing', '/v1/directory/businesses?purpose=customization',
+            '/v1/directory/choices/current'])
+
     def test_bid_phase_recovers_lost_second_response(self):
         self.walk.state['auctions'] = {'DEMO-WATCH-01': {'auction_id': 'lot'}}
         prices = [10000, 11000, 12000, 16000, 20000, 20000, 20000]
@@ -679,9 +819,7 @@ class NativeWalkthroughTests(unittest.TestCase):
             response.json.return_value = result
             return response
 
-        def login(name):
-            self.walk.state['accounts'][name] = {'access_token': name}
-
+        login = self.sample_bidder_login
         self.client.request.side_effect = request
         with patch.object(self.walk, 'login', side_effect=login), \
                 patch.object(self.walk, 'wait_for_live'), \
@@ -710,7 +848,8 @@ class NativeWalkthroughTests(unittest.TestCase):
                         'business.records.read', 'business.staff.manage']
 
         def login(name):
-            result = {'account': {'id': name}, 'principal': {'permissions': permissions}}
+            result = {'account': {'id': name}, 'principal': {
+                'permissions': permissions, 'roles': ['buyer', module.SAMPLE_BIDDER]}}
             self.walk.state['accounts'][name] = result
             return result
 
