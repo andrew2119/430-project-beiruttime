@@ -1,4 +1,6 @@
-"""Authorized work for the selected business: Orders answers every current fact, this module keeps the work record."""
+"""Authorized work for the selected business: Orders answers every current fact, this module keeps the work record.
+
+A job's customer reads the recorded steps of their own job."""
 import asyncio
 from datetime import datetime, timezone
 from uuid import UUID
@@ -9,7 +11,7 @@ from bt_contracts.service.authorized_work.v1 import Command
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import require_scope
 from .store import Rejected
-from .dependencies import current_scope, work_store
+from .dependencies import current_customer, current_scope, work_store
 
 WRITE = 'business.jobs.write'
 UNAVAILABLE = (asyncpg.exceptions.LockNotAvailableError, asyncpg.exceptions.QueryCanceledError, TimeoutError)
@@ -64,7 +66,8 @@ class BoundedRoute(APIRoute):
         return bounded
 
 
-def create_router(store_dependency, scope_dependency, clock=lambda: datetime.now(timezone.utc)):
+def create_router(store_dependency, scope_dependency, clock=lambda: datetime.now(timezone.utc),
+                  customer_dependency=current_customer):
     router = APIRouter(prefix='/v1/authorized-work', route_class=BoundedRoute, tags=['authorized work'])
 
     async def invoke(call):
@@ -98,7 +101,14 @@ def create_router(store_dependency, scope_dependency, clock=lambda: datetime.now
                    scope=Depends(scope_dependency), store=Depends(store_dependency)):
         return await invoke(lambda: store.jobs(scope.organization_id, limit, cursor))
 
+    async def mine(subject_id: UUID, customer=Depends(customer_dependency), store=Depends(store_dependency)):
+        async def steps():
+            await customer.confirm(subject_id)
+            return await store.steps(subject_id)
+        return await invoke(steps)
+
     router.add_api_route('/jobs', jobs, methods=['GET'])
+    router.add_api_route('/mine/{subject_id}', mine, methods=['GET'])
     router.add_api_route('/subjects/{subject_id}/observations', history, methods=['GET'])
     router.add_api_route('/subjects/{subject_id}', context, methods=['GET'])
     router.add_api_route('/commands', post, methods=['POST'])

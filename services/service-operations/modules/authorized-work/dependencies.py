@@ -1,4 +1,4 @@
-"""Live composition: the selected business's principal and Orders' current work authority and hold."""
+"""Live composition: the selected business's principal, Orders' current work authority and hold, and a job's customer."""
 import os
 from types import SimpleNamespace
 from uuid import UUID
@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Request
 from bt_bulkheads import DependencyClient, Unavailable
 from bt_runtime.principal import CurrentPrincipal
 from bt_contracts.service.authorized_work import v1
-from .store import Refused, Store
+from .store import Refused, Rejected, Store
 
 ORDERS_SECONDS = 2
 # Orders' own refusal codes, in this module's words; any other refusal is a denial.
@@ -79,6 +79,46 @@ async def scoped_principal(request: Request):
 
 async def current_scope(p=Depends(scoped_principal)):
     return SimpleNamespace(actor_id=p.actor.subject_id, organization_id=p.actor.organization_id, principal=p)
+
+
+class Customer:
+    """The signed-in person acting for themselves. Orders says whether a job is theirs, every time."""
+
+    def __init__(self, request):
+        self.app = request.app
+        self.headers = {'Authorization': 'Bearer ' + bearer(request), 'X-Request-ID': request.state.request_id}
+
+    async def ask(self, service, path):
+        response = await clients(self.app)[service].request('GET', path, headers=self.headers)
+        if isinstance(response, Unavailable):
+            raise Rejected('unavailable')
+        if response.status_code == 401:
+            raise HTTPException(401)
+        if response.status_code in (403, 404):
+            raise Rejected('denied')
+        if response.status_code != 200:
+            raise Rejected('unavailable')
+        return response
+
+    async def confirm(self, subject):
+        identity = await self.ask('identity', '/internal/v1/principal')
+        try:
+            person = CurrentPrincipal.model_validate(identity.json()).actor
+        except ValueError:
+            raise Rejected('unavailable') from None
+        order = await self.ask('orders', f'/v1/orders/{subject}')
+        try:
+            fact = order.json()['order']
+            theirs = UUID(fact['id']) == subject and UUID(fact['buyer_id']) == person.subject_id
+            job = fact['order_kind'] in ('service_job', 'customization_job')
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise Rejected('unavailable') from None
+        if person.organization_id is not None or not theirs or not job:
+            raise Rejected('denied')
+
+
+async def current_customer(request: Request):
+    return Customer(request)
 
 
 def answer(response):

@@ -19,6 +19,8 @@ MODULES = ROOT / 'services/service-operations/modules'
 BASE = '/v1/authorized-work'
 ACTOR, ORG, OTHER_ORG = str(UUID(int=4)), str(UUID(int=5)), str(UUID(int=55))
 JOB, WATCH, QUOTE, LINE = str(UUID(int=2)), str(UUID(int=3)), str(UUID(int=6)), str(UUID(int=7))
+CUSTOMER, STRANGER = str(UUID(int=8)), str(UUID(int=9))
+PEOPLE = {'customer': CUSTOMER, 'stranger': STRANGER}
 OPERATIONS, REJECTIONS = 'l19_authorized_work_operations', 'l19_authorized_work_rejections'
 WRITE, READ = 'business.jobs.write', 'business.records.read'
 PERMISSIONS = {'staff': [WRITE, READ], 'records-only': [READ]}
@@ -29,6 +31,11 @@ def principal(token, organization):
             'permissions': [], 'organizations': [organization],
             'organization_grants': [{'organization_id': organization, 'permissions': PERMISSIONS[token],
                                      'roles': ['technical_staff']}]}
+
+
+def person(token):
+    return {'actor': {'subject_id': PEOPLE[token], 'organization_id': None, 'session_id': 'fixture'},
+            'roles': ['buyer'], 'permissions': [], 'organizations': [], 'organization_grants': []}
 
 
 def refusal(status, code, message='Synthetic refusal.'):
@@ -48,6 +55,7 @@ class Orders:
         self.hold_calls = []
         self.delay = 0
         self.refuse_capability = False
+        self.order_kind = 'service_job'
 
     def allowed(self, token, permissions):
         return not self.refuse_capability and any(item in PERMISSIONS[token] for item in permissions)
@@ -66,7 +74,16 @@ class Orders:
         path = request.url.path
         token = request.headers.get('Authorization', '').removeprefix('Bearer ')
         if path == '/internal/v1/principal':
-            return httpx.Response(200, json=principal(token, request.url.params['organization_id']))
+            organization = request.url.params.get('organization_id')
+            return httpx.Response(200, json=person(token) if organization is None else principal(token, organization))
+        if path.startswith('/v1/orders/'):
+            # Orders shows a personal order to its buyer alone.
+            if PEOPLE.get(token) != CUSTOMER:
+                return refusal(403, 'access_denied')
+            if path != '/v1/orders/' + JOB:
+                return httpx.Response(404)
+            return httpx.Response(200, json={'order': {'id': JOB, 'buyer_id': CUSTOMER, 'order_kind': self.order_kind},
+                                             'history': []})
         if path == '/v1/work-authority/jobs':
             if not self.allowed(token, (WRITE, READ)):
                 return refusal(403, 'access_denied')
@@ -341,3 +358,38 @@ async def test_orders_outage_is_unavailable_and_retains_nothing(live):
     assert response.status_code == 503 and response.json()['error']['code'] == 'unavailable'
     assert await count(app, OPERATIONS) == 0 and await count(app, REJECTIONS) == 0
     assert (await get(client, '/jobs')).status_code == 503
+
+
+async def mine(client, subject=JOB, token='customer'):
+    return await client.get(f'{BASE}/mine/{subject}', headers={'Authorization': 'Bearer ' + token})
+
+
+@pytest.mark.asyncio
+async def test_a_customer_reads_the_steps_of_their_own_job_without_internal_notes(live):
+    client, app, orders = live
+    empty = await mine(client)
+    assert empty.status_code == 200, empty.text
+    assert empty.json() == {'subject_id': JOB, 'paused': False, 'items': []}
+    first = command(1, note='Private bench note')
+    assert (await post(client, first)).status_code == 200
+    waiting = command(2, kind='waiting_parts', line_ids=[], expected_revision=1, note='Private supplier note')
+    assert (await post(client, waiting)).status_code == 200
+    shown = await mine(client)
+    assert shown.status_code == 200, shown.text
+    assert [item['kind'] for item in shown.json()['items']] == ['progress', 'waiting_parts']
+    assert all(set(item) == {'kind', 'noted_at'} for item in shown.json()['items'])
+    assert datetime.fromisoformat(shown.json()['items'][0]['noted_at']) == datetime.fromisoformat(first['observed_at'])
+    assert shown.json()['paused'] is True
+    assert 'Private' not in shown.text and ACTOR not in shown.text
+
+
+@pytest.mark.asyncio
+async def test_job_steps_are_refused_to_anyone_but_the_jobs_customer(live):
+    client, app, orders = live
+    assert (await post(client, command())).status_code == 200
+    stranger = await mine(client, token='stranger')
+    assert stranger.status_code == 403 and stranger.json()['error']['code'] == 'denied'
+    assert (await mine(client, subject=str(UUID(int=999)))).status_code == 403
+    assert (await client.get(f'{BASE}/mine/{JOB}')).status_code == 401
+    orders.order_kind = 'sale'
+    assert (await mine(client)).status_code == 403

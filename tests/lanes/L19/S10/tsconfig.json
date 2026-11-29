@@ -26,6 +26,7 @@
   "include": [
     "../../../../web/next-env.d.ts",
     "../../../../web/features/authorized-work/view.tsx",
+    "../../../../web/features/authorized-work/mine.tsx",
     "../../../../web/features/authorized-work/read.ts",
     "../../../../web/registrations/L19.ts",
     "form.test.ts",

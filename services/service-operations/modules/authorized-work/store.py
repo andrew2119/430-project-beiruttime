@@ -268,6 +268,15 @@ class Store:
         paused = {str(row['subject_id']) for row in rows}
         return {'items': [{**item, 'held': item['held'] or item['id'] in paused} for item in items], 'next_cursor': following}
 
+    async def steps(self, subject):
+        """What a job's customer sees: each recorded step and when it was noted, never the business's notes."""
+        rows = await self.read('fetch', '''SELECT body FROM l19_authorized_work_operations
+            WHERE subject_id=$1 ORDER BY seq DESC LIMIT 50''', subject)
+        paused = await self.read('fetchval', 'SELECT paused FROM l19_authorized_work_jobs WHERE subject_id=$1', subject)
+        commands = [self.contract.Command.model_validate_json(row['body']) for row in reversed(rows)]
+        return {'subject_id': str(subject), 'paused': bool(paused),
+                'items': [{'kind': command.kind, 'noted_at': command.observed_at.isoformat()} for command in commands]}
+
     async def _observations(self, command, organization, offset):
         if type(offset) is not int or offset < 0:
             raise Rejected('invalid_page')
