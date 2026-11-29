@@ -1,6 +1,6 @@
 # The full Beirut Time suite. See .github/ci/README.md.
-# Runs on every push to main, on demand, and on pull requests whose head branch starts with
-# bt/group- (group pull requests). Other pull requests get the Light checks workflow only.
+# Runs on every pull request to main (testing its merge with main), on every push to main
+# (testing the landed commit), and on demand.
 # On demand it can test one pull request by number: its merge commit with main, or its head
 # commit when GitHub has no merge commit for it, always with this workflow's own CI files.
 name: Tests
@@ -21,16 +21,21 @@ on:
 permissions:
   contents: read
 
-# Pull requests cancel their own older run. Pushes to main and dispatches queue; a dispatch for
-# a pull request has its own group per number, so dispatches for different ones run side by side.
+# One group per pull request: a newer push to a pull request cancels its older run.
+# Each push to main has a group of its own, so it neither waits nor is cancelled: a group holds one
+# running and one waiting run, and a newer arrival cancels the waiting one, so a shared main group
+# would drop the middle of three quick landings. Every landed commit keeps its own result.
+# Dispatches never cancel a running dispatch: in each dispatch group one runs and one waits, and
+# a newer dispatch replaces the waiting one. A dispatch for a pull request has its own group per
+# number, so dispatches for different ones run side by side.
 concurrency:
-  group: tests-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || inputs.pr && format('dispatch-pr-{0}', inputs.pr) || github.ref }}
+  group: tests-${{ github.event_name == 'push' && format('push-main-{0}', github.run_id) || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || inputs.pr && format('dispatch-pr-{0}', inputs.pr) || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Every other job follows this one.
   target:
     name: tested commit
-    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'bt/group-')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -477,7 +482,7 @@ jobs:
   verify:
     name: every required test ran
     needs: [target, services, lanes, web, vitest, build, images, stages, n01]
-    if: always() && (github.event_name != 'pull_request' || startsWith(github.head_ref, 'bt/group-'))
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
