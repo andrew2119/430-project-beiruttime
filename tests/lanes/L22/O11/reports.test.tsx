@@ -36,10 +36,10 @@ describe('private receipts',()=>{
     expect(Object.keys(copy.en).sort()).toEqual(Object.keys(copy.ar).sort());
   });
   it('keeps exact integer cents at the safe boundary',()=>{
-    expect(dollars(500000,'en')).toBe('$5,000.00');
-    expect(dollars(1,'en')).toBe('$0.01');
-    expect(dollars(Number.MAX_SAFE_INTEGER,'en')).toBe('$90,071,992,547,409.91');
-    expect(dollars(-25000,'en')).toBe('−$250.00');
+    expect(dollars(500000,'en')).toBe('5,000.00 USD');
+    expect(dollars(1,'en')).toBe('0.01 USD');
+    expect(dollars(Number.MAX_SAFE_INTEGER,'en')).toBe('90,071,992,547,409.91 USD');
+    expect(dollars(-25000,'en')).toBe('-250.00 USD');
   });
   it('renders zero, one, large count and missing-data states honestly',()=>{
     const empty={...answer,items:[],total_count:0};

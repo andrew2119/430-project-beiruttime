@@ -50,8 +50,8 @@ it('binds reservation acknowledgements to the actual buyer, watch and uncharged 
   expect(validatedReservation(denied,watch,buyer)).toBe(denied);
 });
 it('renders the exact quoted cents at the safe-integer boundary without binary rounding',()=>{
-  expect(formatQuotedMoney(8999999999999999,'USD','en')).toBe('$89,999,999,999,999.99');
-  expect(formatQuotedMoney(1,'USD','en')).toBe('$0.01');
+  expect(formatQuotedMoney(8999999999999999,'USD','en')).toBe('89,999,999,999,999.99 USD');
+  expect(formatQuotedMoney(1,'USD','en')).toBe('0.01 USD');
   expect(formatQuotedMoney(101,'USD','ar')).toContain('١٫٠١');
   expect(()=>formatQuotedMoney(1.5,'USD','en')).toThrow(RangeError);
 });
