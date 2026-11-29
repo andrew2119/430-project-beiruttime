@@ -1,15 +1,17 @@
 'use client';
 import { useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatedList, Button, ButtonLink, BidiReference, Card, Input, State, StatusBadge } from '@beirut-time/ui';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { PolicyPanel } from '@/features/auction-policy/panel';
 import { readPolicy } from '@/features/auction-policy/api';
-import { Select, RowSkeleton } from '@beirut-time/ui';
+import { RowSkeleton } from '@beirut-time/ui';
 import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState, refreshSession, authenticatedRequest, signInHref } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
 import { readNonSecretDraft, saveNonSecretDraft } from '@/shell/private-state';
+import { ActingFor, useActingChoices, useActingFor } from '@/features/identity/acting-for';
 import { auctionBase, Auction, command, displayMinor, errorCopy, incrementBands, minor, Outcome, reviewSchedule, type ScheduleReview } from './api';
 import en from './en.json';
 import ar from './ar.json';
@@ -17,19 +19,15 @@ import { useOperationScope } from './operation-scope';
 import type { SellerAuctionSnapshot } from '@contracts/contracts-auction/core';
 
 import {restoreDraft,type Draft} from './draft';
+const PUBLISH=['identity.listings.publish'] as const;
 export default function AuctionStudio() {
   const locale=useLocale(); const session=useSession(); const sessionState=useSessionState();
   return <StudioScope key={session?.access_fingerprint??'signed-out'} session={session} locale={locale} sessionState={sessionState}/>;
 }
 function StudioScope({session,locale,sessionState}:{session:ReturnType<typeof useSession>;locale:'en'|'ar';sessionState:ReturnType<typeof useSessionState>}) {
-  const t=locale==='ar'?ar:en; const owner=session?.access_fingerprint;
-  const permitted=session?.principal.organization_grants.filter(grant=>grant.permissions.includes('identity.listings.publish'))??[];
-  const [choice,setChoice]=useState(()=>owner?readNonSecretDraft(owner,'auction-organization')??session?.principal.actor.organization_id??'':'');
-  const organization=permitted.some(grant=>grant.organization_id===choice)?choice:'';
-  const control=permitted.length?<label className="auction-organization">{t.organization}<Select aria-label={t.organization} value={organization} onValueChange={next=>{
-    setChoice(next);
-    if(owner) { try { saveNonSecretDraft(owner,'auction-organization',next); } catch { /* Optional convenience only. */ } }
-  }} options={[{value:'',label:t.individual},...permitted.map(grant=>({value:grant.organization_id,label:grant.organization_id}))]}/></label>:null;
+  const acting=useActingFor('selling',PUBLISH,useSearchParams()?.get('organization_id'),{personal:'identity.listings.publish',first:true}); const choices=useActingChoices(acting.organizations,acting.myself);
+  const organization=acting.value;
+  const control=<ActingFor id="auction-organization" selling choices={choices} value={organization} onValueChange={acting.choose}/>;
   return <AuctionStudioView key={organization||'individual'} session={session} locale={locale} organization={organization} organizationControl={control} sessionState={sessionState}/>;
 }
 function AuctionStudioView({session,locale,organization,organizationControl,sessionState}:{session:ReturnType<typeof useSession>;locale:'en'|'ar';organization:string;organizationControl:React.ReactNode;sessionState:ReturnType<typeof useSessionState>}) {

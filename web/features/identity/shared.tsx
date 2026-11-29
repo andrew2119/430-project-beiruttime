@@ -5,6 +5,11 @@ import { refreshSession, signInHref, useSessionState } from './session';
 import { useLocale } from '@/shell/locale-context';
 import en from './en.json';
 import ar from './ar.json';
+/** The day an application was sent, in the one format every page that shows it uses. */
+export function submittedOn(at: string | undefined, locale: 'en' | 'ar') {
+  const day = new Date(at ?? '');
+  return Number.isNaN(day.getTime()) ? '' : new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Beirut', dateStyle: 'long', numberingSystem: locale === 'ar' ? 'arab' : 'latn' }).format(day);
+}
 export function useIdentityCopy() { const locale = useLocale(); return { locale, t: locale === 'ar' ? ar : en }; }
 export function ErrorNotice({ error }: { error: unknown }) {
   const { t } = useIdentityCopy();

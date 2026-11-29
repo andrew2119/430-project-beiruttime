@@ -8,11 +8,12 @@ import { normalizeDigits } from '@beirut-time/i18n';
 import type { RepairQuotePage } from '@contracts/contracts-pricing/repair-quotes';
 import type { AssessedQuote, Amounts, QuoteContext } from '@contracts/contracts-pricing/quotes/assessed';
 import { repairMinor } from './input';
+import { ActingFor, useActingChoices, usePreselectOnly } from '@/features/identity/acting-for';
 import { retainCommand } from './pending';
 import { money } from '../pricing/money';
 import { selectedAmounts } from '../pricing/assessed-amounts';
 import { quoteDecision, stableOperation } from '../pricing/quote-commands';
-import { QuoteDesk, QuoteGate, QuoteScope, QuoteFailure, SamplePolicy, useQuoteCopy, useQuoteScope, quoteBase, post, expiry } from '../pricing/s2-shared';
+import { QuoteDesk, QuoteGate, QuoteFailure, SamplePolicy, useQuoteCopy, useQuoteScope, quoteBase, post, expiry } from '../pricing/s2-shared';
 
 type Kind='repair';
 type ReviewDraft={selected:string[];assessmentAccepted:boolean;returnAccepted:boolean;consent:boolean};
@@ -72,8 +73,11 @@ export function Issue({kind,contextQuery,suffix,onSaved,commands,commandId}:{kin
  if(context.error instanceof ApiError&&[401,403].includes(context.error.status))return <QuoteFailure error={context.error} retry={()=>void context.refetch()}/>;
  return <Card className="l14-stack"><h2>{t.issue}</h2>{context.isPending?<LoadingRows label={t.loading}/>:context.data&&<form className="l14-form" onSubmit={event=>{event.preventDefault();save.mutate();}}><fieldset disabled={save.isPending||uncertain}><p className="l14-terms">{context.data.diagnosis}</p><p>{t.usdAmount} · {t.validFor}</p>{context.data.lines.map(line=>field(line.id,line.label))}<div className="l14-pair">{field('assessment',t.assessment)}{field('returnFee',t.returnFee)}{field('min',t.indicative+' · '+t.minimum)}{field('max',t.indicative+' · '+t.maximum)}{field('lead',t.days)}</div>{field('warranty',t.warranty,true)}{field('modifications',t.modifications,true)}{field('basis',t.indicative,true)}<Button type="submit" disabled={save.isPending}>{save.isPending?t.working:t.issue}</Button><Button type="button" variant="outline" disabled={!save.isSuccess||save.isPending} onClick={()=>{keys.current.clear();save.reset();}}>{t.freshPreview}</Button></fieldset></form>}{save.isSuccess&&<p role="status">{t.quoteSaved}</p>}<QuoteFailure error={context.error||save.error||retained?.error||(uncertain?true:null)} retry={uncertain?()=>save.mutate():()=>void context.refetch()}/></Card>;
 }
+const NONE:readonly string[]=[];
 function Workspace({kind,contextQuery}:{kind:Kind;contextQuery?:string}){
- const {scope,organization,setOrganization,suffix}=useQuoteScope(),{t,locale}=useQuoteCopy(),cache=useQueryClient(),[page,setPage]=useState(1);
+ const {session,scope,organization,setOrganization,suffix}=useQuoteScope(),{t,locale}=useQuoteCopy(),cache=useQueryClient(),[page,setPage]=useState(1);
+ const organizations=session?.principal.organizations??NONE,choices=useActingChoices(organizations);
+ const pick=usePreselectOnly('repair-quote',organization,setOrganization,organizations);
  const [drafts]=useState(()=>new Map<string,ReviewDraft>());
  const [pending]=useState(()=>new Map<string,PendingDecision>());
  const [issues]=useState(()=>new Map<string,PendingIssue>());
@@ -83,6 +87,6 @@ function Workspace({kind,contextQuery}:{kind:Kind;contextQuery?:string}){
  const refresh=()=>void cache.invalidateQueries({queryKey:['l14',scope,kind]});
  const decisionSaved=()=>{setDecisionVersion(value=>value+1);refresh();};
  if(rows.error instanceof ApiError&&[401,403].includes(rows.error.status))return <QuoteFailure error={rows.error} retry={refresh}/>;
- return <><QuoteScope value={organization} onChange={value=>{setOrganization(value);setPage(1);}}/><SamplePolicy/>{organization&&(contextQuery?<Issue key={`${scope}:${contextQuery}`} commands={issues} commandId={`${scope}:${contextQuery}`} kind={kind} contextQuery={contextQuery} suffix={suffix} onSaved={refresh}/>:<Card><SectionState title={t.assessmentContext} body={t.startAssessment}/></Card>)}<div className="l14-row"><Button variant="outline" onClick={refresh}>{t.refresh}</Button></div><QuoteFailure error={rows.error} retry={refresh}/>{rows.isPending?<Card><LoadingRows label={t.loading}/></Card>:rows.isError&&!rows.data?null:rows.data?.items.length===0?<Card><SectionState title={t.empty} body={t.emptyBody}/></Card>:<div className="l14-grid">{rows.data?.items.map(quote=><Review key={`${scope}:${quote.id}:${quote.revision}`} pending={pending} drafts={drafts} draftId={`${scope}:${quote.id}:${quote.revision}`} quote={quote} personal={!organization} suffix={suffix} onSaved={decisionSaved}/>)}</div>}{rows.data&&<nav aria-label={text.page} className="l14-row"><Button variant="outline" disabled={page<=1||rows.isFetching} onClick={()=>setPage(value=>value-1)}>{text.previous}</Button><span>{text.page} {page} · {text.total} {rows.data.total}</span><Button variant="outline" disabled={page*rows.data.page_size>=rows.data.total||rows.isFetching} onClick={()=>setPage(value=>value+1)}>{text.next}</Button></nav>}</>;
+ return <><ActingFor id="repair-scope" choices={choices} value={organization} onValueChange={value=>{pick(value);setPage(1);}}/><SamplePolicy/>{organization&&(contextQuery?<Issue key={`${scope}:${contextQuery}`} commands={issues} commandId={`${scope}:${contextQuery}`} kind={kind} contextQuery={contextQuery} suffix={suffix} onSaved={refresh}/>:<Card><SectionState title={t.assessmentContext} body={t.startAssessment}/></Card>)}<div className="l14-row"><Button variant="outline" onClick={refresh}>{t.refresh}</Button></div><QuoteFailure error={rows.error} retry={refresh}/>{rows.isPending?<Card><LoadingRows label={t.loading}/></Card>:rows.isError&&!rows.data?null:rows.data?.items.length===0?<Card><SectionState title={t.empty} body={t.emptyBody}/></Card>:<div className="l14-grid">{rows.data?.items.map(quote=><Review key={`${scope}:${quote.id}:${quote.revision}`} pending={pending} drafts={drafts} draftId={`${scope}:${quote.id}:${quote.revision}`} quote={quote} personal={!organization} suffix={suffix} onSaved={decisionSaved}/>)}</div>}{rows.data&&<nav aria-label={text.page} className="l14-row"><Button variant="outline" disabled={page<=1||rows.isFetching} onClick={()=>setPage(value=>value-1)}>{text.previous}</Button><span>{text.page} {page} · {text.total} {rows.data.total}</span><Button variant="outline" disabled={page*rows.data.page_size>=rows.data.total||rows.isFetching} onClick={()=>setPage(value=>value+1)}>{text.next}</Button></nav>}</>;
 }
 export default function RepairPage({contextQuery}:{contextQuery?:string}){const kind='repair';const session=useSession();return <QuoteDesk kind={`${kind}-quotes`}><QuoteGate next={`/${kind}-quotes${contextQuery?'?'+contextQuery:''}`}>{session&&<Workspace key={session.access_fingerprint} kind={kind} contextQuery={contextQuery}/>}</QuoteGate></QuoteDesk>;}

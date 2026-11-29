@@ -19,7 +19,9 @@ vi.mock("@tanstack/react-query", () => ({useQuery: ({queryKey}: {queryKey: strin
   data: queryKey[0] === "listing-editor" ? state.read() : {items: []}, dataUpdatedAt: 1,
 })}));
 vi.mock("./api", () => ({listingApiFor: () => state, scopedHref: (path: string) => path}));
-vi.mock("./components", () => ({Failure: ({retry, t}: {retry?: () => void; t: ReturnType<typeof copy>}) => retry ? createElement("button", {onClick: retry}, t.retry) : null, OwnerPhoto: () => null, Status: () => null}));
+vi.mock("./components", () => ({Failure: ({retry, t}: {retry?: () => void; t: ReturnType<typeof copy>}) => retry ? createElement("button", {onClick: retry}, t.retry) : null, OwnerPhoto: () => null, Status: () => null,
+  SellingAs: () => null, useListingSeller: () => ({listedBy: null})}));
+vi.mock("@beirut-time/ui/foundation", () => ({Radio: () => null}));
 vi.mock("@/shell/page-header", () => ({
   PageLayout: ({children}: {children: ReactNode}) => children,
   PageHeader: ({nav}: {nav: ReactNode}) => nav,

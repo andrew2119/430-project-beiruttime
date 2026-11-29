@@ -74,14 +74,15 @@ export function listingApiFor(
       ),
     read: (id: string) =>
       request<Listing>(`${base}/${id}`, { headers: headers() }),
-    create: (operation: string) =>
+    /** Creates the draft with its first facts in one request, so a first save never leaves an empty draft behind. */
+    create: (operation: string, body: string) =>
       request<Listing>(base, {
         method: "POST",
         headers: {
           ...headers(undefined, operation),
           "Content-Type": "application/json",
         },
-        body: "{}",
+        body,
       }),
     save: (row: Listing, facts: WatchFacts, operation: string) =>
       request<Listing>(`${base}/${row.id}`, {

@@ -9,7 +9,9 @@ import { businessRequest } from './transport';
 import { BusinessLoading, Feedback, Select, text, useCopy, Workspace, capabilityLabel } from './components';
 import { PlatformMemberships } from './platform-membership';
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands, type PendingChange } from './command-form';
+import { ActingFor, useActingChoices, useActingFor } from '@/features/identity/acting-for';
 const ordinary = ['business.stock.write', 'business.jobs.write', 'business.records.read'];
+const STAFF = ['business.staff.manage'] as const;
 
 export function StaffEditor({ data, member, refresh, busy=false, onPending }: {data: StaffWorkspace; member?: StaffMember; refresh: () => void; busy?: boolean; onPending?: PendingChange}) {
   const t = useCopy();
@@ -44,7 +46,8 @@ export function StaffEditor({ data, member, refresh, busy=false, onPending }: {d
 }
 export default function Memberships() {
   const t = useCopy(), access = useAccessContext();
-  const [business, setBusiness] = useState(''), [page, setPage] = useState(1);
+  const acting = useActingFor('business-staff', STAFF, null, { myself: false }), choices = useActingChoices(acting.organizations, false);
+  const business = acting.value, [page, setPage] = useState(1);
   const {busy, onPending: setBusy, recovery} = usePendingCommands();
   const query = useBusinessRead({
     queryKey: ['business-v2','staff',access.fingerprint,business,page],
@@ -56,9 +59,8 @@ export default function Memberships() {
     busy, access.fingerprint, accessDenied(query.error),
   );
   return <Workspace title={t.membership} intro={t.staffHelp}>
-    <Card><form className="business-form" onSubmit={event => {
-      event.preventDefault(); if (busy) return; setPage(1); setBusiness(text(new FormData(event.currentTarget),'business'));
-    }}><Input name="business" label={t.businessId} required /><Button type="submit" disabled={busy}>{t.open}</Button></form></Card>
+    {choices.length > 1 && <Card><ActingFor id="membership-business" choices={choices} value={business} disabled={busy}
+      onValueChange={next => { setPage(1); acting.choose(next); }} /></Card>}
     {business && <Button disabled={busy} onClick={() => void query.refetch()}>{t.reload}</Button>}
     {business && query.isPending && <BusinessLoading />}
     <Feedback error={query.error} />

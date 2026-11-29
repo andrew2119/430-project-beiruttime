@@ -4,13 +4,13 @@ import { usePageRead } from '@/lib/page-speed/read';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { ApiError } from '@/lib/api/client';
 import { sellerApplicationRead } from './reads';
-import { Button, Card, Input, State, StatusBadge, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, State, StatusBadge } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { PossessionForm } from './possession-view';
 import './rebuilt.css';
 import type { PrivateApplication } from '@contracts/contracts-identity/accounts';
 import { authenticatedRequest, useSession } from './session';
-import { ErrorNotice, SessionPrompt, syntheticFile, useIdentityCopy } from './shared';
+import { ErrorNotice, SessionPrompt, submittedOn, syntheticFile, useIdentityCopy } from './shared';
 
 const path = '/api/web/v1/identity/v1/private-seller/applications';
 export default function SellerView() {
@@ -64,7 +64,7 @@ function SellerForm({ fingerprint }: { fingerprint: string }) {
   const editable=!application||['correction','rejected'].includes(application.status);
   return <div className="account-grid"><div className="account-stack"><Card>
     {!answer && !readError?<State kind="loading" title={t.loading} body={t.working}/>:!answer && readError?<><ErrorNotice error={readError}/><Button onClick={()=>void refetch()}>{t.retry}</Button></>:<AnswerArrival view="seller-application">
-      {application?<div className="account-stack"><p ref={status} tabIndex={-1} className="identity-status" data-state={application.status} role="status"><StatusBadge tone={application.status==='approved'?'success':application.status==='rejected'?'error':'neutral'}>{t[application.status]}</StatusBadge></p><p>{t.caseReference}: <bdi>{application.id}</bdi></p><p>{t.revision} <bdi>{formatNumber(application.revision,locale)}</bdi></p>{application.reason&&<p>{t.reason}: {application.reason}</p>}<p className="identity-muted">{t.saved}</p></div>:<p>{t.noApplication}</p>}
+      {application?<div className="account-stack"><p ref={status} tabIndex={-1} className="identity-status" data-state={application.status} role="status"><StatusBadge tone={application.status==='approved'?'success':application.status==='rejected'?'error':'neutral'}>{t[application.status]}</StatusBadge></p>{application.status==='pending'&&<><p>{t.reviewingApplication}</p>{submittedOn(application.updated_at,locale)&&<p className="identity-muted">{t.submittedOn.replace('{date}',submittedOn(application.updated_at,locale))}</p>}</>}<p>{t.caseReference}: <bdi>{application.id}</bdi></p>{application.reason&&<p>{t.reason}: {application.reason}</p>}</div>:<p>{t.noApplication}</p>}
       {editable&&<SellerApplicationForm application={application} pending={pending} onSubmit={submit}/>}
 
     </AnswerArrival>}{answer && !!readError && <><ErrorNotice error={readError}/><Button onClick={()=>void refetch()}>{t.retry}</Button></>}<ErrorNotice error={error}/>{application?.status==='approved'&&<PossessionForm fingerprint={fingerprint}/>}

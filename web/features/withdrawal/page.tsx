@@ -2,24 +2,27 @@
 import {useRef,useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {Archive} from 'lucide-react';
-import {AnimatedList,BidiReference,Button,ButtonLink,Card,CardHead,Dialog,DialogContent,DialogDescription,DialogTitle,Input,Label,LoadingRows,Notice,SectionState,Select,StatusBadge} from '@beirut-time/ui';
+import {AnimatedList,BidiReference,Button,ButtonLink,Card,CardHead,Dialog,DialogContent,DialogDescription,DialogTitle,Input,Label,LoadingRows,Notice,SectionState,StatusBadge} from '@beirut-time/ui';
 import {PageHeader,PageLayout} from '@/shell/page-header';
 import {useLocale} from '@/shell/locale-context';
 import {authenticatedRequest,useSession,useSessionState,signInHref} from '@/features/identity/session';
 import {ApiError} from '@/lib/api/client';
+import {ActingFor,useActingChoices,useActingFor} from '@/features/identity/acting-for';
 import en from './en.json';
 import ar from './ar.json';
 
 type Listing={id:string;revision:number;status:string;is_demo:boolean;facts:{brand:string;model:string}};
 type Intent={id:string;listing_id:string;base_revision:number;state:'pending'|'denied'|'succeeded';operation_key:string;reason:string;status:string;next_action?:string;outcome?:{exception_route?:string|null}};
 const catalog='/api/web/v1/catalog/v1';
+const STOCK=['business.stock.write'] as const;
 export default function Withdrawals(){
   const locale=useLocale(),t=locale==='ar'?ar:en,session=useSession(),state=useSessionState();
   return <PageLayout className="withdrawal-page"><PageHeader title={t.title} count={t.intro}/>{session?<Workspace key={session.access_fingerprint}/>:<Card>{state==='restoring'?<LoadingRows label={t.loading}/>:<SectionState title={state==='unavailable'?t.unavailable:t.signIn} kind="locked"><ButtonLink href={signInHref('/seller/withdrawals',locale)}>{t.signIn}</ButtonLink></SectionState>}</Card>}</PageLayout>;
 }
 function Workspace(){
   const locale=useLocale(),t=locale==='ar'?ar:en,session=useSession()!;
-  const[organization,setOrganization]=useState(''),[selected,setSelected]=useState<Listing|null>(null),[reason,setReason]=useState(''),[error,setError]=useState<unknown>(null),[busy,setBusy]=useState(false);
+  const acting=useActingFor('selling',STOCK,null,{personal:'identity.listings.publish',first:true}),choices=useActingChoices(acting.organizations,acting.myself),organization=acting.value;
+  const[selected,setSelected]=useState<Listing|null>(null),[reason,setReason]=useState(''),[error,setError]=useState<unknown>(null),[busy,setBusy]=useState(false);
   const[operation,setOperation]=useState<{key:string;listing:Listing;reason:string}|null>(null);
   const inflight=useRef(false);
   const [historyPage,setHistoryPage]=useState(1);
@@ -37,8 +40,7 @@ function Workspace(){
       if(value.status==='denied')setError(new ApiError(409,'commitment_exists',''));
     }catch(e){setError(e);if(e instanceof ApiError&&e.status<500)setOperation(null);void history.refetch();}finally{inflight.current=false;setBusy(false);}
   }
-  const grants=session.principal.organization_grants??[];
-  return <><Card className="withdrawal-stack"><Label htmlFor="withdrawal-scope">{t.scope}</Label><Select id="withdrawal-scope" aria-label={t.scope} value={organization||'personal'} disabled={busy||!!operation} onValueChange={value=>{setOrganization(value==='personal'?'':value);setHistoryPage(1);setSelected(null);}} options={[{value:'personal',label:t.personal},...grants.filter(g=>g.permissions.includes('business.stock.write')).map(g=>({value:g.organization_id,label:g.organization_id}))]}/></Card>
+  return <>{choices.length>1&&<Card className="withdrawal-stack"><ActingFor id="withdrawal-scope" selling choices={choices} value={organization} disabled={busy||!!operation} onValueChange={value=>{acting.choose(value);setHistoryPage(1);setSelected(null);}}/></Card>}
     {!!error&&<Card><SectionState title={error instanceof ApiError&&error.status<500?t.denied:t.unavailable} kind="error">{operation&&<Button disabled={busy} onClick={()=>void send(operation.listing,operation.reason,operation.key)}>{t.retry}</Button>}</SectionState></Card>}
     <Card><CardHead title={t.published} icon={Archive}/>{listings.isPending?<LoadingRows label={t.loading}/>:listings.error?<SectionState title={listings.error instanceof ApiError&&listings.error.status<500?t.denied:t.unavailable} kind="error"><Button onClick={()=>void listings.refetch()}>{t.reload}</Button></SectionState>:!listings.data?.items.some(l=>l.status==='published')?<SectionState title={t.empty} icon={Archive}/>:<AnimatedList className="withdrawal-stack" items={listings.data.items.filter(l=>l.status==='published')} getKey={listing=>listing.id}>{listing=><article className="withdrawal-row"><div><h2>{listing.facts.brand} {listing.facts.model}</h2>{listing.is_demo&&<p>{t.sample}</p>}<BidiReference>{listing.id}</BidiReference></div><Button variant="outline" disabled={busy||!!operation} onClick={()=>{setReason('');setSelected(listing);}}>{t.withdraw}</Button></article>}</AnimatedList>}</Card>
     <Card><CardHead title={t.history} icon={Archive}/>{history.isFetching&&history.data&&<p role="status">{history.isPlaceholderData?t.loadingHistoryPage:t.refreshingHistory}</p>}{history.isPending?<LoadingRows label={t.loading}/>:history.error?<SectionState title={history.error instanceof ApiError&&history.error.status<500?t.denied:t.unavailable} kind="error"><Button onClick={()=>void history.refetch()}>{t.reload}</Button></SectionState>:history.data?.items.length?<AnimatedList className="withdrawal-stack" items={history.data.items} getKey={intent=>intent.id}>{intent=><article className="withdrawal-row"><div><StatusBadge hue={intent.state==='succeeded'?'green':intent.state==='denied'?'pink':'orange'}>{intent.next_action==='reload'?t.stale:t[intent.state]}</StatusBadge><p><BidiReference>{intent.listing_id}</BidiReference></p></div>{intent.state==='pending'?<Button disabled={busy} onClick={()=>void send({id:intent.listing_id,revision:intent.base_revision,status:'withdrawal_pending',is_demo:false,facts:{brand:'',model:''}},intent.reason,intent.operation_key)}>{t.retry}</Button>:intent.next_action==='reload'?<Button disabled={busy} onClick={()=>{void listings.refetch();void history.refetch();}}>{t.reload}</Button>:intent.state==='denied'?<ButtonLink href={`/${locale}${intent.outcome?.exception_route??'/checkout'}`} variant="outline">{t.exception}</ButtonLink>:null}</article>}</AnimatedList>:<SectionState title={t.none} icon={Archive}/>}</Card>

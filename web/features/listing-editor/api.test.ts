@@ -28,7 +28,7 @@ const row = {
 
 it("captures the form owner and selected organization in every mutation", async () => {
   const api = listingApiFor("owner-fingerprint", "selected-org");
-  await api.create("create-operation");
+  await api.create("create-operation", JSON.stringify({ facts: {} }));
   expect(authenticatedRequest).toHaveBeenCalledWith(
     expect.stringContaining("organization_id=selected-org"),
     expect.objectContaining({ accessFingerprint: "owner-fingerprint" }),
