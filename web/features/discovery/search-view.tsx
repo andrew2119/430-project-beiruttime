@@ -1,66 +1,180 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
-import { AnimatedList, Button, ButtonLink, Input, Label, Skeleton, State, StatusBadge, BidiReference, Checkbox } from '@beirut-time/ui';
+import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, Select, Sheet, SheetContent, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
+import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
+import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { hasRoute } from '@/registry-loader';
+import { authenticatedRequest, useBuyerSession } from '@/features/proxy-bid/session';
+import { formatMinor } from '@/features/proxy-bid/money';
 import { discoveryApi } from './api';
-import { readSearch, writeSearch, searchRangeError, exactMoney, saleStateLabel, type SearchState } from './url-state';
+import { auctionLine, beirutTime, exactMoney, fill, readSearch, rejectedFilters, saleModes, saleStateLabel, searchRangeError, sellerLine, sorts, withoutRefused, writeSearch, type SearchState } from './url-state';
 import { Comparison, toggleComparison } from './compare';
 import { PublicPhoto } from './photo';
-import { Select, type SelectOption } from '@beirut-time/ui';
 import en from './en.json';
 import ar from './ar.json';
 
-function FormSelect({ name, label, value, onChange, options }: { name: string; label: string; value: string; onChange: (value: string) => void; options: SelectOption[] }) {
-  return <div className="discovery-field"><Label htmlFor={`discovery-${name}`}>{label}</Label><input type="hidden" name={name} value={value}/><Select id={`discovery-${name}`} value={value} onValueChange={onChange} options={options} searchable={false}/></div>;
+type Copy = typeof en;
+type Locale = 'en'|'ar';
+const formId = 'discovery-search';
+
+/** One clock for every auction line on the page, moving on the half minute. */
+const clock = {listeners:new Set<()=>void>(), timer:undefined as ReturnType<typeof setInterval>|undefined};
+function subscribeClock(listener:()=>void) {
+  clock.listeners.add(listener);
+  clock.timer ??= setInterval(()=>clock.listeners.forEach(run=>run()),30000);
+  return ()=>{clock.listeners.delete(listener);if(!clock.listeners.size&&clock.timer){clearInterval(clock.timer);clock.timer=undefined;}};
 }
-export function GridSkeleton({ label }: { label: string }) {
-  return <div className="discovery-grid" role="status" aria-label={label}>{Array.from({length:8},(_,i)=><div className="discovery-watch-card" key={i}><Skeleton className="discovery-card-image"/><div className="discovery-card-copy"><Skeleton className="h-4 w-4/5"/><Skeleton className="h-3 w-2/5"/></div></div>)}<span className="sr-only">{label}</span></div>;
+const readClock = ()=>Math.floor(Date.now()/30000)*30000;
+const serverClock = ()=>0;
+const useClock = ()=>useSyncExternalStore(subscribeClock,readClock,serverClock);
+
+export function selectMessages(t:Copy):SelectMessages {
+  return {placeholder:t.selectChoose,filter:t.selectFilter,emptyTitle:t.selectEmpty,emptyBody:t.selectEmptyBody,close:t.selectClose,loading:t.loading,errorTitle:t.selectError,errorBody:t.selectErrorBody,retry:t.retry};
 }
+
+/** The auction's own line: the live bid and the time left, when it starts, or how it ended. */
+export function AuctionSummary({id,className}:{id:string;className?:string}) {
+  const locale=useLocale(),t=locale==='ar'?ar:en,tick=useClock();
+  const auction=useQuery({queryKey:['discovery','public','auction',id],queryFn:({signal})=>discoveryApi.auction(id,signal),retry:false,staleTime:15000,refetchInterval:30000});
+  const read=auction.data;
+  const skew=read?.state==='available'?Date.parse(read.snapshot.server_time)-auction.dataUpdatedAt:0;
+  const line=!read?(auction.isError?t.auctionNotOpen:null):tick?auctionLine(read,tick+(Number.isFinite(skew)?skew:0),locale,t):null;
+  return <p className={className??'discovery-listing-line'} aria-busy={line===null||undefined}>{line??<span className="sr-only">{t.auctionChecking}</span>}</p>;
+}
+
+/** Who is selling, read from the watch's own record until the list carries it. */
+function SellerSummary({id,t}:{id:string;t:Copy}) {
+  const detail=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),retry:false,staleTime:60000});
+  return <p className="discovery-listing-seller" aria-busy={detail.isPending||undefined}>{detail.data?sellerLine(detail.data.seller,t):detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>;
+}
+
+type Reservation = BuyerWorkspace['reservations']['items'][number];
+/** The signed-in buyer's own holds, from the buyer workspace read. */
+function useReservations():Reservation[] {
+  const session=useBuyerSession();
+  const permitted=Boolean(session.state==='authenticated'&&session.signedIn&&session.fingerprint&&!session.organizationId&&session.roles.includes('buyer'));
+  const workspace=useQuery({queryKey:['L06','buyer-workspace',session.fingerprint],enabled:permitted,
+    queryFn:({signal})=>authenticatedRequest<BuyerWorkspace>('/api/web/v1/communications/v1/buyer-workspace',{signal,accessFingerprint:session.fingerprint!}),refetchInterval:15000});
+  const section=permitted?workspace.data?.reservations:undefined;
+  return section?.state==='available'?section.items:[];
+}
+function ReservedLink({reservation,locale,t}:{reservation:Reservation;locale:Locale;t:Copy}) {
+  return <Link className="discovery-text-link" href={`/${locale}/checkout/${encodeURIComponent(reservation.reservation_id)}`}>{fill(t.reservedByYou,{date:beirutTime(reservation.expires_at,locale)})}</Link>;
+}
+
+export function GridSkeleton({label}:{label:string}) {
+  return <div className="discovery-grid" role="status" aria-label={label}>{Array.from({length:8},(_,i)=><Card className="discovery-listing" key={i}><div className="discovery-listing-media"><Skeleton size="card"/></div><div className="discovery-listing-copy"><Skeleton size="title"/><Skeleton size="text"/><Skeleton size="text"/></div></Card>)}<span className="sr-only">{label}</span></div>;
+}
+
+function WatchCard({watch,eager,locale,t,warm,compared,full,toggle,reservation}:{watch:WatchSummary;eager:boolean;locale:Locale;t:Copy;warm:(id:string)=>void;compared:boolean;full:boolean;toggle:()=>void;reservation?:Reservation}) {
+  const mode=watch.sale_mode==='auction'?t.auction:watch.sale_mode==='offer'?t.offer:t.fixed;
+  return <Card className="discovery-listing">
+    <Link className="discovery-listing-link" onPointerEnter={()=>warm(watch.id)} onFocus={()=>warm(watch.id)} href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>
+      <div className="discovery-listing-media"><PublicPhoto key={watch.thumbnail?.id??'missing'} photo={watch.thumbnail} fallback={t.noPhoto} eager={eager}/></div>
+      <div className="discovery-listing-copy">
+        <div className="discovery-listing-meta"><span>{watch.brand}</span><Badge>{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</div>
+        <h3>{watch.title}</h3>
+        <p><bdi dir="ltr">{watch.model}</bdi> · {watch.location}</p>
+        <SellerSummary id={watch.id} t={t}/>
+        {watch.sale_mode==='auction'?<AuctionSummary id={watch.id}/>:<div><small className="discovery-help">{t.listingPrice}</small><strong className="discovery-listing-price">{watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):t.listingPriceUnstated}</strong></div>}
+      </div>
+    </Link>
+    <div className="discovery-listing-foot">
+      {reservation&&<ReservedLink reservation={reservation} locale={locale} t={t}/>}
+      <Checkbox label={`${t.compareChoose} · ${watch.title}`} checked={compared} disabled={full&&!compared} onCheckedChange={toggle}/>
+    </div>
+  </Card>;
+}
+
+function FilterFields({draft,edit,t}:{draft:SearchState;edit:(field:keyof SearchState,value:string)=>void;t:Copy}) {
+  return <div className="discovery-filter-grid">
+    {(['brand','model','location'] as const).map(field=><Input key={field} label={t[field]} name={field} value={draft[field]} onValueChange={value=>edit(field,value)}/>)}
+    <Select label={t.currency} value={draft.currency} onValueChange={value=>edit('currency',value)} options={[{value:'USD',label:'USD'}]} messages={selectMessages(t)} searchable={false}/>
+    {(['min_price','max_price'] as const).map(field=><Input key={field} label={field==='min_price'?t.min:t.max} name={field} inputMode="decimal" value={draft[field]} onValueChange={value=>edit(field,value)}/>)}
+    <p className="discovery-help discovery-full-row">{t.moneyHelp}</p>
+  </div>;
+}
+function SaleFields({draft,edit,t}:{draft:SearchState;edit:(field:keyof SearchState,value:string)=>void;t:Copy}) {
+  const modeLabels:Record<typeof saleModes[number],string>={'':t.anyMode,fixed:t.fixed,auction:t.auction,offer:t.offerOnly};
+  return <>
+    <Select label={t.mode} value={draft.sale_mode} onValueChange={value=>edit('sale_mode',value)} options={saleModes.map(value=>({value,label:modeLabels[value]}))} messages={selectMessages(t)} searchable={false}/>
+    <Select label={t.sort} value={draft.sort} onValueChange={value=>edit('sort',value)} options={sorts.map(sort=>({value:sort,label:t[sort]}))} messages={selectMessages(t)} searchable={false}/>
+  </>;
+}
+
 export default function SearchView() {
   const cache=useQueryClient();
   const warm=(id:string)=>{void cache.prefetchQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),staleTime:10000});};
-  const locale=useLocale(), t=locale==='ar'?ar:en;
-  const params=useSearchParams(), router=useRouter(), pathname=usePathname();
-  const state=readSearch(params), key=writeSearch(state), invalid=searchRangeError(state);
+  const locale=useLocale(),t=locale==='ar'?ar:en;
+  const params=useSearchParams(),router=useRouter(),pathname=usePathname();
+  const state=readSearch(params),key=writeSearch(state),invalid=searchRangeError(state);
   const criteriaKey=writeSearch({...state,cursor:''});
   const [draftState,setDraftState]=useState(()=>({key:criteriaKey,value:state}));
   if(draftState.key!==criteriaKey)setDraftState({key:criteriaKey,value:state});
   const draft=draftState.key===criteriaKey?draftState.value:state;
   const edit=(field:keyof SearchState,value:string)=>setDraftState(current=>({...current,value:{...current.value,[field]:value}}));
-  const [copied,setCopied]=useState('');
+  const narrowed=(['brand','model','location','min_price','max_price'] as const).filter(field=>state[field]).length;
+  const [more,setMore]=useState(narrowed>0);
+  const [refine,setRefine]=useState(false);
+  const refineButton=useRef<HTMLButtonElement>(null);
   const [comparison,setComparison]=useState<string[]>([]);
+  const reservations=useReservations();
   const query=useQuery({queryKey:['discovery','public',key],queryFn:({signal})=>discoveryApi.search(state,signal),enabled:!invalid,retry:false,staleTime:0,refetchOnWindowFocus:true,refetchOnReconnect:true});
-  const href=(next: SearchState)=>`${pathname}?${writeSearch(next)}`;
-  async function copySearch(){try{const url=new URL(location.href);url.search=writeSearch(state);url.hash='';await navigator.clipboard.writeText(url.href);setCopied(t.copied);}catch{setCopied(t.copyFailed);}}
+  const href=(next:SearchState)=>{const search=writeSearch(next);return search?`${pathname}?${search}`:pathname;};
+  // A filter the list cannot use is dropped from the address and named once, instead of failing the page.
+  const refusedNow=rejectedFilters(params).length>0||(query.error instanceof ApiError&&query.error.status===422);
+  const refusal=query.error instanceof ApiError&&query.error.status===422?query.error.details:null;
+  const cleanKey=refusedNow?writeSearch(refusal?withoutRefused(state,refusal):state):null;
+  // The notice stays with the search it cleaned, and leaves with the next search.
+  const [refusedKey,setRefusedKey]=useState<string|null>(null);
+  if(cleanKey!==null&&refusedKey!==cleanKey)setRefusedKey(cleanKey);
+  const refused=cleanKey!==null||refusedKey===key;
+  const cleanHref=cleanKey===null?'':cleanKey?`${pathname}?${cleanKey}`:pathname;
+  useEffect(()=>{if(cleanHref)router.replace(cleanHref,{scroll:false});},[cleanHref,router]);
+  const active=narrowed+(state.sale_mode?1:0)+(state.sort!=='newest'?1:0);
+  async function copySearch(){
+    try{const url=new URL(location.href);url.search=writeSearch(state);url.hash='';await navigator.clipboard.writeText(url.href);toast.success(t.copyDone,{id:'discovery-copy',description:t.copyDoneBody});}
+    catch{toast.error(t.copyFailedTitle,{id:'discovery-copy',description:t.copyFailed});}
+  }
+  const held=new Map(reservations.map(reservation=>[reservation.listing_id,reservation]));
+  const results=query.data?.items??[];
+  const unlisted=reservations.filter(reservation=>!results.some(watch=>watch.id===reservation.listing_id));
   return <PageLayout className="discovery-page">
-    <form className="discovery-filter" aria-label={t.searchTitle} onSubmit={event=>{event.preventDefault();router.push(href({...draft,cursor:''}));}}>
+    <form id={formId} className="discovery-filter" aria-label={t.searchTitle} onSubmit={event=>{event.preventDefault();setRefine(false);setRefusedKey(null);router.push(href({...draft,cursor:''}));}}>
       <PageHeader title={t.title} count={t.intro} lead={<span className="discovery-help">{t.eyebrow}</span>} tools={<div className="discovery-filter-content">
-        <div className="discovery-search-row"><label className="discovery-search"><span className="sr-only">{t.search}</span><Search aria-hidden="true"/><Input name="q" type="search" maxLength={160} value={draft.q} onChange={event=>edit('q',event.target.value)} placeholder={t.searchPlaceholder}/></label><Button chonk size="sm" type="submit">{t.apply}</Button></div>
-        <details open={!!(state.brand||state.model||state.location||state.min_price||state.max_price||state.sale_mode)}><summary className="ui-filter-link">{t.filters}</summary><div className="discovery-filter-grid">
-          {(['brand','model','location'] as const).map(field=><div className="discovery-field" key={field}><Label htmlFor={`discovery-${field}`}>{t[field]}</Label><Input id={`discovery-${field}`} name={field} value={draft[field]} onChange={event=>edit(field,event.target.value)} maxLength={field==='brand'?100:160}/></div>)}
-          <FormSelect name="currency" label={t.currency} value={draft.currency} onChange={value=>edit('currency',value)} options={[{value:'USD',label:'USD'}]}/>
-          {(['min_price','max_price'] as const).map(field=><div className="discovery-field" key={field}><Label htmlFor={`discovery-${field}`}>{field==='min_price'?t.min:t.max}</Label><Input id={`discovery-${field}`} name={field} inputMode="decimal" value={draft[field]} onChange={event=>edit(field,event.target.value)} maxLength={16} aria-describedby="discovery-money-help"/></div>)}
-          <p id="discovery-money-help" className="discovery-help discovery-full-row">{t.moneyHelp}</p>
-        </div></details>
-        <div className="discovery-sort-row"><FormSelect name="sale_mode" label={t.mode} value={draft.sale_mode} onChange={value=>edit('sale_mode',value)} options={[{value:'',label:t.anyMode},{value:'fixed',label:t.fixed},{value:'auction',label:t.auction},{value:'offer',label:t.offer}]}/><FormSelect name="sort" label={t.sort} value={draft.sort} onChange={value=>edit('sort',value)} options={(['newest','ending_soon','price_asc','price_desc'] as const).map(sort=>({value:sort,label:t[sort]}))}/><ButtonLink href={pathname} variant="outline" size="sm">{t.reset}</ButtonLink></div>
+        <div className="discovery-search-row"><Input className="discovery-search" label={t.search} name="q" type="search" value={draft.q} onValueChange={value=>edit('q',value)} placeholder={t.searchPlaceholder}/><Button type="submit">{t.apply}</Button></div>
+        <div className="discovery-phone-only"><Button ref={refineButton} variant="outline" aria-haspopup="dialog" aria-expanded={refine} onClick={()=>setRefine(true)}>{active?fill(t.filtersActive,{count:new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(active)}):t.filters}</Button></div>
+        <div className="discovery-desktop-only"><Fold label={t.moreFilters} open={more} onOpenChange={setMore}><FilterFields draft={draft} edit={edit} t={t}/></Fold></div>
+        <div className="discovery-sort-row discovery-desktop-only"><SaleFields draft={draft} edit={edit} t={t}/><Link className="discovery-text-link" href={pathname}>{t.reset}</Link></div>
       </div>}/>
     </form>
-    <section aria-labelledby="discovery-results"><div className="discovery-results-head"><h2 id="discovery-results">{t.results}</h2><p className="discovery-help" role="status">{!invalid&&!query.isPending&&!query.isError&&query.data?.total!=null?`${t.total}: ${new Intl.NumberFormat(locale).format(query.data.total)}`:null}</p><details className="discovery-save-search"><summary className="ui-filter-link">{t.keepSearch}</summary><p className="discovery-help">{t.saveHelp}</p><Button variant="outline" size="sm" onClick={copySearch}>{t.copy}</Button><p className="discovery-help" role="status">{copied}</p></details></div>
-      {invalid?<p className="notice" role="alert">{t.rangeError}</p>:query.isPending?<GridSkeleton label={t.loading}/>:query.isError?<div role="alert"><State kind="error" title={query.error instanceof ApiError&&query.error.status===403?t.denied:t.unavailable} body={query.error instanceof ApiError&&query.error.status===403?t.deniedBody:query.error instanceof ApiError&&query.error.code==='invalid_cursor'?t.invalidCursor:t.unavailableBody}><Button chonk size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button>{state.cursor&&<ButtonLink href={href({...state,cursor:''})} variant="outline" size="sm">{t.first}</ButtonLink>}</State></div>:!query.data?.items.length?<State title={t.empty} body={t.emptyBody}><ButtonLink href={pathname} variant="outline" size="sm">{t.reset}</ButtonLink></State>:<>
-        <AnimatedList grid items={query.data.items} getKey={watch=>watch.id} className="discovery-grid">{watch=><article className="discovery-watch-card">
-          <Link className="discovery-card-link" onPointerEnter={()=>warm(watch.id)} onFocus={()=>warm(watch.id)} href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}><PublicPhoto key={watch.thumbnail?.id??'missing'} photo={watch.thumbnail} fallback={t.noPhoto}/><div className="discovery-card-copy"><div className="discovery-card-meta"><span>{watch.brand}</span><StatusBadge hue={watch.sale_mode==='auction'?'blue':'neutral'}>{watch.sale_mode==='auction'?t.auction:watch.sale_mode==='offer'?t.offer:t.fixed} · {saleStateLabel(watch.sale_state,t)}</StatusBadge></div><h3>{watch.title}</h3><p><BidiReference>{watch.model}</BidiReference> · {watch.location}</p><div><small className="discovery-help">{t.listingPrice}</small><strong className="discovery-card-price">{watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):t.listingPriceUnstated}</strong></div>{watch.demo&&<small className="discovery-demo">{t.demo}</small>}</div></Link>
-        <div className="discovery-card-copy"><Checkbox checked={comparison.includes(watch.id)} disabled={comparison.length>=3&&!comparison.includes(watch.id)} onChange={()=>setComparison(ids=>toggleComparison(ids,watch.id))}>{t.compare} · {watch.title}</Checkbox></div></article>}</AnimatedList>
-        <nav className="discovery-pagination" aria-label={t.results}>{state.cursor&&<ButtonLink href={href({...state,cursor:''})} variant="outline" size="sm">{t.first}</ButtonLink>}{query.data.next_cursor&&<ButtonLink href={href({...state,cursor:query.data.next_cursor})} size="sm">{t.next}</ButtonLink>}</nav>
-      </>}
+    <Sheet open={refine} onOpenChange={setRefine}><SheetContent form="bottom" title={t.filters} closeLabel={t.closeFilters} onCloseAutoFocus={event=>{event.preventDefault();refineButton.current?.focus({preventScroll:true});}}>
+      <div className="discovery-refine"><SaleFields draft={draft} edit={edit} t={t}/><FilterFields draft={draft} edit={edit} t={t}/>
+        <div className="discovery-refine-actions"><Button type="submit" form={formId}>{t.showResults}</Button><Link className="discovery-text-link" href={pathname} onClick={()=>setRefine(false)}>{t.reset}</Link></div></div>
+    </SheetContent></Sheet>
+    <section aria-labelledby="discovery-results">
+      <div className="discovery-results-head"><h2 id="discovery-results">{t.results}</h2>
+        <p className="discovery-help" role="status">{!invalid&&query.data?.total!=null?`${t.total}: ${new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(query.data.total)}`:null}</p>
+        <Button variant="outline" size="sm" onClick={()=>void copySearch()}>{t.copy}</Button>
+      </div>
+      {refused&&<p className="notice" role="status">{t.refused}</p>}
+      {unlisted.length>0&&<div className="discovery-reserved">{unlisted.map(reservation=><ReservedLink key={reservation.reservation_id} reservation={reservation} locale={locale} t={t}/>)}</div>}
+      {invalid?<p className="notice" role="alert">{t.rangeError}</p>
+        :query.isPending||(cleanKey!==null&&cleanKey!==key)?<GridSkeleton label={t.loading}/>
+        :query.isError?<div role="alert"><State kind="error" title={query.error instanceof ApiError&&query.error.status===403?t.denied:t.unavailable} body={query.error instanceof ApiError&&query.error.status===403?t.deniedBody:query.error instanceof ApiError&&query.error.code==='invalid_cursor'?t.invalidCursor:t.unavailableBody}><Button onClick={()=>void query.refetch()}>{t.retry}</Button>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}</State></div>
+        :!results.length?<State title={t.empty} body={t.emptyBody}><Link className="discovery-text-link" href={pathname}>{t.reset}</Link></State>
+        :<>
+          <AnimatedList scopeKey={key} grid items={results} getKey={watch=>watch.id} className="discovery-grid">{(watch,index)=><WatchCard eager={index<4} watch={watch} locale={locale} t={t} warm={warm} compared={comparison.includes(watch.id)} full={comparison.length>=3} toggle={()=>setComparison(ids=>toggleComparison(ids,watch.id))} reservation={held.get(watch.id)}/>}</AnimatedList>
+          <nav className="discovery-pagination" aria-label={t.results}>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}{query.data?.next_cursor&&<ButtonLink href={href({...state,cursor:query.data.next_cursor})} variant="outline" size="sm">{t.next}</ButtonLink>}</nav>
+        </>}
     </section>
-    <Comparison ids={comparison} remove={id=>setComparison(ids=>ids.filter(value=>value!==id))}/>
+    <Comparison ids={comparison} remove={id=>setComparison(ids=>ids.filter(value=>value!==id))} clear={()=>setComparison([])}/>
     {hasRoute('/image-credits')&&<p className="discovery-help"><Link className="discovery-text-link" href={`/${locale}/image-credits`}>{t.imageCredits}</Link></p>}
   </PageLayout>;
 }
