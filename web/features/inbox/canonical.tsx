@@ -68,7 +68,7 @@ function CurrentInbox({scope}:{scope:string}) {
 }
 
 /** The shared inbox of one business, shown to staff whose session holds business.jobs.write for it; the server rechecks on every request. */
-function BusinessNotices({scope,organizationId,showReference}:{scope:string;organizationId:string;showReference:boolean}) {
+function BusinessNotices({scope,organizationId,ordinal}:{scope:string;organizationId:string;ordinal:number|null}) {
   const locale=useLocale();
   const [cursors,setCursors]=useState<(string|null)[]>([null]);
   const inbox=usePageRead(businessInboxRead(scope,organizationId,cursors[cursors.length-1]));
@@ -76,7 +76,7 @@ function BusinessNotices({scope,organizationId,showReference}:{scope:string;orga
   const {pending,failed,refused,perform,command,retry}=useInboxOperations(scope,refresh);
   const mark=(notice:BusinessNotice,action:NoticeAction)=>void perform(()=>command(`${businessInboxBase(organizationId)}/${notice.id}/${action}`,{expected_revision:notice.revision},`${organizationId}:${notice.id}:${notice.revision}:${action}`));
   const denied=inbox.error instanceof ApiError&&(inbox.error.status===401||inbox.error.status===403);
-  return <BusinessInboxContent locale={locale} scope={scope} organizationId={organizationId} showReference={showReference} status={denied?'denied':inbox.isPending?'loading':inbox.isError?'unavailable':'ready'} data={inbox.data} pending={pending} failed={failed} refused={refused} refreshing={inbox.isFetching} hasPrevious={cursors.length>1} onRefresh={()=>void refresh()} onPrevious={()=>setCursors(current=>current.slice(0,-1))} onNext={cursor=>setCursors(current=>[...current,cursor])} onMark={mark} onRetry={retry}/>;
+  return <BusinessInboxContent locale={locale} scope={scope} organizationId={organizationId} ordinal={ordinal} status={denied?'denied':inbox.isPending?'loading':inbox.isError?'unavailable':'ready'} data={inbox.data} pending={pending} failed={failed} refused={refused} refreshing={inbox.isFetching} hasPrevious={cursors.length>1} onRefresh={()=>void refresh()} onPrevious={()=>setCursors(current=>current.slice(0,-1))} onNext={cursor=>setCursors(current=>[...current,cursor])} onMark={mark} onRetry={retry}/>;
 }
 
 /** The buying desk's three tabs, kept on the inbox it opens. */
@@ -91,5 +91,5 @@ export function CanonicalInboxPage() {
   const [restored,setRestored]=useState(false),[restoreFailed,setRestoreFailed]=useState(false);
   const restore=()=>{setRestoreFailed(false);void refreshSession().then(()=>setRestored(true)).catch(()=>{setRestored(true);setRestoreFailed(true);});};
   useEffect(()=>{let active=true;if(!session)void refreshSession().then(()=>{if(active)setRestored(true);}).catch(()=>{if(active){setRestored(true);setRestoreFailed(true);}});return()=>{active=false;};},[session]);
-  return <PageFrame><PageHeader title={copy.inboxTitle} lead={copy.inboxIntro} tabs={<DeskTabs locale={locale} copy={copy}/>}/><PageBody>{session?<><CurrentInbox key={session.access_fingerprint} scope={session.access_fingerprint}/>{careJobBusinesses(session.principal.organization_grants).map((organizationId,_,all)=><BusinessNotices key={session.access_fingerprint+':'+organizationId} scope={session.access_fingerprint} organizationId={organizationId} showReference={all.length>1}/>)}</>:restoreFailed?<State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button onClick={restore}>{copy.retry}</Button></State>:!restored?<State kind="loading" title={copy.loading} body={copy.loadingBody}/>:<State title={copy.signIn} body={copy.signInBody}><ButtonLink href={signInHref('/inbox',locale)}>{copy.signIn}</ButtonLink></State>}</PageBody></PageFrame>;
+  return <PageFrame><PageHeader title={copy.inboxTitle} lead={copy.inboxIntro} tabs={<DeskTabs locale={locale} copy={copy}/>}/><PageBody>{session?<><CurrentInbox key={session.access_fingerprint} scope={session.access_fingerprint}/>{careJobBusinesses(session.principal.organization_grants).map((organizationId,index,all)=><BusinessNotices key={session.access_fingerprint+':'+organizationId} scope={session.access_fingerprint} organizationId={organizationId} ordinal={all.length>1?index+1:null}/>)}</>:restoreFailed?<State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button onClick={restore}>{copy.retry}</Button></State>:!restored?<State kind="loading" title={copy.loading} body={copy.loadingBody}/>:<State title={copy.signIn} body={copy.signInBody}><ButtonLink href={signInHref('/inbox',locale)}>{copy.signIn}</ButtonLink></State>}</PageBody></PageFrame>;
 }

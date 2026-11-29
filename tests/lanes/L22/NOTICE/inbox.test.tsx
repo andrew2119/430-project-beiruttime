@@ -122,7 +122,7 @@ describe('unresolved inbox operations',()=>{
  });
 
 describe('business inbox',()=>{
-  const business:BusinessInboxContentProps={locale:'en',scope:'staff-one',organizationId:'00000000-0011-4000-8000-000000000001',showReference:false,status:'ready',pending:false,failed:false,refreshing:false,hasPrevious:false,onRefresh:noop,onPrevious:noop,onNext:noop,onMark:noop,onRetry:noop};
+  const business:BusinessInboxContentProps={locale:'en',scope:'staff-one',organizationId:'00000000-0011-4000-8000-000000000001',ordinal:null,status:'ready',pending:false,failed:false,refreshing:false,hasPrevious:false,onRefresh:noop,onPrevious:noop,onNext:noop,onMark:noop,onRetry:noop};
   const drawBusiness=(props:Partial<BusinessInboxContentProps>)=>renderToStaticMarkup(<BusinessInboxContent {...business} {...props}/>);
   const chosen={id:'business-notice',organization_id:business.organizationId,kind:'business_chosen' as const,resource_id:'care-choice-record',resource_revision:2,event_time:'2026-11-17T10:00:00Z',read_at:null,cleared_at:null,revision:1};
   it('shows a section only for businesses the session may act for on care jobs',()=>{
@@ -143,27 +143,30 @@ describe('business inbox',()=>{
     await read.ask(signal);
     expect(request).toHaveBeenLastCalledWith(`/api/web/v1/communications/v1/inbox/businesses/${business.organizationId}?cursor=next%20cursor`,{signal,accessFingerprint:'staff-scope'});
   });
-  it('draws the chosen-business notice with the shared notice parts in both languages and opens nothing',()=>{
+  it('draws the chosen-business notice with the shared notice parts in both languages and leads to care jobs',()=>{
     for(const locale of ['en','ar'] as const){
       const copy=locale==='ar'?ar:en;
       const html=drawBusiness({locale,data:{organization_id:business.organizationId,items:[chosen],unread_count:1,total_count:1,next_cursor:null}});
       expect(html).toContain(copy.businessInboxTitle);expect(html).toContain(copy.businessInboxIntro);
       expect(html).toContain(copy.business_chosen);expect(html).toContain(copy.teamNotice);
       expect(html).toContain(copy.markRead);expect(html).toContain(copy.clearNotice);
-      expect(html).toContain('care-choice-record');expect(html).toContain('dir="ltr"');
+      expect(html).toContain(copy.openCareJobs);expect(html).toContain(`href="/${locale}/business/work"`);
+      expect(html).not.toContain('care-choice-record');expect(html).not.toContain(business.organizationId);
       expect(html).not.toContain(copy.openRecord);expect(html).not.toContain(copy.linkUnavailable);
-      expect(html).not.toContain(copy.businessReference);
+      expect(html).not.toContain('>'+copy.businessNumber+' <span');
       expect(drawBusiness({locale,data:{organization_id:business.organizationId,items:[],unread_count:0,total_count:0,next_cursor:null}})).toContain(copy.businessEmptyBody);
     }
-    expect(drawBusiness({showReference:true})).toContain(business.organizationId);
+    const second=drawBusiness({ordinal:2});
+    expect(second).toContain('>'+en.businessNumber+' <span class="bt-number">2</span>');
+    expect(second).not.toContain(business.organizationId);
     expect(en.business_chosen).toBe('A customer chose your business in Official care');
     expect(ar.business_chosen).toBe('اختار عميل مؤسستك في العناية الرسمية');
   });
   it('hides business notices when access is denied and keeps them through a failed refresh',()=>{
     const data={organization_id:business.organizationId,items:[chosen],unread_count:1,total_count:1,next_cursor:null};
     const denied=drawBusiness({data,status:'denied'});
-    expect(denied).toContain(en.businessDeniedBody);expect(denied).not.toContain('care-choice-record');
-    expect(drawBusiness({data,status:'unavailable',refreshing:true})).toContain('care-choice-record');
+    expect(denied).toContain(en.businessDeniedBody);expect(denied).not.toContain(en.business_chosen);
+    expect(drawBusiness({data,status:'unavailable',refreshing:true})).toContain(en.business_chosen);
     const read=drawBusiness({data:{...data,items:[{...chosen,read_at:'2026-11-17T11:00:00Z',revision:2}],unread_count:0}});
     expect(read).not.toContain('>'+en.markRead+'</span>');expect(read).toContain(en.clearNotice);
   });
