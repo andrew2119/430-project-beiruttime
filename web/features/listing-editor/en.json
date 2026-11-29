@@ -113,7 +113,7 @@
   "noAuctions": "No auctions have been opened yet.",
   "noSales": "No sale reservations recorded.",
   "awaiting_payment": "Awaiting payment",
-  "payment_unknown": "Support is checking the payment",
+  "payment_unknown": "Waiting for the payment result",
   "expired_fenced": "Reservation expired — allocation retained",
   "sales": "Sale readiness",
   "payout": "Seller payout",
