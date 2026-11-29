@@ -21,7 +21,7 @@ export function StartingPage({locale: initialLocale}: {locale:Locale}) {
   const href = (page:number,mode=request.mode)=>`/${locale}/internal/page?data=${mode}&page=${page}`;
   return <PageFrame><PageHeader title={request.mode === 'worst' ? TEXT.titleAtLimit : t.title} lead={t.lead} count={answer !== undefined ? formatCount(answer.total,locale,t.count,'—') : <Skeleton/>}
     actions={<Button variant="outline" busy={query.isFetching} onClick={()=>void query.refetch()}>{t.refresh}</Button>}
-    tabs={<><DestinationLink href={`/${locale}/internal/page`} label={t.start} icon="home" active path={path} appearance="tab"/><DestinationLink href={`/${locale}/internal/components`} label={t.components} icon="settings" path={path} appearance="tab"/></>}
+    tabs={<><DestinationLink href={`/${locale}/internal/page`} label={t.start} icon="about" active path={path} appearance="tab"/><DestinationLink href={`/${locale}/internal/components`} label={t.components} icon="settings" path={path} appearance="tab"/></>}
     notice={<p className="bt-caption">{t.demo}</p>}/><PageBody>
     <Input id="page-note" label={t.draft} hint={t.draftHint} value={draft} onValueChange={setDraft}/>
     <Segmented label={t.data} locale={locale} value={request.mode} onValueChange={value=>replacePageQuery({data:reviewMode(value),page:'0'})} options={DATA_MODES.map(mode=>({value:mode,label:t.modes[mode]}))}/>
