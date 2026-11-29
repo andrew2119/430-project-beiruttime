@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { LocaleContext } from '../../../../web/shell/locale-context';
@@ -19,6 +19,11 @@ vi.mock('@tanstack/react-query',()=>({
   useQueries:()=>[{data:watch(),isPending:false,isError:false}],
   useQuery:({queryKey}:{queryKey:unknown[]})=>({data:queryKey[2]==='watch'?watch():{items:state.empty?[]:state.listings??[watch()],next_cursor:null},isPending:false,isSuccess:!(queryKey[2]==='seller'&&state.error),isError:queryKey[2]==='seller'&&state.error}),
 }));
+// The comparison table sits in a dialog; render its contents in place so it can be read here.
+vi.mock('../../../../packages/ui/src/foundation/index',async original=>{
+  const inline=({children}:{children:ReactNode})=>children;
+  return {...await original<object>(),Dialog:inline,DialogContent:inline,ScrollRegion:inline};
+});
 function watch(): WatchDetail {
   return {id:'watch',revision:3,title:'Sample ⌚ ساعة',brand:'Sample',model:'Model',location:'Beirut',sale_mode:'fixed',sale_state:'available',price:{amount:'5000.00',currency:'USD'},thumbnail:null,published_at:'2026-01-01T00:00:00Z',ends_at:null,demo:state.demo,description:'',condition:'Declared',included_items:[],modified:false,modified_parts:[],photos:[],seller:{id:'seller',display_name:'Seller',kind:'private',completed_sales:state.sales,joined_at:null},assurance:{kind:'private_inspection',status:'unavailable'},history:[{occurred_at:'2026-01-01T00:00:00Z',summary_en:'Released record',summary_ar:'سجل مكتمل',user_note:'ملاحظة Watch ⌚'}],history_revision:1,history_next_cursor:'next'};
 }
