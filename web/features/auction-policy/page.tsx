@@ -45,7 +45,7 @@ function OpenAuctions({lots,purchases,locale,t}:{lots:Lots;purchases:Purchases;l
   return <section className="auction-policy-item" aria-labelledby="open-auctions"><h2 id="open-auctions" className="bt-heading">{t.openTitle}</h2>
     {lots.isPending?<Card><RowSkeleton/><p role="status" className="bt-description">{t.listLoading}</p></Card>
       :lots.isError?<State kind="error" headingLevel={3} title={t.openTitle} body={t.listUnavailable}><Button raised onClick={()=>void lots.refetch()}>{t.retry}</Button></State>
-      :!open.length?<State headingLevel={3} title={empty.title} body={empty.body}/>
+      :!open.length?<State headingLevel={3} title={empty.title} body={empty.body}><ButtonLink raised variant="outline" href={`/${locale}/watches`}>{t.browse}</ButtonLink></State>
       :<AnimatedList scopeKey="open-auctions" grid items={open} getKey={lot=>lot.id}>{lot=><AuctionCard lot={lot} bought={purchases.bought.has(lot.id)} locale={locale} t={t}/>}</AnimatedList>}
   </section>;
 }
