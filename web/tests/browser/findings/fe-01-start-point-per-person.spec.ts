@@ -53,7 +53,7 @@ for (const row of ROWS) {
     const steps = page.getByRole('navigation', { name: t.how, exact: true }).getByRole('link');
     await expect(steps).toHaveText([...t.steps]);
     for (const [index, section] of HELP.entries()) await expect(steps.nth(index)).toHaveAttribute('href', `/${row.locale}/help#help-${section}`);
-    const results = await page.locator('#discovery-results').boundingBox(), card = await intro.boundingBox();
+    const results = await page.locator('#discovery-results:visible').boundingBox(), card = await intro.boundingBox();
     expect(card!.y).toBeLessThan(results!.y);
   });
 
@@ -66,7 +66,8 @@ for (const row of ROWS) {
     await expect(headings).toHaveText([...t.sections]);
     await expect(page.getByText(t.status, { exact: true })).toBeVisible();
     await page.goto(`/${row.locale}/watches`);
-    await expect(page.locator('#discovery-results')).toBeVisible();
+    // While the page streams in, a hidden second copy of the heading exists for a moment.
+    await expect(page.locator('#discovery-results:visible')).toBeVisible();
     await expect(page.getByRole('heading', { name: t.intro, exact: true })).toHaveCount(0);
   });
 }

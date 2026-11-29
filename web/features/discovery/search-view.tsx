@@ -27,15 +27,15 @@ const formId = 'discovery-search';
 /** What a guest needs before the first watch: who sells here, what the site
  * does and does not do, and the four steps of buying, each opening its part of Help. */
 const GUEST = {
-  en:{title:'Who sells here',body:'Private sellers, dealers and brands sell their watches here. Beirut Time connects you with them and does not sell watches itself.',know:'Each watch shows who sells it, its condition and its terms, so you know them before you commit.',how:'How buying works',
+  en:{title:'Who sells here',body:'Private sellers, dealers and brands sell here. Beirut Time does not sell watches itself.',know:'Each watch shows who sells it, its condition and its terms, so you know them before you commit.',how:'How buying works',
     steps:[['Find a watch','buyer'],['Reserve it or make an offer','auction'],['Pay','payments'],['Authentication and handover','authentication']] as const},
-  ar:{title:'من يبيع هنا',body:'يعرض هنا بائعون أفراد وتجار وعلامات تجارية ساعاتهم. بيروت تايم تصلك بهم ولا تبيع الساعات بنفسها.',know:'تعرض كل ساعة من يبيعها وحالتها وشروطها، لتعرفها قبل أن تلتزم.',how:'كيف يتم الشراء',
+  ar:{title:'من يبيع هنا',body:'يبيع هنا بائعون أفراد وتجار وعلامات تجارية. بيروت تايم لا تبيع الساعات بنفسها.',know:'تعرض كل ساعة من يبيعها وحالتها وشروطها، لتعرفها قبل أن تلتزم.',how:'كيف يتم الشراء',
     steps:[['اعثر على ساعة','buyer'],['احجزها أو قدّم عرضاً','auction'],['ادفع','payments'],['التوثيق والتسليم','authentication']] as const},
 } as const;
 function GuestIntro({locale}:{locale:'en'|'ar'}) {
   const g=GUEST[locale];
-  return <Card className="discovery-guest"><h2 id="discovery-guest">{g.title}</h2><p className="discovery-help">{g.body}</p><p className="discovery-help">{g.know}</p>
-    <nav aria-labelledby="discovery-how"><h3 id="discovery-how">{g.how}</h3><ol className="discovery-steps">{g.steps.map(([label,section])=><li key={label}><Link href={`/${locale}/help#help-${section}`}>{label}</Link></li>)}</ol></nav>
+  return <Card className="discovery-guest"><h2 id="discovery-guest">{g.title}</h2><p className="discovery-help">{g.body}</p><p className="discovery-help discovery-desktop-only">{g.know}</p>
+    <nav aria-labelledby="discovery-how"><h3 id="discovery-how">{g.how}</h3><ol className="discovery-steps">{g.steps.map(([label,section])=><li key={label}><Link className="discovery-text-link" href={`/${locale}/help#help-${section}`}>{label}</Link></li>)}</ol></nav>
   </Card>;
 }
 

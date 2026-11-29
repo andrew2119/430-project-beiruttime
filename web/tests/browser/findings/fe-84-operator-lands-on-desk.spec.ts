@@ -47,11 +47,17 @@ const LANDINGS = [
   { who: 'a dealer', roles: ['buyer', 'dealer'], grants: [{ organization_id: 'business-1', roles: ['dealer'], permissions: [] }], path: '/seller/dashboard' },
 ];
 
-/** Signs in through the real form; the session answers come from the account service's own addresses. */
-async function signInThroughForm(page: Page, roles: string[], grants: Grant[]) {
+/** The account service's own addresses answer as a visitor until the form is sent. Set before the page opens. */
+async function answerSignIn(page: Page, roles: string[], grants: Grant[]) {
   let signedIn = false;
   await page.route(url => url.pathname === `${API}/identity/v1/accounts/refresh`, route => route.fulfill(signedIn ? json(sessionFor(roles, grants)) : json({ error: { code: 'unauthorized', request_id: 'sample' } }, 401)));
   await page.route(url => url.pathname === `${API}/identity/v1/accounts/login`, route => { signedIn = true; return route.fulfill(json(sessionFor(roles, grants))); });
+}
+/** Signs in through the real form, once the page knows the reader is a visitor:
+ * finishing the session check redraws the form and empties anything typed before. */
+async function signInThroughForm(page: Page) {
+  await expect(page.locator('form.account-form')).toBeVisible();
+  await expect(page.locator('.account-stack [role="status"]')).toHaveCount(0);
   await page.locator('input[name="email"]').fill('reader@example.test');
   await page.locator('input[name="password"]').fill('a-long-sample-passphrase');
   await page.locator('form.account-form button[type="submit"]').click();
@@ -61,8 +67,9 @@ for (const row of ROWS) {
   const label = `${row.locale} ${row.theme} ${row.width}x${row.height}`;
   for (const landing of LANDINGS) {
     test(`${landing.who} lands on their own page after signing in (${label})`, async ({ page, context, baseURL }) => {
+      await answerSignIn(page, landing.roles, landing.grants);
       await open(page, context, baseURL, row, '/account');
-      await signInThroughForm(page, landing.roles, landing.grants);
+      await signInThroughForm(page);
       await expect(page).toHaveURL(new RegExp(`/${row.locale}${landing.path}$`));
     });
   }
@@ -73,8 +80,9 @@ for (const row of ROWS) {
     await expect(nav.locator('[data-group]').first()).toHaveAttribute('data-group', 'operator');
   });
   test(`a page that was asked for wins over the landing page (${label})`, async ({ page, context, baseURL }) => {
+    await answerSignIn(page, ['operator'], []);
     await open(page, context, baseURL, row, `/account?next=${encodeURIComponent('/watches')}`);
-    await signInThroughForm(page, ['operator'], []);
+    await signInThroughForm(page);
     await expect(page).toHaveURL(new RegExp(`/${row.locale}/watches$`));
   });
 }
