@@ -4,11 +4,12 @@ import { createReadScope } from '@/lib/page-speed/scope';
 import { optionsFor } from '@/lib/page-speed/definition';
 import { sellerApplicationRead } from './reads';
 let scope:ReturnType<typeof createReadScope>;
-const state=vi.hoisted(()=>({slots:[] as unknown[],cursor:0,invoke:vi.fn(),refetch:vi.fn(),effects:[] as (()=>unknown)[]}));
+const state=vi.hoisted(()=>({search:'',slots:[] as unknown[],cursor:0,invoke:vi.fn(),refetch:vi.fn(),effects:[] as (()=>unknown)[]}));
 vi.mock('react',async()=>({...(await vi.importActual('react')),
   useEffect:(effect:()=>unknown)=>{state.effects.push(effect);},useCallback:(value:unknown)=>value,
   useState:(initial:unknown)=>{const index=state.cursor++;if(!(index in state.slots))state.slots[index]=initial;return [state.slots[index],(value:unknown)=>{state.slots[index]=value;}];},
   useRef:(initial:unknown)=>{const index=state.cursor++;if(!(index in state.slots))state.slots[index]={current:initial};return state.slots[index];}}));
+vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams(state.search)}));
 vi.mock('./session',()=>({authenticatedRequest:state.invoke,useSession:()=>({access_fingerprint:'test-access'})}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:scope.client.getQueryData(optionsFor(scope,sellerApplicationRead('test-access')).queryKey) ?? {application:null},error:null,refetch:state.refetch})}));
 vi.mock('@/lib/page-speed/arrival',()=>({AnswerArrival:({children}:{children:unknown})=>children}));
@@ -22,8 +23,11 @@ function possession(){state.cursor=0;return nodes(PossessionForm({fingerprint:'t
 async function click(tree:Node[],label:string){await (tree.find(node=>node.props.children===label)!.props.onClick as ()=>Promise<void>)();}
 beforeEach(()=>{scope=createReadScope('test-access');state.refetch.mockReset().mockResolvedValue({error:null});state.slots=[];state.cursor=0;state.effects=[];state.invoke.mockReset();vi.stubGlobal('requestAnimationFrame',()=>0);});
 it('keeps an unresolved possession command through rate limits and unrelated read errors',async()=>{
-  state.invoke.mockResolvedValueOnce({proof:null}).mockRejectedValueOnce(new Error('response lost'))
-    .mockRejectedValueOnce(new ApiError(429,'try_later','')).mockRejectedValueOnce(new ApiError(422,'invalid_proof','')).mockResolvedValueOnce({proof:null});
+  const required={state:'required',revision:0,can_issue:true,can_submit:false};
+  state.invoke.mockResolvedValueOnce(required).mockRejectedValueOnce(new Error('response lost'))
+    .mockRejectedValueOnce(new ApiError(429,'try_later','')).mockRejectedValueOnce(new ApiError(422,'invalid_proof',''))
+    .mockResolvedValueOnce({revision:1,state:'issued',challenge_id:'test-challenge',code:'123456'})
+    .mockResolvedValueOnce({...required,state:'issued',revision:1,can_issue:false,can_submit:true});
   const tree=possession();(tree.find(node=>'onValueChange' in node.props)!.props.onValueChange as (value:string)=>void)('test-listing');
   await click(possession(),'readProof');await click(possession(),'issueProof');
   const original=state.invoke.mock.calls[1];

@@ -1,69 +1,50 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, ButtonLink, Card, Fold, Input, Skeleton, State, Textarea, WatchImage, formatNumber } from '@beirut-time/ui/foundation';
-import { normalizeDigits } from '@beirut-time/i18n';
-import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
+import { AnimatedList, BidiReference, Button, ButtonLink, Card, Input, Textarea } from '@beirut-time/ui';
+import { ClipboardCheck, History, ShoppingBag } from 'lucide-react';
+import { PageHeader, PageLayout } from '@/shell/page-header';
+import { CardHead, LoadingRows, Notice, SectionState } from '@beirut-time/ui';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest, signInHref, useSession } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
-import type { AllocationOperation, Order } from '@contracts/contracts-orders/allocation';
-import type { CheckoutContext, PaymentRoute } from '@contracts/contracts-orders/payments';
-import CheckoutPayment from '@/features/payments/checkout-payment';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
-import { buyNowApi, watchSummary } from './api';
-import { copy, deadlineText, errorText, requireAcknowledgedOperation, useNow, uuid } from './copy';
+import { buyNowApi } from './api';
+import { copy, errorText, uuid, requireAcknowledgedOperation } from './copy';
+import type {AllocationOperation} from '@contracts/contracts-orders/allocation';
 import HoldControl from './hold-control';
-import { formatMinor } from './money';
-import { fill } from './connected-copy';
-
-type Locale='en'|'ar';
-type Entry={action:string;reason?:string|null;revision:number;occurred_at:string};
-const entryLabel:Record<string,string>={reserve:'saved','expiry-fence':'fenceEntry','expiry-release':'releaseEntry','payment-notified':'noticeSent','payment-hold':'holdEntry',allocate:'allocated','payment-attempt':'attemptCreated','payment-confirmed':'confirmedPayment','pre-release-intake':'intakeEntry'};
-const stateTone=(state:Order['state'])=>state==='paid_held'?'success':state==='awaiting_payment'||state==='payment_unknown'?'warning':state==='expired_fenced'||state==='expired_released'?'error':'neutral';
-const reservationsHref=(locale:Locale)=>`/${locale}/checkout`;
-/** A typed arrival time such as 2026-11-30T04:50, read as UTC. */
-function arrivalTime(value:FormDataEntryValue|null){
-  const text=normalizeDigits(String(value??'')).trim().replace(' ','T');
-  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(text))return null;
-  const time=new Date(text+'Z');
-  return Number.isNaN(time.getTime())?null:time;
-}
+import {formatQuotedMoney} from './money';
+import {connectedCopy} from './connected-copy';
+import type {CheckoutContext} from '@contracts/contracts-orders/payments';
+import paymentEn from '../payments/en.json';
+import paymentAr from '../payments/ar.json';
+import CheckoutPayment from '@/features/payments/checkout-payment';
 
 export default function OrderDetail({id}:{id:string}) {
   const locale=useLocale(), t=copy(locale), session=useSession();
   const boundary=useQuery({queryKey:['l08-orders',session?.access_fingerprint??'restore'],queryFn:({signal})=>buyNowApi.orders(signal),retry:false});
-  if(session)return <Detail key={session.access_fingerprint} id={id} fingerprint={session.access_fingerprint}/>;
-  const outage=boundary.error instanceof ApiError&&boundary.error.status>=500, waiting=!boundary.data&&!boundary.error;
-  return <PageFrame><PageHeader title={t.pageTitlePlain}/><PageBody><Card>
-    {waiting?<State kind="loading" title={t.loading} body={t.signInBody}/>
-      :outage?<State kind="error" title={t.loadFailed} body={t.tryLater}><Button onClick={()=>void boundary.refetch()}>{t.retry}</Button></State>
-      :<State title={t.signIn} body={t.signInBody}><ButtonLink href={signInHref('/checkout/'+id,locale)}>{t.signIn}</ButtonLink></State>}
-  </Card></PageBody></PageFrame>;
+  if(!session) {
+    const outage=boundary.error instanceof ApiError&&boundary.error.status>=500;
+    return <PageLayout className="checkout-page"><PageHeader title={t.title} count={t.intro}/><Card>{boundary.isPending?<LoadingRows label={t.loading}/>:<SectionState title={outage?t.unavailable:t.signIn} body={outage?undefined:t.signInBody} kind={outage?'error':'locked'}>{outage?<Button chonk size="sm" onClick={()=>void boundary.refetch()}>{t.reload}</Button>:<ButtonLink href={signInHref('/checkout/'+id,locale)}>{t.signIn}</ButtonLink>}</SectionState>}</Card></PageLayout>;
+  }
+  return <Detail key={session.access_fingerprint} id={id} fingerprint={session.access_fingerprint}/>;
 }
 
 function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
   const locale=useLocale(), t=copy(locale), session=useSession();
   const[organization]=useState(()=>typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('organization_id'));
-  const valid=uuid.test(id);
-  const detail=useQuery({queryKey:['l08-order',fingerprint,id,organization],queryFn:({signal})=>buyNowApi.order(id,signal,organization),enabled:valid,retry:false});
+  const detail=useQuery({queryKey:['l08-order',fingerprint,id,organization],queryFn:({signal})=>buyNowApi.order(id,signal,organization),enabled:uuid.test(id),retry:false});
   const[intakeError,setIntakeError]=useState<unknown>(null), [saved,setSaved]=useState(false), [busy,setBusy]=useState(false), [uncertain,setUncertain]=useState(false);
-  const[receiptId,setReceiptId]=useState<string|null>(null), [route,setRoute]=useState<PaymentRoute|null>(null);
-  const[historyOpen,setHistoryOpen]=useState(false), [detailsOpen,setDetailsOpen]=useState(false);
+  const[receiptId,setReceiptId]=useState<string|null>(null);
   const op=useRef<{body:string;key:string}|null>(null), alive=useRef(true);
   useEffect(()=>{alive.current=true;const revoke=()=>{alive.current=false;};window.addEventListener('bt:access-change',revoke);return()=>{alive.current=false;window.removeEventListener('bt:access-change',revoke);};},[]);
-  const record=detail.data?.order, principal=session?.principal, buyer=!!record&&principal?.actor.subject_id===record.buyer_id;
+  const record=detail.data?.order, principal=session?.principal;
   const funds=useQuery({queryKey:['l13-checkout',fingerprint,id],
-    queryFn:({signal})=>authenticatedRequest<CheckoutContext>(`/api/web/v1/orders/v1/orders/${encodeURIComponent(id)}/checkout`,{signal,accessFingerprint:fingerprint}),
-    enabled:buyer,retry:false});
-  const listing=record?.listing_id;
-  const watch=useQuery({queryKey:['l08-watch',listing],queryFn:({signal})=>buyNowApi.watch(listing!,signal),enabled:!!listing,retry:false,staleTime:60_000});
-  const summary=watch.data?watchSummary(watch.data,locale):null;
-  const clockOrder=funds.data?.order??record;
-  const offset=funds.data?Date.parse(funds.data.server_time)-funds.dataUpdatedAt:0;
-  const now=useNow(!!clockOrder&&clockOrder.state!=='paid_held',Number.isFinite(offset)?offset:0);
-  const chosen=route??funds.data?.order.payment_method??'card';
-  const deadline=clockOrder?deadlineText(clockOrder,funds.data?.method_deadlines?.[chosen],now,locale,t):null;
+    queryFn:({signal})=>authenticatedRequest<CheckoutContext>(`/api/web/v1/orders/v1/orders/${encodeURIComponent(id)}/checkout`,{signal}),
+    enabled:!!record&&principal?.actor.subject_id===record.buyer_id,retry:false});
+  const financial=funds.error?undefined:funds.data?.financial_readiness;
+  const paymentText=locale==='ar'?paymentAr:paymentEn;
+  const financialTitle=!financial?paymentText.financialUnavailable:financial.movement_status!=='none'
+    ?paymentText[financial.movement_status]:financial.state==='paid_held'?paymentText.paid:paymentText.pending;
 
   const canIntake=record?.organization_id
     ?principal?.organization_grants?.some(g=>g.organization_id===record.organization_id&&g.permissions.includes('orders.intake'))
@@ -79,8 +60,8 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
     setBusy(true);setIntakeError(null);setSaved(false);
     try {
       if(!op.current) {
-        const values=new FormData(form), occurred=arrivalTime(values.get('occurred'));
-        if(!occurred)throw new ApiError(422,'invalid','');
+        const values=new FormData(form), occurred=new Date(String(values.get('occurred'))+'Z');
+        if(Number.isNaN(occurred.getTime()))throw new ApiError(422,'invalid','');
         op.current={key:crypto.randomUUID(),body:JSON.stringify({
           expected_revision:record.revision,actual_watch:values.get('actual_watch'),
           accessories:String(values.get('accessories')??'').split('\n').map(s=>s.trim()).filter(Boolean),
@@ -104,63 +85,40 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
     } finally { if(alive.current)setBusy(false); }
   }
 
-  const name=summary?.name;
-  const title=record&&name?fill(t.pageTitle,{watch:name}):t.pageTitlePlain;
-  const history:Entry[]=detail.data?.history??[];
-  const noticeInHistory=history.some(entry=>entry.action==='payment-notified');
-  const time=(value:string)=><time dateTime={value}>{formatBeirutDateTime(value,locale,t.zone)}</time>;
-  return <PageFrame>
-    <PageHeader title={title} actions={<ButtonLink variant="outline" href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink>}/>
-    <PageBody>
-      {!valid&&<Card><State kind="error" title={t.badLink} body={t.loadFailed}><ButtonLink href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink></State></Card>}
-      {valid&&!record&&!detail.error&&<Card className="checkout-summary"><div className="checkout-wait" role="status" aria-label={t.loading}><Skeleton size="card"/><Skeleton size="title"/><Skeleton/></div></Card>}
-      {detail.error&&<Card><State kind="error" title={t.loadFailed} body={errorText(detail.error,t)}><Button onClick={()=>void detail.refetch()}>{t.retry}</Button></State></Card>}
-      {record&&<div className="checkout-order">
-        <Card className="checkout-summary">
-          <div className="checkout-watch">
-            <WatchImage src={summary?.photo?.url} alt={summary?.photo?.alt??name??t.watchFallback} priority/>
-            <div className="checkout-watch-copy">
-              {name||watch.error||!listing?<h2 className="bt-heading">{name??t.watchFallback}</h2>:<Skeleton size="title"/>}
-              <p><Badge tone={stateTone(record.state)}>{t[record.state]}</Badge></p>
-              <p className="checkout-line"><span className="bt-text">{t.total}</span><span className="bt-number">{formatMinor(record.total_minor,record.currency,locale)}</span></p>
-              {deadline&&<p className="bt-text checkout-deadline" data-deadline="">{deadline}</p>}
-            </div>
-          </div>
-        </Card>
-        {buyer&&<CheckoutPayment orderId={record.id} onRefresh={()=>void detail.refetch()} onRouteChange={setRoute}/>}
-        {canManage&&record.state==='awaiting_payment'&&<HoldControl record={record} onRefresh={()=>void detail.refetch()}/>}
-        {canIntake&&<Card className="checkout-panel"><h2 className="bt-heading">{t.intake}</h2><p className="bt-caption">{t.intakeNote}</p>
-          <form className="checkout-form" method="post" autoComplete="off" onSubmit={intake}>
-            <Input name="actual_watch" label={t.actualWatch} required disabled={busy||uncertain}/>
-            <Textarea name="accessories" label={t.accessories} disabled={busy||uncertain}/>
-            <Textarea name="condition" label={t.condition} disabled={busy||uncertain}/>
-            <Input name="location" label={t.location} required disabled={busy||uncertain}/>
-            <Input name="occurred" label={t.occurred} hint={t.occurredHint} inputMode="numeric" required disabled={busy||uncertain}/>
-            <Input name="reason" label={t.reason} required disabled={busy||uncertain}/>
-            <div className="checkout-actions"><Button type="submit" busy={busy}>{uncertain?t.retry:t.recordIntake}</Button></div>
-            {!!intakeError&&!uncertain&&<p className="bt-text" role="alert">{errorText(intakeError,t)}</p>}
-            {uncertain&&<p className="bt-text" role="status">{t.uncertain}</p>}
-            {saved&&<p className="bt-text" role="status">{t.intakeSaved}</p>}
-            {receiptId&&<p className="bt-caption">{t.receipt}: <bdi dir="ltr">{receiptId}</bdi></p>}
-          </form>
-        </Card>}
-        <Card className="checkout-more">
-          <Fold label={t.history} open={historyOpen} onOpenChange={setHistoryOpen}>
-            <ol className="checkout-history">{history.map(entry=><li key={`${entry.action}-${entry.revision}-${entry.occurred_at}`} className="checkout-line">
-              <span className="bt-text">{t[entryLabel[entry.action]??'otherEntry']}</span>
-              <span className="bt-caption">{time(entry.occurred_at)}</span>
-            </li>)}</ol>
-          </Fold>
-          <Fold label={t.details} open={detailsOpen} onOpenChange={setDetailsOpen}>
-            <dl className="checkout-lines">
-              <div className="checkout-line"><dt className="bt-text">{t.orderReference}</dt><dd className="bt-caption"><bdi dir="ltr">{record.id}</bdi></dd></div>
-              <div className="checkout-line"><dt className="bt-text">{t.watchReference}</dt><dd className="bt-caption"><bdi dir="ltr">{record.watch_id}</bdi></dd></div>
-              <div className="checkout-line"><dt className="bt-text">{t.version}</dt><dd className="bt-number">{formatNumber(record.revision,locale)}</dd></div>
-              {record.notified_at&&!noticeInHistory&&<div className="checkout-line"><dt className="bt-text">{t.noticeSent}</dt><dd className="bt-caption">{time(record.notified_at)}</dd></div>}
-            </dl>
-          </Fold>
-        </Card>
-      </div>}
-    </PageBody>
-  </PageFrame>;
+  return <PageLayout className="checkout-page">
+    <PageHeader title={t.history} count={<BidiReference>{id}</BidiReference>} tag={<span className="hx-tag">{connectedCopy[locale].title}</span>} lead={<ButtonLink size="sm" variant="ghost" href={`/${locale}/checkout`}>{t.yourOrders}</ButtonLink>}/>
+    {!uuid.test(id)&&<p role="alert">{t.invalid}</p>}
+    {detail.isPending&&uuid.test(id)&&<Card><LoadingRows label={t.loading}/></Card>}
+    {detail.error&&<Card><SectionState title={errorText(detail.error,t)} kind="error"><Button chonk size="sm" onClick={()=>void detail.refetch()}>{t.reload}</Button></SectionState></Card>}
+    {record&&<div className="checkout-grid">
+      <Card className="checkout-result"><CardHead title={record.state==='paid_held'?financialTitle:t[record.state]} icon={ShoppingBag}/>
+        <dl><dt>{t.watch}</dt><dd><BidiReference>{record.watch_id}</BidiReference></dd>
+          <dt>{t.total}</dt><dd><BidiReference>{formatQuotedMoney(record.total_minor,record.currency,locale)}</BidiReference></dd>
+          <dt>{t.deadline}</dt><dd>{record.deadline?<time dateTime={record.deadline}>{new Date(record.deadline).toLocaleString(locale,{timeZone:'Asia/Beirut'})}</time>:t.notificationPending}</dd>
+          {record.notified_at&&<><dt>{t.notifiedAt}</dt><dd><time dateTime={record.notified_at}>{new Date(record.notified_at).toLocaleString(locale,{timeZone:'Asia/Beirut'})}</time></dd></>}
+          <dt>{t.revision}</dt><dd>{record.revision.toLocaleString(locale)}</dd>
+        </dl><Notice>{t.paymentNotice}</Notice>
+      </Card>
+      <Card><CardHead title={t.history} icon={History}/><AnimatedList className="checkout-history" items={detail.data?.history??[]} getKey={entry=>`${entry.action}-${entry.revision}-${entry.occurred_at}`}>{entry=><div className="checkout-history-row">
+        <strong>{entry.action==='reserve'?t.saved:entry.action==='expiry-fence'?t.expired_fenced:entry.action==='expiry-release'?t.expired_released:entry.action==='payment-notified'?t.notifiedAt:entry.action==='payment-hold'?t.payment_unknown:entry.action==='allocate'?t.allocated:entry.action==='payment-attempt'?t.attemptCreated:entry.action==='payment-confirmed'?t.confirmedPayment:entry.action==='pre-release-intake'?t.intake:t.history}</strong>
+        <time dateTime={entry.occurred_at}>{new Date(entry.occurred_at).toLocaleString(locale,{timeZone:'Asia/Beirut'})}</time>
+        <span>{t.revision} {entry.revision.toLocaleString(locale)}</span>
+      </div>}</AnimatedList></Card>
+    </div>}
+    {record&&principal?.actor.subject_id===record.buyer_id&&<CheckoutPayment orderId={record.id} onRefresh={()=>void detail.refetch()}/>}
+    {record&&canManage&&record.state==='awaiting_payment'&&<HoldControl record={record} onRefresh={()=>void detail.refetch()}/>}
+    {record&&canIntake&&<Card><CardHead title={t.intake} icon={ClipboardCheck}/><p className="checkout-note">{t.intakeNote}</p>
+      <form className="checkout-form" method="post" autoComplete="off" onSubmit={intake}>
+        {(['actual_watch','accessories','condition','location','occurred','reason'] as const).map(field=><label key={field}>
+          {t[field==='actual_watch'?'actualWatch':field]}
+          {field==='accessories'||field==='condition'
+            ?<Textarea name={field} maxLength={field==='condition'?2000:4000} disabled={busy||uncertain}/>
+            :<Input name={field} type={field==='occurred'?'datetime-local':'text'} required maxLength={field==='actual_watch'?300:200} disabled={busy||uncertain}/>}
+        </label>)}
+        <Button chonk size="sm" disabled={busy}>{busy?t.loading:uncertain?t.retry:t.recordIntake}</Button>
+        {!!intakeError&&<p role="alert">{errorText(intakeError,t)}</p>}{uncertain&&<p role="status">{t.uncertain}</p>}{saved&&<p role="status">{t.intakeSaved}</p>}{receiptId&&<p>{t.receipt}: <BidiReference>{receiptId}</BidiReference></p>}
+      </form>
+    </Card>}
+    <div className="checkout-actions"><ButtonLink size="sm" variant="outline" href={`/${locale}/checkout`}>{t.yourOrders}</ButtonLink></div>
+  </PageLayout>;
 }
