@@ -1,24 +1,64 @@
 /* Canonical controls. Legacy sheets remain frozen for pages awaiting rebuild. */
 @layer components {
-  :where(.bt-button) { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--bt-space-2); min-inline-size: var(--bt-hit-target); min-block-size: var(--bt-hit-target); padding: var(--bt-space-2) var(--bt-space-4); border: var(--bt-border-width) solid transparent; border-radius: var(--bt-radius-raised); background: var(--bt-primary); color: var(--bt-primary-foreground); font: inherit; font-weight: var(--bt-weight-strong); line-height: var(--bt-leading-body); text-align: center; text-decoration: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
-  :where(.bt-button[data-variant="outline"]) { background: var(--bt-card); color: var(--bt-card-foreground); border-color: var(--bt-border); }
-  :where(.bt-button[data-variant="ghost"]) { background: transparent; color: var(--bt-foreground); }
-  :where(.bt-button[data-variant="destructive"]) { background: var(--bt-destructive); color: var(--bt-destructive-foreground); }
-  :where(.bt-button[data-size="sm"]) { padding-inline: var(--bt-space-3); font-size: var(--bt-text-small); }
-  :where(.bt-button[data-size="icon"]) { inline-size: var(--bt-hit-target); padding: var(--bt-space-2); flex: none; }
-  :where(.bt-button:disabled, .bt-button[aria-disabled="true"]) { cursor: not-allowed; opacity: 0.6; }
+  :where(.bt-button) { position: relative; display: inline-flex; align-items: center; justify-content: center; font: inherit; text-align: center; text-decoration: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+  :where(.bt-button:not([data-raised])) { gap: var(--bt-space-2); min-inline-size: var(--bt-hit-target); min-block-size: var(--bt-hit-target); padding: var(--bt-space-2) var(--bt-space-4); border: var(--bt-border-width) solid transparent; border-radius: var(--bt-radius-raised); background: var(--bt-primary); color: var(--bt-primary-foreground); font-weight: var(--bt-weight-strong); line-height: var(--bt-leading-body); }
+  :where(.bt-button:not([data-raised])[data-variant="outline"]) { background: var(--bt-card); color: var(--bt-card-foreground); border-color: var(--bt-border); }
+  :where(.bt-button:not([data-raised])[data-variant="ghost"]) { background: transparent; color: var(--bt-foreground); }
+  :where(.bt-button:not([data-raised])[data-variant="destructive"]) { background: var(--bt-destructive); color: var(--bt-destructive-foreground); }
+  :where(.bt-button:not([data-raised])[data-size="sm"]) { padding-inline: var(--bt-space-3); font-size: var(--bt-text-small); }
+  :where(.bt-button:not([data-raised]):is([data-size="icon"], [data-size="icon-sm"])) { inline-size: var(--bt-hit-target); padding: var(--bt-space-2); flex: none; }
+  :where(.bt-button:not([data-raised]):disabled, .bt-button:not([data-raised])[aria-disabled="true"]) { cursor: not-allowed; opacity: 0.6; }
   :where(.bt-button-label) { min-inline-size: 0; overflow-wrap: anywhere; }
-  :where(.bt-button[data-size="icon"] .bt-button-label) { display: inline-flex; }
-  :where(.bt-button[data-size="icon"] svg) { inline-size: var(--bt-control-icon); block-size: var(--bt-control-icon); }
+  :where(.bt-button:is([data-size="icon"], [data-size="icon-sm"]) .bt-button-label) { display: inline-flex; }
+  :where(.bt-button:is([data-size="icon"], [data-size="icon-sm"]) svg) { inline-size: var(--bt-control-icon); block-size: var(--bt-control-icon); }
   :where(.bt-button-progress) { display: none; position: absolute; inline-size: var(--bt-space-4); block-size: var(--bt-space-4); border: var(--bt-space-half) solid currentColor; border-radius: var(--bt-radius-pill); }
   :where(.bt-button[data-busy] .bt-button-label) { opacity: 0; }
   :where(.bt-button[data-busy] .bt-button-progress) { display: block; }
   :where(.bt-button[data-success] .bt-button-label) { opacity: 0; }
   :where(.bt-button-result) { position: absolute; font-weight: var(--bt-weight-strong); }
-  :where(.bt-button:focus-visible, .bt-input:focus-visible, .bt-scroll-region:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }
+  /* The raised look: a surface layer (::after) over a darker base layer (::before), both lifted;
+     the label rides the surface. Hover lifts it a step on a fine pointer and a press drops it. Only the
+     positions live here; the time between them belongs to the motion sheet. */
+  :where(.bt-button[data-raised]) { --bt-button-surface: var(--bt-primary); --bt-button-base: oklch(from var(--bt-primary) calc(l - 0.10) c h); --bt-button-pad: var(--bt-space-4); isolation: isolate; block-size: var(--bt-raised-block); padding-block: 0; padding-inline: var(--bt-space-4); border: 0; border-radius: var(--bt-radius-raised); background: transparent; color: var(--bt-primary-foreground); white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  :where(.bt-button[data-raised]:is([data-variant="outline"], [data-variant="ghost"])) { --bt-button-surface: var(--bt-card); --bt-button-base: var(--bt-border); color: var(--bt-foreground); }
+  :where(.bt-button[data-raised][data-variant="destructive"]) { --bt-button-surface: var(--bt-destructive); --bt-button-base: oklch(from var(--bt-destructive) calc(l - 0.10) c h); color: var(--bt-destructive-foreground); }
+  :where(.bt-button[data-raised])::before { content: ""; position: absolute; inset: 0; inset-block-start: var(--bt-raised-lift); block-size: calc(100% - var(--bt-raised-lift)); border-radius: inherit; background: var(--bt-button-base); box-shadow: 0 var(--bt-raised-lift) 0 0 var(--bt-button-base); transform: translateY(calc(-1 * var(--bt-raised-lift))); }
+  :where(.bt-button[data-raised])::after { content: ""; position: absolute; inset: 0; border: var(--bt-border-width) solid var(--bt-button-base); border-radius: inherit; background: var(--bt-button-surface); transform: translateY(calc(-1 * var(--bt-raised-lift))); }
+  :where(.bt-button[data-raised] .bt-button-label) { position: relative; z-index: var(--bt-layer-content); display: inline-flex; min-inline-size: 0; align-items: center; justify-content: center; gap: calc(var(--bt-space-2) - var(--bt-border-width)); font-size: var(--bt-raised-text); font-weight: var(--bt-weight-strong); letter-spacing: -0.006em; white-space: nowrap; overflow-wrap: normal; transform: translateY(calc(-1 * var(--bt-raised-lift))); }
+  :where(.bt-button[data-raised] :is(.bt-button-progress, .bt-button-result)) { z-index: var(--bt-layer-content); transform: translateY(calc(-1 * var(--bt-raised-lift))); }
+  :where(.bt-button[data-raised] svg) { inline-size: var(--bt-control-icon); block-size: var(--bt-control-icon); flex: none; }
+  :where(.bt-button[data-raised][data-size="sm"]) { --bt-button-pad: var(--bt-space-3); block-size: var(--bt-raised-block-small); padding-inline: var(--bt-space-3); border-radius: var(--bt-radius-raised-small); }
+  :where(.bt-button[data-raised][data-size="sm"] .bt-button-label) { font-size: var(--bt-raised-text-small); }
+  :where(.bt-button[data-raised]:is([data-size="icon"], [data-size="icon-sm"])) { --bt-button-pad: 0px; inline-size: var(--bt-raised-block); padding-inline: 0; flex: none; }
+  :where(.bt-button[data-raised][data-size="icon-sm"]) { inline-size: var(--bt-raised-block-small); block-size: var(--bt-raised-block-small); border-radius: var(--bt-radius-raised-small); }
+  :where(.bt-button[data-raised]:disabled, .bt-button[data-raised][aria-disabled="true"]) { opacity: 0.5; pointer-events: none; }
   @media (hover: hover) and (pointer: fine) {
-    :where(.bt-button:not(:disabled):not([aria-disabled="true"]):hover) { box-shadow: var(--bt-shadow-key); }
-    :where(.bt-button[data-variant="ghost"]:not(:disabled):hover) { background: var(--bt-muted); color: var(--bt-foreground); }
+    :where(.bt-button[data-raised]:hover)::after, :where(.bt-button[data-raised]:hover :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transform: translateY(calc(-1 * var(--bt-raised-lift-hover))); }
+  }
+  :where(.bt-button[data-raised]:active)::after, :where(.bt-button[data-raised]:active :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transform: translateY(calc(-1 * var(--bt-raised-lift-press))); }
+  /* A press moves the layers, never the whole button. */
+  :where(.bt-button[data-raised]):active { scale: none; }
+  /* On a phone the layers are drawn at the phone control height inside the larger touch box. */
+  @media (max-width: 850px) {
+    :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised]:not([data-size^="icon"])) { padding-inline: calc(var(--bt-space-3) + var(--bt-space-half)); }
+    :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size="sm"]) { padding-inline: var(--bt-space-3); }
+    :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised] .bt-button-label) { font-size: var(--bt-raised-text); }
+    :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised])::after { inset-block: max(0px, 50% - var(--bt-phone-control) / 2); }
+    :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised])::before { inset-block-start: calc(max(0px, 50% - var(--bt-phone-control) / 2) + var(--bt-raised-lift)); block-size: calc(100% - 2 * max(0px, 50% - var(--bt-phone-control) / 2) - var(--bt-raised-lift)); }
+    :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::after, :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::before { inset-inline: max(0px, 50% - var(--bt-phone-control) / 2); }
+  }
+  /* A coarse pointer reaches the button through an invisible area of at least the touch target, with no layout change. */
+  @media (pointer: coarse) {
+    :where(.bt-button[data-raised] .bt-button-label)::before { content: ""; position: absolute; inset-block: calc(50% - var(--bt-hit-target) / 2); inset-inline: min(calc(-1 * var(--bt-button-pad)), calc(50% - var(--bt-hit-target) / 2)); }
+  }
+  :where(.bt-button-reasoned) { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--bt-space-1); max-inline-size: 100%; }
+  :where(.bt-button-reason) { color: var(--bt-muted-foreground); font-size: var(--bt-text-small); line-height: var(--bt-leading-body); text-align: start; overflow-wrap: anywhere; }
+  :where(.bt-button:not([data-raised]):focus-visible, .bt-input:focus-visible, .bt-scroll-region:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }
+  /* A raised button's ring sits one pixel off its edge. The older class names already draw that ring. */
+  :where(.bt-button[data-raised]:not(.ui-chonk, .ui-btn):focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-border-width); }
+  @media (hover: hover) and (pointer: fine) {
+    :where(.bt-button:not([data-raised]):not(:disabled):not([aria-disabled="true"]):hover) { box-shadow: var(--bt-shadow-key); }
+    :where(.bt-button:not([data-raised])[data-variant="ghost"]:not(:disabled):hover) { background: var(--bt-muted); color: var(--bt-foreground); }
   }
   :where(.bt-field) { display: grid; min-inline-size: 0; gap: var(--bt-space-2); }
   :where(.bt-field-label) { display: block; min-inline-size: 0; overflow-wrap: anywhere; color: var(--bt-foreground); font-size: var(--bt-text-small); font-weight: var(--bt-weight-strong); line-height: var(--bt-leading-body); }
