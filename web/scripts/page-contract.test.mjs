@@ -197,6 +197,12 @@ test('the bare address is a redirect row that names no view, no read and no cont
   assert.ok(redirectsOnly("import {redirect} from 'next/navigation';\nexport default function Home(){redirect('/en/watches');}"));
   assert.ok(redirectsOnly("import { LandingRedirect } from '@/shell/foundation/landing';\nexport default function Home(){return <LandingRedirect/>;}"));
   assert.ok(redirectsOnly("import { LandingRedirect as Land } from '@/shell/foundation/landing';\nexport default function Home(){return (<Land/>);}"));
+  const door="import { sendGuestToWatches } from '@/shell/foundation/front-door';\nimport { LandingRedirect } from '@/shell/foundation/landing';\n";
+  assert.ok(redirectsOnly(door+'export default async function Home(){await sendGuestToWatches();return <LandingRedirect/>;}'));
+  for (const body of ['await track();return <LandingRedirect/>;','await sendGuestToWatches(1);return <LandingRedirect/>;','sendGuestToWatches();return <LandingRedirect/>;',
+    'await sendGuestToWatches();track();return <LandingRedirect/>;','await sendGuestToWatches();return <main/>;','await sendGuestToWatches();'])
+    assert.equal(redirectsOnly(door+`export default async function Home(){${body}}`),false,body);
+  assert.equal(redirectsOnly("import { sendGuestToWatches } from './local';\nimport { LandingRedirect } from '@/shell/foundation/landing';\nexport default async function Home(){await sendGuestToWatches();return <LandingRedirect/>;}"),false);
   for (const source of [
     "import { LandingRedirect } from './landing';\nexport default function Home(){return <LandingRedirect/>;}",
     "import { LandingRedirect } from '@/shell/foundation/landing';\nexport default function Home(){return <LandingRedirect>Hello</LandingRedirect>;}",

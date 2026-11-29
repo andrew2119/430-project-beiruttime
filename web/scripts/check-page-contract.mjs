@@ -97,9 +97,11 @@ function rendersDeclaredView(file, source, view) {
 /** A redirect row's page draws nothing of its own: its default export either
  * only calls the router's redirect, or only hands the reader to the shared
  * landing redirect, which shows the shared loading frame until it replaces the
- * address. The file holds no other markup a reader could ever see. */
+ * address. The one step allowed before that hand-off is awaiting the shared
+ * front door, which redirects a guest on the server. The file holds no other
+ * markup a reader could ever see. */
 export function redirectsOnly(source) {
-  const tree = ts.createSourceFile('page.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX), names = new Set(), landings = new Set();
+  const tree = ts.createSourceFile('page.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX), names = new Set(), landings = new Set(), doors = new Set();
   for (const node of tree.statements) if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier) && !node.importClause?.isTypeOnly) {
     const bindings = node.importClause?.namedBindings, from = node.moduleSpecifier.text;
     if (bindings && ts.isNamedImports(bindings)) for (const binding of bindings.elements) {
@@ -107,13 +109,17 @@ export function redirectsOnly(source) {
       if (binding.isTypeOnly) continue;
       if (from === 'next/navigation' && imported === 'redirect') names.add(binding.name.text);
       if (from === '@/shell/foundation/landing' && imported === 'LandingRedirect') landings.add(binding.name.text);
+      if (from === '@/shell/foundation/front-door' && imported === 'sendGuestToWatches') doors.add(binding.name.text);
     }
   }
   const page = tree.statements.find(node=>ts.isFunctionDeclaration(node) && node.modifiers?.some(mod=>mod.kind === ts.SyntaxKind.DefaultKeyword));
   const body = page?.body?.statements ?? [];
   const call = body.length === 1 && ts.isExpressionStatement(body[0]) ? body[0].expression : null;
   const redirects = !!call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && names.has(call.expression.text);
-  let handOff = body.length === 1 && ts.isReturnStatement(body[0]) ? body[0].expression : null;
+  const first = body.length === 2 && ts.isExpressionStatement(body[0]) && ts.isAwaitExpression(body[0].expression) ? body[0].expression.expression : null;
+  const door = !!first && ts.isCallExpression(first) && ts.isIdentifier(first.expression) && doors.has(first.expression.text) && first.arguments.length === 0;
+  const last = body.length === 1 || door ? body.at(-1) : null;
+  let handOff = last && ts.isReturnStatement(last) ? last.expression : null;
   while (handOff && ts.isParenthesizedExpression(handOff)) handOff = handOff.expression;
   const lands = !!handOff && ts.isJsxSelfClosingElement(handOff) && ts.isIdentifier(handOff.tagName) && landings.has(handOff.tagName.text) && handOff.attributes.properties.length === 0;
   let markup = false;
