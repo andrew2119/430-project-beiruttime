@@ -9,17 +9,11 @@ export default {
     {path:'/operations/moderation',roles:accounts,area:'operator'},
     {path:'/operations/dashboard',roles:['operator'],area:'operator'},
     {path:'/operations/dashboard/queues/:key',roles:['operator'],area:'operator'},
-    {path:'/business-intake',roles:['brand','dealer'],area:'seller'},
-    {path:'/operations/inspections',roles:['operator'],area:'operator'},
-    {path:'/operations/auction-exceptions',roles:['operator'],area:'operator'},
-    {path:'/operations/audit',roles:['operator'],area:'operator'}
+    {path:'/business-intake',roles:['brand','dealer'],area:'seller'}
   ],
   navigation:[
     {id:'operator-desk',href:'/operations/dashboard',label:{en:'Operations',ar:'العمليات'},order:70,area:'operator',roles:['operator'],bottom:true},
-    {id:'moderation',href:'/operations/moderation',label:{en:'Trust & safety',ar:'الثقة والسلامة'},order:72,area:'operator',roles:['operator']},
-    {id:'operations-inspections',href:'/operations/inspections',label:{en:'Inspections',ar:'الفحوصات'},order:73,area:'operator',roles:['operator']},
-    {id:'operations-auction-exceptions',href:'/operations/auction-exceptions',label:{en:'Auction exceptions',ar:'استثناءات المزاد'},order:74,area:'operator',roles:['operator']},
-    {id:'operations-audit',href:'/operations/audit',label:{en:'Audit',ar:'التدقيق'},order:75,area:'operator',roles:['operator']},
+    {id:'moderation',href:'/operations/moderation',label:{en:'Trust & safety',ar:'الثقة والسلامة'},order:71,area:'operator',roles:['operator']},
     {id:'business-intake',href:'/business-intake',label:{en:'Workshop intake',ar:'استلام الورشة'},order:72,area:'seller',roles:['dealer','brand']}
   ],
   dictionaries:{en,ar},

@@ -1,14 +1,14 @@
 'use client';
 import { useState } from 'react';
 import { useBusinessRead } from './reads';
-import { Button, Card, Checkbox, Input, State } from '@beirut-time/ui/foundation';
+import { Button, Card, Checkbox, Input, formatNumber, State } from '@beirut-time/ui/foundation';
 import type { StaffMember, StaffWorkspace } from '@contracts/contracts-identity/businesses/workspace_v2';
 import { useAccessContext } from '@/shell/access-context';
-import { PageControls } from './pagination';
 import { businessRequest } from './transport';
 import { BusinessLoading, Feedback, Select, text, useCopy, Workspace, capabilityLabel } from './components';
 import { PlatformMemberships } from './platform-membership';
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands, type PendingChange } from './command-form';
+import { useLocale } from '@/shell/locale-context';
 const ordinary = ['business.stock.write', 'business.jobs.write', 'business.records.read'];
 
 export function StaffEditor({ data, member, refresh, busy=false, onPending }: {data: StaffWorkspace; member?: StaffMember; refresh: () => void; busy?: boolean; onPending?: PendingChange}) {
@@ -43,7 +43,7 @@ export function StaffEditor({ data, member, refresh, busy=false, onPending }: {d
   </Card>;
 }
 export default function Memberships() {
-  const t = useCopy(), access = useAccessContext();
+  const t = useCopy(), locale = useLocale(), access = useAccessContext();
   const [business, setBusiness] = useState(''), [page, setPage] = useState(1);
   const {busy, onPending: setBusy, recovery} = usePendingCommands();
   const query = useBusinessRead({
@@ -64,6 +64,7 @@ export default function Memberships() {
     <Feedback error={query.error} />
     {busy && !data ? <PendingRecovery recovery={recovery} onPending={setBusy} refresh={() => void query.refetch()} /> : null}
     {data && <>
+      <p>{t.serverTotal}: {formatNumber(data.total,locale)}</p>
       <p>{t.ceiling}: {data.ceiling.map(permission => capabilityLabel(permission,t)).join(' · ')}</p>
       <p>{t.replacementHelp}</p>
       {data.jobs.map(job => <p key={job.job_id}><bdi>{job.job_id}</bdi> · {t.responsible}: <bdi>{job.responsible_id}</bdi> · {t.revision} {job.revision}</p>)}
@@ -73,7 +74,8 @@ export default function Memberships() {
           key={`${business}:${member.subject_id}:${member.revision}:${data.ceiling_revision}`} data={data} member={member} busy={busy} onPending={setBusy} refresh={() => void query.refetch()} />)}
       </>}
       {data.items.length === 0 && <State title={t.noMembers} body="" />}
-      <PageControls answer={data} change={setPage} disabled={busy} />
+      <Button disabled={busy || page <= 1} onClick={() => setPage(value => value-1)}>{t.previous}</Button>
+      <Button disabled={busy || page * data.page_size >= data.total} onClick={() => setPage(value => value+1)}>{t.next}</Button>
     </>}
     <PlatformMemberships />
   </Workspace>;
