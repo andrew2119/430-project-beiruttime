@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { Avatar, ImageFrame, Button, ButtonLink, Card, State, formatNumber } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
@@ -35,6 +36,6 @@ export default function SellerProfile({id,initialPage=1}:{id:string;initialPage?
  <><Card>{identity.banner && <ImageFrame src={identity.banner} alt={identity.name} width={960} height={240} placeholder={<span>{identity.name}</span>}/>}<Avatar name={identity.name} label={identity.name} src={identity.logo}/><h2 className="bt-heading"><bdi>{identity.name}</bdi></h2><p>{t[identity.kind]}</p><p>{t[identity.verification]}</p><p>{t.city}: <bdi>{identity.city??t.missing}</bdi></p><p>{t.since}: <time dateTime={identity.member_since}>{new Intl.DateTimeFormat(locale,{timeZone:'UTC',year:'numeric',month:'long',day:'numeric',numberingSystem:locale==='ar'?'arab':'latn'}).format(new Date(identity.member_since))}</time></p></Card>
  <Card><h2 className="bt-heading">{t.sales}</h2>{data.sales.state==='ready'?<p>{data.sales.released_count===0?t.none:formatNumber(data.sales.released_count,locale)}</p>:<State kind="error" title={state(data.sales.state)} body={t.recovery}></State>}</Card>
  <Card><h2 className="bt-heading">{t.reviews}</h2>{data.reviews.state==='ready' && data.reviews.distribution?<>{data.reviews.distribution.every(n=>n===0)?<p>{t.noReviews}</p>:<ul>{data.reviews.distribution.map((n,index)=><li key={index}>{t.stars} {formatNumber(index+1,locale)}: {formatNumber(n,locale)}</li>)}</ul>}</>:<State kind="error" title={state(data.reviews.state)} body={t.recovery}></State>}</Card>
- <Card><h2 className="bt-heading">{t.listings}</h2>{data.listings.state==='ready'?<><p>{t.total}: {formatNumber(data.listings.total,locale)}</p>{data.listings.items.length?<ul>{data.listings.items.map(item=><li key={item.id}><ButtonLink href={`/${locale}/watches/${encodeURIComponent(item.id)}`}><bdi>{item.title}</bdi></ButtonLink></li>)}</ul>:<p>{t.empty}</p>}</>:<State kind="error" title={state(data.listings.state)} body={t.recovery}></State>}</Card></>}
+ <Card><h2 className="bt-heading">{t.listings}</h2>{data.listings.state==='ready'?<><p>{t.total}: {formatNumber(data.listings.total,locale)}</p>{data.listings.items.length?<ul>{data.listings.items.map(item=><li key={item.id}><ButtonLink href={`/${locale}/watches/${encodeURIComponent(item.id)}`}><bdi>{item.title}</bdi></ButtonLink> <Link href={`/${locale}/operations/moderation?target_kind=listing&target_id=${encodeURIComponent(item.id)}`} aria-label={`${locale==='ar'?'أبلغ عن هذا الإعلان':'Report this listing'}: ${item.title}`}>{locale==='ar'?'أبلغ عن هذا الإعلان':'Report this listing'}</Link></li>)}</ul>:<p>{t.empty}</p>}</>:<State kind="error" title={state(data.listings.state)} body={t.recovery}></State>}</Card></>}
  </PageBody></PageFrame>;
 }
