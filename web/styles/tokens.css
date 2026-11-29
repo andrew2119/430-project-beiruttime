@@ -108,65 +108,11 @@
   --font-active: var(--bt-font-body);
 }
 
+/* Light is also the theme of a document that names none, such as the last-resort error page. */
 :root,
-[data-theme="classic"] {
+[data-theme="light"] {
   --bt-success-ink: var(--bt-status-green);
   --green-ink: var(--bt-success-ink);
-  --bt-background: var(--bt-sand-100);
-  --background: var(--bt-background);
-  --bt-foreground: var(--bt-sand-800);
-  --foreground: var(--bt-foreground);
-  --bt-card: var(--bt-sand-50);
-  --card: var(--bt-card);
-  --bt-card-foreground: var(--bt-sand-800);
-  --card-foreground: var(--bt-card-foreground);
-  --bt-popover: var(--bt-sand-50);
-  --popover: var(--bt-popover);
-  --bt-popover-foreground: var(--bt-sand-800);
-  --popover-foreground: var(--bt-popover-foreground);
-  --bt-primary: var(--bt-burgundy-700);
-  --primary: var(--bt-primary);
-  --bt-primary-foreground: var(--bt-sand-50);
-  --primary-foreground: var(--bt-primary-foreground);
-  --bt-primary-ink: var(--bt-primary);
-  --primary-ink: var(--bt-primary-ink);
-  --bt-muted: var(--bt-sand-200);
-  --muted: var(--bt-muted);
-  --bt-muted-foreground: var(--bt-sand-600);
-  --bt-compat-muted-foreground: var(--bt-sand-600);
-  --muted-foreground: var(--bt-compat-muted-foreground);
-  --bt-accent: var(--bt-sand-200);
-  --accent: var(--bt-accent);
-  --bt-accent-foreground: var(--bt-sand-800);
-  --accent-foreground: var(--bt-accent-foreground);
-  --bt-destructive: var(--bt-burgundy-600);
-  --destructive: var(--bt-destructive);
-  --bt-destructive-ink: var(--bt-destructive);
-  --destructive-ink: var(--bt-destructive-ink);
-  --bt-border: var(--bt-sand-350);
-  --border: var(--bt-border);
-  --bt-input: var(--bt-sand-350);
-  --input: var(--bt-input);
-  --bt-ring: var(--bt-burgundy-700);
-  --ring: var(--bt-ring);
-  --bt-canvas: oklch(93.6% 0.016 86);
-  --ds-canvas: var(--bt-canvas);
-  --bt-tone-green: oklch(47% 0.075 150);
-  --tone-green: var(--bt-tone-green);
-  --bt-tone-amber: oklch(50% 0.085 70);
-  --tone-amber: var(--bt-tone-amber);
-  --bt-tone-blue: oklch(47% 0.08 250);
-  --tone-blue: var(--bt-tone-blue);
-  --bt-tone-rose: oklch(48% 0.095 22);
-  --tone-rose: var(--bt-tone-rose);
-  --bt-tone-plum: oklch(46% 0.07 320);
-  --tone-plum: var(--bt-tone-plum);
-  --bt-choice-ink: oklch(30% 0.02 60);
-  --calm-ink: var(--bt-choice-ink);
-  color-scheme: light;
-}
-
-[data-theme="light"] {
   --bt-background: oklab(98.5% 0 0.002);
   --background: var(--bt-background);
   --bt-foreground: oklch(24% 0.01 80);
@@ -536,14 +482,23 @@
   --bt-font-numeric: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --bt-text-caption: 0.75rem;
   --bt-text-small: 0.8125rem;
-  --bt-text-body: 1rem;
+  --bt-text-body: 0.875rem;
   --bt-text-lead: 1.125rem;
-  --bt-text-heading: 1.5rem;
+  --bt-text-description: var(--bt-text-small);
+  --bt-text-card-title: 0.9375rem;
+  --bt-text-heading: var(--bt-text-title);
   --bt-text-display: 2rem;
-  --bt-leading-body: 1.5;
-  --bt-leading-heading: 1.3;
+  --bt-leading-body: calc(20 / 14);
+  --bt-leading-description: 1.4;
+  --bt-leading-heading: 1.5;
+  --bt-leading-title: 1.15;
+  --bt-tracking-title: -0.025em;
+  --bt-tracking-heading: -0.02em;
+  --bt-tracking-card-title: -0.012em;
+  --bt-tracking-label: 0.1em;
   --bt-weight-regular: 400;
   --bt-weight-medium: 500;
+  --bt-weight-semibold: 600;
   --bt-space-0: 0px;
   --bt-space-half: 2px;
   --bt-space-10: 40px;

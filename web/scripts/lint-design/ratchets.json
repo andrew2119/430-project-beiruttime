@@ -38,9 +38,6 @@
       "packages/ui/src/foundation/layout.tsx": {
         "flat-action": 1
       },
-      "packages/ui/src/foundation/popover.tsx": {
-        "flat-action": 1
-      },
       "packages/ui/src/foundation/toaster.tsx": {
         "flat-action": 2
       },
