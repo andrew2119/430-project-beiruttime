@@ -1,7 +1,7 @@
 import type { Registration } from '../registry-types';
-import en from '../features/pricing/quote-en.json';
-import ar from '../features/pricing/quote-ar.json';
-import '../features/pricing/quote.css';
+import en from '../features/pricing/s2-en.json';
+import ar from '../features/pricing/s2-ar.json';
+import '../features/pricing/s2.css';
 const bounded = (entries: NonNullable<Registration['gateway']>) => entries.map(endpoint => ({...endpoint, maxBodyBytes:64*1024, maxResponseBytes:2*1024*1024}));
 const roles=['buyer','private_seller','dealer','brand'] as const;
 const gateway=(['offers','brand-quotes','repair-quotes'] as const).flatMap(name=>[

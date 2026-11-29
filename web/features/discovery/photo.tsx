@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Dialog, DialogContent, ScrollRegion, Segmented } from '@beirut-time/ui/foundation';
+import { Button, Dialog, DialogContent, ScrollRegion, Segmented, formatNumber } from '@beirut-time/ui/foundation';
 import type { Photo } from '@contracts/contracts-catalog/discovery';
 import { useLocale } from '@/shell/locale-context';
 import { fill } from './url-state';
 import en from './en.json';
 import ar from './ar.json';
 
-const digits=(value:number,locale:'en'|'ar')=>new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(value);
+const digits=(value:number,locale:'en'|'ar')=>formatNumber(value,locale);
 
 export function publicImageURL(url: string): string | null {
   // Public media is same-origin; never render an arbitrary/private evidence URL.

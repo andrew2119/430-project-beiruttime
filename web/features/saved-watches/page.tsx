@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Button, ButtonLink, Card, Checkbox, Input, RowSkeleton, State, formatAmount, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Checkbox, Input, RowSkeleton, State, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
 import type { AlertKind, SaveCommand, SavedWatch } from '@contracts/contracts-comms/saved-watches';
 import { authenticatedRequest, useSession, useSessionState } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
@@ -20,8 +20,8 @@ function Choices({value,onChange,disabled,c}:{value:AlertKind[];onChange:(value:
 }
 function WatchRow({watch,busy,change,c,locale}:{watch:SavedWatch;busy:boolean;change:(watch:string,revision:number,saved:boolean,alerts:AlertKind[])=>void;c:Copy;locale:'en'|'ar'}) {
   const [alerts,setAlerts] = useState(watch.alerts);
-  return <Card><h2 className="bt-heading">{watch.title || c.unnamed}</h2><p className="bt-text">{c[watch.status]}</p>
-    <p className="bt-number">{watch.price_minor===null?c.priceMissing:`${c.amount}: ${formatAmount(`${Math.floor(watch.price_minor/100)}.${String(watch.price_minor%100).padStart(2,'0')}`,locale,locale==='ar'?'دولار أمريكي':'USD',c.priceMissing)}`}</p>
+  return <Card><h2 className="bt-heading">{watch.title ? <bdi>{watch.title}</bdi> : c.unnamed}</h2><p className="bt-text">{c[watch.status]}</p>
+    <p className="bt-number">{watch.price_minor===null?c.priceMissing:`${c.amount}: ${formatMoney(watch.price_minor,'USD',locale,c.priceMissing)}`}</p>
     <ButtonLink href={`/${locale}/watches/${encodeURIComponent(watch.watch_id)}`}>{c.open}</ButtonLink>
     <Choices value={alerts} onChange={setAlerts} disabled={busy} c={c}/>
     <Button disabled={busy} onClick={()=>change(watch.watch_id,watch.revision,true,alerts)}>{c.update}</Button>

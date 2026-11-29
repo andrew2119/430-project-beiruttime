@@ -6,7 +6,7 @@ else{
  await page.wait('[data-offer-compose] [data-kind=empty]');
 }
 const result=await page.eval(()=>({viewport:innerWidth,locale:document.documentElement.lang,dir:document.documentElement.dir,theme:document.documentElement.dataset.theme,
- heading:document.querySelector('h1')?.textContent,overflow:document.documentElement.scrollWidth>innerWidth,
+ heading:document.querySelector('.l14-desk h1')?.textContent,overflow:document.documentElement.scrollWidth>innerWidth,
  offers:[...document.querySelectorAll('[data-offer-id]')].map(card=>({id:card.dataset.offerId,text:card.textContent})),composable:!!document.querySelector('input[name=offer-amount]'),
  compose_text:document.querySelector('[data-offer-compose]')?.textContent}));
 if(result.overflow||result.composable!==composing||(!composing&&!result.offers.length))throw new Error('Populated private offer layout/state failed: '+JSON.stringify(result));

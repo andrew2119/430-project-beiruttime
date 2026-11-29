@@ -1,5 +1,7 @@
 # Wrist target page
 
+The watch, business and request come from the address. Without a session the page offers sign-in back to the same address; without a complete address it starts from a business or from the customer's own requests (`features/care-start`).
+
 The form is keyed by current access partition and record scope. Locale changes retain the mounted draft, choices and pending operation reference in memory. An uncertain save retries the exact command and reference. Stale responses require a current read and review. Access changes clear private content and fence late responses.
 
 `delivery-contract.json` declares `/care/fit` as a private read page. The view uses shared `PageFrame`, `PageHeader` and `usePageRead` composition. The foundation owner supplies declaration discovery and canonical shell selection; this feature does not edit shared tables or mount another provider. Until that integration is present, selected-record route proof remains deferred. Component tests supplying the shared read boundary prove component loading only.

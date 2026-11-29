@@ -1,4 +1,4 @@
-import { numberFormatter } from '@beirut-time/ui/foundation';
+import { formatMoney } from '@beirut-time/ui/foundation';
 import { definePageRead } from '@/lib/page-speed/definition';
 import { authenticatedRequest } from '@/features/identity/session';
 import type { Report, ReportRequest, Totals } from '@contracts/contracts-orders/financial-reports';
@@ -37,10 +37,8 @@ export const reportsRead = definePageRead({
 });
 export function dollars(value:number,locale:'en'|'ar') {
   if (!minor(value,true)) throw new Error('Invalid amount');
-  // Integer parts preserve every cent even at the safe integer limit.
-  const whole = numberFormatter(locale,{useGrouping:true,maximumFractionDigits:0}).format(Math.floor(Math.abs(value)/100));
-  const cents = numberFormatter(locale,{useGrouping:false,minimumIntegerDigits:2}).format(Math.abs(value)%100);
-  return `${value < 0 ? '−' : ''}$${whole}.${cents}`;
+  // Exact minor units keep every cent even at the safe integer limit.
+  return formatMoney(value,'USD',locale);
 }
 
 /** Bounded request identities only; answers remain in the shared read cache. */

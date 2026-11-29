@@ -153,10 +153,10 @@ export async function cleaning(ctx) {
 
 export async function reduction(ctx) {
   const source = await maintenance(ctx);
-  const actor = await start(ctx, 'buyer', '/care/reduction');
-  await fill(ctx,local(ctx,'Record reference','مرجع الطلب'),source.subject);
-  await fill(ctx,local(ctx,'Business reference','مرجع الجهة'),source.organization);
-  await button(ctx,local(ctx,'Open request','فتح الطلب'));
+  const route = `/care/reduction?record=${source.subject}&organization_id=${source.organization}`;
+  const actor = await start(ctx, 'buyer', route);
+  // The page reads as it opens, before responses are recorded, so ask once more.
+  await button(ctx,local(ctx,'Refresh current facts','تحديث الحقائق الحالية'));
   const context = (await answer(ctx,'/reduction/records/',[200],'GET')).json.context;
   const choice = context.choices.find(item => item.compatible);
   check.ok(choice, 'A current compatible intervention is required');
@@ -172,7 +172,7 @@ export async function reduction(ctx) {
   const row = await answer(ctx,'/commands');
   check.equal(row.json.state,'requested');
   await visible(ctx,local(ctx,'Request saved','تم حفظ الطلب'));
-  return remember(ctx,{ ...result(actor,row), role:'buyer',route:'/care/reduction',service:'service-operations',
+  return remember(ctx,{ ...result(actor,row), role:'buyer',route,service:'service-operations',
     read:`/v1/reduction/records/${source.subject}?organization_id=${source.organization}`,
     privatePath:`/v1/reduction/records/${source.subject}?organization_id=${source.organization}` });
 }

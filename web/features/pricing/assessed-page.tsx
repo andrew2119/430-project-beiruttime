@@ -8,7 +8,7 @@ import type { AssessedQuote, Amounts, QuoteContext } from '@contracts/contracts-
 import { money, parseMinor } from './money';
 import { selectedAmounts } from './assessed-amounts';
 import { quoteDecision, stableOperation } from './quote-commands';
-import { QuoteDesk, QuoteGate, QuoteScope, QuoteFailure, SamplePolicy, useQuoteCopy, useQuoteScope, quoteBase, post, expiry } from './quote-shared';
+import { QuoteDesk, QuoteGate, QuoteScope, QuoteFailure, SamplePolicy, useQuoteCopy, useQuoteScope, quoteBase, post, expiry } from './s2-shared';
 
 type Kind='brand'|'repair';
 export function AmountReview({amounts,currency,policyRevision=2}:{amounts:Amounts;currency:'USD'|'LBP';policyRevision?:number}){
