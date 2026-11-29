@@ -1,55 +1,35 @@
-/* Checkout, reservation and payment layout. Paint comes from the foundation. */
-.checkout-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:var(--bt-gap-block); align-items:start; container-type:inline-size; }
-.checkout-order { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--bt-gap-block); max-inline-size:var(--bt-window-read); }
-.checkout-grid > *, .checkout-order > * { min-inline-size:0; }
-.checkout-panel, .checkout-reservations, .checkout-summary { display:grid; gap:var(--bt-gap-content); align-content:start; min-inline-size:0; }
-.checkout-panel :is(p, dd, dt), .checkout-summary p, .checkout-reservations p { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
-.checkout-order bdi, .checkout-panel bdi { overflow-wrap:anywhere; }
-
-/* The watch beside its name and price; the photo shrinks on a phone and never pushes the text out. */
-.checkout-watch { display:grid; grid-template-columns:minmax(0,10rem) minmax(0,1fr); gap:var(--bt-gap-cluster); align-items:start; }
-.checkout-watch > .bt-image-frame { border-radius:var(--bt-radius-lg); }
-.checkout-watch-copy { display:grid; gap:var(--bt-gap-group); min-inline-size:0; }
-
-/* Each amount sits on the row of its label; a long label wraps and the amount stays beside it. */
-.checkout-lines { display:grid; gap:var(--bt-gap-group); margin:0; }
-.checkout-line { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--bt-space-1) var(--bt-gap-cluster); min-inline-size:0; }
-.checkout-line > :first-child { flex:1 1 0; min-inline-size:0; }
-.checkout-line > :last-child { flex:0 0 auto; margin:0; text-align:end; }
-.checkout-line[data-total] { padding-block-start:var(--bt-gap-group); border-block-start:var(--bt-border-width) solid var(--bt-border); font-weight:var(--bt-weight-strong); }
-.checkout-quote, .checkout-form { display:grid; gap:var(--bt-gap-content); min-inline-size:0; }
-.checkout-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--bt-gap-group); min-inline-size:0; }
-.checkout-pay, .checkout-outcome { display:flex; flex-direction:column; align-items:flex-start; gap:var(--bt-gap-group); min-inline-size:0; }
-.checkout-reason { text-align:start; }
-.checkout-wait { display:grid; gap:var(--bt-gap-row); }
-.checkout-choices { display:grid; gap:var(--bt-gap-group); min-inline-size:0; }
-
-/* Reservations: photo, name, state with its pay-by time, total and one action per row. */
-.checkout-reservation-list { display:grid; gap:var(--bt-gap-row); }
-.checkout-reservation { display:grid; grid-template-columns:6rem minmax(0,1fr) auto; gap:var(--bt-gap-cluster); align-items:center; padding-block-start:var(--bt-gap-row); border-block-start:var(--bt-border-width) solid var(--bt-border); }
-.checkout-reservation-list > :first-child .checkout-reservation { padding-block-start:0; border-block-start:0; }
-.checkout-reservation-photo { border-radius:var(--bt-radius-lg); }
-.checkout-reservation-copy { display:grid; gap:var(--bt-space-1); min-inline-size:0; }
-.checkout-reservation-state { display:flex; flex-wrap:wrap; align-items:center; gap:var(--bt-space-1) var(--bt-gap-group); }
-
-/* The order page: history and details live in folds under the payment. */
-.checkout-more { display:grid; gap:var(--bt-gap-group); }
-.checkout-history { display:grid; gap:var(--bt-gap-group); margin:0; padding:0; list-style:none; }
-
-@container (max-width:48rem) { .checkout-grid > * { grid-column:1 / -1; } }
-@media (max-width:850px) {
-  .checkout-grid { grid-template-columns:minmax(0,1fr); }
-  .checkout-watch { grid-template-columns:minmax(0,6rem) minmax(0,1fr); gap:var(--bt-gap-group); }
-  .checkout-reservation { grid-template-columns:4.5rem minmax(0,1fr); }
-  .checkout-reservation > .bt-button { grid-column:1 / -1; justify-self:start; }
-}
-
-/* Shared with the watch page's buy and auction slots and the request drafts readiness card. */
+/* Shared detail, form and activity recipes. No feature-owned paint. */
+.checkout-page { display:flex; flex-direction:column; container-type:inline-size; }
+/* PageHeader owns its gap; only subsequent feature blocks add their own rhythm. */
+.checkout-page > :not(.hx-onpage) + :not(.hx-onpage) { margin-block-start:var(--ds-gap-content); }
+.checkout-page bdi { overflow-wrap:anywhere; }
+.checkout-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:var(--ds-space-4); align-items:start; }
+.checkout-grid > * { min-inline-size:0; }
+.checkout-form { display:grid; gap:var(--ds-space-4); min-inline-size:0; }
+.checkout-form label { display:grid; gap:var(--ds-space-2); font-size:.75rem; font-weight:var(--ds-weight-strong); min-inline-size:0; }
+.checkout-form :is(.ui-btn,.ui-chonk) { justify-self:start; }
+.checkout-form small { color:var(--muted-foreground); font-size:.75rem; font-weight:normal; }
+.checkout-form input[dir=ltr] { text-align:start; }
+.checkout-actions { display:flex; flex-wrap:wrap; gap:var(--ds-space-2); margin-block-start:var(--ds-space-4); }
+.checkout-result dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--ds-space-3) var(--ds-space-4); margin-block:var(--ds-space-4); font-size:.8125rem; }
+.checkout-result dd { margin:0; overflow-wrap:anywhere; font-weight:var(--ds-weight-strong); }
+.checkout-result dt { color:var(--muted-foreground); }
+.checkout-status { display:grid; gap:var(--ds-space-2); padding:var(--ds-space-3) var(--ds-space-4); border-radius:var(--radius-xl); background:var(--muted); margin-block:var(--ds-space-4); font-size:.8125rem; }
+.checkout-status h2 { font-size:.9375rem; font-weight:var(--ds-weight-heavy); }
+.checkout-status p,.checkout-order-row p,.checkout-note { color:var(--muted-foreground); font-size:.75rem; }
+.checkout-orders { display:grid; gap:var(--ds-space-3); min-inline-size:0; }
+.checkout-order-row { min-inline-size:0; display:grid; gap:var(--ds-space-1); padding-block:var(--ds-space-3); border-block-start:1px solid var(--border); }
+.checkout-orders .checkout-order-link { justify-content:flex-start; white-space:normal; block-size:auto; min-block-size:var(--ds-hit-target); padding-inline:0; text-align:start; overflow-wrap:anywhere; color:var(--primary-ink); }
+.checkout-order-row small { color:var(--muted-foreground); font-size:.6875rem; }
+.checkout-error { padding:var(--ds-space-3) var(--ds-space-4); border-radius:var(--radius-xl); background:var(--card); box-shadow:var(--ds-shadow-border); margin-block:var(--ds-space-4); overflow-wrap:anywhere; color:var(--destructive-ink); font-size:.8125rem; }
+.checkout-history { display:grid; gap:var(--ds-space-3); }
+.checkout-history-row { display:grid; gap:var(--ds-space-1); padding-block:var(--ds-space-3); border-block-start:1px solid var(--border); font-size:.8125rem; }
+.checkout-history-row :is(time,span) { color:var(--muted-foreground); font-size:.75rem; }
+.checkout-form .ui-textarea { min-block-size:6rem; }
+.checkout-note { margin-block-end:var(--ds-space-4); }
 .checkout-slot { display:grid; gap:var(--ds-space-3); min-inline-size:0; }
 .checkout-slot .buyer-card-head { margin:0; }
 .checkout-slot > p { color:var(--muted-foreground); font-size:.75rem; }
 .checkout-slot .ui-btn { justify-self:start; }
-.checkout-result dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--ds-space-3) var(--ds-space-4); margin-block:var(--ds-space-4); font-size:.8125rem; }
-.checkout-result dd { margin:0; overflow-wrap:anywhere; font-weight:var(--ds-weight-strong); }
-.checkout-result dt { color:var(--muted-foreground); }
-@media(max-width:850px) { .checkout-result dl { grid-template-columns:minmax(0,1fr); gap:var(--ds-space-1); } .checkout-result dd { margin-block-end:var(--ds-space-3); } }
+@container(max-width:48rem) { .checkout-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:850px) { .checkout-form :is(.ui-input,.ui-textarea) { font-size:1rem; } .checkout-result dl { grid-template-columns:minmax(0,1fr); gap:var(--ds-space-1); } .checkout-result dd { margin-block-end:var(--ds-space-3); } }

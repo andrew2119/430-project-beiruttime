@@ -1,17 +1,15 @@
 import { beginThemeIntent } from './theme-intent';
+import { changeTheme } from './theme-transition';
 import type { Theme } from './theme';
-type Runtime = typeof import('./theme-transition');
-/** A cold action changes preference immediately; a later code load never
- * replays that action or supersedes a newer preference. */
-export function createThemeRequest(read:()=>Promise<Runtime>) {
-  let runtime:Runtime|undefined, pending:Promise<void>|undefined;
-  const warm = ()=>pending ??= read().then(module=>{runtime = module;},()=>{pending = undefined;});
+type Runtime = {changeTheme: typeof changeTheme};
+/** The crossfade code is part of the page, so the first change after a load
+ * starts its snapshot inside the click, exactly as every later one does. A
+ * change that does not animate commits at once and supersedes any crossfade. */
+export function createThemeRequest(runtime:Runtime) {
   const change = (next:Theme,apply:(value:Theme)=>void,animate:boolean)=>{
-    if (animate && runtime) {runtime.changeTheme(next,apply,true);return;}
+    if (animate) {runtime.changeTheme(next,apply,true);return;}
     const intent = beginThemeIntent();apply(next);intent.release();
   };
-  return {warm,change};
+  return {change};
 }
-const request = createThemeRequest(()=>import('./theme-transition'));
-export function warmThemeTransition() {if (typeof document !== 'undefined' && 'startViewTransition' in document && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) void request.warm();}
-export const requestTheme = request.change;
+export const requestTheme = createThemeRequest({changeTheme}).change;

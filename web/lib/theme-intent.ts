@@ -1,8 +1,8 @@
 let revision = 0;
 let cancellation: (() => void) | undefined;
 
-/** Shared request ownership, not another preference store. Existing and new
- * controls supersede one another without loading snapshot/curve code globally. */
+/** Shared request ownership, not another preference store: every control's
+ * change supersedes the one before it, crossfade or not. */
 export function beginThemeIntent(onCancel?: () => void) {
   const previous = cancellation;
   const current = ++revision;

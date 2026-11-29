@@ -105,13 +105,11 @@ describe('Buyer-area presentation contract',()=>{
     const owner=session.access_fingerprint,listingId='00000000-0000-4000-8000-000000000008';
     const watch:Availability={watch_id:order.watch_id,listing_id:listingId,revision:3,status:'available',sale_mode:'fixed'};
     client.setQueryData(['l08-orders',owner],{items:[order]});
-    client.setQueryData(['l08-reservations',owner],{pages:[{items:[{reservation_id:id,listing_id:listingId,buyer_id:session.principal.actor.subject_id,
-      state:'awaiting_payment',total_minor:order.total_minor,currency:'USD',revision:1,expires_at:order.deadline,is_demo:true}],next_cursor:null}],pageParams:[null]});
     client.setQueryData(['l13-checkout-watch',owner,watch.watch_id],watch);
     client.setQueryData(['l13-context',owner,listingId],{watch,listing:{id:listingId,revision:2,
       physical_watch_id:watch.watch_id,is_demo:true,facts:{brand:'Test Brand',model:'Selected Model',currency:'USD',price_minor:500000}}});
     const html=render(<Checkout watchId={watch.watch_id}/>);
-    expect(html).toContain('hx-head');expect(html).toContain('bt-card');expect(html).toContain('checkout-reservation-list');
+    expect(html).toContain('hx-head');expect(html).toContain('ui-card');expect(html).toContain('pg-list-item');
     expect(html).toContain(`href="/en/checkout/${id}"`);
     expect(html).toContain('Test Brand Selected Model');expect(html).not.toContain('name="watch_id"');
     expect(button(html,connectedCopy.en.review)).not.toContain('disabled=""');
@@ -120,7 +118,7 @@ describe('Buyer-area presentation contract',()=>{
     client.setQueryData(['l08-order','visual-owner',id,null],{order,history:[{action:'reserve',revision:1,occurred_at:'2030-01-01T00:00:00Z'}]});
     const html=render(<OrderDetail id={id}/>);
     expect(html).toContain('name="reason"');expect(html).toContain('name="actual_watch"');
-    expect(html).toContain('bt-textarea');expect(html).toContain('checkout-history');
+    expect(html).toContain('ui-textarea');expect(html).toContain('pg-list-item');
     expect(html).toContain('<bdi dir="ltr">');
   });
 });

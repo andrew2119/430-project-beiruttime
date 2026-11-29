@@ -29,7 +29,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('one CSS pacing vocabulary, read at the action', () => {
   it('converts seconds/milliseconds without copying duration values into script', () => {
     expect(readMotionToken('--bt-motion-press')).toBe(130);
-    expect(readMotionToken('--bt-motion-overlay')).toBe(250);
+    expect(readMotionToken('--bt-motion-overlay')).toBe(300);
     expect(readMotionToken('--ds-motion-fast')).toBe(150);
     values['--bt-motion-fast']='0.2S';
     expect(readMotionToken('--bt-motion-fast')).toBe(200);
@@ -44,11 +44,14 @@ describe('one CSS pacing vocabulary, read at the action', () => {
     }
     expect(readMotionToken('--missing')).toBeUndefined();
   });
-  it('queries current reduction each time; canonical releases land at zero, old reads retain their exact behavior', () => {
+  it('queries current reduction each time; canonical releases land at zero, the closing fade keeps its hold, old reads retain their exact behavior', () => {
     expect(prefersReducedMotion()).toBe(false);
     reduced=true;
     expect(prefersReducedMotion()).toBe(true);
-    for (const name of ['press','fast','popover','menu','overlay','exit','image','gentle','theme','icon','pulse']) expect(readMotionToken(`--bt-motion-${name}`)).toBe(0);
+    for (const name of ['press','fast','popover','menu','overlay','image','gentle','theme','icon','pulse','highlight','rise']) expect(readMotionToken(`--bt-motion-${name}`)).toBe(0);
+    expect(readMotionToken('--bt-locale-fade')).toBe(0);
+    values['--bt-motion-exit']='150ms';
+    expect(readMotionToken('--bt-motion-exit')).toBe(150);
     expect(readMotionToken('--ds-motion-fast')).toBe(0.001);
     expect(readMotionToken('--bt-motion-safety')).toBe(5000);
     reduced=false;
@@ -65,10 +68,10 @@ describe('one CSS pacing vocabulary, read at the action', () => {
     }
     expect(readEasingToken('--ease-in-hard')).toBeUndefined();
   });
-  it('marks discrete pointer and keyboard boundaries without a preference store or frame loop', () => {
+  it('records no input kind: keyboard and pointer get the same motion', () => {
     const target={dataset:{}} as HTMLElement;
-    markMotionInput(target,'keyboard');expect(target.dataset.btMotionInput).toBe('keyboard');
-    markMotionInput(target,'pointer');expect(target.dataset.btMotionInput).toBe('pointer');
+    markMotionInput(target,'keyboard');expect(target.dataset).toEqual({});
+    markMotionInput(target,'pointer');expect(target.dataset).toEqual({});
   });
   it('is safe during a server render and with no media-query API', () => {
     vi.stubGlobal('window',undefined);
@@ -89,7 +92,7 @@ function pendingTransition() {
 }
 describe('new theme transition entry point', () => {
   beforeEach(() => vi.resetModules());
-  it('commits keyboard, reduced, unsupported and unreadable-token changes immediately', async () => {
+  it('commits non-animated, reduced, unsupported and unreadable-token changes immediately', async () => {
     const {changeTheme}=await import('../lib/theme-transition');
     const apply=vi.fn();
     changeTheme('dark',apply,false);
@@ -104,7 +107,11 @@ describe('new theme transition entry point', () => {
     values['--bt-motion-theme']='var(--missing)';
     changeTheme('dark',apply,true);
     expect(start).not.toHaveBeenCalled();
-    expect(apply).toHaveBeenCalledTimes(3);
+    values['--bt-motion-theme']='450ms';
+    values['--bt-ease-standard']='ease-in';
+    changeTheme('light',apply,true);
+    expect(start).not.toHaveBeenCalled();
+    expect(apply).toHaveBeenCalledTimes(4);
   });
   it('marks only its own snapshot and clears the marker when finished', async () => {
     const {changeTheme}=await import('../lib/theme-transition');
@@ -131,7 +138,7 @@ describe('new theme transition entry point', () => {
     second.finish();await second.finished;await Promise.resolve();await Promise.resolve();
     expect(attrs.has('data-bt-theme-transition')).toBe(false);
   });
-  it('a keyboard interruption lands immediately and a rejected snapshot is handled', async () => {
+  it('a non-animated interruption lands immediately and a rejected snapshot is handled', async () => {
     const {changeTheme}=await import('../lib/theme-transition');
     const transition=pendingTransition(), apply=vi.fn();
     let stale!:()=>void;
