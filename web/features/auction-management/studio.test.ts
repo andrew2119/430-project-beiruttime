@@ -13,6 +13,7 @@ vi.mock('@beirut-time/ui/foundation',async importOriginal=>({...await importOrig
 type SelectProps={options:readonly {value:string;label:string}[];value:string};
 function pick({options,value}:SelectProps){state.selectOptions.push(...options.map(option=>option.value));return options.find(option=>option.value===value)?.label;}
 vi.mock('@/features/identity/session',()=>({useSession:()=>state.session,useSessionState:()=>state.status,refreshSession:vi.fn(),authenticatedRequest:vi.fn(),signInHref:()=>'/en/account?next=%2Fseller%2Fauctions'}));
+vi.mock('../identity/session',()=>({useSession:()=>state.session,useSessionState:()=>state.status,refreshSession:vi.fn(),authenticatedRequest:vi.fn(),signInHref:()=>'/en/account?next=%2Fseller%2Fauctions'}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/shell/private-state',()=>({readNonSecretDraft:()=>null,saveNonSecretDraft:vi.fn()}));
 beforeEach(()=>{state.locale='en';state.status='signed-out';state.session=null;state.selectOptions=[];});
