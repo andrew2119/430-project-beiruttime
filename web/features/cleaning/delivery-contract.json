@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Private current cleaning request, assessed quote and stable operation recovery.",
   "content": ".bt-page",
-  "read": "cleaning.v1",
+  "read": "web/features/cleaning/api.ts#cleaningRead",
   "proof": "owed"
 }

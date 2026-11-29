@@ -6,7 +6,7 @@
     "kind": "reads",
     "reason": "Current scoped business records; private evidence opens only by explicit action.",
     "content": ".business-content",
-    "read": "directoryRead",
+    "read": "web/features/business/reads.ts#directoryRead",
     "proof": "owed"
   },
   {
@@ -16,7 +16,7 @@
     "kind": "reads",
     "reason": "Current scoped business records; private evidence opens only by explicit action.",
     "content": ".business-content",
-    "read": "contactsRead",
+    "read": "web/features/business/reads.ts#contactsRead",
     "proof": "owed"
   },
   {
@@ -26,7 +26,7 @@
     "kind": "reads",
     "reason": "Current scoped business records; private evidence opens only by explicit action.",
     "content": ".business-content",
-    "read": "businessRead",
+    "read": "web/features/business/reads.ts#businessRead",
     "proof": "owed"
   },
   {
@@ -36,7 +36,7 @@
     "kind": "reads",
     "reason": "Current scoped business records; private evidence opens only by explicit action.",
     "content": ".business-content",
-    "read": "ownReviewsRead",
+    "read": "web/features/business/reads.ts#ownReviewsRead",
     "proof": "owed"
   },
   {
@@ -46,7 +46,7 @@
     "kind": "reads",
     "reason": "Current scoped business records; private evidence opens only by explicit action.",
     "content": ".business-content",
-    "read": "reviewQueueRead",
+    "read": "web/features/business/reads.ts#reviewQueueRead",
     "proof": "owed"
   }
 ]
