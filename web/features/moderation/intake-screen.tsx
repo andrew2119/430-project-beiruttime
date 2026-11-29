@@ -9,6 +9,7 @@ import { BidiReference, Button, Card, Checkbox, Input, State, StatusBadge, Texta
 import { operationsRequest, mutation, type IntakeBody, type IntakeDetail, type IntakeSummary } from './api';
 import { CommandState, FeatureFrame, LoadState, useCommand, useCopy, useResource } from './common';
 import EvidencePanel from './evidence-panel';
+import { ActingFor, useActingChoices } from '@/features/identity/acting-for';
 import { currencyChoice, intakeSelection, organizationChoice, saveCurrencyChoice, saveIntakeSelection, saveOrganizationChoice } from './drafts';
 
 const initial:IntakeBody={order_id:'',custody_receipt_id:null,serial:'',reference:'',movement:'',received_condition:'',accessories:'',reported_issue:'',assessed_issue:'',diagnostic_opening_permission:false,no_polish_acknowledged:false,fee_acknowledged:false,fee_minor:0,currency:'USD'};
@@ -20,9 +21,11 @@ export default function IntakeScreen({token,organizations}:{token:string;organiz
   const {t,locale}=useCopy();
   const [organizationId,setOrganizationId]=useState(()=>organizationChoice(token,organizations));
   useEffect(()=>saveOrganizationChoice(token,organizationId),[token,organizationId]);
+  const choices=useActingChoices(organizations,false);
   // Workshop intake belongs to the teams of onboarded brands and dealers; anyone else is told how to join.
   if(!organizations.length){const copy=businessCopy(locale);return <FeatureFrame title="intake" intro="intakeIntro"><State title={copy.intakeMembersOnly} body={copy.intakeMembersOnlyBody}><p>{copy.joinAsk} <Link className="text-primary-ink underline underline-offset-2" href={`/${locale}/help#help-support`}>{copy.joinContact}</Link></p></State></FeatureFrame>;}
-  return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect dir="ltr" value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{organizations.map(id=><option key={id} value={id}>{id}</option>)}</FormSelect></label></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
+  const current=organizations.length===1?organizations[0]:organizations.includes(organizationId)?organizationId:'';
+  return <FeatureFrame title="intake" intro="intakeIntro">{choices.length>1&&<Card><ActingFor id="intake-business" choices={choices} value={current} onValueChange={setOrganizationId}/></Card>}{current?<OrganizationIntake key={current} token={token} organizationId={current}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
 }
 
 function OrganizationIntake({token,organizationId}:{token:string;organizationId:string}) {
