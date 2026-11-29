@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Avatar, ButtonLink, Card, Segmented, Skeleton, State } from '@beirut-time/ui/foundation';
 import { useSession, useSessionState } from '@/features/identity/session';
 import { useTheme } from './theme-provider';
@@ -20,7 +21,7 @@ export function SettingsPage() {
     if (!tray) return;
     const spy = () => {
       const line = tray.getBoundingClientRect().top + tray.clientHeight * .3;
-      const active = ['profile','language','appearance'].filter(id => (document.getElementById(`settings-${id}`)?.getBoundingClientRect().top ?? Infinity) <= line).pop();
+      const active = ['profile','security','language','appearance'].filter(id => (document.getElementById(`settings-${id}`)?.getBoundingClientRect().top ?? Infinity) <= line).pop();
       if (active) setSection(active);
     };
     tray.addEventListener('scroll', spy, {passive:true});
@@ -29,26 +30,35 @@ export function SettingsPage() {
   const profile = ar ? 'الملف الشخصي' : 'Profile';
   const language = ar ? 'اللغة' : 'Language';
   const appearance = ar ? 'المظهر' : 'Appearance';
-  const sections = [{id:'profile',label:profile},{id:'language',label:language},{id:'appearance',label:appearance}];
+  const security = ar ? 'الأمان' : 'Security';
+  const sections = [{id:'profile',label:profile},{id:'security',label:security},{id:'language',label:language},{id:'appearance',label:appearance}];
+  const textLink = 'font-semibold text-primary-ink underline underline-offset-4';
+  const accountLinks = session ? [{href:`/${locale}/account`,label:ar ? 'إدارة الحساب' : 'Manage account',variant:'outline' as const}]
+    : [{href:`/${locale}/account`,label:ar ? 'تسجيل الدخول' : 'Sign in',variant:'default' as const},{href:`/${locale}/account?mode=register`,label:ar ? 'إنشاء حساب' : 'Create account',variant:'outline' as const}];
+  const linkButton = (link: {href:string; label:string; variant:'default'|'outline'}) => <ButtonLink key={link.href} prefetch variant={link.variant} href={link.href}>{link.label}</ButtonLink>;
+  const accountActions = accountLinks.map(linkButton);
   const sectionLinks = () => sections.map(item => <ButtonLink key={item.id} variant="ghost" href={`#settings-${item.id}`} aria-current={section === item.id ? 'location' : undefined}
     onClick={event => {if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;event.preventDefault();setSection(item.id);document.getElementById(`settings-${item.id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});}}>{item.label}</ButtonLink>);
   const sectionLabel = ar ? 'أقسام الإعدادات' : 'Settings sections';
   return <div className="bt-settings-page"><PageFrame>
-    <PageHeader title={ar ? 'الإعدادات' : 'Settings'} lead={ar ? 'الملف الشخصي واللغة ومظهر بيروت تايم.' : 'Your profile, language and Beirut Time’s appearance.'}
+    <PageHeader title={ar ? 'الإعدادات' : 'Settings'} count={ar ? 'الملف الشخصي والأمان واللغة ومظهر بيروت تايم.' : 'Your profile, security, language and Beirut Time’s appearance.'}
       tabs={<div className="bt-settings-tabs"><HeaderTabs items={sections} value={section} label={sectionLabel} nav onChange={id => {
         setSection(id);
         document.getElementById(`settings-${id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
       }}/></div>}
       actions={<ButtonLink prefetch variant="outline" href={`/${locale}/watches`}>{ar ? 'العودة إلى الساعات' : 'Back to watches'}</ButtonLink>}/>
     <PageBody><AnswerArrival view="settings"><div className="bt-settings-layout">
-      <aside className="bt-settings-index"><Card><nav aria-label={sectionLabel}>{sectionLinks()}</nav><p className="bt-text">{ar ? 'تُحفظ تفضيلات المظهر واللغة في هذا المتصفح.' : 'Appearance and language are kept in this browser.'}</p></Card></aside>
+      <aside className="bt-settings-index"><Card><nav aria-label={sectionLabel}>{sectionLinks()}</nav></Card></aside>
       <div className="bt-page-example-stack">
       <section id="settings-profile"><Card><h2 className="bt-heading">{profile}</h2>
-        {sessionState === 'restoring' ? <Skeleton size="title"/> : session ? <><Avatar name={session.account.display_name} label={profile}/><p className="bt-text">{session.account.display_name}</p><p className="bt-text"><bdi dir="ltr">{session.account.email}</bdi></p></> :
+        {sessionState === 'restoring' ? <Skeleton size="title"/> : session ? <><Avatar name={session.account.display_name} label={profile}/><p className="bt-text">{session.account.display_name}</p><p className="bt-text"><bdi dir="ltr">{session.account.email}</bdi></p>{accountActions}</> :
           <State kind={sessionState === 'unavailable' ? 'error' : 'empty'} headingLevel={3}
-            title={sessionState === 'unavailable' ? (ar ? 'تعذر استعادة جلستك.' : 'Your session could not be restored.') : (ar ? 'تصفح كزائر' : 'Browse as a guest')}
-            body={ar ? 'افتح الحساب لتسجيل الدخول أو إعادة المحاولة.' : 'Open Account to sign in or try again.'}/>}
-        <ButtonLink prefetch variant="outline" href={`/${locale}/account`}>{session ? (ar ? 'إدارة الحساب' : 'Manage account') : (ar ? 'تسجيل الدخول' : 'Sign in')}</ButtonLink>
+            title={sessionState === 'unavailable' ? (ar ? 'تعذر استعادة جلستك.' : 'Your session could not be restored.') : (ar ? 'أنت تتصفح كزائر.' : 'You are browsing as a guest.')}
+            body={sessionState === 'unavailable' ? (ar ? 'سجّل الدخول مجدداً أو حاول لاحقاً.' : 'Sign in again or try later.') : (ar ? 'سجّل الدخول أو أنشئ حساباً لحجز الساعات وتقديم العروض.' : 'Sign in or create an account to reserve watches and make offers.')}>{accountActions}</State>}
+      </Card></section>
+      <section id="settings-security"><Card><h2 className="bt-heading">{security}</h2>
+        <p className="bt-text"><Link className={textLink} href={`/${locale}/account/security`}>{ar ? 'تسجيل الدخول بخطوتين' : 'Two-factor sign-in'}</Link></p>
+        <p className="bt-text">{linkButton({href:`/${locale}/account#change-password`,label:ar ? 'تغيير كلمة المرور' : 'Change password',variant:'outline'})}</p>
       </Card></section>
       <section id="settings-language"><Card><h2 className="bt-heading">{language}</h2>
         <Segmented label={language} value={locale} locale={locale} onValueChange={next => {if (next === 'en' || next === 'ar') changeLocale(next);}}
