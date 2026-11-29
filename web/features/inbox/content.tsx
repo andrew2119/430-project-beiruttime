@@ -8,34 +8,54 @@ import ar from './ar.json';
 export type InboxStatus = 'loading'|'ready'|'denied'|'unavailable';
 export type NoticeAction = 'read'|'clear';
 export type InboxContentProps = {
-  locale:Locale;scope:string;status:InboxStatus;data?:Inbox;preferences?:NoticePreferences;
-  pending:boolean;failed:boolean;refused?:boolean;refreshing:boolean;hasPrevious:boolean;
+  locale:Locale;scope:string;status:InboxStatus;data?:Inbox;preferences?:NoticePreferences;preferencesUnavailable?:boolean;
+  pending:boolean;failed:boolean;refused?:boolean;unopened?:ReadonlySet<string>;refreshing:boolean;hasPrevious:boolean;
   onRefresh:()=>void;onPrevious:()=>void;onNext:(cursor:string)=>void;
   onPreference:(enabled:boolean)=>void;onMark:(notice:Notice,action:NoticeAction)=>void;onOpen:(notice:Notice)=>void;
   onRetry:()=>void;
 };
-export function InboxContent({locale,scope,status,data,preferences,pending,failed,refused,refreshing,hasPrevious,onRefresh,onPrevious,onNext,onPreference,onMark,onOpen,onRetry}:InboxContentProps) {
+type Copy = typeof en;
+const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const ORDER = new RegExp(`^/buying\\?reservation_id=(${ID})$`);
+// Exactly the destinations the inbox service sends; anything else stays on the inbox.
+const OPENS = new RegExp(`^/(prices\\?quote_id=${ID}|watches/${ID}|buyer|seller/verification|operations/verification)$`);
+/** The web page a notice's current record opens on, or null when the web serves no such page.
+ * A reservation notice opens its order, where the person pays. */
+export function noticePath(url:string):string|null {
+  const order=ORDER.exec(url);
+  if(order)return `/checkout/${order[1]}`;
+  return OPENS.test(url)?url:null;
+}
+/** The one direct action each notice offers, named for what the person does next. */
+export function noticeAction(kind:Notice['kind'],copy:Copy):string {
+  return {quote_ready:copy.openFeePreview,bid_accepted:copy.openWatch,outbid:copy.bidAgain,reservation_ready:copy.payNow,payment_required:copy.payNow,case_update:copy.openRecord}[kind];
+}
+export function InboxContent({locale,scope,status,data,preferences,preferencesUnavailable,unopened,pending,failed,refused,refreshing,hasPrevious,onRefresh,onPrevious,onNext,onPreference,onMark,onOpen,onRetry}:InboxContentProps) {
   const copy=locale==='ar'?ar:en;
   const blocked=pending||failed;
   if(status==='denied') return <State kind="error" title={copy.accessDenied} body={copy.accessDeniedBody}><Button onClick={onRefresh}>{copy.retry}</Button></State>;
   if(status==='loading'&&!data) return <div role="status" aria-label={copy.loading} aria-busy="true"><RowSkeleton/><RowSkeleton/><RowSkeleton/></div>;
+  const unavailable=status==='unavailable'?<State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button busy={refreshing} onClick={onRefresh}>{copy.retry}</Button></State>:null;
+  // While the inbox has never loaded, only the message and the retry show: no counts, paging or settings.
+  // A later page that fails keeps the full view, so the way back to newer notices stays.
+  if(unavailable&&!data&&!hasPrevious) return unavailable;
   return <div className="l22-inbox">
-    <Card><Switch label={copy.optionalNotices} hint={copy.preferencesInfo} checked={preferences?.optional_enabled??false} disabled={!preferences||blocked} onCheckedChange={onPreference}/></Card>
-    {status==='unavailable'&&<State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button onClick={onRefresh}>{copy.retry}</Button></State>}
+    <Card><Switch label={copy.optionalNotices} hint={preferencesUnavailable?copy.preferencesUnavailable:copy.preferencesInfo} checked={preferences?.optional_enabled??false} disabled={!preferences||blocked} onCheckedChange={onPreference}/></Card>
+    {unavailable}
     {refused&&<State kind="error" title={copy.actionRefused} body={copy.actionRefusedBody}><Button onClick={onRefresh}>{copy.refreshInbox}</Button></State>}
     {failed&&<State kind="error" title={copy.actionUncertain} body={copy.actionUncertainBody}><Button disabled={pending} onClick={onRetry}>{copy.retrySameAction}</Button></State>}
     {pending&&<p role="status" className="bt-text">{copy.pending}</p>}
     <div className="l22-inbox-actions"><p className="bt-text">{copy.total}: <span className="bt-number">{formatNumber(data?.total_count,locale)}</span> · {copy.unread}: <span className="bt-number">{formatNumber(data?.unread_count,locale)}</span></p><Button variant="outline" busy={refreshing} onClick={onRefresh}>{copy.refreshInbox}</Button></div>
     {data&&<AnimatedList scopeKey={scope} items={data.items} getKey={notice=>notice.id} empty={<Card><State title={copy.emptyInbox} body={copy.emptyInboxBody}/></Card>}>
-      {notice=><Card><article className="l22-inbox-notice">
+      {notice=><Card><article className="l22-inbox-notice" aria-labelledby={`notice-${notice.id}`}>
         <div className="l22-inbox-actions"><Badge>{notice.required?copy.required:copy.optional}</Badge><span className="bt-text">{notice.read_at?copy.read:copy.unread}</span></div>
-        <h2 className="bt-heading">{copy[notice.kind]}</h2>
+        <h2 id={`notice-${notice.id}`} className="bt-heading">{copy[notice.kind]}</h2>
         {notice.sample&&<p className="bt-text">{copy.sampleNotice}</p>}
         <p className="bt-text">{copy.eventTime}: <time dateTime={notice.event_time}>{new Date(notice.event_time).toLocaleString(locale==='ar'?'ar-LB':'en-GB',{timeZone:'Asia/Beirut'})}</time></p>
-        <p className="bt-text"><bdi dir="ltr">{notice.resource_id}</bdi>{notice.resource_revision!==null&&<> · {copy.revision} <span className="bt-number">{formatNumber(notice.resource_revision,locale)}</span></>}</p>
-        <div className="l22-inbox-actions">{!notice.read_at&&<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'read')}>{copy.markRead}</Button>}<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'clear')}>{copy.clearNotice}</Button>{notice.destination?<Button disabled={blocked} onClick={()=>onOpen(notice)}>{copy.openRecord}</Button>:<p className="bt-text">{copy.linkUnavailable}</p>}</div>
+        <div className="l22-inbox-actions">{notice.destination&&!unopened?.has(notice.id)?<Button disabled={blocked} onClick={()=>onOpen(notice)}>{noticeAction(notice.kind,copy)}</Button>:<p className="bt-text">{copy.linkUnavailable}</p>}{!notice.read_at&&<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'read')}>{copy.markRead}</Button>}<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'clear')}>{copy.clearNotice}</Button></div>
       </article></Card>}
     </AnimatedList>}
     <nav className="l22-inbox-actions" aria-label={copy.pages}><Button variant="outline" disabled={!hasPrevious||blocked||refreshing} onClick={onPrevious}>{copy.previousPage}</Button><Button variant="outline" disabled={!data?.next_cursor||blocked||refreshing} onClick={()=>{if(data?.next_cursor)onNext(data.next_cursor);}}>{copy.loadMore}</Button></nav>
+    <Card><section className="l22-inbox-notice" aria-labelledby="inbox-reports"><h2 id="inbox-reports" className="bt-heading">{copy.myReports}</h2><p className="bt-text">{copy.myReportsBody}</p></section></Card>
   </div>;
 }

@@ -1,14 +1,15 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { CreditCard, Inbox as InboxIcon, ReceiptText } from 'lucide-react';
 import type { Notice } from '@contracts/contracts-comms/inbox';
 import { Button, ButtonLink, State } from '@beirut-time/ui/foundation';
-import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
+import { HeaderTabs, PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
 import { ApiError } from '@/lib/api/client';
 import { authenticatedRequest, refreshSession, signInHref, useSession } from '@/features/identity/session';
-import { InboxContent, type NoticeAction } from './content';
+import { InboxContent, noticePath, type NoticeAction } from './content';
 import { inboxBase, inboxRead, noticePreferencesRead } from './reads';
 import en from './en.json';
 import ar from './ar.json';
@@ -20,7 +21,7 @@ function CurrentInbox({scope}:{scope:string}) {
   useEffect(()=>{currentLocale.current=locale;},[locale]);
   const [cursors,setCursors]=useState<(string|null)[]>([null]);
   const inbox=usePageRead(inboxRead(scope,cursors[cursors.length-1])),preferences=usePageRead(noticePreferencesRead(scope));
-  const [pending,setPending]=useState(false),[failed,setFailed]=useState(false),[refused,setRefused]=useState(false);
+  const [pending,setPending]=useState(false),[failed,setFailed]=useState(false),[refused,setRefused]=useState(false),[unopened,setUnopened]=useState<ReadonlySet<string>>(new Set());
   const operationKeys=useRef(new Map<string,string>()),recovery=useRef(new InboxRecovery()),active=useRef(true);
   useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
   const refresh=async()=>{await inbox.refetch();await preferences.refetch();};
@@ -43,11 +44,19 @@ function CurrentInbox({scope}:{scope:string}) {
   const preference=(enabled:boolean)=>{if(preferences.data){const revision=preferences.data.revision;void perform(()=>command(inboxBase+'/preferences',{optional_enabled:enabled,expected_revision:revision},`preferences:${revision}:${enabled}`,'PUT'));}};
   const open=(notice:Notice)=>void perform(async()=>{
     const result=await authenticatedRequest<{url:string}>(`${inboxBase}/${notice.id}/destination`,{accessFingerprint:scope});
-    if(!/^\/(prices|buying|buyer|watches)(\/|\?|$)/.test(result.url))throw new Error('Destination unavailable');
-    if(active.current)router.push(`/${currentLocale.current}${result.url}`);
+    const path=noticePath(result.url);
+    // A link the web does not serve is named on its notice and blocks nothing else.
+    if(!path){if(active.current)setUnopened(current=>new Set(current).add(notice.id));return;}
+    if(active.current)router.push(`/${currentLocale.current}${path}`);
   });
   const denied=[inbox.error,preferences.error].some(error=>error instanceof ApiError&&(error.status===401||error.status===403));
-  return <InboxContent locale={locale} scope={scope} status={denied?'denied':inbox.isPending?'loading':inbox.isError||preferences.isError?'unavailable':'ready'} data={inbox.data} preferences={preferences.data} pending={pending} failed={failed} refused={refused} refreshing={inbox.isFetching||preferences.isFetching} hasPrevious={cursors.length>1} onRefresh={()=>void refresh()} onPrevious={()=>setCursors(current=>current.slice(0,-1))} onNext={cursor=>setCursors(current=>[...current,cursor])} onPreference={preference} onMark={mark} onOpen={open} onRetry={()=>{if(recovery.current.current)void perform(recovery.current.current);}}/>;
+  return <InboxContent locale={locale} scope={scope} status={denied?'denied':inbox.isPending?'loading':inbox.isError?'unavailable':'ready'} data={inbox.data} preferences={preferences.data} preferencesUnavailable={preferences.isError} unopened={unopened} pending={pending} failed={failed} refused={refused} refreshing={inbox.isFetching||preferences.isFetching} hasPrevious={cursors.length>1} onRefresh={()=>void refresh()} onPrevious={()=>setCursors(current=>current.slice(0,-1))} onNext={cursor=>setCursors(current=>[...current,cursor])} onPreference={preference} onMark={mark} onOpen={open} onRetry={()=>{if(recovery.current.current)void perform(recovery.current.current);}}/>;
+}
+
+/** The buying desk's three tabs, kept on the inbox it opens. */
+function DeskTabs({locale,copy}:{locale:string;copy:typeof en}) {
+  const icons={prices:ReceiptText,inbox:InboxIcon,buying:CreditCard},labels={prices:copy.tabPrices,inbox:copy.tabInbox,buying:copy.tabBuying};
+  return <HeaderTabs nav label={copy.tabsLabel} value="inbox" onChange={()=>{}} items={(['prices','inbox','buying'] as const).map(path=>({id:path,label:labels[path],icon:icons[path],href:`/${locale}/${path}`}))}/>;
 }
 
 /** Uses the existing root cache and shell on the personal inbox route. */
@@ -56,5 +65,5 @@ export function CanonicalInboxPage() {
   const [restored,setRestored]=useState(false),[restoreFailed,setRestoreFailed]=useState(false);
   const restore=()=>{setRestoreFailed(false);void refreshSession().then(()=>setRestored(true)).catch(()=>{setRestored(true);setRestoreFailed(true);});};
   useEffect(()=>{let active=true;if(!session)void refreshSession().then(()=>{if(active)setRestored(true);}).catch(()=>{if(active){setRestored(true);setRestoreFailed(true);}});return()=>{active=false;};},[session]);
-  return <PageFrame><PageHeader title={copy.inboxTitle} lead={copy.inboxIntro}/><PageBody>{session?<CurrentInbox key={session.access_fingerprint} scope={session.access_fingerprint}/>:restoreFailed?<State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button onClick={restore}>{copy.retry}</Button></State>:!restored?<State kind="loading" title={copy.loading} body={copy.loadingBody}/>:<State title={copy.signIn} body={copy.signInBody}><ButtonLink href={signInHref('/inbox',locale)}>{copy.signIn}</ButtonLink></State>}</PageBody></PageFrame>;
+  return <PageFrame><PageHeader title={copy.inboxTitle} lead={copy.inboxIntro} tabs={<DeskTabs locale={locale} copy={copy}/>}/><PageBody>{session?<CurrentInbox key={session.access_fingerprint} scope={session.access_fingerprint}/>:restoreFailed?<State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button onClick={restore}>{copy.retry}</Button></State>:!restored?<State kind="loading" title={copy.loading} body={copy.loadingBody}/>:<State title={copy.signIn} body={copy.signInBody}><ButtonLink href={signInHref('/inbox',locale)}>{copy.signIn}</ButtonLink></State>}</PageBody></PageFrame>;
 }
