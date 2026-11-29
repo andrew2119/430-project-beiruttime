@@ -21,7 +21,7 @@
   "retry": "Try again",
   "errorTitle": "Request needs attention",
   "error": "We couldn't complete that. Reload the page to see the watch as it is now, then try again.",
-  "revisionBlocked": "This change was not saved, because the watch's current sale does not allow it. Reload the page to see the latest details.",
+  "revisionBlocked": "This change was not saved, because the watch’s current sale does not allow it. Reload the page to see the latest details.",
   "editPending": "Your last change is still being confirmed. Try saving it again before you start another change.",
   "saleModeFrozen": "Once a watch is published, its way of selling cannot be changed here.",
   "unavailable": "This service is temporarily unavailable. No sale or payment has been assumed.",
