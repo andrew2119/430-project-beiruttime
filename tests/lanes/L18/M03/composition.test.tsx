@@ -18,7 +18,7 @@ it('mounts the route and read adapter without an internal shell or extra provide
 it('declares the public page and uses the shared mounted read',()=>{
  const declaration=JSON.parse(readFileSync('web/features/listing-questions/delivery-contract.json','utf8'));
  expect(Object.keys(declaration).sort()).toEqual(['route','file','view','kind','reason','content','read','proof'].sort());
- expect(declaration).toMatchObject({route:'/questions',file:'web/app/(questions)/questions/page.tsx',view:'web/features/listing-questions/view.tsx',kind:'reads',read:'listing-questions.v1',proof:'owed'});
+ expect(declaration).toMatchObject({route:'/questions',file:'web/app/(questions)/questions/page.tsx',view:'web/features/listing-questions/view.tsx',kind:'reads',read:'web/features/listing-questions/reads.ts#questionsRead',proof:'owed'});
  const source=readFileSync(declaration.view,'utf8');
  expect(source).toContain("from '@/lib/page-speed/read'");
  expect(source).toContain('usePageRead(');
