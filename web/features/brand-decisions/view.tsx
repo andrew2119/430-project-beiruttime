@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Card, State, Textarea, Select, StatusBadge, BidiReference, ButtonLink, AnimatedList } from '@beirut-time/ui';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
+import { businessLabel } from '@/shell/business-name';
 import { useSession, authenticatedRequest, signInHref } from '@/features/identity/session';
 import { useAccessContext } from '@/shell/access-context';
 import { ApiError, request as publicRequest } from '@/lib/api/client';
@@ -29,9 +30,9 @@ export default function BrandDecisions(){
  // Each workspace's own public record names it, however long the public directory grows.
  const businesses=useQuery({queryKey:['brand-workspace-labels',access.fingerprint,organizations],queryFn:async()=>({items:(await Promise.all(organizations.map(id=>publicRequest<{id:string;public_name:string}>(`/api/web/v1/identity/v1/businesses/${encodeURIComponent(id)}`).catch(()=>null)))).filter((item):item is {id:string;public_name:string}=>item!==null)}),enabled:brand,retry:false});
  const brandName=(id:string)=>businesses.data?.items.find(item=>item.id===id)?.public_name;
- const organizationLabel=(id:string)=>brandName(id)??`\u2066${id}\u2069`;
+ const organizationLabel=(id:string)=>{const name=brandName(id);return name?businessLabel(name,locale):`\u2066${id}\u2069`;};
  return <PageLayout><PageHeader title={t.title} count={brand?t.intro:undefined} tools={brand&&organizations.length>1&&<label className="bd-org">{t.organization}<Select aria-label={t.organization} value={org} options={[{value:'',label:t.chooseOrganization},...organizations.map(id=>({value:id,label:organizationLabel(id)}))]} onValueChange={id=>router.push(`/${locale}/business/customizations?organization_id=${encodeURIComponent(id)}`)}/></label>}/>
- {!session?<State title={t.brandsOnly} body={t.signInBody}><ButtonLink href={signInHref('/business/customizations',locale)}>{t.signIn}</ButtonLink></State>:!brand?<State title={t.brandsOnly} body={t.brandsOnlyBody}/>:!org?<State title={t.chooseOrganization} body={t.chooseOrganizationBody}/>:<Board key={`${access.fingerprint}:${org}`} organization={org} brand={brandName(org)??t.yourBrand}/>}
+ {!session?<State title={t.brandsOnly} body={t.signInBody}><ButtonLink href={signInHref('/business/customizations',locale)}>{t.signIn}</ButtonLink></State>:!brand?<State title={t.brandsOnly} body={t.brandsOnlyBody}/>:!org?<State title={t.chooseOrganization} body={t.chooseOrganizationBody}/>:<Board key={`${access.fingerprint}:${org}`} organization={org} brand={businessLabel(brandName(org)??t.yourBrand,locale)}/>}
  </PageLayout>;
 }
 function Board({organization,brand}:{organization:string;brand:string}){

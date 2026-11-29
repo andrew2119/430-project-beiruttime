@@ -12,6 +12,9 @@ export const copy = {
     inspect:'Inspect operation and reason reference',close:'Close',reason:'Reason reference',subject:'Resource',watch:'Watch',occurred:'Recorded at',nextActor:'Responsible person',nextReview:'Next review',missing:'Not recorded',
     scope_changed:'Scope changed',permission_changed:'Permission changed',record_changed:'Record changed',review_recorded:'Review recorded',awaiting_owner:'Awaiting owner',
     signIn:'Sign in to continue',account:'Open account',filter:'Filter options',select:'Choose',noOptions:'No options',noOptionsBody:'Try another filter.',
+    business:'Business',chooseBusiness:'Choose a business',businessHint:'Choose the business whose records to query.',
+    businessesLoading:'Loading businesses',businessesUnavailable:'The business list cannot be read right now. Retry to choose a business.',
+    businessRequired:'Choose a business to query.',
   },
   ar:{title:'مراجع التدقيق التشغيلي',intro:'مراجع خاصة فقط. افتح سجل الجهة المسؤولة الحالي لفحص التغيير.',
     organization:'المؤسسة المحددة',actor:'مرجع الشخص (اختياري)',resource:'مرجع السجل (اختياري)',outcome:'النتيجة',all:'جميع النتائج',
@@ -26,5 +29,8 @@ export const copy = {
     inspect:'فحص العملية ومرجع السبب',close:'إغلاق',reason:'مرجع السبب',subject:'السجل',watch:'الساعة',occurred:'وقت التسجيل',nextActor:'الشخص المسؤول',nextReview:'المراجعة التالية',missing:'غير مسجل',
     scope_changed:'تغير النطاق',permission_changed:'تغير الإذن',record_changed:'تغير السجل',review_recorded:'سُجلت المراجعة',awaiting_owner:'بانتظار الجهة المسؤولة',
     signIn:'سجّل الدخول للمتابعة',account:'افتح الحساب',filter:'تصفية الخيارات',select:'اختر',noOptions:'لا توجد خيارات',noOptionsBody:'جرّب تصفية أخرى.',
+    business:'النشاط التجاري',chooseBusiness:'اختر نشاطاً تجارياً',businessHint:'اختر النشاط التجاري الذي تريد الاستعلام عن سجلاته.',
+    businessesLoading:'جارٍ تحميل الأنشطة التجارية',businessesUnavailable:'لا يمكن قراءة قائمة الأنشطة التجارية حالياً. أعد المحاولة لاختيار نشاط تجاري.',
+    businessRequired:'اختر نشاطاً تجارياً للاستعلام.',
   },
 } as const;
