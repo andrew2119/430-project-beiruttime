@@ -127,8 +127,20 @@ export function safeReturnPath(value: string | null): string {
   try { parsed = new URL(value, 'https://beirut-time.invalid'); } catch { return '/account'; }
   if (parsed.origin !== 'https://beirut-time.invalid' || /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(parsed.pathname)) return '/account';
   const path = (parsed.pathname.replace(/^\/(en|ar)(?=\/|$)/, '') || '/') + parsed.search;
-  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/cancellations','/custom-requests','/consent','/account','/inbox','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
+  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/cancellations','/custom-requests','/consent','/account','/inbox','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation',
+    '/about','/auction-policy','/brand-quotes','/care','/help','/image-credits','/offers','/passports','/questions','/repair-quotes','/sell','/sellers','/settings','/seller/lifecycle','/seller/payout-recipient','/seller/withdrawals','/operations/auction-exceptions','/operations/audit','/operations/inspections'];
   return allowed.some(prefix => path === prefix || path.startsWith(prefix + '/') || path.startsWith(prefix + '?')) ? path : '/account';
+}
+/** Each person's own start page after sign-in. One home per role: operators
+ * the operations desk, dealers and brands their shop, approved private sellers
+ * their selling workspace, and every other signed-in person My buying. Someone
+ * holding several roles lands on the first of these that is theirs. */
+export function landingPath(session: Session | null): string {
+  const roles = session?.principal.roles ?? [];
+  const member = session?.principal.organization_grants?.some(grant => grant.roles.some(role => role === 'dealer' || role === 'brand')) ?? false;
+  if (roles.includes('operator')) return '/operations/dashboard';
+  if (member || roles.includes('dealer') || roles.includes('brand') || roles.includes('private_seller')) return '/seller/dashboard';
+  return '/buyer';
 }
 export function signInHref(next: string, locale: 'en' | 'ar' = 'en') { return `/${locale}/account?next=${encodeURIComponent(safeReturnPath(next))}`; }
 export const accountApi = base;
