@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { settleAtRest } from '../visual/at-rest';
 
 export const catalog = '/api/web/v1/catalog/v1/discovery/watches';
 export type Listing = { id: string; sale_mode: string; demo: boolean; [field: string]: unknown };
@@ -27,4 +28,16 @@ export async function serveCatalog(page: Page, items: Listing[], more: { detail?
       assurance: { kind: 'private_inspection', status: 'pending' }, ...more.detail?.(item),
     });
   });
+}
+
+/**
+ * Opens a catalog page, proves it answered, and waits for its heading and for rest.
+ * The Watches and watch pages draw the list frame, not the shared page frame the general helper waits for.
+ */
+export async function openWatches(page: Page, path: string) {
+  const response = await page.goto(path);
+  expect(response?.status(), `${path} answers`).toBe(200);
+  await expect(page.locator('#main-content h1').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await settleAtRest(page);
 }
