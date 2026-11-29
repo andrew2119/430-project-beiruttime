@@ -6,7 +6,7 @@ export type ScheduleReview={starts:import('@/gateway/beirut-time').BeirutInstant
 export const reviewSchedule=(starts:string,ends:string,owner:string,signal?:AbortSignal)=>authenticatedRequest<ScheduleReview>('/api/web/v2/auction-schedules',{method:'POST',accessFingerprint:owner,signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({starts_local:starts,ends_local:ends,review_only:true})});
 import type { AuctionSnapshot, AuctionOutcome as Outcome } from '@contracts/contracts-auction/core';
 export type { AuctionOutcome as Outcome } from '@contracts/contracts-auction/core';
-export type Auction = AuctionSnapshot & {mode?:'bidding'|'listing_edit_pending'|'first_bid_pending'|'prebid_pending'|'prebid_reserved'|'closed_no_sale'|'closed_winner'|'cancellation_pending'|'cancelled'};
+export type Auction = AuctionSnapshot & {mode?:'bidding'|'listing_edit_pending'|'first_bid_pending'|'prebid_pending'|'prebid_reserved'|'closed_no_sale'|'closed_winner'};
 // Mode/end-version are an explicit v2 projection; strict v1 DTOs intentionally omit them.
 async function readCurrent<T>(suffix:string,signal?:AbortSignal):Promise<T>{
   try{return await request<T>(`/api/web/v1/auction/v2/auctions${suffix}`,{signal});}

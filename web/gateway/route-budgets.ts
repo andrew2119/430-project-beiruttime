@@ -397,12 +397,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // extension-policy/routes uses the 1.2 s Auction dependencies principal
   // lookup, then reads the lot and database clock on one pool connection.
   ['auction', 'GET', '/v2/seller/auctions/:id/policy', standardCallMs + pooledReadMs + dbCommandMs + localWorkMs],
-  // kernel-v2/exceptions uses the 1.2 s seller principal lookup, then reads the
-  // operation and lot on one connection. Its transaction uses the operation lock
-  // and replay read, the kernel's two locks, lot lock, retained read, clock, lot
-  // update and receipt insert, the lot re-read, one outbox insert and two receipt commands.
-  ['auction', 'POST', '/v1/auctions/:id/exceptions',
-    standardCallMs + pooledReadMs + dbCommandMs + transactionMs(13) + localWorkMs],
 
   // allocation/routes orders and operation resolve the principal via
   // orders_dependencies (1.2 s) and each runs one pool query.
@@ -429,6 +423,10 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['communications', 'GET', '/v1/seller/workspace', 2 * 1500 + localWorkMs],
   ['communications', 'GET', '/v1/operator-workspace/queues', 3 * standardCallMs + localWorkMs],
   ['communications', 'GET', '/v1/operator-workspace/queues/:key', 2 * standardCallMs + localWorkMs],
+  // Audit references check the principal before and after one parallel owner
+  // wave, at 0.8 s per Identity call, and wait 0.9 s for the owners.
+  ['communications', 'GET', '/v1/audit-references', 2 * 800 + 900 + localWorkMs],
+  ['communications', 'GET', '/v1/audit-references/operations/:id', 2 * 800 + 900 + localWorkMs],
   // Communications runtime main uses 1.2 s for each call. Readiness resolves
   // principal, reservation and quote, then purchase-readiness/routes reads
   // saved drafts in one pool query.

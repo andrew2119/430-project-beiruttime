@@ -57,29 +57,6 @@ def test_cancellation_fences_racing_bid_and_can_finish_after_end():
     assert decide(value, 'cancel', NOW - timedelta(seconds=1))[2] == 'cancellation_denied'
 
 
-def live(**changes):
-    value = lot()
-    value.update(starts_at=NOW - timedelta(hours=1), scheduled_ends_at=NOW + timedelta(hours=1),
-                 ends_at=NOW + timedelta(hours=1), end_version=1, **changes)
-    return value
-
-
-@pytest.mark.parametrize('changes,when,expected', [
-    (dict(), NOW, ('bidding', 'succeeded', 'seller_ended')),
-    (dict(), NOW - timedelta(hours=1), ('bidding', 'denied', 'seller_end_denied')),
-    (dict(), NOW - timedelta(hours=2), ('bidding', 'denied', 'seller_end_denied')),
-    (dict(accepted_sequence=1, leader_id=UUID(int=4)), NOW, ('bidding', 'denied', 'bids_present')),
-    (dict(first_bid_confirmed=True), NOW, ('bidding', 'denied', 'bids_present')),
-    (dict(mode='first_bid_pending'), NOW, ('first_bid_pending', 'denied', 'bids_present')),
-    (dict(mode='cancellation_pending'), NOW, ('cancellation_pending', 'denied', 'seller_end_denied')),
-    (dict(mode='listing_edit_pending'), NOW, ('listing_edit_pending', 'denied', 'seller_end_denied')),
-    (dict(), NOW + timedelta(hours=1), ('bidding', 'denied', 'auction_ended')),
-    (dict(mode='cancelled'), NOW, ('cancelled', 'denied', 'auction_final')),
-])
-def test_seller_end_only_ends_a_started_auction_with_no_bids(changes, when, expected):
-    assert decide(live(**changes), 'seller_end', when) == expected
-
-
 class Transaction:
     def __init__(self):
         self.lot = lot()
@@ -95,10 +72,7 @@ class Transaction:
         self.calls.append((sql, args))
         if 'l14_kernel_operations' in sql:
             return self.retained
-        if sql.startswith('UPDATE') and 'ends_at=$2' in sql:
-            self.lot.update(ends_at=args[1], scheduled_ends_at=args[1],
-                            end_version=self.lot['end_version'] + 1, revision=self.lot['revision'] + 1)
-        elif sql.startswith('UPDATE'):
+        if sql.startswith('UPDATE'):
             self.lot.update(mode=args[1], revision=self.lot['revision'] + 1)
         return dict(self.lot)
 
@@ -218,7 +192,7 @@ async def test_pending_requires_responsible_person():
 
 
 @pytest.mark.parametrize('currency', ['LBP', None, 'usd'])
-@pytest.mark.parametrize('action', ['close', 'cancel', 'confirm_cancellation', 'resolve_legacy_no_sale', 'seller_end'])
+@pytest.mark.parametrize('action', ['close', 'cancel', 'confirm_cancellation', 'resolve_legacy_no_sale'])
 @pytest.mark.asyncio
 async def test_non_usd_remains_unchanged_with_retained_reconciliation(currency, action):
     from bt_contracts.auction.core.kernel_v4 import current_state
@@ -283,28 +257,3 @@ def test_close_accepts_upper_money_bound():
                  opening_minor=9_000_000_000_000, current_minor=9_000_000_000_000,
                  reserve_minor=9_000_000_000_000)
     assert decide(value, 'close', NOW) == ('closed_winner', 'succeeded', 'allocation_pending')
-
-
-@pytest.mark.asyncio
-async def test_seller_end_moves_the_fixed_end_to_now_and_keeps_bidding():
-    tx = Transaction()
-    tx.lot = live()
-    receipt = await canonical.execute(tx, command(action='seller_end'), allowed)
-    assert (receipt.state, receipt.code, receipt.mode, receipt.revision) == ('succeeded', 'seller_ended', 'bidding', 2)
-    assert receipt.pending_reason is None and receipt.next_actor is None
-    assert tx.lot['ends_at'] == tx.lot['scheduled_ends_at'] == NOW
-    assert tx.lot['end_version'] == 2 and tx.lot['mode'] == 'bidding'
-    assert decide(tx.lot, 'close', NOW) == ('closed_no_sale', 'succeeded', 'no_sale')
-    assert await canonical.execute(tx, command(action='seller_end'), allowed) == receipt
-    assert sum(sql.startswith('UPDATE') for sql, _ in tx.calls) == 1
-
-
-@pytest.mark.asyncio
-async def test_seller_end_with_a_bid_changes_nothing():
-    tx = Transaction()
-    tx.lot = live(accepted_sequence=1, leader_id=UUID(int=4))
-    original = dict(tx.lot)
-    receipt = await canonical.execute(tx, command(action='seller_end'), allowed)
-    assert (receipt.state, receipt.code) == ('denied', 'bids_present')
-    assert tx.lot == original
-    assert not any(sql.startswith('UPDATE') for sql, _ in tx.calls)

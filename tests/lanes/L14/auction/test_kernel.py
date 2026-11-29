@@ -76,13 +76,6 @@ class Peers:
                 self.auction = body['source_id']
                 self.watch_status = 'fenced'
                 self.committed = legacy
-            elif kind == 'auction_release':
-                # Orders frees only an uncommitted fence held by this same auction.
-                if self.auction != body['source_id'] or self.committed:
-                    self.intents[key] = {'id': str(uuid4()), 'status': 'denied'}
-                    return httpx.Response(200, json=self.intents[key])
-                self.auction = None
-                self.watch_status = 'available'
             else:
                 assert kind == 'first_bid'
                 self.committed = True

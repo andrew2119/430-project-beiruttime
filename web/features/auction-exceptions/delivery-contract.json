@@ -3,8 +3,8 @@
   "file": "web/app/(auction-exceptions)/operations/auction-exceptions/page.tsx",
   "view": "web/features/auction-exceptions/view.tsx",
   "kind": "static",
-  "reason": "Retracting a ceiling and removing a bid change bids other people placed, so neither is built; the route renders a plain refusal without reading any record.",
-  "content": "Bilingual refusal composed with shared PageFrame and PageHeader; it links sellers to their own no-bid cancel and end-early in the auction studio and everyone else to operations support.",
+  "reason": "Current private provider connection is deferred; the route renders the unavailable recovery state without reading private records.",
+  "content": "Bilingual exceptional auction action screen composed with shared PageFrame and PageHeader; current access and bound receipts are required before a request form is available.",
   "read": "none",
   "proof": "owed"
 }

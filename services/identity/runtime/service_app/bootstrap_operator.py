@@ -13,6 +13,7 @@ PERMISSIONS = (
     'identity.private-seller.assign', 'identity.private-seller.review',
     'identity.demo-mail.read',
     'moderation.review', 'moderation.assign', 'moderation.decide',
+    'audit.references.read',
 )
 
 

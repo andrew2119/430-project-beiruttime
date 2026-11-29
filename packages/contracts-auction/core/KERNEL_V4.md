@@ -28,14 +28,6 @@ the scheduled end. A first-bid or listing-edit fence denies ordinary cancellatio
 After any accepted bid cancellation is denied. Lock acquisition decides a race;
 no separate count or unlocked projection authorizes cancellation.
 
-`seller_end` lets the current seller end a live auction early when it has no
-accepted bid, no confirmed first bid and no first-bid fence (`bids_present`
-otherwise). Before the start, or in any other mode, it is `seller_end_denied`;
-the seller cancels instead. `seller_ended` keeps `bidding` and moves the fixed end
-to the locked database time, advancing `end_version` and the revision in the same
-transaction, so the close worker then records no sale. After the end it is
-`auction_ended`. No bid placed by anyone else is ever changed or removed.
-
 At the fixed end, no bids or a public price below reserve means no sale. An unused
 ceiling never meets reserve. A qualifying public leader records a fixed winner;
 allocation is a separate pending operation, never inferred from this receipt.

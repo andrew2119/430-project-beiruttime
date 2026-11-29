@@ -6,7 +6,7 @@ export type KernelCommandV4 = {
   schema_version: 'auction-kernel.v4'; operation_id: string; auction_id: string;
   watch_id: string; actor_id: string; organization_id: string | null;
   expected_revision: number; policy_revision: number;
-  action: 'cancel' | 'confirm_cancellation' | 'close' | 'resolve_legacy_no_sale' | 'seller_end';
+  action: 'cancel' | 'confirm_cancellation' | 'close' | 'resolve_legacy_no_sale';
 };
 export type KernelReceiptV4 = Omit<KernelCommandV4, 'action'> & {
   state: 'succeeded' | 'denied' | 'pending'; code: string;
