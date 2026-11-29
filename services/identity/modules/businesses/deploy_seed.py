@@ -1,10 +1,11 @@
-"""Deploy-applied sample businesses: one made-up sample dealer per sample set, and nothing else.
+"""Deploy-applied sample businesses: each set's staff business, and the demo set's profile-only businesses.
 
 Each is written as the app's own onboarding writes it (business row, its first history entry and the
 onboarded event), marked sample, with the deploy seed as the recorded actor, and every row is entered in
 the seed's ownership record. It is not an assurance or review decision about any real company, and it
 grants nothing by itself: staff access comes only from the membership seed, through the app's own
-membership grant code. A pinned id held by a row the seed did not insert is logged and never touched.
+membership grant code. A profile business gets its own kind and capabilities and nothing else: no member,
+grant, handoff or stock. A pinned id held by a row the seed did not insert is logged and never touched.
 """
 from bt_contracts_core.models import EventEnvelope
 from bt_events import enqueue
@@ -19,15 +20,16 @@ async def apply(settings):
         return {'skipped': 'switch'}
     counts = {'created': 0, 'kept': 0, 'foreign': 0}
     async with demo_seed.transaction(settings.database_url, 'identity-businesses') as tx:
-        for business in demo_seed.businesses():
+        for business in [*demo_seed.businesses(), *demo_seed.profiles()]:
             if await demo_seed.owned(tx, 'l02_businesses', {'id': business.id}, business.key):
                 counts['kept'] += 1
                 continue
             row = await tx.fetchrow(
                 '''INSERT INTO l02_businesses
                 (id,legal_name,public_name,kind,capabilities,assurance_reference,sample,created_by)
-                VALUES($1,$2,$2,'dealer',ARRAY['sales'],$3,true,$4) ON CONFLICT DO NOTHING RETURNING *''',
-                business.id, business.public_name, ASSURANCE, demo_seed.ACTOR)
+                VALUES($1,$2,$2,$3,$4,$5,true,$6) ON CONFLICT DO NOTHING RETURNING *''',
+                business.id, business.public_name, business.kind, list(business.capabilities), ASSURANCE,
+                demo_seed.ACTOR)
             if row is None:
                 demo_seed.report('identity-businesses', f'foreign {business.key}: pinned id already in use')
                 counts['foreign'] += 1
@@ -40,7 +42,7 @@ async def apply(settings):
                 await enqueue(tx, EventEnvelope(
                     type='identity.business-onboarded.v1', source='identity', subject=str(row['id']),
                     request_id=demo_seed.REQUEST_ID,
-                    data={'business_id': str(row['id']), 'kind': 'dealer', 'revision': 1, 'sample': True},
+                    data={'business_id': str(row['id']), 'kind': row['kind'], 'revision': 1, 'sample': True},
                 ), ['catalog', 'service-operations'])
             counts['created'] += 1
     return counts
