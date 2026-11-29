@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the whole site on a throwaway kind cluster, built from this checkout.
+# Run the whole site on a throwaway minikube cluster (docker driver), built from this checkout.
 #
 #   infra/k8s/demo.sh up     build the images, start the cluster, migrate, deploy, smoke check, summary
 #   infra/k8s/demo.sh down   delete the cluster and everything in it
@@ -9,14 +9,14 @@
 #
 # Each step also runs alone: check, tools, images, cluster, secrets, migrate, deploy, smoke, summary,
 # diagnose. .github/workflows/kubernetes.yml runs them one per workflow step.
-# Needs docker with buildx, kind, kubectl, jq, yq, openssl, curl, git and python3.
+# Needs docker with buildx, minikube, kubectl, jq, yq, openssl, curl, git and python3.
 # Every password and signing key is generated in the run, for demo use only, and lives only inside
 # the cluster. Images are built locally and loaded straight into the cluster; no registry is used.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 CLUSTER=${BT_K8S_CLUSTER:-beirut-time}
-CONTEXT=kind-$CLUSTER
+CONTEXT=$CLUSTER   # minikube names the kubectl context after the profile
 NAMESPACE=beirut-time
 SITE=http://127.0.0.1:3000
 WORK=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/beirut-time-k8s
@@ -42,8 +42,10 @@ fail() {
 group() { if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::group::$*"; else echo "== $*"; fi; }
 endgroup() { if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::endgroup::"; fi; }
 
-# Free space on / in KiB, recorded at each stage so the summary shows what the run used.
-disk_mark() { printf '%s\t%s\n' "$1" "$(df -Pk / | awk 'NR == 2 {print $4}')" >>"$WORK/disk.tsv"; }
+# Free space on / in KiB and bytes received so far (Linux only, 0 elsewhere), recorded at each stage so
+# the summary shows what the run used and downloaded.
+received() { cat /sys/class/net/*/statistics/rx_bytes 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'; }
+disk_mark() { printf '%s\t%s\t%s\n' "$1" "$(df -Pk / | awk 'NR == 2 {print $4}')" "$(received)" >>"$WORK/disk.tsv"; }
 
 render() {
   kubectl kustomize infra/k8s >"$WORK/rendered.yaml"
@@ -68,7 +70,16 @@ images_in_manifests() {
   jq -r '[.[] | .spec.template.spec.containers[]?.image] | unique[]' "$WORK/rendered.json"
 }
 
-cluster_exists() { kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; }
+cluster_exists() {
+  minikube profile list --output json 2>/dev/null \
+    | jq -e --arg name "$CLUSTER" 'any(.valid[]?, .invalid[]?; .Name == $name)' >/dev/null
+}
+
+# minikube.yaml as minikube start flags, one per line.
+start_flags() {
+  yq -o=json '.' infra/k8s/minikube.yaml | jq -r '"--driver=\(.driver)", "--nodes=\(.nodes)",
+    "--cpus=\(.cpus)", "--memory=\(.memory)", (.ports[] | "--ports=\(.)")'
+}
 
 # Services whose migration Job completed.
 migrated_services() {
@@ -88,19 +99,19 @@ contains() {
 step_check() {
   compose_config
   render
-  yq -o=json '.' infra/k8s/kind.yaml >"$WORK/kind.json"
-  python3 -I infra/k8s/check.py "$WORK/compose.json" "$WORK/rendered.json" "$WORK/kind.json"
+  yq -o=json '.' infra/k8s/minikube.yaml >"$WORK/minikube.json"
+  python3 -I infra/k8s/check.py "$WORK/compose.json" "$WORK/rendered.json" "$WORK/minikube.json"
 }
 
 step_tools() {
   local tool missing=()
-  for tool in docker kind kubectl jq yq openssl curl git python3; do
+  for tool in docker minikube kubectl jq yq openssl curl git python3; do
     command -v "$tool" >/dev/null || missing+=("$tool")
   done
   [ ${#missing[@]} -eq 0 ] || fail "missing tools: ${missing[*]}"
   docker version --format 'docker {{.Server.Version}}'
   docker buildx version
-  kind version
+  minikube version
   kubectl version --client
   yq --version
   jq --version
@@ -137,20 +148,29 @@ step_images() {
 }
 
 step_cluster() {
-  local images=() image revision
+  local images=() flags=() flag image revision loaded
   disk_mark 'before cluster'
+  while IFS= read -r flag; do flags+=("$flag"); done < <(start_flags)
   if cluster_exists; then
     echo "cluster $CLUSTER already exists; reusing it"
+    minikube start --profile "$CLUSTER" --wait=all
   else
-    kind create cluster --name "$CLUSTER" --config infra/k8s/kind.yaml --wait 120s
+    minikube start --profile "$CLUSTER" "${flags[@]}" --wait=all
   fi
   [ -s "$WORK/rendered.json" ] || render
   while IFS= read -r image; do images+=("$image"); done < <(images_in_manifests)
-  kind load docker-image --name "$CLUSTER" "${images[@]}"
+  minikube --profile "$CLUSTER" image load --daemon "${images[@]}"
   : >"$WORK/images.tsv"
   for image in "${images[@]}"; do
     revision=$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
     [ "$revision" != '<no value>' ] || revision=''
+    # Every pod runs with imagePullPolicy Never, so each image must now be on the node, built from the
+    # same commit (image ids can differ between the two Docker image stores, the labels cannot).
+    loaded=$(minikube --profile "$CLUSTER" ssh -- docker image inspect "$image" \
+      --format "'{{index .Config.Labels \"org.opencontainers.image.revision\"}}'" 2>/dev/null | tr -d '\r') \
+      || fail "$image is not on the minikube node after image load"
+    [ "$loaded" != '<no value>' ] || loaded=''
+    [ "$loaded" = "$revision" ] || fail "$image on the node is from ${loaded:-elsewhere}, here from ${revision:-elsewhere}"
     printf '%s\t%s\t%s\n' "$image" "$(docker image inspect "$image" --format '{{.Id}}')" "$revision" >>"$WORK/images.tsv"
   done
   kubectl --context "$CONTEXT" apply -f infra/k8s/namespace.yaml
@@ -746,10 +766,12 @@ step_summary() {
   if cluster_exists; then
     commit=$(kubectl --context "$CONTEXT" get namespace "$NAMESPACE" -o json 2>/dev/null \
       | jq -r '.metadata.annotations["beirut-time/commit"] // empty' || true)
-    echo "Cluster: kind \`$CLUSTER\`, $(kind version | awk '{print $2}'), Kubernetes \
+    echo "Cluster: minikube \`$CLUSTER\` on the docker driver, $(minikube version --short), Kubernetes \
 $(kubectl --context "$CONTEXT" version -o json 2>/dev/null | jq -r '.serverVersion.gitVersion // "unknown"')."
     echo "Deployed commit recorded on the namespace: \`${commit:-none}\`."
     echo "The site was served at $SITE inside the runner only; the cluster is deleted with the runner."
+    echo "Ports the node publishes: $(docker port "$CLUSTER" 2>/dev/null | sed 's/ -> / on /' | paste -sd ',' - | sed 's/,/, /g')."
+    echo "Memory the node uses now: $(docker stats --no-stream --format '{{.MemUsage}}' "$CLUSTER" 2>/dev/null || echo unknown)."
     echo
     echo '| Running service | Ready | In-cluster address | Image |'
     echo '| --- | --- | --- | --- |'
@@ -776,9 +798,10 @@ $(kubectl --context "$CONTEXT" version -o json 2>/dev/null | jq -r '.serverVersi
   if [ -s "$WORK/disk.tsv" ]; then
     disk_mark 'end of run'
     echo
-    echo '| Stage | Free disk on / |'
-    echo '| --- | --- |'
-    awk -F '\t' '{ printf "| %s | %.1f GiB |\n", $1, $2 / 1048576 }
+    echo '| Stage | Free disk on / | Downloaded since the start |'
+    echo '| --- | --- | --- |'
+    awk -F '\t' 'NR == 1 { net = $3 } { printf "| %s | %.1f GiB | %s |\n", $1, $2 / 1048576,
+      ($3 > 0 ? sprintf("%.2f GiB", ($3 - net) / 1073741824) : "not measured here") }
       NR == 1 || $2 < low { low = $2 } NR == 1 { first = $2 } { last = $2 }
       END { printf "\nMost disk the run used at once: %.1f GiB; still in use at the end: %.1f GiB.\n",
             (first - low) / 1048576, (first - last) / 1048576 }' "$WORK/disk.tsv"
@@ -813,7 +836,7 @@ step_diagnose() {
 }
 
 step_down() {
-  if cluster_exists; then kind delete cluster --name "$CLUSTER"; else echo "no cluster $CLUSTER"; fi
+  if cluster_exists; then minikube delete --profile "$CLUSTER"; else echo "no cluster $CLUSTER"; fi
 }
 
 step_up() {

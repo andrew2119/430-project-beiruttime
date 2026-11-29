@@ -1,4 +1,5 @@
-# Deploys the whole site to a throwaway Kubernetes cluster (kind) on the runner and smoke checks it.
+# Deploys the whole site to a throwaway Kubernetes cluster (minikube, docker driver) on the runner and
+# smoke checks it.
 # Images are built here and loaded straight into the cluster, every password and key is generated in
 # the run for demo use only, and the cluster is gone when the runner is. The token can only read:
 # the run's logs and job summary go to its run page, and nothing is written to the repository.
@@ -74,6 +75,11 @@ jobs:
       - name: Summary
         if: ${{ !cancelled() }}
         run: infra/k8s/demo.sh summary >> "$GITHUB_STEP_SUMMARY"
+
+      # Reads registry manifests and HTTP headers only; the Mac list in infra/k8s/MAC.md comes from it.
+      - name: List the downloads for a Mac
+        if: ${{ !cancelled() && steps.cluster.outcome == 'success' }}
+        run: infra/k8s/downloads.sh >> "$GITHUB_STEP_SUMMARY"
 
       - name: Diagnostics
         if: ${{ failure() && steps.cluster.outcome == 'success' }}

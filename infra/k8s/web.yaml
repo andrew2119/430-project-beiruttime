@@ -1,5 +1,5 @@
-# The site, the demo's one entry point: http://127.0.0.1:3000 through the kind port mapping in
-# kind.yaml. It runs the image's own command, as Railway does; health check is infra/railway/web.json,
+# The site, the demo's one entry point: http://127.0.0.1:3000 through the port minikube publishes,
+# set in minikube.yaml. It runs the image's own command, as Railway does; health check is infra/railway/web.json,
 # environment and limits are Compose. infra/k8s/check.py fails the run when this file drifts.
 apiVersion: apps/v1
 kind: Deployment

@@ -1,17 +1,17 @@
 """Fail when the Kubernetes demo drifts from the Railway and Compose definitions it mirrors.
 
-Usage: python3 infra/k8s/check.py <compose-config.json> <rendered-manifests.json> <kind-cluster.json>
+Usage: python3 infra/k8s/check.py <compose-config.json> <rendered-manifests.json> <minikube-settings.json>
 
 The first file is the merged local stack, `infra/foundation/compose.sh config --format json`.
 The second is `kubectl kustomize infra/k8s` as one JSON array (`yq ea -o=json '[.]'`).
-The third is infra/k8s/kind.yaml as JSON (`yq -o=json`).
+The third is infra/k8s/minikube.yaml as JSON (`yq -o=json`).
 `infra/k8s/demo.sh check` produces all three and runs this script.
 It also reads infra/railway/*.json, infra/foundation/postgres-init.sh and infra/k8s/kustomization.yaml
 itself. This script needs only the Python standard library; producing its inputs needs Compose,
 kubectl and yq, but no cluster.
 
 What it holds the demo to, beyond matching Railway and Compose:
-- the only way in from outside the cluster is kind's one mapping of the site's NodePort to
+- the only way in from outside the cluster is minikube's one published port, the site's NodePort on
   127.0.0.1:3000; every other Service stays inside the cluster, and no Service sets externalIPs,
   a load balancer or any other way out;
 - the stack is exactly the namespace, one Deployment, Job and Service per Railway service, and the
@@ -419,18 +419,20 @@ def check_web(railway, compose, objects):
     return origins
 
 
-# The whole kind cluster: one node, and one port published on the machine, the site on loopback.
-KIND_CLUSTER = {
-    'kind': 'Cluster',
-    'apiVersion': 'kind.x-k8s.io/v1alpha4',
-    'nodes': [{'role': 'control-plane', 'extraPortMappings': [
-        {'containerPort': NODE_PORT, 'hostPort': SITE_PORT, 'listenAddress': '127.0.0.1', 'protocol': 'TCP'}]}],
+# The whole minikube cluster: one node on the docker driver with all of Docker's CPUs and memory, and
+# one port published on the machine, the site's NodePort on loopback.
+MINIKUBE = {
+    'driver': 'docker',
+    'nodes': 1,
+    'cpus': 'max',
+    'memory': 'max',
+    'ports': [f'127.0.0.1:{SITE_PORT}:{NODE_PORT}'],
 }
 
 
-def check_kind(cluster):
-    expect(cluster == KIND_CLUSTER, 'kind.yaml', f'must be exactly one node publishing NodePort {NODE_PORT} on '
-           f'127.0.0.1:{SITE_PORT} and nothing else, {json.dumps(KIND_CLUSTER)}; found {json.dumps(cluster)}')
+def check_minikube(settings):
+    expect(settings == MINIKUBE, 'minikube.yaml', f'must be exactly one docker-driver node publishing NodePort '
+           f'{NODE_PORT} on 127.0.0.1:{SITE_PORT} and nothing else, {json.dumps(MINIKUBE)}; found {json.dumps(settings)}')
 
 
 def check_postgres(compose, objects, databases):
@@ -476,7 +478,7 @@ def check_postgres(compose, objects, databases):
 def check_kustomization(objects):
     text = (K8S / 'kustomization.yaml').read_text()
     listed = set(re.findall(r'^\s*-\s+(\S+\.yaml)\s*$', text, re.M))
-    present = {p.relative_to(K8S).as_posix() for p in K8S.rglob('*.yaml')} - {'kustomization.yaml', 'kind.yaml'}
+    present = {p.relative_to(K8S).as_posix() for p in K8S.rglob('*.yaml')} - {'kustomization.yaml', 'minikube.yaml'}
     expect(listed == present, 'kustomization.yaml', f'resources must list every manifest: missing '
            f'{sorted(present - listed)}, unknown {sorted(listed - present)}')
     for (kind, name), item in sorted(objects.items()):
@@ -488,10 +490,10 @@ def check_kustomization(objects):
             expect(deep(item, 'metadata', 'namespace') == NAMESPACE, where, f'must live in namespace {NAMESPACE}')
 
 
-def main(compose_path, rendered_path, kind_path):
+def main(compose_path, rendered_path, minikube_path):
     compose = json.loads(Path(compose_path).read_text()).get('services') or {}
     objects = index(json.loads(Path(rendered_path).read_text()))
-    check_kind(json.loads(Path(kind_path).read_text()))
+    check_minikube(json.loads(Path(minikube_path).read_text()))
     railway = {p.stem: json.loads(p.read_text()) for p in sorted((ROOT / 'infra/railway').glob('*.json'))}
     services = sorted(name for name in railway if name != 'web')
     databases = init_databases()

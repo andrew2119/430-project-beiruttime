@@ -1,13 +1,14 @@
 # Kubernetes demo
 
-The whole site (the nine services, their migrations, one Postgres and the web front end) on a throwaway [kind](https://kind.sigs.k8s.io/) cluster, built from the current checkout.
+The whole site (the nine services, their migrations, one Postgres and the web front end) on a throwaway [minikube](https://minikube.sigs.k8s.io/) cluster on the docker driver, built from the current checkout.
 
 ```sh
 infra/k8s/demo.sh up     # build, start, migrate, deploy and smoke check; the site is at http://127.0.0.1:3000
 infra/k8s/demo.sh down   # delete the cluster and everything in it
 ```
 
-It needs Docker with buildx, kind, kubectl, jq, yq, openssl, curl, git and python3.
+It needs Docker with buildx, minikube, kubectl, jq, yq, openssl, curl, git and python3.
+On an Apple silicon Mac, `infra/k8s/start-mac.sh` checks all of that, asks before installing anything, and then runs `up`; `MAC.md` lists every download with its size.
 Every password and signing key is generated in the run for demo use only and stays inside the cluster.
 A new cluster starts with empty databases, and they disappear with the cluster.
 `up` reuses a cluster that already exists, with its Secrets and database data, so run `down` first for a fresh start.
@@ -21,13 +22,15 @@ A newer pull request run cancels the one in progress, whichever pull request it 
 
 | File | What it is |
 | --- | --- |
-| `kind.yaml` | One-node cluster; publishes the site on 127.0.0.1:3000 only. |
+| `minikube.yaml` | One-node cluster on the docker driver; publishes the site on 127.0.0.1:3000 only. |
 | `kustomization.yaml` | The stack: `kubectl kustomize infra/k8s` renders every object below. |
 | `namespace.yaml` | The `beirut-time` namespace everything lives in. |
 | `postgres.yaml` | Postgres with the Compose image, init script and health check. |
 | `services/<service>.yaml` | Per service: its migration Job, its Deployment and its in-cluster address. |
 | `web.yaml` | The site and its NodePort, the demo's one entry point. |
 | `demo.sh` | Every step, from building the images to the smoke check and the run summary. |
+| `downloads.sh` | Lists what a Mac downloads to run the demo, with sizes, from registry manifests and HTTP headers only. |
+| `start-mac.sh` | Starts the demo on an Apple silicon Mac with Docker Desktop. |
 | `check.py` | Fails when a manifest drifts from `infra/railway/` or the Compose stack, or when the cluster would publish anything beyond the site on 127.0.0.1:3000. |
 
 When a service gains a variable in Compose or a new command in `infra/railway/<service>.json`, or a new service appears, `demo.sh check` names what to change here.
