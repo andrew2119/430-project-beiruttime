@@ -556,6 +556,35 @@ class NativeWalkthroughTests(unittest.TestCase):
             self.walk.call('service-operations', 'POST', '/v1/directory/choices')
         self.client.request.assert_not_called()
 
+    def directory_walk(self, customization):
+        self.walk.state['businesses'] = {'dealer': {'id': 'dealer-reference'}, 'brand': {'id': 'brand-reference'}}
+        self.walk.state['directory'] = {kind: {'organization_id': kind + '-reference', 'revision': 1, 'published': True}
+                                        for kind in ('dealer', 'brand')}
+        self.walk.state['service_choice'] = {'id': 'choice-reference'}
+        servicing = {'items': [{'organization_id': kind + '-reference', 'revision': 1, 'capabilities': ['maintenance']}
+                               for kind in ('dealer', 'brand')]}
+        reads = {'/v1/directory/businesses': servicing, '/v1/directory/businesses?purpose=servicing': servicing,
+                 '/v1/directory/businesses?purpose=customization': {'items': customization},
+                 '/v1/directory/choices/current': {'choice': {'id': 'choice-reference'}}}
+        return patch.object(self.walk, 'call', side_effect=lambda service, method, route, actor=None: reads[route])
+
+    def test_completed_directory_requires_the_published_brand_under_customization(self):
+        # Regression: the hosted brand showed customization nowhere, and the walk's reconcile read never looked.
+        with self.directory_walk([]):
+            with self.assertRaises(AssertionError):
+                self.walk.reconcile_phase('directory')
+        unpublished = [{'organization_id': 'brand-reference', 'revision': 2, 'capabilities': ['customization']}]
+        with self.directory_walk(unpublished):
+            with self.assertRaises(AssertionError):
+                self.walk.reconcile_phase('directory')
+
+    def test_completed_directory_accepts_each_published_care_profile(self):
+        with self.directory_walk([{'organization_id': 'brand-reference', 'revision': 1, 'capabilities': ['customization']}]) as call:
+            self.walk.reconcile_phase('directory')
+        self.assertEqual([item.args[2] for item in call.call_args_list], [
+            '/v1/directory/businesses?purpose=servicing', '/v1/directory/businesses?purpose=customization',
+            '/v1/directory/choices/current'])
+
     def test_bid_phase_recovers_lost_second_response(self):
         self.walk.state['auctions'] = {'DEMO-WATCH-01': {'auction_id': 'lot'}}
         prices = [10000, 11000, 12000, 16000, 20000, 20000, 20000]

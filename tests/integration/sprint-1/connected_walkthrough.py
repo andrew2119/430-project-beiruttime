@@ -302,9 +302,16 @@ class Walkthrough:
             assert current['quote_id'] == reservation['quote']['id']
             assert current['total_minor'] == reservation['quote']['payable_minor']
         elif phase == 'directory':
-            public = self.call('service-operations', 'GET', '/v1/directory/businesses')
-            assert {row['organization_id'] for row in public['items']} == {
-                row['id'] for row in self.state['businesses'].values()}
+            # Every business showing a care capability has a published care profile, and each list shows exactly the businesses that published it.
+            published = {self.state['businesses'][kind]['id']: profile for kind, profile in self.state['directory'].items() if profile['published']}
+            expected = {'servicing': {row['id'] for row in self.state['businesses'].values()},
+                        'customization': {self.state['businesses']['brand']['id']}}
+            for purpose, organizations in expected.items():
+                public = self.call('service-operations', 'GET', '/v1/directory/businesses?purpose=' + purpose)
+                assert {row['organization_id'] for row in public['items']} == organizations, (purpose, public)
+                for row in public['items']:
+                    assert row['organization_id'] in published and row['revision'] == published[row['organization_id']]['revision'], (purpose, row)
+                    assert any((item == 'customization') == (purpose == 'customization') for item in row['capabilities']), (purpose, row)
             current = self.call('service-operations', 'GET', '/v1/directory/choices/current', 'buyer-a')
             assert current['choice'] == self.state['service_choice']
         elif phase == 'request':
