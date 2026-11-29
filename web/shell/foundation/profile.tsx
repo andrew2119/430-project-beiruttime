@@ -22,13 +22,14 @@ export function ShellProfile({locale,path}: {locale:Locale;path:string}) {
   // A dealer or brand member sees which business they work for; everyone else sees their email.
   const business = useBusinessName();
   const detail = business ? <bdi>{business}</bdi> : session?.account.email?.trim() || t.browse;
-  const settingsHere = shellPath(path) === '/settings';
+  const here = shellPath(path);
+  const settingsHere = here === '/settings', accountHere = here === '/account' || here.startsWith('/account/');
   return <div className="bt-shell-profile">
     <div className="bt-profile-identity"><Avatar name={name} label={name} size="compact"/><div className="bt-profile-copy"><p className="bt-profile-name">{name}</p><p className="bt-profile-detail">{detail}</p></div>
       <ButtonLink href={`/${locale}/settings`} variant="ghost" size="icon" className="bt-profile-action" aria-label={t.settings} aria-current={settingsHere ? 'page' : undefined}><Settings aria-hidden="true"/></ButtonLink>
       <ThemeSwitch lightLabel={t.light} darkLabel={t.dark}/>
     </div>
-    <DestinationLink href={`/${locale}/account`} label={session ? t.account : t.signIn} icon="account" active={shellPath(path) === '/account'} path={path} appearance="foot"/>
+    <DestinationLink href={`/${locale}/account`} label={session ? t.account : t.signIn} icon="account" active={accountHere} path={path} appearance="foot"/>
     <LocaleControl locale={locale}/>
     <ShellInstall locale={locale}/>
     {state === 'unavailable' && <State kind="error" headingLevel={3} title={t.unavailable} body={t.keepBrowsing}><Button variant="ghost" className="bt-destination bt-destination-foot" onClick={()=>void refreshSession().catch(()=>toast.error(t.unavailable))}><RotateCw className="bt-shell-foot-glyph" aria-hidden="true"/>{t.retry}</Button></State>}
