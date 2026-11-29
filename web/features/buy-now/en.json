@@ -2,7 +2,6 @@
   "hold": "Place reconciliation hold",
   "holdHelp": "A safety hold preserves the physical commitment while an unknown financial result is reconciled. It does not mark payment or release the watch.",
   "receipt": "Custody receipt reference (not release)",
-  "sample": "Sample watch content. Reservations use the live database.",
   "title": "Reserve your watch",
   "eyebrow": "Exclusive Buy Now",
   "intro": "One physical watch. One buyer reservation. Confirm a current quote before continuing.",

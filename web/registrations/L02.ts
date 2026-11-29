@@ -73,6 +73,24 @@ export default {
     },
     {
       service: "identity",
+      path: "/v2/businesses",
+      methods: ["GET"],
+      roles: ["public"],
+    },
+    {
+      service: "identity",
+      path: "/v2/businesses/manage/records",
+      methods: ["GET"],
+      roles: ["operator"],
+    },
+    {
+      service: "identity",
+      path: "/v2/businesses/:id/memberships",
+      methods: ["GET"],
+      roles: ["dealer", "brand", "operator"],
+    },
+    {
+      service: "identity",
       path: "/v1/memberships",
       methods: ["POST"],
       roles: ["operator"],
@@ -122,6 +140,24 @@ export default {
     {
       service: "identity",
       path: "/v1/private-reviews/:id",
+      methods: ["GET"],
+      roles: ["buyer", "private_seller", "operator"],
+    },
+    {
+      service: "identity",
+      path: "/v2/private-reviews",
+      methods: ["GET"],
+      roles: ["operator"],
+    },
+    {
+      service: "identity",
+      path: "/v2/private-reviews/mine",
+      methods: ["GET"],
+      roles: ["buyer", "private_seller", "operator"],
+    },
+    {
+      service: "identity",
+      path: "/v2/private-reviews/:id",
       methods: ["GET"],
       roles: ["buyer", "private_seller", "operator"],
     },

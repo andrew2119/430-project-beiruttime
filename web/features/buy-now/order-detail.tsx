@@ -91,7 +91,7 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
     {detail.isPending&&uuid.test(id)&&<Card><LoadingRows label={t.loading}/></Card>}
     {detail.error&&<Card><SectionState title={errorText(detail.error,t)} kind="error"><Button chonk size="sm" onClick={()=>void detail.refetch()}>{t.reload}</Button></SectionState></Card>}
     {record&&<div className="checkout-grid">
-      <Card className="checkout-result"><CardHead title={record.state==='paid_held'?financialTitle:t[record.state]} icon={ShoppingBag}/>{record.is_demo&&<p>{t.sample}</p>}
+      <Card className="checkout-result"><CardHead title={record.state==='paid_held'?financialTitle:t[record.state]} icon={ShoppingBag}/>
         <dl><dt>{t.watch}</dt><dd><BidiReference>{record.watch_id}</BidiReference></dd>
           <dt>{t.total}</dt><dd><BidiReference>{formatQuotedMoney(record.total_minor,record.currency,locale)}</BidiReference></dd>
           <dt>{t.deadline}</dt><dd>{record.deadline?<time dateTime={record.deadline}>{new Date(record.deadline).toLocaleString(locale,{timeZone:'Asia/Beirut'})}</time>:t.notificationPending}</dd>
