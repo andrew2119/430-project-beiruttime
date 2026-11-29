@@ -376,12 +376,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/features/auction-management/bid-slot.tsx": {
-    "sha256": "d14aa8ce9b0e8809631db77f0188e21bebb0dc432a3e172194c7060235e03904",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "web/features/auction-management/notices-slot.tsx": {
     "sha256": "3d3caa70d663049f2ace694da51b00190255aae0aaeb1e1b12283f4194eb5ae9",
     "counts": {
@@ -447,12 +441,6 @@
   },
   "web/features/pricing/buying.tsx": {
     "sha256": "10cc9d083ce567a5322258a40ebd68a3145206b4f8f349d59afb15f43660f4ac",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
-  "web/features/proxy-bid/proxy-bid.tsx": {
-    "sha256": "fb37c3f8bf18880df7f6b096ad583585732fed6c74b23d513b17fc31f6e6ce99",
     "counts": {
       "bt-style-opaque": 1
     }
