@@ -107,7 +107,7 @@
         "root-import": 1
       },
       "web/features/audit-references/screen.tsx": {
-        "flat-action": 9
+        "flat-action": 7
       },
       "web/features/authorized-work/view.tsx": {
         "flat-action": 6
