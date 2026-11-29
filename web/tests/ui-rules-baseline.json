@@ -542,14 +542,6 @@
       "bt-stack-escape": 1
     }
   },
-  "web/styles/motion.css": {
-    "sha256": "ca73ac8abb2114fb27f1ee0ff82685590a7fff849e1a103dccdea5fade86f497",
-    "counts": {
-      "bt-slow-start": 4,
-      "bt-motion-literal": 2,
-      "bt-touch-hover": 3
-    }
-  },
   "web/styles/page-header.css": {
     "sha256": "52eec6b10f486a6cc3ac5eaea6b481230fec50fcc4d3b5565105019f332e2217",
     "counts": {

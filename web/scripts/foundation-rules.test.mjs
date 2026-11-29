@@ -47,7 +47,7 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/base.css'];
+const RELEASED = ['web/styles/base.css', 'web/styles/motion.css'];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
 const LEGACY_FOLDERS = ['packages/ui/src', 'web/styles', 'web/shell/primitives.tsx'];
@@ -76,7 +76,7 @@ test('legacy components and styles keep exact reviewed bytes across the single m
     assert.equal(hashSource(git('show',`${CLEANUP_FOUNDATION}:${file}`)),original[file]);
     assert.equal(git('show',`${CLEANUP_FOUNDATION}:${file}`),git('show',`${CLEANUP_BASE}:${file}`));
     assert.equal(before[file],cleanupBoundaryHash(file,original[file]));
-    if (!RE_RECORDED.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
+    if (!RE_RECORDED.includes(file) && !RELEASED.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
   }
   assert.deepEqual(Object.keys(reviewed.data).filter(file => reviewed.data[file] !== before[file]), RE_RECORDED);
   for (const file of RE_RECORDED) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);

@@ -14,7 +14,7 @@ const entries = cssDeclarations(css);
 const roots = Object.fromEntries(entries.filter(entry => entry.context.length === 1 && entry.context[0] === ':root').map(entry => [entry.prop,entry.value]));
 
 test('one new owner holds all finite pacing and exact shared curves', () => {
-  const long=new Set(['--bt-motion-theme','--bt-motion-icon','--bt-motion-pulse','--bt-motion-safety']);
+  const long=new Set(['--bt-motion-theme','--bt-motion-icon','--bt-motion-pulse','--bt-motion-safety','--bt-motion-highlight','--bt-motion-rise']);
   for (const [name,value] of Object.entries(roots)) if (name.startsWith('--bt-motion-')) {
     const ms=motionTokenMs(value,roots);
     assert.notEqual(ms,null,name);assert.ok(ms>=0,name);
@@ -37,12 +37,12 @@ test('canonical curve ownership never permits a slow-start response token', () =
 test('four logical sheet forms, reversible fold and non-inheriting reduction are shared', () => {
   for (const name of ['bt-sheet-bottom','bt-sheet-end','bt-sheet-responsive','bt-sheet-phone']) assert.ok(css.includes(name));
   assert.ok(css.includes(':dir(rtl)'));
-  assert.ok(css.includes('@media (min-width: 851px)'));
-  assert.ok(css.includes('@media (max-width: 850px)'));
+  assert.ok(css.includes('@media (min-width: 641px)'));
+  assert.ok(css.includes('@media (max-width: 640px)'));
   for (const value of ['0fr','1fr']) assert.ok(css.includes(`grid-template-rows: ${value}`));
   for (const name of ['animation','transition','iterations']) assert.ok(css.includes(`@property --bt-motion-kept-${name} { syntax: "*"; inherits: false; }`));
-  assert.ok(css.includes('--bt-motion-kept-animation: var(--bt-motion-gentle)'));
-  assert.ok(css.includes('--bt-motion-kept-transition: var(--bt-motion-gentle)'));
+  assert.ok(css.includes('--bt-motion-kept-animation: var(--bt-motion-fast)'));
+  assert.ok(css.includes('--bt-motion-kept-transition: var(--bt-motion-fast)'));
   assert.ok(css.includes('animation-name: bt-fade-in; transform: none'));
   assert.ok(css.includes('transition-property: opacity; transform: none'));
   assert.ok(css.includes('@starting-style'));
@@ -73,30 +73,30 @@ test('new frames only composite and pointer hover never replays a glyph arc', ()
   for (const entry of entries.filter(entry => entry.context.some(part => part.startsWith('@keyframes')))) assert.ok(['transform','opacity'].includes(entry.prop),entry.prop);
   assert.ok(!/will-change|requestAnimationFrame|:hover[^{}]*\{[^}]*animation:/.test(css));
   assert.ok(css.includes('@media (hover: hover) and (pointer: fine)'));
-  assert.ok(css.includes('data-bt-motion-input="keyboard"'));
-  assert.ok(css.includes('data-bt-motion="off"'));
+  assert.ok(!css.includes('data-bt-motion-input'));
+  assert.ok(!css.includes('data-bt-motion="off"'));
   const globals=readFileSync(join(ROOT,'web/app/globals.css'),'utf8');
   assert.ok(globals.indexOf('styles/motion.css')<globals.indexOf('styles/bt-motion.css'));
   assert.equal((globals.match(/styles\/bt-motion\.css/g)??[]).length,1);
 });
-test('keyboard and off floors suppress host and descendant pseudo motion without retiming pointer halos', () => {
-  const targets = entry => splitOutside(entry.context[0], /,/).flatMap(branch => {
-    const match = /^:where\((.*)\)([^()]*)$/.exec(branch);
-    assert.ok(match, branch);
-    return splitOutside(match[1], /,/).map(scope => scope + match[2]);
-  });
-  const floor = entries.filter(entry => entry.context.length === 1 && entry.context[0].includes('[data-bt-motion-input="keyboard"]'));
-  for (const scope of ['[data-bt-motion-input="keyboard"]', '[data-bt-motion="off"]']) {
-    for (const descendant of ['', ' *']) for (const pseudo of ['', '::before', '::after']) {
-      const target = scope + descendant + pseudo;
-      assert.ok(floor.some(entry => entry.prop === 'animation' && entry.value === 'none' && targets(entry).includes(target)), `${target}: animation must be off`);
-      assert.ok(floor.some(entry => entry.prop === 'transition-duration' && motionTokenMs(entry.value, roots) === 0 && targets(entry).includes(target)), `${target}: transition must be immediate`);
-    }
-  }
-  const halo = entries.find(entry => entry.context.at(-1) === ':where(:where(.bt-nav-icon))::before' && entry.prop === 'transition');
-  assert.equal(halo.value, 'opacity var(--bt-motion-fast) var(--bt-ease-colour)');
+test('keyboard and pointer share one motion: no input floor exists and the glyph arrival never asks how it was reached', () => {
+  assert.ok(entries.every(entry => !entry.context.some(part => /data-bt-motion-input|data-bt-motion="off"|data-bt-animate/.test(part))), 'No input or switch may silence motion.');
+  const glyph = entries.filter(entry => entry.prop === 'animation' && /\.bt-nav-icon\)(?:\[data-motion="[a-z]+"\])?\[data-(?:active|pending)\]/.test(entry.context.at(-1)));
+  assert.equal(glyph.length, 3);
+  assert.ok(glyph.some(entry => entry.value === 'bt-spin calc(var(--bt-motion-icon) * 2) var(--bt-ease-constant) infinite'));
+  assert.ok(glyph.some(entry => entry.value === 'var(--bt-icon-frame) var(--bt-motion-icon) var(--bt-ease-settle) 1'));
+  assert.ok(glyph.some(entry => entry.value === 'bt-icon-wait calc(var(--bt-motion-icon) * 2) var(--bt-ease-standard) infinite'));
+  const reduced = entries.filter(entry => entry.context.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(reduced.some(entry => entry.prop === '--bt-motion-kept-iterations' && entry.value === 'infinite'), 'A wait under way keeps turning under reduced motion.');
   assert.equal(motionTokenMs('var(--bt-motion-fast)', roots), 150);
-  assert.ok(floor.every(entry => !targets(entry).some(target => target.includes('pointer'))), 'Pointer halos keep their ordinary 150ms step.');
+  assert.equal(motionTokenMs('var(--bt-motion-exit)', roots), 150);
+});
+test('a select is drawn as a field: its trigger takes no press and its caret turns on the fast step', () => {
+  const pressed = entries.filter(entry => entry.prop === 'transform' && entry.value === 'scale(0.97)' && entry.context.at(-1).includes('.bt-pressable'));
+  assert.equal(pressed.length, 1);
+  assert.ok(pressed[0].context.at(-1).includes(':not(.bt-select-trigger)'), 'The shared press must leave the select trigger still.');
+  const caret = entries.filter(entry => entry.context.at(-1) === ':where(.bt-select-caret)');
+  assert.deepEqual(caret.map(entry => [entry.prop, entry.value]), [['transition', 'transform var(--bt-motion-fast) var(--bt-ease-standard)']]);
 });
 function zeroHost(selector) {
   if (!selector.startsWith(':where(')) return false;
