@@ -30,7 +30,7 @@ async def list_auctions(request: Request, listing_id: UUID | None = None,
 @router.get('/v1/seller/auctions')
 async def seller_auctions(request: Request, limit: int = Query(default=30, ge=1, le=100)):
     from bt_runtime.principal import require_scope
-    principal = await request.app.state.auction.dependencies.principal(request)
+    principal = await request.app.state.auction.dependencies.seller(request)
     require_scope(principal, 'identity.listings.publish', principal.actor.organization_id)
     async with request.app.state.pool.acquire() as tx:
         now = await tx.fetchval('SELECT clock_timestamp()')
