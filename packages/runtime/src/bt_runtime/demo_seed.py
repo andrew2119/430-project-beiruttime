@@ -33,6 +33,7 @@ import threading
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
@@ -107,6 +108,15 @@ PROFILES = {
     ),
     'click-test': (),
 }
+# The demo set's one made-up brand that takes personal orders; it stands for no real business. Its id and names are
+# pinned here and everything it offers is read from CUSTOMIZATION_FILE in the demo folder, the same file the local
+# demo seed uses, with the same ids, so a stack seeded both ways holds one brand. Identity seeds its business,
+# Catalog its options and Service Operations its published directory profile; no member, grant, handoff or stock.
+CUSTOMIZATION_SET = 'demo'
+CUSTOMIZATION_ITEM = 'atelierarz'
+CUSTOMIZATION_ID = uuid5(NAMESPACE_URL, 'beirut-time/demo-customization/brand')
+CUSTOMIZATION_NAMES = ('Atelier Arz demonstration brand', 'Atelier Arz')
+CUSTOMIZATION_FILE = 'customization.json'
 # What that staff membership may do: save, open and publish the business's stock and read its records.
 STAFF_CAPABILITIES = ('business.stock.write', 'business.records.read')
 LISTINGS = {'auction': 'private', 'buy-now': 'dealer', 'spare': 'dealer'}
@@ -180,6 +190,11 @@ class Business:
     kind: str = 'dealer'
     capabilities: tuple[str, ...] = ('sales',)
 
+    @property
+    def legal_name(self) -> str:
+        """A seeded real business is entered under its public name, as the app's onboarding enters a name once."""
+        return self.public_name
+
 
 @dataclass(frozen=True)
 class Profile:
@@ -189,6 +204,22 @@ class Profile:
     public_name: str
     kind: str
     capabilities: tuple[str, ...]
+
+    @property
+    def legal_name(self) -> str:
+        """A seeded real business is entered under its public name, as the app's onboarding enters a name once."""
+        return self.public_name
+
+
+@dataclass(frozen=True)
+class MadeUpBrand:
+    sample_set: str
+    key: str
+    id: UUID
+    legal_name: str
+    public_name: str
+    kind: str = 'brand'
+    capabilities: tuple[str, ...] = ('customization',)
 
 
 @dataclass(frozen=True)
@@ -238,6 +269,34 @@ def profiles() -> list[Profile]:
             key = demo_key(sample_set, 'business', item)
             found.append(Profile(sample_set, key, seed_id(key), public_name, kind, capabilities))
     return found
+
+
+def customization_brand() -> MadeUpBrand:
+    """The made-up customization brand's business, under its own demo key and the id its data file pins."""
+    legal_name, public_name = CUSTOMIZATION_NAMES
+    return MadeUpBrand(CUSTOMIZATION_SET, demo_key(CUSTOMIZATION_SET, 'business', CUSTOMIZATION_ITEM),
+                       CUSTOMIZATION_ID, legal_name, public_name)
+
+
+def customization_key(kind: str) -> str:
+    """The demo key of the brand's rows in one service: 'options' in Catalog, 'directory' in Service Operations."""
+    return demo_key(CUSTOMIZATION_SET, kind, CUSTOMIZATION_ITEM)
+
+
+def demo_root(environ=None) -> Path:
+    return Path((os.environ if environ is None else environ).get('BT_DEMO_ROOT', '/app/demo'))
+
+
+def customization(environ=None) -> dict:
+    """The brand's data file, refused unless it names exactly the pinned brand. A blocking read: call it from the
+    loop's executor, as the photo step reads its files, so the seed's budget still bounds it."""
+    data = json.loads((demo_root(environ) / CUSTOMIZATION_FILE).read_text(encoding='utf-8'))
+    brand = customization_brand()
+    found = data.get('brand') if isinstance(data, dict) and data.get('version') == 1 else None
+    if not isinstance(found, dict) or found.get('id') != str(brand.id) or (
+            found.get('legal_name'), found.get('public_name')) != (brand.legal_name, brand.public_name):
+        raise ValueError('The customization file names another brand')
+    return data
 
 
 def business(sample_set: str) -> Business:

@@ -47,9 +47,13 @@ SEEDED_TABLES = {"catalog_listings", "catalog_media", "catalog_media_variants", 
 HANDOFF_TABLES = {"demo_seed_handoffs", "inbox"}
 # Each holder's newest order received, which only the receipt function moves and removal keeps.
 MARKS = "demo_seed_handoff_marks"
+# The made-up customization brand's options, which the options step writes and nothing else here does.
+OPTIONS_TABLE = "l10_options"
 INVALID = "the newest Identity handoff is missing or fails its check"
 CONSUMER = "catalog.moderation.v1"
 RUNTIME = Path(__file__).resolve().parents[1]
+# The made-up customization brand's data file, which the image ships in the same demo folder as the photos.
+CUSTOMIZATION = Path(__file__).resolve().parents[4] / "demo" / demo_seed.CUSTOMIZATION_FILE
 
 
 def key_pair():
@@ -83,8 +87,15 @@ def photo_counts(**counts):
     return {"attached": 0, "unchanged": 0, **dict.fromkeys(REASONS, 0), **counts}
 
 
-FIRST_RUN = {"L03.listings": drafts_counts(created=6), "L03.media": photo_counts(attached=6)}
-LATER_RUN = {"L03.listings": drafts_counts(kept=6), "L03.media": photo_counts(unchanged=6)}
+def options_counts(**counts):
+    return {"created": 0, "kept": 0, "foreign": 0, **counts}
+
+
+OPTIONS = len(json.loads(CUSTOMIZATION.read_text())["options"])
+FIRST_RUN = {"L03.listings": drafts_counts(created=6), "L03.media": photo_counts(attached=6),
+             "L10.options-color": options_counts(created=OPTIONS)}
+LATER_RUN = {"L03.listings": drafts_counts(kept=6), "L03.media": photo_counts(unchanged=6),
+             "L10.options-color": options_counts(kept=OPTIONS)}
 PRIMARY_KEY = """SELECT array_agg(a.attname::text ORDER BY a.attnum) FROM pg_index i
     JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey)
     WHERE i.indrelid=$1::text::regclass AND i.indisprimary"""
@@ -99,14 +110,18 @@ def key_of(table, row):
     return table, demo_seed.row_key(row)
 
 
-async def contents(url):
-    """Every row of every table except the ownership record itself, keyed by table and primary key."""
+async def contents(url, options=False):
+    """Every row of every table except the ownership record itself, keyed by table and primary key.
+
+    The made-up brand's options are left out unless asked for: that step does not wait for any handoff, so the
+    draft and photo tests compare everything else.
+    """
     conn = await asyncpg.connect(url)
     try:
         found = {}
         tables = await conn.fetch("SELECT tablename::text FROM pg_tables WHERE schemaname='public' ORDER BY 1")
         for (table,) in tables:
-            if table == demo_seed.LEDGER:
+            if table == demo_seed.LEDGER or (table == OPTIONS_TABLE and not options):
                 continue
             columns = await conn.fetchval(PRIMARY_KEY, demo_seed.quote(table))
             query = f"SELECT to_jsonb(t)::text AS data, t::text AS text FROM {demo_seed.quote(table)} t"
@@ -131,8 +146,13 @@ async def ledger(url):
 
 
 def drafts_only(record):
-    """The record's entries for the seed's own drafts, photos and events, without Identity's handoff receipts."""
-    return {key: value for key, value in record.items() if key[0] not in HANDOFF_TABLES}
+    """The record's entries for the seed's own drafts, photos and events, without Identity's handoff receipts or
+    the made-up brand's options."""
+    return {key: value for key, value in record.items() if key[0] not in HANDOFF_TABLES | {OPTIONS_TABLE}}
+
+
+def options_only(record):
+    return {key: value for key, value in record.items() if key[0] == OPTIONS_TABLE}
 
 
 def unchanged(before, after):
@@ -175,6 +195,7 @@ def demo_root(path):
         asset["local_sha256"] = hashlib.sha256(content).hexdigest()
         assets.append(asset)
     (root / "images-manifest.json").write_text(json.dumps({"assets": assets}))
+    (root / demo_seed.CUSTOMIZATION_FILE).write_bytes(CUSTOMIZATION.read_bytes())
     return root
 
 
@@ -183,6 +204,7 @@ def stuck_root(path):
     root = path / "stuck"
     root.mkdir(parents=True)
     os.mkfifo(root / "images-manifest.json")
+    (root / demo_seed.CUSTOMIZATION_FILE).write_bytes(CUSTOMIZATION.read_bytes())
     return root
 
 
@@ -300,7 +322,7 @@ async def handed(database_url, monkeypatch):
 
 
 async def test_switch_off_or_unknown_writes_nothing(database_owner_url, seeding, monkeypatch):
-    before = await contents(database_owner_url)
+    before = await contents(database_owner_url, options=True)
     monkeypatch.delenv(demo_seed.SWITCH)
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {}
     for value in ("true", "Sample-Accounts-Only"):
@@ -308,7 +330,7 @@ async def test_switch_off_or_unknown_writes_nothing(database_owner_url, seeding,
         assert await demo_seed.apply(seed_settings(database_owner_url)) == {}
     monkeypatch.setenv(demo_seed.SWITCH, demo_seed.REMOVE_VALUE)
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {"remove": {"removed": 0, "kept": 0}}
-    assert await contents(database_owner_url) == before
+    assert await contents(database_owner_url, options=True) == before
     assert await ledger(database_owner_url) == {}
 
 
@@ -384,7 +406,8 @@ async def test_drafts_and_photo_ids_it_did_not_create_are_never_touched(database
             "0" * 64,
         )
     before = await contents(database_owner_url)
-    first = {"L03.listings": drafts_counts(created=5, foreign=1), "L03.media": photo_counts(attached=4, unchanged=2)}
+    first = {"L03.listings": drafts_counts(created=5, foreign=1), "L03.media": photo_counts(attached=4, unchanged=2),
+             "L10.options-color": options_counts(created=OPTIONS)}
     assert await demo_seed.apply(seed_settings(database_owner_url)) == first
     after = await contents(database_owner_url)
     record = drafts_only(await ledger(database_owner_url))
@@ -407,8 +430,103 @@ async def test_drafts_and_photo_ids_it_did_not_create_are_never_touched(database
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(kept=5, foreign=1),
         "L03.media": photo_counts(unchanged=6),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
     assert await contents(database_owner_url) == later
+
+
+async def test_the_made_up_brands_options_are_stored_as_its_publish_stores_them(
+    database_owner_url, seeding, monkeypatch, capsys
+):
+    # The options step waits for no handoff: none has arrived here, and every option is in place on the first run.
+    data, brand = json.loads(CUSTOMIZATION.read_text()), demo_seed.customization_brand()
+    key, settings = demo_seed.customization_key("options"), seed_settings(database_owner_url)
+    before = await contents(database_owner_url, options=True)
+    first = await demo_seed.apply(settings)
+    assert first["L10.options-color"] == options_counts(created=OPTIONS) and OPTIONS == 44
+    seeded = await contents(database_owner_url, options=True)
+    record = options_only(await ledger(database_owner_url))
+    assert set(seeded) - set(before) == set(record) and set(record.values()) == {key}
+    async with owner_connection(database_owner_url) as conn:
+        rows = {(row["kind"], str(row["option_id"])): row for row in await conn.fetch("SELECT * FROM l10_options")}
+    assert set(rows) == {(option["kind"], option["id"]) for option in data["options"]}
+    for option in data["options"]:
+        row = rows[(option["kind"], option["id"])]
+        assert (row["brand_id"], row["revision"], row["created_by"]) == (brand.id, 1, demo_seed.ACTOR)
+        definition = json.loads(row["definition"])
+        assert (definition["component"], definition["label"], definition["available"]) == (
+            option["component"], option["label"], True)
+        assert (definition["base_models"], definition["calibers"]) == ([data["base_model"]], [data["caliber"]])
+        # The kind's own rules ran on the details: the demo price change, when the option has one, is kept as is.
+        for name in ("price_change_usd_minor", "price_minor"):
+            if name in option["details"]:
+                assert definition["details"][name] == option["details"][name]
+    # A rerun writes nothing.
+    assert (await demo_seed.apply(settings))["L10.options-color"] == options_counts(kept=OPTIONS)
+    assert await contents(database_owner_url, options=True) == seeded
+    assert options_only(await ledger(database_owner_url)) == record
+    # The brand publishing a later revision itself, and a buyer's selection of a seeded option, are left alone.
+    color = next(option for option in data["options"] if option["kind"] == "color")
+    chosen = next(option for option in data["options"] if option["kind"] == "material")
+    configuration = uuid4()
+    async with owner_connection(database_owner_url) as conn:
+        await conn.execute("""INSERT INTO l10_options(brand_id,kind,option_id,revision,definition,created_by)
+            SELECT brand_id,kind,option_id,2,definition,$4 FROM l10_options WHERE brand_id=$1 AND kind=$2
+            AND option_id=$3::uuid""", brand.id, "color", color["id"], uuid4())
+        await conn.execute("""INSERT INTO l10_configurations(id,owner_id,brand_id,base_model,caliber)
+            VALUES($1,$2,$3,$4,$5)""", configuration, uuid4(), brand.id, data["base_model"], data["caliber"])
+        await conn.execute("""INSERT INTO l10_selections(configuration_id,kind,component,brand_id,option_id,
+            option_revision) VALUES($1,'material',$2,$3,$4::uuid,1)""",
+                           configuration, chosen["component"], brand.id, chosen["id"])
+    assert (await demo_seed.apply(settings))["L10.options-color"] == options_counts(kept=OPTIONS)
+    # Removal keeps the options whole while a buyer's selection refers to one of them, as it keeps a draft whole.
+    capsys.readouterr()
+    monkeypatch.setenv(demo_seed.SWITCH, demo_seed.REMOVE_VALUE)
+    assert await demo_seed.apply(settings) == {"remove": {"removed": 0, "kept": 1}}
+    assert f"DEMO SEED remove: kept {key}: referenced\n" in capsys.readouterr().err
+    assert options_only(await ledger(database_owner_url)) == record
+    # Once that selection is gone, they all go, and the brand's own later revision stays.
+    async with owner_connection(database_owner_url) as conn:
+        await conn.execute("DELETE FROM l10_selections WHERE configuration_id=$1", configuration)
+    assert await demo_seed.apply(settings) == {"remove": {"removed": OPTIONS, "kept": 0}}
+    assert options_only(await ledger(database_owner_url)) == {}
+    async with owner_connection(database_owner_url) as conn:
+        left = await conn.fetch("SELECT kind,option_id::text AS id,revision FROM l10_options")
+    assert [tuple(row) for row in left] == [("color", color["id"], 2)]
+
+
+async def test_an_option_id_it_did_not_create_is_never_touched(database_owner_url, seeding, capsys):
+    data, brand = json.loads(CUSTOMIZATION.read_text()), demo_seed.customization_brand()
+    taken, other = data["options"][0], uuid4()
+    async with owner_connection(database_owner_url) as conn:
+        await conn.execute("""INSERT INTO l10_options(brand_id,kind,option_id,revision,definition,created_by)
+            VALUES($1,$2,$3::uuid,1,'{}'::jsonb,$4)""", brand.id, taken["kind"], taken["id"], other)
+    settings = seed_settings(database_owner_url)
+    assert (await demo_seed.apply(settings))["L10.options-color"] == options_counts(created=OPTIONS - 1, foreign=1)
+    key = demo_seed.customization_key("options")
+    assert f"DEMO SEED catalog-options: foreign {key}: a {taken['kind']} option id already in use\n" in (
+        capsys.readouterr().err)
+    assert (await demo_seed.apply(settings))["L10.options-color"] == options_counts(kept=OPTIONS - 1, foreign=1)
+    async with owner_connection(database_owner_url) as conn:
+        row = await conn.fetchrow("SELECT * FROM l10_options WHERE brand_id=$1 AND option_id=$2::uuid", brand.id,
+                                  taken["id"])
+    assert (row["created_by"], row["definition"]) == (other, "{}")
+    record = options_only(await ledger(database_owner_url))
+    assert len(record) == OPTIONS - 1 and key_of(OPTIONS_TABLE, {
+        "brand_id": brand.id, "kind": taken["kind"], "option_id": taken["id"], "revision": 1}) not in record
+
+
+async def test_the_options_step_never_waits_for_a_brand_publishing_now(database_owner_url, seeding):
+    brand = demo_seed.customization_brand()
+    async with owner_connection(database_owner_url) as conn:
+        async with conn.transaction():
+            # The publish route's own lock, held by a brand publishing right now.
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", f"l10-brand:{brand.id}")
+            result = await demo_seed.apply(seed_settings(database_owner_url))
+    assert result["L10.options-color"] == {"skipped": "busy"}
+    assert options_only(await ledger(database_owner_url)) == {}
+    assert (await demo_seed.apply(seed_settings(database_owner_url)))["L10.options-color"] == options_counts(
+        created=OPTIONS)
 
 
 async def test_removal_deletes_exactly_its_own_rows(database_owner_url, seeding, handed, monkeypatch, capsys):
@@ -436,7 +554,7 @@ async def test_removal_deletes_exactly_its_own_rows(database_owner_url, seeding,
         foreign = await insert_foreign_handoff(conn, "demo", "seller")
         await conn.execute("INSERT INTO inbox(consumer,event_id,source) VALUES($1,$2,'identity')", CONSUMER, foreign)
         await conn.execute("INSERT INTO inbox(consumer,event_id,source) VALUES('catalog.other.v1',$1,'trust')", uuid4())
-    before = await contents(database_owner_url)
+    before = await contents(database_owner_url, options=True)
     record = await ledger(database_owner_url)
     handoffs = {key for key in before if key[0] == "demo_seed_handoffs"}
     assert len(handoffs) == 5 and sum(table == "demo_seed_handoffs" for table, _ in record) == 4
@@ -448,9 +566,9 @@ async def test_removal_deletes_exactly_its_own_rows(database_owner_url, seeding,
     # The draft a publication refers to is kept whole, its photo and events included, and stays recorded.
     assert set(remaining.values()) == {published.key}
     assert set(remaining) == {key for key, value in record.items() if value == published.key}
-    after = await contents(database_owner_url)
-    # Exactly the recorded rows were deleted, the edited draft and the four recorded receipts and their ingress
-    # entries included; every other row is as it was.
+    after = await contents(database_owner_url, options=True)
+    # Exactly the recorded rows were deleted, the edited draft, the four recorded receipts and their ingress
+    # entries and the made-up brand's options included; every other row is as it was.
     assert set(before) - set(after) == set(record) - set(remaining)
     assert set(after) <= set(before) and unchanged(after, before)
     assert key_of("catalog_listings", {"id": edited.id}) not in after
@@ -464,7 +582,7 @@ async def test_removal_deletes_exactly_its_own_rows(database_owner_url, seeding,
     assert f"DEMO SEED remove: kept {published.key}: referenced\n" in capsys.readouterr().err
     # A second removal changes nothing.
     assert await demo_seed.apply(settings) == {"remove": {"removed": 0, "kept": 1}}
-    assert await contents(database_owner_url) == after
+    assert await contents(database_owner_url, options=True) == after
     assert await ledger(database_owner_url) == remaining
 
 
@@ -474,15 +592,17 @@ async def test_drafts_wait_until_identity_hands_off_their_owner(database_url, da
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(waiting=6),
         "L03.media": photo_counts(unchanged=6),
+        "L10.options-color": options_counts(created=OPTIONS),
     }
     assert await contents(database_owner_url) == before
-    assert await ledger(database_owner_url) == {}
+    assert drafts_only(await ledger(database_owner_url)) == {}
     # Each handoff admits exactly its own holder's drafts: here the private sellers', not yet the staff's.
     for sample_set in demo_seed.SETS:
         await deliver(database_url, sample_set, "seller")
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(created=2, waiting=4),
         "L03.media": photo_counts(attached=2, unchanged=4),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
     drafts = drafts_only(await ledger(database_owner_url))
     assert set(drafts.values()) == {item(name, "auction").key for name in demo_seed.SETS}
@@ -511,6 +631,7 @@ async def test_a_recorded_handoff_edited_to_name_another_account_or_business_ref
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(created=2, invalid=2, mismatched=2),
         "L03.media": {"failed": "FileNotFoundError"},
+        "L10.options-color": {"failed": "FileNotFoundError"},
     }
     after = await contents(database_owner_url)
     record = drafts_only(await ledger(database_owner_url))
@@ -534,6 +655,7 @@ async def test_a_recorded_handoff_edited_to_name_another_account_or_business_ref
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(kept=2, invalid=2, mismatched=2),
         "L03.media": photo_counts(attached=1, invalid=1, unchanged=4),
+        "L10.options-color": options_counts(created=OPTIONS),
     }
     async with owner_connection(database_owner_url) as conn:
         draft = await conn.fetchrow("SELECT * FROM catalog_listings WHERE id=$1", refused.id)
@@ -562,6 +684,7 @@ async def test_only_identitys_newest_fresh_ready_handoff_by_its_order_admits_its
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(withdrawn=2, stale=4),
         "L03.media": photo_counts(unchanged=6),
+        "L10.options-color": options_counts(created=OPTIONS),
     }
     assert await contents(database_owner_url) == before
     assert drafts_only(await ledger(database_owner_url)) == {}
@@ -580,6 +703,7 @@ async def test_only_identitys_newest_fresh_ready_handoff_by_its_order_admits_its
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(created=3, withdrawn=1, stale=2),
         "L03.media": photo_counts(attached=3, unchanged=3),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
     assert set(drafts_only(await ledger(database_owner_url)).values()) == {
         listing.key for listing in demo_seed.listings() if listing.sample_set == "demo"
@@ -613,6 +737,7 @@ async def test_receipts_the_record_does_not_hold_or_that_were_made_again_never_a
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(waiting=4, invalid=2),
         "L03.media": photo_counts(unchanged=6),
+        "L10.options-color": options_counts(created=OPTIONS),
     }
     assert await contents(database_owner_url) == before
     log = capsys.readouterr().err
@@ -621,7 +746,8 @@ async def test_receipts_the_record_does_not_hold_or_that_were_made_again_never_a
         assert (line in log) == (listing.seller == "private")
     # Removal keeps each made-again receipt with its ingress entry, and never touches the unrecorded ones.
     monkeypatch.setenv(demo_seed.SWITCH, demo_seed.REMOVE_VALUE)
-    assert await demo_seed.apply(seed_settings(database_owner_url)) == {"remove": {"removed": 0, "kept": 2}}
+    # Only the made-up brand's options go.
+    assert await demo_seed.apply(seed_settings(database_owner_url)) == {"remove": {"removed": OPTIONS, "kept": 2}}
     log = capsys.readouterr().err
     for sample_set in demo_seed.SETS:
         assert f"DEMO SEED remove: kept {demo_seed.handoff_key(sample_set, 'seller')}: replaced\n" in log
@@ -823,6 +949,7 @@ async def test_a_receipt_the_running_apps_role_stores_itself_never_admits_a_draf
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(created=4, invalid=2),
         "L03.media": photo_counts(attached=4, unchanged=2),
+        "L10.options-color": options_counts(created=OPTIONS),
     }
     log = capsys.readouterr().err
     for listing in demo_seed.listings():
@@ -834,17 +961,20 @@ async def test_a_receipt_the_running_apps_role_stores_itself_never_admits_a_draf
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(kept=4, invalid=2),
         "L03.media": photo_counts(unchanged=6),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
     async with owner_connection(database_owner_url) as conn:
         await conn.execute(f"DELETE FROM {MARKS} WHERE sample_set='demo' AND holder='seller'")
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(kept=4, waiting=1, invalid=1),
         "L03.media": photo_counts(unchanged=6),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
     await deliver(database_url, "demo", "seller")
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(created=1, kept=4, invalid=1),
         "L03.media": photo_counts(attached=1, unchanged=5),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
     assert item("click-test", "auction").key not in set(drafts_only(await ledger(database_owner_url)).values())
 
@@ -868,6 +998,7 @@ async def test_a_lost_or_replaced_newest_withdrawal_never_lets_an_older_ready_ba
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(invalid=2, waiting=4),
         "L03.media": photo_counts(unchanged=6),
+        "L10.options-color": options_counts(created=OPTIONS),
     }
     assert await contents(database_owner_url) == before
     log = capsys.readouterr().err
@@ -889,6 +1020,7 @@ async def test_a_lost_or_replaced_newest_withdrawal_never_lets_an_older_ready_ba
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(created=2, waiting=4),
         "L03.media": photo_counts(attached=2, unchanged=4),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
 
 
@@ -913,6 +1045,7 @@ async def test_a_withdrawal_never_lands_between_a_steps_check_and_its_write(
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(created=6),
         "L03.media": {"failed": "FileNotFoundError"},
+        "L10.options-color": {"failed": "FileNotFoundError"},
     }
     # It was refused as busy while the step held its holder, and stored nothing, so Identity's relay keeps it.
     assert [(error.status, error.code) for error in arrivals] == [(409, "demo_seed_busy")]
@@ -924,6 +1057,7 @@ async def test_a_withdrawal_never_lands_between_a_steps_check_and_its_write(
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(kept=6),
         "L03.media": photo_counts(attached=5, withdrawn=1),
+        "L10.options-color": options_counts(created=OPTIONS),
     }
     withdrawn = item("demo", "auction")
     async with owner_connection(database_owner_url) as conn:
@@ -945,6 +1079,7 @@ async def test_a_step_skips_a_holder_whose_handoff_is_arriving(
             assert await demo_seed.apply(seed_settings(database_owner_url)) == {
                 "L03.listings": drafts_counts(created=4, busy=2),
                 "L03.media": photo_counts(attached=4, unchanged=2),
+                "L10.options-color": options_counts(created=OPTIONS),
             }
     finally:
         await arriving.close()
@@ -955,6 +1090,7 @@ async def test_a_step_skips_a_holder_whose_handoff_is_arriving(
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": drafts_counts(created=2, kept=4),
         "L03.media": photo_counts(attached=2, unchanged=4),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
 
 
@@ -1012,7 +1148,7 @@ async def test_a_removal_racing_a_writer_never_deletes_the_writers_row(
         assert await conn.fetchval("SELECT count(*) FROM catalog_media WHERE id=$1", target.photo_id) == 0
         variants = "SELECT count(*) FROM catalog_media_variants WHERE media_id=$1"
         assert await conn.fetchval(variants, target.photo_id) == 0
-    assert await ledger(database_owner_url) == {}
+    assert drafts_only(await ledger(database_owner_url)) == {}
 
 
 async def test_removal_keeps_a_row_made_again_edited_or_held_by_a_live_writer(
@@ -1095,6 +1231,8 @@ async def test_a_hung_photo_step_ends_at_the_seed_budget(database_owner_url, see
         spent = time.monotonic() - started
     finally:
         release(root)
+    # The options step after it finds the budget spent, or spent before it can connect.
+    assert result.pop("L10.options-color") in ({"skipped": "time"}, {"failed": "timeout"})
     assert result == {"L03.listings": FIRST_RUN["L03.listings"], "L03.media": {"failed": "timeout"}}
     assert spent < 3 + 2
     async with owner_connection(database_owner_url) as conn:
@@ -1105,6 +1243,7 @@ async def test_a_hung_photo_step_ends_at_the_seed_budget(database_owner_url, see
     assert await demo_seed.apply(seed_settings(database_owner_url)) == {
         "L03.listings": LATER_RUN["L03.listings"],
         "L03.media": FIRST_RUN["L03.media"],
+        "L10.options-color": FIRST_RUN["L10.options-color"],
     }
 
 
@@ -1126,7 +1265,7 @@ async def test_a_hung_photo_step_never_holds_up_the_pre_deploy_step(database_own
         "waiting=0 withdrawn=0\n"
     ) in step.stderr
     assert "DEMO SEED L03.media: failed=timeout\n" in step.stderr
-    assert "DEMO SEED seed: partial; not finished: L03.media\n" in step.stderr
+    assert "DEMO SEED seed: partial; not finished: L03.media L10.options-color\n" in step.stderr
     secret = urlparse(database_owner_url).password
     for output in (step.stdout, step.stderr):
         assert database_owner_url not in output and secret not in output and unquote(secret) not in output
@@ -1150,6 +1289,7 @@ async def test_a_failed_photo_step_heals_on_the_next_deploy(database_owner_url, 
     assert first == {
         "L03.listings": FIRST_RUN["L03.listings"],
         "L03.media": {"failed": "FileNotFoundError"},
+        "L10.options-color": {"failed": "FileNotFoundError"},
     }
     async with owner_connection(database_owner_url) as conn:
         assert await conn.fetchval("SELECT count(*) FROM catalog_media") == 0
@@ -1161,5 +1301,6 @@ async def test_a_failed_photo_step_heals_on_the_next_deploy(database_owner_url, 
         assert second == {
             "L03.listings": LATER_RUN["L03.listings"],
             "L03.media": photo_counts(attached=5, unchanged=1),
+            "L10.options-color": FIRST_RUN["L10.options-color"],
         }
         assert await conn.fetchval("SELECT cardinality(photo_ids) FROM catalog_listings WHERE id=$1", started.id) == 0
