@@ -1,3 +1,4 @@
+import { formatMoney } from '@beirut-time/ui/foundation';
 import { request, ApiError } from '@/lib/api/client';
 import { authenticatedRequest } from '@/features/identity/session';
 import { exactMoney } from '../discovery/url-state';
@@ -85,11 +86,7 @@ export function incrementBands(step:string,extra:readonly {from:string;step:stri
 }
 export function displayMinor(value:number,currency:string,locale:string) {
   if(currency!=='USD'||!Number.isSafeInteger(value)||value<0||value>9000000000000000) throw new Error('invalid_minor_units');
-  const language=locale==='ar'?'ar-LB':'en-US'; const exact=BigInt(value);
-  const fraction=new Intl.NumberFormat(language,{useGrouping:false,minimumIntegerDigits:2,maximumFractionDigits:0}).format(exact%100n);
-  // Format the integer and replace only its fraction: no binary floating-point cent rounding.
-  return new Intl.NumberFormat(language,{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:2})
-    .formatToParts(exact/100n).map(part=>part.type==='fraction'?fraction:part.value).join('');
+  return formatMoney(value,currency,locale==='ar'?'ar':'en');
 }
 /** The one price format of the buying pages, the same text as the public bid history: "4,300.00 USD". */
 export function bidMoney(value:number,locale:'en'|'ar',currency='USD') {
