@@ -36,7 +36,7 @@ describe('the sidebar marks one row, the one for the page in view', () => {
   });
   it.each([
     ['/en/watches','watches'], ['/en/watches/one','watches'], ['/en/passports/one','watches'], ['/en/sellers/one','watches'], ['/en/questions/one','watches'],
-    ['/en/care','services'], ['/en/care/one','services'], ['/en/help','about'], ['/en/cancellations','reservations'], ['/en/checkout/one','reservations'],
+    ['/en/care','services'], ['/en/care/one','services'], ['/en/cancellations','reservations'], ['/en/checkout/one','reservations'],
     ['/en/seller/lifecycle','listings'], ['/en/seller/listings/one','listings'], ['/en/seller/payout-recipient','dashboard'],
     ['/en/operations/verification','operations'], ['/en/operations/moderation','moderation'], ['/en/operations/dashboard/queues/one','operations'],
   ])('%s belongs to the %s row', (path,id) => {
@@ -45,6 +45,7 @@ describe('the sidebar marks one row, the one for the page in view', () => {
   });
   it('a page that belongs to no permitted row marks none, and the phone bar marks More', () => {
     expect(current(renderToStaticMarkup(<ShellNavigation entries={rows} locale="en" path="/en/settings"/>))).toBe(0);
+    expect(current(renderToStaticMarkup(<ShellNavigation entries={rows} locale="en" path="/en/help"/>))).toBe(0);
     const dock = renderToStaticMarkup(<ShellDock entries={rows} locale="en" path="/en/settings" open={false} onMenu={()=>{}}/>);
     expect(current(dock)).toBe(0);
     expect(dock).toContain('bt-shell-dock-menu-current');

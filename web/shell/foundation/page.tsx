@@ -6,7 +6,7 @@ export { HeaderTabs } from '@beirut-time/ui';
 import { RowSkeleton, Skeleton } from '@beirut-time/ui/foundation';
 
 /** One header geometry for real pages, first answers and the starting template. */
-export function PageHeader({title,lead,count,actions,tools,tabs,notice}: {title:string;lead?:string;count?:ReactNode;actions?:ReactNode;tools?:ReactNode;tabs?:ReactNode;notice?:ReactNode}) {
+export function PageHeader({title,lead,count,actions,tools,tabs,notice}: {title:string;lead?:ReactNode;count?:ReactNode;actions?:ReactNode;tools?:ReactNode;tabs?:ReactNode;notice?:ReactNode}) {
   const wrap = useRef<HTMLDivElement>(null), row = useRef<HTMLDivElement>(null);
   const tip = useHeaderTips(wrap), fit = useTitleFit(row);
   return <div ref={wrap} className="bt-page-header hx-wrap hx-sys hx-onpage"><TipBubble tip={tip}/><StickyHeader wrap={wrap}/><div className="hx-zone">

@@ -3,7 +3,7 @@ export { Button, ButtonLink, buttonVariants } from './button';
 export { Input, Textarea, Label, Checkbox, Radio, Switch } from './fields';
 export { Card, Badge, StatusBadge, State, Skeleton, RowSkeleton } from './state';
 export { Avatar, ImageFrame, WatchImage } from './image-frame';
-export { ScrollRegion, Fold } from './layout';
+export { ScrollRegion, Fold, FoldPanel } from './layout';
 export { Segmented } from './segmented';
 export { initialsOf } from './initials';
 export { Dialog, DialogTrigger, DialogClose, DialogContent, DialogTitle, DialogDescription } from './dialog';
