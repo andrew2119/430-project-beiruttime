@@ -6,10 +6,10 @@ import { expect, type Page } from '@playwright/test';
  * page batch that restyles it; it joins the checks when that batch lands, as
  * its files leave the pending list in `web/tests/format-gate.test.ts`.
  * Pages whose address needs a record id are read through their components on
- * the board and in unit tests, not here.
+ * the board and in unit tests, not here. The home address only leads to Watches.
  */
 export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
-  { route: '' }, { route: '/about' }, { route: '/account' }, { route: '/account/security' },
+  { route: '/about' }, { route: '/account' }, { route: '/account/security' },
   { route: '/auction-policy', pending: true }, { route: '/brand-quotes', pending: true }, { route: '/business' },
   { route: '/business-intake', pending: true }, { route: '/business/contacts' }, { route: '/business/customizations', pending: true },
   { route: '/business/job-changes', pending: true }, { route: '/business/membership' }, { route: '/business/review-history', pending: true },
@@ -49,7 +49,9 @@ export function readingText(page: Page, { isolated = false } = {}): Promise<stri
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), found: string[] = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement, text = node.textContent?.replace(/\s+/g, ' ').trim();
-      if (!parent || !text || parent.closest(kept) || !parent.checkVisibility({ checkVisibilityCSS: true })) continue;
+      // Only what the page body sets apart: the whole English document is itself marked left to right.
+      const apart = parent?.closest(kept);
+      if (!parent || !text || (apart && root.contains(apart)) || !parent.checkVisibility({ checkVisibilityCSS: true })) continue;
       found.push(text);
     }
     return found;
