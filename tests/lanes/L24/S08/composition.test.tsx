@@ -40,7 +40,8 @@ describe('reduction shared composition', () => {
     expect(declaration.content).toBe('[data-page-answer]');
     expect(declaration.reason.trim()).not.toBe('');
     expect(declaration.route).toBe('/care/reduction');
-    expect(declaration.read).toBe(recordRead('record', 'business', 'access').key[0]);
+    expect(declaration.read).toBe('web/features/reduction/api.ts#recordRead');
+    expect(typeof recordRead).toBe('function');
     expect(declaration.kind).toBe('reads');
     expect(declaration.proof).toBe('owed');
   });
