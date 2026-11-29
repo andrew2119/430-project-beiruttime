@@ -159,5 +159,12 @@
   "checkAgain": "Check again",
   "sellerScopeTitle": "Choose which business you are selling for",
   "sellerScopeRequired": "You belong to more than one business that can sell. Pick the one these listings are for.",
-  "sellForBusiness": "Sell for business"
+  "sellForBusiness": "Sell for business",
+  "manageShop": "{business} - manage your shop",
+  "manageShopBody": "Your stock, colleagues, work and quotes, in one place.",
+  "yourBusiness": "Your business",
+  "shopStock": "Stock",
+  "shopColleagues": "Colleagues",
+  "shopWork": "Work",
+  "shopQuotes": "Quotes"
 }

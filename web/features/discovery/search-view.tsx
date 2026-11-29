@@ -14,8 +14,25 @@ import { readSearch, writeSearch, searchRangeError, exactMoney, saleStateLabel, 
 import { Comparison, toggleComparison } from './compare';
 import { PublicPhoto } from './photo';
 import { Select, type SelectOption } from '@beirut-time/ui';
+import { Card } from '@beirut-time/ui/foundation';
+import { useSessionState } from '@/features/identity/session';
 import en from './en.json';
 import ar from './ar.json';
+
+/** What a guest needs before the first watch: who sells here, what the site
+ * does and does not do, and the four steps of buying, each opening its part of Help. */
+const GUEST = {
+  en:{title:'Who sells here',body:'Private sellers, dealers and brands sell their watches here. Beirut Time connects you with them and does not sell watches itself.',know:'Each watch shows who sells it, its condition and its terms, so you know them before you commit.',how:'How buying works',
+    steps:[['Find a watch','buyer'],['Reserve it or make an offer','auction'],['Pay','payments'],['Authentication and handover','authentication']] as const},
+  ar:{title:'من يبيع هنا',body:'يعرض هنا بائعون أفراد وتجار وعلامات تجارية ساعاتهم. بيروت تايم تصلك بهم ولا تبيع الساعات بنفسها.',know:'تعرض كل ساعة من يبيعها وحالتها وشروطها، لتعرفها قبل أن تلتزم.',how:'كيف يتم الشراء',
+    steps:[['اعثر على ساعة','buyer'],['احجزها أو قدّم عرضاً','auction'],['ادفع','payments'],['التوثيق والتسليم','authentication']] as const},
+} as const;
+function GuestIntro({locale}:{locale:'en'|'ar'}) {
+  const g=GUEST[locale];
+  return <Card className="discovery-guest"><h2 id="discovery-guest">{g.title}</h2><p className="discovery-help">{g.body}</p><p className="discovery-help">{g.know}</p>
+    <nav aria-labelledby="discovery-how"><h3 id="discovery-how">{g.how}</h3><ol className="discovery-steps">{g.steps.map(([label,section])=><li key={label}><Link href={`/${locale}/help#help-${section}`}>{label}</Link></li>)}</ol></nav>
+  </Card>;
+}
 
 function FormSelect({ name, label, value, onChange, options }: { name: string; label: string; value: string; onChange: (value: string) => void; options: SelectOption[] }) {
   return <div className="discovery-field"><Label htmlFor={`discovery-${name}`}>{label}</Label><input type="hidden" name={name} value={value}/><Select id={`discovery-${name}`} value={value} onValueChange={onChange} options={options} searchable={false}/></div>;
@@ -27,6 +44,7 @@ export default function SearchView() {
   const cache=useQueryClient();
   const warm=(id:string)=>{void cache.prefetchQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),staleTime:10000});};
   const locale=useLocale(), t=locale==='ar'?ar:en;
+  const guest=useSessionState()==='signed-out';
   const params=useSearchParams(), router=useRouter(), pathname=usePathname();
   const state=readSearch(params), key=writeSearch(state), invalid=searchRangeError(state);
   const criteriaKey=writeSearch({...state,cursor:''});
@@ -52,6 +70,7 @@ export default function SearchView() {
         <div className="discovery-sort-row"><FormSelect name="sale_mode" label={t.mode} value={draft.sale_mode} onChange={value=>edit('sale_mode',value)} options={[{value:'',label:t.anyMode},{value:'fixed',label:t.fixed},{value:'auction',label:t.auction},{value:'offer',label:t.offer}]}/><FormSelect name="sort" label={t.sort} value={draft.sort} onChange={value=>edit('sort',value)} options={(['newest','ending_soon','price_asc','price_desc'] as const).map(sort=>({value:sort,label:t[sort]}))}/><ButtonLink href={pathname} variant="outline" size="sm">{t.reset}</ButtonLink></div>
       </div>}/>
     </form>
+    {guest&&<GuestIntro locale={locale}/>}
     <section aria-labelledby="discovery-results"><div className="discovery-results-head"><h2 id="discovery-results">{t.results}</h2><p className="discovery-help" role="status">{!invalid&&!query.isPending&&!query.isError&&query.data?.total!=null?`${t.total}: ${new Intl.NumberFormat(locale).format(query.data.total)}`:null}</p><details className="discovery-save-search"><summary className="ui-filter-link">{t.keepSearch}</summary><p className="discovery-help">{t.saveHelp}</p><Button variant="outline" size="sm" onClick={copySearch}>{t.copy}</Button><p className="discovery-help" role="status">{copied}</p></details></div>
       {invalid?<p className="notice" role="alert">{t.rangeError}</p>:query.isPending?<GridSkeleton label={t.loading}/>:query.isError?<div role="alert"><State kind="error" title={query.error instanceof ApiError&&query.error.status===403?t.denied:t.unavailable} body={query.error instanceof ApiError&&query.error.status===403?t.deniedBody:query.error instanceof ApiError&&query.error.code==='invalid_cursor'?t.invalidCursor:t.unavailableBody}><Button chonk size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button>{state.cursor&&<ButtonLink href={href({...state,cursor:''})} variant="outline" size="sm">{t.first}</ButtonLink>}</State></div>:!query.data?.items.length?<State title={t.empty} body={t.emptyBody}><ButtonLink href={pathname} variant="outline" size="sm">{t.reset}</ButtonLink></State>:<>
         <AnimatedList grid items={query.data.items} getKey={watch=>watch.id} className="discovery-grid">{watch=><article className="discovery-watch-card">
