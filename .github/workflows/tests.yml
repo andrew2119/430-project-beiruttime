@@ -81,6 +81,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
+      max-parallel: 2
       fail-fast: false
       matrix:
         service: [identity, catalog, auction, pricing, orders, eligibility, trust, communications, service-operations]
@@ -202,6 +203,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
+      max-parallel: 2
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
@@ -329,6 +331,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
+      max-parallel: 1
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
@@ -366,6 +369,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.minutes }}
     strategy:
+      max-parallel: 4
       fail-fast: false
       matrix:
         include:

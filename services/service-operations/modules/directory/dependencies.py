@@ -30,14 +30,22 @@ class OfficialBusiness(BaseModel):
 
 class InboxDestination:
     """Communications Events V1: adapt only the relay path, never its bounded transport."""
-    def __init__(self, client):
+    def __init__(self, client, path='/internal/v1/inbox/events'):
         self.client = client
         self.timeout = client.timeout
+        self.path = path
 
     async def request(self, method, path, **kwargs):
         if method != 'POST' or path != '/internal/v1/events':
             raise ValueError('Only the registered outbox event operation is supported')
-        return await self.client.request(method, '/internal/v1/inbox/events', **kwargs)
+        return await self.client.request(method, self.path, **kwargs)
+
+
+# Relay destination key -> Communications receiver path. Both are signed for the Communications audience.
+DESTINATIONS = {
+    'communications': '/internal/v1/inbox/events',
+    'business-notices': '/internal/v1/inbox/business-notices/events',
+}
 
 
 def identity_for(app):
@@ -100,9 +108,10 @@ async def run(app, stop):
         if not key:
             raise AccessDenied('Service signing is not configured')
         now = datetime.now(timezone.utc)
-        token = jwt.encode({'iss': app.state.settings.auth_issuer, 'sub': app.state.settings.service_name, 'aud': destination, 'type': 'service', 'iat': now, 'exp': now + timedelta(seconds=60)}, key, algorithm='RS256')
+        token = jwt.encode({'iss': app.state.settings.auth_issuer, 'sub': app.state.settings.service_name, 'aud': 'communications', 'type': 'service', 'iat': now, 'exp': now + timedelta(seconds=60)}, key, algorithm='RS256')
         return {'Authorization': 'Bearer ' + token}
-    relay = OutboxRelay(app.state.pool, {'communications': InboxDestination(communications)}, headers=headers, batch_size=8, concurrency=2)
+    relay = OutboxRelay(app.state.pool, {name: InboxDestination(communications, path) for name, path in DESTINATIONS.items()},
+                        headers=headers, batch_size=8, concurrency=2)
     try:
         # No configured signer means pending intent, not a competing relay that steals retries.
         if not os.getenv('BT_SERVICE_AUTH_PRIVATE_KEY', ''):

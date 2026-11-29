@@ -19,6 +19,7 @@ export const navigationIcons = {
   offers: {icon:ShoppingBag, motion:'balance'},
   'repair-quotes': {icon:Wrench, motion:'adjust'},
   'brand-customizations': {icon:Wrench, motion:'adjust'},
+  'business-work': {icon:ClipboardList, motion:'notice'},
 } as const satisfies Record<string, {icon:LucideIcon; motion:NavigationMotion}>;
 export type NavigationDestination = keyof typeof navigationIcons;
 
