@@ -39,7 +39,7 @@
   "pages": "Inbox pages",
   "previousPage": "Newer notices",
   "signIn": "Sign in",
-  "signInBody": "Sign in to view your private notices.",
+  "signInBody": "Create a free account or sign in to see your private notices.",
   "actionRefused": "This action was refused",
   "actionRefusedBody": "Review the refreshed record and choose an available action."
 }
