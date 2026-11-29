@@ -146,7 +146,6 @@ async def test_initiation_requires_recovery_assignment_before_attempt_or_extensi
     from pathlib import Path
     from uuid import uuid4
     from datetime import datetime, timezone
-    from bt_contracts_core.errors import PublicError
     root = Path(__file__).resolve().parents[4]
     namespace = ModuleType('o03_assigned_payments')
     namespace.__path__ = [str(root / 'services/orders/modules/payments')]
@@ -194,6 +193,16 @@ async def test_initiation_requires_recovery_assignment_before_attempt_or_extensi
     monkeypatch.setattr(route, 'secret', lambda: None)
     monkeypatch.setattr(route, 'can_initiate', lambda *args: True)
     monkeypatch.setattr(route, 'initiated_until', lambda *args: None)
-    with pytest.raises(PublicError, match='recovery_assignment_unavailable'):
-        await route.start(order_id, body, request, actor, 'retained-reference')
+
+    @asynccontextmanager
+    async def unit_of_work(pool):
+        yield tx
+
+    async def current(tx, subject, value):
+        return value
+
+    monkeypatch.setattr(route, 'unit_of_work', unit_of_work)
+    monkeypatch.setattr(route, 'current_payment_result', current)
+    value = await route.start(order_id, body, request, actor, 'retained-reference')
+    assert value == {'status': 'denied', 'code': 'recovery_assignment_missing'}
     assert not writes and order['state'] == 'awaiting_payment' and order['revision'] == 3
