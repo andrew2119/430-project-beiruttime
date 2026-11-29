@@ -27,9 +27,8 @@ export function CaseStrip({cases,locale,t}:{cases:{id:string}[];locale:'en'|'ar'
 }
 
 /**
- * One watch: the photo, then the price with the key facts and the way to buy it,
- * with what was checked about it, then what the seller states about it, with
- * similar watches last. On a desktop
+ * One watch: the photo, then the price with what has been checked, the key facts and the way to buy it,
+ * then what the seller states about it, with similar watches last. On a desktop
  * the buy box holds the right column and stays in view for a fixed price or an
  * offer; an auction box is taller and scrolls with the page. On a phone a slim
  * bar at the bottom keeps the price and the main action one tap away whenever
@@ -57,6 +56,8 @@ export default function WatchView({id}:{id:string}) {
   const assurance=watch.assurance;
   const includedLabels:Record<string,string>={box:t.box,papers:t.papers,links:t.links};
   const assuranceTitle=assurance.kind==='official_business'?(assurance.status==='onboarded'?t.official:t.assuranceUnavailable):({pending:t.pending,passed:t.passed,failed:t.failed,inconclusive:t.inconclusive,unavailable:t.assuranceUnavailable,onboarded:t.assuranceUnavailable}[assurance.status]);
+  const assuranceBody=assurance.kind!=='official_business'?t.privateBody:assurance.status==='onboarded'?t.officialBody:t.officialUnknownBody;
+  const ways=watch.sale_mode==='auction'?[t.wayAuction]:watch.sale_mode==='offer'?[t.wayOffer]:[t.wayBuyNow,t.wayOffer];
   const city=placeName(watch.location);
   const price=watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):t.listingPriceUnstated;
   const available=watch.sale_state==='available';
@@ -79,6 +80,8 @@ export default function WatchView({id}:{id:string}) {
             <p className="discovery-help">{t.listingPrice}</p>
             <p className="discovery-buy-price">{price}</p>
             <Badge tone={available?'success':'neutral'}>{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>
+            <div className="discovery-buy-checked"><p><strong>{assuranceTitle}</strong></p><p className="discovery-help">{assuranceBody}</p></div>
+            {available&&<ul className="discovery-buy-ways">{ways.map(way=><li key={way}>{way}</li>)}</ul>}
             {watch.sale_mode==='auction'&&<p><Link className="discovery-text-link discovery-link-target" href={`/${locale}/auction-policy?listing_id=${encodeURIComponent(watch.id)}`}>{t.auctionRules}</Link></p>}
             <dl className="discovery-buy-facts">
               <div><dt>{t.brand}</dt><dd dir="auto">{watch.brand}</dd></div>
@@ -89,7 +92,6 @@ export default function WatchView({id}:{id:string}) {
               {sellerName&&<div><dt>{t.seller}</dt><dd>{sellerName}</dd></div>}
             </dl>
           </Card>
-          <Card className="discovery-detail-section"><p className="discovery-help">{t.assurance}</p><h2 className="discovery-section-title">{assuranceTitle}</h2><p>{assurance.kind==='official_business'?(assurance.status==='onboarded'?t.officialBody:t.officialUnknownBody):t.privateBody}</p></Card>
           {available&&<WatchSlots key={watch.id} id={watch.id} locale={locale}/>}
           <p className="discovery-help">{t.actionsUnavailable}</p>
         </section>

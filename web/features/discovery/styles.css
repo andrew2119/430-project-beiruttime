@@ -52,6 +52,9 @@
 .discovery-buy-summary { display:grid; gap:var(--ds-gap-title); }
 .discovery-buy-price { font-size:var(--ds-title-size); font-weight:var(--ds-weight-heavy); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .discovery-watch>.discovery-buy[data-sale="auction"] { position:static; }
+.discovery-buy-checked,.discovery-buy-ways { display:grid; gap:var(--ds-gap-title); }
+.discovery-buy-checked>p { margin:0; }
+.discovery-buy-ways { margin:0; padding:0; list-style:none; font-size:var(--ds-control-text); }
 .discovery-buy-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-gap-group); margin:0; padding-block-start:var(--ds-space-3); border-block-start:1px solid var(--border); font-size:var(--ds-control-text); }
 .discovery-buy-facts>div { display:grid; align-content:start; gap:var(--ds-gap-title); min-inline-size:0; }
 .discovery-buy-facts dt { color:var(--muted-foreground); }
@@ -98,6 +101,8 @@
 .discovery-help:not(.discovery-credit)>.discovery-text-link { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); }
 .live-auction-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-space-4); }
 .live-auction-heading h2 { font-size:1rem; }
+.live-auction-outcome { display:grid; gap:var(--ds-gap-title); margin-block-start:var(--ds-space-3); }
+.live-auction-outcome>p { margin:0; }
 .live-auction-stats { display:flex; flex-wrap:wrap; gap:var(--ds-space-6); align-items:center; margin-block:var(--ds-space-4); }
 .live-auction-stats>div { min-inline-size:0; max-inline-size:100%; }
 .live-auction-stats p { font-size:var(--ds-control-text); color:var(--muted-foreground); }

@@ -168,7 +168,7 @@ it.each([
   ['GET', '/v1/repair-quotes', 10400],
   ['GET', '/v1/repair-quotes/test-record', 10400],
   ['POST', '/v1/repair-quotes', 59800],
-  ['POST', '/v1/repair-quotes/test-record/accept', 62800],
+  ['POST', '/v1/repair-quotes/test-record/accept', 67600],
   ['POST', '/v1/repair-quotes/test-record/decline', 66400],
   ['GET', '/v1/auction-quotes/test-record', 7400],
   ['POST', '/v1/auction-quotes/test-record/review', 28400],
@@ -249,6 +249,15 @@ it.each([
   expect(routeBudget('communications', method, path)).toBe(budget);
 });
 
+// A shop's diagnosis of a saved request, and the job an agreed price opens.
+it.each([
+  ['service-operations', 'GET', '/v1/service-cases', 7400],
+  ['service-operations', 'PUT', '/v1/service-cases/test-record/diagnosis', 22400],
+  ['orders', 'POST', '/v1/work-authority/jobs/from-quote', 67800],
+] as const)('assigns %s %s %s the expected override (%s)', (service, method, path, budget) => {
+  expect(routeBudget(service, method, path)).toBe(budget);
+});
+
 // Brand assessments and the business jobs list have their own entries.
 it.each([
   ['GET', '/v1/brand-assessments/test-record', 8600],
@@ -266,6 +275,7 @@ it.each([
   ['GET', '/v1/authorized-work/subjects/test-job/observations', 15400],
   ['GET', '/v1/authorized-work/operations/test-operation', 14400],
   ['POST', '/v1/authorized-work/commands', 62400],
+  ['GET', '/v1/authorized-work/mine/test-job', 14400],
 ] as const)('assigns service operations authorized work %s %s the expected override (%s)', (method, path, budget) => {
   expect(routeBudget('service-operations', method, path)).toBe(budget);
 });
@@ -277,6 +287,7 @@ it.each([
   ['GET', '/v1/directory/businesses/test-record', 6700],
   ['GET', '/v1/directory/providers/test-record', 6700],
   ['GET', '/v1/directory/choices/current', 6700],
+  ['GET', '/v1/directory/maintenance/test-record/choices', 10200],
 ] as const)('assigns service operations %s %s the expected override (%s)', (method, path, budget) => {
   expect(routeBudget('service-operations', method, path)).toBe(budget);
 });

@@ -567,7 +567,8 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['pricing', 'GET', '/v1/repair-quotes', pricingReadMs + dbCommandMs],
   ['pricing', 'GET', '/v1/repair-quotes/:id', pricingReadMs + dbCommandMs],
   ['pricing', 'POST', '/v1/repair-quotes', 3 * standardCallMs + transactionMs(2) + transactionMs(11) + localWorkMs],
-  ['pricing', 'POST', '/v1/repair-quotes/:id/accept', 3 * standardCallMs + transactionMs(3) + transactionMs(11) + localWorkMs],
+  // An acceptance also holds the diagnosis, reads it again under the hold and releases it.
+  ['pricing', 'POST', '/v1/repair-quotes/:id/accept', 7 * standardCallMs + transactionMs(3) + transactionMs(11) + localWorkMs],
   ['pricing', 'POST', '/v1/repair-quotes/:id/decline', standardCallMs + transactionMs(3) + transactionMs(13) + localWorkMs],
 
   // Auction quote reads and reviewed receipts are separate from the standard
@@ -584,6 +585,9 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['service-operations', 'GET', '/v1/directory/businesses/:id', pooledReadMs + directoryIdentityCallMs + localWorkMs],
   ['service-operations', 'GET', '/v1/directory/providers/:id', pooledReadMs + directoryIdentityCallMs + localWorkMs],
   ['service-operations', 'GET', '/v1/directory/choices/current', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  // directory/routes business_choices resolves the principal and the official
+  // business, then reads the page boundary and the page on one connection.
+  ['service-operations', 'GET', '/v1/directory/maintenance/:id/choices', 2 * directoryIdentityCallMs + pooledReadMs + dbCommandMs + localWorkMs],
   // directory/routes publish and choose resolve principal and official business
   // at 500 ms each before unit_of_work. Both take the advisory lock, read replay
   // and the profile, upsert state and write the result and outbox. Choose also
@@ -646,6 +650,17 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['service-operations', 'GET', '/v1/authorized-work/subjects/:id/observations', standardCallMs + ordersWorkCallMs + pooledReadMs + 2 * dbCommandMs + localWorkMs],
   ['service-operations', 'GET', '/v1/authorized-work/operations/:operation', standardCallMs + 2 * pooledReadMs + ordersWorkCallMs + localWorkMs],
   ['service-operations', 'POST', '/v1/authorized-work/commands', workBodyReadMs + standardCallMs + pooledReadMs + 2 * ordersWorkCallMs + transactionMs(7) + transactionMs(4) + localWorkMs],
+  // A job's customer: the principal, Orders' own view of the order (2 s), then two reads.
+  ['service-operations', 'GET', '/v1/authorized-work/mine/:id', standardCallMs + ordersWorkCallMs + 2 * pooledReadMs + localWorkMs],
+  // orders/work-authority answers the whole of an arrival within its own 2 s deadline.
+  ['orders', 'POST', '/v1/work-authority/jobs/:id/received', ordersWorkCallMs + localWorkMs],
+  // service-cases resolves the principal. The list is one read. A diagnosis is one
+  // transaction: the lock, the customer's choice, the current row and the write.
+  ['service-operations', 'GET', '/v1/service-cases', standardCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'PUT', '/v1/service-cases/:id/diagnosis', standardCallMs + transactionMs(4) + localWorkMs],
+  // work-authority/agreed resolves the principal, reads the quote and the business,
+  // checks for the job, keeps the watch, then allocates the job in one transaction.
+  ['orders', 'POST', '/v1/work-authority/jobs/from-quote', 3 * standardCallMs + 2 * pooledReadMs + transactionMs(15) + localWorkMs],
 ];
 
 const matchers = routeBudgets.map(([service, method, path, milliseconds]) => ({

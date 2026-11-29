@@ -7,6 +7,7 @@ import { discoveryApi } from '../discovery/api';
 import { exactMoney } from '../discovery/url-state';
 import en from '../discovery/en.json';
 import ar from '../discovery/ar.json';
+import AuctionOutcome from './outcome';
 import { countdown, displayedPrice, reconcileSnapshot, secondsRemaining, type ServerClock } from './projection';
 
 type Connection='connecting'|'connected'|'reconnecting'|'offline'|'not_started';
@@ -52,6 +53,7 @@ export default function LiveAuction({listingId}:{listingId:string}) {
     <div className="live-auction-heading"><h2 id="live-auction-title" className="discovery-section-title">{closed?t.auctionTitle:t.live}</h2><p role="status" className="discovery-help">{status}</p></div>
     {!fresh&&connection!=='not_started'&&<p className="notice">{t.auctionUnavailable}</p>}
     {snapshot&&<>
+      {snapshot.status==='ended'&&<AuctionOutcome key={snapshot.auction_id} auctionId={snapshot.auction_id}/>}
       <div className="live-auction-stats"><div><p>{price?.opening?t.openingPrice:snapshot.status==='ended'?t.finalPrice:t.currentPrice}{!fresh?' · —':''}</p><strong>{fresh&&price?exactMoney(price.money.amount,price.money.currency,locale):'—'}</strong></div><div><p>{t.remaining}</p><strong><bdi>{fresh&&remaining!==null?countdown(remaining):'—'}</bdi></strong></div><Badge tone={snapshot.status==='open'?'success':'neutral'}>{t[snapshot.status]}</Badge></div>
       {fresh&&<p className="discovery-help">{t.endsAt}: <time dateTime={snapshot.ends_at}>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.ends_at))}</time></p>}
       {fresh&&snapshot.status==='scheduled'&&snapshot.starts_at&&<p className="discovery-help">{t.startsAt}: <time dateTime={snapshot.starts_at}>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.starts_at))}</time></p>}
