@@ -6,7 +6,7 @@ from bt_contracts.orders.allocation import RegisterWatch, ReserveWatch, FenceWat
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import require_scope
 from bt_runtime.app.db import unit_of_work
-from .dependencies import principal, service, quote, organization_principal
+from .dependencies import principal, service, quote, organization_principal, require_order_read, demo_buyer_names
 from .repository import command, audit, event, denied, order_view, watch_view
 from .communications import reservation_notice, payment_notice
 
@@ -27,7 +27,7 @@ def readable(actor, row):
         or (row["organization_id"] is None and actor.actor.subject_id == row["seller_id"])
     ):
         return
-    scoped(actor, row, "orders.read")
+    require_order_read(actor, row["organization_id"])
 
 
 @router.post("/internal/v1/watches/register")
@@ -275,7 +275,7 @@ async def orders(request: Request, actor=Depends(principal)):
     # Current selected organization is verified, never inferred from an old seller id.
     selected = actor.actor.organization_id
     if selected is not None:
-        require_scope(actor, "orders.read", selected)
+        require_order_read(actor, selected)
     rows = await request.app.state.pool.fetch(
         """SELECT * FROM l08_orders WHERE currency='USD' AND (
         ($2::uuid IS NULL AND (buyer_id=$1 OR (seller_id=$1 AND organization_id IS NULL)))
@@ -284,7 +284,11 @@ async def orders(request: Request, actor=Depends(principal)):
         actor.actor.subject_id,
         selected,
     )
-    return {"items": [order_view(row) for row in rows]}
+    answer = {"items": [order_view(row) for row in rows]}
+    if selected is not None:
+        # A shop sees who reserved. Names travel beside the order records, never inside them.
+        answer["buyer_names"] = await demo_buyer_names(request, rows)
+    return answer
 
 
 @router.get("/v1/orders/{order_id}")

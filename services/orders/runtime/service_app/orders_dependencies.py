@@ -5,7 +5,7 @@ import jwt
 from fastapi import HTTPException, Request
 from bt_bulkheads import DependencyClient, Unavailable
 from bt_contracts_core.errors import AccessDenied, PublicError
-from bt_runtime.principal import current_principal, CurrentPrincipal
+from bt_runtime.principal import current_principal, require_scope, CurrentPrincipal
 from bt_contracts.orders.allocation import ValidatedQuote
 
 
@@ -35,6 +35,10 @@ def clients(app):
             )
             for name in ("identity", "pricing", "catalog", "communications")
         }
+        # Names only decorate a list: separate limits, so a failure here never closes the permission check.
+        app.state.allocation_clients["buyer_names"] = DependencyClient(
+            "identity", os.environ.get("BT_IDENTITY_URL", "http://identity:8000"), timeout=1.2, concurrency=2
+        )
     return app.state.allocation_clients
 
 
@@ -74,6 +78,43 @@ async def principal(request: Request):
     if isinstance(value, Unavailable):
         raise PublicError("identity_unavailable", "Current permissions are unavailable.", status=503)
     return value
+
+
+def require_order_read(actor: CurrentPrincipal, organization_id: UUID | None):
+    """Authorize reading orders that the caller did not buy or sell personally.
+
+    Staff of the selected business read its own reservations with ``business.records.read``.
+    An explicit ``orders.read`` grant remains supported, and neither crosses businesses.
+    """
+    explicit = organization_id is None or any(
+        grant.organization_id == organization_id and "orders.read" in grant.permissions
+        for grant in actor.organization_grants
+    )
+    require_scope(actor, "orders.read" if explicit else "business.records.read", organization_id)
+
+
+async def demo_buyer_names(request: Request, rows) -> dict[str, str]:
+    """Names of the demonstration buyers on reservations the reader is already authorized to see.
+
+    Only demonstration reservations are named. An answer that cannot be had leaves the names out.
+    """
+    wanted = sorted({str(row["buyer_id"]) for row in rows if row["is_demo"]})
+    client = clients(request.app).get("buyer_names")
+    if not wanted or client is None:
+        return {}
+    try:
+        response = await client.request(
+            "POST",
+            "/internal/v1/accounts/names",
+            json={"account_ids": wanted},
+            headers=delivery_headers("identity") | {"X-Request-ID": request.state.request_id},
+        )
+        if isinstance(response, Unavailable) or response.status_code != 200:
+            return {}
+        names = response.json()["names"]
+        return {key: names[key] for key in wanted if isinstance(names.get(key), str)}
+    except (RuntimeError, ValueError, TypeError, KeyError, AttributeError):
+        return {}
 
 
 def service(request: Request, expected: str | set[str]):
