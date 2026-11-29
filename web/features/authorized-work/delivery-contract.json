@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Current assigned private work and paginated observations.",
   "content": ".bt-page-body",
-  "read": "authorized-work.v1",
+  "read": "web/features/authorized-work/read.ts#workRead",
   "proof": "owed"
 }

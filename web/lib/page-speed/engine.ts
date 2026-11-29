@@ -1,58 +1,254 @@
+/**
+ * The page engine: one place that warms a page before its press.
+ *
+ * A link the pointer rests on, presses or focuses is intent: its page is fetched and
+ * its first reads are asked at once. A link that is only in view is a glance: its
+ * page is fetched in a batch at an idle moment, and its reads wait until the page on
+ * screen has settled (./settle.ts). Only the glance areas that registered themselves
+ * are watched (./areas.ts); the page's own views lead each batch.
+ */
 import type { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
-import { pageFor, warmPageAnswers } from './pages';
+import { watchGlanceAreas } from './areas';
+import { pageFor, type PageMatch, type WarmDepth } from './pages';
+import { ANSWER_HELD_MS, GLANCE_BATCH, IDLE_TIMEOUT_MS, NO_IDLE_CALLBACK_MS, POINTER_REST_MS, VISIBLE_CHECK_MS } from './policy';
 import type { ReadScope } from './scope';
-import { IDLE_BATCH, IDLE_TIMEOUT_MS, IDLE_FALLBACK_MS, PAGE_REQUEST_HELD_MS, POINTER_REST_MS, VISIBLE_CHECK_MS } from './policy';
-export type PageRouter = {prefetch:(href:string,options:{kind:PrefetchKind;onInvalidate:()=>void})=>void};
-export function warmingAddress(element:Element,origin:string):string|null {
-  const href = element.getAttribute('href');
-  if (!href || !href.startsWith('/') || href.startsWith('//') || element.hasAttribute('download') || element.getAttribute('aria-disabled') === 'true' || ![null,'','_self'].includes(element.getAttribute('target'))) return null;
-  try {const url = new URL(href,origin);return url.origin === origin && !url.hash && pageFor(url.pathname+url.search) ? url.pathname+url.search : null;} catch {return null;}
-}
-/** A request ledger, not a claim that Next finished downloading the full page.
- * Only production network evidence can establish readiness at the press. */
-export function createPageWarmer(router:PageRouter,scope:ReadScope,clock:()=>number = Date.now,answers = warmPageAnswers) {
-  const requested = new Map<string,{until:number}>();let live = true;
-  return {warm(address:string,reads=true) {
-    if (!live || !scope.valid() || !pageFor(address)) return;
-    if ((requested.get(address)?.until ?? -Infinity) <= clock()) {
-      // Bound the address ledger independently of caller-controlled query strings.
-      if (requested.size >= 64) requested.delete(requested.keys().next().value!);
-      const request = {until:clock()+PAGE_REQUEST_HELD_MS};requested.set(address,request);
-      try {router.prefetch(address,{kind:'full' as PrefetchKind,onInvalidate:()=>{if (requested.get(address) === request) requested.delete(address);}});} catch {requested.delete(address);}
-    }
-    if (reads) void answers(address,scope).catch(()=>{});
-  },stop() {live = false;requested.clear();}};
-}
-const idle = (run:()=>void)=>{
-  if (typeof requestIdleCallback === 'function') {const id = requestIdleCallback(run,{timeout:IDLE_TIMEOUT_MS});return()=>cancelIdleCallback(id);}
-  const id = setTimeout(run,IDLE_FALLBACK_MS);return()=>clearTimeout(id);
+import { watchSettle, type Settle } from './settle';
+
+export type PageRouter = {prefetch: (href: string, options: {kind: PrefetchKind}) => void};
+export type PageSite = {
+  router: PageRouter;
+  scope: ReadScope;
+  /** The signed-in person's access fingerprint, null for a guest, read at each warm. */
+  person: () => string | null;
+  doc?: Document;
+  pages?: typeof pageFor;
+  settle?: Settle;
+  /** Called once, when the engine first owns the links in view. */
+  onTakeOver?: () => void;
 };
-/** One adoption-only listener set, installed lazily after the real shell paints. */
-export function startPageWarming(router:PageRouter,scope:ReadScope,doc:Document = document) {
-  const warmer = createPageWarmer(router,scope), origin = doc.location.origin;
-  let live = true, rest:ReturnType<typeof setTimeout>|undefined, resting:Element|null = null, cancelIdle:(()=>void)|null = null;
-  const visible = new Set<Element>(), queued = new Map<Element,boolean>(), observed = new Set<Element>();
-  const cancelRest = ()=>{clearTimeout(rest);rest = undefined;resting = null;};
-  const destination = (target:EventTarget|null)=>target instanceof Element ? target.closest('a[href]') : null;
-  const warm = (element:Element,reads=true)=>{const address = warmingAddress(element,origin);if (live && address && element.isConnected && address !== doc.location.pathname+doc.location.search) warmer.warm(address,reads);};
-  const drain = ()=>{cancelIdle = null;if (!live || doc.hidden) {queued.clear();return;}for (const [element,reads] of [...queued].slice(0,IDLE_BATCH)) {queued.delete(element);if (visible.has(element)) warm(element,reads);}if (queued.size) cancelIdle = idle(drain);};
-  const enqueue = (elements:Iterable<Element>,reads:boolean)=>{for (const element of elements) if (visible.has(element)) queued.set(element,(queued.get(element) ?? false) || reads);if (queued.size && !cancelIdle) cancelIdle = idle(drain);};
-  const queue = (reads:boolean)=>enqueue(visible,reads);
-  const seen = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries=>{for (const entry of entries) {if (entry.isIntersecting) visible.add(entry.target);else {visible.delete(entry.target);queued.delete(entry.target);}}enqueue(entries.filter(entry=>entry.isIntersecting).map(entry=>entry.target),true);});
-  const look = ()=>{
-    for (const element of observed) if (!element.isConnected || !element.closest('[data-bt-glance]')) {seen?.unobserve(element);observed.delete(element);visible.delete(element);queued.delete(element);}
-    doc.querySelectorAll('[data-bt-glance] a[href]').forEach(element=>{if (!observed.has(element) && warmingAddress(element,origin)) {observed.add(element);seen?.observe(element);}});
+export type PageEngine = {look: () => void; stop: () => void};
+
+const MARK = '[data-warm-href], a[href]';
+// Areas drawn before ./areas.ts existed mark themselves with this attribute; the
+// engine watches them the same way until each registers with `ref={glanceArea}`.
+const MARKED_AREA = '[data-bt-glance]';
+const OWN = '[data-glance-own], [data-bt-glance="page"]';
+
+/** The address a link would open, as pressed and without its fragment; null for a
+ * download, another window, a disabled link or anything that is no page of the site. */
+export function warmingAddress(el: Element, pages: typeof pageFor = pageFor): PageMatch | null {
+  const href = el.getAttribute('data-warm-href') ?? el.getAttribute('href');
+  if (!href || el.hasAttribute('download') || el.getAttribute('aria-disabled') === 'true') return null;
+  const target = el.getAttribute('target');
+  if (target && target !== '_self') return null;
+  return pages(href);
+}
+
+/** A sign the person would not want pages fetched for them ahead: a hidden tab, no
+ * network, a data saver, or a very slow connection. */
+export function admitsSpeculation(doc: Document) {
+  const nav = doc.defaultView?.navigator as (Navigator & {connection?: {saveData?: boolean; effectiveType?: string}}) | undefined;
+  return !doc.hidden && nav?.onLine !== false && !nav?.connection?.saveData && !['2g', 'slow-2g'].includes(nav?.connection?.effectiveType ?? '');
+}
+
+const later = (run: () => void): (() => void) => {
+  if (typeof requestIdleCallback === 'function' && typeof cancelIdleCallback === 'function') {
+    const idle = requestIdleCallback(run, {timeout: IDLE_TIMEOUT_MS});
+    return () => cancelIdleCallback(idle);
+  }
+  const timer = setTimeout(run, NO_IDLE_CALLBACK_MS);
+  return () => clearTimeout(timer);
+};
+
+export function startPageWarming(site: PageSite): PageEngine {
+  const doc = site.doc ?? document, pages = site.pages ?? pageFor, {router, scope} = site;
+  const settle = site.settle ?? watchSettle(scope.client, {doc});
+  const glanced = new Map<string, {at: number}>();
+  let live = true, handedOver = false;
+  const takeOver = () => {
+    if (handedOver) return;
+    handedOver = true;
+    site.onTakeOver?.();
   };
-  const changes = typeof MutationObserver === 'undefined' ? null : new MutationObserver(records=>{look();enqueue(records.filter(record=>record.type === 'attributes').map(record=>record.target as Element),true);});
-  changes?.observe(doc.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['href','data-bt-glance','aria-disabled','target','download']});look();
-  const over = (event:PointerEvent)=>{if (event.pointerType !== 'mouse' || doc.hidden) return;const element = destination(event.target);if (!element || element === resting) return;cancelRest();resting = element;rest = setTimeout(()=>{resting = null;warm(element);},POINTER_REST_MS);};
-  const out = (event:PointerEvent)=>{if (resting && !(event.relatedTarget instanceof Node && resting.contains(event.relatedTarget))) cancelRest();};
-  const intent = (event:Event)=>{cancelRest();if (doc.hidden || ('button' in event && (event.button !== 0 || (event as MouseEvent).metaKey || (event as MouseEvent).ctrlKey || (event as MouseEvent).altKey || (event as MouseEvent).shiftKey))) return;const element = destination(event.target);if (element) warm(element);};
-  const keep = ()=>{if (doc.hidden) {cancelRest();cancelIdle?.();cancelIdle = null;queued.clear();} else queue(false);};
-  doc.addEventListener('pointerover',over);doc.addEventListener('pointerout',out);doc.addEventListener('pointerdown',intent);doc.addEventListener('focusin',intent);doc.addEventListener('visibilitychange',keep);
-  // The engine may arrive after the person's focus/pointer already did.
-  const focused = destination(doc.activeElement);if (focused && !doc.hidden) warm(focused);
-  const hovered = destination([...doc.querySelectorAll(':hover')].at(-1) ?? null);if (hovered && hovered !== focused && !doc.hidden) warm(hovered);
-  const timer = setInterval(keep,VISIBLE_CHECK_MS);
-  return {ownsGlance:!!seen && !!changes,look(){look();queue(true);},stop(){live = false;cancelRest();cancelIdle?.();clearInterval(timer);changes?.disconnect();seen?.disconnect();warmer.stop();visible.clear();queued.clear();observed.clear();doc.removeEventListener('pointerover',over);doc.removeEventListener('pointerout',out);doc.removeEventListener('pointerdown',intent);doc.removeEventListener('focusin',intent);doc.removeEventListener('visibilitychange',keep);}};
+  const canWarm = () => live && scope.valid() && admitsSpeculation(doc);
+  const isCurrent = (address: string) => address === doc.location.pathname + doc.location.search;
+
+  /** Fetches the page and asks its reads; true when its reads were asked or will be. */
+  const warm = (page: PageMatch, depth: WarmDepth, {pageOnly = false, stillGlanced}: {pageOnly?: boolean; stillGlanced?: () => boolean} = {}) => {
+    const {entry, address} = page;
+    if (!canWarm() || isCurrent(address) || 'warm' in entry) return false;
+    // Asking for a page the router still holds costs nothing.
+    try {
+      router.prefetch(address, {kind: 'full' as PrefetchKind});
+    } catch {
+      return false;
+    }
+    if (pageOnly || !('reads' in entry) || !entry.reads) return false;
+    const load = entry.reads, person = site.person();
+    const still = () => canWarm() && site.person() === person && (!stillGlanced || stillGlanced());
+    const ask = () => {
+      if (!still()) return;
+      void load().then(reads => {
+        if (!still()) return;
+        return reads({scope, person, route: entry.route, params: page.params, query: page.query, depth});
+      }).catch(() => undefined);
+    };
+    if (depth === 'glance') settle.after(ask);
+    else ask();
+    return true;
+  };
+
+  const destinationOf = (target: EventTarget | null): Element | null => target instanceof Element ? target.closest(MARK) : null;
+  const open = (el: Element) => {
+    const page = warmingAddress(el, pages);
+    if (page) warm(page, 'open');
+  };
+  let resting: {el: Element; timer: ReturnType<typeof setTimeout>} | null = null;
+  const rest = () => {
+    if (resting) clearTimeout(resting.timer);
+    resting = null;
+  };
+  const onOver = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse') return;
+    const el = destinationOf(event.target);
+    if (!el || resting?.el === el) return;
+    rest();
+    resting = {el, timer: setTimeout(() => {resting = null;open(el);}, POINTER_REST_MS)};
+  };
+  const onOut = (event: PointerEvent) => {
+    if (resting && !(event.relatedTarget instanceof Node && resting.el.contains(event.relatedTarget))) rest();
+  };
+  const now = (event: Event) => {
+    rest();
+    const pointer = event as PointerEvent;
+    if (event.type === 'pointerdown' && (pointer.button !== 0 || pointer.metaKey || pointer.ctrlKey || pointer.altKey || pointer.shiftKey)) return;
+    const el = destinationOf(event.target);
+    if (el) open(el);
+  };
+  const intents = [['pointerover', onOver], ['pointerout', onOut], ['pointerdown', now], ['focusin', now]] as const;
+  for (const [type, handler] of intents) doc.addEventListener(type, handler as EventListener);
+  const hovered = destinationOf([...doc.querySelectorAll(':hover')].at(-1) ?? null);
+  if (hovered) open(hovered);
+  const focused = destinationOf(doc.activeElement);
+  if (focused && focused !== hovered) open(focused);
+
+  const inView = new Set<Element>();
+  const queued = new Map<Element, boolean>();
+  let cancelDrain: (() => void) | null = null;
+  // The page's own views always lead a batch: they are the likeliest next press, and
+  // a menu drawn before them would otherwise fill the batch. The router serves the
+  // prefetch asked last first, so a batch is asked in reverse: the page's own views
+  // come back first, then the rest in the order they came into view.
+  const isOwn = (el: Element) => el.closest(OWN) !== null;
+  const drain = () => {
+    cancelDrain = null;
+    if (!canWarm()) {
+      queued.clear();
+      return;
+    }
+    const batch = [...queued].sort(([a], [b]) => Number(isOwn(b)) - Number(isOwn(a))).slice(0, GLANCE_BATCH).reverse();
+    for (const [el, pageOnly] of batch) {
+      queued.delete(el);
+      const page = el.isConnected ? warmingAddress(el, pages) : null;
+      if (!page) continue;
+      const {address} = page, at = Date.now();
+      // A link glanced at once has its reads asked once while their answers are held;
+      // after that only its page is fetched again, as the router's window runs out.
+      const again = at - (glanced.get(address)?.at ?? -Infinity) < ANSWER_HELD_MS;
+      const mark = !again && !pageOnly ? {at} : null;
+      if (mark) glanced.set(address, mark);
+      const stillGlanced = mark ? () => {
+        const isMark = glanced.get(address) === mark;
+        const valid = isMark && el.isConnected && inView.has(el) && warmingAddress(el, pages)?.address === address && !isCurrent(address);
+        if (!valid && isMark) glanced.delete(address);
+        return valid;
+      } : undefined;
+      const scheduled = warm(page, 'glance', {pageOnly: pageOnly || again, stillGlanced});
+      if (!scheduled && mark && glanced.get(address) === mark) glanced.delete(address);
+    }
+    takeOver();
+    if (queued.size) cancelDrain = later(drain);
+  };
+  const queue = (els: Iterable<Element>, pageOnly = false) => {
+    if (!canWarm()) return;
+    for (const el of els) queued.set(el, (queued.get(el) ?? true) && pageOnly);
+    if (queued.size && !cancelDrain) cancelDrain = later(drain);
+  };
+  const seen = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) inView.add(entry.target);
+      else {
+        inView.delete(entry.target);
+        queued.delete(entry.target);
+      }
+    }
+    queue(entries.filter(entry => entry.isIntersecting).map(entry => entry.target));
+    if (!queued.size) takeOver();
+  }) : null;
+
+  const watched = new Map<Element, MutationObserver>();
+  const marked = new Set<Element>();
+  const lookAt = (root: Element) => root.querySelectorAll(MARK).forEach(el => seen?.observe(el));
+  const registered = watchGlanceAreas(() => syncAreas());
+  function syncAreas() {
+    if (!seen || !live) return;
+    marked.clear();
+    doc.querySelectorAll(MARKED_AREA).forEach(root => {if (root.isConnected) marked.add(root);});
+    const areas = new Set([...registered.areas, ...marked]);
+    for (const [root, changes] of watched) {
+      if (areas.has(root) && root.isConnected) continue;
+      changes.disconnect();
+      watched.delete(root);
+      root.querySelectorAll(MARK).forEach(el => {
+        seen.unobserve(el);
+        inView.delete(el);
+        queued.delete(el);
+      });
+    }
+    for (const root of areas) {
+      if (watched.has(root) || typeof MutationObserver !== 'function') continue;
+      lookAt(root);
+      const changes = new MutationObserver(records => {
+        if (records.some(record => record.addedNodes.length)) lookAt(root);
+        queue(records.filter(record => record.type === 'attributes' && inView.has(record.target as Element)).map(record => record.target as Element));
+      });
+      changes.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'data-warm-href', 'aria-disabled', 'target', 'download']});
+      watched.set(root, changes);
+    }
+  }
+  syncAreas();
+  if (!seen || ![...watched.keys()].some(root => root.querySelector(MARK))) takeOver();
+
+  const keep = () => {
+    if (doc.visibilityState !== 'visible') return;
+    syncAreas();
+    queue(inView, true);
+  };
+  const keeping = setInterval(keep, VISIBLE_CHECK_MS);
+  doc.addEventListener('visibilitychange', keep);
+
+  return {
+    look: () => {
+      syncAreas();
+      queue(inView);
+    },
+    stop: () => {
+      live = false;
+      handedOver = true;
+      rest();
+      cancelDrain?.();
+      cancelDrain = null;
+      queued.clear();
+      settle.stop();
+      clearInterval(keeping);
+      doc.removeEventListener('visibilitychange', keep);
+      registered.stop();
+      seen?.disconnect();
+      for (const changes of watched.values()) changes.disconnect();
+      watched.clear();
+      inView.clear();
+      glanced.clear();
+      for (const [type, handler] of intents) doc.removeEventListener(type, handler as EventListener);
+    },
+  };
 }
