@@ -3,13 +3,24 @@
 import * as React from "react";
 import {
   type Theme,
+  THEME_PAGE_COLOR,
   nextTheme,
   themeCookieString,
 } from "@/lib/theme";
 import { beginThemeIntent } from '@/lib/theme-intent';
 
 /** The server stamps the initial preference. Existing controls keep their
- * transition path; new controls may commit an atomic, externally paced change. */
+ * transition path; new controls may commit an atomic, externally paced change.
+ * The phone browser bar follows the theme on screen: every change points the
+ * `theme-color` meta at that theme's page colour. */
+
+/** Points every `theme-color` meta at one theme's page colour. */
+export function stampBrowserBar(theme: Theme) {
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    meta.removeAttribute("media");
+    meta.content = THEME_PAGE_COLOR[theme];
+  }
+}
 
 type ThemeContextValue = {
   theme: Theme;
@@ -39,6 +50,7 @@ export function ThemeProvider({
   // reads next load — same single source the runtime uses.
   React.useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    stampBrowserBar(theme);
     document.cookie = themeCookieString(
       theme,
       window.location.protocol === "https:",
