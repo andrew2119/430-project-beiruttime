@@ -44,9 +44,11 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
   } finally {rmSync(directory, {recursive:true, force:true});}
 });
 
+// Sources released from the frozen list to their owners; each leaves it for good.
+const RELEASED = ['web/styles/base.css'];
 test('legacy components and styles keep exact reviewed bytes across the single main cleanup', () => {
   const inventory = JSON.parse(readFileSync(join(ROOT, LEGACY_UI_INVENTORY), 'utf8'));
-  const paths = git('ls-tree', '-r', '--name-only', 'main', '--', 'packages/ui/src', 'web/styles', 'web/shell/primitives.tsx').trim().split('\n').filter(file => !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css'].includes(file));
+  const paths = git('ls-tree', '-r', '--name-only', 'main', '--', 'packages/ui/src', 'web/styles', 'web/shell/primitives.tsx').trim().split('\n').filter(file => !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...RELEASED].includes(file));
   assert.deepEqual(Object.keys(inventory), paths);
   for (const file of paths) {
     if (file === 'packages/ui/src/image-frame.tsx') {
@@ -56,9 +58,9 @@ test('legacy components and styles keep exact reviewed bytes across the single m
     } else assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
   }
   const original = JSON.parse(git('show',`${CLEANUP_FOUNDATION}:${LEGACY_UI_INVENTORY}`));
-  assert.deepEqual(Object.keys(inventory),Object.keys(original));
-  const rebound = Object.keys(original).filter(file=>original[file] !== inventory[file]);
-  assert.equal(rebound.length,29);
+  assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !RELEASED.includes(file)));
+  const rebound = Object.keys(inventory).filter(file=>original[file] !== inventory[file]);
+  assert.equal(rebound.length,28);
   for (const file of rebound) {
     assert.equal(hashSource(git('show',`${CLEANUP_FOUNDATION}:${file}`)),original[file]);
     assert.equal(git('show',`${CLEANUP_FOUNDATION}:${file}`),git('show',`${CLEANUP_BASE}:${file}`));
@@ -84,6 +86,24 @@ test('legacy components and styles keep exact reviewed bytes across the single m
     assert.deepEqual(legacyUiIssues(directory),[]);
     writeFileSync(actual,readFileSync(actual,'utf8')+'\n/* later edit */');
     assert.ok(legacyUiIssues(directory).some(line=>line.includes('frozen compatibility')));
+  } finally {rmSync(directory,{recursive:true,force:true});}
+});
+
+test('a source released from the frozen list may change and can never be listed again', () => {
+  const inventory = JSON.parse(readFileSync(join(ROOT, LEGACY_UI_INVENTORY), 'utf8'));
+  const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
+  try {
+    mkdirSync(join(directory,'web/tests'), {recursive:true});
+    mkdirSync(join(directory,'web/styles'), {recursive:true});
+    for (const file of RELEASED) {
+      assert.ok(!(file in inventory), file);
+      const changed = `${git('show',`main:${file}`)}\n/* owned again */\n`;
+      writeFileSync(join(directory,file), changed);
+      writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify(inventory));
+      assert.deepEqual(legacyUiIssues(directory).filter(line => line.startsWith(`${file}:`)), []);
+      writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify({...inventory, [file]:hashSource(changed)}));
+      assert.ok(legacyUiIssues(directory).includes(`${file}: bt-control-detour frozen inventory cannot grow or be rehashed`), file);
+    }
   } finally {rmSync(directory,{recursive:true,force:true});}
 });
 

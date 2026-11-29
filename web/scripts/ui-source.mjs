@@ -23,7 +23,10 @@ export const INTERFACE_CHECKS = Object.freeze({
   'bt-focus-lost': 'BT-UI-50', 'bt-title-absent': 'BT-UI-51', 'jsx-a11y': 'BT-UI-52',
   'bt-title-format': 'BT-UI-54', 'bt-modal-detour': 'BT-UI-55', 'bt-choice-detour': 'BT-UI-56',
   'bt-control-detour': 'BT-UI-57', 'bt-style-opaque': 'BT-UI-63', 'bt-motion-legacy': 'BT-UI-14',
+  'bt-palette-step': 'BT-UI-71', 'bt-spacing-token': 'BT-UI-63',
 });
+/** Checks whose debt is a per-file count ceiling in RATCHETS instead of the hash ledger. */
+export const RATCHET_CHECKS = Object.freeze(['bt-palette-step']);
 export const TOKEN_OWNER = 'web/styles/tokens.css';
 export const MOTION_OWNER = 'web/styles/bt-motion.css';
 export const LEGACY_MOTION_OWNER = 'web/styles/motion.css';
@@ -70,6 +73,10 @@ const choiceOwners = new Set(['packages/ui/src/segmented.tsx', 'packages/ui/src/
 const numberText = '[+-]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:e[+-]?\\d+)?';
 const reflowProperty = /^(?:(?:min-|max-)?(?:width|height|inline-size|block-size)|top|left|right|bottom|inset(?:-[\w-]+)?|margin(?:-[\w-]+)?|padding(?:-[\w-]+)?|font-(?:size|weight|stretch)|border-(?:(?:(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?-)?width|spacing)|(?:row-|column-)?gap|grid-(?:template|auto)-(?:rows|columns)|grid-(?:row|column)(?:-(?:start|end))?|flex-(?:basis|grow|shrink)|line-height|letter-spacing|word-spacing|text-indent|vertical-align|column-(?:count|width)|aspect-ratio)$/;
 const paletteClass = /^(?:bg|text|border|ring|fill|stroke|from|via|to)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?(?:\/\d+)?$/;
+// A raw palette step reads a colour by its place in a ramp; only the token file gives each step a role.
+// Status hues (`--bt-status-*`) stay outside this check until they gain role tokens.
+const paletteStep = /var\(\s*--(?:bt-(?:burgundy|sand|brass)|color-(?:bordeaux|sand|camel))-\d+\s*[,)]/gi;
+const rampClass = /^!?(?:bg|text|border(?:-[xytrblse])?|ring|ring-offset|outline|fill|stroke|from|via|to|decoration|accent|caret|divide|shadow|placeholder)-(?:bordeaux|sand|camel)-\d+(?:\/\d+)?!?$/;
 const colourNames = new Set(('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '));
 
 export function cssDeclarations(source) {
@@ -107,6 +114,18 @@ function commaParts(value) {
     if (value[i] === ',' && depth === 0) { result.push(value.slice(start, i)); start = i + 1; }
   }
   result.push(value.slice(start)); return result;
+}
+// A heading or the main region with tabindex="-1" takes focus only by script (each page change
+// moves focus there for screen readers) and is never in the Tab order, so it is not a control
+// and may draw no ring. Every comma part must be one, alone or as one :is() list of them.
+const scriptFocusState = String.raw`\[\s*tabindex\s*=\s*(?:"-1"|'-1'|-1)\s*\]:focus-visible`;
+const scriptFocusPart = new RegExp(String.raw`^(?:h[1-6]|main)${scriptFocusState}$`, 'i');
+const scriptFocusList = new RegExp(String.raw`^:is\(([^()]*)\)${scriptFocusState}$`, 'i');
+function scriptFocusOnly(selector) {
+  return commaParts(selector).every(part => {
+    const list = scriptFocusList.exec(part.trim());
+    return list ? commaParts(list[1]).every(item => /^(?:h[1-6]|main)$/i.test(item.trim())) : scriptFocusPart.test(part.trim());
+  });
 }
 const kebab = name => name.replace(/[A-Z]/g, char => `-${char.toLowerCase()}`);
 const isZero = text => new RegExp(`^${numberText}(?:px|%)?$`, 'i').test(text) && Number(text.replace(/px|%/gi, '')) === 0;
@@ -309,6 +328,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
     }
     const colourText = plain.replace(/\burl\([^)]*\)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/gi, ''), lower = colourText.toLowerCase();
     if (!tokens) {
+      count('bt-palette-step', value, paletteStep);
       count('bt-palette-inline', colourText, /#[\da-f]{3,8}\b/gi);
       add('bt-palette-inline', literalColourFunctions(value.replace(/\burl\([^)]*\)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/gi, '')));
       if (/^(?:--|color|background|border|outline|fill|stroke|box-shadow|text-shadow)/.test(prop)) {
@@ -399,7 +419,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
     };
     for (const group of groups.values()) {
       fullScreen(group);
-      if (!group.some(entry => outlineReset(entry.prop, entry.value)) || focusTreatment(group)) continue;
+      if (!group.some(entry => outlineReset(entry.prop, entry.value)) || focusTreatment(group) || scriptFocusOnly(group[0].context.at(-1) ?? '')) continue;
       // Certify only a simple, later same-context focus pair. Complex selectors,
       // wrappers and cross-file cascade relationships still need keyboard review.
       const { context } = group[0], selector = context.at(-1) ?? '';
@@ -417,6 +437,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
       const base = item.split(/:(?![^\[]*\])/).at(-1);
       if (!legacyAllowed && legacyMotionClasses.has(base)) add('bt-motion-legacy');
       if (paletteClass.test(base)) add('bt-palette-inline');
+      if (rampClass.test(base)) add('bt-palette-step');
       const arbitrary = /^\[([\w-]+):([\s\S]*)\]$/.exec(base);
       if (arbitrary) declaration(arbitrary[1], arbitrary[2].replace(/_/g, ' '), /(?:^|:)hover:/.test(item) ? [':hover'] : []);
       const paint = /^(bg|text|border|ring|fill|stroke|from|via|to)-\[([\s\S]*)\]$/.exec(base);
