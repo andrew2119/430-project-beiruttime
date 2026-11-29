@@ -17,7 +17,7 @@ const DEALER = '8e7f6a5b-4c3d-4e2f-9a1b-0c9d8e7f6a5b';
 const PRESENTED = 'Boutique961';
 const UNLISTED = 'Sample Dealer';
 
-type Answers = Record<string, (url: URL) => unknown>;
+type Answers = Record<string, ((url: URL) => unknown) | undefined>;
 type Seller = 'dealer' | 'private';
 
 const directory = (name: string): Answers => ({
@@ -80,6 +80,8 @@ const PLACES = [
   { name: 'official-care', path: `/services?business=${DEALER}`, answers: services(PRESENTED), spots: ['.directory-business h2 + small', '.directory-detail h2 + small'] },
   { name: 'seller-profile', path: `/sellers/${DEALER}`, answers: profile('dealer', PRESENTED), spots: ['main h2.bt-heading + small'] },
   { name: 'watch-seller', path: '/watches/watch', answers: watch('dealer', PRESENTED), spots: ['.discovery-detail-copy section h3 + small'] },
+  // The name a listing stores, which the page prints when the business record cannot be read.
+  { name: 'watch-seller-stored-name', path: '/watches/watch', answers: watch('dealer', `Demonstration ${PRESENTED}`), spots: ['.discovery-detail-copy section h3 + small'] },
 ] as const;
 
 for (const locale of ['en', 'ar'] as const) {
@@ -125,8 +127,8 @@ for (const locale of ['en', 'ar'] as const) {
       await serve(page, brands);
       await page.goto(`/${locale}/customize`);
       await page.locator('#bo-brand').click();
-      await expect(page.getByRole('option', { name: `Chronaq (${t.business})`, exact: true })).toBeVisible();
-      await expect(page.getByRole('option', { name: 'Sample Brand', exact: true })).toBeVisible();
+      await expect(page.getByRole('menuitemradio', { name: `Chronaq (${t.business})`, exact: true })).toBeVisible();
+      await expect(page.getByRole('menuitemradio', { name: 'Sample Brand', exact: true })).toBeVisible();
       await page.screenshot({ path: `test-results/shots/${testInfo.project.name}/demo-notice-brand-choice-${locale}-${size}.png`, animations: 'disabled' });
     });
   }
@@ -141,7 +143,8 @@ for (const locale of ['en', 'ar'] as const) {
   });
 
   test(`a private seller carries no business note in ${locale}`, async ({ page }) => {
-    const person = 'Sample private seller';
+    // A family name that is also a listed business: a person is never marked.
+    const person = 'Mouawad';
     await serve(page, { ...profile('private', person), ...watch('private', person) });
     await page.goto(`/${locale}/sellers/${DEALER}`);
     await expect(page.getByRole('heading', { name: person })).toBeVisible();
