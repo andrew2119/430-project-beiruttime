@@ -4,11 +4,6 @@ import { useSearchParams } from "next/navigation";
 import { ButtonLink, BidiReference } from "@beirut-time/ui";
 import { Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { Card } from "@beirut-time/ui/foundation";
-import { UnreadNotices } from "@/features/proxy-bid/buyer-workspace";
-import { memberGrant, useBusinessName } from "@/shell/foundation/navigation";
-import { useSession } from "@/features/identity/session";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { ListingSkeleton } from "./row-skeleton";
 import { useLocale } from "@/shell/locale-context";
@@ -56,26 +51,11 @@ function Workspace({
     refetchInterval: 10000,
   });
   const data = workspace.isError ? undefined : workspace.data;
-  const access = useAccessContext(),
-    business = useBusinessName(organization),
-    shop = memberGrant(useSession(), organization),
-    member = access.roles.some((role) => role === "dealer" || role === "brand"),
-    shopRoles: readonly string[] = shop?.roles ?? access.roles,
-    brand = shopRoles.includes("brand");
   return (
     <PageLayout className="le-page">
       <PageHeader title={t.dashboard} count={t.workspaceIntro} actions={[
         { id: "listings", label: t.listings, icon: Watch, primary: true, onSelect: () => router.push(scopedHref(`/${locale}/seller/listings`, organization)) },
       ]} />
-      {member && (
-        <ManageShop
-          name={business ?? t.yourBusiness}
-          quotes={brand ? "brand-quotes" : "repair-quotes"}
-          organization={shop?.organization_id ?? null}
-          locale={locale}
-        />
-      )}
-      {fingerprint && <UnreadNotices scope={fingerprint} locale={locale} />}
       {own.error && (
         <Failure
           error={own.error}
@@ -178,44 +158,6 @@ function Workspace({
       </div>
       <SellerSlots locale={locale} fingerprint={fingerprint} />
     </PageLayout>
-  );
-}
-/** The business workspace opens on the shop it manages, in place of a home card. */
-function ManageShop({
-  name,
-  quotes,
-  organization,
-  locale,
-}: {
-  name: string;
-  quotes: string;
-  organization: string | null;
-  locale: "en" | "ar";
-}) {
-  const t = copy(locale),
-    [before, after = ""] = t.manageShop.split("{business}");
-  const rows = [
-    { href: "/seller/listings", label: t.shopStock },
-    { href: "/business/membership", label: t.shopColleagues },
-    { href: "/business-intake", label: t.shopWork },
-    { href: `/${quotes}`, label: t.shopQuotes },
-  ];
-  return (
-    <Card className="le-manage-shop">
-      <h2>
-        {before}
-        <bdi>{name}</bdi>
-        {after}
-      </h2>
-      <p>{t.manageShopBody}</p>
-      <ul className="le-activity-list">
-        {rows.map((row) => (
-          <li key={row.href}>
-            <Link href={scopedHref(`/${locale}${row.href}`, organization)}>{row.label}</Link>
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }
 // Registered contributions own their source DTOs; this workspace does not recreate

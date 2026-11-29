@@ -12,6 +12,7 @@ import { selectMessages } from './select-messages';
 import { OfferingMaintenance } from './maintenance';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale } from '@/shell/locale-context';
+import { BusinessName, BusinessNote, hasBusinessNote } from '@/shell/business-name';
 import { useAccessContext } from '@/shell/access-context';
 import { ApiError } from '@/lib/api/client';
 import { useSession } from '@/features/identity/session';
@@ -74,10 +75,11 @@ function DirectoryContent() {
     requestAnimationFrame(()=>{detail.current?.focus({preventScroll:true});detail.current?.scrollIntoView({block:'nearest',behavior:'instant'});});
   };
   return <PageFrame>
-    <PageHeader title={t.title} count={t.intro} tabs={<Segmented disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} value={purpose} locale={locale} onValueChange={value=>{const url=new URL(window.location.href);setCursors([null]);url.searchParams.set('purpose',value);router.replace(url.pathname+url.search,{scroll:false});}} options={[{value:'servicing',label:t.servicing},{value:'customization',label:t.customization}]}/> } notice={<p className="bt-text">{t.notice}</p>}/><PageBody>
+    <PageHeader lead={t.eyebrow} title={t.title} count={t.intro} tabs={<Segmented disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} value={purpose} locale={locale} onValueChange={value=>{const url=new URL(window.location.href);setCursors([null]);url.searchParams.set('purpose',value);router.replace(url.pathname+url.search,{scroll:false});}} options={[{value:'servicing',label:t.servicing},{value:'customization',label:t.customization}]}/> } notice={<p className="bt-text">{t.notice}</p>}/><PageBody>
     <OfferingMaintenance onLockChange={setProfileLocked}/>
     {privateBlocked && signedIn && <State kind="error" title={t.restored} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State>}
     {savedChoice && <p className="directory-restored"><span>{t.restored} · {t[savedChoice.capability]}</span>{savedBusiness&&<> · <bdi>{savedBusiness.display_name}</bdi></>}</p>}
+    {savedChoice && <BusinessNote name={savedBusiness?.display_name}/>}
     {selectedDetail.isError && <div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>void selectedDetail.refetch()}>{t.retry}</Button></div>}
     <AnswerArrival view="service-directory"><div className="directory-columns">
       <section aria-label={t.all} className="directory-list"><div className="directory-list-heading"><p>{t.businesses} · {formatNumber(directory.data?.total??0,locale)}</p><Button variant="outline" onClick={()=>void directory.refetch()}>{t.refresh}</Button></div>
@@ -85,7 +87,7 @@ function DirectoryContent() {
         {!directory.isPending && !directory.isError && businesses.length===0 && <State title={t.businesses} body={t.empty}/>}
         <AnimatedList scopeKey={`directory:${purpose}`} items={businesses} getKey={business=>business.organization_id}>{business=><Card className={`directory-business ${selected?.organization_id===business.organization_id?'is-selected':''}`}>
           <div className="directory-business-type"><span className="directory-seal" aria-hidden="true"><Building2/></span><p className="eyebrow">{t[business.kind]}</p></div>
-          <h2>{business.display_name}</h2>{business.sample&&<p className="directory-demo">{t.sample}</p>}
+          <BusinessName name={business.display_name}/>{business.sample&&!hasBusinessNote(business.display_name)&&<p className="directory-demo">{t.sample}</p>}
           <p className="directory-muted">{locale==='ar'?business.scope_ar:business.scope_en}</p>
           <ul className="directory-capabilities">{business.capabilities.map(item=><li key={item}><StatusBadge tone="neutral">{t[item]}</StatusBadge></li>)}</ul>
           <Button variant="outline" aria-label={`${t.details}: ${business.display_name}`} aria-pressed={selected?.organization_id===business.organization_id} disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>chooseBusiness(business.organization_id)}>{t.details}<ArrowRight aria-hidden="true" className="direction-arrow"/></Button>
@@ -95,7 +97,7 @@ function DirectoryContent() {
         {directory.data?.next_after&&<Button variant="outline" disabled={directory.isFetching||profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>setCursors(value=>[...value,directory.data?.next_after??null])}>{t.more}</Button>}
       </section>
       <aside ref={detail} tabIndex={-1} className="directory-detail" aria-label={t.scope}>{!selected?<State title={t.select} body={t.scope}/>:<>
-        <Card><p className="eyebrow">{t.scope}</p><h2>{selected.display_name}</h2><p>{locale==='ar'?selected.scope_ar:selected.scope_en}</p>
+        <Card><p className="eyebrow">{t.scope}</p><BusinessName name={selected.display_name}/><p>{locale==='ar'?selected.scope_ar:selected.scope_en}</p>
           <h3>{t.visit}</h3><p><bdi dir="auto">{selected.contact}</bdi></p><p>{locale==='ar'?selected.visit_ar:selected.visit_en}</p>
           {privateBlocked && signedIn ? <State kind="error" title={t.restored} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State> : <form onSubmit={event=>{event.preventDefault();mutation.mutate();}}><Select disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} messages={selectMessages(locale)} value={selectedCapability??null} onValueChange={value=>{setCapability(value as Capability);mutation.reset();}} options={capabilityOptions.map(item=>({value:item,label:t[item]}))}/>
             {!hideResult&&mutation.isSuccess&&<p className="notice" role="status">{t.saved}</p>}

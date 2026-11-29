@@ -6,19 +6,27 @@ import { useSession, useSessionState } from '@/features/identity/session';
 import { useTheme } from './theme-provider';
 import { useLocale, useLocaleChange } from './locale-context';
 import { PageFrame, PageHeader, PageBody, HeaderTabs } from '@/shell/foundation/page';
+import { usePageTitle } from './foundation/page-title';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 
 export function SettingsPage() {
   const locale = useLocale(), ar = locale === 'ar', changeLocale = useLocaleChange();
   const session = useSession(), sessionState = useSessionState();
   const { theme, cycleTheme } = useTheme();
+  usePageTitle(ar ? 'الإعدادات' : 'Settings', locale);
   const [section, setSection] = useState('profile');
   useEffect(() => {
     const tray = document.getElementById('main-content');
     if (!tray) return;
     const spy = () => {
-      const line = tray.getBoundingClientRect().top + tray.clientHeight * .3;
-      const active = ['profile','language','appearance'].filter(id => (document.getElementById(`settings-${id}`)?.getBoundingClientRect().top ?? Infinity) <= line).pop();
+      const top = tray.getBoundingClientRect().top, pinned = parseFloat(getComputedStyle(tray).scrollPaddingTop) || 0;
+      const active = ['profile','language','appearance'].filter(id => {
+        const node = document.getElementById(`settings-${id}`);
+        if (!node) return false;
+        // A section jumped to lands under the pinned header, which in a short window is below the usual line.
+        const landing = pinned + (parseFloat(getComputedStyle(node).scrollMarginTop) || 0) + 1;
+        return node.getBoundingClientRect().top <= top + Math.max(tray.clientHeight * .3, landing);
+      }).pop();
       if (active) setSection(active);
     };
     tray.addEventListener('scroll', spy, {passive:true});
@@ -32,7 +40,7 @@ export function SettingsPage() {
     onClick={event => {if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;event.preventDefault();setSection(item.id);document.getElementById(`settings-${item.id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});}}>{item.label}</ButtonLink>);
   const sectionLabel = ar ? 'أقسام الإعدادات' : 'Settings sections';
   return <div className="bt-settings-page"><PageFrame>
-    <PageHeader title={ar ? 'الإعدادات' : 'Settings'} count={ar ? 'الملف الشخصي واللغة ومظهر بيروت تايم.' : 'Your profile, language and Beirut Time’s appearance.'}
+    <PageHeader title={ar ? 'الإعدادات' : 'Settings'} lead={ar ? 'الملف الشخصي واللغة ومظهر بيروت تايم.' : 'Your profile, language and Beirut Time’s appearance.'}
       tabs={<div className="bt-settings-tabs"><HeaderTabs items={sections} value={section} label={sectionLabel} nav onChange={id => {
         setSection(id);
         document.getElementById(`settings-${id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});

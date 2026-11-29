@@ -3,7 +3,8 @@ import { cookies } from 'next/headers';
 import localFont from 'next/font/local';
 import { parseTheme, THEME_COOKIE, THEME_PAGE_COLOR, type Theme } from '@/lib/theme';
 import { ThemeProvider } from '@/shell/theme-provider';
-import { direction, type Locale } from '@/lib/i18n';
+import { direction } from '@/lib/i18n';
+import { SITE_COPY } from '@/lib/site';
 import { getLocale, getPublicPath } from '@/shell/locale';
 import { FoundationProviders } from '@/shell/foundation/providers';
 import { ShellBoundary } from '@/shell/shell-boundary';
@@ -11,22 +12,9 @@ import { navigation } from '@/registry-loader';
 import './globals.css';
 const lexendDeca = localFont({ src: './fonts/lexend-deca.ttf', variable: '--font-lexend-deca', weight: '100 900', display: 'swap', adjustFontFallback: false, fallback: [] });
 const arabic = localFont({ src: './fonts/noto-sans-arabic.ttf', variable: '--font-arabic', weight: '100 900', display: 'swap', preload: false });
-// A tab names the page the person is on: the destination's own label, or the
-// label of the destination it sits under, so a watch's page reads Watches.
-// Pages that set their own title keep it; the front door reads Beirut Time.
-const BRAND = { en: 'Beirut Time', ar: 'بيروت تايم' } as const;
-const UNLISTED: { href: string; label: Record<Locale, string> }[] = [
-  { href: '/help', label: { en: 'Help', ar: 'المساعدة' } },
-  { href: '/business/membership', label: { en: 'Colleagues', ar: 'الزملاء' } },
-];
-const NAMED = [...navigation, ...UNLISTED].filter(entry => entry.href && entry.href !== '/');
-function pageName(path: string, locale: Locale): string | null {
-  const here = path.replace(/^\/(?:en|ar)(?=\/|$)/, '') || '/';
-  return NAMED.filter(entry => here === entry.href || here.startsWith(`${entry.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.label[locale] ?? null;
-}
 export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getLocale(), name = pageName(await getPublicPath(), locale);
-  return { title: { default: name ? `${name} · ${BRAND[locale]}` : BRAND[locale], template: `%s · ${BRAND[locale]}` }, description: locale==='ar'?'سوق الساعات المستقل في لبنان.':'Lebanon’s independent watch marketplace.', applicationName: 'Beirut Time', appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Beirut Time' }, formatDetection: { telephone: false } };
+  const locale = await getLocale();
+  return { title: { default: locale==='ar'?'للوقت حُسن الاختيار · بيروت تايم':'Time well chosen · Beirut Time', template: locale==='ar'?'%s · بيروت تايم':'%s · Beirut Time' }, description: SITE_COPY[locale].description, applicationName: SITE_COPY.en.name, appleWebApp: { capable: true, statusBarStyle: 'default', title: SITE_COPY.en.name }, formatDetection: { telephone: false } };
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 // The install manifest, the icons and the browser bar colour live in the root

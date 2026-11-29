@@ -17,6 +17,14 @@ export function DropdownMenuTrigger({children,label,disabled}: {children:ReactNo
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');}}
     onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Trigger>;
 }
+/** A trigger with no look of its own, for a caller's own child: it only records
+ * whether a pointer or a key opened the menu. */
+export function DropdownMenuBareTrigger({onPointerDown,onKeyDown,...props}: ComponentProps<typeof Primitive.Trigger>) {
+  const state = useSurface();
+  return <Primitive.Trigger {...props}
+    onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
+    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}/>;
+}
 type Native = ComponentProps<typeof Primitive.Content>;
 export function DropdownMenuContent({label,children,className,align = 'end',onCloseAutoFocus,onPointerDownOutside,onInteractOutside}: {label:string; children:ReactNode; className?:string; align?:'start'|'center'|'end'; onCloseAutoFocus?:Native['onCloseAutoFocus']; onPointerDownOutside?:Native['onPointerDownOutside']; onInteractOutside?:Native['onInteractOutside']}) {
   const {state,present,attach,gap,focus} = usePopupFrame({onPointerDownOutside,onInteractOutside},undefined,onCloseAutoFocus), direction = useDirection();

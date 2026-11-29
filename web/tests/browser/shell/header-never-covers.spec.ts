@@ -7,9 +7,9 @@ import { TRAY } from '../helpers/header-fold';
  * buttons, and pin only once it is condensed.
  */
 
-async function openHeader(page: Page, path: string) {
+async function openHeader(page: Page, path: string, size = { width: 1440, height: 900 }) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(size);
   await page.goto(path);
   const header = page.locator(`${TRAY} [data-sx-root="B"][data-sx-ready]`);
   await expect(header).toHaveCount(1);
@@ -63,4 +63,15 @@ test('the settings side menu stays below the condensed header', async ({ page })
     const box = node.getBoundingClientRect();
     return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 2));
   })).toBe(true);
+});
+
+test('a short window still marks the Settings section just jumped to', async ({ page }) => {
+  // A phone held sideways: a section lands under the header, low in the little room left.
+  await openHeader(page, '/en/settings', { width: 844, height: 390 });
+  const tabs = page.locator('.bt-settings-tabs');
+  await tabs.locator('button.hx-tab', { hasText: 'Language' }).click();
+  await expect.poll(() => page.locator(TRAY).evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  // The scroll listener has its say before the mark is read.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(tabs.locator('button[aria-current="page"]')).toHaveText('Language');
 });
