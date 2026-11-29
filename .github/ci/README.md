@@ -1,6 +1,6 @@
 # Beirut Time CI
 
-Three GitHub Actions workflows run on standard Ubuntu runners.
+Two GitHub Actions workflows run on standard Ubuntu runners.
 They need no secrets, read the repository only, and pin every action by its full commit.
 
 ## Light checks (every pull request)
@@ -109,51 +109,9 @@ A tree whose publication passes without a review runs unchanged, with nothing sc
 - A browser part gives the browser its own temporary folder; when its step fails, it prints the names left in that folder and the Chrome processes still running.
 - When a browser check fails and closing its browser session fails too, `browser.mjs` reports both errors.
 
-## Screenshot gallery (check pull requests)
-
-`.github/workflows/gallery.yml` runs on pull requests to `main` whose head branch starts with `bt/check-`, and on no other pull request.
-It shoots the routes the pull request body lists, so a reviewer gets the pictures without a local run.
-Its result is a gallery, not a test; the full suite stays with Tests.
-
-The route list is the one fenced block whose info string is `screenshot-routes`:
-
-````text
-```screenshot-routes
-# Optional comment lines.
-/watches
-prices-filled /s3c-proof/prices?state=filled
-```
-````
-
-- Each line is a site path without its language prefix, or a short name and then the path.
-- A name is lowercase letters, digits and single hyphens, at most 48 characters; without one, it is made from the path.
-- A path starts with one `/`, holds no `#` or space, no `.` or `..` segment and no language prefix, and is at most 300 characters.
-- At most 40 routes, each named and listed once; a block that breaks a rule fails `route list` with its line named.
-- Without the block, `route list` succeeds in seconds and nothing else runs.
-
-1. `route list` (`gallery_routes.py`) reads the block and plans the run: every route at desktop 1440x900 and phone 390x844 at pixel ratio 3, in every language of `packages/i18n/src/index.ts` and every theme of `web/lib/theme.ts`.
-2. `gallery` makes the production web build, starts the same stack as the browser stages (`stack.py`, on its PostgreSQL) and shoots with `gallery.py`, which runs `gallery.mjs`.
-3. The artifact `gallery-pr<number>` keeps the pictures and `index.json` for 3 days.
-
-Each shot opens its own browser context in headless Chrome (a throwaway profile, `--use-mock-keychain`, `--password-store=basic`), four shots at a time.
-It sets the language and theme cookies, waits for the network to go quiet and the fonts to load, and holds every animation still.
-A page taller than the screen is shot as up to eight frames down its scrolling box.
-Pictures are named `<route>--<size>-<language>-<theme>-f<frame>.png`; `index.json` lists every shot with its address, result, problems and frames (file, bytes, sha256).
-
-A shot fails, with its route named in the job summary and the log, when:
-
-- the page did not load, the server answered 400 or more, or it landed on another address;
-- the app shell did not render, the main content is empty, or every pixel of the first frame is the same colour;
-- it shows the error or not-found screen;
-- its language, direction, theme, width or pixel ratio is not the one asked for, or its text is in the wrong script;
-- a frame fails the screenshot check `browser.mjs` uses (`validateScreenshot`).
-
-A failed shot keeps its frames, so the gallery shows what went wrong; the job fails when any shot did.
-A new push, or an edit that changes the route list, cancels the gallery still shooting; a title edit or an edit that leaves the list as it was starts nothing.
-
 ## Testing one pull request on demand
 
-Light checks and Tests take an optional pull request number when started from the Actions tab (or `gh workflow run <workflow> -f pr=<number>`).
+Both workflows take an optional pull request number when started from the Actions tab (or `gh workflow run <workflow> -f pr=<number>`).
 The run then tests that pull request's code:
 
 - its merge commit with `main` (`refs/pull/<number>/merge`) when GitHub has one;
@@ -214,5 +172,3 @@ Each helper's usage is at the top of its file.
 | `images.py build` then `images.py smoke <report>`, and `images.py cache <shard> <count>` | Docker with Buildx; `build` and `cache` also need the Actions cache settings, so the workflow starts them from `actions/github-script` |
 | `walkthrough.py <run-dir> <origin>` | the stack `stage.py smokes` starts, with its run folder |
 | `verify.py <full or light> <needs.json> <reports>` | the reports and the workflow's `needs` |
-| `gallery_routes.py <plan.json>` | the pull request body in `BODY`; Python 3 only |
-| `gallery.py <plan.json> <gallery-dir>` | both environments, the database, a production build in `web/.next` and Chrome |
