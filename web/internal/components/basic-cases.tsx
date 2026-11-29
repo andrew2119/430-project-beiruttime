@@ -29,7 +29,7 @@ export function BasicCases({mode,locale,copy}: {mode:ReviewDataMode; locale:Boar
     {(['default','sm'] as const).map(size=><div key={size} className="bt-board-row" data-raised-size={size}>
       <Button raised size={size}>{copy.primary}</Button><Button raised size={size} variant="outline">{copy.secondary}</Button><Button raised size={size} variant="ghost">{copy.quiet}</Button><Button raised size={size} variant="destructive">{copy.remove}</Button>
       <Button raised size={size} disabled>{copy.primary}</Button><Button raised size={size} busy aria-label={copy.busy}>{copy.primary}</Button><Button raised size={size} success aria-label={copy.saved}>{copy.primary}</Button>
-      <Button raised size={size}><Watch aria-hidden="true"/>{copy.secondary}</Button><ButtonLink raised size={size} href="#data-preview">{copy.link}</ButtonLink>
+      <Button raised size={size} variant="outline"><Watch aria-hidden="true"/>{copy.secondary}</Button><ButtonLink raised size={size} href="#data-preview">{copy.link}</ButtonLink>
     </div>)}
     <div className="bt-board-row">
       <Button raised size="icon" aria-label={copy.iconAction}><Watch aria-hidden="true"/></Button><Button raised size="icon" variant="outline" aria-label={copy.iconAction}><Watch aria-hidden="true"/></Button><Button raised size="icon" variant="destructive" aria-label={copy.remove}><Watch aria-hidden="true"/></Button>

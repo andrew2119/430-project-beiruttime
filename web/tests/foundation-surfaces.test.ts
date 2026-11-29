@@ -233,9 +233,11 @@ describe('notices go through one outlet',()=>{
     expect(sent('success')[0][1].duration).toBe(5000);
     expect(sent('warning')).toHaveLength(1);
     expect(sent('info')).toHaveLength(1);
-    expect(sent('loading')[0][1]).toMatchObject({id:loading,duration:Infinity});
+    expect(sent('loading')).toHaveLength(0);
+    expect(notices.mock.calls).toEqual([['Uploading',expect.objectContaining({id:loading,duration:Infinity,icon:expect.anything()})]]);
     toast.success('Uploaded',{id:loading});
     expect(sent('success')[1][1].id).toBe(loading);
+    expect(sent('success')[1][1]).toHaveProperty('icon',undefined);
   });
   it('rejects a lifetime that is negative or not a number',()=>{
     release = mountToastOutlet();

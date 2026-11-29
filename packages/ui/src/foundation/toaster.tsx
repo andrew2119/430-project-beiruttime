@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import * as Outlet from '@radix-ui/react-dialog';
 import { Toaster as Notices } from 'sonner';
 import { Check, CircleAlert, Info, TriangleAlert, X } from 'lucide-react';
@@ -23,7 +23,6 @@ const still = () => ()=>{};
 const onClient = () => true, onServer = () => false;
 /** Both offsets read one foot value, so the stack clears the phone dock below 851px. */
 const FOOT = {bottom:'var(--bt-toast-foot)'};
-const ICONS = {success:<Check aria-hidden="true"/>,error:<CircleAlert aria-hidden="true"/>,warning:<TriangleAlert aria-hidden="true"/>,info:<Info aria-hidden="true"/>,close:<X aria-hidden="true"/>};
 
 /** The one notice outlet. It sits at the document root, outside every window,
  * so a notice stays visible and pressable above a modal. It follows the app's
@@ -32,6 +31,8 @@ export function Toaster({label,dismissLabel,contentRef}: {label:string; dismissL
   const client = useSyncExternalStore(still,onClient,onServer);
   const theme = useSyncExternalStore(watchTheme,readTheme,serverTheme);
   const direction = useDirection();
+  // Drawn by the outlet itself, so loading this module draws nothing.
+  const icons = useMemo(()=>({success:<Check aria-hidden="true"/>,error:<CircleAlert aria-hidden="true"/>,warning:<TriangleAlert aria-hidden="true"/>,info:<Info aria-hidden="true"/>,close:<X aria-hidden="true"/>}),[]);
   const regionRef = useRef<HTMLDivElement|null>(null);
   // The portal draws the region one commit after the outlet mounts, so the
   // outlet connects when the region exists, not on its first client render.
@@ -48,7 +49,7 @@ export function Toaster({label,dismissLabel,contentRef}: {label:string; dismissL
   if (!client) return null;
   return <Outlet.Root open modal={false}><Outlet.Portal forceMount><div ref={drawRegion} className="bt-toast-outlet" data-bt-toast-region="" dir={direction.dir} lang={direction.lang}>
     <Notices theme={theme} dir={direction.dir} position="bottom-center" richColors closeButton swipeDirections={['bottom']}
-      offset={FOOT} mobileOffset={FOOT} icons={ICONS} customAriaLabel={label} containerAriaLabel={label}
+      offset={FOOT} mobileOffset={FOOT} icons={icons} customAriaLabel={label} containerAriaLabel={label}
       toastOptions={{closeButtonAriaLabel:dismissLabel}}/>
     <ToastAccess regionRef={regionRef} label={label}/>
   </div></Outlet.Portal></Outlet.Root>;

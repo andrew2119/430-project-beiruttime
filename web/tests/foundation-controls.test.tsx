@@ -100,36 +100,47 @@ describe('the one button: raised for every action, flat only where it asks', () 
     expect(css).toContain(':where(.bt-button-reason) { color: var(--bt-muted-foreground); font-size: var(--bt-text-small); line-height: var(--bt-leading-body); text-align: start; overflow-wrap: anywhere; }');
     expect(css).toContain(':where(.bt-button[data-raised]:disabled, .bt-button[data-raised][aria-disabled="true"]) { opacity: 0.5; pointer-events: none; }');
   });
-  it('the older button raises every action: outline and ghost are neutral, icons are squares, flat only on request', () => {
+  it('the older button raises every action and keeps the older class names pages select on: neutral tones, icon squares, flat only on request', () => {
     const older = (props: Parameters<typeof OlderButton>[0]) => tags(renderToStaticMarkup(<OlderButton {...props} />));
     for (const variant of ['outline','ghost'] as const) {
       const html = older({variant,children:NAMES.long});
-      expect(html).toContain('class="bt-button bt-raised"');expect(html).toContain('data-raised=""');expect(html).toContain(`data-variant="${variant}"`);expect(html).not.toMatch(/ui-btn|pg-chonk/);
+      expect(html).toContain('class="bt-button bt-raised ui-btn"');expect(html).toContain('data-raised=""');expect(html).toContain(`data-variant="${variant}"`);
     }
+    expect(older({children:'Save'})).toContain('class="bt-button bt-raised ui-btn"');
+    expect(older({variant:'destructive',children:'Withdraw'})).toContain('class="bt-button bt-raised ui-btn"');
+    expect(older({size:'sm',variant:'outline',children:'Edit'})).toContain('class="bt-button bt-raised ui-btn"');
+    expect(older({chonk:true,size:'sm',className:'pg-head-action',children:'Watch'})).toContain('class="bt-button bt-raised ui-chonk pg-chonk pg-chonk-primary pg-chonk-sm pg-head-action"');
     expect(older({children:'Save'})).toContain('data-variant="default"');expect(older({children:'Save'})).not.toContain('type=');
     expect(older({variant:'destructive',children:'Withdraw'})).toContain('data-variant="destructive"');
     expect(older({size:'sm',variant:'outline',children:'Edit'})).toContain('data-size="sm"');
     expect(older({className:'button-secondary',children:'Cancel'})).toContain('data-variant="outline"');
     const chonk = older({chonk:true,type:'submit',children:'Get prices'});
-    expect(chonk).toContain('class="bt-button bt-raised"');expect(older({chonk:true,raised:false,children:'Go'})).toContain('data-raised=""');expect(chonk).toContain('type="submit"');
+    expect(chonk).toContain('class="bt-button bt-raised ui-chonk pg-chonk pg-chonk-primary"');expect(older({chonk:true,raised:false,children:'Go'})).toContain('data-raised=""');expect(chonk).toContain('type="submit"');
     const icon = older({size:'icon','aria-label':'Close',children:<svg aria-hidden="true" />});
-    expect(icon).toContain('data-raised=""');expect(icon).toContain('data-variant="outline"');expect(icon).toContain('data-size="icon"');expect(icon).toContain('aria-label="Close"');expect(icon).not.toContain('pg-iconbtn');
+    expect(icon).toContain('data-raised=""');expect(icon).toContain('data-variant="outline"');expect(icon).toContain('data-size="icon"');expect(icon).toContain('aria-label="Close"');
+    expect(icon).toContain('class="bt-button bt-raised ui-btn"');expect(icon).not.toMatch(/pg-iconbtn|pg-chonk/);
+    expect(older({chonk:true,size:'icon','aria-label':'Close',children:'x'})).toContain('class="bt-button bt-raised ui-btn"');
     expect(older({size:'icon',variant:'destructive','aria-label':'Remove',children:'x'})).toContain('data-variant="destructive"');
     const flat = renderToStaticMarkup(<OlderButton raised={false} variant="outline">Back</OlderButton>);
     expect(flat).toBe('<button class="ui-btn ui-btn-outline ui-btn-md">Back</button>');
+    expect(renderToStaticMarkup(<OlderButton raised={false} variant="ghost" size="icon" aria-label="Close"><svg aria-hidden="true" /></OlderButton>)).toContain('class="ui-btn ui-btn-ghost ui-btn-icon pg-iconbtn"');
+    expect(renderToStaticMarkup(<OlderButton raised={false} size="sm">Next</OlderButton>)).toContain('class="ui-btn ui-btn-default ui-btn-sm"');
     expect(renderToStaticMarkup(<OlderButton chonk>Go</OlderButton>)).toContain('<span class="bt-button-label">Go</span>');
   });
-  it('draws the recipe from the raised tokens, lifts on hover only for a fine pointer with motion allowed and eases the press', () => {
+  it('draws the recipe from the raised tokens, lifts on hover only for a fine pointer and leaves the press time to the motion sheet', () => {
     expect(css).toContain('block-size: var(--bt-raised-block); padding-block: 0; padding-inline: var(--bt-space-4); border: 0; border-radius: var(--bt-radius-raised); background: transparent;');
     expect(css).toContain('font-size: var(--bt-raised-text); font-weight: var(--bt-weight-strong); letter-spacing: -0.006em; white-space: nowrap;');
     expect(css).toContain('--bt-button-base: oklch(from var(--bt-primary) calc(l - 0.10) c h)');
-    expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) and \(prefers-reduced-motion: no-preference\) \{\n {4}:where\(\.bt-button\[data-raised\]:hover\)::after/);
-    expect(css).toContain(':where(.bt-button[data-raised])::after, :where(.bt-button[data-raised] :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transition: transform var(--bt-motion-press) var(--bt-ease-out); }');
-    expect(css).toContain(':where(.bt-button[data-raised]:focus-visible)::after, :where(.bt-button[data-raised]:focus-visible :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transition-duration: var(--bt-motion-none); }');
+    expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\n {4}:where\(\.bt-button\[data-raised\]:hover\)::after/);
+    expect(css).not.toMatch(/transition|prefers-reduced-motion/);
+    expect(css).toContain(':where(.bt-button[data-raised]):active { scale: none; }');
+    expect(css).toContain(':where(.bt-button:not([data-raised]):focus-visible, .bt-input:focus-visible, .bt-scroll-region:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }');
+    expect(css).toContain(':where(.bt-button[data-raised]:not(.ui-chonk, .ui-btn):focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-border-width); }');
     expect(css).toContain(':where(.bt-button[data-raised]:active)::after');expect(css).toContain('translateY(calc(-1 * var(--bt-raised-lift-press)))');
     expect(css.indexOf(':where(.bt-button[data-raised]:hover)::after')).toBeLessThan(css.indexOf(':where(.bt-button[data-raised]:active)::after'));
     expect(css).toMatch(/@media \(pointer: coarse\) \{\n {4}:where\(\.bt-button\[data-raised\] \.bt-button-label\)::before \{ content: ""; position: absolute; inset-block: calc\(50% - var\(--bt-hit-target\) \/ 2\);/);
     expect(css).toContain('inset-block: max(0px, 50% - var(--bt-phone-control) / 2)');
+    expect(css).toContain(':where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::after, :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::before { inset-inline: max(0px, 50% - var(--bt-phone-control) / 2); }');
   });
 });
 describe('whole-character initials and reserved decoded image frames', () => {

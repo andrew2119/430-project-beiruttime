@@ -1,4 +1,5 @@
 import { toast as notices, type ExternalToast } from 'sonner';
+import { LoaderCircle } from 'lucide-react';
 import { Button } from './button';
 
 export type ToastKind = 'info'|'success'|'warning'|'error'|'loading';
@@ -35,9 +36,12 @@ function show(kind:ToastKind,title:string,options:ToastOptions = {}):string {
     action:options.action ? <Button raised variant="outline" size="sm" className="bt-toast-action" onClick={()=>{if (run?.() !== false) dismiss(id);}}>{options.action.label}</Button> : undefined,
     onDismiss:item=>forget(item.id),onAutoClose:item=>forget(item.id),
   };
+  // A waiting notice is a plain notice with a turning mark: the library's own
+  // waiting kind has no close X and ignores a swipe, so it could not be dismissed.
+  // Every other kind clears the mark, since an update keeps what it does not name.
   const send = () => {
-    if (kind === 'loading') notices.loading(title,data);
-    else notices[kind](title,data);
+    if (kind === 'loading') notices(title,{...data,icon:<LoaderCircle className="bt-toast-wait" aria-hidden="true"/>});
+    else notices[kind](title,{...data,icon:undefined});
   };
   if (mounted) send();
   else {const index = pending.findIndex(call=>call.id === id);if (index >= 0) pending.splice(index,1);pending.push({id,send});}

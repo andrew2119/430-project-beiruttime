@@ -17,8 +17,8 @@
   :where(.bt-button[data-success] .bt-button-label) { opacity: 0; }
   :where(.bt-button-result) { position: absolute; font-weight: var(--bt-weight-strong); }
   /* The raised look: a surface layer (::after) over a darker base layer (::before), both lifted;
-     the label rides the surface. Hover lifts it a step on a fine pointer unless motion is reduced, a press
-     drops it, and both move over the press time; a keyboard press moves at once. */
+     the label rides the surface. Hover lifts it a step on a fine pointer and a press drops it. Only the
+     positions live here; the time between them belongs to the motion sheet. */
   :where(.bt-button[data-raised]) { --bt-button-surface: var(--bt-primary); --bt-button-base: oklch(from var(--bt-primary) calc(l - 0.10) c h); --bt-button-pad: var(--bt-space-4); isolation: isolate; block-size: var(--bt-raised-block); padding-block: 0; padding-inline: var(--bt-space-4); border: 0; border-radius: var(--bt-radius-raised); background: transparent; color: var(--bt-primary-foreground); white-space: nowrap; -webkit-tap-highlight-color: transparent; }
   :where(.bt-button[data-raised]:is([data-variant="outline"], [data-variant="ghost"])) { --bt-button-surface: var(--bt-card); --bt-button-base: var(--bt-border); color: var(--bt-foreground); }
   :where(.bt-button[data-raised][data-variant="destructive"]) { --bt-button-surface: var(--bt-destructive); --bt-button-base: oklch(from var(--bt-destructive) calc(l - 0.10) c h); color: var(--bt-destructive-foreground); }
@@ -26,18 +26,18 @@
   :where(.bt-button[data-raised])::after { content: ""; position: absolute; inset: 0; border: var(--bt-border-width) solid var(--bt-button-base); border-radius: inherit; background: var(--bt-button-surface); transform: translateY(calc(-1 * var(--bt-raised-lift))); }
   :where(.bt-button[data-raised] .bt-button-label) { position: relative; z-index: var(--bt-layer-content); display: inline-flex; min-inline-size: 0; align-items: center; justify-content: center; gap: calc(var(--bt-space-2) - var(--bt-border-width)); font-size: var(--bt-raised-text); font-weight: var(--bt-weight-strong); letter-spacing: -0.006em; white-space: nowrap; overflow-wrap: normal; transform: translateY(calc(-1 * var(--bt-raised-lift))); }
   :where(.bt-button[data-raised] :is(.bt-button-progress, .bt-button-result)) { z-index: var(--bt-layer-content); transform: translateY(calc(-1 * var(--bt-raised-lift))); }
-  :where(.bt-button[data-raised])::after, :where(.bt-button[data-raised] :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transition: transform var(--bt-motion-press) var(--bt-ease-out); }
-  :where(.bt-button[data-raised]:focus-visible)::after, :where(.bt-button[data-raised]:focus-visible :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transition-duration: var(--bt-motion-none); }
   :where(.bt-button[data-raised] svg) { inline-size: var(--bt-control-icon); block-size: var(--bt-control-icon); flex: none; }
   :where(.bt-button[data-raised][data-size="sm"]) { --bt-button-pad: var(--bt-space-3); block-size: var(--bt-raised-block-small); padding-inline: var(--bt-space-3); border-radius: var(--bt-radius-raised-small); }
   :where(.bt-button[data-raised][data-size="sm"] .bt-button-label) { font-size: var(--bt-raised-text-small); }
   :where(.bt-button[data-raised]:is([data-size="icon"], [data-size="icon-sm"])) { --bt-button-pad: 0px; inline-size: var(--bt-raised-block); padding-inline: 0; flex: none; }
   :where(.bt-button[data-raised][data-size="icon-sm"]) { inline-size: var(--bt-raised-block-small); block-size: var(--bt-raised-block-small); border-radius: var(--bt-radius-raised-small); }
   :where(.bt-button[data-raised]:disabled, .bt-button[data-raised][aria-disabled="true"]) { opacity: 0.5; pointer-events: none; }
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
     :where(.bt-button[data-raised]:hover)::after, :where(.bt-button[data-raised]:hover :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transform: translateY(calc(-1 * var(--bt-raised-lift-hover))); }
   }
   :where(.bt-button[data-raised]:active)::after, :where(.bt-button[data-raised]:active :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transform: translateY(calc(-1 * var(--bt-raised-lift-press))); }
+  /* A press moves the layers, never the whole button. */
+  :where(.bt-button[data-raised]):active { scale: none; }
   /* On a phone the layers are drawn at the phone control height inside the larger touch box. */
   @media (max-width: 850px) {
     :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised]:not([data-size^="icon"])) { padding-inline: calc(var(--bt-space-3) + var(--bt-space-half)); }
@@ -45,6 +45,7 @@
     :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised] .bt-button-label) { font-size: var(--bt-raised-text); }
     :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised])::after { inset-block: max(0px, 50% - var(--bt-phone-control) / 2); }
     :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised])::before { inset-block-start: calc(max(0px, 50% - var(--bt-phone-control) / 2) + var(--bt-raised-lift)); block-size: calc(100% - 2 * max(0px, 50% - var(--bt-phone-control) / 2) - var(--bt-raised-lift)); }
+    :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::after, :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::before { inset-inline: max(0px, 50% - var(--bt-phone-control) / 2); }
   }
   /* A coarse pointer reaches the button through an invisible area of at least the touch target, with no layout change. */
   @media (pointer: coarse) {
@@ -52,7 +53,9 @@
   }
   :where(.bt-button-reasoned) { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--bt-space-1); max-inline-size: 100%; }
   :where(.bt-button-reason) { color: var(--bt-muted-foreground); font-size: var(--bt-text-small); line-height: var(--bt-leading-body); text-align: start; overflow-wrap: anywhere; }
-  :where(.bt-button:focus-visible, .bt-input:focus-visible, .bt-scroll-region:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }
+  :where(.bt-button:not([data-raised]):focus-visible, .bt-input:focus-visible, .bt-scroll-region:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }
+  /* A raised button's ring sits one pixel off its edge. The older class names already draw that ring. */
+  :where(.bt-button[data-raised]:not(.ui-chonk, .ui-btn):focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-border-width); }
   @media (hover: hover) and (pointer: fine) {
     :where(.bt-button:not([data-raised]):not(:disabled):not([aria-disabled="true"]):hover) { box-shadow: var(--bt-shadow-key); }
     :where(.bt-button:not([data-raised])[data-variant="ghost"]:not(:disabled):hover) { background: var(--bt-muted); color: var(--bt-foreground); }
@@ -230,18 +233,24 @@
 /* The close X is the flat pop-up close X: a plain mark in the notice's own
  * ink at its end, its room kept clear of the words and the action, its press
  * area grown to the touch target. */
-.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled][data-type]:has(> [data-close-button]) { padding-inline-end: calc(var(--bt-space-10) + var(--bt-space-1)); }
-.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled][data-type] [data-close-button] { inset-block-start: 50%; inset-inline: auto var(--bt-space-2); inline-size: 1.75rem; block-size: 1.75rem; border: 0; border-radius: var(--bt-radius-sm); background: transparent; color: inherit; transform: translateY(-50%); transition: background-color var(--bt-motion-press) var(--bt-ease-out); }
-.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled][data-type] [data-close-button] svg { inline-size: var(--bt-space-4); block-size: var(--bt-space-4); }
-.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled][data-type] [data-close-button]::after { content: ""; position: absolute; inset: calc(-1 * var(--bt-space-2)); }
-.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled][data-type]:hover [data-close-button]:hover { background: transparent; }
+.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has(> [data-close-button]) { padding-inline-end: calc(var(--bt-space-10) + var(--bt-space-1)); }
+.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] { inset-block-start: 50%; inset-inline: auto var(--bt-space-2); inline-size: 1.75rem; block-size: 1.75rem; border: 0; border-radius: var(--bt-radius-sm); background: transparent; color: inherit; transform: translateY(-50%); }
+.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] svg { inline-size: var(--bt-space-4); block-size: var(--bt-space-4); }
+.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]::after { content: ""; position: absolute; inset: calc(-1 * var(--bt-space-2)); }
+.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled="true"]:hover [data-close-button]:hover { background: transparent; }
 @media (hover: hover) and (pointer: fine) {
-  .bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled][data-type]:hover [data-close-button]:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
+  .bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled="true"]:hover [data-close-button]:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
 }
-.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled][data-type] [data-close-button]:focus-visible { box-shadow: none; outline: var(--bt-space-half) solid currentColor; outline-offset: var(--bt-space-half); }
+.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:focus-visible { box-shadow: none; outline: var(--bt-space-half) solid currentColor; outline-offset: var(--bt-space-half); }
 /* The action is our raised small button at the notice's end. Its inner parts
  * pass presses to the button, so a press on it never starts a swipe. */
-.bt-toast-outlet [data-sonner-toast] .bt-toast-action { flex: none; margin-inline-start: auto; }
+/* A notice with an action wraps: the words keep a readable share of the row and
+ * an action too long to sit beside them moves under them, its label wrapping
+ * inside the notice, clear of the close X in either direction. */
+.bt-toast-outlet [data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has(.bt-toast-action) { flex-wrap: wrap; row-gap: var(--bt-space-2); }
+.bt-toast-outlet [data-sonner-toast]:has(.bt-toast-action) [data-content] { flex: 1 1 10rem; min-inline-size: 0; }
+.bt-toast-outlet [data-sonner-toast] .bt-toast-action { flex: 0 1 auto; max-inline-size: 100%; block-size: auto; min-block-size: var(--bt-raised-block); margin-inline-start: auto; padding-block: var(--bt-space-1); white-space: normal; }
+.bt-toast-outlet [data-sonner-toast] .bt-toast-action .bt-button-label { white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .bt-toast-outlet [data-sonner-toast] .bt-toast-action > * { pointer-events: none; }
 
 /* Editable text keeps the phone zoom floor on narrow OR coarse-primary input. */
