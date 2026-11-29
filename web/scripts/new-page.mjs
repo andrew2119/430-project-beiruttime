@@ -16,7 +16,7 @@ export function startingFiles(spec) {
   }};
 }
 function ownedDestination(root,file) {
-  const target = resolve(root,file), base = realpathSync(root), path = relative(base,target);
+  const base = realpathSync(root), target = resolve(base,file), path = relative(base,target);
   if (path === '..' || path.startsWith('../') || isAbsolute(path)) throw new Error('Page destination escapes this checkout');
   let parent = target;while (!existsSync(parent)) parent = dirname(parent);
   const existing = relative(base,realpathSync(parent));
