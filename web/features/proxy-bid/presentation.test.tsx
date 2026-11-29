@@ -74,6 +74,15 @@ describe('Buyer-area presentation contract',()=>{
     expect(button(html,buyingCopy.sendOffer)).toContain('disabled=""');
     expect(button(html,buyingCopy.pay)).toContain('disabled=""');
   });
+  it('says the fee preview does not match the order instead of calling the service unavailable',()=>{
+    client.setQueryData<Readiness>(['l07','visual-owner','readiness',{reservation:id,quote:''}],{
+      release:{payment:false,send_offer:false,accept_offer:false},reservation:{status:'available',record:{...order,currency:'USD' as const}},
+      quote:{status:'binding_mismatch'},routes:[],drafts:[],
+    });
+    const html=render(<BuyingPage reservationId={id}/>);
+    expect(html).toContain(buyingCopy.bindingMismatch);
+    expect(html).not.toContain(buyingCopy.unavailable);
+  });
   it.each(['en','ar'] as const)('renders the shared switch, unread status and independent notice actions in %s',locale=>{
     const copy=locale==='ar'?inboxAr:inboxEn;
     const html=render(<PageReadProvider><InboxFixture notices={{items:[{id:'notice-A',kind:'outbid',required:true,

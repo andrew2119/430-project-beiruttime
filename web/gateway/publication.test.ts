@@ -15,6 +15,7 @@ import { forward } from './forward';
 const listingId = '00000000-0000-4000-8000-000000000001';
 const listingPath = `/v1/seller/listings/${listingId}`;
 const path = `${listingPath}/publish`;
+const publication = '/v1/seller/listings/:id/publish';
 const envelope = { error: { code: 'publication_review_pending', message: 'Possession review is pending.', request_id: 'test-domain-request', details: { operation_id: 'test-operation', next_actor: 'reviewer', pending_reason: 'possession_review' } } };
 afterEach(() => {
   vi.useRealTimers();
@@ -90,31 +91,29 @@ it.each([false, true])('preserves the pending bytes and keeps the circuit closed
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).status).toBe(503);
     expect(await (response as Response).text()).toBe(body);
-    expect(dependency.failures).toBe(0);
-    expect(dependency.openedAt).toBe(0);
+    const circuit = dependency.circuit(throughForward ? publication : '');
+    expect(circuit.failures).toBe(0);
+    expect(circuit.openedAt).toBe(0);
   }
   expect(fetch).toHaveBeenCalledTimes(4);
 });
 
 it.each([
   ['invalid JSON', '{', 503, 'catalog', 'POST', path, 'application/json'],
-  ['unknown code', JSON.stringify({ error: { ...envelope.error, code: 'unknown' } }), 503, 'catalog', 'POST', path, 'application/json'],
   ['missing field', JSON.stringify({ error: { code: 'publication_review_pending' } }), 503, 'catalog', 'POST', path, 'application/json'],
+  ['code outside the error contract', JSON.stringify({ error: { ...envelope.error, code: 'Pending review' } }), 503, 'catalog', 'POST', path, 'application/json'],
+  ['empty request id', JSON.stringify({ error: { ...envelope.error, request_id: '' } }), 503, 'catalog', 'POST', path, 'application/json'],
   ['extra field', JSON.stringify({ error: { ...envelope.error, private: 'test-private' } }), 503, 'catalog', 'POST', path, 'application/json'],
   ['oversized', JSON.stringify({ error: { ...envelope.error, details: { value: 'x'.repeat(16384) } } }), 503, 'catalog', 'POST', path, 'application/json'],
-  ['wrong service', JSON.stringify(envelope), 503, 'identity', 'POST', path, 'application/json'],
-  ['wrong method', JSON.stringify(envelope), 503, 'catalog', 'GET', path, 'application/json'],
-  ['wrong route', JSON.stringify(envelope), 503, 'catalog', 'POST', '/v1/other', 'application/json'],
-  ['wrong status', JSON.stringify(envelope), 500, 'catalog', 'POST', path, 'application/json'],
-  ['rate limited', JSON.stringify(envelope), 429, 'catalog', 'POST', path, 'application/json'],
+  ['rate limited without a readable envelope', '{', 429, 'catalog', 'POST', path, 'application/json'],
   ['wrong content type', JSON.stringify(envelope), 503, 'catalog', 'POST', path, 'text/html'],
 ])('counts an untrusted answer: %s', async (_label, body, status, service, method, route, contentType) => {
   const fetch = vi.fn(async () => new Response(body, { status: Number(status), headers: { 'Content-Type': String(contentType) } }));
   vi.stubGlobal('fetch', fetch);
   const dependency = new Dependency(String(service), 'https://service.test');
   for (let count = 0; count < 4; count++) expect(await dependency.request(String(method), String(route), 'test-request')).toEqual({ kind: 'unavailable', dependency: service });
-  expect(dependency.failures).toBe(3);
-  expect(dependency.openedAt).toBeGreaterThan(0);
+  expect(dependency.circuit().failures).toBe(3);
+  expect(dependency.circuit().openedAt).toBeGreaterThan(0);
   expect(fetch).toHaveBeenCalledTimes(3);
 });
 
@@ -126,5 +125,5 @@ it('replaces a malformed publish answer through forward and counts the failure',
   const response = await forward(new Request('http://localhost:3000/api/web/v1/catalog' + path, { method: 'POST', headers: { Origin: 'http://localhost:3000', Authorization: 'Bearer test-session' } }), { params: Promise.resolve({ service: 'catalog', path: path.slice(1).split('/') }) });
   expect(response.status).toBe(503);
   expect((await response.json()).error.code).toBe('unavailable');
-  expect(dependency.failures).toBe(1);
+  expect(dependency.circuit(publication).failures).toBe(1);
 });

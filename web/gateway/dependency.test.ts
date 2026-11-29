@@ -135,8 +135,8 @@ it('answers unavailable when the wait for a place runs out, without opening the 
   expect(waiters.some(waiter => waiter.settled())).toBe(false);
   await vi.advanceTimersByTimeAsync(1);
   for (const waiter of waiters) expect(await waiter.result).toEqual({ kind: 'unavailable', dependency: 'test-service' });
-  expect(dependency.failures).toBe(0);
-  expect(dependency.openedAt).toBe(0);
+  expect(dependency.circuit().failures).toBe(0);
+  expect(dependency.circuit().openedAt).toBe(0);
   await vi.advanceTimersByTimeAsync(400);
   expect((await Promise.all(running)).every(response => response instanceof Response)).toBe(true);
   expect(upstream).toHaveBeenCalledTimes(16);
@@ -148,7 +148,7 @@ it('refuses at once when every place and every waiting slot is taken', async () 
   const dependency = new Dependency('test-service', 'https://service.test', 1200, 2, 10000, 1);
   const admitted = [0, 1, 2].map(index => dependency.get(`/v1/listings/admitted-${index}`, 'test-request'));
   expect(await dependency.get('/v1/listings/refused', 'test-request')).toEqual({ kind: 'unavailable', dependency: 'test-service' });
-  expect(dependency.failures).toBe(0);
+  expect(dependency.circuit().failures).toBe(0);
   await vi.advanceTimersByTimeAsync(500);
   expect((await Promise.all(admitted.slice(0, 2))).every(response => response instanceof Response)).toBe(true);
   await vi.advanceTimersByTimeAsync(500);
@@ -166,6 +166,6 @@ it('refuses a waiting call when the circuit opens before its turn', async () => 
   ]);
   expect(results.slice(0, 4)).toEqual(Array(4).fill({ kind: 'unavailable', dependency: 'test-service' }));
   expect(upstream).toHaveBeenCalledTimes(3);
-  expect(dependency.openedAt).not.toBe(0);
+  expect(dependency.circuit().openedAt).not.toBe(0);
   expect(dependency.active).toBe(0);
 });
