@@ -15,13 +15,19 @@
 .discovery-sort-row .discovery-field { flex:1; min-inline-size:10rem; }
 .discovery-filter summary,.discovery-save-search summary { cursor:pointer; inline-size:fit-content; }
 .discovery-filter summary:focus-visible,.discovery-save-search summary:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.discovery-shape-link { inline-size:fit-content; }
+/* The compare line and a field label before their words: the type, and on a phone the touch height, of the
+   checkbox and label they stand for. */
+.discovery-shape-check { display:flex; align-items:center; font-size:var(--bt-text-small); }
+.discovery-shape-label { display:block; font-size:var(--bt-text-small); }
+@media (max-width:850px) { .discovery-shape-check { min-block-size:44px; } .discovery-search-row>.bt-shape-control[data-width="full"] { flex-basis:100%; } }
 .discovery-results-head { display:flex; align-items:start; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-gap-content); }
 .discovery-results-head h2 { font-size:1rem; font-weight:var(--ds-weight-heavy); }
 .discovery-save-search { max-inline-size:26rem; display:grid; }
 .discovery-save-search[open]>*+* { margin-block-start:var(--ds-gap-group); }
 /* DiscoveryPrimitives.VideoGrid/VideoCard: 230px tracks, 16px gap, h-52 media. */
 .discovery-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr)); gap:var(--ds-space-4); }
-.discovery-watch-card { min-inline-size:0; overflow:hidden; border:1px solid var(--border); border-radius:var(--radius-2xl); background:var(--card); box-shadow:var(--ds-shadow-small); }
+.discovery-watch-card { min-inline-size:0; padding:0; overflow:hidden; border:1px solid var(--border); border-radius:var(--radius-2xl); background:var(--card); box-shadow:var(--ds-shadow-small); }
 .discovery-card-link { display:block; block-size:100%; }
 .discovery-card-link:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
 .discovery-card-copy { display:grid; gap:var(--ds-space-3); padding:0.875rem; }

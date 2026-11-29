@@ -1,8 +1,8 @@
 'use client';
-import { useQueries } from '@tanstack/react-query';
 import { Button, ButtonLink, Card, State } from '@beirut-time/ui';
 import { useLocale } from '@/shell/locale-context';
-import { discoveryApi } from './api';
+import { usePageReads } from '@/lib/page-speed/read';
+import { watchRead } from './reads';
 import { exactMoney } from './url-state';
 import en from './en.json';
 import ar from './ar.json';
@@ -12,7 +12,7 @@ export function toggleComparison(ids: string[], id: string): string[] {
 }
 export function Comparison({ids,remove}:{ids:string[];remove:(id:string)=>void}) {
   const locale=useLocale(),t=locale==='ar'?ar:en;
-  const queries=useQueries({queries:ids.slice(0,3).map(id=>({queryKey:['discovery','public','watch',id],queryFn:({signal}:{signal:AbortSignal})=>discoveryApi.detail(id,signal),retry:false,staleTime:0,refetchInterval:15000}))});
+  const queries=usePageReads(ids.slice(0,3).map(id=>watchRead(id)));
   if(!ids.length)return null;
   return <section aria-label={t.compare}><h2>{t.compare}</h2><p className="discovery-help">{t.compareHelp}</p><div className="discovery-grid">{queries.map((query,index)=>{
     const watch=query.data,id=ids[index];

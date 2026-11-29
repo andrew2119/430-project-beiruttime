@@ -1,0 +1,22 @@
+[
+  {
+    "route": "/watches",
+    "file": "web/app/(browse)/watches/page.tsx",
+    "view": "web/features/discovery/search-view.tsx",
+    "kind": "reads",
+    "reason": "Public listing search; the first page of results is read on intent for the criteria the link names.",
+    "content": ".discovery-grid",
+    "read": "web/features/discovery/reads.ts#browseRead",
+    "proof": "owed"
+  },
+  {
+    "route": "/watches/[id]",
+    "file": "web/app/(browse)/watches/[id]/page.tsx",
+    "view": "web/features/discovery/watch-view.tsx",
+    "kind": "reads",
+    "reason": "One public listing with its seller's other listings and similar watches, read on the same intent as the listing.",
+    "content": ".discovery-detail-grid",
+    "read": "web/features/discovery/reads.ts#watchRead",
+    "proof": "owed"
+  }
+]
