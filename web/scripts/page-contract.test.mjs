@@ -68,7 +68,7 @@ test('only fixed root debt retires; provenance and every surviving hash/count re
   assert.ok(ledgerRegressions({...ledger,[rootFile]:first[rootFile]},ledger).length);
 });
 test('the exact shell cleanup does not allow a later edit or a forged migration digest',()=>temporaryCandidate(candidate=>{
-  const manifest = join(candidate,'web/tests/page-migration.json'), sourcePath = 'web/shell/page-header.tsx', file = join(candidate,sourcePath);
+  const manifest = join(candidate,'web/tests/page-migration.json'), sourcePath = 'web/shell/navigation.tsx', file = join(candidate,sourcePath);
   const original = readFileSync(file,'utf8'), saved = readFileSync(manifest,'utf8');
   assert.deepEqual(pageContractIssues(candidate),[]);
   try {

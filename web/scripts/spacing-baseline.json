@@ -11,13 +11,12 @@
   "web/styles/faces.css": 7,
   "web/styles/foundation.css": 31,
   "web/styles/mobile.css": 40,
-  "web/styles/page-header.css": 84,
+  "web/styles/page-header.css": 11,
   "web/styles/patterns.css": 1,
   "web/styles/settings.css": 77,
   "web/styles/shell.css": 24,
   "web/styles/sidebar.css": 3,
   "web/styles/skeletons.css": 3,
-  "web/styles/sticky.css": 5,
-  "web/styles/tabs.css": 17,
+  "web/styles/tabs.css": 9,
   "web/styles/ui.css": 3
 }
