@@ -1,53 +1,36 @@
-"""Composition supplies the authenticated identity and the current-provider store."""
-import asyncpg
-from fastapi import APIRouter, Depends
-from bt_contracts.service.brand_assessment.v1 import Command
-from bt_contracts_core.errors import PublicError
-from .service import Rejected
-from .dependencies import assessment_store, scoped_identity
-
-UNAVAILABLE = (asyncpg.exceptions.LockNotAvailableError, asyncpg.exceptions.QueryCanceledError, TimeoutError)
-# The service's own closed outcome codes travel in the platform error envelope, so a client can tell stale from claimed.
-MESSAGES = {'unavailable': 'The assessment cannot be checked right now.', 'denied': 'This assessment is not available to you.'}
-CONFLICT = 'The assessment changed or cannot take this step now.'
+"""Composition supplies authenticated identity and the current-provider store."""
+from fastapi import APIRouter, Depends, HTTPException
 
 
-def rejected(code):
-    status = 503 if code == 'unavailable' else 403 if code == 'denied' else 409
-    return PublicError(code, MESSAGES.get(code, CONFLICT), status=status)
-
-
-def router_for(store_dependency, command_type, current_identity):
+def router_for(store, command_type, current_identity):
     router = APIRouter(prefix='/v1/brand-assessments')
 
-    async def invoke(call):
+    def invoke(call):
         try:
-            return await call()
-        except Rejected as error:
-            raise rejected(str(error)) from None
-        except UNAVAILABLE:
-            # A held lock or a slow statement is a bounded outage, never a partial write.
-            raise rejected('unavailable') from None
+            return call()
+        except Exception as error:
+            if type(error).__name__ != 'Rejected':
+                raise
+            code = str(error)
+            raise HTTPException(status_code=503 if code == 'unavailable' else 403 if code == 'denied' else 409,
+                                detail={'code': code}) from None
 
-    async def command(subject_id: str, body: command_type, identity=Depends(current_identity), store=Depends(store_dependency)):
+    async def command(subject_id: str, body: command_type, identity=Depends(current_identity)):
         if (body.subject_id != subject_id or body.actor_id != identity.actor_id
                 or body.organization_id != identity.organization_id):
-            raise rejected('denied')
-        return await invoke(lambda: store.command(body))
+            raise HTTPException(403, detail={'code': 'denied'})
+        return invoke(lambda: store.command(body))
 
     @router.get('/{subject_id}')
-    async def read(subject_id: str, identity=Depends(current_identity), store=Depends(store_dependency)):
-        return await invoke(lambda: store.read(identity.actor_id, identity.organization_id, subject_id))
+    async def read(subject_id: str, identity=Depends(current_identity)):
+        return invoke(lambda: store.read(identity.actor_id, identity.organization_id, subject_id))
 
     @router.get('/{subject_id}/operations/{operation_id}')
-    async def operation(subject_id: str, operation_id: str, identity=Depends(current_identity), store=Depends(store_dependency)):
-        result = await invoke(lambda: store.lookup(identity.actor_id, identity.organization_id, subject_id, operation_id))
+    async def operation(subject_id: str, operation_id: str, identity=Depends(current_identity)):
+        result = invoke(lambda: store.lookup(identity.actor_id, identity.organization_id, subject_id, operation_id))
         if result is None:
-            raise PublicError('not_found', 'No such operation for this assessment.', status=404)
+            raise HTTPException(404, detail={'code': 'not_found'})
         return result
 
     router.add_api_route('/{subject_id}/commands', command, methods=['POST'])
     return router
-
-
-router = router_for(assessment_store, Command, scoped_identity)

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Children, isValidElement, type ReactElement } from 'react';
 import { Button, Dialog, DialogContent, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, Input, Popover, PopoverContent, ScrollRegion, Select, Sheet, SheetContent, State, type SelectProps } from '@beirut-time/ui/foundation';
 import { SelectOptions } from '../../packages/ui/src/foundation/select-options';
-import { clearToasts, currentToasts } from '../../packages/ui/src/foundation/toast-store';
+import { clearToasts, mountToastOutlet } from '../../packages/ui/src/foundation/toast-store';
 import { createDeliveryGate } from '../internal/components/select-delivery';
 import { boardBoundary } from '../internal/components/boundary';
 import { MenuExample, PopupExample, SurfaceCases, ToastCase } from '../internal/components/surface-cases';
@@ -11,13 +11,18 @@ vi.mock('react',async()=>{
   const real = await vi.importActual<typeof import('react')>('react');
   return {...real,useId:()=> 'review-field',useCallback:(fn:unknown)=>fn,useEffect:()=>{},useLayoutEffect:()=>{},useContext:()=>({dir:hooks.dir,lang:hooks.dir === 'rtl' ? 'ar' : 'en'}),useSyncExternalStore:(_subscribe:unknown,get:()=>unknown)=>get(),useRef:(initial:unknown)=>{const at = hooks.cursor++;if (!(at in hooks.slots)) hooks.slots[at] = {current:initial};return hooks.slots[at];},useState:(initial:unknown)=>{const slots = hooks.slots,at = hooks.cursor++;if (!(at in slots)) slots[at] = typeof initial === 'function' ? initial() : initial;return [slots[at],(next:unknown)=>{slots[at] = typeof next === 'function' ? next(slots[at]) : next;}];}};
 });
+const notices = vi.hoisted(()=>Object.assign(vi.fn(),{info:vi.fn(),success:vi.fn(),warning:vi.fn(),error:vi.fn(),loading:vi.fn(),dismiss:vi.fn()}));
+// The ui package resolves the library from its own folder.
+vi.mock('../../packages/ui/node_modules/sonner',()=>({toast:notices,Toaster:()=>null}));
+type Sent = {id:string; duration:number; description?:string; action?:ReactElement<{children:string; onClick:()=>void}>};
+function sent(kind:'info'|'success'|'warning'|'error'|'loading') {return (notices[kind] as ReturnType<typeof vi.fn>).mock.calls as [string,Sent][];}
 type View = ReactElement<Record<string,unknown>>;
 function elements(view:unknown):View[] {if (!isValidElement(view)) return [];const node = view as View;return [node,...Children.toArray(node.props.children as never).flatMap(elements)];}
 function render(run:()=>unknown) {hooks.cursor = 0;return run() as View;}
 function button(view:View,label:string) {const found = elements(view).find(node=>node.type === Button && node.props.children === label);expect(found,label).toBeDefined();return found!;}
 function click(node:View,extra:Record<string,unknown> = {}) {expect(node.props.disabled).not.toBe(true);(node.props.onClick as (event:unknown)=>void)({detail:1,...extra});}
 beforeEach(()=>{
-  hooks.slots = [];hooks.cursor = 0;hooks.dir = 'ltr';vi.stubGlobal('window',{matchMedia:()=>({matches:false})});vi.stubGlobal('document',{documentElement:{}});vi.stubGlobal('getComputedStyle',()=>({getPropertyValue:()=> '120ms'}));
+  vi.clearAllMocks();hooks.slots = [];hooks.cursor = 0;hooks.dir = 'ltr';vi.stubGlobal('window',{matchMedia:()=>({matches:false})});vi.stubGlobal('document',{documentElement:{}});vi.stubGlobal('getComputedStyle',()=>({getPropertyValue:()=> '120ms'}));
 });
 afterEach(()=>{clearToasts();vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();});
 describe('actual prototype component/controller paths, not catalogue metadata or a mounted DOM',()=>{
@@ -62,12 +67,17 @@ describe('actual prototype component/controller paths, not catalogue metadata or
     const option = elements(view).find(node=>node.props.role === 'option')!;(option.props.onKeyDown as (event:unknown)=>void)({key:'ArrowRight',preventDefault:vi.fn()});expect(nodes[2].focus).toHaveBeenCalledOnce();expect(nodes[1].focus).not.toHaveBeenCalled();
   });
   it('all toast kinds and actual loading/completion/repeat actions receive their usual or worst payloads',()=>{
-    vi.useFakeTimers();for (const mode of ['demo','worst'] as const) {
-      hooks.slots = [];const copy = boardBoundary(mode,'ar').copy, draw = ()=>render(()=>ToastCase({copy,locale:'ar',initialCount:boardBoundary(mode,'ar').count}));
-      for (const label of [copy.toastInfo,copy.toastSuccess,copy.toastWarning,copy.toastError]) click(button(draw(),label));
-      for (const kind of ['info','success','warning','error']) {const entry = currentToasts().find(item=>item.kind === kind)!;expect(entry.description).toBe(copy.toastBody);expect(entry.action?.label).toBe(copy.toastAction);}
-      click(button(draw(),copy.toastLoading));const pending = currentToasts().find(entry=>entry.kind === 'loading')!;expect(pending.title).toBe(copy.toastLoading);click(button(draw(),copy.finishLoading));expect(currentToasts().find(entry=>entry.id === pending.id)?.kind).toBe('success');
-      const repeat = button(draw(),copy.repeatNotice);click(repeat);click(repeat);expect(currentToasts().filter(entry=>!entry.action && entry.kind === 'error' && entry.title === copy.toastError)).toHaveLength(1);clearToasts();
+    for (const mode of ['demo','worst'] as const) {
+      hooks.slots = [];const outlet = mountToastOutlet(), copy = boardBoundary(mode,'ar').copy, draw = ()=>render(()=>ToastCase({copy,locale:'ar',initialCount:boardBoundary(mode,'ar').count}));
+      const titles = {info:copy.toastInfo,success:copy.toastSuccess,warning:copy.toastWarning,error:copy.toastError};
+      for (const label of Object.values(titles)) click(button(draw(),label));
+      for (const kind of ['info','success','warning','error'] as const) {const [[title,data]] = sent(kind);expect(title).toBe(titles[kind]);expect(data.description).toBe(copy.toastBody);expect(data.action?.props.children).toBe(copy.toastAction);data.action?.props.onClick();expect(notices.dismiss).not.toHaveBeenCalled();}
+      click(button(draw(),copy.toastLoading));const [[loadingTitle,pending]] = notices.mock.calls as [string,Sent][];expect(notices.loading).not.toHaveBeenCalled();expect(loadingTitle).toBe(copy.toastLoading);expect(pending.duration).toBe(Infinity);
+      click(button(draw(),copy.finishLoading));expect(sent('success').at(-1)).toEqual([copy.toastSuccess,expect.objectContaining({id:pending.id})]);expect(sent('success').at(-1)?.[1]).toHaveProperty('icon',undefined);
+      const repeat = button(draw(),copy.repeatNotice);click(repeat);click(repeat);const repeats = sent('error').slice(1);
+      expect(repeats).toHaveLength(2);expect(repeats[0][1].action).toBeUndefined();expect(repeats[1][1].id).toBe(repeats[0][1].id);expect(repeats[0][1].id).not.toBe(sent('error')[0][1].id);
+      click(button(draw(),copy.clearToasts));expect(notices.dismiss).toHaveBeenCalledWith();
+      outlet();clearToasts();vi.clearAllMocks();
     }
   });
   it('the real wide-dialog reopen path uses the exit token and never overwrites a newer surface choice',()=>{

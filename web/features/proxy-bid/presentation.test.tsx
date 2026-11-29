@@ -97,7 +97,7 @@ describe('Buyer-area presentation contract',()=>{
     expect(noticeSwitch).not.toMatch(/\sdisabled(?:=|\s|\/?>)|\saria-disabled="true"|\saria-checked="false"/);
     expect(html).toContain('role="listitem"');expect(html).toContain(copy.outbid);
     expect(html).toContain(`>${copy.unread}<`);
-    for(const label of [copy.markRead,copy.clearNotice,copy.openRecord]) {
+    for(const label of [copy.markRead,copy.clearNotice,copy.bidAgain]) {
       expect(button(html,label)).not.toContain('disabled=""');
     }
   });
