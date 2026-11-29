@@ -83,14 +83,15 @@ for (const locale of ['en', 'ar'] as const) {
       expect(active['background-color']).not.toBe(resting['background-color']);
     });
 
-    test('group labels are small, uppercase and tracked', async ({ page }) => {
+    test(locale === 'ar' ? 'group labels are small and never spaced apart or recased' : 'group labels are small, uppercase and tracked', async ({ page }) => {
       await open(page, locale);
       const label = page.locator('.bt-shell-rail .bt-navigation-heading').first();
       const style = await styleOf(label, 'font-size', 'font-weight', 'text-transform', 'letter-spacing', 'padding-bottom', 'padding-left');
       expect(px(style['font-size'])).toBe(10);
       expect(style['font-weight']).toBe('600');
-      expect(style['text-transform']).toBe('uppercase');
-      expect(px(style['letter-spacing'])).toBeCloseTo(1, 1);
+      expect(style['text-transform']).toBe(locale === 'ar' ? 'none' : 'uppercase');
+      if (locale === 'ar') expect(px(style['letter-spacing']) || 0).toBe(0);
+      else expect(px(style['letter-spacing'])).toBeCloseTo(1, 1);
       expect(px(style['padding-bottom'])).toBe(6);
       expect(px(style['padding-left'])).toBe(8);
     });
