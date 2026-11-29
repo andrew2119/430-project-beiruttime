@@ -1,7 +1,7 @@
 'use client';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import Image from 'next/image';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Segmented, Radio, Skeleton, AnimatedList } from '@beirut-time/ui';
 import type { Component, Configuration, Kind, Localized, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
@@ -223,7 +223,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           {(brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>{void brandQuery.refetch();void catalogQuery.refetch();}}>{t.retry}</Button></div>}
           {noBrandOffers&&<p className="notice">{t.noBrands}</p>}
           {!base||!caliber?((!!brand||!!listedBrands.length)&&<p className="bo-empty">{t.noSelection}</p>):!activePart?(!catalogQuery.isLoading&&<p className="bo-empty">{t.empty}</p>):<>
-            <div className="bo-categories" inert={busy}><Segmented compact aria-label={t.chooseCategory} value={activePart} onChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
+            <div className="bo-categories" inert={busy} style={{'--bo-columns':Math.ceil(parts.length/Math.ceil(parts.length/4))} as CSSProperties}><Segmented compact aria-label={t.chooseCategory} value={activePart} onChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
             {groups.map(group=><fieldset key={`${activePart}:${group.kind}`} className="bo-options" disabled={busy}><legend>{l.groups[group.kind]}</legend>
               <AnimatedList items={group.options} getKey={option=>option.id}>{option=>{
                 const key=choiceKey(option),checked=(picks[key]??saved.get(key)?.option_id)===option.id;

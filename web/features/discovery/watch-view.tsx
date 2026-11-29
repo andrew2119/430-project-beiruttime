@@ -67,9 +67,9 @@ export default function WatchView({id}:{id:string}) {
   const sellerName=!seller?null:seller.kind==='private'?t.private:<><bdi>{seller.display_name}</bdi> · {seller.kind==='dealer'?t.dealer:t.brandSeller}</>;
   const year=watch.year?new Intl.NumberFormat(locale,{useGrouping:false}).format(watch.year):null;
   return <PageFrame>
+    <p className="discovery-back"><Link className="discovery-text-link discovery-link-target" href={`/${locale}/watches`}><span className="direction-arrow" aria-hidden="true">←</span>{t.back}</Link></p>
     <PageHeader title={watch.title} count={<>{watch.brand} · <bdi>{watch.model}</bdi>{city&&<> · {city}</>}</>}/>
     <PageBody>
-      <p className="discovery-back"><Link className="discovery-text-link discovery-link-target" href={`/${locale}/watches`}><span className="direction-arrow" aria-hidden="true">←</span>{t.back}</Link></p>
       {watch.demo&&<p className="notice">{t.demo}</p>}
       <CaseStrip cases={cases} locale={locale} t={t}/>
       <div className="discovery-watch">
@@ -84,7 +84,7 @@ export default function WatchView({id}:{id:string}) {
             <dl className="discovery-buy-facts">
               <div><dt>{t.brand}</dt><dd dir="auto">{watch.brand}</dd></div>
               <div><dt>{t.modelName}</dt><dd dir="auto">{watch.model}</dd></div>
-              <div><dt>{t.condition}</dt><dd dir="auto">{watch.condition||t.notStated}</dd></div>
+              <div className="discovery-buy-fact-wide"><dt>{t.condition}</dt><dd dir="auto">{watch.condition||t.notStated}</dd></div>
               {year&&<div><dt>{t.year}</dt><dd>{year}</dd></div>}
               {city&&<div><dt>{t.city}</dt><dd dir="auto">{city}</dd></div>}
               {sellerName&&<div><dt>{t.seller}</dt><dd>{sellerName}</dd></div>}

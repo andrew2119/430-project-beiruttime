@@ -17,7 +17,8 @@
 .discovery-card-copy p { font-size:var(--ds-control-text); color:var(--muted-foreground); }
 .discovery-photo { block-size:13rem; background:var(--muted); display:grid; place-items:center; overflow:hidden; position:relative; min-inline-size:0; }
 .discovery-card-image { block-size:13rem; }
-.discovery-photo img { inline-size:100%; block-size:100%; object-fit:contain; position:absolute; inset:0; opacity:0; transition:opacity var(--ds-motion-image-reveal) var(--ease-out-soft),transform var(--ds-motion-popover) var(--ease-standard); }
+/* Card photos fill one fixed frame, cropped to it, so every card in a row reads at the same size. */
+.discovery-photo img { inline-size:100%; block-size:100%; object-fit:cover; position:absolute; inset:0; opacity:0; transition:opacity var(--ds-motion-image-reveal) var(--ease-out-soft),transform var(--ds-motion-popover) var(--ease-standard); }
 .discovery-photo[data-decoded="true"] img { opacity:1; }
 @media (hover:hover) and (pointer:fine) { .discovery-card-link:hover .discovery-photo img { transform:scale(1.03); } .discovery-card-link:hover h3 { color:var(--primary-ink); } .discovery-text-link:hover { text-decoration:underline; } }
 .discovery-photo span { color:var(--muted-foreground); text-align:center; padding:var(--ds-space-4); font-size:var(--ds-control-text); }
@@ -52,6 +53,9 @@
 .discovery-buy-facts>div { display:grid; align-content:start; gap:var(--ds-gap-title); min-inline-size:0; }
 .discovery-buy-facts dt { color:var(--muted-foreground); }
 .discovery-buy-facts dd { margin:0; font-weight:var(--ds-weight-strong); overflow-wrap:anywhere; }
+/* The condition is a sentence, not a value: it takes the whole card width in regular weight. */
+.discovery-buy-facts>.discovery-buy-fact-wide { grid-column:1 / -1; }
+.discovery-buy-facts>.discovery-buy-fact-wide dd { font-weight:inherit; }
 /* The way to buy spans the column, so it reads as the next step. */
 .discovery-buy .checkout-slot .ui-btn { justify-self:stretch; }
 .discovery-buy-bar { display:none; }
