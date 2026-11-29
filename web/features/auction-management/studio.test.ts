@@ -8,13 +8,10 @@ import en from './en.json';
 import ar from './ar.json';
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ar',session:null as Session|null,status:'signed-out',selectOptions:[] as string[]}));
 // Select mounts its menu on engagement. Check its authorized options directly.
-vi.mock('@beirut-time/ui',async importOriginal=>({
-  ...await importOriginal<typeof import('@beirut-time/ui')>(),
-  Select:({options,value}:{options:{value:string;label:string}[];value:string})=>{
-    state.selectOptions.push(...options.map(option=>option.value));
-    return createElement('button',{type:'button'},options.find(option=>option.value===value)?.label);
-  },
-}));
+vi.mock('@beirut-time/ui',async importOriginal=>({...await importOriginal<typeof import('@beirut-time/ui')>(),Select:(props:SelectProps)=>createElement('button',{type:'button'},pick(props))}));
+vi.mock('@beirut-time/ui/foundation',async importOriginal=>({...await importOriginal<typeof import('@beirut-time/ui/foundation')>(),Select:(props:SelectProps)=>createElement('button',{type:'button'},pick(props))}));
+type SelectProps={options:readonly {value:string;label:string}[];value:string};
+function pick({options,value}:SelectProps){state.selectOptions.push(...options.map(option=>option.value));return options.find(option=>option.value===value)?.label;}
 vi.mock('@/features/identity/session',()=>({useSession:()=>state.session,useSessionState:()=>state.status,refreshSession:vi.fn(),authenticatedRequest:vi.fn(),signInHref:()=>'/en/account?next=%2Fseller%2Fauctions'}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/shell/private-state',()=>({readNonSecretDraft:()=>null,saveNonSecretDraft:vi.fn()}));
@@ -45,9 +42,9 @@ it('preserves the owned sign-in return when actually signed out',()=>{
   expect(render()).toContain('/en/account?next=%2Fseller%2Fauctions');
 });
 it('offers only exact held organization publishing grants',()=>{
-  state.status='authenticated';state.session=signedIn();state.session.principal.organization_grants=[
+  state.status='authenticated';state.session=signedIn(['identity.listings.publish']);state.session.principal.organization_grants=[
     {organization_id:'sample-business-publisher',roles:['business'],permissions:['identity.listings.publish']},
     {organization_id:'sample-business-reader',roles:['business'],permissions:['business.records.read']},
   ];
-  const html=render();expect(state.selectOptions).toContain('sample-business-publisher');expect(state.selectOptions).not.toContain('sample-business-reader');expect(html).not.toContain('<form');
+  const html=render();expect(state.selectOptions).toContain('sample-business-publisher');expect(state.selectOptions).not.toContain('sample-business-reader');expect(html).toContain('<form');
 });
