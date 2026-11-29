@@ -234,12 +234,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(inbox)/inbox/page.tsx": {
-    "sha256": "a2807d32434e97064ce530bf4f446ba9e19d5cbd6efb81eaa08068ff369cf1e9",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(intake)/business-intake/page.tsx": {
     "sha256": "a94367297cc6c4f4c965fc23fd8561b9151e7d809c93ae8d2329a2a1be2d35ca",
     "counts": {
@@ -409,12 +403,6 @@
     "sha256": "48e4edce6bbf4fc16c6d7b2886b74bc8262b1cf630833b2b66d4167a7b02549d",
     "counts": {
       "bt-style-opaque": 3
-    }
-  },
-  "web/features/pricing/buying.tsx": {
-    "sha256": "10cc9d083ce567a5322258a40ebd68a3145206b4f8f349d59afb15f43660f4ac",
-    "counts": {
-      "bt-style-opaque": 1
     }
   },
   "web/features/proxy-bid/proxy-bid.tsx": {
