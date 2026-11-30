@@ -102,12 +102,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(brand-decisions)/business/customizations/page.tsx": {
-    "sha256": "7afe14a8dafdc94c8e13816a228c82c141206d44157a6e1f5898d0c0a849adc8",
-    "counts": {
-      "bt-title-format": 1
-    }
-  },
   "web/app/(brand-options)/customize/page.tsx": {
     "sha256": "7d3870135843a4edfc99178c05fd0aa4ceca3e430325802df703e87d51adc6a7",
     "counts": {
@@ -146,12 +140,6 @@
   },
   "web/app/(business)/business/membership/page.tsx": {
     "sha256": "d6d7a9c72b206b37ebc27fd59bdef905102caf80fe184d51d9d8ef480bbb71a6",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
-  "web/app/(business)/business/page.tsx": {
-    "sha256": "5fdab66ddb313b28a58ad856a80a565dad023637053ef01d8344cad7c48ae839",
     "counts": {
       "bt-title-absent": 1
     }
@@ -214,12 +202,6 @@
     "sha256": "a94367297cc6c4f4c965fc23fd8561b9151e7d809c93ae8d2329a2a1be2d35ca",
     "counts": {
       "bt-title-absent": 1
-    }
-  },
-  "web/app/(job-changes)/business/job-changes/page.tsx": {
-    "sha256": "4f268c82e0bcef18baa7ce09e78935608755f39b6c5f1942af86c31a7a71fa52",
-    "counts": {
-      "bt-title-format": 1
     }
   },
   "web/app/(listing-editor)/seller/listings/[id]/page.tsx": {
