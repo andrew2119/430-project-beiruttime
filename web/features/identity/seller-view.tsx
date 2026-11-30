@@ -79,7 +79,7 @@ export function SellerApplicationForm({application,pending,onSubmit}: {applicati
   return <form method="post" onSubmit={onSubmit} className="account-form" aria-busy={pending}>
         <Input label={t.identityName} name="identity_name" required defaultValue={application?.identity_name}/>
         <Input label={t.contact} name="contact" required defaultValue={application?.contact}/>
-        <Input label={t.payout} name="payout_reference" required placeholder="DEMO-RECIPIENT" defaultValue={application?.payout_reference}/>
+        <Input identifier label={t.payout} name="payout_reference" required placeholder="DEMO-RECIPIENT" defaultValue={application?.payout_reference}/>
         <label className="account-file">{t.identityProof}<input type="file" name="identity_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
         <label className="account-file">{t.possessionProof}<input type="file" name="possession_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
         <p id="proof-hint" className="identity-muted">{t.proofHint}</p><Button raised type="submit" disabled={pending}>{pending?t.working:t.sendApplication}</Button>

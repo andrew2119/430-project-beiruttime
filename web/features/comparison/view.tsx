@@ -60,7 +60,7 @@ export default function ComparisonView() {
     <form className="comparison-form" onSubmit={event => {
       event.preventDefault(); const items = addSelection(selection.items, draft.trim());
       if (!items) { setInvalid(true); return; } replace(items); setDraft(''); setInvalid(false);
-    }}><div><Input id="comparison-reference" label={t.identifier} value={draft} onValueChange={value => setDraft(value.slice(0, 100))} error={invalid ? t.invalid : undefined}/></div><Button type="submit" disabled={selection.items.length >= 3}>{t.add}</Button>{selection.items.length > 0 && <Button type="button" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>{t.retry}</Button>}</form>
+    }}><div><Input identifier id="comparison-reference" label={t.identifier} value={draft} onValueChange={value => setDraft(value.slice(0, 100))} error={invalid ? t.invalid : undefined}/></div><Button type="submit" disabled={selection.items.length >= 3}>{t.add}</Button>{selection.items.length > 0 && <Button type="button" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>{t.retry}</Button>}</form>
   }/><PageBody>
     {selection.operation && <p className="bt-text comparison-reference">{t.operation}: <bdi>{selection.operation}</bdi></p>}
     {!selection.items.length ? <State title={t.empty} body={t.emptyBody}/> : <>{query.isError && <State kind="error" title={t.error} body={t.errorBody}><Button onClick={() => { void query.refetch(); }}>{t.retry}</Button></State>}<div className="comparison-grid" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
