@@ -62,7 +62,7 @@ def decide(command, record, facts, now):
     elif any(value is not None for value in (command.quote_id, command.quote_revision, command.terms_revision)):
         raise Denied('invalid_request')
     return Result(**command.model_dump(exclude={'action', 'assessment_permission', 'no_submersion_promise',
-                  'no_movement_service', 'quote_id', 'quote_revision', 'terms_revision'}),
+                  'no_movement_service', 'no_polishing', 'quote_id', 'quote_revision', 'terms_revision'}),
                   state='accepted' if quote else 'requested', revision=command.expected_revision + 1,
                   next_actor='business', next_review_at=now + timedelta(hours=24), quote=quote,
                   accepted_at=now if quote else None, submitted_at=record.submitted_at if record else now)

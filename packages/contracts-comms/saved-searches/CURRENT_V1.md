@@ -40,3 +40,7 @@ The requested admission has the following source contracts; none is a measured d
 | Arrival | The shared arrival component is keyed by selected tab. Interruption, reduced motion and revisit behavior require visual measurement. |
 
 Page-size gates, bilingual desktop and actual 390-pixel viewport checks, keyboard flow, first-frame measurements and physical-phone review remain release prerequisites. Registration alone does not establish any of those results.
+
+## In the running service
+
+A pass looks at the newest 24 matching listings of each saved search that wants notices.

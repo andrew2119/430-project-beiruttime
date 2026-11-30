@@ -273,9 +273,6 @@
       "web/features/message-photos/view.tsx": {
         "flat-action": 12
       },
-      "web/features/messages/view.tsx": {
-        "flat-action": 17
-      },
       "web/features/minimum-offers/view.tsx": {
         "flat-action": 4
       },
@@ -364,18 +361,6 @@
       "web/features/returns/returns.tsx": {
         "flat-action": 2
       },
-      "web/features/saved-searches/sign-in.tsx": {
-        "flat-action": 2
-      },
-      "web/features/saved-searches/view.tsx": {
-        "flat-action": 17
-      },
-      "web/features/saved-watches/page.tsx": {
-        "flat-action": 12
-      },
-      "web/features/seller-follows/page.tsx": {
-        "flat-action": 12
-      },
       "web/features/service-directory/auth-action.tsx": {
         "flat-action": 2
       },
@@ -399,6 +384,12 @@
       },
       "web/features/transaction-email/record.tsx": {
         "flat-action": 1
+      },
+      "web/features/transaction-reviews/public.tsx": {
+        "flat-action": 3
+      },
+      "web/features/transaction-reviews/screen.tsx": {
+        "flat-action": 2
       },
       "web/features/two-factor/step-up.tsx": {
         "flat-action": 1

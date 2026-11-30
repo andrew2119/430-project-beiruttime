@@ -29,3 +29,18 @@ export function interpretBeirut(local:unknown):BeirutInstant {
   const offsetText=`${offset<0?'-':'+'}${String(Math.floor(seconds/3600)).padStart(2,'0')}:${String(Math.floor(seconds/60)%60).padStart(2,'0')}${seconds%60?':'+String(seconds%60).padStart(2,'0'):''}`;
   return {local,utc:new Date(time).toISOString(),offset:offsetText,time_zone:zone};
 }
+/** The date and 24-hour time a Beirut clock shows at this instant. */
+export function beirutClock(instant:number) {
+  const [date,time]=parts(instant).split('T');
+  return {date,time:time.slice(0,5)};
+}
+/** Every instant at which a Beirut clock shows this date and time, earliest first: none when
+ * the clock skips it, two when the clocks go back over it. Beirut is two or three hours ahead of UTC. */
+export function beirutInstants(date:string,time:string):string[] {
+  const wall=Date.parse(`${date}T${time}:00Z`);
+  if(Number.isNaN(wall))return [];
+  return [3,2].flatMap(hours=>{
+    const instant=wall-hours*3_600_000,shown=beirutClock(instant);
+    return shown.date===date&&shown.time===time?[new Date(instant).toISOString()]:[];
+  });
+}
