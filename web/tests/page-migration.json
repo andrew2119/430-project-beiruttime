@@ -64,6 +64,7 @@
       {"file":"web/app/(payout-recipients)/seller/payout-recipient/page.tsx","sha256":"5bab7c992f91dabf6369e816e3880d438ea2f429a3640713ef4080d72073c3d5","view":"web/features/payout-recipients/page.tsx","viewSha256":"5ffee74aa1dbd6dd3bdd8d88f5937e7c8d00f483b44d74d1f3bb31449444b610"},
       {"file":"web/app/(private-seller)/seller/verification/page.tsx","sha256":"1cf4f1f34fbbb4c4fa8e10323078749b6c7f0336f38285c8c3a2443b9504426b","view":"web/features/identity/seller-view.tsx","viewSha256":"d8379f7bfea2081c43a4dc9149850674f7f53b631e0f0f7eb4b40e90bc93adf6"},
       {"file":"web/app/(questions)/questions/page.tsx","sha256":"ec055da9c1cd81f85c000edf7a2f3a0966b4f27688d5e6d434b9cff43a443712","view":"web/features/listing-questions/view.tsx","viewSha256":"b300508f1c13e67d84b9221a9eb01894e45273c4a3beb075e13762fdf35ceddb"},
+      {"file":"web/app/(two-factor)/account/security/page.tsx","sha256":"f817f1121b5fd09626195089643ec3064fddd2b8caf69b1d1919ebd9b266a516","view":"web/features/two-factor/view.tsx","viewSha256":"99072db509fff9cd3ce25f918115531e7c9f77b47c2fd5b1c97a04a10bfaa47f"},
       {"file":"web/app/(verification)/operations/verification/page.tsx","sha256":"961188201857f16d7ab61d684d148629756bfd2c971e0e2f191a0bb7e927bd86","view":"web/features/business/verification.tsx","viewSha256":"6b72e8ace06df440c9a95fd44cf101635cac4089e72f5b31f650a9764f78366f"}
     ]
   }

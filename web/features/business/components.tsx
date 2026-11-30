@@ -133,6 +133,8 @@ export function Feedback({
               ? t.evidenceIncomplete
               : api?.code === "invalid_contact"
                 ? t.invalidContact
+              : api?.code === "try_later"
+                ? t.tooManySearches
                 : api?.status === 422
                   ? t.checkFields
                   : api?.status === 401
@@ -193,21 +195,14 @@ export function useAction() {
 export function Submit({
   pending,
   label,
-  raised,
 }: {
   pending: boolean;
   label: string;
-  raised?: boolean;
 }) {
   const t = useCopy();
-  const text = pending ? t.loading : label;
-  return raised ? (
-    <Button raised type="submit" disabled={pending} aria-busy={pending}>
-      {text}
-    </Button>
-  ) : (
+  return (
     <Button type="submit" disabled={pending} aria-busy={pending}>
-      {text}
+      {pending ? t.loading : label}
     </Button>
   );
 }

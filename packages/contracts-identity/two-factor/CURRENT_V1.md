@@ -27,7 +27,7 @@ Inside the identity service, `current.py` supplies the provider once `BT_TWO_FAC
 It needs the person's bearer token and an orders service token in `X-Service-Authorization`, signed with the service key and checked against identity's service public key; without that key it answers unavailable.
 It spends the proof once, for the same person and session, and only when the record and revision match what the proof was issued for.
 A retry of the same consume operation returns its stored receipt; a second consume of a spent proof, an expired proof or a proof for another record is refused.
-Every call is capped at eight seconds, which covers the password check and the repository's own four second bound.
+Every call is capped at two seconds.
 
 Status mapping: `denied` is 403, `stale_revision` and `conflict` are 409, `invalid_proof` and `expired` are 422, `try_later` is 429, and everything else is 503 `unavailable`.
 Business payout, privileged review and factor change proofs, controlled recovery and session-revocation delivery remain closed.

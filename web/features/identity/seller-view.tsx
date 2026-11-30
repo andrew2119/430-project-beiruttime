@@ -65,11 +65,11 @@ function SellerForm({ fingerprint }: { fingerprint: string }) {
   }
   const editable=!application||['correction','rejected'].includes(application.status);
   return <div className="account-grid"><div className="account-stack"><Card>
-    {!answer && !readError?<State kind="loading" title={t.loading} body={t.working}/>:!answer && readError?<><ErrorNotice error={readError}/><Button raised onClick={()=>void refetch()}>{t.retry}</Button></>:<AnswerArrival view="seller-application">
+    {!answer && !readError?<State kind="loading" title={t.loading} body={t.working}/>:!answer && readError?<><ErrorNotice error={readError}/><Button onClick={()=>void refetch()}>{t.retry}</Button></>:<AnswerArrival view="seller-application">
       {application?<div className="account-stack"><p ref={status} tabIndex={-1} className="identity-status" data-state={application.status} role="status"><StatusBadge tone={application.status==='approved'?'success':application.status==='rejected'?'error':'neutral'}>{t[application.status]}</StatusBadge></p><p>{t.caseReference}: <bdi>{application.id}</bdi></p><p>{t.revision} <bdi>{formatNumber(application.revision,locale)}</bdi></p>{application.reason&&<p>{t.reason}: {application.reason}</p>}<p className="identity-muted">{t.saved}</p></div>:<p>{t.noApplication}</p>}
       {editable&&<SellerApplicationForm application={application} pending={pending} onSubmit={submit}/>}
 
-    </AnswerArrival>}{answer && !!readError && <><ErrorNotice error={readError}/><Button raised onClick={()=>void refetch()}>{t.retry}</Button></>}<ErrorNotice error={error}/>{application?.status==='approved'&&<PossessionForm fingerprint={fingerprint}/>}
+    </AnswerArrival>}{answer && !!readError && <><ErrorNotice error={readError}/><Button onClick={()=>void refetch()}>{t.retry}</Button></>}<ErrorNotice error={error}/>{application?.status==='approved'&&<PossessionForm fingerprint={fingerprint}/>}
   </Card></div><aside className="account-stack"><div className="identity-demo">{t.demo}</div><Card><h2>{t.contactsTitle}</h2><p><Link className="font-semibold text-primary-ink underline underline-offset-4" href={`/${locale}/account#contact-details`}>{t.verifyContact}</Link></p></Card><Card><h2>{t.privacy}</h2><p>{t.noEvidencePublic}</p></Card></aside></div>;
 }
 
@@ -81,6 +81,6 @@ export function SellerApplicationForm({application,pending,onSubmit}: {applicati
         <Input label={t.payout} name="payout_reference" required placeholder="DEMO-RECIPIENT" defaultValue={application?.payout_reference}/>
         <label className="account-file">{t.identityProof}<input type="file" name="identity_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
         <label className="account-file">{t.possessionProof}<input type="file" name="possession_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
-        <p id="proof-hint" className="identity-muted">{t.proofHint}</p><Button raised type="submit" disabled={pending}>{pending?t.working:t.sendApplication}</Button>
+        <p id="proof-hint" className="identity-muted">{t.proofHint}</p><Button type="submit" disabled={pending}>{pending?t.working:t.sendApplication}</Button>
       </form>;
 }

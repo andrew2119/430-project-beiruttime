@@ -104,20 +104,20 @@ export function PossessionForm({ fingerprint }: { fingerprint:string }) {
   const refused = error instanceof ApiError && error.status===403;
   return <Card><h2 id="possession">{t.listingProof}</h2><p>{t.listingProofBody}</p>
     <Input label={t.listingReference} value={listing} disabled={pending || !!retryKind} onValueChange={value=>{setListing(value.trim());setStep(null);setCode(null);setError(null);if(file.current)file.current.value='';}}/>
-    <Button raised disabled={pending || !listing} onClick={()=>void run('read')}>{t.readProof}</Button>
+    <Button disabled={pending || !listing} onClick={()=>void run('read')}>{t.readProof}</Button>
     {step && (step.state==='required'?<State title={t.noListingProof} body={t.issueHint}/>:<div role="status">
       <p>{proofKey&&t[proofKey]}</p>{step.reason&&<p>{step.reason}</p>}
       <p>{t.revision}: {formatNumber(step.revision,locale)}</p>
       {step.can_submit&&(code?<><p>{t.proofCode}: <bdi>{code.code}</bdi></p><p>{t.proofDeadline}: <bdi>{step.expires_at}</bdi></p></>:<p>{t.proofCodeElsewhere}</p>)}
     </div>)}
-    {step?.can_issue&&<Button raised disabled={pending || !!retryKind && retryKind!=='issue'} onClick={()=>void run('issue')}>{t.issueProof}</Button>}
+    {step?.can_issue&&<Button disabled={pending || !!retryKind && retryKind!=='issue'} onClick={()=>void run('issue')}>{t.issueProof}</Button>}
     {step?.can_submit&&code&&<form method="post" className="account-form" onSubmit={event=>{event.preventDefault();void run('submit');}}>
       <label className="account-file">{t.privatePhoto}<input ref={file} type="file" accept="image/png,.png" required disabled={pending || !!retryKind}/></label>
       <Checkbox label={t.safePhoto} checked={safe} onCheckedChange={setSafe} required disabled={pending || !!retryKind}/>
       <Checkbox label={t.syntheticPhoto} checked={synthetic} onCheckedChange={setSynthetic} required disabled={pending || !!retryKind}/>
-      <Button raised type="submit" disabled={pending}>{pending?t.working:t.submitProof}</Button>
+      <Button type="submit" disabled={pending}>{pending?t.working:t.submitProof}</Button>
     </form>}
-    {retryKind&&<Button raised disabled={pending} onClick={()=>void run(retryKind as 'issue'|'submit')}>{t.retry}</Button>}
+    {retryKind&&<Button disabled={pending} onClick={()=>void run(retryKind as 'issue'|'submit')}>{t.retry}</Button>}
     {pending&&<p role="status">{t.working}</p>}
     {unavailable?<div className="identity-feedback" role="alert"><p>{t.stepUnavailable}</p></div>:refused?<div className="identity-feedback" role="alert"><p>{t.proofNotOwned}</p></div>:<ErrorNotice error={error}/>}
   </Card>;
