@@ -22,9 +22,13 @@ vi.mock('@beirut-time/ui', () => ({
   Card: ({children}: {children: React.ReactNode}) => children,
   Button: (props: {disabled?: boolean; onClick: () => void}) => {state.buttons.push(props); return null;},
   ButtonLink: () => null, Input: () => null, Select: () => null, Label: () => null,
-  Segmented: () => null, Skeleton: () => null,
+  Skeleton: () => null,
   Radio: (props: {value: string; onChange: () => void}) => {state.radios.push(props); return null;},
   AnimatedList: ({items, children}: {items: Option[]; children: (item: Option) => React.ReactElement}) => items.map(item => cloneElement(children(item), {key: item.id})),
+}));
+vi.mock('@beirut-time/ui/foundation', () => ({
+  Segmented: () => null, State: () => null,
+  Card: ({children}: {children: React.ReactNode}) => children,
 }));
 vi.mock('@/shell/page-header', () => ({PageLayout: ({children}: {children: React.ReactNode}) => children, PageHeader: () => null}));
 vi.mock('@/shell/locale-context', () => ({useLocale: () => 'en'}));

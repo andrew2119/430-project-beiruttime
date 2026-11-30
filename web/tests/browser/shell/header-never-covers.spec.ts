@@ -69,9 +69,9 @@ test('a short window still marks the Settings section just jumped to', async ({ 
   // A phone held sideways: a section lands under the header, low in the little room left.
   await openHeader(page, '/en/settings', { width: 844, height: 390 });
   const tabs = page.locator('.bt-settings-tabs');
-  await tabs.locator('button.hx-tab', { hasText: 'Language' }).click();
+  await tabs.getByRole('radio', { name: 'Language' }).click();
   await expect.poll(() => page.locator(TRAY).evaluate(node => node.scrollTop)).toBeGreaterThan(0);
   // The scroll listener has its say before the mark is read.
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await expect(tabs.locator('button[aria-current="page"]')).toHaveText('Language');
+  await expect(tabs.getByRole('radio', { checked: true })).toHaveText('Language');
 });

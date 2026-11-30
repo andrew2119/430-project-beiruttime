@@ -9,6 +9,7 @@ import { useSellerRead, useSellerRefresh } from './read';
 import { usePageRead } from '@/lib/page-speed/read';
 import { copy } from './copy';
 import { SellerStock } from './stock';
+import { SellerSales } from './sales';
 
 export default function SellerProfile({id}:{id:string}) {
  const locale=useLocale(), t=copy[locale];
@@ -22,7 +23,6 @@ export default function SellerProfile({id}:{id:string}) {
  const hidden=query.error instanceof ApiError?query.error.status===403:data?.state==='denied';
  // A person who sells privately is never named, whatever the record answers.
  const name=identity?.kind==='private'?t.private:identity?.name??'';
- const sales=data?.sales.state==='ready'?data.sales.released_count:null;
  const ratings=data?.reviews.state==='ready'?data.reviews.distribution:null;
 
  return <PageFrame><PageHeader title={t.title}/><PageBody>
@@ -41,10 +41,8 @@ export default function SellerProfile({id}:{id:string}) {
   <SellerStock id={id} cursor={cursor} onCursor={setCursor}/>
   <section className="seller-section" aria-labelledby="seller-history">
    <h2 id="seller-history" className="bt-heading">{t.history}</h2>
-   <Card>{sales===null&&!ratings?<p>{t.historyNone}</p>:<>
-    {sales!==null&&<p>{sales===0?t.salesNone:<>{t.sales}: {formatNumber(sales,locale)}</>}</p>}
+   <Card className="seller-history"><SellerSales id={id}/>
     {ratings&&(ratings.every(n=>n===0)?<p>{t.noReviews}</p>:<ul>{ratings.map((n,index)=><li key={index}>{t.stars} {formatNumber(index+1,locale)}: {formatNumber(n,locale)}</li>)}</ul>)}
-   </>}
    <ButtonLink raised href={`/${locale}/reviews?seller=${encodeURIComponent(id)}`}>{t.openReviews}</ButtonLink></Card>
   </section>
  </>}

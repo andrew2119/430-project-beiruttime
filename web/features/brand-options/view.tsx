@@ -3,7 +3,9 @@ import { PageHeader, PageLayout } from '@/shell/page-header';
 import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Segmented, Radio, Skeleton, AnimatedList, State } from '@beirut-time/ui';
+import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Radio, Skeleton, AnimatedList } from '@beirut-time/ui';
+import { Segmented, Card as SurfaceCard, State } from '@beirut-time/ui/foundation';
+import { CircleDot, Gem, Layers, Palette } from 'lucide-react';
 import type { Configuration, Kind, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
@@ -11,6 +13,7 @@ import { businessLabel } from '@/shell/business-name';
 import { useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
 import { hasRoute } from '@/registry-loader';
 import { optionsApi } from './api';
+import { officialBusinesses, offering } from '@/features/business/official-list';
 import { matchesAcknowledgedSelection, hasActivePrice } from './model';
 import { readPrivatePng } from './images';
 import { fencePrivateState } from './access-lease';
@@ -21,6 +24,9 @@ import en from './en.json';
 import ar from './ar.json';
 
 const kinds: Kind[] = ['color','material','dial','sophistication'];
+const KIND_ICONS = {color:<Palette/>,material:<Layers/>,dial:<CircleDot/>,sophistication:<Gem/>};
+// Tabs carry a word each so the row fits a phone; the full part names stay on the legend and details.
+const TAB_LABELS = {color:'tabColor',material:'tabMaterial',dial:'tabDial',sophistication:'tabFinishing'} as const;
 type Copy = typeof en;
 function errorCopy(error: unknown, t: Copy) {
   if (!(error instanceof ApiError)) return t.genericError;
@@ -68,6 +74,13 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const brandQuery = useInfiniteQuery({queryKey:['brand-options','brands'],initialPageParam:null as string|null,
     queryFn:({signal,pageParam})=>optionsApi.brands(signal,pageParam),getNextPageParam:last=>last.next_after??undefined});
   const listedBrands=brandQuery.data?.pages.flatMap(page=>page.items)??[];
+  const officialQuery = useQuery({queryKey:['brand-options','official'],queryFn:({signal})=>officialBusinesses(signal)});
+  const allListed = brandQuery.isSuccess&&!brandQuery.hasNextPage;
+  const roster = officialQuery.isError ? undefined : officialQuery.data;
+  // Official brands that offer customization but have published no options here: named, never offered as a choice.
+  const awaiting = allListed&&roster
+    ? offering(roster,'customization').filter(item=>!listedBrands.some(listed=>listed.organization_id===item.id)) : [];
+  const [beforeName,afterName] = t.awaitingBrand.split('{name}');
   const selectedBrand=listedBrands.some(item=>item.organization_id===brand)?null:brand;
   const catalogQuery = useQuery({queryKey:['brand-options','catalog',brand],queryFn:({signal})=>optionsApi.catalog(brand,signal),enabled:!!brand});
   const savedQuery = useQuery({queryKey:['brand-options','saved',fingerprint],queryFn:({signal})=>optionsApi.configurations(signal),enabled:!!fingerprint});
@@ -145,7 +158,11 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(caliber)returnQuery.set('caliber',caliber);
   if(configurationId)returnQuery.set('configuration',configurationId);
   const header=<PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>;
-  const retry=()=>{void brandQuery.refetch();if(brand)void catalogQuery.refetch();};
+  const retry=()=>{
+    if(officialQuery.isError)void officialQuery.refetch();
+    if(brandQuery.isError)void brandQuery.refetch();
+    if(brand&&catalogQuery.isError)void catalogQuery.refetch();
+  };
   const listFailed=brandQuery.isError&&!brandQuery.data;
   const failedRead=listFailed?brandQuery:brand&&catalogQuery.isError&&!catalogQuery.data?catalogQuery:null;
   const unread=failedRead?.error??null;
@@ -174,10 +191,14 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         </section>
         {brandQuery.hasNextPage&&<Button variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
         {catalogQuery.data?.brand.sample&&<p className="notice">{t.sample}</p>}
-        {(brandQuery.isLoading||catalogQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
-        {outage??((brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
-        {brandQuery.isSuccess&&!listedBrands.length&&!brandQuery.hasNextPage&&<p className="notice">{t.noBrands}</p>}
-        <div className="bo-categories" inert={busy}><Segmented aria-label={t.chooseCategory} value={kind} onChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[value]}))}/></div>
+        {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
+        {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
+        {allListed&&roster&&!listedBrands.length&&!awaiting.length&&<p className="notice">{t.noBrands}</p>}
+        {awaiting.length>0&&<div className="bo-awaiting">
+          {awaiting.map(item=><p key={item.id} className="notice"><span>{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</span></p>)}
+          <ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
+        </div>}
+        <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>
         {!base||!caliber?<p className="bo-empty">{t.noSelection}</p>:<fieldset className="bo-options" disabled={busy}><legend className="sr-only">{t[kind]}</legend>
           {supported.length?<AnimatedList items={supported} getKey={option=>option.id}>{option=><div className="bo-option" data-selected={chosen===option.id} onClick={event=>{if(!busy&&option.available){setChosen(option.id);setMessage('');event.currentTarget.querySelector('input')?.focus();}}}>
             <Radio className="bo-option-title" name="brand-option" value={option.id} checked={chosen===option.id} disabled={!option.available} onChange={()=>{setChosen(option.id);setMessage('');}}>{option.label[locale]}</Radio>
@@ -196,11 +217,11 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         {activeError&&<div role="alert" className="notice"><p>{errorCopy(activeError,t)}</p>{activeError instanceof ApiError&&activeError.requestId&&<BidiReference>{activeError.requestId}</BidiReference>}
           <Button variant="outline" disabled={busy} onClick={()=>{setFailure(null);void catalogQuery.refetch();void savedQuery.refetch();if(configurationId)void configurationQuery.refetch();}}>{t.refresh}</Button></div>}
       </Card>
-      <aside className="bo-summary ui-card" aria-label={t.summary}>
+      <SurfaceCard as="aside" kind="summary" className="bo-summary" aria-label={t.summary}>
         <figure className="bo-illustration"><svg viewBox="0 0 320 340" role="img" aria-label={t.watchFace}><rect x="132" y="4" width="56" height="330" rx="14" fill={palette.strap} stroke="var(--primary-ink)"/><circle cx="160" cy="170" r="112" fill={palette.case} stroke={palette.bezel} strokeWidth="3"/><circle cx="160" cy="170" r="97" fill={palette.dial}/>{Array.from({length:12},(_,i)=><path key={i} d="M160 83v10" transform={`rotate(${i*30} 160 170)`} stroke={palette.markers} strokeWidth="2"/>)}<path d="M160 109v61l43 29" stroke={palette.hands} strokeWidth="4" fill="none"/><circle cx="160" cy="170" r="5" fill={palette.hands}/></svg><figcaption>{t.illustration}</figcaption></figure>
         <section><p className="eyebrow">{t.notApproved}</p><h2>{t.summary}</h2>{ack?<><p>{t.savedRevision} <BidiReference>{ack.revision}</BidiReference></p><dl className="bo-saved">{ack.selections.map(s=><div key={`${s.kind}-${s.component}`}><dt>{t[s.kind]} · {t[s.component]}</dt><dd>{s.definition.label[locale]} <small>{t.revision} <BidiReference>{s.option_revision}</BidiReference></small>{!s.current&&<p className="notice">{t.needsReview}</p>}</dd></div>)}</dl>{hasRoute('/custom-requests')&&<ButtonLink variant="outline" href={`/${locale}/custom-requests?configuration=${ack.id}&revision=${ack.revision}`}>{t.next}</ButtonLink>}</>:<p>{t.summaryEmpty}</p>}</section>
         {!!savedQuery.data?.items.length&&<div className="bo-resume"><Label htmlFor="bo-resume">{t.resume}</Label><input type="hidden" name="saved_configuration" value={configurationId}/><Select id="bo-resume" value={configurationId} disabled={busy} onValueChange={value=>{setBrand(brand);setBase(base);setCaliber(caliber);setConfigurationId(value);setChosen('');setFailure(null);setOperation(null);updateUrl(value,'');}} options={savedQuery.data.items.map(c=>({value:c.id,label:`${c.base_model} · ${c.id.slice(0,8)} · ${c.revision}`}))}/></div>}
-      </aside>
+      </SurfaceCard>
     </div>
     {ack&&<div className="bo-five-review"><MovementOption key={`${fingerprint}:${ack.brand_id}`} brandId={ack.brand_id} sample={catalogQuery.data?.brand.sample??false}/><ConfigurationReview key={`${fingerprint}:${ack.id}:${ack.revision}`} id={ack.id} revision={ack.revision} brand={ack.brand_id} sourcesCurrent={ack.selections.every(selection=>selection.current)}/></div>}
   </PageLayout>;
