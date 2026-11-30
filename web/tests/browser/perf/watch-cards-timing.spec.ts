@@ -6,6 +6,8 @@ import { expect, test } from '@playwright/test';
  */
 
 const RUNS = 10;
+/** A watch card, or the list's settled empty or error panel (the test database may hold no watches). */
+const LIST = 'main article, main .bt-state:not([data-kind=loading])';
 
 declare global { interface Window { __timing: Record<string, number> } }
 
@@ -16,12 +18,13 @@ for (const width of [1440, 390]) {
     await page.addInitScript(() => {
       const timing: Record<string, number> = {};
       window.__timing = timing;
+      const LIST = 'main article, main .bt-state:not([data-kind=loading])';
       const shown = (node: Element) => node.getClientRects().length > 0;
       const tick = () => {
         const now = performance.now();
         const waiting = !!document.querySelector('.bt-page-wait') || [...document.querySelectorAll('.bt-placeholder')].some(shown);
         if (waiting && timing.blocksFirst === undefined) timing.blocksFirst = now;
-        if (timing.cards === undefined && [...document.querySelectorAll('main article')].some(shown)) timing.cards = now;
+        if (timing.cards === undefined && [...document.querySelectorAll(LIST)].some(shown)) timing.cards = now;
         if (timing.blocksFirst !== undefined && !waiting && timing.blocksGone === undefined) timing.blocksGone = now;
         if (timing.cards === undefined || timing.blocksGone === undefined) requestAnimationFrame(tick);
       };
@@ -30,7 +33,7 @@ for (const width of [1440, 390]) {
     const rows: Record<string, number | null>[] = [];
     for (let run = 0; run < RUNS + 1; run++) {
       await page.goto('/en/watches');
-      await expect(page.locator('main article').first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(LIST).first()).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(500);
       const row = await page.evaluate(() => {
         const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
