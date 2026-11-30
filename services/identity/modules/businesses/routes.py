@@ -9,13 +9,15 @@ from bt_contracts_core.errors import PublicError
 from bt_events import enqueue
 from bt_runtime.app.db import unit_of_work
 from bt_runtime.principal import CurrentPrincipal, require_scope
-from service_app.identity import lock_accounts
+from service_app.identity import live_actor, lock_accounts
 from .capabilities import CapabilityDeclaration
 from .security import principal, require_current
 from .identity_store import affected_subjects, sync_business
 
 router = APIRouter(prefix="/v1/businesses", tags=["official-businesses"])
 CAPABILITIES = {"sales", "customization", "servicing"}
+# Staff administration is the owner capability; colleagues hold only ordinary permissions.
+OWNER = "business.staff.manage"
 
 
 class Onboard(Contract):
@@ -324,6 +326,25 @@ async def directory_v2(request: Request, page: int = Query(1, ge=1),
             "SELECT * FROM l02_businesses WHERE state='active' ORDER BY public_name,id LIMIT $1 OFFSET $2",
             page_size, (page - 1) * page_size)
     return {"items": [public(row) for row in rows], "total": total, "page": page, "page_size": page_size}
+
+
+@router.get("/v2/businesses/mine")
+async def mine_v2(request: Request):
+    """The businesses the signed-in person currently works for, with their own role."""
+    async with unit_of_work(request.app.state.pool) as tx:
+        await tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        person, _ = await live_actor(tx, request)
+        rows = await tx.fetch(
+            """SELECT b.id,b.public_name,b.kind,m.capabilities FROM l02_memberships m
+            JOIN l02_businesses b ON b.id=m.business_id
+            WHERE m.subject_id=$1 AND m.state='active' AND b.state='active'
+            ORDER BY b.public_name,b.id""",
+            person["id"])
+    return {"items": [{
+        "id": str(row["id"]), "name": row["public_name"], "kind": row["kind"],
+        "role": "owner" if OWNER in row["capabilities"] else "colleague",
+        "capabilities": row["capabilities"],
+    } for row in rows], "total": len(rows)}
 
 
 @router.get("/v2/businesses/manage/records")
