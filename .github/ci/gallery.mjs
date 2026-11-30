@@ -259,7 +259,7 @@ function judge(state, shot, cell, texts) {
 async function shoot(chrome, cell, route, folder, texts) {
   const url = address(cell.locale, route.path);
   const shot = {route: route.name, path: route.path, size: cell.size, locale: cell.locale, theme: cell.theme,
-    url: url.href, ok: false, problems: [], status: null, landed: null, frames: [], page_errors: [], network_settled: true};
+    url: url.href, ok: false, problems: [], status: null, landed: null, frames: [], page_errors: [], console_errors: [], network_settled: true};
   if (url.origin !== origin) {shot.problems.push('the route leaves the app'); return shot;}
   const started = Date.now();
   const {browserContextId} = await chrome.call('Target.createBrowserContext', {disposeOnDetach: true});
@@ -276,6 +276,11 @@ async function shoot(chrome, cell, route, folder, texts) {
       shot.status = params.response.status;
     } else if (method === 'Runtime.exceptionThrown' && shot.page_errors.length < 3) {
       shot.page_errors.push(clip(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? 'error', 300));
+    } else if (method === 'Runtime.consoleAPICalled' && params.type === 'error' && shot.console_errors.length < 3) {
+      shot.console_errors.push(clip((params.args ?? []).map(arg => arg.value ?? arg.description ?? '').join(' ') || 'console.error', 300));
+    } else if (method === 'Log.entryAdded' && params.entry?.level === 'error' && shot.console_errors.length < 3) {
+      // The browser's own error lines, such as a request the server refused ("Failed to load resource").
+      shot.console_errors.push(clip(`${params.entry.text}${params.entry.url ? ` (${params.entry.url})` : ''}`, 300));
     } else if (method === 'Page.javascriptDialogOpening') {
       shot.page_errors.length < 3 && shot.page_errors.push(`a ${params.type} dialog opened: ${clip(params.message, 120)}`);
       chrome.call('Page.handleJavaScriptDialog', {accept: false}, sessionId).catch(() => {});
@@ -289,7 +294,7 @@ async function shoot(chrome, cell, route, folder, texts) {
     mainFrame = targetId;
     ({sessionId} = await chrome.call('Target.attachToTarget', {targetId, flatten: true}));
     const send = (method, params, ms) => chrome.call(method, params, sessionId, ms);
-    await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
+    await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable'); await send('Log.enable');
     await send('Network.setExtraHTTPHeaders', {headers: {'Accept-Language': cell.locale}});
     for (const [name, value] of [['bt-theme', cell.theme], ['bt-locale', cell.locale]]) {
       await send('Network.setCookie', {name, value, url: origin, path: '/', sameSite: 'Lax'});
@@ -312,6 +317,8 @@ async function shoot(chrome, cell, route, folder, texts) {
     shot.landed = state.path + state.search;
     shot.problems.push(...judge(state, shot, cell, texts));
     if (shot.status !== null && shot.status >= 400) shot.problems.push(`the server answered ${shot.status}`);
+    for (const error of shot.page_errors) shot.problems.push(`page error: ${error}`);
+    for (const error of shot.console_errors) shot.problems.push(`console error: ${error}`);
     const {frames, step} = await evaluate(send, markScroller, MAX_FRAMES);
     for (let index = 0; index < frames; index++) {
       if (index > 0) {
@@ -345,7 +352,7 @@ async function shoot(chrome, cell, route, folder, texts) {
 function failedShot(cell, route, problem) {
   return {route: route.name, path: route.path, size: cell.size, locale: cell.locale, theme: cell.theme,
     url: address(cell.locale, route.path).href, ok: false, problems: [clip(problem, 300)], status: null,
-    landed: null, frames: [], page_errors: [], network_settled: false, seconds: 0};
+    landed: null, frames: [], page_errors: [], console_errors: [], network_settled: false, seconds: 0};
 }
 
 // One shot with a deadline: a hung page fails its own shot, not the run. A hung shot also
