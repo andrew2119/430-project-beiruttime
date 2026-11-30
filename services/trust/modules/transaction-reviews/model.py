@@ -179,14 +179,11 @@ class Reviews:
         return result
 
     def public(self, seller, page=1):
-        """Reviews of one seller's sales, named by the selling person or by the selling business."""
         if type(page) is not int or page < 1:
             raise Refused('invalid_page')
-        counts = [self.db.execute('SELECT count(*) FROM l18_reviews WHERE (seller=? OR organization=?) AND visible=1 AND rating=?',
-                                  (seller, seller, n)).fetchone()[0] for n in range(1, 6)]
+        counts = [self.db.execute('SELECT count(*) FROM l18_reviews WHERE seller=? AND visible=1 AND rating=?', (seller, n)).fetchone()[0] for n in range(1, 6)]
         total = sum(counts)
-        rows = self.db.execute('SELECT review_ref,rating,text,reply FROM l18_reviews WHERE (seller=? OR organization=?) AND visible=1 ORDER BY id LIMIT 20 OFFSET ?',
-                               (seller, seller, (page-1)*20))
+        rows = self.db.execute('SELECT review_ref,rating,text,reply FROM l18_reviews WHERE seller=? AND visible=1 ORDER BY id LIMIT 20 OFFSET ?', (seller, (page-1)*20))
         return {'items': [dict(r) for r in rows], 'total': total, 'distribution': counts,
                 'average': sum((i+1)*n for i, n in enumerate(counts))/total if total else None,
                 'page': page, 'next_page': page+1 if page*20 < total else None}
