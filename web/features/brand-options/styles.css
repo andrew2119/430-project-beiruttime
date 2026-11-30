@@ -42,7 +42,7 @@
 .bo-actions{display:flex;gap:var(--ds-space-2);flex-wrap:wrap}
 .bo-feedback{color:var(--green-ink);font-size:0.75rem}
 .bo-feedback:empty{display:none}
-.bo-empty{padding:var(--ds-space-8) var(--ds-space-4);color:var(--muted-foreground);font-size:0.8125rem;text-align:center;background:var(--muted);border-radius:var(--radius-xl)}
+.bo-empty{padding:var(--ds-space-8) var(--ds-space-4);color:var(--bt-muted-foreground);font-size:0.8125rem;text-align:center;background:var(--muted);border-radius:var(--radius-xl)}
 .bo-awaiting{display:grid;gap:var(--ds-space-2);justify-items:start}
 .bo-signin p{font-size:0.75rem;color:var(--muted-foreground);margin-block-start:var(--ds-space-2)}
 .bo-reference{padding-block-start:var(--ds-space-4);border-block-start:0.0625rem solid var(--border)}
@@ -56,4 +56,5 @@
 @container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}.bo-binding{grid-template-columns:minmax(0,1fr)}}
 /* On a phone the watch sits beside its note, so the part tabs stay on the first screen. */
 @container(max-width:30rem){.bo-layout{gap:var(--ds-space-3)}.bo-showcase{grid-template-columns:8rem minmax(0,1fr);align-items:center}.bo-stage{padding:var(--ds-space-1)}}
-@media(prefers-reduced-motion:reduce){.bo-option{transition:none}.bo-option:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.bo-option{transition:none}}
+@media(prefers-reduced-motion:reduce) and (hover:hover) and (pointer:fine){.bo-option:hover{transform:none}}
