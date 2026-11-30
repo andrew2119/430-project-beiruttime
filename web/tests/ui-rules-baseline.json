@@ -335,16 +335,6 @@
       "bt-stack-escape": 1
     }
   },
-  "web/styles/shell.css": {
-    "sha256": "cc97b1da92035948b207248ead51c512fa4374ff9b71a3ac8eec24f539f4df3b",
-    "counts": {
-      "bt-motion-owner": 12,
-      "bt-stack-escape": 7,
-      "bt-touch-hover": 1,
-      "bt-motion-literal": 1,
-      "bt-palette-inline": 2
-    }
-  },
   "web/styles/sticky.css": {
     "sha256": "0457f5bfd52f36db287ff72384281c50381bc3b1dee8efc7fef2b60fc6b7b1a3",
     "counts": {
