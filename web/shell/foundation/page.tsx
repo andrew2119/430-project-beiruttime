@@ -2,7 +2,6 @@
 import { useRef, type ReactNode } from 'react';
 import { StickyHeader } from '../sticky-header';
 import { TipBubble, useHeaderTips, useTitleFit } from '../header-tips';
-export { HeaderTabs } from '@beirut-time/ui';
 import { RowSkeleton, Skeleton } from '@beirut-time/ui/foundation';
 
 /** One header geometry for real pages, first answers and the starting template. */
