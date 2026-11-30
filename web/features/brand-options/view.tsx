@@ -208,7 +208,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(base)returnQuery.set('base',base);
   if(caliber)returnQuery.set('caliber',caliber);
   if(configurationId)returnQuery.set('configuration',configurationId);
-  const header=<PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>;
+  const header=<PageHeader lead={t.eyebrow} title={t.title} status={<p className="pd-lede">{t.intro}</p>}/>;
   const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} appearance={appearance} engraving={engraving} back={engravingStep||engravingBrand}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
