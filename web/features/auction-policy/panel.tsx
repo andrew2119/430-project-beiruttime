@@ -80,6 +80,6 @@ export function PolicyFacts({policy,locale,heading,facts=[],status}:{policy:Poli
   <CardHead title={heading??t.title} status={<>{status&&<StatusChip hue={status.hue}>{status.label}</StatusChip>}{policy.frozen&&<StatusChip hue="orange">{t.frozen}</StatusChip>}</>}/>
   <Facts items={[...facts,{label:t.endsShort,value:<time dateTime={policy.current_ends_at}>{formatDateTime(policy.current_ends_at,locale)}</time>}]}/>
   <p>{policy.reserve_set?t.reserve:t.noReserve}</p>
-  {'reserve_met' in policy&&policy.reserve_set&&<p>{policy.reserve_met?t.reserveMet:t.reserveNotMet}</p>}
+  {'reserve_met' in policy&&policy.reserve_set&&<p>{!(policy.bid_placed??policy.frozen)?t.reserveNoBid:policy.reserve_met?t.reserveMet:t.reserveNotMet}</p>}
   {policy.schedule_state==='ended_legacy_review'?<p role="status">{t.endedReview}</p>:policy.mode==='cancellation_pending'?<p role="status">{t.cancelling}</p>:policy.mode==='cancelled'?<p role="status">{t.cancelled}</p>:policy.mode!=='bidding'&&<p role="status">{t.held}</p>}
 </>;}

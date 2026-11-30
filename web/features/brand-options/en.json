@@ -22,8 +22,6 @@
   "summary": "Your configuration",
   "summaryEmpty": "Your saved choices will appear here.",
   "empty": "No supported options are available for this selection.",
-  "awaitingBrand": "{name} offers customization but has not published its options here yet, so it cannot be chosen.",
-  "allBusinesses": "Open the business directory",
   "noBrands": "No onboarded brands currently offer customization.",
   "loading": "Loading the brand catalog…",
   "loadingSaved": "Checking your private saved choices…",

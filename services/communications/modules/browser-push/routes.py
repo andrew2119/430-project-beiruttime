@@ -1,8 +1,9 @@
 """Additive route factory; the host owns mounting and device capability cookies."""
 from uuid import UUID
+from bt_contracts_core.errors import PublicError
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
-from .service import Conflict, Denied, Pending
+from .service import Conflict, Denied, Pending, UnsupportedPushService
 
 
 def build_router(service, command_type, credential, device_capability, application_server_key=None):
@@ -11,6 +12,9 @@ def build_router(service, command_type, credential, device_capability, applicati
     async def invoke(call):
         try:
             return await call
+        except UnsupportedPushService as error:
+            # The host answers a plain 403 with one general code; this refusal has its own, so the page can name it.
+            raise PublicError(error.code, 'This push service is not accepted.', status=403) from None
         except Denied:
             raise HTTPException(403, detail={'code': 'denied'}) from None
         except Conflict:

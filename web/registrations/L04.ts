@@ -11,7 +11,6 @@ export default {
     {service:'catalog',path:'/v1/discovery/watches',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/discovery/watches/:id',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/discovery/watches/:id/auction',methods:['GET'],roles:['public']},
-    {service:'catalog',path:'/v1/discovery/sellers/dealer/:id/listings',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/listings/:listingId/photos/:assetId/:variant',methods:['GET'],roles:['public'],maxResponseBytes:8*1024*1024},
   ],
 } satisfies import('../registry-types').Registration;

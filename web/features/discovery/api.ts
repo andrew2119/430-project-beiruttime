@@ -5,8 +5,6 @@ const base='/api/web/v1/catalog/v1/discovery/watches';
 export const discoveryApi = {
   search: (state: SearchState, signal?: AbortSignal) => requestValidated<SearchPage>(`${base}?${requestSearch(state)}`,{signal}),
   sellerListings: (id: string, cursor: string, signal?: AbortSignal, limit?: number) => request<SearchPage>(`${base}?${new URLSearchParams({seller_id:id,cursor,...(limit?{limit:String(limit)}:{})})}`,{signal}),
-  // The first page of what a business has on sale now, asked by its business record.
-  dealerListings: (business: string, signal?: AbortSignal) => request<{items:{id:string}[]}>(`/api/web/v1/catalog/v1/discovery/sellers/dealer/${encodeURIComponent(business)}/listings`,{signal}),
   // Only the state is read: it says whether Identity publishes a seller page under this id.
   sellerPage: (id: string, signal?: AbortSignal) => request<{state:string}>(`/api/web/v1/identity/v1/public-profiles/${encodeURIComponent(id)}`,{signal}),
   detail: (id: string, signal?: AbortSignal) => request<WatchDetail>(`${base}/${encodeURIComponent(id)}`,{signal}),

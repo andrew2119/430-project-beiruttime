@@ -3,14 +3,13 @@ import { definePageRead, type PageRead } from '@/lib/page-speed/definition';
 import { usePageRead } from '@/lib/page-speed/read';
 import { businessRequest } from './transport';
 import { pagedRequest } from './pagination';
-import { officialPath } from './official-list';
 import type { Contacts, OfficialBusiness, PrivateReview } from '@contracts/contracts-identity/businesses';
 
 /** The same definitions serve intent and mounted reads under the root access scope. */
 export const directoryRead = definePageRead({
   key: (page: number) => ['business-v2', 'businesses', page],
   warm: 'safe',
-  ask: (signal, page: number) => pagedRequest<OfficialBusiness>(officialPath, page, false, signal),
+  ask: (signal, page: number) => pagedRequest<OfficialBusiness>('/v2/businesses', page, false, signal),
 });
 export const contactsRead = definePageRead({
   key: (access: string | null) => ['l02', 'contacts', access],

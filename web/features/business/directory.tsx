@@ -19,7 +19,6 @@ import {
 } from "./components";
 import { useAccessContext } from "@/shell/access-context";
 import { BusinessName, hasBusinessNote } from "@/shell/business-name";
-import { BusinessProfileLink } from "./profile-link";
 import { useSession, useSessionState } from "@/features/identity/session";
 import { usePublicBusinessDraft } from "./drafts";
 
@@ -83,9 +82,6 @@ export default function BusinessDirectory() {
                   <li key={capability}>{t[capability]}</li>
                 ))}
               </ul>
-              {business.capabilities.includes("sales") && (
-                <BusinessProfileLink business={business.id} />
-              )}
             </Card>
           ))}
         </div>
