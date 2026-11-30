@@ -35,9 +35,6 @@
       "packages/ui/src/dialog.tsx": {
         "raw-button": 1
       },
-      "packages/ui/src/filter-chips.tsx": {
-        "raw-button": 1
-      },
       "packages/ui/src/foundation/layout.tsx": {
         "flat-action": 1
       },

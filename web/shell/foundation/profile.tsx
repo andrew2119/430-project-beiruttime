@@ -25,7 +25,7 @@ export function ShellProfile({locale,path}: {locale:Locale;path:string}) {
   const here = shellPath(path);
   const settingsHere = here === '/settings', accountHere = here === '/account' || here.startsWith('/account/');
   return <div className="bt-shell-profile">
-    <div className="bt-profile-identity"><Avatar name={name} label={name} size="compact"/><div className="bt-profile-copy"><p className="bt-profile-name">{name}</p><p className="bt-profile-detail">{detail}</p></div>
+    <div className="bt-profile-identity"><Avatar name={name} label={name} size={24}/><div className="bt-profile-copy"><p className="bt-profile-name">{name}</p><p className="bt-profile-detail">{detail}</p></div>
       <ButtonLink href={`/${locale}/settings`} variant="ghost" size="icon" className="bt-profile-action" aria-label={t.settings} aria-current={settingsHere ? 'page' : undefined}><Settings aria-hidden="true"/></ButtonLink>
       <ThemeSwitch lightLabel={t.light} darkLabel={t.dark}/>
     </div>
@@ -50,5 +50,5 @@ export function ShellTopbarAccount({locale,path}: {locale:Locale;path:string}) {
   if (state === 'signed-out') return <GuestSignIn locale={locale} path={path}/>;
   if (!session) return null;
   const display = session.account.display_name?.trim(), name = display || t.account;
-  return <ButtonLink href={`/${locale}/account`} variant="ghost" size="icon" className="bt-destination bt-shell-topbar-account" aria-label={name} aria-current={shellPath(path) === '/account' ? 'page' : undefined}><Avatar name={name} label={name} size="compact"/></ButtonLink>;
+  return <ButtonLink href={`/${locale}/account`} variant="ghost" size="icon" className="bt-destination bt-shell-topbar-account" aria-label={name} aria-current={shellPath(path) === '/account' ? 'page' : undefined}><Avatar name={name} label={name} size={24}/></ButtonLink>;
 }

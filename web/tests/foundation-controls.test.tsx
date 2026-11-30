@@ -143,6 +143,18 @@ describe('the one button: raised for every action, flat only where it asks', () 
     expect(css).toContain('inset-block: max(0px, 50% - var(--bt-phone-control) / 2)');
     expect(css).toContain(':where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::after, :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::before { inset-inline: max(0px, 50% - var(--bt-phone-control) / 2); }');
   });
+  it('draws every button at 38px (small 32px) with a 13px (12px) label and reaches 44px only on a coarse pointer, with no layout change', () => {
+    expect(css).toContain('min-inline-size: var(--bt-raised-block); min-block-size: var(--bt-raised-block);');
+    expect(css).toContain('font-size: var(--bt-raised-text); font-weight: var(--bt-weight-strong); line-height: var(--bt-leading-body); }');
+    expect(css).toContain(':where(.bt-button:not([data-raised])[data-size="sm"]) { min-block-size: var(--bt-raised-block-small); padding-block: var(--bt-space-1); padding-inline: var(--bt-space-3); font-size: var(--bt-raised-text-small); }');
+    const plain = css.split('\n').filter(line => line.includes('.bt-button:not([data-raised])') && !line.includes('focus-visible'));
+    expect(plain.join('\n')).not.toContain('--bt-hit-target);');
+    expect(css).toMatch(/@media \(pointer: coarse\) \{\n(?: {4}.*\n)* {4}:where\(\.bt-button:not\(\[data-raised\]\)\)::after \{ content: ""; position: absolute; inset-block: min\(0px, calc\(50% - var\(--bt-hit-target\) \/ 2\)\); inset-inline: min\(0px, calc\(50% - var\(--bt-hit-target\) \/ 2\)\); \}/);
+  });
+  it('turns the browser tap flash off once for every element', () => {
+    const base = readFileSync(new URL('../styles/foundation.css',import.meta.url),'utf8');
+    expect(base).toContain('html, *, ::before, ::after { -webkit-tap-highlight-color: transparent; }');
+  });
 });
 describe('whole-character initials and reserved decoded image frames', () => {
   it('keeps complete first/last lettered graphemes, ignores leading emoji and preserves emoji-only names', () => {
@@ -177,7 +189,7 @@ describe('whole-character initials and reserved decoded image frames', () => {
     expect(html).toContain('aspect-ratio:480 / 360');expect(html).toContain('aria-label="Watch"');
     expect(html).toContain('data-image-state="loading"');expect(html).toContain('loading="lazy"');expect(html).toContain('decoding="async"');
     expect(html).toContain('width="480"');expect(html).toContain('height="360"');expect(html).not.toContain('data-ready');
-    const empty = renderToStaticMarkup(<Avatar name={NAMES.emojiOnly} label={NAMES.emojiOnly} size="compact"/>);
+    const empty = renderToStaticMarkup(<Avatar name={NAMES.emojiOnly} label={NAMES.emojiOnly} size={24}/>);
     expect(empty).toContain(NAMES.emojiOnly);expect(empty).not.toContain('<img');
     expect(css).toContain('@container bt-avatar (max-width: 27px)');
     expect(css).toContain('font-size: var(--bt-text-caption)');

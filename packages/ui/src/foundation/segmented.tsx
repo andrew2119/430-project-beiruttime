@@ -24,6 +24,8 @@ export type SegmentedOption = {
 function placeThumb(thumb: HTMLElement, x: number, width: number) {
   thumb.style.width = `${width}px`;
   thumb.style.transform = `translateX(${x}px)`;
+  thumb.dataset.x = String(x);
+  thumb.dataset.width = String(width);
 }
 
 const MOVES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -42,15 +44,26 @@ function fitRow(row: HTMLElement) {
   row.toggleAttribute('data-overflow', overflows(row));
 }
 
-/** Moves the thumb under the current option. Only a change of option glides; every other placement is immediate. */
+/** Moves the thumb under the current option. Only a change of option glides; every other placement is immediate.
+ * A glide between options of different widths takes the new width at once and starts drawn at the old option's
+ * place and width (a horizontal scale from its left edge), then settles: position and width move together on
+ * transform alone, so nothing around the row is laid out again while it moves. */
 function place(row: HTMLElement, glide: boolean) {
   const thumb = row.querySelector<HTMLElement>('.bt-segment-thumb');
   if (!thumb) return;
   const active = row.querySelector<HTMLElement>('.bt-segment-item[data-on]');
   const still = !glide || !row.hasAttribute('data-measured');
+  const fromX = Number(thumb.dataset.x), fromWidth = Number(thumb.dataset.width);
   row.toggleAttribute('data-placing', still);
   row.toggleAttribute('data-measured', Boolean(active));
-  if (active) placeThumb(thumb, active.offsetLeft, active.offsetWidth);
+  if (active && !still && fromWidth > 0 && active.offsetWidth > 0 && fromWidth !== active.offsetWidth) {
+    row.setAttribute('data-placing', '');
+    thumb.style.width = `${active.offsetWidth}px`;
+    thumb.style.transform = `translateX(${fromX}px) scaleX(${fromWidth / active.offsetWidth})`;
+    void thumb.offsetWidth;
+    row.removeAttribute('data-placing');
+    placeThumb(thumb, active.offsetLeft, active.offsetWidth);
+  } else if (active) placeThumb(thumb, active.offsetLeft, active.offsetWidth);
   if (still) {
     void thumb.offsetWidth;
     row.removeAttribute('data-placing');

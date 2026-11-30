@@ -19,9 +19,10 @@ export const ONE_SYSTEM_CHECKS = Object.freeze({
 /** Older tab and toggle parts; under any import path each one draws a second tab row. */
 const SECOND_TAB_PARTS = new Set(['HeaderTabs', 'SegmentedGroup', 'SegmentedItem']);
 const CHOICE_TAGS = new Set(['button', 'a', 'Button', 'ButtonLink', 'Link']);
-/** The controls' own parts draw their native buttons; every other check still reads them for dashes. */
+/** The controls' own parts draw their native buttons; every other check still reads them for dashes. A filter
+ * chip's own remove X is one of those parts: it sits inside the chip, sized and coloured with it. */
 export const INTERNALS = Object.freeze([
-  'packages/ui/src/button.tsx', 'packages/ui/src/foundation/button.tsx',
+  'packages/ui/src/button.tsx', 'packages/ui/src/foundation/button.tsx', 'packages/ui/src/filter-chips.tsx',
   'packages/ui/src/switch.tsx', 'packages/ui/src/select.tsx', 'packages/ui/src/select-menu.tsx',
   'packages/ui/src/segmented.tsx', 'packages/ui/src/segmented-thumb.tsx', 'packages/ui/src/foundation/segmented.tsx',
   'packages/ui/src/foundation/select.tsx', 'packages/ui/src/foundation/select-options.tsx', 'packages/ui/src/foundation/select-caption.tsx',
