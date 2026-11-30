@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { WifiOff } from 'lucide-react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { usePageRead } from '@/lib/page-speed/read';
 import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, ScrollRegion, Select, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, Skeleton, State, copyText, toast, type SelectMessages } from '@beirut-time/ui/foundation';
@@ -201,6 +202,8 @@ export default function SearchView() {
       {refused&&<p className="notice" role="status">{t.refused}</p>}
       {unlisted.length>0&&<div className="discovery-reserved">{unlisted.map(reservation=><HeldWatch key={reservation.reservation_id} reservation={reservation} locale={locale} t={t}/>)}</div>}
       {invalid||failure?.code==='invalid_range'?<p className="notice" role="alert">{t.rangeError}</p>
+        // A list that cannot be asked for until the connection returns says so once, instead of a loading grid that never fills.
+        :query.isPending&&query.fetchStatus==='paused'?<State icon={WifiOff} headingLevel={3} title={t.waitingConnection}/>
         :query.isPending||(cleanKey!==null&&cleanKey!==key)?<GridSkeleton label={t.loading}/>
         :query.isError?<div role="alert"><State kind="error" title={query.error instanceof ApiError&&query.error.status===403?t.denied:t.unavailable} body={query.error instanceof ApiError&&query.error.status===403?t.deniedBody:query.error instanceof ApiError&&query.error.code==='invalid_cursor'?t.invalidCursor:t.unavailableBody}><Button raised onClick={()=>void query.refetch()}>{t.retry}</Button>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}</State></div>
         :!results.length?<State title={t.empty} body={t.emptyBody}><Link className="discovery-text-link" href={pathname} onClick={clearDraft}>{t.reset}</Link></State>
