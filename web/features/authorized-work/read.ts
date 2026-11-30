@@ -57,7 +57,7 @@ export const requestsRead = definePageRead({
     {signal,accessFingerprint:fingerprint}),
   warm:'open-only',fresh:0,
 });
-export type CustomerRequestsPage = {items:{id:string;purpose:'servicing'|'customization';chosen_at:string}[];next_after:string|null};
+export type CustomerRequestsPage = {items:{id:string;purpose:'servicing'|'customization';revision:number;chosen_at:string}[];next_after:string|null};
 export const sendArrival = (fingerprint:string,organization:string,job:string,body:string)=>authenticatedRequest<{recorded:boolean}>(
   `/api/web/v1/orders/v1/work-authority/jobs/${encodeURIComponent(job)}/received?${scoped(organization)}`,
   {method:'POST',accessFingerprint:fingerprint,headers:{'Content-Type':'application/json'},body});

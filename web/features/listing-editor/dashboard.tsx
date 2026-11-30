@@ -1,6 +1,5 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import type { Listing } from "@contracts/contracts-catalog/listings/v1";
 import { useSearchParams } from "next/navigation";
 import { ButtonLink, BidiReference } from "@beirut-time/ui";
 import { Watch } from "lucide-react";
@@ -15,6 +14,7 @@ import { slotsFor } from "@/registry-loader";
 import { listingApiFor, scopedHref } from "./api";
 import { copy } from "./copy";
 import { Failure, ListingCards, SlotBoundary } from "./components";
+import { useListingNames } from "./names";
 
 export default function Dashboard() {
   const access = useAccessContext(),
@@ -76,11 +76,12 @@ function Workspace({
   });
   const data = workspace.isError ? undefined : workspace.data;
   // Activity names its watch from the seller's own stock; a record's reference is never shown.
-  const nameOf = (found: (row: Listing) => boolean) => {
-    const row = own.data?.items.find(found);
-    const title = row ? `${row.facts.brand} ${row.facts.model}`.trim() : "";
-    return title || t.olderListing;
-  };
+  const { named, waiting } = useListingNames(fingerprint, organization, own.data?.items, [
+    ...(data?.bids.status === "available" ? data.bids.data.items.map((bid) => bid.listing_id) : []),
+    ...(data?.sales.status === "available" ? data.sales.data.items.map((sale) => sale.listing_id) : []),
+  ]);
+  const nameOf = (listing: string | undefined) =>
+    (listing && named.get(listing)) || (listing && waiting.has(listing) ? t.loading : t.olderListing);
   return (
     <PageLayout className="le-page">
       <PageHeader title={t.dashboard} count={t.workspaceIntro} actions={[
@@ -132,7 +133,7 @@ function Workspace({
               <ul className="le-activity-list">
                 {data.bids.data.items.map((auction) => (
                   <li key={auction.id}>
-                    <bdi>{nameOf((row) => row.id === auction.listing_id)}</bdi>
+                    <bdi>{nameOf(auction.listing_id)}</bdi>
                     <span>
                       {auction.accepted_sequence} {t.acceptedBids}
                     </span>
@@ -178,7 +179,7 @@ function Workspace({
               <ul className="le-activity-list">
                 {data.sales.data.items.map((sale) => (
                   <li key={sale.id}>
-                    <bdi>{nameOf((row) => row.physical_watch_id === sale.watch_id)}</bdi>
+                    <bdi>{nameOf(sale.listing_id ?? own.data?.items.find((row) => row.physical_watch_id === sale.watch_id)?.id)}</bdi>
                     <strong>{t[sale.state]}</strong>
                   </li>
                 ))}
