@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { AnimatedList, Button, ButtonLink, Card, CardHead, Facts, Input, RangeCalendar, RowSkeleton, Select, State, formatDateTime, formatNumber, type ChipHue, type Fact, type RangeCalendarMessages } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, CardHead, Facts, Input, RangeCalendar, RowSkeleton, Select, State, formatCount, formatDateTime, type ChipHue, type CountWords, type Fact, type RangeCalendarMessages } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { businessLabel } from '@/shell/business-name';
 import { PolicyPanel } from '@/features/auction-policy/panel';
@@ -15,6 +15,7 @@ import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState, refreshSession, authenticatedRequest, signInHref } from '@/features/identity/session';
 import { ApiError, request } from '@/lib/api/client';
 import { readNonSecretDraft, saveNonSecretDraft } from '@/shell/private-state';
+import { beirutClock } from '@/gateway/beirut-time';
 import { auctionBase, command, displayMinor, errorCopy, incrementBands, minor, readLots, reviewSchedule, type ScheduleReview } from './api';
 import en from './en.json';
 import ar from './ar.json';
@@ -27,15 +28,9 @@ import {restoreDraft,type Draft} from './draft';
 type Locale='en'|'ar';
 type Copy=typeof en;
 const LOCAL_TIME=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
-/** Today's date in Beirut, as "2026-11-30". */
-function beirutToday() {
-  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Beirut',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(part=>[part.type,part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-const PLURAL={one:'dayOne',two:'dayTwo',few:'dayFew',many:'dayMany',other:'dayOther',zero:'dayOther'} as const;
 function calendarMessages(t:Copy,locale:Locale):RangeCalendarMessages {
-  const rules=new Intl.PluralRules(locale);
-  return {previous:t.previousMonth,next:t.nextMonth,pickFirst:t.pickFirst,pickLast:t.pickLast,days:count=>t[PLURAL[rules.select(count)]].replace('{count}',formatNumber(count,locale))};
+  const words:CountWords={zero:t.dayOther,one:t.dayOne,two:t.dayTwo,few:t.dayFew,many:t.dayMany,other:t.dayOther};
+  return {previous:t.previousMonth,next:t.nextMonth,pickFirst:t.pickFirst,pickLast:t.pickLast,days:count=>formatCount(count,locale,words,'')};
 }
 
 export default function AuctionStudio() {
@@ -88,7 +83,7 @@ function AuctionStudioView({session,locale,organization,organizationControl,sess
   // Dates that changed after they were checked are no longer the dates read back.
   // The days come from the calendar and the times from their own fields; each half is kept even before the other is set.
   const [startDay='',startTime='']=draft.starts.split('T'),[endDay='',endTime='']=draft.ends.split('T');
-  const [today]=useState(beirutToday);
+  const [today]=useState(()=>beirutClock(Date.now()).date);
   const reviewed=timeReview&&timeReview.starts.local===draft.starts&&timeReview.ends.local===draft.ends?timeReview:null;
   const ready=free&&!!reviewed;
   const blocked=earlier.isError?t.watchCheckFailed:earlier.data?.items.length?t.already_opened:chosen&&reviewed?t.checkingWatch:t.chooseFirst;

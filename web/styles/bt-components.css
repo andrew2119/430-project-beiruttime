@@ -49,10 +49,10 @@
     :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised])::before { inset-block-start: calc(max(0px, 50% - var(--bt-phone-control) / 2) + var(--bt-raised-lift)); block-size: calc(100% - 2 * max(0px, 50% - var(--bt-phone-control) / 2) - var(--bt-raised-lift)); }
     :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::after, :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::before { inset-inline: max(0px, 50% - var(--bt-phone-control) / 2); }
   }
-  /* A coarse pointer reaches the button through an invisible area of at least the touch target, with no layout change. */
+  /* A coarse pointer reaches a raised button through an invisible area of at least the touch target; a plain button grows to it. */
   @media (pointer: coarse) {
     :where(.bt-button[data-raised] .bt-button-label)::before { content: ""; position: absolute; inset-block: calc(50% - var(--bt-hit-target) / 2); inset-inline: min(calc(-1 * var(--bt-button-pad)), calc(50% - var(--bt-hit-target) / 2)); }
-    :where(.bt-button:not([data-raised]))::after { content: ""; position: absolute; inset-block: min(0px, calc(50% - var(--bt-hit-target) / 2)); inset-inline: min(0px, calc(50% - var(--bt-hit-target) / 2)); }
+    :where(.bt-button:not([data-raised])) { min-inline-size: var(--bt-hit-target); min-block-size: var(--bt-hit-target); }
   }
   :where(.bt-button-reasoned) { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--bt-space-1); max-inline-size: 100%; }
   :where(.bt-button-reason) { color: var(--bt-muted-foreground); font-size: var(--bt-text-small); line-height: var(--bt-leading-body); text-align: start; overflow-wrap: anywhere; }
@@ -217,7 +217,7 @@
   :where(.bt-calendar-grid td[data-band][data-end])::before { inset-inline-end: 50%; }
   :where(.bt-calendar-grid td[data-band]:first-child)::before { border-start-start-radius: var(--bt-radius-lg); border-end-start-radius: var(--bt-radius-lg); }
   :where(.bt-calendar-grid td[data-band]:last-child)::before { border-start-end-radius: var(--bt-radius-lg); border-end-end-radius: var(--bt-radius-lg); }
-  :where(.bt-calendar-day) { position: relative; display: grid; place-items: center; inline-size: var(--bt-space-8); block-size: var(--bt-space-8); padding: 0; border: 0; border-radius: var(--bt-radius-lg); background: transparent; color: var(--bt-foreground); font: inherit; font-size: var(--bt-text-caption); font-weight: var(--bt-weight-semibold); font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour); }
+  :where(.bt-calendar-day) { position: relative; display: grid; place-items: center; inline-size: var(--bt-space-8); block-size: var(--bt-space-8); padding: 0; border: 0; border-radius: var(--bt-radius-lg); background: transparent; color: var(--bt-foreground); font: inherit; font-size: var(--bt-text-caption); font-weight: var(--bt-weight-semibold); font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
   :where(.bt-calendar-day[data-outside]) { color: var(--bt-muted-foreground); }
   :where(.bt-calendar-day[aria-current="date"]) { background: color-mix(in oklab, var(--bt-primary) 10%, transparent); color: var(--bt-primary-ink); }
   :where(.bt-calendar-day[aria-pressed="true"]) { background: var(--bt-primary); color: var(--bt-primary-foreground); box-shadow: var(--bt-shadow-raised); }

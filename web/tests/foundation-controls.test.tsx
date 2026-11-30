@@ -143,13 +143,15 @@ describe('the one button: raised for every action, flat only where it asks', () 
     expect(css).toContain('inset-block: max(0px, 50% - var(--bt-phone-control) / 2)');
     expect(css).toContain(':where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::after, :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::before { inset-inline: max(0px, 50% - var(--bt-phone-control) / 2); }');
   });
-  it('draws every button at 38px (small 32px) with a 13px (12px) label and reaches 44px only on a coarse pointer, with no layout change', () => {
+  it('draws every button at 38px (small 32px) with a 13px (12px) label and grows a plain button to 44px only on a coarse pointer', () => {
     expect(css).toContain('min-inline-size: var(--bt-raised-block); min-block-size: var(--bt-raised-block);');
     expect(css).toContain('font-size: var(--bt-raised-text); font-weight: var(--bt-weight-strong); line-height: var(--bt-leading-body); }');
     expect(css).toContain(':where(.bt-button:not([data-raised])[data-size="sm"]) { min-block-size: var(--bt-raised-block-small); padding-block: var(--bt-space-1); padding-inline: var(--bt-space-3); font-size: var(--bt-raised-text-small); }');
-    const plain = css.split('\n').filter(line => line.includes('.bt-button:not([data-raised])') && !line.includes('focus-visible'));
+    const coarse = css.indexOf('@media (pointer: coarse) {\n    :where(.bt-button[data-raised] .bt-button-label)::before');
+    const plain = css.split('\n').filter((line, index, lines) => line.includes('.bt-button:not([data-raised])') && !line.includes('focus-visible') && lines.slice(0, index).join('\n').length < coarse);
     expect(plain.join('\n')).not.toContain('--bt-hit-target);');
-    expect(css).toMatch(/@media \(pointer: coarse\) \{\n(?: {4}.*\n)* {4}:where\(\.bt-button:not\(\[data-raised\]\)\)::after \{ content: ""; position: absolute; inset-block: min\(0px, calc\(50% - var\(--bt-hit-target\) \/ 2\)\); inset-inline: min\(0px, calc\(50% - var\(--bt-hit-target\) \/ 2\)\); \}/);
+    // The phone check measures each button's own box, so the 44px reach must be real size, not an invisible area.
+    expect(css).toMatch(/@media \(pointer: coarse\) \{\n(?: {4}.*\n)* {4}:where\(\.bt-button:not\(\[data-raised\]\)\) \{ min-inline-size: var\(--bt-hit-target\); min-block-size: var\(--bt-hit-target\); \}/);
   });
   it('turns the browser tap flash off once for every element', () => {
     const base = readFileSync(new URL('../styles/foundation.css',import.meta.url),'utf8');
