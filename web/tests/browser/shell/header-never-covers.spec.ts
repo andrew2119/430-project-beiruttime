@@ -25,7 +25,7 @@ const reachOf = (header: Locator) => header.evaluate(node => parseFloat((node as
 const scrollTray = (page: Page, top: number) => page.locator(TRAY).evaluate((node, to) => node.scrollTo({ top: to, behavior: 'instant' }), top);
 /** How far the header card reaches past the top of the block that follows it. */
 const cover = (header: Locator) => header.evaluate(node =>
-  node.querySelector('.bt-header-zone')!.getBoundingClientRect().bottom - node.nextElementSibling!.getBoundingClientRect().top);
+  node.querySelector('.hx-zone')!.getBoundingClientRect().bottom - node.nextElementSibling!.getBoundingClientRect().top);
 
 for (const path of ['/en/auction-policy', '/en/settings']) {
   test(`${path} keeps the open header off the content while scrolling`, async ({ page }) => {
@@ -69,7 +69,7 @@ test('a short window still marks the Settings section just jumped to', async ({ 
   // A phone held sideways: a section lands under the header, low in the little room left.
   await openHeader(page, '/en/settings', { width: 844, height: 390 });
   const tabs = page.locator('.bt-settings-tabs');
-  await tabs.locator('button.bt-header-tab', { hasText: 'Language' }).click();
+  await tabs.locator('button.hx-tab', { hasText: 'Language' }).click();
   await expect.poll(() => page.locator(TRAY).evaluate(node => node.scrollTop)).toBeGreaterThan(0);
   // The scroll listener has its say before the mark is read.
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));

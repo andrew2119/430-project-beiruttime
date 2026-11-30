@@ -5,7 +5,7 @@ const state=vi.hoisted(()=>({locale:'en',session:true,pending:false,error:null a
   data:undefined as undefined|{binding:Record<string,unknown>;remaining_minor:number}}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>state.session?{access_fingerprint:'scope'}:null}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:state.data,error:state.error,
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:state.data,error:state.error,
   isPending:state.pending,isFetching:false,refetch:vi.fn()})}));
 import RefundView from './view';
 import { copy } from './copy';

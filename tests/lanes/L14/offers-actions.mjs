@@ -22,12 +22,12 @@ await page.open(base+'/en/offers');
 const selector='[data-offer-id="'+offerId+'"]';
 const cardQuery='document.querySelector('+JSON.stringify(selector)+')';
 await page.wait(selector);
-await page.eval('()=>[...'+cardQuery+'.querySelectorAll("button")].find(button=>button.textContent==="Accept and reserve once").click()');
+await page.eval('()=>[...'+cardQuery+'.querySelectorAll("button")].find(button=>button.textContent==="Accept this offer").click()');
 let accepted=false;
 for(let i=0;i<100;i++){
  accepted=await page.eval('()=>'+cardQuery+'?.textContent.includes("Accepted")');
  if(accepted)break;
- await page.eval('()=>[...'+cardQuery+'.querySelectorAll("button")].find(button=>button.textContent.includes("Reconcile"))?.click()');
+ await page.eval('()=>[...'+cardQuery+'.querySelectorAll("button")].find(button=>button.textContent.includes("Check the reservation again"))?.click()');
  await page.wait(150);
 }
 if(!accepted)throw new Error('Actual seller acceptance did not resolve to an accepted offer');

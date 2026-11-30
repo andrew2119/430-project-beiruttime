@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Button, ButtonLink, Card, State, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, State, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
@@ -24,7 +24,7 @@ export default function SimilarView({initialQuery}:{initialQuery:SimilarQuery}) 
       <ButtonLink href={`/${locale}/watches`}>{t.browse}</ButtonLink>
     </State>:answer?<AnswerArrival view="similar-watches"><p className="bt-text">{t.count}: {formatNumber(answer.total,locale)}</p>
       {result.isFetching&&<p role="status">{t.refresh}</p>}
-      {answer.items.map(({watch,rule})=><Card key={watch.id}><h2 className="bt-heading"><bdi>{watch.title}</bdi></h2><p className="bt-text">{t[rule]}</p><p className="bt-text"><bdi>{watch.reference}</bdi></p><p className="bt-number">{watch.price_minor===null?t.missing:formatNumber(watch.price_minor/100,locale,{style:'currency',currency:'USD'})}</p>{watch.sample&&<p className="bt-text">{t.sample}</p>}<ButtonLink href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>{t.open}</ButtonLink></Card>)}
+      {answer.items.map(({watch,rule})=><Card key={watch.id}><h2 className="bt-heading"><bdi>{watch.title}</bdi></h2><p className="bt-text">{t[rule]}</p><p className="bt-text"><bdi>{watch.reference}</bdi></p><p className="bt-number">{watch.price_minor===null?t.missing:formatMoney(watch.price_minor,'USD',locale,t.missing)}</p>{watch.sample&&<p className="bt-text">{t.sample}</p>}<ButtonLink href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>{t.open}</ButtonLink></Card>)}
       <nav aria-label={t.title}>{offset>0&&<Button onClick={()=>setOffset(0)}>{t.first}</Button>}{answer.next_offset!==null&&<Button onClick={()=>setOffset(answer.next_offset!)}>{t.next}</Button>}</nav>
     </AnswerArrival>:null}
   </PageBody></PageFrame>;

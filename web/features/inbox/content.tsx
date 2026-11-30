@@ -1,7 +1,7 @@
 'use client';
 import type { Inbox, Notice } from '@contracts/contracts-comms/inbox';
 import type { Locale } from '@beirut-time/i18n';
-import { AnimatedList, Badge, Button, Card, formatNumber, RowSkeleton, State, Switch } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, Card, formatNumber, RowSkeleton, State, Switch, formatDateTime } from '@beirut-time/ui/foundation';
 import type { NoticePreferences } from './reads';
 import en from './en.json';
 import ar from './ar.json';
@@ -53,7 +53,7 @@ export function InboxContent({locale,scope,status,data,preferences,preferencesUn
         <div className="l22-inbox-actions"><Badge>{notice.required?copy.required:copy.optional}</Badge><span className="bt-text">{notice.read_at?copy.read:copy.unread}</span></div>
         <h2 id={`notice-${notice.id}`} className="bt-heading">{copy[notice.kind]}</h2>
         {notice.sample&&<p className="bt-text">{copy.sampleNotice}</p>}
-        <p className="bt-text">{copy.eventTime}: <time dateTime={notice.event_time}>{new Date(notice.event_time).toLocaleString(locale==='ar'?'ar-LB':'en-GB',{timeZone:'Asia/Beirut'})}</time></p>
+        <p className="bt-text">{copy.eventTime}: <time dateTime={notice.event_time}>{formatDateTime(notice.event_time,locale)}</time></p>
         {open==='unreached'&&<p role="status" className="bt-text">{copy.openFailed}</p>}
         <div className="l22-inbox-actions">{notice.destination&&open!=='unserved'?<Button busy={open==='opening'} disabled={blocked} onClick={()=>onOpen(notice)}>{noticeAction(notice.kind,copy)}</Button>:<p className="bt-text">{copy.linkUnavailable}</p>}{!notice.read_at&&<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'read')}>{copy.markRead}</Button>}<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'clear')}>{copy.clearNotice}</Button></div>
       </article></Card>;}}

@@ -7,7 +7,7 @@ vi.mock('@/shell/locale-context',()=>({useLocale:()=>'en'}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:'synthetic'})}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>({principal:{organization_grants:[{organization_id:'business',permissions:['business.stock.write']}]}})}));
 vi.mock('./api',()=>({directoryPath:'/api/directory',movementPath:'/api/movement',privateRequest:vi.fn(),useJsonCommand:()=>memory.send,useCommandMutation:({mutationFn}:{mutationFn:()=>unknown})=>({mutate:mutationFn,isPending:false,needsRecovery:false})}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:{profile:{revision:memory.revision,contact:'current',capabilities:['maintenance']},items:[{id:'private-option',label_en:'Private offering',label_ar:'عرض خاص'}]},isSuccess:!memory.error,isFetching:false,isError:Boolean(memory.error),error:memory.error,refetch:vi.fn()})}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:{profile:{revision:memory.revision,contact:'current',capabilities:['maintenance']},items:[{id:'private-option',label_en:'Private offering',label_ar:'عرض خاص'}]},isSuccess:!memory.error,isFetching:false,isError:Boolean(memory.error),error:memory.error,refetch:vi.fn()})}));
 import { MaintenanceForm } from './maintenance';
 import { ApiError } from '@/lib/api/client';
 import { MovementOffering, OfferingForm } from '../movement-option/offering';

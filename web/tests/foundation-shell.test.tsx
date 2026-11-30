@@ -22,7 +22,7 @@ vi.mock('next/dynamic',()=>({default:()=>()=>null}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:null,roles:['public']})}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>null,useSessionState:()=> 'restoring',refreshSession:vi.fn(),signOut:vi.fn()}));
 vi.mock('@beirut-time/ui/foundation',async()=>({...await vi.importActual('@beirut-time/ui/foundation'),Toaster:()=> <div data-toast-outlet=""/>}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:state.answer,isFetching:state.isFetching,isError:state.isError,refetch:vi.fn()})}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:state.answer,isFetching:state.isFetching,isError:state.isError,refetch:vi.fn()})}));
 vi.mock('@/shell/locale',()=>({getLocale:async()=>state.locale,getPublicPath:async()=>state.path}));
 vi.mock('@/shell/install-prompt-provider',()=>({useInstallPrompt:()=>({canInstall:false,isStandalone:false,isIOS:false})}));
 vi.mock('@/registry-loader',()=>({navigation:[]}));
@@ -61,15 +61,15 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         expect(html.match(/<main\b/g)).toHaveLength(1);
         expect(html.match(/<h1\b/g)).toHaveLength(1);
         expect(html.match(/data-toast-outlet/g)).toHaveLength(1);
-        expect(html).toContain('bt-page-header bt-header hx-wrap hx-sys hx-onpage');expect(html).toContain('bt-header-panel hx-head');expect(html).toContain('bt-header-titlerow');expect(html).toContain(title);
+        expect(html).toContain('bt-page-header hx-wrap hx-sys hx-onpage');expect(html).toContain('hx-head');expect(html).toContain('hx-titlerow');expect(html).toContain(title);
         expect(html).not.toContain(`href="/${locale === 'en' ? 'ar' : 'en'}/account"`);
         if (path === '/about') expect(html).toContain(`href="/${locale}"`);
-        if (path === '/settings') {expect(html).toContain('id="settings-language"');expect(html).toContain('bt-segmented');expect(html).not.toContain('proto-set-');expect(html).toContain('bt-settings-index');expect(html).toContain('bt-settings-tabs');expect(html).toContain('hx-tabs');expect(html).toContain('data-look="pane"');expect(html).toContain('bt-header-tabs-ruler');expect(html).toContain('bt-settings-shot');}
+        if (path === '/settings') {expect(html).toContain('id="settings-language"');expect(html).toContain('bt-segmented');expect(html).not.toContain('proto-set-');expect(html).toContain('bt-settings-index');expect(html).toContain('bt-settings-tabs');expect(html).toContain('hx-tabs');expect(html).toContain('data-look="pane"');expect(html).toContain('hx-tabs-ruler');expect(html).toContain('bt-settings-shot');}
       }
     }
   });
   it('all frame states use the real shared composition with whole words, counts and labeled shapes',()=>{
-    const html=renderToStaticMarkup(<PageFrame><PageHeader title={'نور '.repeat(100)} lead="Long content" count="١٠٤٬٢٣٣٬٩١٨" actions={<button type="button">A whole action</button>}/></PageFrame>);expect(html.match(/<h1\b/g)).toHaveLength(1);expect(html).toContain('bt-header-title');expect(html).toContain('١٠٤٬٢٣٣٬٩١٨');expect(html).not.toContain('title=');const wait=renderToStaticMarkup(<PageLoading label="Loading page"/>);expect(wait).toContain('role="status"');expect(wait.match(/bt-row-skeleton"/g)).toHaveLength(3);
+    const html=renderToStaticMarkup(<PageFrame><PageHeader title={'نور '.repeat(100)} lead="Long content" count="١٠٤٬٢٣٣٬٩١٨" actions={<button type="button">A whole action</button>}/></PageFrame>);expect(html.match(/<h1\b/g)).toHaveLength(1);expect(html).toContain('hx-title');expect(html).toContain('١٠٤٬٢٣٣٬٩١٨');expect(html).not.toContain('title=');const wait=renderToStaticMarkup(<PageLoading label="Loading page"/>);expect(wait).toContain('role="status"');expect(wait.match(/bt-row-skeleton"/g)).toHaveLength(3);
   });
   it('actual starting page keeps retained/empty data visible and only has shapes without an answer',()=>{
     const render=()=>show('/internal/page',<StartingPage locale={state.locale}/>);
@@ -87,7 +87,7 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         const html=show('/internal/page',<StartingPage locale={locale}/>);
         const anchors=(source:string)=>source.match(/<a\b[^>]*>/g) ?? [];
         const navigation=html.match(/<nav class="bt-shell-navigation"[^>]*>(.*?)<\/nav>/)?.[1];
-        const header=html.match(/<div class="bt-header-nav hx-navrow"[^>]*>(.*?)<\/div>/)?.[1];
+        const header=html.match(/<div class="hx-navrow"[^>]*>(.*?)<\/div>/)?.[1];
         const paging=html.match(/<div class="bt-page-tools"[^>]*>(.*?)<\/div>/)?.[1];
         expect(navigation).toBeDefined();expect(header).toBeDefined();expect(paging).toBeDefined();
         for (const [source,count] of [[navigation,1],[header,2],[paging,2]] as const) {
@@ -121,8 +121,8 @@ it('canonical headers retain the shared sticky and measured responsive recipes',
   expect(header).toContain('<StickyHeader wrap={wrap}/>');
   expect(header).toContain('useTitleFit(row)');
   expect(header).toContain('useHeaderTips(wrap)');
-  for(const row of ['bt-header-zone','bt-header-panel','bt-header-titlerow','bt-header-ident','bt-header-tblock','bt-header-titleline','bt-header-actions','bt-header-nav']) expect(header).toContain(row);
+  for(const row of ['hx-zone','hx-head','hx-titlerow','hx-ident','hx-tblock','hx-titleline','hx-actions','hx-navrow']) expect(header).toContain(row);
   expect(read('../shell/settings.tsx')).toContain('<HeaderTabs items={sections}');
-  expect(read('../styles/page-header.css')).toContain('@container bt-header (max-width: 30rem)');
+  expect(read('../styles/page-header.css')).toContain('@container hx (max-width: 30rem)');
   expect(read('../styles/sticky.css')).toContain('position: sticky');
 });
