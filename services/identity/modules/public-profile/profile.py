@@ -24,9 +24,9 @@ def project(subject, operation, facts, page=1):
         result["state"] = "denied"
         return result
     kind = identity["kind"]
-    if kind not in {"private", "dealer"}:
+    if kind not in {"private", "dealer", "brand"}:
         raise ValueError("Invalid seller type")
-    if kind == "dealer" and identity["organization_active"] is not True:
+    if kind != "private" and identity["organization_active"] is not True:
         result["state"] = "denied"
         return result
     if not isinstance(identity["public_name"], str) or not 1 <= len(identity["public_name"]) <= 180:
@@ -36,7 +36,7 @@ def project(subject, operation, facts, page=1):
     member = datetime.fromisoformat(identity["member_since"].replace("Z", "+00:00"))
     if member.tzinfo is None or member.utcoffset().total_seconds() != 0:
         raise ValueError("UTC membership required")
-    verification = "private_seller_approved" if kind == "private" else "dealer_business_verified"
+    verification = {"private": "private_seller_approved", "dealer": "dealer_business_verified", "brand": "brand_business_verified"}[kind]
     if identity["verification"] != verification or type(identity["revision"]) is not int or identity["revision"] < 1:
         raise ValueError("Invalid verification")
     result["revision"] = identity["revision"]

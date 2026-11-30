@@ -20,9 +20,9 @@ export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
   { route: '/offers', pending: true }, { route: '/operations/auction-exceptions' }, { route: '/operations/audit' },
   { route: '/operations/dashboard', pending: true }, { route: '/operations/inspections' }, { route: '/operations/moderation', pending: true },
   { route: '/operations/verification', pending: true }, { route: '/prices', pending: true }, { route: '/questions' },
-  { route: '/repair-quotes', pending: true }, { route: '/search', pending: true }, { route: '/seller/auctions', pending: true },
+  { route: '/repair-quotes', pending: true }, { route: '/search', pending: true }, { route: '/seller/auctions' },
   { route: '/seller/dashboard', pending: true }, { route: '/seller/lifecycle' }, { route: '/seller/listings', pending: true },
-  { route: '/seller/payout-recipient' }, { route: '/seller/verification' }, { route: '/seller/withdrawals' }, { route: '/seller/import' },
+  { route: '/seller/payout-recipient' }, { route: '/seller/verification' }, { route: '/seller/withdrawals' },
   { route: '/services' }, { route: '/settings' }, { route: '/watches', pending: true },
 ];
 
