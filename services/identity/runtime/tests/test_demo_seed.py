@@ -879,7 +879,7 @@ async def test_a_locked_table_never_holds_up_the_pre_deploy_step(database_owner_
     )
     assert step.returncode == 0, step.stderr
     for line in (
-        "DEMO SEED L01.accounts: created=12 foreign=0 kept=0",
+        "DEMO SEED L01.accounts: created=13 foreign=0 kept=0",
         "DEMO SEED L01.private-seller: busy=0 created=2 foreign=0 kept=0 no_account=0",
         "DEMO SEED L02.businesses: created=0 foreign=0 kept=14",
         "DEMO SEED L02.contacts: busy=0 created=4 foreign=0 kept=0 no_account=0",
@@ -1249,7 +1249,7 @@ async def test_the_sign_in_owner_check_tells_owned_foreign_stale_and_missing(dat
         await insert_account(conn, buyer.id, "someone.else@example.test")
         await insert_account(conn, uuid4(), rival.email)
     assert (await demo_seed.apply(seed_settings(database_owner_url)))["L01.accounts"] == {
-        "created": 10, "kept": 0, "foreign": 2}
+        "created": 11, "kept": 0, "foreign": 2}
     found = await owners()
     assert {key for key, value in found.items() if value == "foreign"} == {("demo", "buyer"), ("click-test", "rival")}
     assert {value for key, value in found.items() if key not in {("demo", "buyer"), ("click-test", "rival")}} == {
@@ -1409,7 +1409,7 @@ async def test_a_seed_stalled_after_its_steps_is_stopped_and_the_server_ends_its
     assert stalled == 1
     assert spent < hard + demo_seed_deadline.REAP_SECONDS + demo_seed_deadline.RELAY_SECONDS + 15
     # Every real step's line came through, and then the deadline's own.
-    assert "DEMO SEED L01.accounts: created=12 foreign=0 kept=0\n" in step.stderr
+    assert "DEMO SEED L01.accounts: created=13 foreign=0 kept=0\n" in step.stderr
     assert step.stderr.index("DEMO SEED L02.membership: ") < step.stderr.index(demo_seed_deadline.STOPPED.decode())
     assert gone(int(mark.read_text()))
     # The server ends the killed seed's session on its own: at once when idle, at its next check of the client
