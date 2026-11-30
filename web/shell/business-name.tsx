@@ -22,6 +22,9 @@ type Name = string | null | undefined;
  */
 export const hasBusinessNote = (name: Name) => !!name && PRESENTED.has(name.replace(/^Demonstration /, ''));
 
+/** The note alone, for a badge beside a name shown plainly. */
+export const businessNote = (locale: Locale) => NOTE[locale];
+
 /** For places that take plain text only, such as a choice in a list or a short message. */
 export function businessLabel(name: string, locale: Locale) {
   return hasBusinessNote(name) ? `${name} (${NOTE[locale]})` : name;
