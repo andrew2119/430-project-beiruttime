@@ -26,11 +26,19 @@ const calm = () => phone() || reducedMotion();
 /** This many idle frames in a row, each slower than this, mean the machine cannot turn the watch smoothly. */
 const SLOW_FRAME_MS = 50, SLOW_FRAMES = 5;
 
-/** True where WebGL runs on a real graphics chip; a software renderer reports a major performance caveat. */
+/** Renderer names of WebGL drawn on the processor rather than a graphics chip. */
+const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software/i;
+/**
+ * True where WebGL runs on a real graphics chip. A software renderer usually reports a major performance caveat,
+ * but not where the browser was told to use one, so its name is checked as well.
+ */
 function fastGraphics() {
   const context = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-  context?.getExtension('WEBGL_lose_context')?.loseContext();
-  return !!context;
+  if (!context) return false;
+  const debug = context.getExtension('WEBGL_debug_renderer_info');
+  const renderer = String(context.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : context.RENDERER));
+  context.getExtension('WEBGL_lose_context')?.loseContext();
+  return !SOFTWARE_RENDERER.test(renderer);
 }
 
 const subscribe = () => () => {};
