@@ -48,7 +48,7 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 // Sources released from the frozen list to their owners; each leaves it for good.
 const RELEASED = ['web/styles/auth.css', 'web/styles/base.css', 'web/styles/controls.css', 'web/styles/ar.css', 'web/styles/faces.css', 'web/styles/motion.css', 'web/styles/page-header.css', 'web/styles/settings.css', 'web/styles/shell.css', 'web/styles/ui.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/checkbox.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/input.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/radio.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
 // Sources deleted outright; each leaves the list together with its file.
-const REMOVED = ['web/styles/sidebar.css', 'web/styles/tabs.css'];
+const REMOVED = ['web/styles/sidebar.css', 'web/styles/tabs.css', 'packages/ui/src/header-tabs.tsx', 'packages/ui/src/segmented.tsx', 'packages/ui/src/segmented-thumb.tsx'];
 const GONE = [...RELEASED, ...REMOVED];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];

@@ -271,7 +271,7 @@ test('tokens, semantic utilities, local literals outside styling, and comments d
   assert.deepEqual(jsx(view('<div className="fixed inset-0" />'), 'packages/ui/src/dialog.tsx'), {});
   assert.ok(jsx(view('<div className="fixed inset-0" />'), 'packages/ui/src/anything.tsx')['bt-modal-detour']);
   assert.ok(jsx('export default function Wrapped({className}) { return <span className={unknownClass(className)} />; }', 'packages/ui/src/anything.tsx')['bt-style-opaque']);
-  assert.deepEqual(jsx(view('<button className="bt-toggle-item-active">Review</button>'), 'packages/ui/src/segmented.tsx'), {});
+  assert.ok(jsx(view('<button className="bt-toggle-item-active">Review</button>'), 'packages/ui/src/segmented.tsx')['bt-choice-detour']);
 });
 
 test('base focus pairs, explicit transition properties and token-based bulk writes remain clean', () => {

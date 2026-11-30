@@ -11,12 +11,6 @@
       "bt-style-opaque": 1
     }
   },
-  "packages/ui/src/header-tabs.tsx": {
-    "sha256": "49979506dc7bcaf790d0799e1639fc47b6f0cfc5adbbc5eddac9138439f4cc19",
-    "counts": {
-      "bt-style-opaque": 2
-    }
-  },
   "packages/ui/src/index.tsx": {
     "sha256": "83c6cfe9a94d13a0e124911a8d72a3fb614071f9bc99d26b3d458fb0b941843d",
     "counts": {
@@ -52,18 +46,6 @@
     "sha256": "8b1e844f6dbd5dd1272c1ad19dea96f13488c680080b3f45ea7f472886174977",
     "counts": {
       "bt-style-opaque": 1
-    }
-  },
-  "packages/ui/src/segmented-thumb.tsx": {
-    "sha256": "74eca9996f30d4e90625554c7a5100b9351d88278974f51f3307d90aedc3af04",
-    "counts": {
-      "bt-style-opaque": 4
-    }
-  },
-  "packages/ui/src/segmented.tsx": {
-    "sha256": "bdaa753664926ef41f252e83b8ce1ab8b1c6de0d64a732d5a8c5074977191f21",
-    "counts": {
-      "bt-style-opaque": 3
     }
   },
   "packages/ui/src/select-menu.tsx": {

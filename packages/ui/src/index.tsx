@@ -19,8 +19,6 @@ export { Radio } from './radio';
 export { Select } from './select';
 export type { SelectOption, SelectProps } from './select';
 export { StatusBadge, StatusBadge as Badge } from './badge';
-export { Segmented, SegmentedGroup, SegmentedItem } from './segmented';
-export { HeaderTabs } from './header-tabs';
 export { FilterChips } from './filter-chips';
 export { AnimatedList } from './animated-list';
 export * from './dialog';

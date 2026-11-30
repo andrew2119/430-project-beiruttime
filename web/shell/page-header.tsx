@@ -6,7 +6,6 @@ import { Button } from '@beirut-time/ui';
 import { cn } from '@/lib/utils';
 import { StickyHeader } from './sticky-header';
 import { TipBubble, useHeaderTips, useTitleFit } from './header-tips';
-export { HeaderTabs } from '@beirut-time/ui';
 export type HeaderAction = { id: string; label: string; icon: LucideIcon; primary?: boolean; disabled?: boolean; busy?: boolean; onSelect?: () => void; phoneLabel?: string };
 export type PageHeaderProps = { title: ReactNode; count?: ReactNode; lead?: ReactNode; media?: ReactNode; tag?: ReactNode; actions?: HeaderAction[]; tools?: ReactNode; views?: ReactNode; nav?: ReactNode; status?: ReactNode; notice?: ReactNode; search?: { label: string; placeholder: string; value: string; onChange: (value: string) => void; clearLabel: string } };
 /** Shared Calm card DOM and recipe. Domain queries and actions remain page-owned. */

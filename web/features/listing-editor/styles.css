@@ -120,9 +120,6 @@
   .le-wallet { display:none; }
   .le-form-grid, .le-photo-grid, .le-credits-grid { grid-template-columns:minmax(0,1fr); }
 }
-@container hx (max-width:30rem) {
-  .le-page .hx-tabs[data-fit="stack"] .hx-tab-label { max-inline-size:100%; white-space:normal; text-align:center; line-height:1.1; }
-}
 @media (max-width:850px) {
   .le-panel { padding:var(--ds-space-4); }
   .le-workspace-summaries { gap:var(--ds-space-2); }
