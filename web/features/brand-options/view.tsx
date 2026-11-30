@@ -71,9 +71,10 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const listedBrands=brandQuery.data?.pages.flatMap(page=>page.items)??[];
   const officialQuery = useQuery({queryKey:['brand-options','official'],queryFn:({signal})=>officialBusinesses(signal)});
   const allListed = brandQuery.isSuccess&&!brandQuery.hasNextPage;
+  const roster = officialQuery.isError ? undefined : officialQuery.data;
   // Official brands that offer customization but have published no options here: named, never offered as a choice.
-  const awaiting = allListed&&Array.isArray(officialQuery.data)
-    ? offering(officialQuery.data,'customization').filter(item=>!listedBrands.some(listed=>listed.organization_id===item.id)) : [];
+  const awaiting = allListed&&roster
+    ? offering(roster,'customization').filter(item=>!listedBrands.some(listed=>listed.organization_id===item.id)) : [];
   const [beforeName,afterName] = t.awaitingBrand.split('{name}');
   const selectedBrand=listedBrands.some(item=>item.organization_id===brand)?null:brand;
   const catalogQuery = useQuery({queryKey:['brand-options','catalog',brand],queryFn:({signal})=>optionsApi.catalog(brand,signal),enabled:!!brand});
@@ -152,7 +153,10 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(caliber)returnQuery.set('caliber',caliber);
   if(configurationId)returnQuery.set('configuration',configurationId);
   const header=<PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>;
-  const retry=()=>{void brandQuery.refetch();if(brand)void catalogQuery.refetch();};
+  const retry=()=>{
+    if(officialQuery.isError)void officialQuery.refetch();
+    if(brandQuery.error||catalogQuery.error){void brandQuery.refetch();if(brand)void catalogQuery.refetch();}
+  };
   const listFailed=brandQuery.isError&&!brandQuery.data;
   const failedRead=listFailed?brandQuery:brand&&catalogQuery.isError&&!catalogQuery.data?catalogQuery:null;
   const unread=failedRead?.error??null;
@@ -181,9 +185,9 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         </section>
         {brandQuery.hasNextPage&&<Button variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
         {catalogQuery.data?.brand.sample&&<p className="notice">{t.sample}</p>}
-        {(brandQuery.isLoading||catalogQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
-        {outage??((brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
-        {allListed&&!listedBrands.length&&!awaiting.length&&!officialQuery.isLoading&&<p className="notice">{t.noBrands}</p>}
+        {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
+        {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
+        {allListed&&roster&&!listedBrands.length&&!awaiting.length&&<p className="notice">{t.noBrands}</p>}
         {awaiting.length>0&&<div className="bo-awaiting">
           {awaiting.map(item=><p key={item.id} className="notice">{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</p>)}
           <ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>

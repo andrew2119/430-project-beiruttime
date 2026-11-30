@@ -21,6 +21,17 @@ it('refuses an answer that is not the page asked for', async () => {
   await expect(officialBusinesses(new AbortController().signal)).rejects.toMatchObject({ status: 503 });
 });
 
+it.each([
+  { reason: 'a changed total', total: 27, ids: ['business-25'] },
+  { reason: 'a repeated business', total: 26, ids: ['business-0'] },
+  { reason: 'a short last page', total: 26, ids: [] },
+])('rejects a roster scan with $reason', async ({ total, ids }) => {
+  const first = Array.from({ length: 25 }, (_, index) => business(`business-${index}`, 'dealer', ['servicing']));
+  request.mockResolvedValueOnce({ items: first, total: 26, page: 1, page_size: 25 })
+    .mockResolvedValueOnce({ items: ids.map(id => business(id, 'dealer', ['servicing'])), total, page: 2, page_size: 25 });
+  await expect(officialBusinesses(new AbortController().signal)).rejects.toMatchObject({ status: 503, code: 'unavailable' });
+});
+
 it('counts customization for brands only', () => {
   const all = [business('brand', 'brand', ['customization']), business('dealer', 'dealer', ['customization', 'servicing'])];
   expect(offering(all, 'customization').map(item => item.id)).toEqual(['brand']);
