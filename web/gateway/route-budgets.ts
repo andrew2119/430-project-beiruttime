@@ -56,9 +56,9 @@ const listingEditResumeMs = 10 * catalogCallMs + 2 * (pooledReadMs + dbCommandMs
 const brandDecisionResumeMs = pooledReadMs + 2 * dbCommandMs + 9 * catalogCallMs
   + transactionMs(2) + transactionMs(6) + localWorkMs;
 const pricingReadMs = standardCallMs + pooledReadMs + localWorkMs;
-// two-factor/adapter caps every status read, command and consume at 2 s,
+// two-factor/adapter caps every status read, command and consume at 8 s,
 // including the password check.
-const twoFactorMs = 2000;
+const twoFactorMs = 8000;
 // payout-recipients/routes caps each of its pool steps at 2 s.
 const recipientStepMs = 2000;
 const brandSourceMs = 4000;
@@ -85,6 +85,12 @@ export const routeBudgets: readonly RouteBudget[] = [
   // The sample-code route reads one challenge after the same principal check.
   ['identity', 'GET', '/v1/contacts', identityPrincipalMs + pooledReadMs + dbCommandMs + localWorkMs],
   ['identity', 'GET', '/v1/contacts/challenges/:id/sample-code', identityPrincipalMs + pooledReadMs + localWorkMs],
+  // data-requests/provider reads the account, session and deletion state in one transaction.
+  ['identity', 'GET', '/v1/data-requests', transactionMs(3) + localWorkMs],
+  // A change or download reads the account, counts the password attempt, then holds
+  // the account lock for its writes, and for a download every list of records.
+  ['identity', 'POST', '/v1/data-requests/deletion', transactionMs(2) + transactionMs(1) + transactionMs(5) + localWorkMs],
+  ['identity', 'POST', '/v1/data-requests/export', transactionMs(2) + transactionMs(1) + transactionMs(12) + localWorkMs],
   // private-seller/routes mine and private-review/listing_review status load
   // the live account and session, then the application or review in one transaction.
   ['identity', 'GET', '/v1/private-seller/applications/me', transactionMs(3) + localWorkMs],
@@ -92,7 +98,7 @@ export const routeBudgets: readonly RouteBudget[] = [
   // accounts/routes logout uses one transaction to read the refresh owner,
   // lock the account, revoke the session and insert the audit record.
   ['identity', 'POST', '/v1/accounts/logout', transactionMs(4) + localWorkMs],
-  // two-factor/adapter runs the status read and each command within its 2 s cap.
+  // two-factor/adapter runs the status read and each command within its 8 s cap.
   ['identity', 'GET', '/v1/two-factor', twoFactorMs + localWorkMs],
   ['identity', 'POST', '/v1/two-factor', twoFactorMs + localWorkMs],
   // businesses/routes onboarding takes the operation and account locks,
@@ -129,6 +135,7 @@ export const routeBudgets: readonly RouteBudget[] = [
   // private-review/routes queue and mine read one page after the principal transaction.
   ['identity', 'GET', '/v1/private-reviews', identityPrincipalMs + pooledReadMs + localWorkMs],
   ['identity', 'GET', '/v1/private-reviews/mine', identityPrincipalMs + pooledReadMs + localWorkMs],
+  ['identity', 'GET', '/v2/private-review-choices', identityPrincipalMs + transactionMs(10) + localWorkMs],
   ['identity', 'GET', '/v2/private-reviews', identityPrincipalMs + pooledReadMs + localWorkMs],
   ['identity', 'GET', '/v2/private-reviews/mine', identityPrincipalMs + pooledReadMs + localWorkMs],
   // Detail opens a second transaction for account and session, the review,
@@ -534,6 +541,9 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['trust', 'POST', '/v1/moderation/cases/:id/release', standardCallMs + transactionMs(6) + localWorkMs],
   ['trust', 'POST', '/v1/moderation/cases/:id/decisions', standardCallMs + transactionMs(8) + localWorkMs],
   ['trust', 'POST', '/v1/moderation/cases/:id/appeals', standardCallMs + transactionMs(6) + localWorkMs],
+
+  // transaction-reviews/adapter waits up to 2 s for one command.
+  ['trust', 'POST', '/v1/transaction-reviews/purchases/:purchase', 2000 + localWorkMs],
 
   // Eligibility runtime main uses 1.2 s for principal, draft, submitted-request
   // fallback and business. consent/routes checks replay in the pool, then uses

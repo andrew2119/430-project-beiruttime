@@ -8,11 +8,11 @@ The module serializes writes with durable receipts and an atomic privacy-safe ou
 
 Runtime registration, authenticated provider integration and production database composition remain with their respective owners. The included local durable repository supports isolated boundary checks. Provider integration must repeat denial, stale revision, timeout, duplicate and restart cases before acceptance.
 
-The screen has no live transport until the runtime owner supplies an access-bound implementation. It presents unavailable recovery rather than synthetic success. The same mounted form retains locale changes and the pending reference in memory. The owner must remount its private scope on identity or access changes.
+The reviews page at `/reviews` shows one seller's public reviews (`/reviews?seller={seller_id}`) and lets a signed-in buyer rate each released purchase once. The seller page links to it. It reads released purchases from `GET /v1/releases/reviewable` on Orders, which answers `{items:[{purchase_id, watch_id, listing_id, organization_id, seller_id, released_at, source_revision, quote_revision, policy_revision}]}` for the signed-in buyer; `seller_id` is the identifier the seller page uses. It sends only the create command, and repeats the same command until the service gives a final answer.
 
-The read key will bind seller, page and current access scope. No retained public or private read is implemented yet. Ready-before-press, data-on-intent, retained answers, refresh-content retention, first-load skeletons and single arrival use the existing shared delivery boundary when registered. Warming, first-frame timing and per-page size measurement remain unmeasured. No second provider or shell is introduced.
+The page offers no reply, report or decision action. Each of those commands requires the purchase's watch and retained revisions, and no read gives them to a seller, a reporter or a moderator.
 
-The screen uses canonical page composition. No route entry is supplied: the current delivery registry accepts only internal routes, and its shared files are outside this module's ownership. A reachable review page and its delivery registration remain owed together to the shared owner before connected acceptance. This module does not extend frozen page debt. The focused component command is `pnpm --filter beirut-time-web exec vitest run --config features/transaction-reviews/vitest.config.ts`. Locale transitions and pending retries have state-boundary coverage; mounted browser verification remains owed.
+The focused component command is `pnpm --filter beirut-time-web exec vitest run --config features/transaction-reviews/vitest.config.ts`.
 
 The public list address names a seller by either the selling person or the selling business, so a business seller's page shows the reviews of every sale made for it.
 

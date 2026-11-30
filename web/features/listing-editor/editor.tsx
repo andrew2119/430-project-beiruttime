@@ -5,16 +5,14 @@ import { ApiError } from "@/lib/api/client";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "@/features/identity/session";
 import {
-  Button,
-  ButtonLink,
-  Card,
   Input,
   Skeleton,
   BidiReference,
   Checkbox,
   Textarea,
 } from "@beirut-time/ui";
-import { ArrowLeft, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
+import { Button, ButtonLink, Card, formatDateTime, formatMoney } from "@beirut-time/ui/foundation";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
 import { HeaderTabs } from '@beirut-time/ui';
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { Select } from '@beirut-time/ui';
@@ -33,17 +31,20 @@ import { Failure, OwnerPhoto, Status } from "./components";
 import { parseMinor } from "./money";
 import { CurrentFacts } from "./current-facts";
 import { RetainedUpload } from "./upload";
+import { SellerGate } from "./guest";
 
 export default function Editor({ id }: { id: string }) {
   const access = useAccessContext(),
     organization = useSearchParams().get("organization_id");
   return (
-    <DraftLoader
-      key={`${access.fingerprint}:${organization}:${id}`}
-      id={id}
-      fingerprint={access.fingerprint}
-      organization={organization}
-    />
+    <SellerGate next={`/seller/listings/${id}`} organization={organization}>
+      <DraftLoader
+        key={`${access.fingerprint}:${organization}:${id}`}
+        id={id}
+        fingerprint={access.fingerprint}
+        organization={organization}
+      />
+    </SellerGate>
   );
 }
 function DraftLoader({
@@ -308,19 +309,15 @@ function DraftEditor({
     });
   }
   const labels = [t.facts, t.disclosure, t.photos, t.review];
-  const money = (minor: number) =>
-    new Intl.NumberFormat(locale === "ar" ? "ar-LB" : "en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(minor / 100);
+  const money = (minor: number) => formatMoney(minor, "USD", locale, t.notSet);
   return (
     <PageLayout className="le-page">
       <PageHeader
         title={`${form.brand || t.newListing} ${form.model}`}
         media={<span className="hx-cover" aria-hidden="true"><Watch /></span>}
-        lead={<ButtonLink variant="outline" size="sm" href={scopedHref(`/${locale}/seller/listings`, organization)}><ArrowLeft className="le-directional" aria-hidden="true" />{t.listings}</ButtonLink>}
+        lead={<ButtonLink raised variant="outline" size="sm" href={scopedHref(`/${locale}/seller/listings`, organization)}><ArrowLeft className="le-directional" aria-hidden="true" />{t.listings}</ButtonLink>}
         count={<span className="le-inline"><Status row={current} t={t} /><span>{t.revision} <BidiReference>{current.revision}</BidiReference></span>{current.is_demo && <span>{t.demo}</span>}</span>}
-        actions={[{id:"save",label:busy ? t.working : current.status==='published'?t.saveRevision:t.save,phoneLabel:locale==='ar'?'حفظ':'Save',icon:Save,primary:true,busy,disabled:uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3),onSelect:() => void run(save)}]}
+        actions={[{id:"save",label:busy ? t.working : current.status==='published'?t.saveRevision:t.save,phoneLabel:t.saveShort,icon:Save,primary:true,busy,disabled:uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3),onSelect:() => void run(save)}]}
         status={<span role="status">{dirty ? t.unsaved : notice || (current.status==='published'?t.published:t.saved)}</span>}
         nav={<HeaderTabs value={String(step)} onChange={value => setStep(Number(value))} items={labels.map((label, i) => ({id:String(i),label,icon:[ClipboardList,ShieldCheck,Images,Send][i]}))} label={t.newListing} />}
       />
@@ -331,7 +328,7 @@ function DraftEditor({
         ) && (
           <div className="le-notice">
             <p>{t.verificationHint}</p>
-            <ButtonLink href={`/${locale}/seller/verification`}>
+            <ButtonLink raised href={`/${locale}/seller/verification`}>
               {t.verifySeller}
             </ButtonLink>
           </div>
@@ -339,19 +336,19 @@ function DraftEditor({
       {Boolean(error) && (
         <Failure error={error} t={t} locale={locale} revision={current.status === "published"} retry={publicationUncertain ? () => void run(publish) : saveNeedsReview || uploadNeedsReview ? undefined : retainedFile && editable ? () => void fileUpload(retainedFile.file, retainedFile.kind) : dirty ? () => void run(save) : reload} />
       )}
-      {saveNeedsReview && <Card role="status"><p>{t.saveReview}</p><Button disabled={busy || uploadUncertain} onClick={() => void run(async () => {
+      {saveNeedsReview && <Card><div role="status"><p>{t.saveReview}</p><Button raised disabled={busy || uploadUncertain} onClick={() => void run(async () => {
         const latest = await listingApi.read(id);
         if (alive.current) setReviewedVersion(latest);
-      })}>{t.reviewCurrent}</Button>{reviewedVersion && <><p>{t.revision} <BidiReference>{reviewedVersion.revision}</BidiReference></p><CurrentFacts facts={reviewedVersion.facts} t={t} /><Button disabled={busy || uploadUncertain} onClick={() => {
+      })}>{t.reviewCurrent}</Button>{reviewedVersion && <><p>{t.revision} <BidiReference>{reviewedVersion.revision}</BidiReference></p><CurrentFacts facts={reviewedVersion.facts} t={t} /><Button raised disabled={busy || uploadUncertain} onClick={() => {
         setRow(reviewedVersion); pendingSave.current = null; setEditUncertain(false);
         setSaveNeedsReview(false); setReviewedVersion(null); setQuote(null); setError(null);
-      }}>{t.keepChanges}</Button></>}</Card>}
+      }}>{t.keepChanges}</Button></>}</div></Card>}
       {current.status === "publication_pending" && (
         <div className="le-notice" role="status">
           {t.pendingBody}
         </div>
       )}
-      {current.status === "published" && form.sale_mode === "auction" && <Card><p>{t.scheduleHint}</p><ButtonLink href={scopedHref(`/${locale}/seller/auctions`, organization)}>{t.scheduleAuction}</ButtonLink></Card>}
+      {current.status === "published" && form.sale_mode === "auction" && <Card><p>{t.scheduleHint}</p><ButtonLink raised href={scopedHref(`/${locale}/seller/auctions`, organization)}>{t.scheduleAuction}</ButtonLink></Card>}
       {current.is_hidden && (
         <div className="le-notice" role="status">
           {t.hidden}
@@ -360,12 +357,12 @@ function DraftEditor({
       {current.status === "published" && !current.is_hidden && (
         <div className="le-notice le-success" role="status">
           <p>{t.publishedBody}</p>
-          <ButtonLink href={`/${locale}/watches/${current.id}`}>
+          <ButtonLink raised href={`/${locale}/watches/${current.id}`}>
             {t.publicWatch}
           </ButtonLink>
         </div>
       )}
-      {current.status==='published'&&<section className="le-panel"><label>{locale==='ar'?'سبب التعديل':'Revision reason'}<Input value={editReason} maxLength={200} disabled={busy||editUncertain||!!editHistory.data?.pending_operation_id} onChange={event=>setEditReason(event.target.value)}/></label><p>{locale==='ar'?'يجب تأكيد حواجز المزاد والطلب قبل تعديل الإعلان. لا تغيّر نافذة معلقة.':'Auction and order commitments must allow the revision. Pending edits retain their fence.'}</p>{editHistory.data?.pending_operation_id&&<Button disabled={busy} onClick={()=>void run(async()=>{const result=await listingApi.resumeEdit(editHistory.data!.pending_operation_id!);if(result.status==='succeeded'){setRow(result.listing);setFacts(result.listing.facts);setPrice(result.listing.facts.price_minor===null?'':String(result.listing.facts.price_minor/100));setDirty(false);setEditUncertain(false);setNotice(t.revisionSaved);}else if(result.status==='denied'){pendingSave.current=null;setEditUncertain(false);setError(new ApiError(409,'listing_frozen',''));}await editHistory.refetch();})}>{locale==='ar'?'تسوية التعديل المعلق':'Reconcile pending revision'}</Button>}{editUncertain&&<p role="status">{locale==='ar'?'التعديل قيد التسوية؛ لا يُعدّ نجاحاً حتى التأكيد.':'Revision outcome is pending, not confirmed success.'}</p>}</section>}
+      {current.status==='published'&&<section className="le-panel"><label>{t.revisionReason}<Input value={editReason} maxLength={200} disabled={busy||editUncertain||!!editHistory.data?.pending_operation_id} onChange={event=>setEditReason(event.target.value)}/></label><p>{t.revisionFence}</p>{editHistory.data?.pending_operation_id&&<Button raised disabled={busy} onClick={()=>void run(async()=>{const result=await listingApi.resumeEdit(editHistory.data!.pending_operation_id!);if(result.status==='succeeded'){setRow(result.listing);setFacts(result.listing.facts);setPrice(result.listing.facts.price_minor===null?'':String(result.listing.facts.price_minor/100));setDirty(false);setEditUncertain(false);setNotice(t.revisionSaved);}else if(result.status==='denied'){pendingSave.current=null;setEditUncertain(false);setError(new ApiError(409,'listing_frozen',''));}await editHistory.refetch();})}>{t.reconcileRevision}</Button>}{editUncertain&&<p role="status">{t.revisionOutcomePending}</p>}</section>}
       <div className="le-editor-layout">
         <div key={step} className="le-editor-main pg-detail-arrive">
           {step === 0 && (
@@ -561,7 +558,7 @@ function DraftEditor({
                               />
                             </label>
                           </div>
-                          <Button
+                          <Button raised
                             variant="outline"
                             onClick={() =>
                               field(
@@ -577,7 +574,7 @@ function DraftEditor({
                         </section>
                       ))}
                     </div>
-                    <Button
+                    <Button raised
                       variant="outline"
                       disabled={form.modifications.length >= 20}
                       onClick={() =>
@@ -602,14 +599,14 @@ function DraftEditor({
           )}
           {step === 2 && (
             <>
-              {uploadNeedsReview && <Card role="status"><p>{t.uploadReview}</p><Button disabled={busy} onClick={() => void run(async () => {
+              {uploadNeedsReview && <Card><div role="status"><p>{t.uploadReview}</p><Button raised disabled={busy} onClick={() => void run(async () => {
                 const latest = await listingApi.read(id);
                 if (!alive.current) return;
                 setRow(latest); setFacts(latest.facts);
                 setPrice(latest.facts.price_minor === null ? "" : String(latest.facts.price_minor / 100));
                 setDirty(false); setQuote(null); setUploadNeedsReview(false);
-              })}>{t.reviewCurrent}</Button></Card>}
-              {retainedFile && !uploadNeedsReview && <Card role="status"><p>{editable ? t.retainedFile : t.uploadFrozen} <BidiReference>{retainedFile.file.name}</BidiReference></p>{editable && <Button disabled={busy || (!uploadUncertain && retainedFile.kind === "public_photo" && !safe)} onClick={() => void fileUpload(retainedFile.file, retainedFile.kind)}>{t.retry}</Button>}{!uploadUncertain && <Button variant="outline" disabled={busy} onClick={() => setRetainedFile(null)}>{t.discardFile}</Button>}</Card>}
+              })}>{t.reviewCurrent}</Button></div></Card>}
+              {retainedFile && !uploadNeedsReview && <Card><div role="status"><p>{editable ? t.retainedFile : t.uploadFrozen} <BidiReference>{retainedFile.file.name}</BidiReference></p>{editable && <Button raised disabled={busy || (!uploadUncertain && retainedFile.kind === "public_photo" && !safe)} onClick={() => void fileUpload(retainedFile.file, retainedFile.kind)}>{t.retry}</Button>}{!uploadUncertain && <Button raised variant="outline" disabled={busy} onClick={() => setRetainedFile(null)}>{t.discardFile}</Button>}</div></Card>}
               <section className="le-panel">
                 <h2>{t.publicPhotos}</h2>
                 <p>{t.photoHint}</p>
@@ -638,10 +635,10 @@ function DraftEditor({
                       <OwnerPhoto
                         listingId={id}
                         assetId={asset}
-                        alt={`${form.brand} ${form.model} — ${index + 1}`}
+                        alt={`${form.brand} ${form.model}, ${index + 1}`}
                       />
                       <div className="le-inline">
-                        <Button
+                        <Button raised
                           variant="outline"
                           disabled={
                             uploadUncertain ||
@@ -654,7 +651,7 @@ function DraftEditor({
                         >
                           {asset === current.cover_id ? t.cover : t.makeCover}
                         </Button>
-                        <Button
+                        <Button raised
                           variant="outline"
                           aria-label={t.moveEarlier}
                           disabled={!editable || busy || dirty || uploadUncertain || index === 0}
@@ -667,9 +664,9 @@ function DraftEditor({
                             void gallery(ids, current.cover_id!);
                           }}
                         >
-                          ↑
+                          <ArrowUp aria-hidden="true" />
                         </Button>
-                        <Button
+                        <Button raised
                           variant="outline"
                           aria-label={t.moveLater}
                           disabled={
@@ -688,9 +685,9 @@ function DraftEditor({
                             void gallery(ids, current.cover_id!);
                           }}
                         >
-                          ↓
+                          <ArrowDown aria-hidden="true" />
                         </Button>
-                        <Button
+                        <Button raised
                           variant="outline"
                           disabled={!editable || busy || dirty || uploadUncertain}
                           onClick={() => void remove(asset)}
@@ -735,7 +732,7 @@ function DraftEditor({
                           {t.privateDocuments} {index + 1}{" "}
                           <BidiReference>{asset.mime}</BidiReference>
                         </span>
-                        <Button
+                        <Button raised
                           variant="outline"
                           onClick={() =>
                             void run(async () => {
@@ -756,7 +753,7 @@ function DraftEditor({
                         >
                           {t.download}
                         </Button>
-                        <Button
+                        <Button raised
                           variant="outline"
                           disabled={!editable || busy || dirty || uploadUncertain}
                           onClick={() => void remove(asset.id)}
@@ -782,7 +779,7 @@ function DraftEditor({
                   <dt>{t.price}</dt>
                   <dd>
                     <BidiReference>
-                      {form.price_minor ? money(form.price_minor) : "—"}
+                      {form.price_minor ? money(form.price_minor) : t.notSet}
                     </BidiReference>
                   </dd>
                 </div>
@@ -803,7 +800,7 @@ function DraftEditor({
               </dl>
               <p>{form.no_documents ? t.noDocuments : t.papers}</p>
               <p>{t.feeHint}</p>
-              <Button
+              <Button raised
                 variant="outline"
                 disabled={busy || uploadUncertain || dirty || !editable}
                 onClick={() =>
@@ -823,7 +820,7 @@ function DraftEditor({
                     <BidiReference>
                       {typeof quote.seller_commission_minor === "number"
                         ? money(quote.seller_commission_minor)
-                        : "—"}
+                        : t.notSet}
                     </BidiReference>
                   </p>
                   <p>
@@ -831,7 +828,7 @@ function DraftEditor({
                     <BidiReference>
                       {typeof quote.buyer_fee_minor === "number"
                         ? money(quote.buyer_fee_minor)
-                        : "—"}
+                        : t.notSet}
                     </BidiReference>
                   </p>
                   <small>
@@ -844,16 +841,16 @@ function DraftEditor({
                 <p>{t.feeTerms}</p>
                 <p>{t.returnTerms}</p>
                 <p>{current.seller_type === "private" ? t.privateAssuranceTerms : t.businessAssuranceTerms}</p>
-                <ButtonLink variant="outline" href={scopedHref(`/${locale}/inbox`, organization)}>{t.publicationSupport}</ButtonLink>
+                <ButtonLink raised variant="outline" href={scopedHref(`/${locale}/inbox`, organization)}>{t.publicationSupport}</ButtonLink>
               </section>
               <div className="le-publish">
-                <Button
+                <Button raised
                   disabled={
                     busy || uploadUncertain || dirty || !quote || current.status === "published"
                   }
                   onClick={() => void run(publish)}
                 >
-                  {busy ? t.publishing : t.publish} ↗
+                  <Send aria-hidden="true" />{busy ? t.publishing : t.publish}
                 </Button>
               </div>
             </section>
@@ -876,16 +873,16 @@ function DraftEditor({
             <div>
               <p className="le-eyebrow">{t.eyebrow}</p>
               <h2>
-                {form.brand || "—"}
+                {form.brand || t.notSet}
                 <br />
                 {form.model}
               </h2>
               <p>
-                <BidiReference>{form.reference || "—"}</BidiReference>
+                <BidiReference>{form.reference || t.notSet}</BidiReference>
               </p>
               <strong>
                 <BidiReference>
-                  {form.price_minor ? money(form.price_minor) : "—"}
+                  {form.price_minor ? money(form.price_minor) : t.notSet}
                 </BidiReference>
               </strong>
               <p>{form.location}</p>
@@ -895,9 +892,9 @@ function DraftEditor({
           <p className="le-aside-note">{t.emptyBody}</p>
         </aside>
       </div>
-      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <BidiReference>{entry.revision}</BidiReference></strong><p>{entry.reason}</p><p>{t.actor} <BidiReference>{entry.actor_id}</BidiReference> · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString(locale,{timeZone:'Asia/Beirut'})}</time></p><p>{t.price}: <BidiReference>{entry.before_facts.price_minor===null?'—':money(entry.before_facts.price_minor)} → {entry.after_facts.price_minor===null?'—':money(entry.after_facts.price_minor)}</BidiReference></p></li>)}</ul></Card>}
+      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <BidiReference>{entry.revision}</BidiReference></strong><p>{entry.reason}</p><p>{t.actor} <BidiReference>{entry.actor_id}</BidiReference> · <time dateTime={entry.created_at}>{formatDateTime(entry.created_at,locale,t.notSet)}</time></p><p>{t.price}: <BidiReference>{entry.before_facts.price_minor===null?t.notSet:money(entry.before_facts.price_minor)}</BidiReference><ArrowRight className="le-directional" aria-hidden="true" /><BidiReference>{entry.after_facts.price_minor===null?t.notSet:money(entry.after_facts.price_minor)}</BidiReference></p></li>)}</ul></Card>}
       <footer className="le-editor-footer">
-        <Button
+        <Button raised
           variant="outline"
           onClick={() => {
             setStep((step + 1) % 4);
@@ -906,9 +903,9 @@ function DraftEditor({
               ?.scrollTo({ top: 0, behavior: "instant" });
           }}
         >
-          {labels[(step + 1) % 4]} →
+          {labels[(step + 1) % 4]}<ArrowRight className="le-directional" aria-hidden="true" />
         </Button>
-        <Button
+        <Button raised
           disabled={busy || uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3)}
           onClick={() => void run(save)}
         >

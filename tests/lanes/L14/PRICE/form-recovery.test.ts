@@ -36,6 +36,11 @@ function change(tree:unknown,name:string,value:string){
  const field=nodes(tree).find(node=>node.props.name===name)!;
  (field.props.onValueChange as (value:string)=>void)(value);
 }
+/** The buyer picks a published watch from the list; no reference is typed. */
+function pickWatch(tree:unknown){
+ const picker=nodes(tree).find(node=>typeof node.props.onPick==='function')!;
+ (picker.props.onPick as (watch:unknown)=>void)({id:'00000000-0000-0000-0000-000000000001',revision:1,title:'Test watch',sale_mode:'offer',sale_state:'available',price:null});
+}
 async function submit(tree:unknown,name:string){
  const form=nodes(tree).find(node=>node.type==='form'&&nodes(node.props.children).some(field=>field.props.name===name))!;
  (form.props.onSubmit as (event:unknown)=>void)({preventDefault:()=>{}});
@@ -48,15 +53,16 @@ describe('Form command recovery',()=>{
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-17T12:00:00Z'));
   const render=mount(PricingPage);
-  change(render(),'subject','00000000-0000-0000-0000-000000000001');
+  pickWatch(render());
+  change(render(),'price','5000.00');
   harness.requests.mockResolvedValueOnce({id:'quote-1',expires_at:'2026-11-17T12:15:00Z'});
-  await submit(render(),'subject');
+  await submit(render(),'price');
   vi.setSystemTime(new Date('2026-11-17T12:15:00Z'));
   change(render(),'price','6000.00');
   change(render(),'price','5000.00');
   harness.locale='ar';
-  await submit(render(),'subject');
-  await submit(render(),'subject');
+  await submit(render(),'price');
+  await submit(render(),'price');
   const calls=harness.requests.mock.calls.map(([url,options])=>({url,...options}));
   expect(calls).toHaveLength(3);
   expect(calls[1].body).toBe(calls[0].body);
@@ -64,14 +70,14 @@ describe('Form command recovery',()=>{
   expect(calls[2]).toEqual(calls[1]);
  });
  it.each([
-  {page:PricingPage,subject:'subject' as string|undefined,amount:'price',query:{isSuccess:false} as unknown},
+  {page:PricingPage,picks:true,amount:'price',query:{isSuccess:false} as unknown},
   // Buying readiness types no reference: the draft takes the watch of the picked fee preview.
-  {page:BuyingPage,subject:undefined,amount:'draft_amount',query:{isSuccess:true,data:{reservation:{status:'not_selected'},
+  {page:BuyingPage,picks:false,amount:'draft_amount',query:{isSuccess:true,data:{reservation:{status:'not_selected'},
    quote:{status:'available',record:{id:'quote-1',subject_id:'00000000-0000-0000-0000-000000000001',subject_revision:1,currency:'USD'}},routes:[],drafts:[]}}},
- ])('reuses the original reference after changed input and language for $amount',async({page,subject,amount,query})=>{
+ ])('reuses the original reference after changed input and language for $amount',async({page,picks,amount,query})=>{
   harness.query=query;
   const render=mount(page);
-  if(subject)change(render(),subject,'00000000-0000-0000-0000-000000000001');
+  if(picks)pickWatch(render());
   change(render(),amount,'5000.00');
   await submit(render(),amount);
   change(render(),amount,'6000.00');

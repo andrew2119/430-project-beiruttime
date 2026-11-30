@@ -13,7 +13,7 @@ import { shot } from './shot';
  * Each page is also shot at rest for the report.
  */
 const ROUTES = [
-  { name: 'home', route: '' },
+  { name: 'services', route: '/services' },
   { name: 'about', route: '/about' },
 ] as const;
 
@@ -92,7 +92,7 @@ for (const { locale, theme } of PREFERENCES) {
 }
 
 test('the first keyboard stop shows a focus indicator that stands out from the page', async ({ page }) => {
-  await openAtRest(page, localePath('en'));
+  await openAtRest(page, localePath('en', '/about'));
   await page.keyboard.press('Tab');
   const indicator = await page.evaluate(readFocusIndicator, undefined);
   await test.info().attach('focus', { body: JSON.stringify(indicator, null, 2), contentType: 'application/json' });

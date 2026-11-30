@@ -48,7 +48,6 @@
     "web/shell/sticky-header.tsx":"2969ef32534ae35a8c72f8fd1cdeb71eb2c8a097d392358af43b3cbf9a9bfc62",
     "web/shell/route-icon.tsx":"b4506cd05af9d05776355e9282568730f9a99edb1db0603fe5af97300bdd98c6",
     "web/shell/layouts.tsx":"a861d5d005a982d9453a36620e9b810ac27fee29f2de2c48fda7687ef57cf6ed",
-    "web/shell/brand.tsx":"896b34d0704fa7a144bfb39dcd8dd4cb1e0089f9178a7d717f67290819f449a3",
     "web/shell/pwa.tsx":"5ed8a3bb02e6dcc46a612ef23be8ba2e419a14b6effda98350ec6168931e7ee1"
   },
   "composition": {
@@ -59,12 +58,9 @@
       {"file":"web/app/(business)/business/page.tsx","sha256":"5fdab66ddb313b28a58ad856a80a565dad023637053ef01d8344cad7c48ae839","view":"web/features/business/directory.tsx","viewSha256":"fda932793f26872e9cc2d686b39678ae584afec113e81003db254f94e8dfb308"},
       {"file":"web/app/(business)/business/review-history/page.tsx","sha256":"82dea774a25c79823eedab837e44194577cb904759dba8b864874a835ec132e7","view":"web/features/business/review-history.tsx","viewSha256":"37780e1e4fade6b90f05e848a38b1235475a49f4a885cdc90cee85d44336f20f"},
       {"file":"web/app/(cancellations)/cancellations/page.tsx","sha256":"2cdb5f0314cd4f0451a44c724c3efa2cef32b608017ec0400a46f9ef4545e2e0","view":"web/features/cancellations/page.tsx","viewSha256":"5cb18b59e5281fb5bb7bd32b2b4c53afb99dc819618898dd1a4c00fd783e1668"},
-      {"file":"web/app/(listing-lifecycle)/seller/lifecycle/page.tsx","sha256":"56b9b3150fed4ef5ab984152a7b44011dbe546732167d1c056697d77951bb34f","view":"web/features/listing-lifecycle/view.tsx","viewSha256":"8bd34bbea0e431ff63eeb17a312c244e1ff3a675cee34c44db32fadc0e30ffe8"},
       {"file":"web/app/(passports)/passports/[passport_id]/page.tsx","sha256":"af473c75fef7164a901970e0abd476ebccf6619d5c668a7540ee54055e32c9c6","view":"web/features/passports/view.tsx","viewSha256":"cb9fc32a484a1b0e0c9702f64d579ab06c1a1d636b54c58202488f98b1498ce2"},
       {"file":"web/app/(payout-recipients)/seller/payout-recipient/page.tsx","sha256":"5bab7c992f91dabf6369e816e3880d438ea2f429a3640713ef4080d72073c3d5","view":"web/features/payout-recipients/page.tsx","viewSha256":"5ffee74aa1dbd6dd3bdd8d88f5937e7c8d00f483b44d74d1f3bb31449444b610"},
       {"file":"web/app/(private-seller)/seller/verification/page.tsx","sha256":"1cf4f1f34fbbb4c4fa8e10323078749b6c7f0336f38285c8c3a2443b9504426b","view":"web/features/identity/seller-view.tsx","viewSha256":"d8379f7bfea2081c43a4dc9149850674f7f53b631e0f0f7eb4b40e90bc93adf6"},
-      {"file":"web/app/(questions)/questions/page.tsx","sha256":"ec055da9c1cd81f85c000edf7a2f3a0966b4f27688d5e6d434b9cff43a443712","view":"web/features/listing-questions/view.tsx","viewSha256":"b300508f1c13e67d84b9221a9eb01894e45273c4a3beb075e13762fdf35ceddb"},
-      {"file":"web/app/(two-factor)/account/security/page.tsx","sha256":"f817f1121b5fd09626195089643ec3064fddd2b8caf69b1d1919ebd9b266a516","view":"web/features/two-factor/view.tsx","viewSha256":"99072db509fff9cd3ce25f918115531e7c9f77b47c2fd5b1c97a04a10bfaa47f"},
       {"file":"web/app/(verification)/operations/verification/page.tsx","sha256":"961188201857f16d7ab61d684d148629756bfd2c971e0e2f191a0bb7e927bd86","view":"web/features/business/verification.tsx","viewSha256":"6b72e8ace06df440c9a95fd44cf101635cac4089e72f5b31f650a9764f78366f"}
     ]
   }

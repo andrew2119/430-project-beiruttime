@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactElement } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { Button, ButtonLink, CardHead, State, Switch } from '@beirut-time/ui/foundation';
+import { Button, CardHead, State, Switch } from '@beirut-time/ui/foundation';
 import type { Session } from '../../../../packages/contracts-identity/accounts';
 import FollowingPage, { Following } from '../../../../web/features/seller-follows/page';
 import { ApiError } from '../../../../web/lib/api/client';
@@ -91,7 +91,8 @@ for(const action of ['read','clear'] as const)it(`repeats the same notice ${acti
 });
 
 it('links a named seller to their page and offers no link when the business cannot be read',()=>{
-  const link=()=>draw().find(node=>node.type===ButtonLink&&node.props.href===`/en/sellers/${seller}`);
+  // The row hands the followed account to the link, which opens whichever seller page is published.
+  const link=()=>draw().find(node=>node.props.seller===seller&&node.props.label===copy.en.view);
   expect(link()).toBeDefined();
   hooks.name=null;
   expect(link()).toBeUndefined();
