@@ -1,9 +1,12 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
+import type { Listing } from "@contracts/contracts-catalog/listings/v1";
 import { useSearchParams } from "next/navigation";
 import { ButtonLink, BidiReference } from "@beirut-time/ui";
 import { Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { signInHref, useSession, useSessionState } from "@/features/identity/session";
+import { ButtonLink as SignInLink, State } from "@beirut-time/ui/foundation";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { ListingSkeleton } from "./row-skeleton";
 import { useLocale } from "@/shell/locale-context";
@@ -15,7 +18,28 @@ import { Failure, ListingCards, SlotBoundary } from "./components";
 
 export default function Dashboard() {
   const access = useAccessContext(),
-    organization = useSearchParams().get("organization_id");
+    organization = useSearchParams().get("organization_id"),
+    locale = useLocale(),
+    t = copy(locale),
+    session = useSession(),
+    state = useSessionState();
+  // A signed-out visitor has no workspace to read, so nothing is reported as unavailable.
+  if (!session && state === "signed-out")
+    return (
+      <PageLayout className="le-page">
+        <PageHeader title={t.dashboard} count={t.workspaceIntro} />
+        <State title={t.signIn} body={t.dashboardSignIn}>
+          <SignInLink raised href={signInHref(scopedHref("/seller/dashboard", organization), locale)}>{t.signIn}</SignInLink>
+        </State>
+      </PageLayout>
+    );
+  if (!session && state === "restoring")
+    return (
+      <PageLayout className="le-page">
+        <PageHeader title={t.dashboard} count={t.workspaceIntro} />
+        <ListingSkeleton label={t.loading} />
+      </PageLayout>
+    );
   return (
     <Workspace
       key={`${access.fingerprint}:${organization}`}
@@ -51,6 +75,12 @@ function Workspace({
     refetchInterval: 10000,
   });
   const data = workspace.isError ? undefined : workspace.data;
+  // Activity names its watch from the seller's own stock; a record's reference is never shown.
+  const nameOf = (found: (row: Listing) => boolean) => {
+    const row = own.data?.items.find(found);
+    const title = row ? `${row.facts.brand} ${row.facts.model}`.trim() : "";
+    return title || t.olderListing;
+  };
   return (
     <PageLayout className="le-page">
       <PageHeader title={t.dashboard} count={t.workspaceIntro} actions={[
@@ -102,7 +132,7 @@ function Workspace({
               <ul className="le-activity-list">
                 {data.bids.data.items.map((auction) => (
                   <li key={auction.id}>
-                    <BidiReference>{auction.id.slice(0, 8)}</BidiReference>
+                    <bdi>{nameOf((row) => row.id === auction.listing_id)}</bdi>
                     <span>
                       {auction.accepted_sequence} {t.acceptedBids}
                     </span>
@@ -120,6 +150,15 @@ function Workspace({
             ) : (
               <p>{t.noAuctions}</p>
             )
+          ) : data?.bids.status === "not_permitted" ? (
+            <>
+              <p>{organization ? t.auctionsNotAllowed : t.auctionsNeedApproval}</p>
+              {!organization && (
+                <ButtonLink chonk variant="outline" href={`/${locale}/seller/verification`}>
+                  {t.sellerVerification}
+                </ButtonLink>
+              )}
+            </>
           ) : (
             <p>{t.unavailable}</p>
           )}
@@ -139,7 +178,7 @@ function Workspace({
               <ul className="le-activity-list">
                 {data.sales.data.items.map((sale) => (
                   <li key={sale.id}>
-                    <BidiReference>{sale.id.slice(0, 8)}</BidiReference>
+                    <bdi>{nameOf((row) => row.physical_watch_id === sale.watch_id)}</bdi>
                     <strong>{t[sale.state]}</strong>
                   </li>
                 ))}
