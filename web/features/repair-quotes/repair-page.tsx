@@ -18,9 +18,18 @@ type Kind='repair';
 type ReviewDraft={selected:string[];assessmentAccepted:boolean;returnAccepted:boolean;consent:boolean};
 type PendingIssue={body:unknown;key:string;error?:unknown};
 type PendingDecision={action:'accept'|'decline';body:ReturnType<typeof quoteDecision>;key:string;error?:unknown;resolved?:boolean};
+const jobPath='/api/web/v1/orders/v1/work-authority/jobs/from-quote';
 const tone=(state:string)=>state==='accepted'?'success':state==='issued'?'neutral':'warning';
 export function AmountReview({amounts,currency,policyRevision=2}:{amounts:Amounts;currency:'USD'|'LBP';policyRevision?:number}){
  const {locale,t}=useQuoteCopy();return <dl className="l14-fees">{([['parts_minor',t.parts],['labor_minor',t.labor],['assessment_fee_minor',t.assessment],['platform_fee_minor',policyRevision===2?t.businessFee:t.platformFee],['payable_minor',t.total],['seller_net_minor',policyRevision===2?t.businessNet:t.net]] as const).map(([field,label])=><div key={field} className={field==='payable_minor'?'l14-total':undefined}><dt>{label}</dt><dd><bdi dir="ltr">{money(amounts[field],currency,locale)}</bdi></dd></div>)}</dl>;
+}
+/** An accepted price opens its care job. Asking again answers the job that is already open. */
+export function AgreedJob({quoteId,cacheKey}:{quoteId:string;cacheKey:string}){
+ const {locale,t}=useQuoteCopy();
+ const job=useQuery({queryKey:['l14',cacheKey,'job'],staleTime:Infinity,queryFn:({signal})=>authenticatedRequest<{order_id:string}>(jobPath,{...post({quote_id:quoteId},`repair-job.${quoteId}`),signal})});
+ if(job.data)return <div className="l14-stack"><p className="bt-text" role="status">{t.jobOpen}</p><div className="l14-actions"><ButtonLink href={`/${locale}/care/jobs`}>{t.seeJobs}</ButtonLink></div></div>;
+ if(job.isError&&!job.isFetching)return <div className="l14-stack"><p className="bt-text" role="alert">{t.jobFailed}</p><div className="l14-actions"><Button onClick={()=>void job.refetch()}>{t.retry}</Button></div></div>;
+ return <p className="bt-text" role="status">{t.jobOpening}</p>;
 }
 export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{quote:AssessedQuote;personal:boolean;suffix:string;onSaved:()=>void;pending:Map<string,PendingDecision>;drafts:Map<string,ReviewDraft>;draftId:string}){
  const retained=pending.get(quote.id);
@@ -73,6 +82,7 @@ export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{q
   <p className="bt-text">{t.days}: <bdi dir="ltr">{quote.lead_time_days}</bdi></p>
   {status==='accepted'?<p className="l14-copy">{t.frozenEconomics}</p>:<p className="l14-copy">{t.expires}: <bdi>{expiry(quote.expires_at,locale)}</bdi></p>}
   <p className="l14-copy">{quote.policy.revision===2?t.jobFeeTerms:t.legacyReadonly}</p>
+  {personal&&status==='accepted'&&quote.policy.revision===2&&<AgreedJob quoteId={quote.id} cacheKey={draftId}/>}
   <p className="l14-copy">{t.handback}</p>
   <div className="l14-actions"><ButtonLink variant="ghost" href={`/${locale}/inbox`}>{t.contactSupport}</ButtonLink></div>
   {canDecide&&<>

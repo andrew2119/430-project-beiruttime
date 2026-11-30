@@ -129,7 +129,6 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
     </div>}
     {attempt&&<div className="checkout-outcome">
       <p><Badge tone={attempt.state==='confirmed'?'success':attempt.state==='declined'?'error':'warning'}>{t[attempt.state]}</Badge></p>
-      <p className="bt-caption">{t.reference}: <bdi dir="ltr">{attempt.reference}</bdi></p>
       {financial&&movement==='none'&&!paid&&!pending&&attempt.state==='pending'&&<div className="checkout-actions">{(['confirmed','declined','pending'] as const).map(outcome=><Button raised key={outcome} variant={outcome==='confirmed'?'default':'outline'} busy={busy} onClick={()=>void run(`${root}/payment-attempts/${attempt.id}/simulate`,{outcome})}>{outcome==='confirmed'?t.pay:outcome==='declined'?t.decline:t.leavePending}</Button>)}</div>}
     </div>}
     {pending&&<div className="checkout-outcome">

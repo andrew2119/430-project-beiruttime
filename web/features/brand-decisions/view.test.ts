@@ -61,6 +61,10 @@ describe('brand decision availability and private scope',()=>{
   it('does not treat a truthy unavailable read as current approval bindings',()=>{
     const html=render();expect(html).toContain(en.prerequisitesUnavailable);expect(html).not.toContain(en.ready);expect(html).not.toContain('5,150.00 USD');
   });
+  it('shows the brand the exact case-back text it is asked to engrave',()=>{
+    state.request={...request,configuration:{...request.configuration,engraving:{...part(15),text:'For Rania\n1998'}}};
+    const html=render();expect(html).toContain(en.engraving);expect(html).toContain('<bdi>For Rania\n1998</bdi>');
+  });
   it('shows only an explicitly available bounded amount',()=>{
     state.ready=available();const html=render();expect(html).toContain(en.ready);expect(html).toContain('5,150.00 USD');
   });

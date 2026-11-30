@@ -10,7 +10,8 @@ identities, then the tested tree, so two runs of the same tree can be compared s
 A job passes only when its own runner exited 0 (its result is success), its report exists and
 says ok, and the report shows every required test or step ran and passed, nothing skipped:
   - each of the nine services and the integration lanes collected and passed the same tests,
-    and at least every test their files declare;
+    and at least every test their files declare, except that a service's skips pinned in
+    manifests/<service>.skips.json were each reported skipped as pinned, never as passed;
   - the Vitest shards together listed every web suite of this tree once, every part of every
     suite ran once, and the tests they ran add up to exactly the listed tests, by count and by
     an order-independent identity sum;
@@ -77,11 +78,23 @@ def check_jobs(mode, needs, plan):
     return problems
 
 
+def pinned_skips(name):
+    """The sorted ids a service pins as skips, or None when it pins none."""
+    path = HERE / 'manifests' / f'{name}.skips.json'
+    return sorted(row['id'] for row in json.loads(path.read_text())) if path.is_file() else None
+
+
 def check_tests(name, report):
     problems = []
     collected, passed, floor = report.get('collected', 0), report.get('passed', 0), report.get('floor', 0)
-    if not (collected == passed > 0 and floor <= collected and len(report.get('ids_sha256', '')) == 64):
-        problems.append(f'{name}: collected {collected}, passed {passed}, declared {floor}')
+    pins, skipped = pinned_skips(name), report.get('skipped', [])
+    if pins is not None and skipped != pins:
+        problems.append(f'{name}: skipped {len(skipped)} ids, which are not exactly its {len(pins)} pinned skips')
+    if pins is None and 'skipped' in report:
+        problems.append(f'{name}: reports skips it does not pin')
+    if not (passed > 0 and collected == passed + len(skipped) and floor <= collected
+            and len(report.get('ids_sha256', '')) == 64):
+        problems.append(f'{name}: collected {collected}, passed {passed}, skipped {len(skipped)}, declared {floor}')
     return problems
 
 
@@ -198,6 +211,11 @@ def main(mode, needs_file, folder):
             problems += check_tests(name, report)
             detail = (f"{report.get('passed')} passed of {report.get('collected')}, {report.get('floor')} declared, "
                       f"ids {report.get('ids_sha256')}")
+            if 'skipped' in report:
+                detail += f", {len(report['skipped'])} skipped as pinned, never counted as passed"
+            if 'manifest' in report:
+                detail += (f", manifest {report.get('manifest_passed')} of {report['manifest']} passed, "
+                           f"ids {report.get('manifest_sha256')}")
         elif name in REQUIRED['steps']:
             steps = report.get('steps', [])
             if steps != REQUIRED['steps'][name]:

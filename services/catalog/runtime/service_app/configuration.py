@@ -32,8 +32,36 @@ def classify(fields, rule_status=None):
     return rule_status or "manual_assessment"
 
 
-async def selections(tx, *, brand_id, base_model, caliber, chosen, mounting, reference_ids=()):
-    """Validate exact all-five revisions. Same-service tables, no cross-domain SQL."""
+async def engraved(tx, fields, *, brand_id, base_model, caliber, engraving):
+    """The buyer's saved case-back text with the exact engraving option revision it was typed for."""
+    option = await tx.fetchrow(
+        "SELECT * FROM l10_options WHERE brand_id=$1 AND kind='engraving' AND option_id=$2 ORDER BY revision DESC LIMIT 1",
+        brand_id,
+        UUID(str(engraving["option_id"])),
+    )
+    if not option:
+        fields["engraving"] = "other_brand"
+        return None
+    if option["revision"] != engraving["option_revision"]:
+        # The text was typed for an earlier revision: never pair it with a newer definition.
+        fields["engraving"] = "stale_option"
+        return None
+    definition = decode(option["definition"])
+    if base_model not in definition["base_models"] or caliber not in definition["calibers"]:
+        fields["engraving"] = "unsupported_base"
+    if not definition["available"]:
+        fields["engraving"] = "parts_unavailable"
+    return {"option_id": str(option["option_id"]), "option_revision": option["revision"], "definition": definition,
+            "text": engraving["text"]}
+
+
+async def selections(tx, *, brand_id, base_model, caliber, chosen, mounting, reference_ids=(), engraving=None,
+                     kept_engraving=None):
+    """Validate exact all-five revisions. Same-service tables, no cross-domain SQL.
+
+    An engraving rides along outside the five: `engraving` is checked against its current option revision, while
+    `kept_engraving` (a brand correction of an existing request) is carried over exactly as first submitted.
+    """
     fields, saved = {}, {}
     if set(chosen) != set(DIMENSIONS):
         fail({dimension: "missing" for dimension in DIMENSIONS if dimension not in chosen})
@@ -90,6 +118,11 @@ async def selections(tx, *, brand_id, base_model, caliber, chosen, mounting, ref
             if not definition["available"]:
                 fields[kind] = "parts_unavailable"
         saved[kind] = {"option_id": str(option_id), "option_revision": option["revision"], "definition": definition}
+    extra = {"engraving": kept_engraving} if kept_engraving else {}
+    if engraving is not None:
+        found = await engraved(tx, fields, brand_id=brand_id, base_model=base_model, caliber=caliber, engraving=engraving)
+        if found:
+            extra = {"engraving": found}
     if any(code == "stale_option" for code in fields.values()):
         fail(fields)
     snapshot = {
@@ -99,6 +132,8 @@ async def selections(tx, *, brand_id, base_model, caliber, chosen, mounting, ref
         "selections": saved,
         "movement_mounting": mounting,
         "reference_ids": [str(i) for i in reference_ids],
+        # Present only with an engraving, so a request without one keeps its digest.
+        **extra,
     }
     rule = (
         await tx.fetchrow(
@@ -148,11 +183,17 @@ async def configuration(
     if config["revision"] != configuration_revision:
         fail({"configuration": "stale_revision"})
     rows = await tx.fetch(
-        "SELECT kind,option_id,option_revision,reference_ids FROM l10_selections WHERE configuration_id=$1",
+        "SELECT kind,option_id,option_revision,reference_ids,engraving_text FROM l10_selections WHERE configuration_id=$1",
         configuration_id,
     )
-    chosen = {}
+    chosen, engraving = {}, None
     for row in rows:
+        if row["kind"] == "engraving":
+            if engraving is not None:
+                fail({"engraving": "ambiguous_components"})
+            engraving = {"option_id": row["option_id"], "option_revision": row["option_revision"],
+                         "text": row["engraving_text"]}
+            continue
         if row["kind"] in chosen:
             fail({row["kind"]: "ambiguous_components"})
         chosen[row["kind"]] = {"option_id": row["option_id"], "option_revision": row["option_revision"]}
@@ -185,4 +226,5 @@ async def configuration(
         chosen=chosen,
         mounting=decode(movement["configuration"]),
         reference_ids=[r["id"] for r in references],
+        engraving=engraving,
     )

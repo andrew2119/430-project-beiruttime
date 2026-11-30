@@ -1,10 +1,11 @@
 import type { WatchFacts } from "@contracts/contracts-catalog/listings/v1";
+import { formatMoney } from "@beirut-time/ui/foundation";
 import type { Copy } from "./copy";
 
-export function CurrentFacts({facts, t}: {facts: WatchFacts; t: Copy}) {
+export function CurrentFacts({facts, t, locale}: {facts: WatchFacts; t: Copy; locale: "en" | "ar"}) {
   const rows: [string, string | number][] = [
     ...(["brand", "model", "reference", "year", "condition", "location"] as const).map(key => [t[key], facts[key] ?? t.unavailable] as [string, string | number]),
-    [t.price, facts.price_minor === null ? t.unavailable : (facts.price_minor / 100).toFixed(2)],
+    [t.price, formatMoney(facts.price_minor, facts.currency, locale, t.unavailable)],
     [t.saleMode, t[facts.sale_mode]],
     [t.included, facts.included.map(item => t[item]).join("، ") || t.noDocuments],
     [t.noDocuments, facts.no_documents ? t.confirmedYes : t.confirmedNo],

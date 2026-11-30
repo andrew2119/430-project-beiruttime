@@ -39,7 +39,7 @@ class TestDocument {
   addEventListener() {}
   removeEventListener() {}
 }
-const state = vi.hoisted(() => ({ locale: 'en', search: new URLSearchParams('configuration=config&revision=3'), denied: 0, session: true, submitted: false, readTarget:'', readStatus:0, commands: [] as {key:string;body:string}[] }));
+const state = vi.hoisted(() => ({ locale: 'en', search: new URLSearchParams('configuration=config&revision=3'), denied: 0, session: true, submitted: false, readTarget:'', readStatus:0, commands: [] as {key:string;body:string}[], options: {} as Record<string,string> }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => state.search, useRouter: () => ({ refresh: () => {} }) }));
 vi.mock('@/shell/locale-context', () => ({ useLocale: () => state.locale }));
 vi.mock('@/shell/access-context', () => ({ useAccessContext: () => ({ fingerprint: 'buyer' }) }));
@@ -64,12 +64,12 @@ vi.mock('@/features/brand-options/configuration-review', () => ({ configurationA
 } }));
 vi.mock('@/features/brand-options/configuration-copy', () => ({ configurationField: () => '', configurationSelectionLabel: () => '' }));
 vi.mock('./api', () => ({ draftApi: {
-  configuration: async (id:string,revision:number) => ({configuration_id:id,configuration_revision:revision,brand_id:'brand',options:{}}),
+  configuration: async (id:string,revision:number) => ({configuration_id:id,configuration_revision:revision,brand_id:'brand',options:state.options}),
   get: async (id:string) => ({...draft,id,watch_reference:'Watch '+id}),
   list: async () => { if(state.denied) throw new ApiError(state.denied,'forbidden','denied-read'); return {items:[draft],total:1,next_cursor:null}; },
   catalogue: async () => ({status:'available',data:{items:[],next_after:null}}),
   readiness: async () => ({draft,options:null}),
-  save: async () => ({draft}),
+  save: async () => ({draft:{...draft,options:state.options}}),
 } }));
 vi.mock('@beirut-time/ui', () => {
   const Box = ({children}:{children?:ReactNode}) => <div>{children}</div>;
@@ -252,4 +252,14 @@ it('reopens the retained pending submission from another configuration resume li
   await click('Reconcile the same submission');
   expect(state.commands).toHaveLength(2);
   expect(state.commands[1]).toEqual(operation);
+});
+
+it('offers no send panel for a design that holds only an engraving',async()=>{
+  state.options={engraving:'option'};
+  await mount();
+  const form=nodes(container).find(node=>node.tagName==='FORM')!;
+  await act(async()=>{(props(form).onSubmit as (event:{preventDefault:()=>void})=>void)({preventDefault:()=>{}});});await settle();
+  expect(container.textContent).toContain('Sending this design to the brand is not open yet.');
+  expect(container.textContent).not.toContain('Review current dimensions');
+  state.options={};
 });

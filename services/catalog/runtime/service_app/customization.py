@@ -66,7 +66,8 @@ def view(row, rev, *, internal=False):
     configuration = decode(rev["configuration"])
     content = decode(rev["content"])
     if internal:
-        configuration = {k: v for k, v in configuration.items() if k != "reference_ids"}
+        # Internal readers assess and price from the five dimensions; the buyer's own words stay out.
+        configuration = {k: v for k, v in configuration.items() if k not in ("reference_ids", "engraving")}
         content = {"watch_context": content["watch_context"]}
     return {
         **content,
