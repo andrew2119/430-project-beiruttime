@@ -232,7 +232,7 @@
   :where(.bt-surface-body) { min-block-size: 0; padding: var(--bt-space-1); margin: calc(-1 * var(--bt-space-1)); }
   :where(.bt-sheet-handle) { position: absolute; inset-block-start: var(--bt-space-2); left: calc(50% - var(--bt-space-4)); inline-size: var(--bt-space-8); block-size: var(--bt-space-1); border-radius: var(--bt-radius-pill); background: var(--bt-muted-foreground); touch-action: pan-x; user-select: none; -webkit-user-select: none; }
   /* The grab handle belongs to a bottom sheet: the two forms that become one on a phone hide it while they are a window or a side drawer. */
-  :where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: none; }
+  :where(.bt-surface-panel[data-form="responsive"] > .bt-sheet-handle, .bt-surface-panel[data-form="phone"] > .bt-sheet-handle) { display: none; }
   :where(.bt-surface-stage[data-form="bottom"]) { align-items: end; padding: 0; }
   :where(.bt-surface-panel[data-form="bottom"]) { inline-size: 100%; max-block-size: 90dvh; border-radius: var(--bt-radius-2xl) var(--bt-radius-2xl) 0 0; padding-block-end: max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-6), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-6), env(safe-area-inset-right, 0px)); }
   :where(.bt-surface-stage[data-form="end"], .bt-surface-stage[data-form="responsive"]) { place-items: stretch; padding: 0; }
@@ -289,7 +289,7 @@
      their motion switches, so the layout and the travel always agree. */
   @media (max-width: 640px) {
     :where(.bt-surface-stage[data-form="responsive"], .bt-surface-stage[data-form="phone"]) { align-items: end; justify-items: stretch; padding: 0; }
-    :where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: block; }
+    :where(.bt-surface-panel[data-form="responsive"] > .bt-sheet-handle, .bt-surface-panel[data-form="phone"] > .bt-sheet-handle) { display: block; }
     :where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) { inline-size: 100%; block-size: auto; max-block-size: 90dvh; padding: var(--bt-space-6) var(--bt-space-4) max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-4), env(safe-area-inset-right, 0px)); border-radius: var(--bt-radius-2xl) var(--bt-radius-2xl) 0 0; }
   }
 }
