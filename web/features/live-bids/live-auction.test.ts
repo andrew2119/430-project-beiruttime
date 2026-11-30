@@ -37,6 +37,8 @@ describe('live auction panel',()=>{
       const html=render(locale,{...snapshot,status:'open',ends_at:'2026-01-01T00:05:00Z'});
       expect(html).toContain(`role="status" class="discovery-help">${copy.liveStatus}</p>`);
       expect(html).toContain(t.currentPrice);
+      // The price is a still figure that rolls once a new bid changes it, written as the bid history writes it.
+      expect(html).toContain(`<span class="bt-number-flow-run">${locale==='ar'?'٤٬٣٠٠٫٠٠ USD':'4,300.00 USD'}</span>`);
     });
   }
 });

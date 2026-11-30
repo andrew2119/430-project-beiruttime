@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Card, CardHead, Checkbox, Facts, Input, State, StatusChip } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, CardHead, Checkbox, Facts, Input, NumberFlowLazy, State, StatusChip } from '@beirut-time/ui/foundation';
 import type { SlotContext } from '@/registry-types';
 import { ApiError } from '@/lib/api/client';
 import { authenticatedRequest, useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
-import { amountText, auctionBase, beirutTime, bidMoney, bidQuoteRequest, command, errorCopy, minor, quotePreview, QuotePreview, readLots, takesBids } from './api';
+import { amountText, auctionBase, beirutTime, bidMoney, bidQuoteRequest, command, errorCopy, minor, moneyFigure, quotePreview, QuotePreview, readLots, takesBids } from './api';
 import type { AuctionMyBidV1, AuctionMyBidsV1 } from '@contracts/contracts-auction/core/my-bids';
 import en from './en.json';
 import ar from './ar.json';
@@ -186,7 +186,7 @@ function BidView({resourceId,locale,session,sessionState}:Pick<SlotContext,'reso
       <Checkbox label={t.confirmFees} checked={reviewed} onCheckedChange={setReviewed}/></div>}
     <Button raised type="submit" disabled={pending||(!uncertain&&(!reviewed||!quote||lot.status!=='live'))}>{uncertain?t.retry:t.bid}</Button></form>;
   return <Card className="auction-feature auction-bid-panel"><CardHead title={t.bid} actions={<StatusChip hue={held?closed.hue:lot.status==='live'?'green':lot.status==='scheduled'?'blue':'neutral'}>{held?closed.status:t[lot.status]}</StatusChip>}/>
-    <div className="auction-price"><span>{t.current}</span><strong>{money(lot.current_minor||lot.opening_minor)}</strong><small>{t.next}: {money(lot.next_minimum_minor)}</small></div>
+    <div className="auction-price"><span>{t.current}</span><strong><NumberFlowLazy {...moneyFigure(lot.current_minor||lot.opening_minor,lot.currency)} locale={locale}/></strong><small>{t.next}: {money(lot.next_minimum_minor)}</small></div>
     <Facts items={facts}/>
     <details><summary>{t.rules}</summary><p>{timing}</p><p>{lot.reserve_set?t.reserveSet:t.reserveNone} · {t.extension}</p><p>{t.highValue} {money(lot.high_value_minor)}</p>
       <dl>{lot.increment_bands.map(b=><div key={b.from_minor}><dt>{t.bidStep}</dt><dd>{t.bidStepRule.replace('{amount}',money(b.from_minor)).replace('{step}',money(b.step_minor))}</dd></div>)}</dl></details>

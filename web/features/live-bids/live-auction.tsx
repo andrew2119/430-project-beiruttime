@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatedList, BidiReference, Card, StatusBadge } from '@beirut-time/ui';
+import { NumberFlowStill } from '@beirut-time/ui/foundation';
 import { OwnStanding, useOwnBidderLabel } from '../auction-management/bid-slot';
-import { beirutTime } from '../auction-management/api';
+import { beirutTime, moneyFigure } from '../auction-management/api';
 import bidEn from '../auction-management/en.json';
 import bidAr from '../auction-management/ar.json';
 import { useLocale } from '@/shell/locale-context';
@@ -14,6 +15,12 @@ import ar from '../discovery/ar.json';
 import { countdown, displayedPrice, reconcileSnapshot, secondsRemaining, type ServerClock } from './projection';
 
 type Connection='connecting'|'connected'|'reconnecting'|'offline'|'not_started';
+/** The price as plain text until it first changes, then rolling to each new bid; an amount it cannot read stays the exact text. */
+function Price({money,locale}:{money:{amount:string;currency:string};locale:'en'|'ar'}) {
+  if(!/^\d{1,13}(?:\.\d{1,2})?$/.test(money.amount))return <>{exactMoney(money.amount,money.currency,locale)}</>;
+  const [whole,fraction='']=money.amount.split('.');
+  return <NumberFlowStill {...moneyFigure(Number(whole)*100+Number(fraction.padEnd(2,'0')),money.currency)} locale={locale}/>;
+}
 type Bid=AuctionSnapshot['bids'][number];
 /** Says the new price when the top bid changes; the bids already there on arrival are not news. */
 function NewBidStatus({top,locale}:{top?:Bid;locale:'en'|'ar'}) {
@@ -71,7 +78,7 @@ export default function LiveAuction({listingId}:{listingId:string}) {
     <div className="live-auction-heading"><h2 id="live-auction-title">{closed?t.auctionTitle:t.live}</h2><p role="status" className="discovery-help">{status}</p></div>
     {!fresh&&connection!=='not_started'&&<p className="notice">{t.auctionUnavailable}</p>}
     {snapshot&&<>
-      <div className="live-auction-stats"><div><p>{price?.opening?t.openingPrice:snapshot.status==='ended'?t.finalPrice:t.currentPrice}{!fresh?' · —':''}</p><strong>{fresh&&price?exactMoney(price.money.amount,price.money.currency,locale):'—'}</strong></div><div><p>{t.remaining}</p><strong><BidiReference>{fresh&&remaining!==null?countdown(remaining):'—'}</BidiReference></strong></div><StatusBadge hue={snapshot.status==='open'?'green':snapshot.status==='scheduled'?'blue':'neutral'}>{t[snapshot.status]}</StatusBadge></div>
+      <div className="live-auction-stats"><div><p>{price?.opening?t.openingPrice:snapshot.status==='ended'?t.finalPrice:t.currentPrice}{!fresh?' · —':''}</p><strong>{fresh&&price?<Price money={price.money} locale={locale}/>:'—'}</strong></div><div><p>{t.remaining}</p><strong><BidiReference>{fresh&&remaining!==null?countdown(remaining):'—'}</BidiReference></strong></div><StatusBadge hue={snapshot.status==='open'?'green':snapshot.status==='scheduled'?'blue':'neutral'}>{t[snapshot.status]}</StatusBadge></div>
       {fresh&&<p className="discovery-help">{t.endsAt}: <time dateTime={snapshot.ends_at}>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.ends_at))}</time></p>}
       {fresh&&snapshot.status==='scheduled'&&snapshot.starts_at&&<p className="discovery-help">{t.startsAt}: <time dateTime={snapshot.starts_at}>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.starts_at))}</time></p>}
       {fresh&&remaining===0&&snapshot.status==='open'&&<p role="status">{copy.endPassed}</p>}
