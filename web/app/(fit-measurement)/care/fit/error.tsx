@@ -8,7 +8,7 @@ export default function FitError({reset}:{reset:()=>void}) {
   const t=copy[useLocale()];
   return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
     <State kind="error" title={t.unavailable} body={t.intro}>
-      <Button onClick={reset}>{t.reload}</Button>
+      <Button raised onClick={reset}>{t.reload}</Button>
     </State>
   </PageBody></PageFrame>;
 }

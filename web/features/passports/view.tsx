@@ -25,7 +25,7 @@ export function PassportView({answer,retry}:{answer:PassportState;retry:()=>void
     </Card></section> : answer.state === 'loading' ? <div role="status" aria-label={copy.loading} aria-busy="true"><Skeleton/><Skeleton/></div> :
       <State kind={answer.state === 'invalid' || answer.state === 'unavailable' ? 'error' : 'empty'} title={copy[answer.state]} body={copy[`${answer.state}Body`]}>
         {answer.operation_id && <p>{copy.operation} <bdi>{answer.operation_id}</bdi></p>}
-        <Button type="button" onClick={retry}>{copy.retry}</Button>
+        <Button raised type="button" onClick={retry}>{copy.retry}</Button>
       </State>}
   </PageBody></PageFrame>;
 }

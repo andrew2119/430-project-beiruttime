@@ -24,6 +24,6 @@ export function useBusinessChoices(ids: readonly string[]) {
 export function BusinessNamesNotice({ failed, retry }: { failed: boolean; retry: () => void }) {
   const words = useLocale() === 'ar' ? ar : en;
   return failed ? <State kind="error" title={words.businessNamesFailed} body={words.businessNamesFailedBody}>
-    <Button variant="outline" onClick={retry}>{words.retry}</Button>
+    <Button raised variant="outline" onClick={retry}>{words.retry}</Button>
   </State> : null;
 }

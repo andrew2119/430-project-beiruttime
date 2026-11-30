@@ -58,7 +58,7 @@ function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string})
   if (denied) return <State kind="error" title={t.prove} body={t.denied}/>;
   return <form className="account-form" onSubmit={event=>void send(event)}>
     <Input label={t.password} value={password} onValueChange={setPassword} type="password" autoComplete="current-password" required disabled={busy || !!pending || message === 'verified'}/>
-    <Input label={t.code} value={code} onValueChange={setCode} autoComplete="one-time-code" required disabled={busy || !!pending || message === 'verified'}/>
+    <Input identifier label={t.code} value={code} onValueChange={setCode} autoComplete="one-time-code" required disabled={busy || !!pending || message === 'verified'}/>
     {message && <p role="status">{t[message]}</p>}
     <div className="account-actions"><Button raised type="submit" busy={busy} disabled={message === 'verified'}>{pending ? t.retry : t.prove}</Button></div>
   </form>;

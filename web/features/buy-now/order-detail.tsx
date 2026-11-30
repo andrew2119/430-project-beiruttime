@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, ButtonLink, Card, Fold, Input, Skeleton, State, Textarea, WatchImage, formatNumber } from '@beirut-time/ui/foundation';
+import { Badge, Button, ButtonLink, Card, Fold, Input, Skeleton, State, Textarea, WatchImage, copyText, formatNumber } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest, signInHref, useSession } from '@/features/identity/session';
@@ -111,7 +111,7 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
 
   // Support asks for the reservation reference: the buyer copies it, and it is written out only if the browser refuses.
   async function copyReference(reference:string) {
-    try{await navigator.clipboard.writeText(reference);setCopied(true);}catch{setCopied(false);}
+    setCopied(await copyText(reference));
   }
 
   const name=summary?.name;
