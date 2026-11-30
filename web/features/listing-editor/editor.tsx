@@ -12,11 +12,12 @@ import {
   Textarea,
 } from "@beirut-time/ui";
 import { Button, ButtonLink, Card, formatDateTime, formatMoney, Segmented } from "@beirut-time/ui/foundation";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { Select } from '@beirut-time/ui';
 import { normalizeDigits } from "@beirut-time/i18n";
 import { useLocale } from "@/shell/locale-context";
+import { BackControl } from "@/shell/foundation/back";
 import { useAccessContext } from "@/shell/access-context";
 import type {
   Listing,
@@ -314,7 +315,7 @@ function DraftEditor({
       <PageHeader
         title={`${form.brand || t.newListing} ${form.model}`}
         media={<span className="hx-cover" aria-hidden="true"><Watch /></span>}
-        lead={<ButtonLink raised variant="outline" size="sm" href={scopedHref(`/${locale}/seller/listings`, organization)}><ArrowLeft className="le-directional" aria-hidden="true" />{t.listings}</ButtonLink>}
+        lead={<BackControl locale={locale} href={scopedHref(`/${locale}/seller/listings`, organization)} place={t.listings} />}
         count={<span className="le-inline"><Status row={current} t={t} /><span>{t.revision} <BidiReference>{current.revision}</BidiReference></span>{current.is_demo && <span>{t.demo}</span>}</span>}
         actions={[{id:"save",label:busy ? t.working : current.status==='published'?t.saveRevision:t.save,phoneLabel:t.saveShort,icon:Save,primary:true,busy,disabled:uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3),onSelect:() => void run(save)}]}
         status={<span role="status">{dirty ? t.unsaved : notice || (current.status==='published'?t.published:t.saved)}</span>}

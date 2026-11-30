@@ -430,7 +430,7 @@ describe('surface styles',()=>{
   });
   it('draws the grab handle on a bottom sheet only, never on a side drawer or a window',()=>{
     const frame = readFileSync(new URL('../../packages/ui/src/foundation/dialog.tsx',import.meta.url),'utf8');
-    expect(frame).toContain(`{form && form !== 'end' && <span className="bt-sheet-handle"`);
+    expect(frame).toContain(`{form && form !== 'start' && form !== 'end' && <span className="bt-sheet-handle"`);
     const hidden = ':where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: none; }';
     const shown = ':where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: block; }';
     const phone = css.indexOf('@media (max-width: 640px) {\n    :where(.bt-surface-stage[data-form="responsive"]');

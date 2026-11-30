@@ -126,19 +126,21 @@
   :where(.bt-shade) { opacity: 0; transition: opacity var(--bt-motion-overlay) var(--bt-ease-soft); }
   :where(.bt-shade[data-state="open"]) { opacity: 1; }
   :where(.bt-shade[data-state="closed"]) { opacity: 0; transition-duration: var(--bt-motion-exit); transition-timing-function: var(--bt-ease-out); pointer-events: none; }
-  /* Four sheet forms: the bottom edge, the inline end, the bottom on a phone
+  /* Five sheet forms: the bottom edge, the inline start, the inline end, the bottom on a phone
      and the inline end wider (responsive and end-wide), and a window that is
      a bottom sheet only on a phone. Each rises 1.5rem in and sinks 1rem out. */
   :where(.bt-sheet-bottom, .bt-sheet-responsive, .bt-sheet-end-wide, .bt-sheet-phone) { --bt-sheet-from: translateY(1.5rem); --bt-sheet-to: translateY(1rem); }
+  :where(.bt-sheet-start) { --bt-sheet-from: translateX(-1.5rem); --bt-sheet-to: translateX(-1rem); }
+  :where(.bt-sheet-start:dir(rtl)) { --bt-sheet-from: translateX(1.5rem); --bt-sheet-to: translateX(1rem); }
   :where(.bt-sheet-end) { --bt-sheet-from: translateX(1.5rem); --bt-sheet-to: translateX(1rem); }
   :where(.bt-sheet-end:dir(rtl)) { --bt-sheet-from: translateX(-1.5rem); --bt-sheet-to: translateX(-1rem); }
   @media (min-width: 641px) {
     :where(.bt-sheet-responsive, .bt-sheet-end-wide) { --bt-sheet-from: translateX(1.5rem); --bt-sheet-to: translateX(1rem); }
     :where(.bt-sheet-responsive:dir(rtl), .bt-sheet-end-wide:dir(rtl)) { --bt-sheet-from: translateX(-1.5rem); --bt-sheet-to: translateX(-1rem); }
   }
-  :where(.bt-sheet-bottom, .bt-sheet-end, .bt-sheet-responsive, .bt-sheet-end-wide) { opacity: 0; transform: var(--bt-sheet-from); transition: opacity var(--bt-motion-overlay) var(--bt-ease-settle), transform var(--bt-motion-overlay) var(--bt-ease-settle); }
-  :where(.bt-sheet-bottom[data-state="open"], .bt-sheet-end[data-state="open"], .bt-sheet-responsive[data-state="open"], .bt-sheet-end-wide[data-state="open"]) { opacity: 1; transform: none; }
-  :where(.bt-sheet-bottom[data-state="closed"], .bt-sheet-end[data-state="closed"], .bt-sheet-responsive[data-state="closed"], .bt-sheet-end-wide[data-state="closed"]) { opacity: 0; transform: var(--bt-sheet-to); transition-duration: var(--bt-motion-exit); transition-timing-function: var(--bt-ease-out); pointer-events: none; }
+  :where(.bt-sheet-bottom, .bt-sheet-start, .bt-sheet-end, .bt-sheet-responsive, .bt-sheet-end-wide) { opacity: 0; transform: var(--bt-sheet-from); transition: opacity var(--bt-motion-overlay) var(--bt-ease-settle), transform var(--bt-motion-overlay) var(--bt-ease-settle); }
+  :where(.bt-sheet-bottom[data-state="open"], .bt-sheet-start[data-state="open"], .bt-sheet-end[data-state="open"], .bt-sheet-responsive[data-state="open"], .bt-sheet-end-wide[data-state="open"]) { opacity: 1; transform: none; }
+  :where(.bt-sheet-bottom[data-state="closed"], .bt-sheet-start[data-state="closed"], .bt-sheet-end[data-state="closed"], .bt-sheet-responsive[data-state="closed"], .bt-sheet-end-wide[data-state="closed"]) { opacity: 0; transform: var(--bt-sheet-to); transition-duration: var(--bt-motion-exit); transition-timing-function: var(--bt-ease-out); pointer-events: none; }
   @media (max-width: 640px) {
     :where(.bt-sheet-phone) { opacity: 0; transform: var(--bt-sheet-from); transition: opacity var(--bt-motion-overlay) var(--bt-ease-settle), transform var(--bt-motion-overlay) var(--bt-ease-settle); }
     :where(.bt-sheet-phone[data-state="open"]) { opacity: 1; transform: none; }
@@ -148,7 +150,7 @@
     :where(.bt-popover[data-state="open"], .bt-menu[data-state="open"]) { opacity: 0; transform: translateY(4px) scale(0.98); }
     :where(.bt-window[data-state="open"]) { opacity: 0; transform: scale(0.96); }
     :where(.bt-shade[data-state="open"]) { opacity: 0; }
-    :where(.bt-sheet-bottom[data-state="open"], .bt-sheet-end[data-state="open"], .bt-sheet-responsive[data-state="open"], .bt-sheet-end-wide[data-state="open"]) { opacity: 0; transform: var(--bt-sheet-from); }
+    :where(.bt-sheet-bottom[data-state="open"], .bt-sheet-start[data-state="open"], .bt-sheet-end[data-state="open"], .bt-sheet-responsive[data-state="open"], .bt-sheet-end-wide[data-state="open"]) { opacity: 0; transform: var(--bt-sheet-from); }
   }
   @media (max-width: 640px) {
     @starting-style { :where(.bt-sheet-phone[data-state="open"]) { opacity: 0; transform: var(--bt-sheet-from); } }
@@ -158,10 +160,10 @@
   :where(.bt-popover[data-starting], .bt-menu[data-starting]) { opacity: 0; transform: translateY(4px) scale(0.98); }
   :where(.bt-window[data-starting]) { opacity: 0; transform: scale(0.96); }
   :where(.bt-shade[data-starting]) { opacity: 0; }
-  :where(.bt-sheet-bottom[data-starting], .bt-sheet-end[data-starting], .bt-sheet-responsive[data-starting], .bt-sheet-end-wide[data-starting]) { opacity: 0; transform: var(--bt-sheet-from); }
+  :where(.bt-sheet-bottom[data-starting], .bt-sheet-start[data-starting], .bt-sheet-end[data-starting], .bt-sheet-responsive[data-starting], .bt-sheet-end-wide[data-starting]) { opacity: 0; transform: var(--bt-sheet-from); }
   @media (max-width: 640px) { :where(.bt-sheet-phone[data-starting]) { opacity: 0; transform: var(--bt-sheet-from); } }
   /* A sheet a drag let go of finishes over the longer step on the same close curve. */
-  :where(.bt-sheet-bottom[data-drag-leave][data-state="closed"], .bt-sheet-end[data-drag-leave][data-state="closed"], .bt-sheet-responsive[data-drag-leave][data-state="closed"], .bt-sheet-end-wide[data-drag-leave][data-state="closed"], .bt-sheet-phone[data-drag-leave][data-state="closed"], .bt-shade[data-drag-leave][data-state="closed"]) { transition-duration: var(--bt-motion-overlay); }
+  :where(.bt-sheet-bottom[data-drag-leave][data-state="closed"], .bt-sheet-start[data-drag-leave][data-state="closed"], .bt-sheet-end[data-drag-leave][data-state="closed"], .bt-sheet-responsive[data-drag-leave][data-state="closed"], .bt-sheet-end-wide[data-drag-leave][data-state="closed"], .bt-sheet-phone[data-drag-leave][data-state="closed"], .bt-shade[data-drag-leave][data-state="closed"]) { transition-duration: var(--bt-motion-overlay); }
 
   /* The sole layout-motion exception: a reversible 0fr/1fr fold, never auto. */
   :where(:where(.bt-fold)) { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--bt-motion-menu) var(--bt-ease-out); }
@@ -283,7 +285,7 @@
   :where(.bt-row-motion[data-enter]) { animation: none; }
   :where(.bt-row-motion[data-reorder], .bt-row-motion[data-resume]) { transition: none; transform: none; }
   /* Pop-ups, menus, windows, sheets and the shade fade in and out in place. */
-  :where(.bt-popover, .bt-menu, .bt-window, .bt-shade, .bt-sheet-bottom, .bt-sheet-end, .bt-sheet-responsive, .bt-sheet-end-wide, .bt-sheet-phone) { --bt-motion-kept-transition: var(--bt-motion-fast); transition-property: opacity; transform: none; }
+  :where(.bt-popover, .bt-menu, .bt-window, .bt-shade, .bt-sheet-bottom, .bt-sheet-start, .bt-sheet-end, .bt-sheet-responsive, .bt-sheet-end-wide, .bt-sheet-phone) { --bt-motion-kept-transition: var(--bt-motion-fast); transition-property: opacity; transform: none; }
   /* An arrival keeps its plain fade and drops its rise. */
   :where(.bt-arrive[data-bt-arrival], .bt-section-arrive[data-bt-arrival]) { --bt-motion-kept-animation: var(--bt-motion-fast); animation-name: bt-fade-in; transform: none; }
   /* Colour-only and opacity-only changes keep their length. A control that
