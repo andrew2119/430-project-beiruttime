@@ -75,18 +75,18 @@ for(const locale of ['en','ar'] as const){
   await serve(page);
   await page.goto(`/${locale}/business/work`);
   const main=page.locator('main'),heading=page.locator('nav.bt-shell-navigation [data-group="business"] h2');
-  await expect(main.locator('#work-business')).toHaveAttribute('data-value',FIRST);
+  await expect(main.locator('#work-business')).toContainText(NAMES[FIRST]);
   await expect(heading).toHaveText(NAMES[FIRST]);
   await main.locator('#work-business').click();
-  await page.getByRole('menuitemradio',{name:NAMES[SECOND],exact:true}).click();
-  await expect(main.locator('#work-business')).toHaveAttribute('data-value',SECOND);
+  await page.getByRole('option',{name:NAMES[SECOND]}).click();
+  await expect(main.locator('#work-business')).toContainText(NAMES[SECOND]);
   await expect(main.getByText(requestReference(CASE)).first()).toBeVisible();
   // The side menu names the shop being worked for.
   await expect(heading).toHaveText(NAMES[SECOND]);
   // Opening Quality and fit from the side menu keeps that shop.
   await page.locator(`nav.bt-shell-navigation a[href="/${locale}/business/quality"]`).click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/business/quality$`));
-  await expect(main.locator('#quality-business')).toHaveAttribute('data-value',SECOND);
+  await expect(main.locator('#quality-business')).toContainText(NAMES[SECOND]);
   await expect(main.locator('li.bt-work-job').getByText(requestReference(CASE))).toBeVisible();
   await expect(heading).toHaveText(NAMES[SECOND]);
  });
