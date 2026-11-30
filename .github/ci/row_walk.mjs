@@ -416,7 +416,7 @@ await journey('F16', 'demo-shop-sales', async (page, facts) => {
     const site = 'https://web-production-fbffc537.up.railway.app';
     await page.route(`${site}/**`, (route) => ['GET', 'HEAD'].includes(route.request().method()) ? route.continue()
         : (blocked.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`), route.abort()));
-    const shop = '5a39864f-1ad9-5383-9a7b-d4f2e2425f0e';
+    const shop = '3f9e86ec-faab-4c1f-bd2b-d6e275749799';
     const sales = page.waitForResponse((response) => response.url().includes(`/sellers/${shop}/completed-sales`), {timeout: 30000})
         .then(async (response) => ({status: response.status(), body: clip(await response.text(), 1200)})).catch((error) => ({error: error.message}));
     const response = await page.goto(`${site}/${language}/sellers/${shop}`, {waitUntil: 'domcontentloaded', timeout: 30000});
