@@ -59,7 +59,7 @@ for(const {locale,theme} of PREFERENCES){
    await chooseTheme(context,baseURL!,theme);
    await serve(page,{snapshot:snapshot()});
    await page.goto(`/${locale}/${route}`);
-   const history=page.locator('.live-auction-history'),rows=history.locator('[role=listitem]');
+   const history=page.locator('.live-auction-history'),rows=history.locator('.live-auction-history-row');
    await expect(rows).toHaveCount(3);
    await expect(page.getByRole('heading',{name:t.bidHistory,exact:true}),'one bid history').toHaveCount(1);
    await expect(page.locator('.auction-history')).toHaveCount(0);
@@ -90,7 +90,7 @@ for(const {locale,theme} of PREFERENCES){
   const state:State={snapshot:snapshot()};
   await serve(page,state);
   await page.goto(`/${locale}/watches/${WATCH}`);
-  const rows=page.locator('.live-auction-history [role=listitem]'),announcement=page.locator('.live-auction p.sr-only[role=status]');
+  const rows=page.locator('.live-auction-history-row'),announcement=page.locator('.live-auction p.sr-only[role=status]');
   await expect(rows).toHaveCount(3);
   await expect(announcement,'bids already there are not news').toHaveText('');
   state.snapshot=snapshot({revision:2,last_sequence:12,current_price:{amount:'4300.5',currency:'USD'},bids:[bid(12,'Bidder C3E0','4300.5','2026-11-28T09:59:00Z'),...BIDS]});
@@ -106,7 +106,7 @@ for(const {locale,theme} of PREFERENCES){
   const state:State={snapshot:snapshot({last_sequence:60,current_price:{amount:'260.00',currency:'USD'},bids:latest(11),history_truncated:true})};
   await serve(page,state);
   await page.goto(`/${locale}/watches/${WATCH}`);
-  const history=page.locator('.live-auction-history'),rows=history.locator('[role=listitem]');
+  const history=page.locator('.live-auction-history'),rows=history.locator('.live-auction-history-row');
   await expect(rows).toHaveCount(50);
   await expect(rows.first()).toHaveAttribute('data-sequence','60');
   await expect(rows.last()).toHaveAttribute('data-sequence','11');

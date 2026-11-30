@@ -132,7 +132,7 @@ for(const {locale,theme} of PREFERENCES){
   await head.getByRole('button',{name:t.retry}).click();
   await expect(head.getByRole('heading',{name:watch.title})).toBeVisible();
   await expect(live.getByText(discovery.noBids,{exact:true})).toBeVisible({timeout:15000});
-  await expect(live.locator('[role=listitem]')).toHaveCount(0);
+  await expect(live.locator('.live-auction-history-row')).toHaveCount(0);
   expect(await fits(page),'nothing runs off the side').toBe(true);
  });
 
