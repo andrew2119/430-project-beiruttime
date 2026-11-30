@@ -173,8 +173,6 @@
   "compareChoose": "قارن",
   "compareTable": "الساعات جنباً إلى جنب",
   "compareWatch": "الساعة",
-  "compareGone": "غير متاحة للشراء حالياً، لذلك أُخفيت تفاصيلها هنا. يتحدّث هذا العمود تلقائياً إذا تغيّر ذلك.",
-  "compareGoneCount": "{count} لم تعد متاحة",
   "documents": "المستندات",
   "sellerRow": "البائع",
   "copyDone": "تم نسخ رابط البحث",

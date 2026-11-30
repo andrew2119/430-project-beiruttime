@@ -173,8 +173,6 @@
   "compareChoose": "Compare",
   "compareTable": "Watches side by side",
   "compareWatch": "Watch",
-  "compareGone": "Not available to buy right now, so its details are hidden here. This column updates by itself if that changes.",
-  "compareGoneCount": "{count} no longer available",
   "documents": "Documents",
   "sellerRow": "Seller",
   "copyDone": "Search link copied",
