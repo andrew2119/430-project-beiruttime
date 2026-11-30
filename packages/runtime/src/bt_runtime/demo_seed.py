@@ -897,7 +897,7 @@ async def entry(module, settings):
 
 # Counts that mean a step's rows are in place. Any other nonzero count, a skip or a failure leaves the seed
 # partial: what the steps before it committed stays, and the deploy log says so instead of calling it done.
-COMPLETE_COUNTS = ('created', 'kept', 'attached', 'unchanged', 'handoff_sent')
+COMPLETE_COUNTS = ('created', 'kept', 'attached', 'published', 'unchanged', 'handoff_sent')
 
 
 def complete(result) -> bool:
