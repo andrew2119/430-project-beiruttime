@@ -811,7 +811,7 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L435';
+const LANDING = 'D098';
 const RELOOK = ['L5103', 'L435'].includes(LANDING);
 const LPAGES = LANDING === 'D098' ? [] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
@@ -880,8 +880,10 @@ for (const [name, path] of LPAGES) {
             const words = [...document.querySelectorAll('button, a, [role=status]')].filter(seen)
                 .map((node) => (node.getAttribute('aria-label') || node.innerText || '').replace(/\s+/g, ' ').trim())
                 .filter((label) => /^lab$|lab tools|how to try it|demo link|review list|restart the tour|المختبر|كيف تجرّب/i.test(label));
+            const html = document.documentElement.outerHTML;
             return {launcher: count('.lab-launcher'), bar: count('.lab-bar'), panel: count('.lab-panel'), note: count('.lab-note'), words: words.slice(0, 6),
-                inHtml: document.documentElement.outerHTML.includes('lab-launcher')};
+                inHtml: html.includes('lab-launcher'), signedInText: /Opens signed in as|تفتح بحساب/.test(document.body.innerText), signedInHtml: /Opens signed in as|tour-session|demo-login|sample sign/i.test(html),
+                entry: [...document.querySelectorAll('a[href]')].map((n) => n.getAttribute('href')).filter((h) => /lab|tour|demo-?login|sign-in-as|\?as=/i.test(h)).slice(0, 4)};
         });
         await picture(page, 'L', `${LANDING.toLowerCase()}-${name}`);
         if (LANDING === 'L417') {
@@ -1101,25 +1103,39 @@ if (LANDING === 'D098' || RELOOK) await journey('L', 'demo-personalize', async (
     });
     facts.first = await state();
     await picture(page, 'L', 'd098-customize-first');
-    // Tick the first option in each tab, record what each tab offers, and write an engraving if a field shows.
-    const picked = [], offered = {};
+    // Open the 3D watch first, then tick one option in each tab and see the design, the price and the 3D watch follow.
+    const ask0 = page.locator('.bt-watch3d-turn button').first();
+    if (await ask0.isVisible().catch(() => false)) { await ask0.click().catch(() => {}); }
+    await page.locator('.bt-watch3d[data-ready=true]').first().waitFor({timeout: 30000}).catch(() => {});
+    const view0 = page.locator('.bt-watch3d-view').first();
+    const look3d = async () => { await view0.scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(800); return view0.screenshot({timeout: 8000}).catch(() => null); };
+    const designText = () => page.evaluate(() => { const h = [...document.querySelectorAll('h2,h3')].find((n) => /Your design|تصميمك/.test(n.innerText)); const card = h?.parentElement; return card ? card.innerText.replace(/\s+/g, ' ').trim().slice(0, 400) : null; });
+    const picked = [];
+    let last = await look3d();
     const tabs = page.locator('.bo-categories [role=tab], .bo-categories button, .bo-categories [role=radio]');
     for (let i = 0; i < Math.min(6, await tabs.count()); i++) {
         const tab = clip(await tabs.nth(i).innerText().catch(() => ''), 30);
         await tabs.nth(i).click({timeout: 4000}).catch(() => {});
         await page.waitForTimeout(700);
-        offered[tab] = await page.evaluate(() => [...document.querySelectorAll('main input[type=checkbox], main input[type=radio], main [role=checkbox], main [role=radio]')].filter((n) => !n.closest('.bo-categories, .lab-panel, .lab-bar'))
-            .map((n) => { const row = n.closest('label, li, [class*=option], [class*=choice]') || n.parentElement?.parentElement || n; return {text: (row.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 90), on: n.checked === true || n.getAttribute('aria-checked') === 'true', off: n.disabled === true || n.getAttribute('aria-disabled') === 'true'}; }).slice(0, 8));
-        const box = page.locator('main input[type=checkbox]:not(:checked):not([disabled]), main input[type=radio]:not(:checked):not([disabled]), main [role=checkbox][aria-checked=false], main [role=radio][aria-checked=false]').filter({hasNot: page.locator('xpath=ancestor::*[contains(@class,"bo-categories")]')}).first();
-        if (await box.count()) await box.click({timeout: 4000}).then(() => picked.push(tab), (e) => picked.push(`${tab} fail ${clip(e.message, 80)}`));
-        await page.waitForTimeout(900);
+        const input = page.locator('main input[type=checkbox]:not(:checked):not([disabled])').first();
+        const one = {tab};
+        if (await input.count()) {
+            one.option = clip(await input.evaluate((n) => (n.closest('label, li, article, [class*=option]') || n.parentElement).innerText), 80);
+            const label = page.locator('main label').filter({has: input}).first();
+            await (await label.count() ? label.click({timeout: 4000}) : input.check({timeout: 4000})).catch(async () => input.check({force: true, timeout: 4000}).catch((e) => { one.fail = clip(e.message, 80); }));
+            await page.waitForTimeout(1500);
+            one.ticked = await input.isChecked().catch(() => null);
+            one.design = await designText();
+            const now = await look3d();
+            one.watchChanged = !!(last && now && !last.equals(now));
+            last = now;
+        } else one.option = null;
+        picked.push(one);
     }
-    facts.picked = picked; facts.offered = offered;
-    facts.design = await page.evaluate(() => { const h = [...document.querySelectorAll('h2,h3')].find((n) => /Your design|تصميمك/.test(n.innerText)); const card = h?.closest('section, article, div'); return card ? card.innerText.replace(/\s+/g, ' ').trim().slice(0, 400) : null; });
+    facts.picked = picked;
     await picture(page, 'L', 'd098-customize-chosen');
-    const field = page.locator('main input[type=text], main textarea').filter({hasNot: page.locator('xpath=ancestor::*[contains(@class,"lab-")]')}).first();
     facts.textFields = await page.locator('main input[type=text], main textarea').count();
-    if (await field.count()) { facts.textFieldLabel = await field.evaluate((n) => `${n.getAttribute('aria-label') || ''} ${n.placeholder || ''} ${n.id ? (document.querySelector(`label[for="${n.id}"]`)?.innerText || '') : ''}`.trim()); await field.fill('BT 2026').catch((e) => { facts.engraveFail = clip(e.message, 100); }); await page.waitForTimeout(900); }
+    facts.engraveWordAnywhere = await page.evaluate(() => /engrav|نقش|حفر/i.test(document.body.innerText));
     facts.chosen = await state();
     // The 3D watch: ask for it if it waits behind a button, then turn it by drag and keys.
     const ask = page.locator('.bt-watch3d-turn button').first();
