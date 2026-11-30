@@ -71,9 +71,9 @@ def router():
     return next(item for item in discover(modules) if item.id == 'L07.inbox').load('events.py:router')
 
 
-def event(kind, **data):
+def event(name, **data):
     offer, person = uuid4(), uuid4()
-    body = {'occurrence_id': f'offer:{offer}:{kind}:2', 'recipient_id': str(person), 'kind': kind,
+    body = {'occurrence_id': f'offer:{offer}:{name}:2', 'recipient_id': str(person), 'kind': name,
             'resource_id': str(offer), 'resource_revision': 2, 'resource_owner_id': str(person),
             'event_time': datetime(2026, 11, 30, 9, tzinfo=timezone.utc).isoformat(), 'required': True, 'sample': True}
     return {'specversion': '1.0', 'id': str(uuid4()), 'type': 'pricing.offer-notice.v1', 'source': 'pricing',

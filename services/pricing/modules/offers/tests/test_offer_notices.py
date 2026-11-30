@@ -106,40 +106,40 @@ async def test_offer_made_and_answered_each_send_one_notice_to_the_right_person(
                 return (await routes.make(body, request, buyer, key))['offer']
 
             # Offer made: the seller hears it, the buyer who made it does not.
-            made = await send(uuid4(), 'made')
+            made = await send(uuid4(), 'offer-made')
             await told(made['id'], 'offer_received', seller_id, 1)
 
             # Offer declined by the seller: the buyer hears it.
             declined = await routes.answer(UUID(made['id']), AnswerOffer(expected_revision=1, action='reject'),
-                                           request, seller, 'declined')
+                                           request, seller, 'offer-declined')
             await told(made['id'], 'offer_declined', buyer_id, declined['offer']['revision'])
 
             # Offer under the seller's private minimum: the buyer hears an ordinary decline, the seller nothing.
             guarded = uuid4()
             await routes.save_minimum(guarded, PrivateMinimum(listing_revision=1, minimum_minor=523457), request,
-                                      seller, 'minimum')
+                                      seller, 'minimum-save')
             below = await send(guarded, 'below-minimum')
             assert below['state'] == 'rejected'
             await told(below['id'], 'offer_declined', buyer_id, below['revision'])
 
             # Offer answered with a counter price: the buyer hears it.
-            asked = await send(uuid4(), 'asked')
+            asked = await send(uuid4(), 'offer-asked')
             await told(asked['id'], 'offer_received', seller_id, 1)
             countered = await routes.counter(UUID(asked['id']), CounterOffer(expected_revision=1, amount_minor=550000),
-                                             request, seller, 'countered')
+                                             request, seller, 'offer-countered')
             await told(asked['id'], 'offer_countered', buyer_id, countered['offer']['revision'])
 
             # The buyer agreeing to that counter price is their own answer: no accepted notice comes back to them.
             agreed = await routes.accept_counter(UUID(asked['id']), AcceptCounter(
-                expected_revision=2, fee_quote_id=await quote(UUID(asked['listing_id']), 550000)), request, buyer, 'agree')
+                expected_revision=2, fee_quote_id=await quote(UUID(asked['listing_id']), 550000)), request, buyer, 'agree-counter')
             assert agreed['offer']['state'] == 'accepted'
             assert await notices(asked['id']) == [] and await notices(agreed['offer']['id']) == []
 
             # Offer accepted by the seller: the buyer hears it once the watch is held for them.
-            taken = await send(uuid4(), 'taken')
+            taken = await send(uuid4(), 'offer-taken')
             await told(taken['id'], 'offer_received', seller_id, 1)
             accepted = await routes.answer(UUID(taken['id']), AnswerOffer(expected_revision=1, action='accept'),
-                                           request, seller, 'accepted')
+                                           request, seller, 'offer-accepted')
             assert accepted['offer']['state'] == 'accepted'
             await told(taken['id'], 'offer_accepted', buyer_id, accepted['offer']['revision'])
 
