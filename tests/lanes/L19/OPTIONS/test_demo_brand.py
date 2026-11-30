@@ -57,6 +57,26 @@ def test_a_dial_design_without_a_swatch_keeps_its_stored_shape():
     assert seed.validator('dial')({**details, 'swatch': '#c4c7cc'}, 'dial')['swatch'] == '#c4c7cc'
 
 
+def test_each_dial_design_lists_its_own_price():
+    _, rows = seed.plan(DATA)
+    prices = [d['details']['price_change_usd_minor'] for k, _, d in rows if k == 'dial']
+    assert all(isinstance(price, int) and price > 0 for price in prices)
+    assert len(set(prices)) == len(prices)
+
+
+def test_each_finishing_package_names_a_different_case_finish():
+    _, rows = seed.plan(DATA)
+    finishes = [d['details'].get('case_finish') for k, _, d in rows if k == 'sophistication']
+    assert len(finishes) >= 2 and len(set(finishes)) == len(finishes)
+    assert all(finish in ('polished', 'brushed', 'black') for finish in finishes)
+
+
+def test_a_finishing_package_without_a_case_finish_keeps_its_stored_shape():
+    finishing = next(d for k, _, d in seed.plan(DATA)[1] if k == 'sophistication')['details']
+    older = {key: value for key, value in finishing.items() if key != 'case_finish'}
+    assert seed.validator('sophistication')(older, 'package') == older
+
+
 def test_no_visible_wording_reads_as_test_data():
     visible = ' '.join(texts(DATA)).lower()
     assert 'sample' not in visible and 'synthetic' not in visible and 'fixture' not in visible

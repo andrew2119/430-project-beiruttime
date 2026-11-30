@@ -22,7 +22,7 @@ const cents = (value: unknown) => typeof value === 'number' && Number.isSafeInte
 
 // US cents the brand lists for a choice; null when it lists none, so the price waits for the quote.
 export function priceChange(kind: Kind, details: Option['details']): number | null {
-  if (kind === 'dial' || kind === 'engraving') return null;
+  if (kind === 'engraving') return null;
   if (kind === 'sophistication') {
     const finishing = details as SophisticationDetails;
     return finishing.currency === 'USD' ? cents(finishing.price_minor) : null;
