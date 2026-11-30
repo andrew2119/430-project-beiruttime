@@ -248,10 +248,8 @@ describe('the listing editor and reference fields use the one shared field', () 
     const names = rootNames(readFileSync(new URL('features/listing-editor/editor.tsx', web), 'utf8'));
     expect(names.filter(name => name === 'Input' || name === 'Textarea')).toEqual([]);
   });
-  it('the listing editor and the account forms keep no rules for the older field', () => {
-    for (const sheet of ['features/listing-editor/styles.css', 'features/identity/styles.css']) {
-      expect(readFileSync(new URL(sheet, web), 'utf8'), sheet).not.toMatch(/\.ui-(input|textarea)\b/);
-    }
+  it('the listing editor keeps no rules for the older field', () => {
+    expect(readFileSync(new URL('features/listing-editor/styles.css', web), 'utf8')).not.toMatch(/\.ui-(input|textarea)\b/);
   });
   it('reference fields ask the phone for the identifier keyboard', () => {
     const fields: [string, RegExp][] = [

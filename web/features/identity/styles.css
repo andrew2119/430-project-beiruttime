@@ -6,6 +6,9 @@
 :is(.identity-page,.request-page,.directory-page,.bo-page) h2:not(.pg-auth-title){font-size:0.9375rem;font-weight:var(--ds-weight-strong);line-height:1.4}
 :is(.identity-form,.request-form,.directory-detail form,.movement-panel form){display:grid;gap:var(--ds-space-4);min-inline-size:0}
 :is(.identity-form,.request-form,.bo-binding,.bo-resume,.directory-detail,.movement-panel) label{display:grid;gap:var(--bt-space-2);min-inline-size:0;overflow-wrap:anywhere;color:var(--bt-foreground);font-size:var(--bt-text-small);font-weight:var(--bt-weight-strong);line-height:var(--bt-leading-body)}
+:is(.identity-form,.request-form,.bo-page,.directory-detail,.movement-panel) :is(.ui-input,.ui-textarea,select){inline-size:100%;min-inline-size:0;min-block-size:var(--bt-hit-target);padding:var(--bt-space-2) var(--bt-space-3);border:var(--bt-border-width) solid var(--bt-input);border-radius:var(--bt-radius-lg);background:var(--bt-card);color:var(--bt-card-foreground);box-shadow:var(--ds-shadow-border);outline:none;font-size:var(--bt-text-body);line-height:var(--bt-leading-body);transition:background-color var(--ds-motion-fast) var(--ease-standard),border-color var(--ds-motion-fast) var(--ease-standard),box-shadow var(--ds-motion-fast) var(--ease-standard)}
+:is(.identity-form,.request-form,.bo-page,.directory-detail,.movement-panel) :is(.ui-input,.ui-textarea,select):focus-visible{border-color:var(--ring);background:var(--card);box-shadow:var(--ds-shadow-small)}
+:is(.identity-form,.request-form,.bo-page,.directory-detail,.movement-panel) select:disabled{opacity:0.5}
 .identity-form small,.identity-muted{color:var(--muted-foreground);font-size:0.75rem;font-weight:400;line-height:1.625}
 .identity-form input[type=file]{block-size:auto;white-space:normal;overflow-wrap:anywhere}
 .identity-tabs{margin-block-end:var(--ds-space-4);min-inline-size:0}
@@ -20,5 +23,7 @@
 .identity-status{font-weight:var(--ds-weight-strong);font-size:0.8125rem}
 :is(.identity-page,.request-page,.directory-page,.bo-page) bdi{overflow-wrap:anywhere}
 @container(max-width:44rem){.identity-grid{grid-template-columns:minmax(0,1fr)}}
+/* Editable text keeps the phone zoom floor on narrow OR coarse-primary input, like the shared field. */
+@media(max-width:48rem),(pointer:coarse){:is(.identity-form,.request-form,.bo-page,.directory-detail,.movement-panel) :is(.ui-input,.ui-textarea,select){font-size:max(1rem,16px)}}
 @media(prefers-reduced-motion:reduce){.pg-auth-card{animation:none}}
 .identity-page .pg-auth-card{justify-self:center;min-inline-size:0}
