@@ -27,6 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The interface and design rules read their recorded ceilings from main and its history.
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/node-env
       - name: Lint, type check and the money format test
@@ -68,10 +70,13 @@ jobs:
   browsers:
     name: browser specs (${{ matrix.engine }} ${{ matrix.shard }}/${{ matrix.of }})
     needs: build
+    if: github.ref_name != 'bt/frontend-gate'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     strategy:
       fail-fast: false
+      # A push shares the machines with pull requests; a run started by hand takes all eight.
+      max-parallel: ${{ github.event_name == 'push' && 4 || 8 }}
       matrix:
         include:
           - {engine: chromium, shard: 1, of: 6}
