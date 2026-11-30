@@ -119,6 +119,23 @@ CUSTOMIZATION_NAMES = ('Atelier Arz demonstration brand', 'Atelier Arz')
 CUSTOMIZATION_FILE = 'customization.json'
 # What that staff membership may do: save, open and publish the business's stock and read its records.
 STAFF_CAPABILITIES = ('business.stock.write', 'business.records.read')
+# The demo set's made-up shop staff (decision 307): each is a member of one profile business only, by role key
+# item, made-up name, that business's key item and what the membership may do. Maya Haddad looks after Maison
+# Cadrans's care jobs and stock; Dana Khalil looks after Boutique961's stock. Neither is on the sample list, so no
+# sample tab enters them; a short staff sign-in for one of them holds only that one shop's grant.
+SHOP_STAFF = {
+    'demo': (
+        ('service-staff', 'Maya Haddad', 'maisoncadrans',
+         ('business.stock.write', 'business.jobs.write', 'business.records.read')),
+        ('sales-staff', 'Dana Khalil', 'boutique961', STAFF_CAPABILITIES),
+    ),
+    'click-test': (),
+}
+# Shop staff scopes, by whether the membership may also act on the shop's jobs.
+SHOP_SCOPES = {False: 'Sample business stock and records only', True: 'Sample business stock, jobs and records only'}
+# The sample roles that pay: each set's account for them gets a verified sample email contact at its own sample
+# address, so a payment notice can reach it (a sample account cannot add one: that step asks for a password).
+CONTACT_ROLES = ('buyer', 'rival')
 LISTINGS = {'auction': 'private', 'buy-now': 'dealer', 'spare': 'dealer'}
 # The one cross-service step. Identity's last seed step sends Catalog one signed event per set and holder on
 # every run, through Identity's own outbox and relay to Catalog's event ingress, after Identity's seed has
@@ -233,6 +250,19 @@ class Listing:
     photo_id: UUID
 
 
+@dataclass(frozen=True)
+class ShopStaff:
+    account: Account
+    business: Profile
+    membership_key: str
+    membership_id: UUID
+    capabilities: tuple[str, ...]
+
+    @property
+    def scope(self) -> str:
+        return SHOP_SCOPES['business.jobs.write' in self.capabilities]
+
+
 def accounts(role: str | None = None) -> list[Account]:
     found = []
     for sample_set in SETS:
@@ -259,7 +289,8 @@ def businesses() -> list[Business]:
 
 
 def profiles() -> list[Profile]:
-    """The profile-only businesses: no membership, grant, handoff or stock."""
+    """The profile-only businesses: no handoff or stock of the seed's, and no member but a made-up shop staff
+    member (shop_staff) at the two shops that have one."""
     found = []
     for sample_set in SETS:
         for item, public_name, kind, capabilities in PROFILES[sample_set]:
@@ -269,6 +300,30 @@ def profiles() -> list[Profile]:
             key = demo_key(sample_set, 'business', item)
             found.append(Profile(sample_set, key, seed_id(key), public_name, kind, capabilities))
     return found
+
+
+def shop_staff() -> list[ShopStaff]:
+    """The made-up shop staff: each one's account, and its membership of its one profile business."""
+    shops = {item.key: item for item in profiles()}
+    found = []
+    for sample_set in SETS:
+        for role, name, item, capabilities in SHOP_STAFF[sample_set]:
+            key = demo_key(sample_set, 'account', role)
+            shop = shops[demo_key(sample_set, 'business', item)]
+            # The app's own membership grant accepts the jobs permission only for a business that services or
+            # customizes, and stock only for one that sells; the seed keeps the same rules.
+            if ('business.jobs.write' in capabilities and not {'servicing', 'customization'} & set(shop.capabilities)
+                    or 'sales' not in shop.capabilities or role in ROLES):
+                raise ValueError('A shop staff member has an unsupported role, business or capability')
+            membership = demo_key(sample_set, 'membership', role)
+            found.append(ShopStaff(Account(sample_set, role, key, seed_id(key), f'{role}.{sample_set}@example.test',
+                                           name), shop, membership, seed_id(membership), tuple(capabilities)))
+    return found
+
+
+def contact_accounts() -> list[Account]:
+    """The sample accounts that get a verified sample contact: each set's accounts for CONTACT_ROLES."""
+    return [item for item in accounts() if item.role in CONTACT_ROLES]
 
 
 def customization_brand() -> MadeUpBrand:
