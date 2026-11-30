@@ -31,6 +31,7 @@ export const TOKEN_OWNER = 'web/styles/tokens.css';
 export const MOTION_OWNER = 'web/styles/bt-motion.css';
 export const LEGACY_MOTION_OWNER = 'web/styles/motion.css';
 export const LEGACY_MOTION_HASH = '2ab68a120b043689fa40c5707dd4f3e0d8c522242a2f9a90f48fd6429b6bec52';
+const swatchBoundary = 'packages/ui/src/foundation/swatch.tsx';
 const legacyMotionClasses = new Set(['pg-boot-shimmer', 'pg-card', 'pg-chonk', 'pg-dept-card', 'pg-dept-card-go', 'pg-dept-link', 'pg-detail-arrive', 'pg-iconbtn', 'pg-list-grid', 'pg-list-item', 'pg-modal', 'pg-nav-icon', 'pg-nav-icon-glyph', 'pg-nav-item', 'pg-overlay', 'pg-popover', 'pg-row', 'pg-seg-thumb', 'pg-skeleton', 'pg-skeleton-copy', 'pg-skeleton-row-composed', 'ui-image-frame-glyph', 'ui-image-frame-img', 'ui-image-frame-placeholder']);
 const legacyMotionFrames = new Set([
   'pg-slideUpAndFade', 'pg-fadeOut', 'pg-overlayIn', 'pg-overlayOut', 'pg-modalIn', 'pg-modalOut',
@@ -280,7 +281,7 @@ function evaluator(tree) {
     }
     return null;
   }
-  return { values, truth, constants, binding, shadowed };
+  return { values, truth, constants, binding, shadowed, lookup };
 }
 function returnPaths(fn) {
   if (!fn?.body) return [undefined];
@@ -465,7 +466,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
   }
   if (file.endsWith('.css')) { stylesheet(source); return issues; }
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, /\.[cm]?jsx?$/.test(file) ? ts.ScriptKind.JSX : /\.tsx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const { values, truth, constants, binding, shadowed } = evaluator(tree);
+  const { values, truth, constants, binding, shadowed, lookup } = evaluator(tree);
   const sharedFaces = new Set();
   const legacyEntry = specifier => {
     const target = specifier.startsWith('.') ? resolve('/',dirname(file),specifier) : specifier.startsWith('@/') ? resolve('/web',specifier.slice(2)) : '';
@@ -579,6 +580,17 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
       for (const text of result.words) stylesheet(`.bt-written-style { ${text} }`);
     } else styleValue(prop, raw);
   }
+  // The reviewed data-colour boundary: only its own private checkedColors, which
+  // keeps six-digit #rrggbb values under --bt-swatch-* names, may write a style.
+  // Any other style in that file, or the same call anywhere else, stays opaque.
+  function checkedSwatch(raw) {
+    const node = unwrap(raw);
+    if (file !== swatchBoundary || !node || !ts.isCallExpression(node) || !ts.isIdentifier(node.expression) || node.expression.text !== 'checkedColors') return false;
+    const found = lookup(node.expression)?.value;
+    if (!found || !ts.isFunctionDeclaration(found) || found.parent !== tree || found.modifiers?.some(part => part.kind === ts.SyntaxKind.ExportKeyword)) return false;
+    const text = found.body?.getText(tree) ?? '';
+    return text.includes('/^#[\\da-f]{6}$/i.test(value)') && text.includes('`--bt-swatch-${name}`');
+  }
   function safeSpread(node, spread) {
     const object = unwrap(spread.expression);
     if (object && ts.isObjectLiteralExpression(object)) return object.properties.every(part => ts.isPropertyAssignment(part) && /^(?:id|title|lang|dir|type|name|value|disabled|aria-(?:label|labelledby|describedby)|data-[\w-]+)$/.test(propertyName(part.name) ?? ''));
@@ -673,7 +685,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
         for (const value of result.words) declaration(name, value);
       }
       const style = attribute(node, 'style');
-      if (style?.initializer && ts.isJsxExpression(style.initializer)) {
+      if (style?.initializer && ts.isJsxExpression(style.initializer) && !checkedSwatch(style.initializer.expression)) {
         const entries = styleObject(style.initializer.expression);
         if (entries.some(entry => outlineReset(entry.prop, entry.value)) && !attrValues(node, 'className').words.every(text => actualFocus(text) && /(?:^|\s)(?:focus-visible|focus):ring(?:-|\s|$)/.test(text))) add('bt-focus-lost');
       }

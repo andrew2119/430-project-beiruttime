@@ -20,7 +20,7 @@
 .bo-details dt{color:var(--muted-foreground)}
 .bo-details dd{margin:0;overflow-wrap:anywhere}
 .bo-color{display:flex;align-items:center;gap:var(--ds-space-3);font-size:0.8125rem}
-.bo-swatch{inline-size:2.25rem;block-size:2.25rem;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border);flex-shrink:0}
+.bo-swatch{inline-size:2.25rem;background-color:var(--bt-swatch-color, transparent);block-size:2.25rem;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border);flex-shrink:0}
 .bo-package{font-size:0.8125rem}
 .bo-package>div{margin-block:var(--ds-space-3)}
 .bo-package h3{font-size:0.75rem;font-weight:var(--ds-weight-strong);color:var(--muted-foreground)}

@@ -11,6 +11,7 @@ export { useMountFocus } from './mount-focus';
 export { Avatar, ImageFrame, WatchImage } from './image-frame';
 export { ScrollRegion, Fold } from './layout';
 export { Segmented } from './segmented';
+export { Swatch, SwatchColors } from './swatch';
 export type { SegmentedOption } from './segmented';
 export { initialsOf } from './initials';
 export { Dialog, DialogTrigger, DialogClose, DialogContent, DialogTitle, DialogDescription } from './dialog';
