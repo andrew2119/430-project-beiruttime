@@ -65,6 +65,7 @@ const settle = async (page) => {
     await page.waitForLoadState('networkidle', {timeout: 10000}).catch(() => {});
     await page.waitForTimeout(1500);
 };
+const liveGo = async (page, path) => go(page, path);
 const go = async (page, path) => {
     const response = await page.goto(origin + path, {waitUntil: 'domcontentloaded', timeout: 30000});
     await settle(page);
@@ -811,9 +812,10 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L442';
+const LANDING = 'D473';
+const BASE = LANDING.startsWith('D') ? DEMO : origin;
 const RELOOK = ['L5103', 'L435', 'L450'].includes(LANDING);
-const LPAGES = LANDING === 'D098' ? [] : LANDING === 'L421' ? [['watches', '/watches'], ['watch', null]] : LANDING === 'L442' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L393' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LPAGES = LANDING === 'D098' ? [] : LANDING === 'D473' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['help', '/help'], ['watch', null]] : LANDING === 'L421' ? [['watches', '/watches'], ['watch', null]] : LANDING === 'L442' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L393' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -844,6 +846,7 @@ for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
 }
 for (const [name, path] of LPAGES) {
     await journey('L', name, async (page, all) => {
+        const origin = BASE, go = BASE === DEMO ? demoGo : liveGo;
         const facts = all[name] = {};
         const errors = [], bad = [];
         page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
@@ -1222,7 +1225,8 @@ if (['D098'].includes(LANDING) || RELOOK) await journey('L', 'demo-personalize',
 });
 
 // Pull 426: dropping and restoring the connection on watches and help.
-if (['L426', 'L442'].includes(LANDING)) for (const [name, path] of [['watches', '/watches'], ['help', '/help']]) await journey('L', `reconnect-${name}`, async (page, all, context) => {
+if (['L426', 'L442', 'D473'].includes(LANDING)) for (const [name, path] of [['watches', '/watches'], ['help', '/help']]) await journey('L', `reconnect-${name}`, async (page, all, context) => {
+    const origin = BASE;
     const facts = all[`reconnect-${name}`] = {};
     const errors = [], fails = [];
     page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 200)));
