@@ -7,9 +7,6 @@
 .discovery-filter-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ds-gap-row); padding-block:var(--ds-gap-row); }
 .discovery-full-row { grid-column:1/-1; }
 .discovery-help { font-size:var(--ds-control-text); color:var(--muted-foreground); }
-/* The buying steps are links to tap: each fills its cell at the touch target, two or more to a row. */
-.discovery-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); column-gap:var(--ds-gap-cluster); }
-.discovery-steps a { display:flex; align-items:center; min-block-size:var(--ds-hit-target); font-size:var(--ds-control-text); }
 .discovery-sort-row { display:flex; align-items:end; gap:var(--ds-gap-group); flex-wrap:wrap; }
 .discovery-results-head { display:flex; align-items:start; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-gap-content); }
 .discovery-results-head h2 { font-size:1rem; font-weight:var(--ds-weight-heavy); }

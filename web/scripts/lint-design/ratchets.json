@@ -354,7 +354,8 @@
         "flat-action": 11
       },
       "web/features/proxy-bid/buyer-workspace.tsx": {
-        "flat-action": 6
+        "flat-action": 6,
+        "root-import": 1
       },
       "web/features/proxy-bid/proxy-bid.tsx": {
         "root-import": 1
