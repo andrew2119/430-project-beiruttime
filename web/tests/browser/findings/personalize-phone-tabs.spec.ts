@@ -47,7 +47,7 @@ for (const locale of ['en', 'ar'] as const) {
     await serve(page);
     await page.goto(`/${locale}/customize`);
     await expect(page.getByText(t.intro, { exact: true })).toBeVisible();
-    expect(t.intro).not.toContain('—');
-    expect(t.sample).not.toContain('—');
+    expect(t.intro).not.toContain('\u2014');
+    expect(t.sample).not.toContain('\u2014');
   });
 }
