@@ -1,6 +1,0 @@
-[
-  {"route":"/orders","file":"web/app/(orders)/orders/page.tsx","view":"web/features/orders/list.tsx","kind":"reads","reason":"Private orders need the current person or selected business on every read.","content":"[data-page-answer]","read":"orders.v1","proof":"owed"},
-  {"route":"/orders/[id]","file":"web/app/(orders)/orders/[id]/page.tsx","view":"web/features/orders/detail.tsx","kind":"reads","reason":"A private order record needs current access to that order on every read.","content":"[data-page-answer]","read":"order-record.v1","proof":"owed"},
-  {"route":"/receipts","file":"web/app/(after-order)/receipts/page.tsx","view":"web/features/orders/receipts.tsx","kind":"reads","reason":"Private receipts need current access to each order on every read.","content":"[data-page-answer]","read":"orders.v1","proof":"owed"},
-  {"route":"/refunds","file":"web/app/(after-order)/refunds/page.tsx","view":"web/features/orders/refunds.tsx","kind":"reads","reason":"Private refunds need the current person on every read.","content":"[data-page-answer]","read":"order-refunds.v1","proof":"owed"}
-]

@@ -106,7 +106,11 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
   const noticeInHistory=history.some(entry=>entry.action==='payment-notified');
   const time=(value:string)=><time dateTime={value}>{formatBeirutDateTime(value,locale,t.zone)}</time>;
   return <PageFrame>
-    <PageHeader title={title} actions={<ButtonLink raised variant="outline" href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink>}/>
+    <PageHeader title={title} actions={<>
+      {/* Either side of a private sale can talk about it; business sales have no message inbox yet. */}
+      {record&&!record.organization_id&&(buyer||principal?.actor.subject_id===record.seller_id)&&<ButtonLink raised href={`/${locale}/messages?order=${encodeURIComponent(record.id)}`}>{t.messageOrder}</ButtonLink>}
+      <ButtonLink raised variant="outline" href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink>
+    </>}/>
     <PageBody>
       {!valid&&<Card className="checkout-read"><State kind="error" title={t.badLink} body={t.loadFailed}><ButtonLink raised href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink></State></Card>}
       {valid&&!record&&!detail.error&&<Card className="checkout-summary checkout-read"><div className="checkout-wait" role="status" aria-label={t.loading}><Skeleton size="card"/><Skeleton size="title"/><Skeleton/></div></Card>}
@@ -121,7 +125,6 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
             </div>
             <div className="checkout-watch-terms">
               <p className="checkout-line"><span className="bt-text">{t.total}</span><span className="bt-number">{formatMinor(record.total_minor,record.currency,locale)}</span></p>
-              {buyer&&<ButtonLink raised variant="outline" href={`/${locale}/orders/${encodeURIComponent(record.id)}`}>{t.progressReceipt}</ButtonLink>}
               {deadline&&<p className="bt-text checkout-deadline" data-deadline="">{deadline}</p>}
             </div>
           </div>

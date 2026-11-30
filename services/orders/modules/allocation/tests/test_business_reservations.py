@@ -66,11 +66,11 @@ async def shop(database_url):
         }
         return identity, {"Authorization": "Bearer " + identity}
 
-    def service_token(subject):
+    async def reservation(business):
         now = datetime.now(timezone.utc)
-        return jwt.encode(
+        catalog = jwt.encode(
             {
-                "sub": subject,
+                "sub": "catalog",
                 "iss": "beirut-time-identity",
                 "aud": "orders",
                 "type": "service",
@@ -80,12 +80,6 @@ async def shop(database_url):
             private,
             algorithm="RS256",
         )
-
-    client.service_token = service_token
-
-    async def reservation(business):
-        now = datetime.now(timezone.utc)
-        catalog = service_token("catalog")
         watch = {
             "watch_id": str(uuid4()),
             "listing_id": str(uuid4()),
