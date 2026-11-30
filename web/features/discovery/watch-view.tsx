@@ -51,7 +51,7 @@ export default function WatchView({id}:{id:string}) {
   const watch=query.data,notFound=query.error instanceof ApiError&&query.error.status===404;
   // A failed availability refresh must not retain a purchase affordance.
   if(query.isError||!watch)return <PageFrame><PageHeader title={denied?t.denied:notFound?t.listingUnavailable:t.unavailable}/><PageBody>
-    <State kind="error" title={denied?t.denied:notFound?t.listingUnavailable:t.unavailable} body={denied?t.deniedBody:notFound?t.listingUnavailableBody:t.unavailableBody}><Button variant="outline" size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button></State>
+    <State kind="error" title={denied?t.denied:notFound?t.listingUnavailable:t.unavailable} body={denied?t.deniedBody:notFound?t.listingUnavailableBody:t.unavailableBody}><Button variant="outline" size="sm" raised onClick={()=>void query.refetch()}>{t.retry}</Button></State>
     <p><Link className="discovery-text-link discovery-link-target" href={`/${locale}/watches`}>{t.back}</Link></p>
   </PageBody></PageFrame>;
   const assurance=watch.assurance;
@@ -80,7 +80,7 @@ export default function WatchView({id}:{id:string}) {
             <h2 id="discovery-buy-title" className="discovery-section-title">{t.saleNow}</h2>
             {watch.sale_mode==='auction'?<AuctionSummary id={watch.id} className="discovery-sale-line" bidHref="#discovery-live-auction"/>:<><p className="discovery-help">{t.listingPrice}</p>
             <p className="discovery-buy-price">{price}</p></>}
-            <Badge tone={available?'success':'neutral'}>{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>
+            <Badge tone={available?'success':'neutral'} className="discovery-buy-state">{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>
             <div className="discovery-buy-checked"><p><strong>{assuranceTitle}</strong></p><p className="discovery-help">{assuranceBody}</p></div>
             {available&&<ul className="discovery-buy-ways">{ways.map(way=><li key={way}>{way}</li>)}</ul>}
             {watch.sale_mode==='auction'&&<p><Link className="discovery-text-link discovery-link-target" href={`/${locale}/auction-policy?listing_id=${encodeURIComponent(watch.id)}`}>{t.auctionRules}</Link></p>}
@@ -108,7 +108,7 @@ export default function WatchView({id}:{id:string}) {
       <SimilarWatches id={watch.id} brand={watch.brand} current={watch}/>
       <aside className="discovery-buy-bar" data-buy-in-view={buyInView||undefined} aria-label={t.buyBarLabel}>
         <p className="discovery-buy-bar-price"><span className="discovery-help">{available?mode:saleStateLabel(watch.sale_state,t)}</span><strong>{price}</strong></p>
-        {available&&<ButtonLink size="sm" href="#watch-actions">{action}</ButtonLink>}
+        {available&&<ButtonLink size="sm" raised href="#watch-actions">{action}</ButtonLink>}
       </aside>
     </PageBody>
   </PageFrame>;

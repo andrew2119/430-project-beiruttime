@@ -52,6 +52,7 @@
 .discovery-watch-info { display:grid; gap:var(--ds-gap-content); }
 .discovery-buy { display:grid; gap:var(--ds-gap-content); position:sticky; inset-block-start:calc(var(--sx-gap, 0px) + var(--sx-lift, 0px) + var(--sx-hs, 0px) + var(--sx-tb-h, 0px) + var(--ds-space-4)); }
 .discovery-buy-summary { display:grid; gap:var(--ds-gap-title); }
+.discovery-buy-summary > .discovery-buy-state { justify-self:start; }
 .discovery-buy-price { font-size:var(--ds-title-size); font-weight:var(--ds-weight-heavy); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .discovery-watch>.discovery-buy[data-sale="auction"] { position:static; }
 .discovery-buy-checked,.discovery-buy-ways { display:grid; gap:var(--ds-gap-title); }
