@@ -29,7 +29,7 @@ type Copy = typeof en;
 type Line = PreviewChoice & {label:Localized;revision:number;saved:boolean;current:boolean;text?:string};
 const choiceKey = (choice:{kind:Kind;component:Component}) => `${choice.kind}:${choice.component}`;
 // A slow answer can outlast the client's read deadline, so a catalog read asks again before reporting it unavailable.
-const retrySlowRead = (failures:number,error:unknown) => failures<2&&error instanceof ApiError&&error.status===503;
+const retrySlowRead = (failures:number,error:Error) => failures<2&&error instanceof ApiError&&error.status===503;
 // A brand that offers only engraving is shown as one line beside the configurator, not as a brand to build on.
 // A catalog that does not say which kinds a brand offers counts as a full configurator.
 const engravingOnly = (brand:Brand) => !!brand.option_kinds?.length&&brand.option_kinds.every(kind=>kind==='engraving');
