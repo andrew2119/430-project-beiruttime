@@ -134,7 +134,7 @@ describe('a typed arrival time',()=>{
 
 describe('wording',()=>{
  it('fills each named value and leaves an unknown name visible',()=>{
-  expect(fill('{watch} is reserved for you. Pay by {time}.',{watch:'Seiko 5',time:'Mon 30 Nov, 4:50 AM (Beirut)'})).toBe('Seiko 5 is reserved for you. Pay by Mon 30 Nov, 4:50 AM (Beirut).');
+  expect(fill('{watch} is reserved for you until {time}.',{watch:'Seiko 5',time:'Mon 30 Nov, 4:50 AM (Beirut)'})).toBe('Seiko 5 is reserved for you until Mon 30 Nov, 4:50 AM (Beirut).');
   expect(fill('Pay by {time}',{})).toBe('Pay by {time}');
  });
  it('carries the same keys in English and Arabic',()=>{
@@ -148,6 +148,6 @@ describe('wording',()=>{
  it('states the quote terms in plain words',()=>{
   expect(fill(connectedCopy.en.terms,{amount:'226.60 USD'})).toBe('I accept this total of 226.60 USD. Fees are not refundable.');
   expect(connectedCopy.en.validUntil).toBe('This quote is valid until {time}.');
-  expect(connectedCopy.en.reserved).toBe('{watch} is reserved for you. Pay by {time}.');
+  expect(connectedCopy.en.reserved).toBe('{watch} is reserved for you until {time}.');
  });
 });
