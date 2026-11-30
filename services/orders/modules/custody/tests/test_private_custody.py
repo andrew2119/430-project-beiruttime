@@ -57,7 +57,7 @@ async def private_sale(shop, database_url, monkeypatch):
     return client, order_id, buyer, (expert_id, expert), stranger, assignment, trust
 
 
-async def passed(database_url, order_id, assignment, expert_id, **more):
+async def passed(database_url, order_id, assignment, expert_id, /, **more):
     """What Trust returns for a current pass on this assignment and the expert's own receipt."""
     receipt = (await run(database_url,
                          "SELECT id FROM l24_handovers WHERE assignment_id=$1 AND kind='expert_receipt'",
