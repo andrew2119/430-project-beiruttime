@@ -15,7 +15,8 @@ create. It takes the app's own business and account locks without waiting, and s
 Each row it depends on is locked first, without waiting, and only then checked (`demo_seed.locked_owned`), so
 the row it checked is the row that stays locked until it commits.
 Then, in a transaction of its own after those rows have committed, it sends Catalog's seed Identity's signed
-handoff for each set's seller, and for its staff with that staff's business: one event each on every seed run,
+handoff for each set's seller, for its staff with that staff's business, and in the demo set for each
+catalogue lister (demo_catalogue.LISTERS) with the selling profile they list for: one event each on every seed run,
 through Identity's own outbox and relay. It says 'ready' only while every row it vouches for, locked first and
 then checked in that same transaction, is still the very row the seed inserted, and active; once one is not,
 or a live writer holds one, it says 'withdrawn'. Removal withdraws each still ready (withdraw).
@@ -135,27 +136,35 @@ async def ready(tx, sample_set: str, holder: str) -> bool | None:
     Each row is share-locked first, without waiting, then checked on the locked row (born, the expected demo key,
     owner fields, active), so it cannot change before the handoff this transaction sends commits.
     """
-    person = demo_seed.account(sample_set, holder)
+    if holder in demo_seed.HOLDERS.values():
+        person = demo_seed.account(sample_set, holder)
+        business = demo_seed.business(sample_set)
+        membership_key, membership_id = business.membership_key, business.membership_id
+        held, held_args = DEALER, (demo_seed.ACTOR,)
+    else:
+        # A catalogue lister: their shop staff account, and the selling profile business they list for.
+        staff = demo_seed.lister(sample_set, holder)
+        person, business = staff.account, staff.business
+        membership_key, membership_id = staff.membership_key, staff.membership_id
+        held, held_args = SHOP, (demo_seed.ACTOR, business.kind, list(business.capabilities))
     found = await demo_seed.locked_owned(tx, 'identity_accounts', {'id': person.id}, person.key, ACCOUNT,
                                          (person.email,))
-    if not found or holder != 'staff':
+    if not found or holder == 'seller':
         return found
-    business = demo_seed.business(sample_set)
-    found = await demo_seed.locked_owned(tx, 'l02_businesses', {'id': business.id}, business.key, DEALER,
-                                         (demo_seed.ACTOR,))
+    found = await demo_seed.locked_owned(tx, 'l02_businesses', {'id': business.id}, business.key, held, held_args)
     if found:
         found = await demo_seed.locked_owned(
-            tx, 'l02_memberships', {'id': business.membership_id}, business.membership_key,
+            tx, 'l02_memberships', {'id': membership_id}, membership_key,
             "t.business_id=$4 AND t.subject_id=$5 AND t.state='active'", (business.id, person.id))
     if not found:
         return found
     # The one grant the seed recorded for this membership, itself locked first and then checked unrevoked.
     grants = await tx.fetch(f'''SELECT (row_key->>'id')::uuid AS id FROM {demo_seed.LEDGER}
-        WHERE demo_key=$1 AND table_name='identity_access_grants' ''', business.membership_key)
+        WHERE demo_key=$1 AND table_name='identity_access_grants' ''', membership_key)
     if len(grants) != 1:
         return False
     return await demo_seed.locked_owned(
-        tx, 'identity_access_grants', {'id': grants[0]['id']}, business.membership_key,
+        tx, 'identity_access_grants', {'id': grants[0]['id']}, membership_key,
         't.subject_id=$4 AND t.organization_id=$5 AND t.revoked_at IS NULL', (person.id, business.id))
 
 
@@ -178,11 +187,11 @@ async def handoff(settings, counts) -> None:
     key = demo_seed.handoff_signing_key()
     if key is None:
         demo_seed.report('identity-handoff', f'unsigned: {demo_seed.HANDOFF_PRIVATE_KEY} is not set; nothing sent')
-        counts['handoff_unsigned'] += len(demo_seed.SETS) * len(demo_seed.HOLDERS)
+        counts['handoff_unsigned'] += sum(len(demo_seed.handoff_holders(item)) for item in demo_seed.SETS)
         return
     async with demo_seed.transaction(settings.database_url, 'identity-handoff') as tx:
         for sample_set in demo_seed.SETS:
-            for holder in demo_seed.HOLDERS.values():
+            for holder in demo_seed.handoff_holders(sample_set):
                 state = await ready(tx, sample_set, holder)
                 if state:
                     await send(tx, key, sample_set, holder, 'ready')
@@ -210,7 +219,7 @@ async def withdraw(tx) -> dict:
     key = demo_seed.handoff_signing_key()
     counts = {'withdrawn': 0, 'unsigned': 0}
     for sample_set in demo_seed.SETS:
-        for holder in demo_seed.HOLDERS.values():
+        for holder in demo_seed.handoff_holders(sample_set):
             if await latest(tx, sample_set, holder) != 'ready':
                 continue
             if key is None:
