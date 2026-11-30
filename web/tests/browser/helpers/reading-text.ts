@@ -9,7 +9,7 @@ import { expect, type Page } from '@playwright/test';
  * the board and in unit tests, not here. The home address only leads to Watches.
  */
 export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
-  { route: '/about' }, { route: '/account' }, { route: '/account/security' }, { route: '/appointments' },
+  { route: '/about' }, { route: '/account' }, { route: '/account/data' }, { route: '/account/external' }, { route: '/account/security' }, { route: '/appointments' },
   { route: '/auction-policy', pending: true }, { route: '/brand-quotes', pending: true }, { route: '/business' },
   { route: '/business/appointments' },
   { route: '/business-intake', pending: true }, { route: '/business/contacts' }, { route: '/business/customizations' },
@@ -26,6 +26,7 @@ export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
   { route: '/seller/dashboard', pending: true }, { route: '/seller/lifecycle' }, { route: '/seller/listings', pending: true },
   { route: '/seller/payout-recipient' }, { route: '/seller/verification' }, { route: '/seller/withdrawals' },
   { route: '/services' }, { route: '/settings' }, { route: '/watches', pending: true },
+  { route: '/inbox/email' },
 ];
 
 export const PENDING_NOTE = 'this page still formats directly; the page batch that restyles it closes the finding here';

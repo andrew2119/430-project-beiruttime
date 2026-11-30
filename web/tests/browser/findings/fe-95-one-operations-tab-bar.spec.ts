@@ -24,7 +24,7 @@ for(const {locale,theme} of PREFERENCES){
    await page.goto(`/${locale}${screen.path}`);
    const row=operationsTabRow(page);
    await expect(row).toHaveCount(1);
-   await expect(row.locator('.hx-tab-label')).toHaveText(OPERATIONS_PAGES.map(entry=>entry.tab[locale]));
+   await expect(row.locator('.bt-segment-label')).toHaveText(OPERATIONS_PAGES.map(entry=>entry.tab[locale]));
    for(const [index,entry] of OPERATIONS_PAGES.entries())await expect(row.locator('a').nth(index)).toHaveAttribute('href',`/${locale}${entry.href}`);
    await expect(row.locator('a[aria-current="page"]')).toHaveCount(1);
    await expect(row.locator('a[aria-current="page"]')).toHaveAttribute('href',`/${locale}${screen.current}`);

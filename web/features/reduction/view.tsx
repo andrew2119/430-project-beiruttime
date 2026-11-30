@@ -3,6 +3,7 @@ import { normalizeDigits } from '@beirut-time/i18n';
 import { useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Button, ButtonLink, Card, Checkbox, Input, Segmented, Select, State, Skeleton, formatNumber } from '@beirut-time/ui/foundation';
+import { Ruler } from 'lucide-react';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState } from '@/features/identity/session';
@@ -81,7 +82,7 @@ export function RecordForm({binding,access,onPending}:{binding:Binding;access:st
       {!saved&&context.permission==='buyer_request'&&<>
         <Select label={t.choice} options={context.choices.filter(item=>item.compatible).map(item=>({value:item.id,label:`${t[item.kind]} · ${item.id}`}))} value={choice} onValueChange={setChoice} messages={messages} disabled={disabled}/>
         <Input label={t.target} value={target} onValueChange={setTarget} inputMode="decimal" disabled={disabled} required/>
-        <Segmented label={t.unit} value={unit} onValueChange={value=>setUnit(value as 'cm'|'mm')} options={[{value:'cm',label:t.cm},{value:'mm',label:t.mm}]} disabled={disabled} locale={locale}/>
+        <Segmented label={t.unit} value={unit} onValueChange={value=>setUnit(value as 'cm'|'mm')} options={[{value:'cm',label:t.cm,icon:<Ruler/>},{value:'mm',label:t.mm,icon:<Ruler/>}]} disabled={disabled} locale={locale}/>
         <Input label={t.source} value={source} onValueChange={setSource} disabled={disabled} required/>
         <Input label={t.method} value={method} onValueChange={setMethod} disabled={disabled} required/>
         <Select label={t.recipient} value={recipient} onValueChange={setRecipient} options={context.authorized_recipient_ids.map(id=>({value:id,label:id}))} messages={messages} disabled={disabled}/>
