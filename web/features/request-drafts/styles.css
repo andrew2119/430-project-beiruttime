@@ -19,6 +19,9 @@
 .request-tools{display:flex;gap:var(--ds-space-2);flex-wrap:wrap}
 .request-form fieldset{border:0;border-block-start:0.0625rem solid var(--border);padding:var(--ds-space-4) 0 0;min-inline-size:0}
 .request-form .request-submission-fence{border:0;padding:0;margin:0;display:grid;gap:var(--ds-space-4)}
+/* One column that may be narrower than its contents; on a phone the two route names wrap instead of widening every field. */
+.request-form .request-submission-fence{grid-template-columns:minmax(0,1fr)}
+.request-form .pg-toggle{max-inline-size:100%;flex-wrap:wrap}
 .request-form legend{font-size:0.875rem;font-weight:var(--ds-weight-strong)}
 .request-form fieldset p{font-size:0.75rem;color:var(--muted-foreground);margin-block-end:var(--ds-space-3)}
 @container(max-width:48rem){.request-grid{grid-template-columns:minmax(0,1fr)}}

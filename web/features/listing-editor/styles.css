@@ -38,7 +38,8 @@
 .le-photo-frame img { display:block; inline-size:100%; block-size:100%; object-fit:contain; }
 .le-photo-frame .ui-image-frame-fill { position:absolute; inset:0; }
 .le-photo-frame .ui-image-frame-placeholder svg { inline-size:2.5rem; block-size:2.5rem; }
-.le-photo-retry { position:absolute; z-index:2; inset-block-end:var(--ds-space-3); inset-inline:var(--ds-space-3); }
+/* A photo that did not arrive offers one small retry square in its corner, so even a row thumbnail keeps it whole. */
+.le-photo-retry { position:absolute; z-index:2; inset-block-end:var(--ds-space-1); inset-inline-end:var(--ds-space-1); }
 .le-editor-layout { display:grid; grid-template-columns:minmax(0,1fr) 18.75rem; gap:var(--ds-space-4); align-items:start; }
 .le-editor-main { display:flex; flex-direction:column; gap:var(--ds-space-4); min-inline-size:0; }
 .le-panel { min-inline-size:0; padding:var(--ds-pad-card-block) var(--ds-pad-card-inline); border-radius:var(--radius-2xl); background:var(--card); color:var(--card-foreground); box-shadow:var(--ds-shadow-border); }

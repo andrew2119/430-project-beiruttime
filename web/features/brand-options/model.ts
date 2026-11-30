@@ -30,11 +30,6 @@ export function priceChange(kind: Kind, details: Option['details']): number | nu
   return cents((details as ColorDetails).price_change_usd_minor);
 }
 
-export function formatUsd(minor: number, locale: 'en' | 'ar'): string {
-  return new Intl.NumberFormat(locale === 'ar' ? 'ar-LB' : 'en-US', { style: 'currency', currency: 'USD',
-    minimumFractionDigits: minor % 100 ? 2 : 0, maximumFractionDigits: minor % 100 ? 2 : 0 }).format(minor / 100);
-}
-
 // Engraving lines as the brand will engrave them: trimmed, no blank line inside, at most the brand's limits.
 // Returns null while the text is empty or breaks a limit; the server checks the same rules again.
 // Control characters, extra line separators and direction marks could hide, split or reorder what is engraved.

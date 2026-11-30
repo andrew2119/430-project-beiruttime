@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatUsd } from '@beirut-time/ui/foundation';
 import type { Configuration } from '@contracts/contracts-catalog/options';
 import type { Session } from '@contracts/contracts-identity/accounts';
 const state=vi.hoisted(()=>({
@@ -84,7 +85,7 @@ describe('canonical option view state without effect mirrors',()=>{
     state.data.configuration={...saved,selections:[{...saved.selections[0],
       definition:{...definition,details:{...definition.details,price_change_usd_minor:25000}}}]};
     const html=render({initialConfiguration:saved.id});
-    expect(html).toContain(en.priceChange);expect(html).toContain('+$250');
+    expect(html).toContain(en.priceChange);expect(html).toContain('+250.00 USD');
     expect(html).toContain('#204060');
   });
   it('offers no private request review for two saved choices of one kind',()=>{
@@ -154,7 +155,7 @@ describe('canonical option view state without effect mirrors',()=>{
     const html=render({initialConfiguration:saved.id});
     expect(html).toContain('data-engraving="For Rania\n1998"');expect(html).toContain('data-back="true"');
     expect(html.match(/>For Rania\n1998<\/textarea>/g)).toHaveLength(1);expect(html.match(/><\/textarea>/g)).toHaveLength(1);
-    expect(html).toContain(en.quoted);expect(html).not.toContain('+$0');
+    expect(html).toContain(en.quoted);expect(html).not.toContain('+0.00 USD');
   });
   it('offers a saved engraving-only design a private draft, never a quote request',()=>{
     signIn();state.route=true;
@@ -178,7 +179,7 @@ describe('canonical option view state without effect mirrors',()=>{
   const details={interventions:[],exclusions:[],required_tests:[],price_reference:'Synthetic reference',price_minor:12345,currency:'USD' as const,conversion:'none' as const};
   it.each(['en','ar'] as const)('displays cents as dollars in %s',locale=>{
     const html=renderToStaticMarkup(createElement(OptionDetails,{option:{...definition,id:'package',revision:1,kind:'sophistication',component:'package',details},locale,t:locale==='ar'?ar:en}));
-    const expected=new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US',{style:'currency',currency:'USD'}).format(123.45);
+    const expected=formatUsd(12345,locale);
     expect(html).toContain(expected);
   });
   it('keeps legacy or invalid amounts unavailable',()=>{

@@ -4,10 +4,11 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useLocale } from "@/shell/locale-context";
 import { signInHref, useSession } from "@/features/identity/session";
 import { ApiError } from "@/lib/api/client";
-import { AnimatedList, Button, ButtonLink, BidiReference, ImageFrame, State, StatusBadge } from "@beirut-time/ui";
-import { Watch, Wallet } from "lucide-react";
+import { AnimatedList, Button, ButtonLink, BidiReference, State, StatusBadge } from "@beirut-time/ui";
+import { RotateCw, Watch, Wallet } from "lucide-react";
 import Link from "next/link";
 import { coverPressLook } from '@/lib/press-look';
+import { ImageFrame, formatDateTime, formatMoney } from "@beirut-time/ui/foundation";
 import type { Listing } from "@contracts/contracts-catalog/listings/v1";
 import { listingApiFor, scopedHref } from "./api";
 import { copy, type Copy } from "./copy";
@@ -25,7 +26,7 @@ export function ReviewWaiting({ error, t, locale, revision, retry }: {
 }) {
   const { pending_reason: reason, next_actor: actor, next_review_at: at, subject_id: listing } = error.details;
   const due = typeof at === "string" && !Number.isNaN(Date.parse(at))
-    ? new Date(at).toLocaleString(locale, { timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short" }) : null;
+    ? formatDateTime(at, locale === "ar" ? "ar" : "en") : null;
   const key = typeof reason === "string" ? WAITING[reason] : undefined;
   const step = key === "waitingForReviewer" && actor === "operator" ? "waitingForAssignment" : key ?? "waitingForReview";
   const body = [revision ? t.waitingRevisionVisible : t.waitingDraftPrivate, t[step], due && actor !== "seller" ? t.waitingExpected.replace("{time}", due) : ""]
@@ -170,17 +171,17 @@ export function OwnerPhoto({
       <Watch aria-hidden="true" />
       {failed && (
         <Button
-          variant="outline" className="le-photo-retry"
+          variant="outline" size="icon" className="le-photo-retry" aria-label={t.retry}
           onClick={() => {
             setFailed(false);
             setAttempt(attempt + 1);
           }}
         >
-          {t.retry}
+          <RotateCw aria-hidden="true" />
         </Button>
       )}
       {url && (
-        <ImageFrame src={url} alt={alt} className="ui-image-frame-fill" placeholder={<Watch aria-hidden="true" />} />
+        <ImageFrame src={url} alt={alt} fill inMemory className="ui-image-frame-fill" placeholder={<Watch aria-hidden="true" />} />
       )}
     </div>
   );
@@ -199,16 +200,16 @@ export function ListingCards({
   return (
     <AnimatedList items={rows} getKey={row => row.id} className="le-listing-rows">
       {row => <article className="le-watch-row pg-row">
-        <Link className="le-row-open" href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization)} aria-label={`${row.status === "published" ? t.review : t.next} — ${row.facts.brand} ${row.facts.model}`} {...coverPressLook} />
+        <Link className="le-row-open" href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization)} aria-label={`${row.status === "published" ? t.review : t.next}: ${row.facts.brand} ${row.facts.model}`} onPointerDown={coverPressLook.onPointerDown} onPointerUp={coverPressLook.onPointerUp} onPointerCancel={coverPressLook.onPointerCancel} onClickCapture={coverPressLook.onClickCapture} />
         <div className="le-row-chevron-spacer" aria-hidden="true" />
         <div className="le-row-cover">
           {row.cover_id ? <OwnerPhoto key={row.cover_id} listingId={row.id} assetId={row.cover_id} alt={`${row.facts.brand} ${row.facts.model}`} /> : <Watch aria-hidden="true" />}
         </div>
         <div className="le-row-info">
-          <h2>{row.facts.brand || "—"} {row.facts.model}</h2>
-          <p><BidiReference>{row.facts.reference || "—"}</BidiReference> · {row.facts.location || "—"}{row.is_demo && <> · {t.demo}</>}</p>
+          <h2>{row.facts.brand || t.notSet} {row.facts.model}</h2>
+          <p><BidiReference>{row.facts.reference || t.notSet}</BidiReference> · {row.facts.location || t.notSet}{row.is_demo && <> · {t.demo}</>}</p>
         </div>
-        <div className="le-row-price"><span className="le-wallet"><Wallet aria-hidden="true" /></span><BidiReference>{row.facts.price_minor ? new Intl.NumberFormat(locale === "ar" ? "ar-LB" : "en-US", {style:"currency",currency:"USD"}).format(row.facts.price_minor / 100) : "—"}</BidiReference></div>
+        <div className="le-row-price"><span className="le-wallet"><Wallet aria-hidden="true" /></span><BidiReference>{row.facts.price_minor ? formatMoney(row.facts.price_minor, row.facts.currency, locale === "ar" ? "ar" : "en", t.notSet) : t.notSet}</BidiReference></div>
         <div className="le-row-status"><Status row={row} t={t} /></div>
       </article>}
     </AnimatedList>
