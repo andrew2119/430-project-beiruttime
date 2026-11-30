@@ -71,9 +71,14 @@ async def register(body: RegisterWatch, request: Request, idempotency_key: str =
     )
 
 
+# A customer's own watch under a care job is private. Only watches offered for sale are answered here.
+PUBLIC_WATCH = """SELECT * FROM l08_watches w WHERE {}=$1 AND NOT EXISTS(
+    SELECT 1 FROM l08_orders o WHERE o.watch_id=w.id AND o.order_kind='service_job')"""
+
+
 @router.get("/v1/watches/{watch_id}/availability")
 async def availability(watch_id: UUID, request: Request):
-    row = await request.app.state.pool.fetchrow("SELECT * FROM l08_watches WHERE id=$1", watch_id)
+    row = await request.app.state.pool.fetchrow(PUBLIC_WATCH.format("w.id"), watch_id)
     if not row:
         raise HTTPException(404)
     return watch_view(row)
@@ -81,7 +86,7 @@ async def availability(watch_id: UUID, request: Request):
 
 @router.get("/v1/listings/{listing_id}/availability")
 async def listing_availability(listing_id: UUID, request: Request):
-    row = await request.app.state.pool.fetchrow("SELECT * FROM l08_watches WHERE listing_id=$1", listing_id)
+    row = await request.app.state.pool.fetchrow(PUBLIC_WATCH.format("w.listing_id"), listing_id)
     if not row:
         raise HTTPException(404)
     return watch_view(row)
@@ -296,7 +301,7 @@ async def order(order_id: UUID, request: Request, actor=Depends(principal)):
     if row["currency"] != "USD":
         raise PublicError("legacy_currency_reconciliation_required", "This archived order needs recorded reconciliation.", status=409)
     records = await request.app.state.pool.fetch(
-        "SELECT action,reason,revision,occurred_at FROM l08_audit WHERE resource_id=$1 AND action IN ('reserve','allocate','payment-attempt','payment-confirmed','payment-notified','payment-hold','expiry-fence','expiry-release','pre-release-intake') ORDER BY id",
+        "SELECT action,reason,revision,occurred_at FROM l08_audit WHERE resource_id=$1 AND action IN ('reserve','allocate','allocate-job','payment-attempt','payment-confirmed','payment-notified','payment-hold','expiry-fence','expiry-release','pre-release-intake') ORDER BY id",
         order_id,
     )
     return {"order": order_view(row), "history": [dict(r) for r in records]}
