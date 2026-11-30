@@ -812,7 +812,7 @@ await journey('C1', 'search', async (page, facts) => {
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
 const LANDING = 'L432';
-const RELOOK = ['L5103', 'L435'].includes(LANDING);
+const RELOOK = ['L5103', 'L435', 'L450'].includes(LANDING);
 const LPAGES = LANDING === 'D098' ? [] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
@@ -1117,14 +1117,15 @@ if (['D098', 'L432'].includes(LANDING) || RELOOK) await journey('L', 'demo-perso
         const tab = clip(await tabs.nth(i).innerText().catch(() => ''), 30);
         await tabs.nth(i).click({timeout: 4000}).catch(() => {});
         await page.waitForTimeout(700);
-        const input = page.locator('main input[type=checkbox]:not(:checked):not([disabled])').first();
+        const input = page.locator('.bo-option:not([data-selected=true])').filter({visible: true}).first();
         const one = {tab};
         if (await input.count()) {
-            one.option = clip(await input.evaluate((n) => (n.closest('label, li, article, [class*=option]') || n.parentElement).innerText), 80);
-            const label = page.locator('main label').filter({has: input}).first();
-            await (await label.count() ? label.click({timeout: 4000}) : input.check({timeout: 4000})).catch(async () => input.check({force: true, timeout: 4000}).catch((e) => { one.fail = clip(e.message, 80); }));
+            const card = await input.elementHandle();
+            one.option = clip(await card.evaluate((n) => n.innerText), 80);
+            await input.locator('.bo-option-title').first().click({timeout: 4000}).catch((e) => { one.fail = clip(e.message, 80); });
             await page.waitForTimeout(1500);
-            one.ticked = await input.isChecked().catch(() => null);
+            one.ticked = await card.evaluate((n) => n.getAttribute('data-selected')).catch(() => null);
+            one.prices = await page.evaluate(() => { const h = [...document.querySelectorAll('h2,h3')].find((n) => /Your design|تصميمك/.test(n.innerText)); return h ? (h.parentElement.innerText.match(/[0-9\u0660-\u0669][0-9\u0660-\u0669.,\u066B\u066C]*\s?USD/g) || []) : []; });
             one.design = await designText();
             const now = await look3d();
             one.watchChanged = !!(last && now && !last.equals(now));
@@ -1135,6 +1136,7 @@ if (['D098', 'L432'].includes(LANDING) || RELOOK) await journey('L', 'demo-perso
     facts.picked = picked;
     await picture(page, 'L', 'd098-customize-chosen');
     facts.textFields = await page.locator('main input[type=text], main textarea').count();
+    facts.engravingBlock = await page.locator('.bo-engraving').count();
     facts.engraveWordAnywhere = await page.evaluate(() => /engrav|نقش|حفر/i.test(document.body.innerText));
     facts.chosen = await state();
     // The 3D watch: ask for it if it waits behind a button, then turn it by drag and keys.
@@ -1247,6 +1249,17 @@ if (LANDING === 'L399' || RELOOK) await journey('L', 'demo-lab', async (page, al
                 barText: (all('.lab-bar')[0]?.innerText || '').replace(/\s+/g, ' ').slice(0, 300),
                 openButtons: all('.lab-panel button, .lab-bar button').map((node) => node.innerText.trim()).filter((label) => /open this page/i.test(label)).length,
                 overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                content: ['main', '.bt-shell-content'].map((q) => { const n = document.querySelector(q); if (!n) return `${q} none`; const r = n.getBoundingClientRect(); return `${q} ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`; }),
+                labButtons: all('.lab-panel button, .lab-panel a, .lab-bar button, .lab-bar a').map((n) => {
+                    const r = n.getBoundingClientRect();
+                    let left = r.left, top = r.top, right = r.right, bottom = r.bottom;
+                    for (let up = n.parentElement; up && up !== document.documentElement; up = up.parentElement) { const st = getComputedStyle(up); if (/(auto|scroll|hidden|clip)/.test(st.overflowY + st.overflowX)) { const f = up.getBoundingClientRect(); left = Math.max(left, f.left); top = Math.max(top, f.top); right = Math.min(right, f.right); bottom = Math.min(bottom, f.bottom); } }
+                    const inView = r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+                    const whole = Math.abs(left - r.left) < 1 && Math.abs(top - r.top) < 1 && Math.abs(right - r.right) < 1 && Math.abs(bottom - r.bottom) < 1;
+                    const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+                    const topNode = inView ? document.elementFromPoint(cx, cy) : null;
+                    return {label: (n.getAttribute('aria-label') || n.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30), inView, whole, onTop: !!topNode && (topNode === n || n.contains(topNode))};
+                }).slice(0, 12),
                 covers: (() => {
                     const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
                     // Only the part of a target its scroll frames let show can be covered.
@@ -1287,6 +1300,16 @@ if (LANDING === 'L399' || RELOOK) await journey('L', 'demo-lab', async (page, al
             one.opened = await look();
             await picture(page, 'L', `${tag}-demo-${name}-open`);
             if (RELOOK) { await toEnd(); one.openedEnd = await look(); await picture(page, 'L', `${tag}-demo-${name}-open-end`); }
+            if (LANDING === 'L450') {
+                await toTop();
+                const hide = page.locator('.lab-panel button, .lab-bar button').filter({hasText: /^\s*(Hide|إخفاء|أخفِ|اخف)/}).first();
+                one.hideFound = await hide.count() > 0;
+                one.hideLabels = await page.locator('.lab-panel button, .lab-bar button').evaluateAll((ns) => ns.map((n) => (n.getAttribute('aria-label') || n.innerText).replace(/\s+/g, ' ').trim().slice(0, 30)).slice(0, 12));
+                if (one.hideFound) { await hide.click({timeout: 4000}).catch((e) => { one.hideFail = clip(e.message, 100); }); await page.waitForTimeout(900); }
+                one.hidden = await look();
+                await picture(page, 'L', `${tag}-demo-${name}-hidden`);
+                await toEnd(); one.hiddenEnd = await look(); await picture(page, 'L', `${tag}-demo-${name}-hidden-end`); await toTop();
+            }
         }
     }
     facts.errors = [...new Set(errors)].slice(0, 6);
