@@ -1,8 +1,0 @@
-{
-  "version": 1,
-  "id": "L22.messages",
-  "dependencies": ["fastapi", "asyncpg", "httpx", "pillow"],
-  "routes": ["routes.py:router"],
-  "migrations": ["migrations/L22_0001_messages.sql"],
-  "workers": ["routes.py:close_clients"]
-}

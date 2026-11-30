@@ -6,9 +6,9 @@
 .request-snapshot{margin:0}.request-snapshot dd{margin:0;color:var(--muted-foreground)}.request-snapshot dt{font-weight:var(--ds-weight-strong)}
 .request-option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ds-space-3)}
 .request-readiness{list-style:none;display:grid;gap:0;padding:0;margin:0}
-.request-readiness li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--ds-space-3);border-block-start:0.0625rem solid var(--border);padding-block:var(--ds-space-3);font-size:0.8125rem}
-.request-readiness li strong{font-weight:var(--ds-weight-strong)}
-.request-readiness li span{font-size:0.75rem;color:var(--muted-foreground)}
+.request-readiness li{display:flex;justify-content:space-between;align-items:baseline;gap:var(--ds-space-3);border-block-start:0.0625rem solid var(--border);padding-block:var(--ds-space-3);font-size:0.8125rem}
+.request-readiness li>span{min-inline-size:0}
+.request-readiness li strong{display:block;font-weight:var(--ds-weight-strong)}
 .request-list{min-inline-size:0}
 .request-list-row{padding-block:var(--ds-space-3);border-block-start:0.0625rem solid var(--border)}
 .request-list-row button{justify-content:flex-start;inline-size:100%;block-size:auto;white-space:normal;overflow-wrap:anywhere;text-align:start}
@@ -18,9 +18,6 @@
 .request-tools{display:flex;gap:var(--ds-space-2);flex-wrap:wrap}
 .request-form fieldset{border:0;border-block-start:0.0625rem solid var(--border);padding:var(--ds-space-4) 0 0;min-inline-size:0}
 .request-form .request-submission-fence{border:0;padding:0;margin:0;display:grid;gap:var(--ds-space-4)}
-/* One column that may be narrower than its contents; on a phone the two route names wrap instead of widening every field. */
-.request-form .request-submission-fence{grid-template-columns:minmax(0,1fr)}
-.request-form .pg-toggle{max-inline-size:100%;flex-wrap:wrap}
 .request-form legend{font-size:0.875rem;font-weight:var(--ds-weight-strong)}
 .request-form fieldset p{font-size:0.75rem;color:var(--muted-foreground);margin-block-end:var(--ds-space-3)}
 @container(max-width:48rem){.request-grid{grid-template-columns:minmax(0,1fr)}}

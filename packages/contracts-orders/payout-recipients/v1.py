@@ -13,8 +13,7 @@ class Change(BaseModel):
     expected_revision: StrictInt = Field(ge=0)
     method: Literal['bank', 'whish', 'omt']
     reference: str = Field(pattern=r'^synthetic_[a-zA-Z0-9_-]{1,64}$')
-    # The single-use proof identity's two-factor module issued for exactly this change.
-    proof_id: str = Field(pattern=r'^[A-Za-z0-9_-]{16,80}$')
+    proof_id: UUID
 
 class Result(BaseModel):
     model_config = ConfigDict(extra='forbid')

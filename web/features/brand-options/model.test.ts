@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Configuration, SelectionWrite } from '@contracts/contracts-catalog/options';
-import { engravingLines, matchesAcknowledgedSelection, priceChange } from './model';
+import { matchesAcknowledgedSelection } from './model';
 const body: SelectionWrite = {brand_id:'brand',base_model:'base',caliber:'caliber',component:'dial',option_id:'option',option_revision:3,expected_revision:7,reference_ids:['a','b']};
 const configuration = (): Configuration => ({
   id:'config',brand_id:'brand',base_model:'base',caliber:'caliber',revision:8,state:'saved_not_submitted',feasibility:'not_assessed',reference_ids:['a','b'],updated_at:'2026-11-04T06:00:00Z',
@@ -22,32 +22,5 @@ describe('uncertain selection reconciliation', () => {
       expect(matchesAcknowledgedSelection(configuration(),'dial',{...body,...mismatch})).toBe(false);
     }
     expect(matchesAcknowledgedSelection(configuration(),'material',body)).toBe(false);
-  });
-});
-
-describe('engraving text', () => {
-  it('keeps the lines as they will be engraved', () => {
-    expect(engravingLines('\n  For Rania \r\n1998  \n\n', 3, 24)).toBe('For Rania\n1998');
-    expect(engravingLines('لرانيا', 3, 24)).toBe('لرانيا');
-  });
-  it('refuses text that cannot be engraved as typed', () => {
-    expect(engravingLines('   \n ', 3, 24)).toBeNull();
-    expect(engravingLines('a\n\nb', 3, 24)).toBeNull();
-    expect(engravingLines('a\nb\nc\nd', 3, 24)).toBeNull();
-    expect(engravingLines('x'.repeat(25), 3, 24)).toBeNull();
-    expect(engravingLines('a‮b', 3, 24)).toBeNull();
-  });
-  it('counts a character outside the basic plane once', () => {
-    expect(engravingLines('\u{1F570}'.repeat(24), 3, 24)).not.toBeNull();
-  });
-  it('has no price change of its own', () => {
-    expect(priceChange('engraving', {position:'case_back',max_lines:3,max_line_length:24})).toBeNull();
-  });
-  it('treats a changed engraving as a different selection', () => {
-    const body = {brand_id:'b',base_model:'m',caliber:'c',component:'case',option_id:'o',option_revision:1,expected_revision:0,reference_ids:[],engraving_text:'A'} as SelectionWrite;
-    const saved = {kind:'engraving',component:'case',option_id:'o',option_revision:1,reference_ids:[],engraving_text:'B'};
-    const config = {revision:1,brand_id:'b',base_model:'m',caliber:'c',selections:[saved]} as unknown as Configuration;
-    expect(matchesAcknowledgedSelection(config, 'engraving', body)).toBe(false);
-    expect(matchesAcknowledgedSelection(config, 'engraving', {...body, engraving_text:'B'})).toBe(true);
   });
 });

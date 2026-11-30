@@ -9,17 +9,15 @@ export type FactorCommand = {
   action?: SensitiveAction; record_id?: string; record_revision?: number; organization_id?: string | null;
 };
 const base = '/api/web/v1/identity/v1/two-factor';
-/** The current factor state and revision; a protected change asks it just before collecting a code. */
-export async function factorStatus(fingerprint: string, signal?: AbortSignal): Promise<Status> {
-  const result = await authenticatedRequest<Status>(base, {signal, accessFingerprint: fingerprint});
-  if (result.schema_version !== 1 || !Number.isSafeInteger(result.revision) || result.revision < 0 ||
-      !['empty', 'enrolling', 'enabled', 'pending'].includes(result.state)) throw new Error('unavailable');
-  return {schema_version: 1, revision: result.revision, state: result.state};
-}
 export const statusRead = definePageRead({
   key: (fingerprint: string) => ['two-factor-status-v1', fingerprint],
   warm: 'open-only', fresh: 0,
-  ask: (signal, fingerprint: string) => factorStatus(fingerprint, signal),
+  ask: async (signal, fingerprint: string): Promise<Status> => {
+    const result = await authenticatedRequest<Status>(base, {signal, accessFingerprint: fingerprint});
+    if (result.schema_version !== 1 || !Number.isSafeInteger(result.revision) || result.revision < 0 ||
+        !['empty', 'enrolling', 'enabled', 'pending'].includes(result.state)) throw new Error('unavailable');
+    return {schema_version: 1, revision: result.revision, state: result.state};
+  },
 });
 export async function submitFactor(command: FactorCommand, fingerprint: string): Promise<TwoFactorResult> {
   const result = await authenticatedRequest<TwoFactorResult>(base, {

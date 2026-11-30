@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 import asyncpg
 from fastapi import APIRouter, Query, Request, Response
-from bt_contracts.catalog.options import EngravingDetails, Kind, OptionWrite, SelectionWrite, engraving_text
+from bt_contracts.catalog.options import Kind, OptionWrite, SelectionWrite
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_contracts_core.models import EventEnvelope
 from bt_events import enqueue
@@ -42,7 +42,6 @@ ERROR_AR = {
     "reference_too_large": "يجب ألا يتجاوز حجم الصورة ميبيبايت واحداً. اختر صورة أصغر.",
     "reference_limit": "يسمح التكوين بثلاث صور مرجعية خاصة كحد أقصى.",
     "operation_unavailable": "لا يتوفر إيصال للعرض. أعد محاولة العملية بالمرجع نفسه.",
-    "invalid_engraving": "تحقق من نص النقش: عدد الأسطر وطول كل سطر، ثم أعد الحفظ.",
 }
 
 
@@ -141,7 +140,7 @@ async def owned(tx, configuration_id, owner):
 
 async def snapshot(tx, config):
     rows = await tx.fetch(
-        """SELECT s.kind,s.component,s.option_id,s.option_revision,s.reference_ids,s.engraving_text,o.definition,
+        """SELECT s.kind,s.component,s.option_id,s.option_revision,s.reference_ids,o.definition,
         (SELECT max(n.revision) FROM l10_options n WHERE n.brand_id=s.brand_id AND n.kind=s.kind AND n.option_id=s.option_id) AS latest_revision
         FROM l10_selections s JOIN l10_options o ON (o.brand_id,o.kind,o.option_id,o.revision)=
         (s.brand_id,s.kind,s.option_id,s.option_revision) WHERE s.configuration_id=$1 ORDER BY s.kind,s.component""",
@@ -174,7 +173,6 @@ async def snapshot(tx, config):
                 "current": r["option_revision"] == r["latest_revision"]
                 and decode(r["definition"])["available"]
                 and active_definition(r["kind"], decode(r["definition"])),
-                **({"engraving_text": r["engraving_text"]} if r["kind"] == "engraving" else {}),
             }
             for r in rows
         ],
@@ -183,16 +181,7 @@ async def snapshot(tx, config):
 
 @router.get("/brands")
 async def list_brands(request: Request, after: UUID | None = None):
-    page = await localized_dependency(dependencies.brands, request, after)
-    ids = [UUID(item["organization_id"]) for item in page["items"]]
-    async with request.app.state.pool.acquire() as tx:
-        rows = await tx.fetch(
-            "SELECT brand_id,array_agg(DISTINCT kind ORDER BY kind) AS kinds FROM l10_options WHERE brand_id=ANY($1::uuid[]) GROUP BY brand_id",
-            ids,
-        )
-    # The kinds each brand has published, so a page can tell a full configurator from a single engraving line.
-    kinds = {str(row["brand_id"]): list(row["kinds"]) for row in rows}
-    return {**page, "items": [{**item, "option_kinds": kinds.get(item["organization_id"], [])} for item in page["items"]]}
+    return await localized_dependency(dependencies.brands, request, after)
 
 
 @router.get("/brands/{brand_id}")
@@ -331,11 +320,7 @@ async def select(configuration_id: UUID, kind: Kind, body: SelectionWrite, reque
     if "buyer" not in principal.roles:
         raise error("forbidden", "A buyer account is required.", 403)
     key, owner = operation_key(request), principal.actor.subject_id
-    # An unset engraving text is left out, so a replay of a choice saved before engraving keeps its fingerprint.
-    fingerprint = digest({"select": str(configuration_id), "kind": kind,
-                          **body.model_dump(mode="json", exclude={"engraving_text"} if body.engraving_text is None else set())})
-    if (kind == "engraving") != (body.engraving_text is not None):
-        raise error("invalid_engraving", "Engraving text goes with an engraving choice only.", 422)
+    fingerprint = digest({"select": str(configuration_id), "kind": kind, **body.model_dump(mode="json")})
     async with unit_of_work(request.app.state.pool, lock_key=f"l10-op:{owner}:{key}") as tx:
         await localized_dependency(dependencies.brand, request, body.brand_id)
         old = await replay(tx, owner, key, fingerprint)
@@ -376,13 +361,6 @@ async def select(configuration_id: UUID, kind: Kind, body: SelectionWrite, reque
             or body.caliber not in definition["calibers"]
         ):
             raise error("unsupported_option", "This option is unavailable for the selected component, base or caliber.")
-        text = None
-        if kind == "engraving":
-            try:
-                limits = EngravingDetails.model_validate(definition["details"])
-                text = engraving_text(body.engraving_text, limits.max_lines, limits.max_line_length)
-            except ValueError:
-                raise error("invalid_engraving", "Check the engraving lines and their length.", 422) from None
         if body.reference_ids:
             if kind != "dial" or len(set(body.reference_ids)) != len(body.reference_ids):
                 raise error("unsafe_reference", "References are only supported for a dial design.", 422)
@@ -404,10 +382,9 @@ async def select(configuration_id: UUID, kind: Kind, body: SelectionWrite, reque
                 body.caliber,
             )
         await tx.execute(
-            """INSERT INTO l10_selections(configuration_id,kind,component,brand_id,option_id,option_revision,reference_ids,engraving_text)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(configuration_id,kind,component) DO UPDATE SET
-            option_id=excluded.option_id,option_revision=excluded.option_revision,reference_ids=excluded.reference_ids,
-            engraving_text=excluded.engraving_text""",
+            """INSERT INTO l10_selections(configuration_id,kind,component,brand_id,option_id,option_revision,reference_ids)
+            VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(configuration_id,kind,component) DO UPDATE SET
+            option_id=excluded.option_id,option_revision=excluded.option_revision,reference_ids=excluded.reference_ids""",
             configuration_id,
             kind,
             body.component,
@@ -415,7 +392,6 @@ async def select(configuration_id: UUID, kind: Kind, body: SelectionWrite, reque
             body.option_id,
             body.option_revision,
             body.reference_ids,
-            text,
         )
         config = await tx.fetchrow(
             "UPDATE l10_configurations SET revision=revision+1,updated_at=now() WHERE id=$1 RETURNING *",

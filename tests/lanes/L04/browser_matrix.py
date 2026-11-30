@@ -71,7 +71,7 @@ def main():
 
     evidence['disclosureStates']=[]
     for locale in ('en','ar'):
-        for identifier, expected in ((listing_id(1),'REF-TEST-36'),(listing_id(2),'The platform checked this business.' if locale=='en' else 'تحققت المنصة من هذا النشاط التجاري.'),(listing_id(3),'The business check could not be confirmed.' if locale=='en' else 'تعذر تأكيد التحقق من النشاط التجاري.')):
+        for identifier, expected in ((listing_id(1),'REF-TEST-36'),(listing_id(2),'This business was onboarded by the platform.' if locale=='en' else 'هذا النشاط التجاري معتمد على المنصة.'),(listing_id(3),'Business onboarding could not be confirmed.' if locale=='en' else 'تعذر تأكيد اعتماد النشاط التجاري.')):
             chrome(session,'open',f'http://localhost:3044/{locale}/watches/{identifier}')
             check(chrome(session,'eval',f'() => document.querySelector("main").textContent.includes({json.dumps(expected)})'),'modified/business disclosure state')
             evidence['disclosureStates'].append({'locale':locale,'id':identifier})

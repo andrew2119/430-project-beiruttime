@@ -1,65 +1,18 @@
-.messages-stack,
-.messages-list {
+.l22-conversation,
+.l22-message-list {
   display: grid;
-  gap: var(--bt-gap-block);
+  gap: var(--space-4);
   min-inline-size: 0;
 }
-.messages-stack bdi,
-.messages-body {
+.l22-conversation p,
+.l22-conversation bdi {
   overflow-wrap: anywhere;
 }
-/* A link back stays the size of its words instead of stretching across the column. */
-.messages-stack > a {
-  justify-self: start;
-}
-.messages-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--bt-gap-cluster);
-}
-.messages-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.messages-bubble {
-  display: grid;
-  gap: var(--bt-gap-row);
-  justify-items: start;
-  justify-self: start;
-  max-inline-size: min(100%, 34rem);
-  padding: var(--bt-gap-cluster);
-  border-radius: var(--radius-md);
-  background: var(--muted);
-  min-inline-size: 0;
-}
-.messages-bubble[data-mine='true'] {
-  justify-self: end;
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.messages-body {
+.l22-message-body {
   white-space: pre-wrap;
 }
-.messages-photo {
-  margin: 0;
-  max-inline-size: 100%;
-}
-.messages-photo canvas {
-  display: block;
-  max-inline-size: 100%;
-  block-size: auto;
-  border-radius: var(--radius-sm);
-}
-.messages-photo canvas[hidden] {
-  display: none;
-}
-.messages-file {
-  display: grid;
-  gap: var(--bt-gap-row);
-}
-.messages-picker {
-  max-inline-size: 100%;
-  min-block-size: var(--bt-control-target);
-  font-size: inherit;
+.l22-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
