@@ -36,7 +36,7 @@ class Repository:
         if not row:
             raise Rejected('unavailable')
         return self.engine.read_receipt(command, row['result'],
-                                        self.engine.open(command.subject_id, row['data']), authority)
+                                        self.engine.open(command.subject_id, row['data']), authority, int(self.clock()))
 
     async def execute(self, command):
         try:
@@ -55,7 +55,7 @@ class Repository:
         if row['digest'] != self.engine.digest(command.model_dump_json()):
             raise Rejected('conflict')
         return self.engine.read_receipt(command, row['result'],
-                                        self.engine.open(command.subject_id, row['data']), authority)
+                                        self.engine.open(command.subject_id, row['data']), authority, int(self.clock()))
 
     async def _execute(self, command):
         authority = await self.authority(command)
@@ -90,7 +90,7 @@ class Repository:
                 if prior:
                     if prior['digest'] != digest:
                         raise Rejected('conflict')
-                    return self.engine.read_receipt(command, prior['result'], state, authority)
+                    return self.engine.read_receipt(command, prior['result'], state, authority, now)
                 if state['revision'] != command.expected_revision:
                     raise Rejected('stale_revision')
                 result = self.engine.apply(command, authority, state, now)
