@@ -93,3 +93,23 @@ async def test_runtime_role_cannot_rewrite_its_ledger_row(database_url, database
         assert await conn.fetchval('SELECT count(*) FROM l19_authorized_work_jobs') == 1
     finally:
         await conn.close()
+
+
+@pytest.mark.asyncio
+async def test_the_quality_check_migration_adds_one_table_reruns_and_comes_out_alone(database_owner_url):
+    await db.migrate(database_owner_url, MODULES)
+    await run(database_owner_url, ROW)
+    before = await snapshot(database_owner_url)
+    migration = (MODULE / 'migrations/L19_0004_job_quality_checks.sql').read_text()
+    await run(database_owner_url, migration)
+    assert await snapshot(database_owner_url) == before
+    downgrade = (MODULE / 'downgrade/L19_0004_job_quality_checks.sql').read_text()
+    await run(database_owner_url, downgrade)
+    await run(database_owner_url, downgrade)
+    tables, counts, ledger = await snapshot(database_owner_url)
+    step = 'L19.authorized-work/L19_0004_job_quality_checks.sql'
+    assert before[0] - tables == {'l19_authorized_work_checks'} and tables <= before[0]
+    assert set(before[2]) - set(ledger) == {step}
+    assert counts['l19_authorized_work_jobs'] == 1
+    await db.migrate(database_owner_url, MODULES)
+    assert await snapshot(database_owner_url) == before

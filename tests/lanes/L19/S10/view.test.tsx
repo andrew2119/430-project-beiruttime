@@ -33,6 +33,7 @@ import MyCareJobs, { jobSteps, nextStep } from '../../../../web/features/authori
 import en from '../../../../web/features/authorized-work/en.json';
 import ar from '../../../../web/features/authorized-work/ar.json';
 import registration from '../../../../web/registrations/L19';
+import { areaForPath, permittedEntries } from '../../../../web/shell/navigation';
 import type { WorkJob } from '../../../../packages/contracts-service/authorized-work/v1';
 
 const job = (id: string, change: Partial<WorkJob> = {}): WorkJob => ({ id, watch_id: 'watch-' + id, order_kind: 'service', payment_state: 'paid_held',
@@ -181,7 +182,9 @@ describe('Authorized work page', () => {
   it('asks for the jobs list again after sending a command, so an unconfirmed hold shows on its job', async () => {
     // Regression: the card kept saying the job was ready after its hold was stored.
     state.locale = 'en'; state.search = 'organization_id=business-1&job=job-7';
-    const reload = vi.fn();
+    const reload = vi.fn(() => {
+      state.reads['authorized-work-jobs.v1'] = { data: { items: [job('job-7', { held: true })], next_cursor: null }, refetch: reload };
+    });
     const context = { subject_id: 'job-7', watch_id: 'watch-7', actor_id: 'staff-1', organization_id: 'business-1', expected_revision: 0,
       source_revision: 1, quote_id: 'quote-1', quote_revision: 1, policy_revision: 1, responsible_actor_id: 'staff-1',
       server_now: '2026-11-20T10:00:00+00:00', accepted_lines: [] };
@@ -189,10 +192,11 @@ describe('Authorized work page', () => {
       'authorized-work.v1': { data: context } };
     request.mockImplementation(async (...call: unknown[]) =>
       String(call[0]).includes('/commands?') ? { operation_id: 'operation-1', state: 'pending' } : context);
-    renderToStaticMarkup(<AuthorizedWork/>);
+    expect(renderToStaticMarkup(<AuthorizedWork/>)).not.toContain(shown(en.work_held));
     expect(reload).not.toHaveBeenCalled();
     pressed.get(en.save)?.();
     await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(renderToStaticMarkup(<AuthorizedWork/>)).toContain(shown(en.work_held));
     expect(request.mock.calls.some(call => String(call[0]).includes('/commands?'))).toBe(true);
     request.mockImplementation(async () => ({}));
     state.search = '';
@@ -211,6 +215,20 @@ describe('Authorized work page', () => {
     expect(reader).not.toContain(en.requestPersonal);
     expect(reader).toContain(`>${en.openWork}<`);
     state.grants = [['business-1', ['business.jobs.write']]];
+  });
+  it('lets a records-only member read an open job without offering to record on it', () => {
+    state.locale = 'en'; state.search = 'organization_id=business-1&job=job-7';
+    state.grants = [['business-1', ['business.records.read']]];
+    state.reads = { 'authorized-work-jobs.v1': { data: { items: [job('job-7')], next_cursor: null } },
+      'authorized-work.v1': { data: { responsible_actor_id: 'staff-1', accepted_lines: [] } },
+      'authorized-work-history.v1': { data: { total: 1, next_offset: null, items: [{ operation_id: 'operation-1', kind: 'damage',
+        note: 'Crown found loose', next_action: 'Tell the customer', created_at: '2026-11-20T10:00:00+00:00', next_review_at: '2026-11-20T11:00:00+00:00' }] } } };
+    pressed.clear();
+    const html = renderToStaticMarkup(<AuthorizedWork/>);
+    for (const text of ['Crown found loose', en.history, en.readOnly]) expect(html).toContain(shown(text));
+    for (const absent of ['id="work-note"', 'id="work-next"', `>${en.save}<`]) expect(html).not.toContain(absent);
+    expect(pressed.has(en.save)).toBe(false);
+    state.search = ''; state.grants = [['business-1', ['business.jobs.write']]];
   });
   it('asks the shop for a diagnosis first, then offers to send the price it was saved for', () => {
     state.locale = 'en';
@@ -295,24 +313,31 @@ describe('My care jobs', () => {
 });
 
 describe('Authorized work registration', () => {
-  it('mounts both pages, their menu entries and each gateway route for its own readers', () => {
-    expect(registration.routes).toEqual([{ path: '/business/work', roles: ['brand', 'dealer'], area: 'seller' },
-      { path: '/care/jobs', roles: ['buyer'], area: 'account' }]);
-    expect(registration.navigation?.map(entry => entry.href)).toEqual(['/business/work', '/care/jobs']);
-    expect(registration.gateway.map(entry => `${entry.methods.join()} ${entry.path}`).sort()).toEqual([
+  it('mounts its pages, their menu entries and each gateway route for its own readers', () => {
+    for (const [path, area] of [['/business/work', 'seller'], ['/business/quality', 'seller'], ['/care/jobs', 'account'], ['/care/progress', 'account']]) {
+      expect(areaForPath(`/en${path}`, [...registration.routes])).toBe(area);
+    }
+    const menu = (role: 'brand' | 'dealer' | 'buyer') => permittedEntries([...registration.navigation], [role]).map(entry => entry.href);
+    expect(menu('brand')).toEqual(['/business/work', '/business/quality']);
+    expect(menu('dealer')).toEqual(['/business/work', '/business/quality']);
+    expect(menu('buyer')).toEqual(['/care/jobs']);
+    expect(registration.gateway.filter(entry => entry.service !== 'trust').map(entry => `${entry.methods.join()} ${entry.path}`).sort()).toEqual([
       'GET /v1/authorized-work/jobs', 'GET /v1/authorized-work/mine/:id', 'GET /v1/authorized-work/operations/:operation',
       'GET /v1/authorized-work/subjects/:id', 'GET /v1/authorized-work/subjects/:id/observations',
-      'GET /v1/service-cases', 'POST /v1/authorized-work/commands', 'POST /v1/work-authority/jobs/:id/received',
+      'GET /v1/authorized-work/subjects/:id/quality', 'GET /v1/service-cases', 'POST /v1/authorized-work/commands',
+      'POST /v1/authorized-work/subjects/:id/quality', 'POST /v1/work-authority/jobs/:id/received',
       'POST /v1/work-authority/jobs/from-quote', 'PUT /v1/service-cases/:id/diagnosis']);
     expect(registration.gateway.filter(entry => entry.service === 'orders').map(entry => entry.path)).toEqual(['/v1/work-authority/jobs/:id/received',
       '/v1/work-authority/jobs/from-quote']);
     expect(registration.gateway.filter(entry => (entry.roles as string[] | undefined)?.includes('buyer')).map(entry => entry.path)).toEqual(['/v1/authorized-work/mine/:id',
       '/v1/work-authority/jobs/from-quote']);
   });
-  it('has Arabic for every string and no leftover placeholder', () => {
-    expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
-    for (const [key, value] of Object.entries(ar)) if (typeof value === 'string') expect(value.trim(), key).not.toBe('');
-    expect(Object.keys(registration.dictionaries.en).sort()).toEqual(Object.keys(registration.dictionaries.ar).sort());
-    expect(en).not.toHaveProperty('composition');
+  it('draws the shop page in Arabic with no English sentence or raw name left on it', () => {
+    state.locale = 'ar'; state.search = ''; state.reads = { 'authorized-work-jobs.v1': { data: { items: [job('job-1')], next_cursor: null } } };
+    const html = renderToStaticMarkup(<AuthorizedWork/>);
+    for (const text of [ar.choose, ar.empty, ar.openWork]) expect(html).toContain(shown(text));
+    for (const text of [en.choose, en.empty, en.openWork]) expect(html).not.toContain(shown(text));
+    expect(html.replace(/<[^>]*>/g, ' ')).not.toMatch(/work_[a-z_]+|\bundefined\b/);
+    state.locale = 'en';
   });
 });

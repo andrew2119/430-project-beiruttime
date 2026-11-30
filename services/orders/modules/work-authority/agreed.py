@@ -1,8 +1,9 @@
 """The job opened by a customer's agreement to a repair price.
 
-The customer asks Orders to open it. Orders reads the accepted price from Pricing as that customer, checks the
-business is still offering care, and allocates the job through its own guarded steps. One agreement opens one
-job however often it is asked."""
+The customer asks Orders to open it. Orders reads the accepted price from Pricing as that customer, has Pricing
+confirm it still rests on the current request and assessment, checks the business is still offering care, and
+allocates the job through its own guarded steps. One agreement opens one job however often it is asked, and a
+second price for the same repair opens nothing while the earlier job still holds."""
 from datetime import datetime, timedelta, timezone
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -12,12 +13,21 @@ from bt_bulkheads import Unavailable
 from bt_contracts.orders.allocation.guarded_v3 import CurrentJobDecision, JobBinding
 from bt_contracts.orders.journal.v2 import AcceptedMoney
 from bt_contracts_core.errors import AccessDenied, PublicError
+from service_app.exact_quote import upstream
 from service_app.orders_dependencies import clients, principal
 from .routes import sibling
 
 router = APIRouter(prefix="/v1/work-authority", tags=["work-authority-v1"])
 allocate_job = sibling("L08.allocation", "allocation", "commitment/jobs.py:allocate_job")
 SOURCE = uuid5(NAMESPACE_URL, "beirut-time:orders:repair-quote-job")
+# Another live job of this request, at any business: still to be paid, or holding payment for any of these
+# diagnosed lines. A diagnosis saved again with the same lines keeps their references.
+SAME_REPAIR = """SELECT 1 FROM l13_job_bindings b JOIN l08_orders o ON o.id=b.order_id
+    JOIN l08_watches w ON w.id=o.watch_id
+    WHERE b.binding->>'request_id'=$1 AND o.id<>$2
+    AND w.source_id=o.id AND w.status IN ('reserved','fenced')
+    AND (o.state<>'paid_held' OR (b.binding->>'assessment_id'=$3 AND b.binding->'accepted_line_ids' ?| $4::text[]))
+    LIMIT 1"""
 
 
 class Agreement(BaseModel):
@@ -53,8 +63,25 @@ async def ask(request, service, path):
 class AcceptedPrice:
     """The price its customer agreed to, with the member who sent it acting for the business."""
 
-    def __init__(self, money, seller_type):
+    def __init__(self, money, seller_type, listing_id, sample):
         self.money, self.seller_type = money, seller_type
+        self.listing_id, self.sample = listing_id, sample
+
+    async def prepare(self, tx, binding):
+        # Openings of one request run one at a time, so two prices cannot both pass the check below.
+        await tx.execute("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
+                         f"l13-care-request:{binding.request_id}")
+        if await tx.fetchval(SAME_REPAIR, str(binding.request_id), binding.order_id,
+                             str(binding.assessment_id), [str(line) for line in binding.accepted_line_ids]):
+            raise PublicError("job_already_open", "A care job for this repair is already open. See your care jobs.",
+                              status=409)
+        # The customer's own watch, held by the business for this job. It is never listed for sale.
+        await tx.execute(
+            """INSERT INTO l08_watches(id,listing_id,seller_id,organization_id,listing_revision,sale_mode,seller_type,
+            auction_committed,is_demo) VALUES($1,$2,$3,$4,1,'fixed',$5,false,$6) ON CONFLICT(id) DO NOTHING""",
+            binding.watch_id, self.listing_id, binding.actor_id, binding.organization_id,
+            self.seller_type, self.sample,
+        )
 
     async def decision(self, tx, binding, recovery=False):
         return CurrentJobDecision(
@@ -81,6 +108,8 @@ def agreed(quote, quote_id, buyer):
             order_kind="service_job", currency=quote["currency"], price_minor=total, buyer_fee_minor=0,
             seller_commission_minor=fee, seller_net_minor=decision["amounts"]["seller_net_minor"],
             shipping_minor=0, tax_minor=0, payable_minor=total, refundable_max_minor=total,
+            # A separately accepted conditional return line: kept with the job, never part of the total.
+            return_fee_minor=quote["return_fee_minor"] if decision["accepted_fee_lines"]["return_transport"] else None,
         )
         binding = JobBinding(
             operation_key=f"repair-quote.{quote_id}", actor_id=quote["author_id"],
@@ -114,15 +143,15 @@ async def open_job(body: Agreement, request: Request):
     if (business.get("id") != str(binding.organization_id) or business.get("state") != "active"
             or seller_type not in ("dealer", "brand") or "servicing" not in business.get("capabilities", [])):
         raise PublicError("business_unavailable", "This business is not taking care work right now.", status=409)
-    # The customer's own watch, held by the business for this job. It is never listed for sale.
-    await pool.execute(
-        """INSERT INTO l08_watches(id,listing_id,seller_id,organization_id,listing_revision,sale_mode,seller_type,
-        auction_committed,is_demo) VALUES($1,$2,$3,$4,1,'fixed',$5,false,$6) ON CONFLICT(id) DO NOTHING""",
-        binding.watch_id, uuid5(SOURCE, f"{body.quote_id}:listing"), binding.actor_id, binding.organization_id,
-        seller_type, business.get("sample") is True,
-    )
+    # Refused when the request, its assessment or the chosen business changed after the customer agreed.
+    # Pricing also holds the diagnosis for a moment, so neither can change while the job is written.
+    await upstream(request, "pricing",
+                   f"/internal/v3/quotes/{body.quote_id}/validation?buyer_id={person.subject_id}&job_hold=true",
+                   service_auth=True)
     outcome = await allocate_job(pool, binding, request_id=request.state.request_id,
-                                 authority=AcceptedPrice(money, seller_type))
+                                 authority=AcceptedPrice(
+                                     money, seller_type, uuid5(SOURCE, f"{body.quote_id}:listing"),
+                                     business.get("sample") is True))
     if outcome["status"] != "succeeded":
         raise PublicError("job_not_opened", "The job could not be opened. Reload your care jobs.", status=409)
     return {"order_id": str(binding.order_id), "state": outcome["order"]["state"], "created": True}

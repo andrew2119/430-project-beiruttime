@@ -8,13 +8,23 @@ from bt_runtime.app.db import unit_of_work
 HOLDS = ('loss', 'damage', 'material_change')
 # Pre-write refusals that keep an immutable rejection receipt, so a reviewed fresh command can follow.
 DEFINITIVE = ('responsible_actor', 'stale', 'unaccepted_line', 'missing_line', 'unexpected_work', 'missing_action',
-              'future_observation', 'paused')
+              'future_observation', 'paused', 'unpaid',
+              'expired', 'custody_not_current', 'commitment_not_current')
 # Typed refusals a current Orders answer may carry; anything else from a provider is an outage.
 CURRENT = ('denied', 'stale', 'expired', 'unpaid', 'custody_not_current', 'commitment_not_current', 'paused',
            'invalid_cursor')
-PAYMENT = ('paid_held', 'pending', 'unpaid')
+PAYMENT = ('paid_held', 'pending', 'unpaid', 'expired', 'expired_review')
 SCOPE = ('actor_id', 'organization_id', 'subject_id', 'watch_id', 'source_revision', 'quote_id', 'quote_revision',
          'policy_revision')
+# The lines recorded as done for the current price, counting only work recorded after the latest failed check.
+COMPLETED = '''SELECT coalesce(array_agg(DISTINCT line),'{}') FROM
+    l19_authorized_work_operations, unnest(line_ids) AS line
+    WHERE subject_id=$1 AND organization_id=$2 AND watch_id=$3 AND kind='progress'
+    AND source_revision=$4 AND quote_id=$5 AND quote_revision=$6 AND policy_revision=$7
+    AND seq > coalesce((SELECT max(after_seq) FROM l19_authorized_work_checks
+        WHERE subject_id=$1 AND organization_id=$2 AND watch_id=$3 AND NOT passed),0)'''
+PRICE = ('source_revision', 'quote_id', 'quote_revision', 'policy_revision')
+FINDINGS = ('condition', 'fit', 'returned_parts')
 
 
 class Rejected(Exception):
@@ -253,7 +263,8 @@ class Store:
             page = await asyncio.wait_for(self.provider.jobs(organization, limit, cursor), 2)
             items = [{'id': str(UUID(item['id'])), 'watch_id': str(UUID(item['watch_id'])),
                       'order_kind': item['order_kind'], 'payment_state': item['payment_state'], 'custody': item['custody'], 'held': item['held'],
-                      'created_at': datetime.fromisoformat(item['created_at']).isoformat()} for item in page['items']]
+                      'created_at': datetime.fromisoformat(item['created_at']).isoformat(),
+                      **{name: str(UUID(item[name])) for name in ('request_id', 'custody_receipt_id') if item.get(name)}} for item in page['items']]
             following = page['next_cursor']
             if (len(items) > limit or not (following is None or isinstance(following, str))
                     or any(type(item['order_kind']) is not str or item['payment_state'] not in PAYMENT or type(item['custody']) is not bool
@@ -288,11 +299,93 @@ class Store:
             rows = await conn.fetch('''SELECT body FROM l19_authorized_work_operations
                 WHERE subject_id=$1 AND organization_id=$2 AND watch_id=$3 ORDER BY seq LIMIT 50 OFFSET $4''',
                 *values, offset)
-            completed = await conn.fetchval('''SELECT coalesce(array_agg(DISTINCT line),'{}') FROM
-                l19_authorized_work_operations, unnest(line_ids) AS line
-                WHERE subject_id=$1 AND organization_id=$2 AND watch_id=$3 AND kind='progress'
-                AND source_revision=$4 AND quote_id=$5 AND quote_revision=$6 AND policy_revision=$7''',
-                *values, command.source_revision, command.quote_id, command.quote_revision, command.policy_revision)
+            completed = await conn.fetchval(COMPLETED, *values, *(getattr(command, name) for name in PRICE))
         bodies = [json.loads(row['body']) for row in rows]
         return dict(items=bodies, total=total, next_offset=offset + 50 if offset + 50 < total else None,
                     complete=set(command.required_line_ids) <= set(completed), release_eligible=False)
+
+    async def quality(self, subject, actor, organization, now, may_record):
+        """Where a job stands on its quality check, as the signed-in member may see and change it."""
+        auth = await self.scoped(subject, actor, organization, now)
+        async with self.pool.acquire(timeout=2) as conn:
+            return await self._standing(conn, auth, actor, organization, may_record)
+
+    async def check(self, subject, body, actor, organization, now):
+        """Record one check by a member who did none of the work. A failed finding reopens the job.
+
+        A refused check writes nothing. The answer to an already stored check is its job's current standing."""
+        encoded, entry = body.model_dump_json(), (subject, actor, organization)
+        stored = '''SELECT subject_id,actor_id,organization_id,body FROM l19_authorized_work_checks
+            WHERE operation_id=$1'''
+        previous = await self.read('fetchrow', stored, body.operation_id)
+        if previous:
+            if tuple(previous.values()) != (*entry, encoded):
+                raise Rejected('duplicate_conflict')
+            return await self.quality(subject, actor, organization, now, True)
+        # Orders judges it as work, so its incident holds and the permission to work on jobs both apply.
+        auth = await self.current(self.provider.inspect(subject, actor, organization, now))
+        if (auth.subject_id, auth.actor_id, auth.organization_id) != entry or auth.state == 'denied':
+            raise Rejected('denied')
+        if auth.valid_until <= now:
+            raise Rejected('expired')
+        async with unit_of_work(self.pool) as conn:
+            await lock(conn, str(body.operation_id), str(subject))
+            previous = await conn.fetchrow(stored, body.operation_id)
+            if previous:
+                if tuple(previous.values()) != (*entry, encoded):
+                    raise Rejected('duplicate_conflict')
+            else:
+                standing = await self._standing(conn, auth, actor, organization, True)
+                refusal = standing['blocked'] or ('stale' if body.expected_revision != standing['revision'] else None)
+                if refusal:
+                    raise Rejected(refusal, not_applied=True)
+                passed = all(test.passed for test in body.tests) and all(getattr(body, name).passed for name in FINDINGS)
+                await conn.execute('''INSERT INTO l19_authorized_work_checks(operation_id,subject_id,actor_id,
+                    organization_id,watch_id,after_seq,source_revision,quote_id,quote_revision,policy_revision,passed,body)
+                    SELECT $1,$2,$3,$4,$5,max(seq),$6,$7,$8,$9,$10,$11 FROM l19_authorized_work_operations
+                    WHERE subject_id=$2''', body.operation_id, *entry, auth.watch_id,
+                    *(getattr(auth, name) for name in PRICE), passed, encoded)
+                await conn.execute('''UPDATE l19_authorized_work_jobs SET revision=revision+1,
+                    updated_at=clock_timestamp() WHERE subject_id=$1''', subject)
+            return await self._standing(conn, auth, actor, organization, True)
+
+    async def _standing(self, conn, auth, actor, organization, may_record):
+        values = (auth.subject_id, organization, auth.watch_id)
+        # The revision is read first: anything recorded after it makes a check built on this answer stale.
+        job = await conn.fetchrow('SELECT revision,paused FROM l19_authorized_work_jobs WHERE subject_id=$1',
+                                  auth.subject_id)
+        checks = await conn.fetch('''SELECT actor_id,after_seq,source_revision,quote_id,quote_revision,
+            policy_revision,passed,body,created_at FROM l19_authorized_work_checks
+            WHERE subject_id=$1 AND organization_id=$2 AND watch_id=$3 ORDER BY seq DESC LIMIT 20''', *values)
+        work = await conn.fetch('''SELECT seq,actor_id,body FROM l19_authorized_work_operations
+            WHERE subject_id=$1 AND organization_id=$2 AND watch_id=$3 AND kind='progress' ORDER BY seq''', *values)
+        completed = await conn.fetchval(COMPLETED, *values, *(getattr(auth, name) for name in PRICE))
+        complete = bool(work) and set(auth.required_line_ids) <= set(completed)
+        paused = bool(job and job['paused'])
+        latest = checks[0] if checks else None
+        if paused:
+            status = 'paused'
+        elif not complete:
+            status = 'reopened' if latest and not latest['passed'] else 'work_open'
+        elif (latest and latest['passed'] and work[-1]['seq'] <= latest['after_seq']
+              and all(latest[name] == getattr(auth, name) for name in PRICE)):
+            status = 'passed'
+        else:
+            status = 'awaiting_check'
+        blocked = ('read_only' if not may_record else 'paused' if paused else
+                   'unpaid' if auth.state != 'authorized' or auth.payment_state != 'paid_held' else
+                   'work_not_complete' if not complete else
+                   'already_passed' if status == 'passed' else
+                   'own_work' if any(row['actor_id'] == actor for row in work) else None)
+        returned = [part for row in work for part in json.loads(row['body'])['parts']
+                    if part['disposition'] in ('removed_return', 'unused_return')]
+        records = []
+        for row in checks:
+            entry = json.loads(row['body'])
+            records.append({'checked_at': row['created_at'].isoformat(), 'by_you': row['actor_id'] == actor,
+                            'passed': row['passed'], **{name: entry[name] for name in ('tests', *FINDINGS)}})
+        return {'subject_id': str(auth.subject_id), 'status': status, 'blocked': blocked,
+                'revision': job['revision'] if job else 0,
+                'return_parts': [{name: part[name] for name in ('reference', 'quantity', 'disposition')}
+                                 for part in returned],
+                'checks': records}

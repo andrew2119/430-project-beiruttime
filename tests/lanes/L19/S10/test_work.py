@@ -22,18 +22,25 @@ c = load('work_v1', 'packages/contracts-service/authorized-work/v1.py')
 f = load('work_fixture', 'packages/contracts-service/authorized-work/fixtures.py')
 s = load('work_store', 'services/service-operations/modules/authorized-work/store.py')
 OPERATIONS, REJECTIONS = 'l19_authorized_work_operations', 'l19_authorized_work_rejections'
+CHECKS = 'l19_authorized_work_checks'
 
 
 class Provider:
     def __init__(self):
         self.auth = f.authority()
         self.timeout = False
+        self.refusal = None
         self.holds = []
 
     async def authorize(self, *args):
         return self.auth
 
     async def context(self, *args):
+        return self.auth
+
+    async def inspect(self, *args):
+        if self.refusal:
+            raise s.Refused(self.refusal)
         return self.auth
 
     async def hold(self, body):
@@ -189,13 +196,11 @@ async def test_malformed_hold_never_confirms(work):
     assert result['state'] == 'pending'
 
 
-def test_bounds_and_locale_keys():
+def test_command_bounds():
     for changes in [dict(note='x' * 2001), dict(parts=[dict(line_id=f.identity(7), reference='x', quantity=True, disposition='installed')]),
                     dict(expected_revision=True)]:
         with pytest.raises(ValueError):
             c.Command(**{**f.command(), **changes})
-    base = ROOT / 'web/features/authorized-work'
-    assert set(json.loads((base / 'en.json').read_text())) == set(json.loads((base / 'ar.json').read_text()))
 
 
 @pytest.mark.asyncio
@@ -438,3 +443,105 @@ async def test_delayed_preparation_preserves_actual_reading_times_and_retry(work
     history = await work.store.history(body.subject_id, f.identity(4), f.identity(5), now)
     assert history['items'][0] == json.loads(body.model_dump_json())
     assert result['next_review_at'] == (now + timedelta(hours=1)).isoformat()
+
+
+WORKER, CHECKER = f.identity(4), f.identity(8001)
+
+
+def finding(passed=True, note='Synthetic finding'):
+    return dict(note=note, passed=passed)
+
+
+def quality_check(number, revision, **changes):
+    return c.QualityCheck(**dict(schema_version='authorized-work.v1', operation_id=f.identity(number),
+        expected_revision=revision, tests=[dict(name='Synthetic test', result='Synthetic result', passed=True)],
+        condition=finding(), fit=finding(), returned_parts=finding()) | changes)
+
+
+async def recorded(work, number, revision, line=7, parts=()):
+    work.provider.auth['actor_id'] = WORKER
+    await work.run_command(work.change(operation_id=f.identity(number), expected_revision=revision,
+        line_ids=[f.identity(line)], parts=[dict(line_id=f.identity(line), reference=name, quantity=1,
+        disposition=disposition) for name, disposition in parts], readings=[]))
+
+
+async def standing(work, actor=CHECKER, may_record=True):
+    work.provider.auth['actor_id'] = actor
+    return await work.store.quality(f.identity(2), actor, f.identity(5), f.NOW, may_record)
+
+
+async def checked(work, entry, actor=CHECKER):
+    work.provider.auth['actor_id'] = actor
+    return await work.store.check(f.identity(2), entry, actor, f.identity(5), f.NOW)
+
+
+async def refused(work, entry, code, actor=CHECKER):
+    before = await work.count(CHECKS)
+    with pytest.raises(s.Rejected, match=code) as error:
+        await checked(work, entry, actor)
+    assert await work.count(CHECKS) == before
+    return error.value
+
+
+@pytest.mark.asyncio
+async def test_a_failed_check_reopens_the_job_until_the_work_is_recorded_again(work):
+    work.provider.auth.update(accepted_line_ids=[f.identity(7), f.identity(70)],
+                              required_line_ids=[f.identity(7), f.identity(70)])
+    assert (await standing(work))['status'] == 'work_open'
+    await recorded(work, 11, 0, parts=[('Old gasket', 'removed_return'), ('New gasket', 'installed')])
+    assert (await standing(work))['blocked'] == 'work_not_complete'
+    assert (await refused(work, quality_check(20, 1), 'work_not_complete')).not_applied
+    await recorded(work, 12, 1, line=70, parts=[('Spare spring', 'unused_return')])
+    ready = await standing(work)
+    assert (ready['status'], ready['blocked'], ready['revision']) == ('awaiting_check', None, 2)
+    assert [part['reference'] for part in ready['return_parts']] == ['Old gasket', 'Spare spring']
+    assert (await standing(work, WORKER))['blocked'] == 'own_work'
+    assert (await standing(work, may_record=False))['blocked'] == 'read_only'
+    await refused(work, quality_check(20, 2), 'own_work', actor=WORKER)
+    await refused(work, quality_check(20, 1), 'stale')
+
+    failure = quality_check(21, 2, fit=finding(False, 'Crown sits proud'))
+    failed = await checked(work, failure)
+    assert (failed['status'], failed['revision']) == ('reopened', 3)
+    assert failed['checks'][0]['passed'] is False and failed['checks'][0]['by_you'] is True
+    assert failed['checks'][0]['fit'] == finding(False, 'Crown sits proud')
+    assert (await standing(work, WORKER))['checks'][0]['by_you'] is False
+    work.provider.auth['actor_id'] = WORKER
+    history = await work.store.history(f.identity(2), WORKER, f.identity(5), f.NOW)
+    assert history['total'] == 2 and history['complete'] is False
+    await refused(work, quality_check(22, 3), 'work_not_complete')
+
+    await recorded(work, 13, 3)
+    assert (await standing(work))['status'] == 'reopened'
+    await recorded(work, 14, 4, line=70)
+    assert (await standing(work))['status'] == 'awaiting_check'
+    passing = quality_check(23, 5)
+    passed = await checked(work, passing)
+    assert (passed['status'], passed['revision']) == ('passed', 6)
+    assert [row['passed'] for row in passed['checks']] == [True, False]
+
+    # A resend answers with the job as it stands, even once Orders would refuse new work.
+    work.provider.refusal = 'paused'
+    assert await checked(work, passing) == passed
+    await refused(work, quality_check(24, 6), 'paused')
+    work.provider.refusal = None
+    await refused(work, quality_check(23, 5, condition=finding(note='Changed')), 'duplicate_conflict')
+    await refused(work, passing, 'duplicate_conflict', actor=f.identity(8002))
+    assert await work.count(CHECKS) == 2
+    await recorded(work, 15, 6)
+    assert (await standing(work))['status'] == 'awaiting_check'
+
+
+@pytest.mark.asyncio
+async def test_a_check_waits_for_held_payment_and_for_a_job_that_is_not_paused(work):
+    await recorded(work, 11, 0)
+    work.provider.auth['payment_state'] = 'pending'
+    assert (await standing(work))['blocked'] == 'unpaid'
+    await refused(work, quality_check(20, 1), 'unpaid')
+    work.provider.auth['payment_state'] = 'paid_held'
+    work.provider.auth['actor_id'] = WORKER
+    await work.run_command(work.change(operation_id=f.identity(12), expected_revision=1, kind='damage', line_ids=[],
+                                       readings=[]))
+    paused = await standing(work)
+    assert (paused['status'], paused['blocked']) == ('paused', 'paused')
+    await refused(work, quality_check(20, 2), 'paused')

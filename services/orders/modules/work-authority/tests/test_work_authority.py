@@ -32,7 +32,10 @@ async def orders(database_access):
         token = request.headers.get("Authorization", "").removeprefix("Bearer ")
         if token not in users:
             return httpx.Response(401)
-        if request.url.params.get("organization_id") not in users[token]["organizations"]:
+        named = request.url.params.get("organization_id")
+        if named is None:
+            return httpx.Response(200, json={**users[token], "actor": {**users[token]["actor"], "organization_id": None}})
+        if named not in users[token]["organizations"]:
             return httpx.Response(403)
         return httpx.Response(200, json=users[token])
 
@@ -194,6 +197,27 @@ async def test_authority_reports_payment_not_yet_held(orders, state, expected):
     assert response.status_code == 200 and response.json()["payment_state"] == expected
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", ["awaiting_payment", "payment_unknown"])
+async def test_the_job_list_reads_an_overdue_unpaid_job_as_under_review(orders, state):
+    org = uuid4()
+    _, headers = orders.member(org)
+    item = await orders.job(org, state=state)
+
+    async def listed():
+        response = await orders.client.get("/v1/work-authority/jobs", params={"organization_id": str(org)},
+                                           headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()["items"][0]["payment_state"]
+
+    await orders.owner.execute("UPDATE l08_orders SET deadline=clock_timestamp()+interval '1 hour' WHERE id=$1",
+                               item["order"])
+    assert await listed() == "pending"
+    await orders.owner.execute("UPDATE l08_orders SET deadline=clock_timestamp()-interval '1 second' WHERE id=$1",
+                               item["order"])
+    assert await listed() == "expired_review"
+
+
 async def returning(o, item, trouble):
     """Money leaving a held payment, or a movement left to reconcile, while the order row still says held."""
     movement = uuid4()
@@ -255,6 +279,21 @@ async def test_authority_refuses_a_member_without_the_capability(orders):
     # Reading is allowed with the records permission; working needs the jobs permission.
     assert (await read(orders, org, records_only, item)).status_code == 200
     assert (await read(orders, org, records_only, item, use="work", kind="progress")).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_a_member_who_works_jobs_reads_a_care_arrival_receipt_and_never_a_sales(orders):
+    org = uuid4()
+    _, jobs_only = orders.member(org, (WRITE,))
+    _, nothing = orders.member(org, ())
+    item = await orders.job(org)
+    receipt = await orders.owner.fetchval("SELECT id FROM l08_intake WHERE order_id=$1", item["order"])
+    url = f"/v1/custody/receipts/{receipt}"
+    proof = await orders.client.get(url, headers=jobs_only)
+    assert proof.status_code == 200 and proof.json()["valid"] is True
+    assert (await orders.client.get(url, headers=nothing)).status_code == 403
+    await orders.owner.execute("UPDATE l08_orders SET order_kind='sale' WHERE id=$1", item["order"])
+    assert (await orders.client.get(url, headers=jobs_only)).status_code == 403
 
 
 @pytest.mark.asyncio
@@ -424,7 +463,7 @@ async def test_each_listed_job_carries_the_position_that_resumes_after_it(orders
 async def test_jobs_page_lists_this_business_newest_first(orders):
     org, other = uuid4(), uuid4()
     _, headers = orders.member(org, (RECORDS,))
-    items = [await orders.job(org) for _ in range(3)]
+    items = [await orders.job(org, custody=held) for held in (False, True, True)]
     await orders.job(other)
     await orders.owner.execute("UPDATE l08_orders SET state='expired_released' WHERE id=$1", items[0]["order"])
     actor, writer = orders.member(org)
@@ -444,7 +483,22 @@ async def test_jobs_page_lists_this_business_newest_first(orders):
     assert rows[0] | {"created_at": None, "cursor": None} == {
         "id": str(items[1]["order"]), "watch_id": str(items[1]["watch"]), "order_kind": "service_job",
         "payment_state": "pending", "custody": True, "held": True, "created_at": None, "cursor": None,
+        "request_id": rows[0]["request_id"], "custody_receipt_id": rows[0]["custody_receipt_id"],
     }
+    assert rows[0]["custody_receipt_id"] == str(await orders.owner.fetchval(
+        "SELECT id FROM l08_intake WHERE order_id=$1 ORDER BY revision DESC LIMIT 1", items[1]["order"]))
+    # A lapsed job stays listed while the shop has the watch.
+    await orders.owner.execute("UPDATE l08_orders SET state='expired_fenced' WHERE id=$1", items[2]["order"])
+    lapsed = await orders.client.get(
+        "/v1/work-authority/jobs", params={"organization_id": str(org)}, headers=headers
+    )
+    assert [(row["id"], row["payment_state"]) for row in lapsed.json()["items"]] == [
+        (str(items[2]["order"]), "expired_review"), (str(items[1]["order"]), "pending")]
+    await orders.owner.execute("UPDATE l08_orders SET state='expired_released' WHERE id=$1", items[2]["order"])
+    released = await orders.client.get(
+        "/v1/work-authority/jobs", params={"organization_id": str(org)}, headers=headers
+    )
+    assert [row["payment_state"] for row in released.json()["items"]][0] == "expired"
     forged = await orders.client.get(
         "/v1/work-authority/jobs", params={"organization_id": str(org), "cursor": "not-a-page"}, headers=headers
     )

@@ -302,10 +302,13 @@ async def jobs(
         await scoped(request, organization_id, READ)
         rows = await request.app.state.pool.fetch(
             """SELECT o.id,o.watch_id,o.order_kind,o.state,o.created_at,
-            EXISTS(SELECT 1 FROM l08_intake i WHERE i.order_id=o.id) AS custody,
-            EXISTS(SELECT 1 FROM l19_order_work_holds h WHERE h.order_id=o.id) AS held
+            (SELECT i.id FROM l08_intake i WHERE i.order_id=o.id ORDER BY i.revision DESC LIMIT 1) AS arrival_id,
+            EXISTS(SELECT 1 FROM l19_order_work_holds h WHERE h.order_id=o.id) AS held,
+            COALESCE(o.deadline<=clock_timestamp(),false) AS overdue,
+            b.binding->>'request_id' AS request_id
             FROM l08_orders o JOIN l13_job_bindings b ON b.order_id=o.id
-            WHERE o.organization_id=$1 AND o.state NOT IN ('expired_fenced','expired_released')
+            WHERE o.organization_id=$1 AND (o.state NOT IN ('expired_fenced','expired_released')
+                OR EXISTS(SELECT 1 FROM l08_intake i WHERE i.order_id=o.id))
             AND ($2::timestamptz IS NULL OR (o.created_at,o.id) < ($2,$3))
             ORDER BY o.created_at DESC,o.id DESC LIMIT $4""",
             organization_id, after and after[0], after and after[1], limit + 1,
@@ -313,14 +316,23 @@ async def jobs(
         items = []
         for row in rows[:limit]:
             # One short transaction each, so a list never holds more than one order lock.
-            async with unit_of_work(request.app.state.pool) as tx:
-                paid = await payment(tx, row["id"], row["state"])
+            # Past its deadline and not yet released, a job awaits the outcome of its payment, whichever
+            # side of the expiry step it is on.
+            if row["state"] == "expired_fenced" or (row["state"] in PENDING and row["overdue"]):
+                paid = "expired_review"
+            elif row["state"] == "expired_released":
+                paid = "expired"
+            else:
+                async with unit_of_work(request.app.state.pool) as tx:
+                    paid = await payment(tx, row["id"], row["state"])
             items.append({
                 "id": str(row["id"]),
                 "watch_id": str(row["watch_id"]),
+                "request_id": row["request_id"],
                 "order_kind": row["order_kind"],
                 "payment_state": paid,
-                "custody": row["custody"],
+                "custody": row["arrival_id"] is not None,
+                **({"custody_receipt_id": str(row["arrival_id"])} if row["arrival_id"] else {}),
                 "held": row["held"],
                 "created_at": row["created_at"].isoformat(),
                 "cursor": cursor_for(row),

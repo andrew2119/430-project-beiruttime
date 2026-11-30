@@ -14,6 +14,12 @@ ORDERS_CODES = {'stale': 'stale', 'unpaid': 'unpaid', 'work_held': 'paused', 'cu
                 'commitment_not_current': 'commitment_not_current'}
 
 
+def address(name):
+    """A deployment names a peer BT_<NAME>_URL or <NAME>_API_URL; unset means the local network name."""
+    key = name.upper()
+    return os.getenv(f'BT_{key}_URL') or os.getenv(f'{key}_API_URL') or f'http://{name}:8000'
+
+
 class Malformed(Exception):
     """Orders answered with a shape this module cannot trust: report unavailable, never guess."""
 
@@ -21,10 +27,10 @@ class Malformed(Exception):
 def clients(app):
     if not hasattr(app.state, 'l19_clients'):
         app.state.l19_clients = {
-            'identity': DependencyClient('identity', os.getenv('BT_IDENTITY_URL', 'http://identity:8000'),
+            'identity': DependencyClient('identity', address('identity'),
                                          timeout=1.2, concurrency=4),
             # Orders answers within its own two-second deadline, so the call is allowed exactly that long.
-            'orders': DependencyClient('orders', os.getenv('BT_ORDERS_URL', 'http://orders:8000'),
+            'orders': DependencyClient('orders', address('orders'),
                                        timeout=ORDERS_SECONDS, concurrency=8),
         }
     return app.state.l19_clients
@@ -168,6 +174,9 @@ class OrdersProvider:
 
     async def authorize(self, command, actor, organization, now):
         return await self.read(command.subject_id, organization, use='work', kind=command.kind)
+
+    async def inspect(self, subject, actor, organization, now):
+        return await self.read(subject, organization, use='work', kind='progress')
 
     async def hold(self, command):
         response = await self.orders.request('POST', f'/v1/work-authority/jobs/{command.subject_id}/holds',

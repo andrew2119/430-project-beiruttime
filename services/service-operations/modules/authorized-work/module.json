@@ -12,7 +12,8 @@
     "routes.py:router"
   ],
   "migrations": [
-    "migrations/L19_0002_authorized_work_records.sql"
+    "migrations/L19_0002_authorized_work_records.sql",
+    "migrations/L19_0004_job_quality_checks.sql"
   ],
   "workers": [
     "dependencies.py:run"

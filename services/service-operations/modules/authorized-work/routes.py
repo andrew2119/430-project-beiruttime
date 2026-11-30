@@ -7,7 +7,7 @@ from uuid import UUID
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.routing import APIRoute
-from bt_contracts.service.authorized_work.v1 import Command
+from bt_contracts.service.authorized_work.v1 import Command, QualityCheck
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import require_scope
 from .store import Rejected
@@ -27,6 +27,9 @@ MESSAGES = {
     'duplicate_conflict': 'This operation reference was already used for a different entry.',
     'invalid_page': 'This page is not available.',
     'invalid_cursor': 'This page link is no longer valid. Start from the first page.',
+    'work_not_complete': 'The quality check waits until every agreed line is recorded as done.',
+    'own_work': 'A different staff member must check this job, because you recorded work on it.',
+    'already_passed': 'This job already passed its quality check.',
 }
 CORRECTION = 'Correct the entry and submit it again. Nothing was recorded.'
 
@@ -79,12 +82,17 @@ def create_router(store_dependency, scope_dependency, clock=lambda: datetime.now
             # A held lock or a slow statement is a bounded outage, never a partial write.
             raise rejected(Rejected('unavailable')) from None
 
-    async def post(body: Command, scope=Depends(scope_dependency), store=Depends(store_dependency)):
-        # Checked here before anything is retained, so a member who may only read never leaves a pending entry.
+    def writes(scope):
         try:
             require_scope(scope.principal, WRITE, scope.organization_id)
         except AccessDenied:
-            raise rejected(Rejected('denied')) from None
+            return False
+        return True
+
+    async def post(body: Command, scope=Depends(scope_dependency), store=Depends(store_dependency)):
+        # Checked here before anything is retained, so a member who may only read never leaves a pending entry.
+        if not writes(scope):
+            raise rejected(Rejected('denied'))
         return await invoke(lambda: store.execute(body, scope.actor_id, scope.organization_id, clock()))
 
     async def get(operation_id: UUID, scope=Depends(scope_dependency), store=Depends(store_dependency)):
@@ -107,9 +115,21 @@ def create_router(store_dependency, scope_dependency, clock=lambda: datetime.now
             return await store.steps(subject_id)
         return await invoke(steps)
 
+    async def quality(subject_id: UUID, scope=Depends(scope_dependency), store=Depends(store_dependency)):
+        return await invoke(lambda: store.quality(subject_id, scope.actor_id, scope.organization_id, clock(),
+                                                  writes(scope)))
+
+    async def check(subject_id: UUID, body: QualityCheck, scope=Depends(scope_dependency),
+                    store=Depends(store_dependency)):
+        if not writes(scope):
+            raise rejected(Rejected('denied'))
+        return await invoke(lambda: store.check(subject_id, body, scope.actor_id, scope.organization_id, clock()))
+
     router.add_api_route('/jobs', jobs, methods=['GET'])
     router.add_api_route('/mine/{subject_id}', mine, methods=['GET'])
     router.add_api_route('/subjects/{subject_id}/observations', history, methods=['GET'])
+    router.add_api_route('/subjects/{subject_id}/quality', quality, methods=['GET'])
+    router.add_api_route('/subjects/{subject_id}/quality', check, methods=['POST'])
     router.add_api_route('/subjects/{subject_id}', context, methods=['GET'])
     router.add_api_route('/commands', post, methods=['POST'])
     router.add_api_route('/operations/{operation_id}', get, methods=['GET'])

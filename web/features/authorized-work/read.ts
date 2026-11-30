@@ -1,6 +1,7 @@
 import { definePageRead } from '@/lib/page-speed/definition';
+import { ApiError, request } from '@/lib/api/client';
 import { authenticatedRequest } from '@/features/identity/session';
-import type { WorkContext, WorkJobsPage, WorkOperation } from '@contracts/contracts-service/authorized-work/v1';
+import type { QualityStanding, WorkContext, WorkJobsPage, WorkOperation } from '@contracts/contracts-service/authorized-work/v1';
 
 export const workPath = '/api/web/v1/service-operations/v1/authorized-work';
 // Every call names the one business it acts in; the service never infers it across businesses.
@@ -22,6 +23,26 @@ export const workRead = definePageRead({
   warm:'open-only',fresh:0,
 });
 
+export const qualityRead = definePageRead({
+  key:(fingerprint:string,organization:string,subject:string)=>['authorized-work-quality.v1',fingerprint,organization,subject],
+  ask:(signal:AbortSignal,fingerprint:string,organization:string,subject:string)=>authenticatedRequest<QualityStanding>(
+    `${workPath}/subjects/${encodeURIComponent(subject)}/quality?${scoped(organization)}`,
+    {signal,accessFingerprint:fingerprint}),
+  warm:'open-only',fresh:0,
+});
+/** Each business's public name, from its public record. One that cannot be read is left out. */
+export const businessNamesRead=definePageRead({
+  key:(organizations:string)=>['authorized-work-business-names.v1',organizations],
+  ask:async(signal:AbortSignal,organizations:string)=>Object.fromEntries(await Promise.all(organizations.split(',').map(async id=>{
+    const record=await request<{public_name?:unknown}>(`/api/web/v1/identity/v1/businesses/${encodeURIComponent(id)}`,{signal}).catch(()=>null);
+    return [id,typeof record?.public_name==='string'?record.public_name.trim():''] as const;
+  }))),
+  warm:'open-only',
+});
+export const sendCheck = (fingerprint:string,organization:string,subject:string,body:string)=>authenticatedRequest<QualityStanding>(
+  `${workPath}/subjects/${encodeURIComponent(subject)}/quality?${scoped(organization)}`,
+  {method:'POST',accessFingerprint:fingerprint,headers:{'Content-Type':'application/json'},body});
+
 export const subjectRead = (fingerprint:string,organization:string,subject:string)=>authenticatedRequest<WorkContext>(
   `${workPath}/subjects/${encodeURIComponent(subject)}?${scoped(organization)}`,{accessFingerprint:fingerprint});
 export const sendCommand = (fingerprint:string,organization:string,body:string)=>authenticatedRequest<WorkOperation>(
@@ -36,14 +57,29 @@ export const requestsRead = definePageRead({
     {signal,accessFingerprint:fingerprint}),
   warm:'open-only',fresh:0,
 });
-export type CustomerRequestsPage = {items:{id:string;purpose:'servicing'|'customization';chosen_at:string}[];next_after:string|null};
+export type CustomerRequestsPage = {items:{id:string;purpose:'servicing'|'customization';revision:number;chosen_at:string}[];next_after:string|null};
 export const sendArrival = (fingerprint:string,organization:string,job:string,body:string)=>authenticatedRequest<{recorded:boolean}>(
   `/api/web/v1/orders/v1/work-authority/jobs/${encodeURIComponent(job)}/received?${scoped(organization)}`,
   {method:'POST',accessFingerprint:fingerprint,headers:{'Content-Type':'application/json'},body});
 
+// The agreed price names each work item the way the customer accepted it.
+export const agreedLinesRead = definePageRead({
+  key:(fingerprint:string,organization:string,quote:string)=>['authorized-work-agreed-lines.v1',fingerprint,organization,quote],
+  ask:(signal:AbortSignal,fingerprint:string,organization:string,quote:string)=>{
+    const read=(kind:'repair-quotes'|'brand-quotes')=>authenticatedRequest<{lines?:{id:string;label:string}[]}>(
+      `/api/web/v1/pricing/v1/${kind}/${encodeURIComponent(quote)}?${scoped(organization)}`,{signal,accessFingerprint:fingerprint});
+    // A customization job's price is kept with the brand prices.
+    return read('repair-quotes').catch((error:unknown)=>{
+      if(error instanceof ApiError&&error.status===404)return read('brand-quotes');
+      throw error;
+    });
+  },
+  warm:'open-only',fresh:0,
+});
+
 // The customer's own jobs: Orders keeps the agreement, payment and arrival, Service Operations the shop's steps.
 const orders = '/api/web/v1/orders/v1/orders';
-export type MyJob = {id:string;order_kind:string;state:string;total_minor:number};
+export type MyJob = {id:string;order_kind:string;state:string;total_minor:number;deadline?:string|null};
 export type MyHistory = {order:MyJob;history:{action:string;occurred_at:string}[]};
 export type MySteps = {subject_id:string;paused:boolean;items:{kind:string;noted_at:string}[]};
 export const myJobsRead = definePageRead({
@@ -78,9 +114,9 @@ const cases = '/api/web/v1/service-operations/v1/service-cases';
 export type DiagnosisLine = {label:string;kind:'part'|'labor';mandatory:boolean};
 export type Diagnosis = {case_id:string;case_revision:number;assessment_id:string;revision:number;diagnosis:string;lines:(DiagnosisLine & {id:string})[];current:boolean};
 export const diagnosesRead = definePageRead({
-  key:(fingerprint:string,organization:string)=>['authorized-work-diagnoses.v1',fingerprint,organization],
-  ask:(signal:AbortSignal,fingerprint:string,organization:string)=>authenticatedRequest<{items:Diagnosis[]}>(
-    `${cases}?${scoped(organization)}`,{signal,accessFingerprint:fingerprint}),
+  key:(fingerprint:string,organization:string,requests:string)=>['authorized-work-diagnoses.v1',fingerprint,organization,requests],
+  ask:(signal:AbortSignal,fingerprint:string,organization:string,requests:string)=>authenticatedRequest<{items:Diagnosis[]}>(
+    `${cases}?${scoped(organization)}${requests.split(',').map(id=>`&case_id=${encodeURIComponent(id)}`).join('')}`,{signal,accessFingerprint:fingerprint}),
   warm:'open-only',fresh:0,
 });
 export const sendDiagnosis = (fingerprint:string,organization:string,request:string,body:string)=>authenticatedRequest<unknown>(
