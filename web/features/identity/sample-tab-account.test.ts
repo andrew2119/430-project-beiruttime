@@ -17,6 +17,12 @@ vi.mock('./session', () => ({
   refreshSession: vi.fn(), signOut: vi.fn(), safeReturnPath: (value: string) => value,
   signInHref: () => '/en/account', enterSampleSession: vi.fn(), openSessionSlot: vi.fn(),
 }));
+// The signed-in page reads the seller application and the contact details; neither is under test here.
+vi.mock('@/lib/page-speed/read', () => ({ usePageRead: () => ({ data: undefined, error: null, refetch: vi.fn() }) }));
+vi.mock('@/features/business/contacts', async () => {
+  const { createElement: draw } = await import('react');
+  return { ContactDetailsPanel: () => draw('div', { 'data-contact-details': '' }) };
+});
 vi.mock('./sample-accounts', async original => ({
   ...await original<typeof import('./sample-accounts')>(), useHeldSampleTab: () => owner.held,
 }));
@@ -60,10 +66,13 @@ it('shows a signed-in sample tab its account with no password change', () => {
   expect(html).toContain('<bdi>staff.demo@example.test</bdi>');
   expect(html).not.toMatch(passwordBox);
   expect(html).not.toContain('data-sample-signed-out');
+  expect(html).not.toContain('data-contact-details');
 });
 
 it('leaves an ordinary tab its sign-in form and password change', () => {
   expect(renderToStaticMarkup(createElement(AccountView))).toMatch(passwordBox);
   owner.session = staff;
-  expect(renderToStaticMarkup(createElement(AccountView))).toMatch(passwordBox);
+  const html = renderToStaticMarkup(createElement(AccountView));
+  expect(html).toMatch(passwordBox);
+  expect(html).toContain('data-contact-details');
 });
