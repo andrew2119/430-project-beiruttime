@@ -40,6 +40,27 @@ async def register(body: RegisterWatch, request: Request, idempotency_key: str =
         await tx.execute("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", "l08-listing:" + str(body.listing_id))
         existing = await tx.fetchrow("SELECT * FROM l08_watches WHERE id=$1 FOR UPDATE", body.watch_id)
         if existing:
+            # A relisted watch: its seller withdrew it, and the same listing publishes it again at a later
+            # revision. Nothing else about the watch may differ, and no other held state is reopened.
+            if (
+                existing["status"] == "withdrawn"
+                and existing["source_kind"] == "withdraw"
+                and body.listing_revision > existing["listing_revision"]
+                and all(
+                    existing[k] == v
+                    for k, v in body.model_dump().items()
+                    if k not in ("watch_id", "listing_revision")
+                )
+            ):
+                row = await tx.fetchrow(
+                    """UPDATE l08_watches SET status='available',source_id=NULL,source_kind=NULL,
+                    listing_revision=$2,revision=revision+1 WHERE id=$1 RETURNING *""",
+                    body.watch_id,
+                    body.listing_revision,
+                )
+                await audit(tx, body.watch_id, "service:catalog", "relist", "Listing published again", row["revision"])
+                await event(tx, request, "watch-registered", body.watch_id, row["revision"])
+                return {"status": "succeeded", "resource_id": str(body.watch_id), "watch": watch_view(row)}
             if any(existing[k] != v for k, v in body.model_dump().items() if k != "watch_id"):
                 return denied("watch_already_registered")
             return {"status": "succeeded", "resource_id": str(body.watch_id), "watch": watch_view(existing)}
@@ -287,13 +308,16 @@ async def orders(request: Request, actor=Depends(principal)):
     selected = actor.actor.organization_id
     if selected is not None:
         require_order_read(actor, selected)
+    # A reader that wants one kind asks for it, so the newest 100 are not filled by the others.
     rows = await request.app.state.pool.fetch(
         """SELECT * FROM l08_orders WHERE currency='USD' AND (
         ($2::uuid IS NULL AND (buyer_id=$1 OR (seller_id=$1 AND organization_id IS NULL)))
         OR ($2::uuid IS NOT NULL AND organization_id=$2))
+        AND ($3::text IS NULL OR order_kind=$3)
         ORDER BY created_at DESC,id LIMIT 100""",
         actor.actor.subject_id,
         selected,
+        request.query_params.get("order_kind"),
     )
     return {"items": [order_view(row) for row in rows]}
 

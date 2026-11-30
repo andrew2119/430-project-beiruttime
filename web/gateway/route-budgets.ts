@@ -232,6 +232,11 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['catalog', 'POST', '/v1/seller/listings/:id/revisions',
     2 * catalogCallMs + pooledReadMs + dbCommandMs + transactionMs(7) + listingEditResumeMs],
   ['catalog', 'POST', '/v1/seller/listing-edit-operations/:id/resume', listingEditResumeMs],
+  // withdrawal/manage resolves the principal twice (before and after Orders), reads the watch and
+  // sends at most one command. Two listing transactions of at most ten commands surround those calls.
+  ['catalog', 'POST', '/v1/seller/listings/:id/pause', 4 * catalogCallMs + 2 * transactionMs(10) + localWorkMs],
+  ['catalog', 'POST', '/v1/seller/listings/:id/resume', 4 * catalogCallMs + 2 * transactionMs(10) + localWorkMs],
+  ['catalog', 'POST', '/v1/seller/listings/:id/relist', 3 * catalogCallMs + 2 * transactionMs(10) + localWorkMs],
   // listings/routes checks Identity, reads the published listing in one pool
   // query, then checks Orders for a hidden listing's non-owner.
   // catalog_dependencies caps each peer call at 2.5 s.
