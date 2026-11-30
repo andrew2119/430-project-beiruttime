@@ -15,6 +15,7 @@
 .bo-binding>div{display:grid;gap:var(--ds-space-2);min-inline-size:0}
 .bo-binding>div:first-child{grid-column:1/-1}
 .bo-categories{min-inline-size:0}
+.bo-categories-stacked{display:none}
 /* The long introduction wraps inside the header card instead of being cut to one line. */
 .bo-page .hx-count{white-space:normal;overflow:visible}
 .bo-options{border:0;margin:0;padding:0;min-inline-size:0}
@@ -81,5 +82,7 @@
 .bo-private-images{display:flex;gap:var(--ds-space-3);flex-wrap:wrap}
 .bo-private-images img,.bo-private-images>.ui-skeleton{inline-size:7.5rem;block-size:7.5rem;object-fit:contain;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border)}
 @media(hover:hover) and (pointer:fine){.bo-option:not([data-selected=true]):hover{box-shadow:var(--ds-shadow-medium)}}
-@container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}.bo-binding{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}.bo-categories-stacked{display:block}.bo-categories-wide{display:none}}
+/* On a phone the watch is the hero, full width with its notes below; the part tabs follow it, above the pickers. */
+@container(max-width:30rem){.bo-layout{gap:var(--ds-space-3)}.bo-stage{padding:var(--ds-space-1)}}
 @media(prefers-reduced-motion:reduce){.bo-option{transition:none}}

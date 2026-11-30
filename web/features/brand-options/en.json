@@ -37,6 +37,7 @@
   "emptyStepsTitle": "How it works",
   "browse": "Browse watches",
   "awaitingBrand": "{name} offers customization but has not published its options here yet, so it cannot be chosen.",
+  "awaitingBrands": "{names} offer customization but have not published their options here yet.",
   "allBusinesses": "Open the business directory",
   "loading": "Loading the brand catalog…",
   "loadingSaved": "Loading your saved designs…",

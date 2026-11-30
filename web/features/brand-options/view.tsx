@@ -98,6 +98,8 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const awaiting = allListed&&roster
     ? offering(roster,'customization').filter(item=>!listedBrands.some(listed=>listed.organization_id===item.id)) : [];
   const [beforeName,afterName] = t.awaitingBrand.split('{name}');
+  // Several waiting brands share one notice, named as a list, so the part tabs stay on a phone's first screen.
+  const [beforeNames,afterNames] = t.awaitingBrands.split('{names}');
   const selectedBrand=listedBrands.some(item=>item.organization_id===brand)?null:brand;
   const catalogQuery = useQuery({queryKey:['brand-options','catalog',brand],queryFn:({signal})=>optionsApi.catalog(brand,signal),enabled:!!brand,retry:retrySlowRead});
   const savedQuery = useQuery({queryKey:['brand-options','saved',fingerprint],queryFn:({signal})=>optionsApi.configurations(signal),enabled:!!fingerprint});
@@ -235,6 +237,9 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   </State></div>:null;
   // With no brand to choose and no saved design, the form below would have nothing to work with.
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
+  // One column puts the part tabs right under the watch, before the pickers; two columns keep them in the card under the pickers.
+  // Each place renders its own copy and the other is display:none, so reading and keyboard order always follow what is seen.
+  const categories=(place:'stacked'|'wide')=>!!base&&!!caliber&&!!activePart&&<div className={`bo-categories bo-categories-${place}`} inert={busy}><Segmented label={t.chooseCategory} value={activePart} locale={locale} onValueChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>;
   const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} appearance={appearance} engraving={engraving} back={engravingStep||engravingBrand}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
@@ -257,6 +262,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         <p className="bo-note bo-still-note">{t.stillNote}</p>
         <p className="bo-note">{t.illustration}</p>
       </div>
+      {categories('stacked')}
       <div className="bo-main">
         <Card className="bo-workbench">
           {(!!brand||!!listedBrands.length)&&<section className="bo-binding" aria-label={t.brand}>
@@ -278,11 +284,12 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
           {noBrandOffers&&<p className="notice">{t.noBrands}</p>}
           {awaiting.length>0&&<div className="bo-awaiting">
-            {awaiting.map(item=><p key={item.id} className="notice"><span>{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</span></p>)}
+            {awaiting.length===1?<p className="notice"><span>{beforeName}<bdi>{businessLabel(awaiting[0].public_name,locale)}</bdi>{afterName}</span></p>
+              :<p className="notice"><span>{beforeNames}{new Intl.ListFormat(locale,{type:'conjunction'}).formatToParts(awaiting.map(item=>businessLabel(item.public_name,locale))).map((part,index)=>part.type==='element'?<bdi key={index}>{part.value}</bdi>:part.value)}{afterNames}</span></p>}
             <ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
           </div>}
           {!base||!caliber?((!!brand||!!listedBrands.length)&&<p className="bo-empty">{t.noSelection}</p>):!activePart?(!catalogQuery.isLoading&&<p className="bo-empty">{t.empty}</p>):<>
-            <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={activePart} locale={locale} onValueChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
+            {categories('wide')}
             {groups.map(group=>group.kind==='engraving'?<fieldset key={`${activePart}:${group.kind}`} className="bo-options" disabled={busy}><legend>{l.groups[group.kind]}</legend>
               {group.options.map(option=>option.kind==='engraving'&&<EngravingField key={option.id} option={option} locale={locale} t={t}
                 value={typed[choiceKey(option)]??saved.get(choiceKey(option))?.engraving_text??''} typed={typed[choiceKey(option)]!==undefined}
