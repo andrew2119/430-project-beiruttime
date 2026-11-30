@@ -49,18 +49,18 @@ export function SettingsPage() {
     : [{href:`/${locale}/account`,label:ar ? 'تسجيل الدخول' : 'Sign in',variant:'default' as const},{href:`/${locale}/account?mode=register`,label:ar ? 'إنشاء حساب' : 'Create account',variant:'outline' as const}];
   const linkButton = (link: {href:string; label:string; variant:'default'|'outline'}) => <ButtonLink raised key={link.href} prefetch variant={link.variant} href={link.href}>{link.label}</ButtonLink>;
   const accountActions = accountLinks.map(linkButton);
-  const sectionLinks = () => sections.map(item => <ButtonLink key={item.id} variant="ghost" href={`#settings-${item.id}`} aria-current={section === item.id ? 'location' : undefined}
-    onClick={event => {if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;event.preventDefault();setSection(item.id);document.getElementById(`settings-${item.id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});}}>{item.label}</ButtonLink>);
+  const jump = (id: string) => {
+    setSection(id);
+    document.getElementById(`settings-${id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  };
+  const sectionOptions = sections.map(({id,label,icon}) => ({value:id,label,icon}));
   const sectionLabel = ar ? 'أقسام الإعدادات' : 'Settings sections';
   return <div className="bt-settings-page"><PageFrame>
     <PageHeader title={ar ? 'الإعدادات' : 'Settings'} count={ar ? 'الملف الشخصي والأمان واللغة ومظهر بيروت تايم.' : 'Your profile, security, language and Beirut Time’s appearance.'}
-      tabs={<div className="bt-settings-tabs"><Segmented label={sectionLabel} value={section} locale={locale} options={sections.map(({id,label,icon}) => ({value:id,label,icon}))} onValueChange={id => {
-        setSection(id);
-        document.getElementById(`settings-${id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
-      }}/></div>}
+      tabs={<div className="bt-settings-tabs"><Segmented label={sectionLabel} value={section} locale={locale} options={sectionOptions} onValueChange={jump}/></div>}
       actions={<ButtonLink raised prefetch variant="outline" disabled={!landing} href={landingHref(locale, landing ?? GUEST_LANDING)}>{landing ? backToLanding(locale, landing) : ar ? 'العودة' : 'Back'}</ButtonLink>}/>
     <PageBody><AnswerArrival view="settings"><div className="bt-settings-layout">
-      <aside className="bt-settings-index"><Card><nav aria-label={sectionLabel}>{sectionLinks()}</nav></Card></aside>
+      <aside className="bt-settings-index"><Segmented orientation="vertical" label={sectionLabel} value={section} locale={locale} options={sectionOptions} onValueChange={jump}/></aside>
       <div className="bt-page-example-stack">
       <section id="settings-profile"><Card><h2 className="bt-heading">{profile}</h2>
         {sessionState === 'restoring' ? <Skeleton size="title"/> : session ? <><Avatar name={session.account.display_name} label={profile}/><p className="bt-text">{session.account.display_name}</p><p className="bt-text"><bdi dir="ltr">{session.account.email}</bdi></p>{accountActions}</> :

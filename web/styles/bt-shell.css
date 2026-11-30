@@ -41,7 +41,8 @@
   :where(.bt-profile-name, .bt-profile-detail) { margin: 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :where(.bt-profile-name) { color: var(--bt-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-medium); line-height: 1rem; }
   :where(.bt-profile-detail) { color: var(--bt-muted-foreground); font-size: var(--bt-text-label, 0.625rem); line-height: 0.875rem; }
-  :where(.bt-profile-identity) :where(.bt-profile-action, .bt-theme-switch) { inline-size: 1.75rem; block-size: 1.75rem; min-inline-size: 1.75rem; min-block-size: 1.75rem; padding: 0; border-radius: var(--bt-radius-md); color: var(--bt-muted-foreground); transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
+  :where(.bt-profile-identity .bt-theme-switch) { flex: none; padding: var(--bt-space-half); }
+  :where(.bt-profile-identity .bt-theme-switch .bt-segment-item) { min-inline-size: 1.75rem; min-block-size: 1.75rem; padding: 0; }
   :where(.bt-profile-action svg) { inline-size: 1rem; block-size: 1rem; }
   :where(.bt-profile-identity .bt-profile-action[aria-current="page"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); }
   :where(.bt-destination-foot) { display: flex; align-items: center; justify-content: flex-start; gap: calc(var(--bt-space-2) + var(--bt-space-half)); inline-size: 100%; min-inline-size: 0; min-block-size: var(--bt-nav-foot-row-block, 1.75rem); padding: calc(var(--bt-space-1) + var(--bt-space-half)) calc(var(--bt-space-2) + var(--bt-space-half)); border: 0; border-radius: var(--bt-radius-md); background: transparent; box-shadow: none; color: var(--bt-muted-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-regular); line-height: 1rem; text-align: start; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
@@ -133,8 +134,8 @@
     :where(.bt-navigation-sheet .bt-surface-header) { position: absolute; inset-block-start: var(--bt-space-1); inset-inline-end: var(--bt-space-1); z-index: var(--bt-layer-pinned); }
     :where(.bt-navigation-sheet .bt-surface-title) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     :where(.bt-navigation-sheet .bt-surface-body) { overscroll-behavior: contain; }
-    :where(.bt-navigation-sheet) :where(.bt-destination, .bt-profile-action, .bt-theme-switch) { min-block-size: var(--bt-touch-target); }
-    :where(.bt-navigation-sheet) :where(.bt-profile-action, .bt-theme-switch) { inline-size: var(--bt-touch-target); min-inline-size: var(--bt-touch-target); }
+    :where(.bt-navigation-sheet) :where(.bt-destination, .bt-profile-action, .bt-theme-switch .bt-segment-item) { min-block-size: var(--bt-touch-target); }
+    :where(.bt-navigation-sheet) :where(.bt-profile-action, .bt-theme-switch .bt-segment-item) { inline-size: var(--bt-touch-target); min-inline-size: var(--bt-touch-target); }
   }
   @media (max-width: 340px) { :where(.bt-shell-dock) :where(.bt-destination-dock, .bt-shell-dock-menu) { font-size: var(--bt-text-label, 0.625rem); } }
   /* The strip behind a pinned heading runs past it on each side. A page inside a layout frame cuts it as a page on its own does, so the screen never slides sideways. */

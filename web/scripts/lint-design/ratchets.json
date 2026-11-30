@@ -234,9 +234,6 @@
       "web/internal/components/surface-cases.tsx": {
         "flat-action": 8
       },
-      "web/shell/foundation/profile.tsx": {
-        "flat-action": 1
-      },
       "web/shell/foundation/shell.tsx": {
         "clickable-box": 1,
         "flat-action": 1
@@ -249,11 +246,7 @@
         "root-import": 1
       },
       "web/shell/settings.tsx": {
-        "flat-action": 1,
         "hand-built-card": 1
-      },
-      "web/shell/theme-switch.tsx": {
-        "flat-action": 1
       },
       "web/styles/mobile.css": {
         "dashed-button": 1

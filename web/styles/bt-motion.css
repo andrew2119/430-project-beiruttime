@@ -214,7 +214,6 @@
   :where(:where(.bt-nav-icon)[data-active] :where(.bt-nav-glyph)) { animation: var(--bt-icon-frame) var(--bt-motion-icon) var(--bt-ease-settle) 1; }
   :where(:where(.bt-nav-icon)[data-pending] :where(.bt-nav-glyph)) { animation: bt-icon-wait calc(var(--bt-motion-icon) * 2) var(--bt-ease-standard) infinite; }
   :where(:where(.bt-nav-icon)[data-motion="wind"][data-pending] :where(.bt-nav-glyph)) { animation: bt-spin calc(var(--bt-motion-icon) * 2) var(--bt-ease-constant) infinite; }
-  :where(:where(.bt-theme-switch)) { position: relative; }
   :where(:where(.bt-theme-switch-glyph)) { inline-size: 1rem; block-size: 1rem; }
 
   /* Document crossfade gate: while the snapshots run, the body's and the
