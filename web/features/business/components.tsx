@@ -29,15 +29,10 @@ export function capabilityLabel(
 export function Workspace({
   title,
   intro,
-  count,
-  quiet = false,
   children,
 }: {
   title: string;
   intro: string;
-  count?: ReactNode;
-  /** The page is one shop's own: the private tabs stay small and none of them is lit. */
-  quiet?: boolean;
   children: ReactNode;
 }) {
   const t = useCopy(),
@@ -63,7 +58,7 @@ export function Workspace({
   }, [pathname, shown]);
   return (
     <PageFrame>
-      <PageHeader title={title} lead={intro} count={count} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <nav ref={row} className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} size={quiet ? "sm" : "default"} variant={pathname === entry.id && !quiet ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
+      <PageHeader title={title} lead={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <nav ref={row} className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
       <PageBody><div className="business-content">{children}</div></PageBody>
     </PageFrame>
   );

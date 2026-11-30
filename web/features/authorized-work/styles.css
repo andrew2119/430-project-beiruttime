@@ -1,33 +1,6 @@
-.bt-work-jobs ul {
-  display: grid;
-  gap: var(--ds-space-3);
-  padding: 0;
-  list-style: none;
-}
-.bt-work-job {
-  display: grid;
-  gap: var(--ds-space-1);
-  justify-items: start;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-.bt-work-pages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-space-2);
-}
-.bt-work-arrival {
-  display: grid;
-  gap: var(--ds-space-2);
-  justify-self: stretch;
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.bt-work-steps {
-  display: grid;
-  gap: var(--ds-space-2);
-  padding-inline-start: var(--ds-space-4);
-  overflow-wrap: anywhere;
-}
+.aw-card, .aw-find, .aw-fields, .aw-history, .aw-entry { display: grid; gap: var(--bt-gap-row); min-inline-size: 0; overflow-wrap: anywhere; }
+.aw-find, .aw-entry { gap: var(--bt-gap-group); justify-items: start; }
+.aw-find > .bt-field { justify-self: stretch; }
+.aw-fields { margin: 0; padding: 0; border: 0; }
+.aw-card p, .aw-history h2 { margin: 0; }
+.aw-actions { display: flex; flex-wrap: wrap; gap: var(--bt-gap-group); }

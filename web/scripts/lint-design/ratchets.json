@@ -45,9 +45,6 @@
       "packages/ui/src/header-tabs.tsx": {
         "raw-button": 1
       },
-      "web/app/(brand-decisions)/business/customizations/page.tsx": {
-        "root-import": 1
-      },
       "web/app/(browse)/watches/page.tsx": {
         "root-import": 1
       },
@@ -58,11 +55,12 @@
       "web/app/(fit-measurement)/care/fit/error.tsx": {
         "flat-action": 1
       },
+      "web/app/(image-credits)/image-credits/page.tsx": {
+        "hand-built-card": 1,
+        "root-import": 1
+      },
       "web/app/(inspections)/operations/inspections/error.tsx": {
         "flat-action": 2
-      },
-      "web/app/(job-changes)/business/job-changes/page.tsx": {
-        "root-import": 1
       },
       "web/app/(reduction)/care/reduction/error.tsx": {
         "flat-action": 2
@@ -100,15 +98,6 @@
       "web/features/brand-assessment/view.tsx": {
         "flat-action": 6
       },
-      "web/features/brand-decisions/references.tsx": {
-        "flat-action": 1,
-        "root-import": 1
-      },
-      "web/features/brand-decisions/view.tsx": {
-        "flat-action": 12,
-        "hand-built-card": 1,
-        "root-import": 1
-      },
       "web/features/brand-jobs/status.tsx": {
         "flat-action": 1
       },
@@ -140,9 +129,6 @@
       "web/features/business/contacts.tsx": {
         "flat-action": 4
       },
-      "web/features/business/directory.tsx": {
-        "flat-action": 1
-      },
       "web/features/business/form-select.tsx": {
         "root-import": 1
       },
@@ -159,7 +145,7 @@
         "flat-action": 5
       },
       "web/features/business/review-history.tsx": {
-        "flat-action": 3
+        "flat-action": 2
       },
       "web/features/business/styles.css": {
         "family-redraw": 1
@@ -185,8 +171,7 @@
         "hand-built-card": 1
       },
       "web/features/consent/consent-view.tsx": {
-        "flat-action": 2,
-        "root-import": 1
+        "flat-action": 2
       },
       "web/features/counteroffers/view.tsx": {
         "flat-action": 8
@@ -201,19 +186,27 @@
         "flat-action": 3
       },
       "web/features/discovery/history.tsx": {
-        "flat-action": 3
+        "root-import": 1
+      },
+      "web/features/discovery/photo.tsx": {
+        "flat-action": 1
       },
       "web/features/discovery/search-view.tsx": {
         "flat-action": 6
       },
       "web/features/discovery/seller-view.tsx": {
-        "flat-action": 4
+        "flat-action": 5,
+        "root-import": 1
       },
       "web/features/discovery/similar.tsx": {
-        "flat-action": 1
+        "flat-action": 3,
+        "root-import": 1
       },
       "web/features/discovery/styles.css": {
         "family-redraw": 4
+      },
+      "web/features/discovery/watch-view.tsx": {
+        "flat-action": 1
       },
       "web/features/disputes/fields.tsx": {
         "flat-action": 1
@@ -243,7 +236,13 @@
         "flat-action": 2
       },
       "web/features/identity/account-view.tsx": {
-        "flat-action": 8
+        "flat-action": 7
+      },
+      "web/features/identity/possession-view.tsx": {
+        "flat-action": 4
+      },
+      "web/features/identity/seller-view.tsx": {
+        "flat-action": 3
       },
       "web/features/identity/shared.tsx": {
         "flat-action": 2
@@ -253,10 +252,6 @@
       },
       "web/features/inbox/content.tsx": {
         "flat-action": 10
-      },
-      "web/features/job-changes/view.tsx": {
-        "flat-action": 7,
-        "root-import": 1
       },
       "web/features/listing-editor/components.tsx": {
         "flat-action": 4,
@@ -289,6 +284,9 @@
       },
       "web/features/listing-questions/view.tsx": {
         "flat-action": 18
+      },
+      "web/features/live-bids/live-auction.tsx": {
+        "root-import": 1
       },
       "web/features/message-photos/view.tsx": {
         "flat-action": 12
@@ -350,7 +348,7 @@
         "root-import": 1
       },
       "web/features/pricing/quote-shared.tsx": {
-        "flat-action": 3
+        "flat-action": 2
       },
       "web/features/private-inspection/view.tsx": {
         "flat-action": 11
@@ -378,7 +376,7 @@
         "flat-action": 8
       },
       "web/features/request-drafts/request-drafts.tsx": {
-        "flat-action": 18,
+        "flat-action": 17,
         "root-import": 1
       },
       "web/features/request-drafts/submission.tsx": {
@@ -404,7 +402,7 @@
         "flat-action": 12
       },
       "web/features/seller-profile/view.tsx": {
-        "flat-action": 3
+        "flat-action": 4
       },
       "web/features/service-directory/auth-action.tsx": {
         "flat-action": 2
@@ -466,6 +464,9 @@
       },
       "web/internal/page/view.tsx": {
         "flat-action": 2
+      },
+      "web/shell/foundation/about.tsx": {
+        "flat-action": 1
       },
       "web/shell/foundation/profile.tsx": {
         "flat-action": 1

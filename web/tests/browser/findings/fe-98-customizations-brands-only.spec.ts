@@ -57,7 +57,7 @@ for(const {locale,theme} of PREFERENCES){
   await expect(main.getByRole('heading',{level:2,name:copy.empty})).toBeVisible();
   await expect(main.getByText(copy.emptyBody,{exact:true})).toHaveCount(1);
   await expect(main.getByText(copy.intro,{exact:true})).toHaveCount(1);
-  await expect(main.locator('.state').getByRole('button'),'one Refresh action').toHaveText([copy.refresh]);
+  await expect(main.locator('.bt-state').getByRole('button'),'one Refresh action').toHaveText([copy.refresh]);
   await expect(main.locator('.bd-org')).toHaveCount(0);
  });
 

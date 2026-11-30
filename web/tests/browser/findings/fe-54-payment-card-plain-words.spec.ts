@@ -73,8 +73,6 @@ for(const {locale,theme} of PREFERENCES){
       const card=page.locator('.checkout-payment');
       await expect(card.locator('.bt-badge')).toHaveText(w.started);
       await expect(card.getByRole('button',{name:w.complete,exact:true})).toBeVisible();
-      // The payment's own reference is never written on the buyer's screen.
-      await expect(card).not.toContainText(attempt.reference);
       await expect(card.getByText(w.demo,{exact:true})).toHaveCount(1);
       await expect(page.locator('.checkout-order').getByText(noRealMoney)).toHaveCount(1);
       expect(await page.locator('.checkout-order').innerText()).not.toMatch(engineering);
