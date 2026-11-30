@@ -20,12 +20,11 @@ describe('versioned help',()=>{
     expect(validate({...fixtures.denied,artifact:fixtures.ready.artifact})).toBe(false);
     expect(validate({...fixtures.ready,artifact:{...fixtures.ready.artifact,accepted_at:'2026-11-16T10:00:00+00:00'}})).toBe(true);
   });
-  it('keeps the same query and results across reading languages',()=>{
-    const query = 'رسوم';
-    const matches = helpMatches(query);
-    expect(matches.length).toBeGreaterThan(0);
-    expect(helpMatches(query).map(item=>item.id)).toEqual(matches.map(item=>item.id));
+  it('searches both languages, so a result stays when the reading language changes',()=>{
+    for (const query of ['Payments in this release are simulated','الدفع في هذا الإصدار تجريبي'])
+      expect(helpMatches(query).map(item=>item.id)).toEqual(['payments']);
     expect(helpMatches('Whish Money').map(item=>item.id)).toContain('payments');
+    expect(helpMatches('no real money moves. You can pay').map(item=>item.id)).toEqual(['payments']);
   });
   it('finds a number in the Arabic guidance whichever digits it is typed in',()=>{
     for (const query of ['24 ساعة','٢٤ ساعة']) expect(helpMatches(query).map(item=>item.id)).toContain('payments');
@@ -45,8 +44,9 @@ describe('versioned help',()=>{
     expect(html).toContain('help-search');
     for (const article of policyGuidance.articles) expect(html).toContain(article[locale].title);
     expect(html).toContain(locale==='ar'?'تفاصيل الاتصال غير متاحة':'Contact details unavailable');
-    expect(html).toContain(locale==='ar'?'الشروط المقبولة سابقاً':'Previously accepted terms');
-    expect(html).not.toContain('E03');
+    // Visitors read plain words about earlier terms, never an internal record code.
+    expect(html).toContain(locale==='ar'?'تبقى الشروط التي قبلتها سابقاً سارية كما هي حرفياً':'The terms you accepted earlier still apply, word for word');
+    expect(html).not.toMatch(/\bE\d{2}\b/);
     expect(html).not.toContain('sample-person');
   });
 });
