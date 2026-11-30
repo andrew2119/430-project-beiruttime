@@ -88,6 +88,19 @@ export function formatDateTime(value:Moment|null|undefined,locale:Locale,missing
   return `${calendar(found,locale)}${COMMA[locale]} ${digitsOf(`${hour}:${minute}`,locale)} ${HALVES[locale][found.hour < 12 ? 0 : 1]} ${ZONE_LABEL[locale]}`;
 }
 
+/** The first instant of a Beirut calendar day given as `YYYY-MM-DD`, as a UTC stamp; null for anything else.
+ * On the day the clocks go forward over midnight, the day starts at one o'clock. */
+export function beirutDayStart(day:string):string|null {
+  const found = /^\d{4}-\d{2}-\d{2}$/.test(day) ? civil(day) : null;
+  if (!found) return null;
+  for (const ahead of [3,2]) {
+    const instant = Date.UTC(found.year,found.month - 1,found.day) - ahead * 3600000;
+    const there = civil(instant);
+    if (there && there.day === found.day) return new Date(instant).toISOString().replace('.000Z','Z');
+  }
+  return null;
+}
+
 /** Known Lebanese place names in both languages, with the common other
  * spellings a person types; anything else is shown exactly as written. */
 const PLACES:readonly (readonly [en:string,ar:string,...other:string[]])[] = [

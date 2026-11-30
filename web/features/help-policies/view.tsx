@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { BookOpen, ReceiptText } from 'lucide-react';
 import { Button, ButtonLink, Card, Input, Segmented, State, formatNumber, formatDate } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
@@ -18,7 +19,7 @@ export default function HelpPolicies() {
   return <PageFrame>
     <PageHeader title={t.title} count={t.intro}
       tools={<div className="l20-help-search"><Input label={t.search} id="help-search" type="search" value={query} onValueChange={value=>setQuery(value.slice(0,200))}/><Button variant="outline" onClick={()=>setQuery('')}>{t.clear}</Button></div>}
-      tabs={<Segmented label={t.mode} value={section} onValueChange={setSection} locale={locale} options={[{value:'all',label:t.all},{value:'commercial',label:t.commercial}]}/>}/>
+      tabs={<Segmented label={t.mode} value={section} onValueChange={setSection} locale={locale} options={[{value:'all',label:t.all,icon:<BookOpen/>},{value:'commercial',label:t.commercial,icon:<ReceiptText/>}]}/>}/>
     <PageBody>
       <p className="bt-text">{t.version}: <time dateTime={updated}>{formatDate(updated,locale)}</time></p>
       <p className="bt-text" role="status">{t.result}: <span className="bt-number">{formatNumber(articles.length,locale)}</span></p>

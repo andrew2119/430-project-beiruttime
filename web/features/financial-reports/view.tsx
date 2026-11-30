@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { printCurrent } from './print-current';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ButtonLink, Card, RowSkeleton, Segmented, Select, State, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
+import { ShieldCheck, Store } from 'lucide-react';
 import { PageFrame as PageLayout, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
@@ -63,7 +64,7 @@ function ScopedReports({scope,reloadAccess}:{scope:ReportScope;reloadAccess:()=>
   function choosePage(value:number) {setPage(value);}
   const selectMessages={placeholder:t.select,filter:t.filter,emptyTitle:t.noOptions,emptyBody:t.noOptionsBody,close:t.close,loading:t.loading,errorTitle:t.unavailable,errorBody:t.unavailableBody,retry:t.retry};
   return <div className="financial-reports">
-    {scope.operator && <Segmented label={t.view} value={view} onValueChange={value=>{setView(value==='operator'?'operator':'seller');setPage(1);setOrder(null);}} options={[{value:'seller',label:t.seller},{value:'operator',label:t.operator}]} locale={locale}/>}
+    {scope.operator && <Segmented label={t.view} value={view} onValueChange={value=>{setView(value==='operator'?'operator':'seller');setPage(1);setOrder(null);}} options={[{value:'seller',label:t.seller,icon:<Store/>},{value:'operator',label:t.operator,icon:<ShieldCheck/>}]} locale={locale}/>}
     <Select label={t.size} value={String(size)} onValueChange={value=>{setSize(Number(value));setPage(1);}} options={[25,50].map(value=>({value:String(value),label:formatNumber(value,locale)}))} messages={selectMessages}/>
     {order && <Button onClick={()=>{setOrder(null);setPage(1);}}>{t.all}</Button>}
     {read.isPending && <div role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>}
