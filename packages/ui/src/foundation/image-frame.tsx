@@ -9,11 +9,11 @@ import { decodeFrame, type FrameAnswer } from './image-decode';
 
 /** A frame either reserves its own picture geometry from `width` and
  * `height`, or, with `fill`, fills the box its parent already reserved. */
-export type ImageFrameProps = {src?:string|null; alt:string; placeholder:ReactNode; fallback?:ReactNode; priority?:boolean; className?:string; localPreview?:boolean} & ({fill?:false; width:number; height:number} | {fill:true; width?:undefined; height?:undefined});
+export type ImageFrameProps = {src?:string|null; alt:string; placeholder:ReactNode; fallback?:ReactNode; priority?:boolean; className?:string} & ({fill?:false; width:number; height:number} | {fill:true; width?:undefined; height?:undefined});
 export function ImageFrame(props: ImageFrameProps) {
-  const {src, alt, placeholder, fallback, priority = false, className, localPreview} = props;
+  const {src, alt, placeholder, fallback, priority = false, className} = props;
   if (!props.fill && (!Number.isFinite(props.width) || !Number.isFinite(props.height) || props.width <= 0 || props.height <= 0)) throw new RangeError('Image dimensions must be finite and positive.');
-  const source = usableImageSource(src, localPreview);
+  const source = usableImageSource(src);
   return props.fill
     ? <FrameSource key={source ?? ''} src={source} alt={alt} fill placeholder={placeholder} fallback={fallback} priority={priority} className={className}/>
     : <FrameSource key={source ?? ''} src={source} alt={alt} width={props.width} height={props.height} placeholder={placeholder} fallback={fallback} priority={priority} className={className}/>;

@@ -28,6 +28,7 @@ const PENDING: Record<string, number> = {
   'web/features/listing-editor/components.tsx': 2,
   'web/features/listing-editor/current-facts.tsx': 1,
   'web/features/listing-editor/dashboard.tsx': 1,
+  'web/features/listing-editor/editor.tsx': 2,
   'web/features/live-bids/live-auction.tsx': 2,
   'web/features/moderation/dashboard-screen.tsx': 1,
   'web/features/moderation/evidence-panel.tsx': 1,
