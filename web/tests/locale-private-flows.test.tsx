@@ -32,7 +32,7 @@ it.each(['dirty draft','uncertain reservation'])('%s does not write or navigate 
     closest(selector:string) { return selector==='a.locale-control' && control.type==='a' ? this : null; }
   }
   vi.stubGlobal('Element',Target);
-  vi.stubGlobal('window',{addEventListener:vi.fn(),dispatchEvent:vi.fn(),location:{href:'https://example.test/en/checkout?q=retained#step',assign:navigate}});
+  vi.stubGlobal('window',{addEventListener:vi.fn(),dispatchEvent:vi.fn(),location:{href:'https://example.test/en/checkout?q=retained#step',pathname:'/en/checkout',assign:navigate}});
   vi.stubGlobal('document',{addEventListener:(name:string,run:(event:unknown) => void) => {if(name==='click') listeners.push(run);}});
   const storage=new Map<string,string>();
   const saveDraft=vi.fn((key:string,value:string) => storage.set(key,value));
@@ -66,7 +66,8 @@ it.each(['dirty draft','uncertain reservation'])('%s does not write or navigate 
   expect(event.preventDefault).not.toHaveBeenCalled();
   expect(state.save).not.toHaveBeenCalled();
   expect(state.request).not.toHaveBeenCalled();
-  expect(saveDraft).not.toHaveBeenCalled();
+  // The page header marks its first arrival in the session; the flow itself saves nothing.
+  expect(saveDraft.mock.calls.filter(([key]) => !key.startsWith('bt-visited:'))).toEqual([]);
   expect(navigate).not.toHaveBeenCalled();
   expect(recall('owner')).toMatchObject({owner:'owner',id:null,form,dirty:true,pending:null});
   expect(JSON.parse(readNonSecretDraft('owner','checkout-operation') ?? 'null')).toEqual(pending);
