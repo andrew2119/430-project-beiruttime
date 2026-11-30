@@ -220,6 +220,12 @@
       "web/features/identity/account-view.tsx": {
         "flat-action": 7
       },
+      "web/features/identity/possession-view.tsx": {
+        "flat-action": 4
+      },
+      "web/features/identity/seller-view.tsx": {
+        "flat-action": 3
+      },
       "web/features/identity/shared.tsx": {
         "flat-action": 2
       },
