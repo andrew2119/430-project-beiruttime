@@ -3,6 +3,7 @@ statuses and error envelopes for the work-authority read and the hold."""
 import asyncio
 import hashlib
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID
@@ -192,6 +193,19 @@ async def refused(client, app, body, status, code):
     assert response.json()['error']['code'] == code
     assert await count(app, OPERATIONS) == 0
     return response.json()['error']
+
+
+@pytest.mark.asyncio
+async def test_a_peer_address_is_taken_under_either_name(live, monkeypatch):
+    address = next(module for module in list(sys.modules.values())
+                   if str(getattr(module, '__file__', '') or '').endswith('authorized-work/dependencies.py')).address
+    monkeypatch.delenv('BT_ORDERS_URL', raising=False)
+    monkeypatch.delenv('ORDERS_API_URL', raising=False)
+    assert address('orders') == 'http://orders:8000'
+    monkeypatch.setenv('ORDERS_API_URL', 'http://orders.internal:8000')
+    assert address('orders') == 'http://orders.internal:8000'
+    monkeypatch.setenv('BT_ORDERS_URL', 'http://orders.named:8000')
+    assert address('orders') == 'http://orders.named:8000'
 
 
 @pytest.mark.asyncio
