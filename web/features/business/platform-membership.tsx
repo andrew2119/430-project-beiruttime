@@ -21,6 +21,10 @@ import {
   text,
   useCopy,
 } from "./components";
+/** Whether this session sees the platform membership tool, which changes any business's access. */
+export function usePlatformMembershipAccess() {
+  return useSession()?.principal.permissions.includes("identity.membership.manage") ?? false;
+}
 export function PlatformMemberships() {
   const t = useCopy(),
     locale = useLocale(),
@@ -28,10 +32,7 @@ export function PlatformMemberships() {
     [business, setBusiness] = useState("");
   const [page,setPage]=useState(1);
   const {busy, onPending: setBusy, recovery} = usePendingCommands();
-  const session = useSession();
-  const canManage =
-    session?.principal.permissions.includes("identity.membership.manage") ??
-    false;
+  const canManage = usePlatformMembershipAccess();
   const query = useBusinessRead({
     queryKey: ["business-v2", "memberships", access.fingerprint, business,page],
     queryFn: () =>
@@ -50,6 +51,9 @@ export function PlatformMemberships() {
   const list = useBusinessRead({ read: directoryRead(listPage), queryKey: ["business-v2", "businesses", listPage],
     queryFn: () => pagedRequest<OfficialBusiness>("/v2/businesses", listPage, false), enabled: canManage });
   if (!canManage) return null;
+  // The account reference is shown only where the name alone cannot tell two members apart. A list
+  // longer than one page can hold a namesake out of sight, so every card carries it there.
+  const alike = (name?: string | null) => !name || (!!data && (data.total > data.page_size || data.items.filter((item) => item.display_name === name).length > 1));
   return (
     <section aria-label={t.platformMembership}>
       <Card>
@@ -79,8 +83,9 @@ export function PlatformMemberships() {
       {data?.items.map((member) => (
         <Card key={`${member.id}:${member.revision}`}>
           <h2>
-            <bdi dir="ltr">{member.subject_id}</bdi>
+            <bdi>{member.display_name ?? t.unnamedColleague}</bdi>
           </h2>
+          {alike(member.display_name) && <p>{t.accountReference}: <bdi dir="ltr">{member.subject_id}</bdi></p>}
           <p>
             <StatusBadge tone={member.state === "active" ? "success" : "warning"}>{t[member.state]}</StatusBadge> · {t.revision} {member.revision}
           </p>
