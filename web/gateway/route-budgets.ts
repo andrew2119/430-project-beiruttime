@@ -18,6 +18,8 @@ const pooledReadMs = transactionAcquireMs + dbCommandMs;
 // and encodes three variants. It has no wall-clock cutoff. Allow 3 s for image
 // work, rounding up twice the slowest measured whole upload (1272 ms).
 const imageWorkMs = 3000;
+// messages/routes bounds the Identity read and the owning-record read at 2 s each.
+const messageSourceMs = 2000;
 const colorCallMs = 1500;
 const movementIdentityCallMs = 500;
 const directoryIdentityCallMs = 500;
@@ -447,6 +449,11 @@ export const routeBudgets: readonly RouteBudget[] = [
   // wave, at 0.8 s per Identity call, and wait 0.9 s for the owners.
   ['communications', 'GET', '/v1/audit-references', 2 * 800 + 900 + localWorkMs],
   ['communications', 'GET', '/v1/audit-references/operations/:id', 2 * 800 + 900 + localWorkMs],
+  // Device notifications bound the principal call at 3 s, then read or write their own tables.
+  ['communications', 'GET', '/v1/browser-push/config', 3000 + localWorkMs],
+  ['communications', 'POST', '/v1/browser-push/devices', 3000 + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/browser-push/devices/:id', 3000 + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/browser-push/operations/:id', 3000 + pooledReadMs + localWorkMs],
   // Communications runtime main uses 1.2 s for each call. Readiness resolves
   // principal, reservation and quote, then purchase-readiness/routes reads
   // saved drafts in one pool query.
@@ -464,6 +471,31 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['communications', 'PUT', '/v1/inbox/preferences', standardCallMs + transactionMs(5) + localWorkMs],
   ['communications', 'POST', '/v1/inbox/:id/read', standardCallMs + transactionMs(6) + localWorkMs],
   ['communications', 'POST', '/v1/inbox/:id/clear', standardCallMs + transactionMs(6) + localWorkMs],
+
+  // Saved watches, saved searches and followed sellers each start with the runtime's
+  // 1.2 s Identity lookup. Lists count and read in one transaction; the saved watch
+  // list then allows one 2.5 s window for current listing facts, and saving or
+  // following reads up to three public records before its transaction.
+  ['communications', 'GET', '/v1/saved-watches', standardCallMs + transactionMs(2) + 2500 + localWorkMs],
+  ['communications', 'GET', '/v1/saved-watches/alerts', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-watches/alerts/:id', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-watches/operations/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'PUT', '/v1/saved-watches/:id', 4 * standardCallMs + transactionMs(8) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-watches/:id', 3 * standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'PUT', '/v1/seller-follows', 4 * standardCallMs + transactionMs(8) + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/sellers/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/operations/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/notices', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'PUT', '/v1/seller-follows/notices', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/notices/:id/destination', 2 * standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-searches/commands', 2 * standardCallMs + transactionMs(8) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches/operations/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches/notices', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-searches/notices/:id/read', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-searches/notices/:id/clear', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches/notices/:id/destination', 3 * standardCallMs + pooledReadMs + localWorkMs],
 
   // purchase-readiness/routes listing and read use the runtime's 1.2 s
   // Identity lookup and one pool read. Send and accept perform the same
@@ -587,6 +619,32 @@ export const routeBudgets: readonly RouteBudget[] = [
   // reads the buyer's current choice under lock.
   ['service-operations', 'PUT', '/v1/directory/businesses/:id', 2 * directoryIdentityCallMs + transactionMs(6) + localWorkMs],
   ['service-operations', 'POST', '/v1/directory/choices', 2 * directoryIdentityCallMs + transactionMs(7) + localWorkMs],
+  // appointments/routes asks Identity for the person with a 500 ms deadline
+  // before every read. Context also checks the chosen business, and a lost
+  // answer is looked up with one more business principal. A change can ask for
+  // the person, the business principal and the official business, read the
+  // visit's owner, then lock, replay, read and write in one transaction.
+  // care-cases, cleaning and fit-measurement ask Identity for the person (and,
+  // for a business, its membership) with a 500 ms deadline before their pooled
+  // reads. The current care request also asks for the business name. A quote or
+  // approval writes in one transaction, then reads the business list again.
+  ['service-operations', 'GET', '/v1/care-cases/current', 2 * directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/cleaning/requests/:id', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/cleaning/requests/:id', directoryIdentityCallMs + transactionMs(8) + localWorkMs],
+  ['service-operations', 'GET', '/v1/cleaning/operations/:id', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/cleaning/business', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/cleaning/business/:id/quote',
+    directoryIdentityCallMs + transactionMs(6) + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/cleaning/business/:id/approval',
+    directoryIdentityCallMs + transactionMs(6) + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/fit-measurement/context', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/fit-measurement/records', directoryIdentityCallMs + transactionMs(8) + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments/context', 2 * directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments/business', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments/operations/:id', 2 * directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/appointments/commands',
+    3 * directoryIdentityCallMs + pooledReadMs + transactionMs(7) + localWorkMs],
 
   // Intake dependencies and access use 1.2 s each for principal, provider
   // and record scope. intake/routes reads page and count on one connection.
@@ -610,6 +668,19 @@ export const routeBudgets: readonly RouteBudget[] = [
   // intake/evidence download reads authorization metadata and then file bytes
   // using separate pool acquisitions.
   ['service-operations', 'GET', '/v1/intake/evidence/:id', 3 * standardCallMs + 2 * pooledReadMs + localWorkMs],
+
+  // messages/routes allows 2 s for Identity and 2 s for the owning record before
+  // the live store answers from the shared pool, one transaction per step.
+  ['communications', 'GET', '/v1/messages/threads',
+    Math.min(2 * messageSourceMs + 20 * transactionMs(4) + localWorkMs, maxRouteBudgetMs)],
+  ['communications', 'POST', '/v1/messages/threads', 2 * messageSourceMs + 2 * transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id', 2 * messageSourceMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/status', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
+  ['communications', 'POST', '/v1/messages/threads/:id/commands', 2 * messageSourceMs + transactionMs(10) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/operations/:operation', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/delivery', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
+  ['communications', 'POST', '/v1/messages/threads/:id/photos', 2 * messageSourceMs + imageWorkMs + transactionMs(10) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/photos/:photo', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
 ];
 
 const matchers = routeBudgets.map(([service, method, path, milliseconds]) => ({
