@@ -24,6 +24,3 @@
 .proxy-quote dl > div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:var(--ds-space-1) var(--ds-space-4); }
 .proxy-quote dd { margin:0; min-inline-size:0; overflow-wrap:anywhere; font-weight:var(--ds-weight-strong); }
 @container(max-width:44rem) { .buyer-columns { grid-template-columns:minmax(0,1fr); } }
-@media(max-width:850px) { .proxy-panel .ui-input { font-size:1rem; } }
-/* On a phone a link standing on its own line is a full tap target. */
-@media (max-width:850px) { .buyer-notices a,.proxy-actions>a,.buyer-note:has(>a+a)>a { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); } }
