@@ -163,7 +163,7 @@ export function safeReturnPath(value: string | null): string {
   const path = (parsed.pathname.replace(/^\/(en|ar)(?=\/|$)/, '') || '/') + parsed.search;
   const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/orders','/deliveries','/returns','/cancellations','/custom-requests','/care','/appointments','/consent','/account','/inbox','/messages','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
   // Single pages: they come back with their query, and nothing exists below them.
-  const pages = ['/offers','/brand-quotes','/repair-quotes','/receipts','/refunds','/saved','/saved-searches','/following','/seller/payouts','/notification-devices'];
+  const pages = ['/offers','/brand-quotes','/repair-quotes','/receipts','/refunds','/saved','/saved-searches','/following','/seller/payouts','/notification-devices','/questions'];
   return pages.includes(path.split('?')[0]) || allowed.some(prefix => path === prefix || path.startsWith(prefix + '/') || path.startsWith(prefix + '?')) ? path : '/account';
 }
 export function signInHref(next: string, locale: 'en' | 'ar' = 'en') { return `/${locale}/account?next=${encodeURIComponent(safeReturnPath(next))}`; }
