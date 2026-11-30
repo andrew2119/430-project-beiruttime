@@ -4,12 +4,17 @@ import { cn } from '../utils';
 
 type Icon = ComponentType<{className?:string; 'aria-hidden'?:boolean|'true'}>;
 type HeadingLevel = 2|3|4;
-const headingTag = {2:'h2', 3:'h3', 4:'h4'} as const satisfies Record<HeadingLevel,string>;
+const headingTag = {1:'h1', 2:'h2', 3:'h3', 4:'h4'} as const satisfies Record<1|HeadingLevel,string>;
 
+/** What a card holds, which sets its inside: a summary of figures, a form,
+ * a list of rows that run to its edges, a picture that fills its top, or an
+ * empty place. With no kind it is the plain card. The surface, the radius
+ * and the hairline edge stay one recipe for every kind. */
+export type CardKind = 'summary'|'form'|'list'|'media'|'empty';
 /** One surface: a single hairline ring, no border, the card padding pair. */
-export function Card({children, className, as = 'div', id, 'aria-label': label, 'aria-labelledby': labelledBy}: {children:ReactNode; className?:string; as?:'div'|'section'|'article'; id?:string; 'aria-label'?:string; 'aria-labelledby'?:string}) {
+export function Card({children, className, as = 'div', kind, id, 'aria-label': label, 'aria-labelledby': labelledBy}: {children:ReactNode; className?:string; as?:'div'|'section'|'article'|'aside'; kind?:CardKind; id?:string; 'aria-label'?:string; 'aria-labelledby'?:string}) {
   const Surface = as;
-  return <Surface id={id} aria-label={label} aria-labelledby={labelledBy} className={cn('bt-card', className)}>{children}</Surface>;
+  return <Surface id={id} aria-label={label} aria-labelledby={labelledBy} data-kind={kind} className={cn('bt-card', className)}>{children}</Surface>;
 }
 
 /** The title row of a card: an optional icon tile, the title in the card
@@ -52,6 +57,13 @@ function Chip({hue, tone, children, className}: {hue:ChipHue; tone?:BadgeTone; c
   const words = typeof children === 'string' || typeof children === 'number' ? String(children) : undefined;
   return <span className={cn('bt-badge', className)} data-hue={hue} data-tone={tone}><span className="bt-badge-dot" aria-hidden="true"/><span className="bt-badge-label" title={words}>{children}</span></span>;
 }
+/** A status written as words in running text or on a row: the word in its
+ * own colour from the status palette after a dot of that colour, with no
+ * pill behind it. The words carry the meaning; the colour only repeats it. */
+export function StatusWord({hue = 'neutral', children, className}: {hue?:ChipHue; children:ReactNode; className?:string}) {
+  const words = typeof children === 'string' || typeof children === 'number' ? String(children) : undefined;
+  return <span className={cn('bt-status-word', className)} data-hue={hue}><span className="bt-status-word-dot" aria-hidden="true"/><span className="bt-status-word-label" title={words}>{children}</span></span>;
+}
 export function StatusChip({hue = 'neutral', children, className}: {hue?:ChipHue; children:ReactNode; className?:string}) {
   return <Chip hue={hue} className={className}>{children}</Chip>;
 }
@@ -93,7 +105,7 @@ export type StateKind = 'empty'|'error'|'loading'|'locked';
 const stateIcon:Record<StateKind,Icon> = {empty:Inbox, error:CircleAlert, loading:Clock3, locked:LockKeyhole};
 /** An empty, failed, loading or locked section. A failure is always an alert;
  * a loading state, or any state marked `live`, is announced politely. */
-export function State({title, body, children, kind = 'empty', icon, headingLevel = 2, className, live = false}: {title:ReactNode; body?:ReactNode; children?:ReactNode; kind?:StateKind; icon?:Icon; headingLevel?:HeadingLevel; className?:string; live?:boolean}) {
+export function State({title, body, children, kind = 'empty', icon, headingLevel = 2, className, live = false}: {title:ReactNode; body?:ReactNode; children?:ReactNode; kind?:StateKind; icon?:Icon; headingLevel?:1|HeadingLevel; className?:string; live?:boolean}) {
   const Glyph = icon ?? stateIcon[kind], Heading = headingTag[headingLevel];
   return <section className={cn('bt-state', className)} data-kind={kind} role={kind === 'error' ? 'alert' : kind === 'loading' || live ? 'status' : undefined} aria-busy={kind === 'loading' ? true : undefined}>
     <span className="bt-state-icon" aria-hidden="true"><Glyph aria-hidden="true"/></span>

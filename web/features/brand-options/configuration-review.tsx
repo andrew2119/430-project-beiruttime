@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, State, StatusBadge } from '@beirut-time/ui';
+import { Button, Card, StatusBadge } from '@beirut-time/ui';
+import { State } from '@beirut-time/ui/foundation';
 import { authenticatedRequest } from '@/features/identity/session';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';

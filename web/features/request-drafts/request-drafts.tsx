@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, Input, State, Textarea, AnimatedList, Select } from '@beirut-time/ui';
-import { Segmented } from '@beirut-time/ui/foundation';
+import { BidiReference, Button, ButtonLink, Card, Input, Textarea, AnimatedList, Select } from '@beirut-time/ui';
+import { Segmented, State } from '@beirut-time/ui/foundation';
 import { Palette, Wrench } from 'lucide-react';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
