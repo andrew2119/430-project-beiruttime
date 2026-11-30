@@ -27,7 +27,7 @@ export type WatchFacts = {
 export type Listing = {
   id: string;
   revision: number;
-  status: "draft" | "publication_pending" | "published";
+  status: "draft" | "publication_pending" | "published" | "paused" | "withdrawal_pending" | "withdrawn";
   seller_type: "private" | "dealer" | "brand";
   seller_label: string;
   physical_watch_id: string;
@@ -83,13 +83,21 @@ export type WorkspaceAuction = {
 export type WorkspaceSale = {
   id: string;
   watch_id: string;
-  state: "awaiting_payment" | "payment_unknown" | "expired_fenced";
+  listing_id?: string;
+  state:
+    | "awaiting_notification"
+    | "awaiting_payment"
+    | "payment_unknown"
+    | "expired_fenced"
+    | "expired_released"
+    | "paid_held";
   revision: number;
-  deadline: string;
+  deadline: string | null;
 };
 export type SellerWorkspace = {
   listings: Section<Page>;
-  bids: Section<{ items: WorkspaceAuction[] }>;
+  /** `not_permitted`: the person is not approved to sell for this workspace. */
+  bids: Section<{ items: WorkspaceAuction[] }> | { status: "not_permitted" };
   sales: Section<{ items: WorkspaceSale[] }>;
   payout: { status: string; reason: string };
 };

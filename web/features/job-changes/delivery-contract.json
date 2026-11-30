@@ -3,8 +3,8 @@
   "file": "web/app/(job-changes)/business/job-changes/page.tsx",
   "view": "web/features/job-changes/view.tsx",
   "kind": "reads",
-  "reason": "Current private material-change review and stable-operation recovery.",
-  "content": "Current scope, retained terms, explicit buyer acceptance and pending recovery in English and Arabic.",
-  "read": "web/features/job-changes/read.ts#changeOperationRead",
+  "reason": "Private change requests need current access for the person or selected business on every read.",
+  "content": "Change requests on paid orders with their answers, and the answer form for staff who may answer, in English and Arabic.",
+  "read": "web/features/job-changes/read.ts#changeListRead",
   "proof": "owed"
 }
