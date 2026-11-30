@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { definePageRead } from '@/lib/page-speed/definition';
 import { request } from '@/lib/api/client';
+import type { CompletedSales } from '@contracts/contracts-orders/journal/after-order';
 import { validateProfile } from './validate';
 import { useAccessContext } from '@/shell/access-context';
 export const sellerRead = definePageRead({
@@ -25,6 +26,12 @@ function keepReference(id:string,page:number,operation:string) {
  try { sessionStorage.setItem(kept(id,page),operation); } catch { /* the reference then lives only on this page */ }
 }
 
+/** A shop's completed sales: watch and date only, never a buyer or a price. Public, so a link to the page may warm it. */
+export const completedSalesRead = definePageRead({
+ key:(id:string)=>['orders.completed-sales.v1',id],
+ ask:(signal,id:string)=>request<CompletedSales>(`/api/web/v1/orders/v1/sellers/${encodeURIComponent(id)}/completed-sales`,{signal}),
+ warm:'safe', fresh:'now',
+});
 /** The shared scope owns cancellation and access-bound answers. */
 export function useSellerRead(id:string,page:number) {
  const scope=useAccessContext().fingerprint;

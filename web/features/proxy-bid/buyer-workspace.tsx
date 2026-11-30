@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { Bell, Gavel, LockKeyhole, ShoppingBag, Trophy } from 'lucide-react';
-import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, Skeleton, State, StatusChip, formatDateTime, formatNumber, type ChipHue } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, CardHead, CopySquare, RowSkeleton, Skeleton, State, StatusChip, formatDateTime, formatNumber, type ChipHue } from '@beirut-time/ui/foundation';
 import type { BuyerWorkspace as Workspace } from '@contracts/contracts-comms/buyer-workspace';
 import type { AuctionMyBidV1, AuctionMyBidsV1 } from '@contracts/contracts-auction/core/my-bids';
 import type { Notice } from '@contracts/contracts-comms/inbox';
@@ -115,7 +115,7 @@ function Recovery({locale,reference,onRetry}:{locale:Locale;reference:string|nul
   const t=copyFor(locale);
   return <State kind="error" title={t.unavailable} body={t.keepGoing}>
     <Button raised onClick={onRetry}>{t.retry}</Button>
-    {reference&&<p className="buyer-note">{t.support}: <bdi>{reference}</bdi></p>}
+    {reference&&<p className="buyer-note buyer-reference">{t.support}: <bdi dir="ltr">{reference}</bdi><CopySquare value={reference} label={t.copySupport} copiedMessage={t.supportCopied} failedMessage={t.copyRefused} failedDescription={reference}/></p>}
     <p className="buyer-note"><Link href={`/${locale}/checkout`}>{t.reservations}</Link> · <Link href={`/${locale}/inbox`}>{t.inbox}</Link></p>
   </State>;
 }

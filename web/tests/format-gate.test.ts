@@ -13,22 +13,16 @@ const CALLS = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeStri
 // Pages that still format directly, with how often. A count only goes down: lower it
 // with the change that removes a call, and drop the page once it has none left.
 const PENDING: Record<string, number> = {
-  'web/features/auction-management/api.ts': 1,
   'web/features/auction-policy/page.tsx': 1,
   'web/features/brand-options/view.tsx': 1,
   'web/features/business/possession.tsx': 1,
   'web/features/consent/consent-view.tsx': 1,
-  'web/features/discovery/history.tsx': 1,
   'web/features/discovery/search-view.tsx': 1,
-  'web/features/discovery/seller-view.tsx': 4,
-  'web/features/discovery/url-state.ts': 1,
-  'web/features/discovery/watch-view.tsx': 3,
   'web/features/enlargement/actions.tsx': 1,
   'web/features/enlargement/view.tsx': 1,
   'web/features/listing-editor/components.tsx': 2,
   'web/features/listing-editor/current-facts.tsx': 1,
   'web/features/listing-editor/dashboard.tsx': 1,
-  'web/features/live-bids/live-auction.tsx': 2,
   'web/features/pricing/buying.tsx': 1,
   'web/features/request-drafts/request-drafts.tsx': 2,
   'web/features/request-drafts/submission.tsx': 2,
@@ -124,6 +118,11 @@ describe('raw date, number and locale string calls', () => {
     expect(breaches(new Map([[PARSER.file, ['toLocaleString']]]), {})).toHaveLength(1);
     expect(breaches(new Map([[PARSER.file, ['Intl.DateTimeFormat', 'toFixed']]]), {})).toHaveLength(1);
     expect(usesOf(PARSER.file, 'const formatter = make(); formatter.formatToParts(0); formatter.format(0); show(formatter);', 'formatter')).toEqual(['formatToParts', 'format', 'passed on']);
+  });
+
+  it('are gone from every part of the watch page, so its numbers share one digit shape', () => {
+    const page = ['web/features/discovery/watch-view.tsx', 'web/features/discovery/seller-view.tsx', 'web/features/discovery/history.tsx', 'web/features/discovery/url-state.ts', 'web/features/live-bids/live-auction.tsx', 'web/features/live-bids/projection.ts', 'web/features/auction-management/api.ts'];
+    expect(page.flatMap((file) => rawFormatCalls(file, readFileSync(join(ROOT, file), 'utf8')).map((call) => `${file}: ${call}`))).toEqual([]);
   });
 
   it('stay inside the foundation formatter across web product source', () => {

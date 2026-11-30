@@ -48,8 +48,8 @@ function Workspace({ candidate, boundary }: { candidate?: Omit<TransferCommand, 
     <p>{t.intro}</p><p>{t.qualification}</p>
     <State kind={busy ? 'loading' : state === 'transferred' ? 'empty' : state === 'empty' ? 'empty' : 'error'} title={t.title} body={t[state]}>
       {reference && <p>{t.reference}: <bdi>{reference}</bdi></p>}
-      {canTransfer && <Button disabled={busy} onClick={() => void transfer()}>{state === 'pending' ? t.retry : t.submit}</Button>}
-      <ButtonLink href={`/${locale}/seller`}>{t.back}</ButtonLink>
+      {canTransfer && <Button raised disabled={busy} onClick={() => void transfer()}>{state === 'pending' ? t.retry : t.submit}</Button>}
+      <ButtonLink raised href={`/${locale}/seller`}>{t.back}</ButtonLink>
     </State>
   </PageFrame>;
 }

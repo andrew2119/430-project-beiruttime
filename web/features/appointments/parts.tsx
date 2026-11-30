@@ -28,7 +28,7 @@ export function refusal(t:Copy,code:string) {
 /** What happened to the last change: nothing, still unknown, or refused. */
 export function SendNote({state,onRetry}:{state:SendState;onRetry:()=>void}) {
   const t = words[useLocale()];
-  if (state.step === 'unsure') return <div className="notice" role="alert"><p>{t.unsure}</p><Button onClick={onRetry}>{t.retry}</Button></div>;
+  if (state.step === 'unsure') return <div className="notice" role="alert"><p>{t.unsure}</p><Button raised onClick={onRetry}>{t.retry}</Button></div>;
   if (state.step === 'refused' && state.code !== 'repeated_time') return <p className="notice" role="alert">{refusal(t,state.code)}</p>;
   return null;
 }

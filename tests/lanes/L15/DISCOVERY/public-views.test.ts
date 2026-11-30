@@ -19,6 +19,14 @@ vi.mock('@tanstack/react-query',()=>({
   useQueries:()=>[{data:watch(),isPending:false,isError:false}],
   useQuery:({queryKey}:{queryKey:unknown[]})=>({data:queryKey[2]==='watch'?watch():{items:state.empty?[]:state.listings??[watch()],next_cursor:null},isPending:false,isSuccess:!(queryKey[2]==='seller'&&state.error),isError:queryKey[2]==='seller'&&state.error}),
 }));
+// The views ask through the shared page reads; answer each kind of read the way the page would see it.
+vi.mock('../../../../web/lib/page-speed/read',()=>{
+  const answer=(read:{key:readonly unknown[]}|null)=>{
+    const kind=read?.key[0], seller=kind==='discovery.seller-listings.v1';
+    return {data:kind==='discovery.watch.v1'?watch():{items:state.empty?[]:state.listings??[watch()],next_cursor:null},isPending:false,isSuccess:!(seller&&state.error),isError:seller&&state.error};
+  };
+  return {usePageRead:answer,usePageReads:(reads:{key:readonly unknown[]}[])=>reads.map(answer)};
+});
 // The comparison table sits in a dialog; render its contents in place so it can be read here.
 vi.mock('../../../../packages/ui/src/foundation/index',async original=>{
   const inline=({children}:{children:ReactNode})=>children;

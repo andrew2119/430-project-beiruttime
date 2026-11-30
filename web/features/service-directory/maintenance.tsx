@@ -45,7 +45,7 @@ export function MaintenanceForm({business,onLock}:{business:string;onLock:(locke
   const value=draft??{expected_revision:profile?.revision??0,contact:profile?.contact??'',visit_en:profile?.visit_en??'',visit_ar:profile?.visit_ar??'',scope_en:profile?.scope_en??'',scope_ar:profile?.scope_ar??'',capabilities:profile?.capabilities??[],published:profile?.published??false};
   const save=useCommandMutation({mutationFn:()=>command(`${directoryPath}/businesses/${business}`,value,'PUT'),onSuccess:()=>{setDraft(null);void current.refetch();}});
   useEffect(()=>{onLock(save.isPending||save.needsRecovery);return()=>onLock(false);},[save.isPending,save.needsRecovery,onLock]);
-  const unavailable=<div role="alert"><p className="bt-text">{t.editUnavailable}</p><Button variant="outline" onClick={()=>void current.refetch()}>{t.retry}</Button></div>;
+  const unavailable=<div role="alert"><p className="bt-text">{t.editUnavailable}</p><Button raised variant="outline" onClick={()=>void current.refetch()}>{t.retry}</Button></div>;
   if(blocked)return unavailable;
   if(current.isPending&&!current.data)return <State kind="loading" title={t.business} body={t.loading}/>;
   if(current.isError&&!current.data)return unavailable;
@@ -58,7 +58,7 @@ export function MaintenanceForm({business,onLock}:{business:string;onLock:(locke
     {stale&&<p role="alert">{t.stale}</p>}
     {save.isError&&<p role="alert">{t.recover}</p>}
     {save.isSuccess&&<p role="status">{t.profileSaved}</p>}
-    <Button type="submit" disabled={save.isPending||!value.capabilities.length||(stale&&!save.needsRecovery)} aria-busy={save.isPending}>{save.isPending?t.saving:save.needsRecovery?t.retryOriginal:t.saveProfile}</Button>
-    <Button type="button" variant="outline" disabled={save.isPending||save.needsRecovery} onClick={()=>{setDraft(null);void current.refetch();}}>{t.refresh}</Button>
+    <Button raised type="submit" disabled={save.isPending||!value.capabilities.length||(stale&&!save.needsRecovery)} aria-busy={save.isPending}>{save.isPending?t.saving:save.needsRecovery?t.retryOriginal:t.saveProfile}</Button>
+    <Button raised type="button" variant="outline" disabled={save.isPending||save.needsRecovery} onClick={()=>{setDraft(null);void current.refetch();}}>{t.refresh}</Button>
   </form>;
 }

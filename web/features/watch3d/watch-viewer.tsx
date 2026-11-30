@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Watch } from 'lucide-react';
 import { Button, ImageFrame } from '@beirut-time/ui/foundation';
 import { buildWatch, type PartFinish, type WatchModel, type WatchPart } from './watch-model';
+import { useLocale } from '@/shell/locale-context';
+import type { Locale } from '@beirut-time/i18n';
 import './styles.css';
 
 export { CASE_FINISHES, WATCH_PARTS, type PartFinish, type WatchPart } from './watch-model';
@@ -48,6 +50,11 @@ function startMode(interactive: boolean): 'still' | 'ask' | 'live' {
   return interactive && calm() ? 'ask' : 'live';
 }
 
+/** The live watch's spoken name with its turning hint, joined with the comma of the page's language. */
+export function spokenLabel(label: string, hint: string | undefined, locale: Locale) {
+  return hint ? `${label}${locale === 'ar' ? '، ' : ', '}${hint}` : label;
+}
+
 /**
  * The 3D watch, built in code: polished metal, sapphire glass and leather under studio light, with no model file to fetch.
  * It starts as a still picture and turns into the live model where it can: a drag (with a gentle glide when let go)
@@ -76,6 +83,7 @@ export function WatchViewer({ label, turnLabel, turnHint, parts, engraving = '',
   className?: string;
 }) {
   const host = useRef<HTMLDivElement | null>(null);
+  const locale = useLocale();
   const start = useSyncExternalStore(subscribe, () => startMode(interactive), () => 'still' as const);
   const [asked, setAsked] = useState(false), [failed, setFailed] = useState(false), [software, setSoftware] = useState(false);
   const begin = software && start === 'live' ? 'ask' : start;
@@ -219,7 +227,7 @@ export function WatchViewer({ label, turnLabel, turnHint, parts, engraving = '',
   }, [mode, interactive, unasked]);
 
   return <div className={['bt-watch3d', className].filter(Boolean).join(' ')} data-ready={ready ? 'true' : undefined}>
-    <div className="bt-watch3d-view" ref={host} role="img" aria-label={mode === 'live' && interactive && turnHint ? `${label}, ${turnHint}` : label} tabIndex={mode === 'live' && interactive ? 0 : undefined}>
+    <div className="bt-watch3d-view" ref={host} role="img" aria-label={mode === 'live' && interactive ? spokenLabel(label, turnHint, locale) : label} tabIndex={mode === 'live' && interactive ? 0 : undefined}>
       {!ready && <div className="bt-watch3d-still"><ImageFrame src={still} alt="" width={1024} height={1024} priority
         placeholder={<Watch className="bt-media-glyph" aria-hidden="true" />} /></div>}
     </div>

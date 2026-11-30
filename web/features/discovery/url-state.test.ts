@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuctionRead, AuctionSnapshot } from '@contracts/contracts-catalog/discovery';
-import { auctionLine, boundedValue, cleanedSearch, defaults, dollarsToMinor, requestSearch, exactMoney, readSearch, rejectedFilters, searchRangeError, sellerLine, updateSearch, withoutRefused, writeSearch } from './url-state';
+import { auctionLine, beirutTime, boundedValue, cleanedSearch, defaults, dollarsToMinor, requestSearch, exactMoney, readSearch, rejectedFilters, searchRangeError, sellerLine, updateSearch, withoutRefused, writeSearch } from './url-state';
 import en from './en.json';
 import ar from './ar.json';
 import { publicImageURL } from './photo';
@@ -96,6 +96,12 @@ describe('the lines a watch card reads',()=>{
   const snapshot:AuctionSnapshot={auction_id:'auction',listing_id:'watch',revision:2,last_sequence:1,current_price:{amount:'1250.00',currency:'USD'},opening_price:{amount:'900.00',currency:'USD'},server_time:'2026-11-30T08:00:00Z',starts_at:'2026-11-29T08:00:00Z',ends_at:'2026-11-30T09:37:00Z',end_version:1,status:'open',bids:[],history_truncated:false};
   const read=(patch:Partial<AuctionSnapshot>={}):AuctionRead=>({state:'available',snapshot:{...snapshot,...patch}});
   const unbid={current_price:{amount:'0.00',currency:'USD' as const}};
+  it('writes the start and end times in the digits the price uses',()=>{
+    expect(beirutTime('2026-11-30T09:37:00Z','en')).toBe('Nov 30, 2026, 11:37 AM');
+    const arabic=beirutTime('2026-11-30T09:37:00Z','ar');
+    expect(arabic).not.toMatch(/[0-9]/);expect(arabic).toMatch(/[٠-٩]/);
+    expect(auctionLine(read({status:'scheduled',starts_at:'2026-11-30T09:37:00Z'}),now,'ar',ar)).not.toMatch(/[0-9]/);
+  });
   it('shows the live bid and the time left to the minute',()=>{
     expect(auctionLine(read(),now,'en',en)).toBe('Live auction · current bid 1,250.00 USD · ends in 1 h 37 min');
     expect(auctionLine(read({ends_at:'2026-11-30T08:12:00Z'}),now,'en',en)).toBe('Live auction · current bid 1,250.00 USD · ends in 12 min');
