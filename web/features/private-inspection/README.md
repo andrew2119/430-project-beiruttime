@@ -10,6 +10,11 @@ An expert starts from the server's own list of their assignments, a page at a ti
 
 The feature-local `delivery-contract.json` declares `/operations/inspections`, its page and shared view, and the private inspection read policy. The view uses `PageFrame`, `PageHeader` and `usePageRead` with the definition in `api.ts`. No shared page table, validator or shell is changed.
 
+The expert records custody on this page too, from the order's own answer.
+A watch still waiting for handover offers one action, signing the custody receipt, or reporting that the watch does not match.
+After a passed result, the inspection offers one action, recording the handover to the buyer; the server refuses it without a current pass.
+Both use the delivery form from the orders feature, so the buyer and the expert record the same fields.
+
 Entry shows sign-in to a guest and plain words with one next step to an account without `private-inspection.perform`; neither reads anything private. The server decides access again on every read and write.
 
 The focused screen checks cover entry, the assigned list, the findings form and the review binding in English and Arabic. The browser check `tests/browser/findings/fe-93-inspections-list-mine.spec.ts` walks the whole inspection against stand-in answers. A journey against the live service, first-frame measurement and the physical-phone matrix remain owed.
