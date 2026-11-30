@@ -8,9 +8,10 @@ public registration can never make one. In a build without the seed's ownership 
 (bt_runtime.demo_seed.account_owner, seed round 4) a stand-in answers it from what each test
 seeded, and the cases that need the seed's real record skip. The Operator link's account is a
 stand-in registered here and made the first platform operator on this test's own throwaway
-database, never the demo environment's own operator account or any of its values. The
-Operator link's fixed cutoff is moved to a few hours ahead for each test, so these tests mean
-the same on any date; test_session_slot_rules.py pins its real value.
+database, never the demo environment's own operator account or any of its values. The latest
+end time the switch accepts is moved to a week ahead and the Operator link's fixed cutoff to a
+few hours ahead for each test, so these tests mean the same on any date;
+test_session_slot_rules.py pins their real value.
 """
 import hashlib
 import secrets
@@ -73,7 +74,9 @@ def sample(monkeypatch):
 
 @pytest.fixture
 def cutoff(monkeypatch):
-    """The Operator link's cutoff for one test: three hours ahead, past the default end time; a test may move it."""
+    """For one test: the latest end time a week ahead, and the Operator link's cutoff three hours
+    ahead, past the default end time; a test may move either."""
+    monkeypatch.setattr(session_slots, 'DEMO_ENTRY_CEILING', datetime.now(timezone.utc) + timedelta(days=7))
     monkeypatch.setattr(session_slots, 'OPERATOR_LINK_CUTOFF', datetime.now(timezone.utc) + timedelta(hours=3))
 
 
@@ -315,7 +318,7 @@ def power(body):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('setting', ['unset', 'until-only', 'key-only', 'past', 'beyond-a-day', 'no-zone', 'bad-digest'])
+@pytest.mark.parametrize('setting', ['unset', 'until-only', 'key-only', 'past', 'beyond-the-latest', 'no-zone', 'bad-digest'])
 async def test_switch_off_answers_404_and_creates_nothing(environment, sample, monkeypatch, setting):
     app, client = environment
     await seeded(app, sample, 'buyer')
@@ -326,7 +329,7 @@ async def test_switch_off_answers_404_and_creates_nothing(environment, sample, m
     values = {
         'unset': {}, 'until-only': {'BT_DEMO_ENTRY_UNTIL': soon}, 'key-only': {'BT_DEMO_ENTRY_KEY_SHA256': digest},
         'past': {'BT_DEMO_ENTRY_UNTIL': (now - timedelta(minutes=1)).isoformat(), 'BT_DEMO_ENTRY_KEY_SHA256': digest},
-        'beyond-a-day': {'BT_DEMO_ENTRY_UNTIL': (now + timedelta(hours=25)).isoformat(), 'BT_DEMO_ENTRY_KEY_SHA256': digest},
+        'beyond-the-latest': {'BT_DEMO_ENTRY_UNTIL': (session_slots.DEMO_ENTRY_CEILING + timedelta(minutes=1)).isoformat(), 'BT_DEMO_ENTRY_KEY_SHA256': digest},
         'no-zone': {'BT_DEMO_ENTRY_UNTIL': (now + timedelta(hours=1)).replace(tzinfo=None).isoformat(), 'BT_DEMO_ENTRY_KEY_SHA256': digest},
         'bad-digest': {'BT_DEMO_ENTRY_UNTIL': soon, 'BT_DEMO_ENTRY_KEY_SHA256': 'not-a-digest'},
     }[setting]
@@ -1063,15 +1066,16 @@ async def test_the_operator_link_refuses_plainly_and_changes_nothing(environment
 
 @pytest.mark.asyncio
 async def test_the_operator_link_ends_at_its_fixed_cutoff_whatever_the_end_time(environment, sample, monkeypatch):
-    """The demo Operator link is for Tuesday 1 December only (ruling 252): no end time carries an
-    Operator link session past the cutoff, and after it no Operator link opens or keeps working.
-    The sample links keep the switch's own end time."""
+    """The demo Operator link stays on through Sunday 6 December at the latest (the captain's 1 Dec
+    ruling). The switch already refuses a later end time; on its own as well, no end time carries
+    an Operator link session past the cutoff, and after it no Operator link opens or keeps working.
+    Here the cutoff is moved ahead of the end time, so the sample links keep the switch's own."""
     app, client = environment
     await seeded(app, sample, 'buyer')
     await standin_operator(app, client, monkeypatch)
     cutoff = datetime.now(timezone.utc) + timedelta(seconds=90)
     monkeypatch.setattr(session_slots, 'OPERATOR_LINK_CUTOFF', cutoff)
-    key, until = switch_on(monkeypatch)  # two hours ahead, well past the cutoff
+    key, until = switch_on(monkeypatch)  # two hours ahead, well past this test's cutoff
     operator_slot, buyer_slot = new_slot(), new_slot()
     operator, buyer = await enter(client, 'operator', key, operator_slot), await enter(client, 'buyer', key, buyer_slot)
     assert operator.status_code == buyer.status_code == 200, (operator.text, buyer.text)
