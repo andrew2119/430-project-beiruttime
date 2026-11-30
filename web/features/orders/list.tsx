@@ -11,6 +11,7 @@ import { formatMinor } from '@/features/buy-now/money';
 import type { Order } from '@contracts/contracts-orders/allocation';
 import { copy } from './copy';
 import { ReadFailed, SignedIn, type Session } from './gate';
+import { OrderLinks } from './links';
 import { orderWatchRead, ordersRead } from './read';
 import './styles.css';
 
@@ -30,6 +31,7 @@ function Orders({session}:{session:Session}) {
   const messages={placeholder:t.select,filter:t.filter,emptyTitle:t.noOptions,emptyBody:t.noOptionsBody,close:t.close,loading:t.loading,errorTitle:t.unavailable,errorBody:t.unavailableBody,retry:t.retry};
   const options=[{value:'',label:t.personal},...businesses.map(id=>({value:id,label:names.data?.find(item=>item.id===id)?.public_name??t.business}))];
   return <div className="orders-stack">
+    <OrderLinks session={session}/>
     {businesses.length>0&&<Select label={t.view} value={organization} onValueChange={setOrganization} options={options} messages={messages}/>}
     {read.error?<ReadFailed error={read.error} retry={()=>void read.refetch()}/>
       :!read.data?<div role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>

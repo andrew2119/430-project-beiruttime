@@ -10,3 +10,5 @@
 .orders-line { justify-content:space-between; }
 .orders-line dd { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
 @media print { .orders-read > :not(.orders-receipt), .orders-print { display:none; } }
+
+.orders-links { display:flex; flex-wrap:wrap; gap:var(--bt-gap-cluster); }

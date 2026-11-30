@@ -7,6 +7,7 @@ from bt_contracts.orders.journal.v2 import PaidOrderFactV2
 from bt_contracts.orders.journal.v3 import Movement, FinancialReadiness
 from bt_contracts.orders.payments.signatures import callback_bytes
 from bt_runtime.app.db import unit_of_work
+from .after_order import receipts, refunds, released_purchase, reviewable_purchases
 from .record import order_record
 from .movements import reserve, lookup, settle, current_paid_fact, financial_readiness
 
@@ -42,6 +43,13 @@ async def paid_v2(order_id: UUID, request: Request):
     service(request, {"trust", "communications", "eligibility", "catalog", "service-operations"})
     async with unit_of_work(request.app.state.pool) as tx:
         return await current_paid_fact(tx, order_id, version=2)
+
+
+@router.get("/internal/v1/orders/{order_id}/released-purchase")
+async def released(order_id: UUID, request: Request):
+    service(request, {"trust"})
+    async with unit_of_work(request.app.state.pool) as tx:
+        return await released_purchase(tx, order_id)
 
 
 @router.get("/v1/orders/{order_id}/journal")
@@ -81,6 +89,32 @@ async def record(order_id: UUID, request: Request, actor=Depends(principal)):
         readable(actor, row)
         buyer = actor.actor.organization_id is None and actor.actor.subject_id == row["buyer_id"]
         return await order_record(tx, order_id, buyer)
+
+
+@router.get("/v1/receipts")
+async def my_receipts(request: Request, actor=Depends(principal)):
+    selected = actor.actor.organization_id
+    if selected is not None:
+        require_order_read(actor, selected)
+    async with unit_of_work(request.app.state.pool) as tx:
+        return {"simulated": True, "items": await receipts(tx, actor.actor.subject_id, selected)}
+
+
+# This fixed path is registered here so no /v1/releases/{order_id} route can read it as an order.
+@router.get("/v1/releases/reviewable")
+async def my_reviewable_purchases(request: Request, actor=Depends(principal)):
+    if actor.actor.organization_id is not None:
+        raise AccessDenied("A purchase is reviewed by the person who bought")
+    async with unit_of_work(request.app.state.pool) as tx:
+        return {"simulated": True, "items": await reviewable_purchases(tx, actor.actor.subject_id)}
+
+
+@router.get("/v1/refunds")
+async def my_refunds(request: Request, actor=Depends(principal)):
+    if actor.actor.organization_id is not None:
+        raise AccessDenied("Refunds are shown to the person who bought")
+    async with unit_of_work(request.app.state.pool) as tx:
+        return {"simulated": True, "items": await refunds(tx, actor.actor.subject_id)}
 
 
 @router.post("/internal/v3/money-operations")
