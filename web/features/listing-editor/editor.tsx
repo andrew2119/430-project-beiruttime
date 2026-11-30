@@ -5,13 +5,11 @@ import { ApiError } from "@/lib/api/client";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "@/features/identity/session";
 import {
-  Input,
   Skeleton,
   BidiReference,
   Checkbox,
-  Textarea,
 } from "@beirut-time/ui";
-import { Button, ButtonLink, Card, formatDateTime, formatMoney, Segmented } from "@beirut-time/ui/foundation";
+import { Button, ButtonLink, Card, formatDateTime, formatMoney, Input, Segmented, Textarea } from "@beirut-time/ui/foundation";
 import { ArrowDown, ArrowRight, ArrowUp, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { Select } from '@beirut-time/ui';
@@ -371,7 +369,7 @@ function DraftEditor({
           </ButtonLink>
         </div>
       )}
-      {current.status==='published'&&<section className="le-panel"><label>{t.revisionReason}<Input value={editReason} maxLength={200} disabled={busy||editUncertain||!!editHistory.data?.pending_operation_id} onChange={event=>setEditReason(event.target.value)}/></label><p>{t.revisionFence}</p>{editHistory.data?.pending_operation_id&&<Button raised disabled={busy} onClick={()=>void run(async()=>{const result=await listingApi.resumeEdit(editHistory.data!.pending_operation_id!);if(result.status==='succeeded'){setRow(result.listing);setFacts(result.listing.facts);setPrice(result.listing.facts.price_minor===null?'':String(result.listing.facts.price_minor/100));setDirty(false);setEditUncertain(false);setNotice(t.revisionSaved);}else if(result.status==='denied'){pendingSave.current=null;setEditUncertain(false);setError(new ApiError(409,'listing_frozen',''));}await editHistory.refetch();})}>{t.reconcileRevision}</Button>}{editUncertain&&<p role="status">{t.revisionOutcomePending}</p>}</section>}
+      {current.status==='published'&&<section className="le-panel"><Input label={t.revisionReason} value={editReason} maxLength={200} disabled={busy||editUncertain||!!editHistory.data?.pending_operation_id} onValueChange={setEditReason}/><p>{t.revisionFence}</p>{editHistory.data?.pending_operation_id&&<Button raised disabled={busy} onClick={()=>void run(async()=>{const result=await listingApi.resumeEdit(editHistory.data!.pending_operation_id!);if(result.status==='succeeded'){setRow(result.listing);setFacts(result.listing.facts);setPrice(result.listing.facts.price_minor===null?'':String(result.listing.facts.price_minor/100));setDirty(false);setEditUncertain(false);setNotice(t.revisionSaved);}else if(result.status==='denied'){pendingSave.current=null;setEditUncertain(false);setError(new ApiError(409,'listing_frozen',''));}await editHistory.refetch();})}>{t.reconcileRevision}</Button>}{editUncertain&&<p role="status">{t.revisionOutcomePending}</p>}</section>}
       <div className="le-editor-layout">
         <div key={step} id="listing-step-panel" role="tabpanel" aria-labelledby={`listing-step-tab-${step}`} className="le-editor-main pg-detail-arrive">
           {step === 0 && (
@@ -381,50 +379,45 @@ function DraftEditor({
                 <div className="le-form-grid">
                   {(["brand", "model", "reference", "location"] as const).map(
                     (name) => (
-                      <label key={name}>
-                        {t[name]}
-                        <Input
-                          value={form[name]}
-                          maxLength={name === "brand" ? 100 : 160}
-                          onChange={(e) => field(name, e.target.value)}
-                        />
-                      </label>
+                      <Input
+                        key={name}
+                        label={t[name]}
+                        identifier={name === "reference"}
+                        value={form[name]}
+                        maxLength={name === "brand" ? 100 : 160}
+                        onValueChange={(value) => field(name, value)}
+                      />
                     ),
                   )}
-                  <label>
-                    {t.year}
-                    <Input
-                      inputMode="numeric"
-                      value={form.year ?? ""}
-                      onChange={(e) => {
-                        const text = normalizeDigits(e.target.value);
-                        if (/^\d{0,4}$/.test(text))
-                          field("year", text ? Number(text) : null);
-                      }}
-                    />
-                  </label>
-                  <label>
-                    {t.price}
-                    <Input
-                      inputMode="decimal"
-                      dir="ltr"
-                      value={price}
-                      onChange={(e) => {
-                        setPrice(e.target.value);
-                        field("price_minor", parseMinor(e.target.value));
-                      }}
-                      aria-invalid={price !== "" && form.price_minor === null}
-                    />
-                  </label>
-                  <label className="le-full">
-                    {t.condition}
-                    <Textarea
-                      rows={4}
-                      maxLength={2000}
-                      value={form.condition}
-                      onChange={(e) => field("condition", e.target.value)}
-                    />
-                  </label>
+                  <Input
+                    label={t.year}
+                    inputMode="numeric"
+                    value={form.year == null ? "" : String(form.year)}
+                    onValueChange={(value) => {
+                      const text = normalizeDigits(value);
+                      if (/^\d{0,4}$/.test(text))
+                        field("year", text ? Number(text) : null);
+                    }}
+                  />
+                  <Input
+                    label={t.price}
+                    inputMode="decimal"
+                    dir="ltr"
+                    value={price}
+                    error={price !== "" && form.price_minor === null ? t.priceInvalid : undefined}
+                    onValueChange={(value) => {
+                      setPrice(value);
+                      field("price_minor", parseMinor(value));
+                    }}
+                  />
+                  <Textarea
+                    className="le-full"
+                    label={t.condition}
+                    rows={4}
+                    maxLength={2000}
+                    value={form.condition}
+                    onValueChange={(value) => field("condition", value)}
+                  />
                   <label>
                     {t.saleMode}
                     <Select value={form.sale_mode} aria-label={t.saleMode} disabled={!editable || current.published_at != null || busy || uploadUncertain} onValueChange={value => field("sale_mode", value as WatchFacts["sale_mode"])} options={(["fixed_price", "auction", "offer"] as const).map(mode => ({value:mode,label:t[mode]}))} />
@@ -435,19 +428,18 @@ function DraftEditor({
                   {(
                     ["case", "dial", "crystal", "bracelet", "movement"] as const
                   ).map((component) => (
-                    <label key={component}>
-                      {t[component]}
-                      <Input
-                        maxLength={1000}
-                        value={form.component_wear[component] ?? ""}
-                        onChange={(e) =>
-                          field("component_wear", {
-                            ...form.component_wear,
-                            [component]: e.target.value,
-                          })
-                        }
-                      />
-                    </label>
+                    <Input
+                      key={component}
+                      label={t[component]}
+                      maxLength={1000}
+                      value={form.component_wear[component] ?? ""}
+                      onValueChange={(value) =>
+                        field("component_wear", {
+                          ...form.component_wear,
+                          [component]: value,
+                        })
+                      }
+                    />
                   ))}
                 </div>
                 <h3>{t.included}</h3>
@@ -518,54 +510,43 @@ function DraftEditor({
                       {form.modifications.map((item, index) => (
                         <section className="le-component" key={index}>
                           <div className="le-form-grid">
-                            <label>
-                              {t.component}
-                              <Input
-                                maxLength={100}
-                                value={item.component}
-                                onChange={(e) =>
-                                  modify(index, "component", e.target.value)
-                                }
-                              />
-                            </label>
+                            <Input
+                              label={t.component}
+                              maxLength={100}
+                              value={item.component}
+                              onValueChange={(value) =>
+                                modify(index, "component", value)
+                              }
+                            />
                             <label>
                               {t.provenance}
                               <Select aria-label={t.provenance} disabled={!factsEditable || busy} value={item.provenance} onValueChange={value => modify(index, "provenance", value)} options={(["genuine", "aftermarket", "reworked", "unknown"] as const).map(kind => ({value:kind,label:t[kind]}))} />
                             </label>
-                            <label>
-                              {t.modifier}
-                              <Input
-                                maxLength={160}
-                                value={item.modifier}
-                                onChange={(e) =>
-                                  modify(index, "modifier", e.target.value)
-                                }
-                              />
-                            </label>
-                            <label>
-                              {t.warranty}
-                              <Input
-                                maxLength={160}
-                                value={item.warranty_issuer}
-                                onChange={(e) =>
-                                  modify(
-                                    index,
-                                    "warranty_issuer",
-                                    e.target.value,
-                                  )
-                                }
-                              />
-                            </label>
-                            <label className="le-full">
-                              {t.notes}
-                              <Textarea
-                                value={item.notes}
-                                maxLength={1000}
-                                onChange={(e) =>
-                                  modify(index, "notes", e.target.value)
-                                }
-                              />
-                            </label>
+                            <Input
+                              label={t.modifier}
+                              maxLength={160}
+                              value={item.modifier}
+                              onValueChange={(value) =>
+                                modify(index, "modifier", value)
+                              }
+                            />
+                            <Input
+                              label={t.warranty}
+                              maxLength={160}
+                              value={item.warranty_issuer}
+                              onValueChange={(value) =>
+                                modify(index, "warranty_issuer", value)
+                              }
+                            />
+                            <Textarea
+                              className="le-full"
+                              label={t.notes}
+                              maxLength={1000}
+                              value={item.notes}
+                              onValueChange={(value) =>
+                                modify(index, "notes", value)
+                              }
+                            />
                           </div>
                           <Button raised
                             variant="outline"
