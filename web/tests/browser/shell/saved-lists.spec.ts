@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { chooseTheme, PREFERENCES } from '../fixtures/worst-case';
 import { copy as saved } from '../../../features/saved-watches/copy';
 import { copy as follows } from '../../../features/seller-follows/copy';
+import { serveSellerPage } from '../fixtures/seller-page';
 import { en as searchesEn, ar as searchesAr } from '../../../features/saved-searches/copy';
 
 /**
@@ -74,6 +75,8 @@ const answers: Record<string, unknown> = {
   [`GET ${api}/seller-follows`]: { items: sellers, total: sellers.length, page: 0, page_size: 50 },
   [`GET ${api}/seller-follows/notices`]: { items: publications, total: 1, unread: 1, page: 0, page_size: 50 },
   [`GET ${api}/seller-follows/sellers/${DEALER}`]: sellers[0],
+  [`GET ${web}/identity/v1/public-profiles/${DEALER}`]: { state: 'ready' },
+  [`GET ${web}/identity/v1/public-profiles/${PERSON}`]: { state: 'ready' },
   [`GET ${web}/catalog/v1/discovery/watches/${OMEGA}`]: detail,
   [`GET ${web}/catalog/v1/discovery/watches`]: { items: [], next_cursor: null, server_time: NOW.toISOString() },
 };
@@ -175,3 +178,26 @@ for (const viewport of SCREENS) for (const { locale, theme } of PREFERENCES) tes
     }
   });
 });
+
+/** A follow keeps the listing account; a shop's page is under the business on some records and under that account on others. */
+const SHOP = '5a39864f-1ad9-5383-9a7b-d4f2e2425f0e';
+for (const viewport of SCREENS) for (const locale of ['en', 'ar'] as const) for (const shape of ['under-business', 'under-person'] as const) {
+  test(`the followed seller link opens the page that exists, ${shape} ${viewport.width} ${locale}`, async ({ page }, testInfo) => {
+    const published = shape === 'under-business' ? SHOP : DEALER;
+    await page.setViewportSize(viewport);
+    await serve(page, true);
+    await serveSellerPage(page, published, 'Boutique961', 'dealer');
+    await page.route(url => url.pathname === `${web}/catalog/v1/discovery/watches`, route => route.fulfill({ json: { items: [{ id: OMEGA }], next_cursor: null, server_time: NOW.toISOString() } }));
+    await page.route(url => url.pathname === `${web}/catalog/v1/discovery/watches/${OMEGA}`, route => route.fulfill({ json: { ...detail, seller: { ...detail.seller, profile_id: SHOP } } }));
+    await page.goto(`/${locale}/following`);
+    const link = page.locator('article.saved-item').filter({ hasText: 'Boutique961' }).getByRole('link', { name: follows[locale].view, exact: true });
+    await expect(link).toHaveAttribute('href', `/${locale}/sellers/${published}`);
+    await link.scrollIntoViewIfNeeded();
+    const folder = `test-results/shots/${testInfo.project.name}`;
+    await page.screenshot({ path: `${folder}/seller-link-${shape}-following-${locale}-${viewport.width}.png` });
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/sellers/${published}`));
+    await expect(page.locator('#main-content').getByText('Boutique961').first()).toBeVisible();
+    await page.screenshot({ path: `${folder}/seller-link-${shape}-following-page-${locale}-${viewport.width}.png`, fullPage: true });
+  });
+}
