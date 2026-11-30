@@ -194,6 +194,17 @@ describe('one tab per person', () => {
     stop();
   });
 
+  it('sends a tab only to a page on this site, from the channel and from the waiting note alike', async () => {
+    const channel = hub();
+    const went: string[] = [];
+    stored.set('bt-lab-seat-waiting', JSON.stringify({ 'demo:buyer': { opened: 1, path: '//elsewhere.example/x' } }));
+    const quiet = answerSeat(buyer, path => went.push(path), { channel });
+    const sender = channel()!;
+    for (const path of ['https://elsewhere.example/', '//elsewhere.example/', '/\\elsewhere.example', 'watches', '/watches']) sender.postMessage({ kind: 'go', ask: path, seat: 'demo:buyer', path });
+    expect(went).toEqual(['/watches']);
+    quiet();
+  });
+
   it('opens nothing without the kit key, and opens a tab directly where the Lab is not drawn', async () => {
     const stop = labDrawn();
     const button = place(hub());

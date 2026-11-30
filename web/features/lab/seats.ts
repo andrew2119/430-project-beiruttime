@@ -1,4 +1,4 @@
-import { sampleTabHref } from '@/features/identity/sample-accounts';
+import { samplePagePath, sampleTabHref } from '@/features/identity/sample-accounts';
 import type { SampleSeat } from './types';
 
 /** One tab per sample person. A person's tab signs in once, from the first button that opens
@@ -97,22 +97,26 @@ export async function goToSeat(locale: 'en' | 'ar', seat: SampleSeat, path: stri
 }
 
 /** A person's own tab answers for that person and goes where it is sent. It also takes a page
- * left waiting for it while it was loading. Returns the call that stops it answering. */
+ * left waiting for it while it was loading. A page from the channel or the waiting note goes
+ * through the same check as a sample tab's next page, so nothing can send a tab off the site.
+ * Returns the call that stops it answering. */
 export function answerSeat(seat: SampleSeat, go: (path: string) => void, place: Pick<SeatPlace, 'channel'> = browser): () => void {
   const id = seatId(seat);
   const waiting = readWaiting();
   if (waiting[id]) {
     const { [id]: mine, ...rest } = waiting;
     writeWaiting(rest);
-    if (mine?.path) go(mine.path);
+    const page = samplePagePath(mine?.path);
+    if (page) go(page);
   }
   const channel = place.channel();
   if (!channel) return () => undefined;
   const hear = (event: Event) => {
     const data = (event as MessageEvent<Message>).data;
-    if (data?.kind !== 'go' || data.seat !== id || typeof data.path !== 'string') return;
+    const page = data?.kind === 'go' && data.seat === id ? samplePagePath(data.path) : null;
+    if (!page) return;
     channel.postMessage({ kind: 'here', ask: data.ask, seat: id } satisfies Answer);
-    go(data.path);
+    go(page);
   };
   channel.addEventListener('message', hear);
   return () => { channel.removeEventListener('message', hear); channel.close(); };
