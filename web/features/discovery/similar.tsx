@@ -1,6 +1,7 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
-import { Button, ButtonLink, State } from '@beirut-time/ui';
+import { Button, ButtonLink } from '@beirut-time/ui';
+import { State } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { discoveryApi } from './api';
 import { defaults, exactMoney, writeSearch } from './url-state';
