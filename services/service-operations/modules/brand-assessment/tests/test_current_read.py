@@ -1,0 +1,177 @@
+"""Catalog and Pricing read one recorded brand assessment by its id, checked against fresh Catalog facts.
+
+Regression for F46/F47: Approve and Reject stayed off because no service answered
+GET /internal/v1/brand-assessments/{id}/current, so Catalog read it as unavailable.
+"""
+import time
+from pathlib import Path
+import httpx
+import jwt
+import pytest
+import pytest_asyncio
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from bt_bulkheads import DependencyClient
+from bt_runtime.app import db
+from bt_runtime.app.main import create_app
+from bt_runtime.app.settings import Settings
+
+MODULES = Path(__file__).resolve().parents[2]
+ORG = '17000000-0000-4000-8000-000000000001'
+STAFF = '17000000-0000-4000-8000-000000000003'
+NEXT = '17000000-0000-4000-8000-000000000004'
+WATCH = '17000000-0000-4000-8000-000000000005'
+APPROVER = '17000000-0000-4000-8000-000000000006'
+QUALITY = '17000000-0000-4000-8000-000000000007'
+BUYER = '17000000-0000-4000-8000-000000000008'
+REQUEST = '17000000-0000-4000-8000-000000000103'
+KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+PEM = KEY.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+PUBLIC = KEY.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+ISSUER = 'beirut-time-identity'
+
+
+class Catalog:
+    """Identity and Catalog as the module sees them: the member's principal and the request's current facts."""
+
+    def __init__(self):
+        self.revision = 1
+        self.assessor = STAFF
+        self.approver = APPROVER
+        self.down = False
+
+    def respond(self, request):
+        path = request.url.path
+        token = request.headers.get('Authorization', '').removeprefix('Bearer ')
+        if path == '/internal/v1/principal':
+            organization = request.url.params['organization_id']
+            return httpx.Response(200, json={
+                'actor': {'subject_id': STAFF, 'organization_id': organization, 'session_id': 'fixture'},
+                'roles': ['brand'], 'permissions': [], 'organizations': [organization],
+                'organization_grants': [{'organization_id': organization, 'roles': ['technical_staff'],
+                                         'permissions': ['business.jobs.write', 'business.records.read']}]})
+        if path.startswith('/v1/businesses/'):
+            return httpx.Response(200, json={'id': path.rsplit('/', 1)[1], 'kind': 'brand', 'state': 'active',
+                                             'platform_onboarded': True, 'authenticated_business': True,
+                                             'capabilities': ['customization']})
+        if path.startswith('/internal/v2/customization-requests/'):
+            if self.down:
+                return httpx.Response(503)
+            claims = jwt.decode(token, KEY.public_key(), algorithms=['RS256'], audience='catalog', issuer=ISSUER)
+            assert claims['type'] == 'service' and claims['sub'] == 'service-operations'
+            subject = path.split('/')[4]
+            if path.endswith('/bindings'):
+                return httpx.Response(200, json={
+                    'request_id': subject, 'request_revision': self.revision, 'binding_revision': 2,
+                    'watch_id': WATCH, 'recovery_operator_id': None, 'assessor_id': self.assessor,
+                    'approver_id': self.approver, 'quality_reviewer_id': QUALITY})
+            selections = {name: {'option_id': name + '-option', 'option_revision': 1}
+                          for name in ('color', 'material', 'dial', 'sophistication', 'movement')}
+            return httpx.Response(200, json={
+                'id': subject, 'revision': self.revision, 'brand_id': ORG, 'buyer_id': BUYER, 'status': 'submitted',
+                'configuration': {'base_model': 'base', 'caliber': 'caliber', 'selections': selections}})
+        return httpx.Response(404)
+
+
+@pytest_asyncio.fixture
+async def live(database_url, database_owner_url, monkeypatch):
+    monkeypatch.setenv('BT_SERVICE_AUTH_PRIVATE_KEY', PEM)
+    await db.migrate(database_owner_url, MODULES)
+    app = create_app(Settings(database_url=database_url, modules_path=MODULES, service_name='service-operations',
+                              service_auth_public_key=PUBLIC, auth_issuer=ISSUER))
+    app.state.pool = await db.create_pool(database_url)
+    catalog = Catalog()
+    app.state.l17_clients = {name: DependencyClient(name, 'http://fixture', transport=httpx.MockTransport(catalog.respond))
+                             for name in ('identity', 'catalog', 'service-operations', 'orders')}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://service-operations') as client:
+        yield client, catalog
+    for item in app.state.l17_clients.values():
+        await item.aclose()
+    await app.state.pool.close()
+
+
+def peer(sender, audience='service-operations'):
+    now = int(time.time())
+    token = jwt.encode({'sub': sender, 'type': 'service', 'iss': ISSUER, 'aud': audience, 'iat': now, 'exp': now + 60},
+                       PEM, algorithm='RS256')
+    return {'Authorization': 'Bearer ' + token}
+
+
+async def command(client, **changes):
+    body = {'schema_version': 'brand-assessment.v1', 'operation_id': 'operation-1', 'subject_id': REQUEST,
+            'watch_id': WATCH, 'actor_id': STAFF, 'organization_id': ORG, 'expected_revision': 0,
+            'request_revision': 1, 'assignment_revision': 0, 'capability_revision': 1, 'kind': 'claim', **changes}
+    answer = await client.post(f'/v1/brand-assessments/{REQUEST}/commands', params={'organization_id': ORG},
+                               headers={'Authorization': 'Bearer staff'}, json=body)
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+async def assessed(client):
+    await command(client)
+    done = await command(client, operation_id='operation-2', kind='assess', expected_revision=1, assignment_revision=1,
+                         feasibility='feasible', parts=['Sapphire caseback', 'Engraved rotor'],
+                         limitations='Rotor engraving limited to 20 characters.',
+                         lead_time_basis='Six weeks of workshop time.')
+    return done['assessment_id']
+
+
+async def current(client, assessment, sender='catalog'):
+    return await client.get(f'/internal/v1/brand-assessments/{assessment}/current', headers=peer(sender))
+
+
+@pytest.mark.asyncio
+async def test_catalog_and_pricing_read_the_current_assessment_by_its_id(live):
+    client, catalog = live
+    assessment = await assessed(client)
+    for sender in ('catalog', 'pricing'):
+        answer = await current(client, assessment, sender)
+        assert answer.status_code == 200, answer.text
+        body = answer.json()
+        assert {key: body[key] for key in (
+            'id', 'revision', 'request_id', 'request_revision', 'organization_id', 'status', 'current', 'qualified',
+            'assessor_id', 'approver_id', 'approval_assignment_current', 'assignment_current', 'assignment_revision',
+            'capability_revision', 'buyer_id', 'watch_id', 'currency', 'technical_summary')} == {
+            'id': assessment, 'revision': 1, 'request_id': REQUEST, 'request_revision': 1, 'organization_id': ORG,
+            'status': 'feasible', 'current': True, 'qualified': True, 'assessor_id': STAFF, 'approver_id': APPROVER,
+            'approval_assignment_current': True, 'assignment_current': True, 'assignment_revision': 1,
+            'capability_revision': 1, 'buyer_id': BUYER, 'watch_id': WATCH, 'currency': 'USD',
+            'technical_summary': 'Rotor engraving limited to 20 characters.'}
+        assert [(line['label'], line['kind'], line['mandatory'], line['part_reference']) for line in body['lines']] == [
+            ('Sapphire caseback', 'part', True, None), ('Engraved rotor', 'part', True, None),
+            ('Workshop labor', 'labor', True, None)]
+        assert body['line_ids'] == [line['id'] for line in body['lines']] and len(set(body['line_ids'])) == 3
+    # The same assessment names its scope lines the same way on every read, so a quote can bind them.
+    assert (await current(client, assessment)).json()['line_ids'] == body['line_ids']
+
+
+@pytest.mark.asyncio
+async def test_current_assessment_read_is_for_catalog_and_pricing_services_only(live):
+    client, catalog = live
+    assessment = await assessed(client)
+    path = f'/internal/v1/brand-assessments/{assessment}/current'
+    assert (await client.get(path)).status_code == 401
+    assert (await client.get(path, headers={'Authorization': 'Bearer staff'})).status_code == 401
+    assert (await client.get(path, headers=peer('catalog', audience='catalog'))).status_code == 401
+    assert (await current(client, assessment, 'orders')).status_code == 403
+    assert (await current(client, '17000000-0000-4000-8000-000000000999')).status_code == 404
+    assert (await client.get('/internal/v1/brand-assessments/not-an-id/current', headers=peer('catalog'))).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_current_assessment_read_is_not_current_after_the_request_or_people_change(live):
+    client, catalog = live
+    assessment = await assessed(client)
+    catalog.revision = 2
+    body = (await current(client, assessment)).json()
+    assert body['current'] is False and body['request_revision'] == 1
+    catalog.revision = 1
+    catalog.assessor = NEXT
+    body = (await current(client, assessment)).json()
+    assert body['qualified'] is False and body['assignment_current'] is False
+    catalog.assessor = STAFF
+    catalog.approver = None
+    body = (await current(client, assessment)).json()
+    assert body['approver_id'] is None and body['approval_assignment_current'] is False
+    catalog.down = True
+    assert (await current(client, assessment)).status_code == 503
