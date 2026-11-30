@@ -16,7 +16,6 @@ _spec = importlib.util.spec_from_file_location('passports_v1', Path(__file__).re
 _contract = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_contract)
 Issue, Summary, Signed = _contract.Issue, _contract.Summary, _contract.Signed
-canonical = _contract.canonical
 
 
 class Failure(Exception):
@@ -57,6 +56,10 @@ class Provider(Protocol):
     def guard(self, actor_id: UUID, request: Issue, *, timeout: float) -> AbstractContextManager[Source]:
         """Hold current authority/source bindings through the local commit."""
         ...
+
+
+def canonical(summary: Summary) -> bytes:
+    return b'beirut-time.passports.summary.v1\n' + json.dumps(summary.model_dump(mode='json'), sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()
 
 
 def bindings_for(source: Source) -> str:

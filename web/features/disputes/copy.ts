@@ -1,50 +1,8 @@
 export const copy = {
  en: {
-  title:'Marketplace disputes', intro:'Private cases · Simulated financial results', views:'Disputes by your part in them', buying:'Buying', selling:'Selling', reviewing:'Reviewing',
-  emptyBuying:'No paid purchase yet', emptyBuyingBody:'After you pay for a watch and receive it, its order appears here so you can raise a dispute.',
-  emptySelling:'No paid sale yet', emptySellingBody:'When a buyer pays for your watch, the order appears here with any dispute raised on it.',
-  emptyReviewing:'No case needs a reviewer', emptyReviewingBody:'Open cases that need an independent decision appear here.', browse:'Browse watches',
-  watch:'Watch', price:'Watch price', received:'Received', closing:'Dispute window closes (Beirut time)', open:'Open dispute record', claim:'Claim this case',
-  previous:'Previous', next:'Next', back:'Back to the list', loading:'Checking current access…',
-  signIn:'Sign in to see disputes', signInBody:'Cases are private to the buyer, the seller and the assigned reviewer.', account:'Sign in',
-  unavailable:'Disputes are temporarily unavailable', unavailableBody:'Nothing has changed. Try again in a moment.', tryAgain:'Try again',
-  denied:'This record is not open to you', deniedBody:'Sign in with the account or business that takes part in it.', refresh:'Check access again',
-  notPaid:'Payment is not confirmed yet.', notReceived:'A dispute can be raised once receipt of the watch is recorded.', inspectionRequired:'This watch needs a passed inspection before a dispute can be raised.',
-  late:'The dispute window has closed.', quiet:'Nothing is needed from you now.', none:'No dispute has been raised.',
-  action:'What you are doing', actions:{open:'Raise dispute',respond:'Respond',refund:'Refund',release:'Release'},
-  send:{open:'Raise dispute',respond:'Send response',refund:'Record refund decision',release:'Record release decision'},
-  reason:'Private reason', file:'Private evidence (optional, JPEG, PNG or PDF up to 5 MB)', chooseFile:'Choose file', noFile:'No file chosen', amount:'Refund amount (USD)', retry:'Send again', check:'Check again',
-  pending:'Waiting for Orders to confirm. The hold or money movement is not confirmed yet.', fee:'Refunds cover the permitted watch price only. Collected fees are never refunded.',
-  caseReason:'Reason for the dispute', response:'Seller response', decision:'Recorded decision', decided:'Refund amount', files:'Private files', download:'Download file', downloadFailed:'The file could not be verified. Try again.',
-  failures:{
-   stale:'The record changed. Check it and submit again.', conflict:'This changed in another request. Check the current record.', late:'The dispute window has closed.',
-   prerequisites:'The record is not ready for this step yet.', pending:'An earlier step is still waiting for confirmation.', evidence:'The file could not be accepted. Check its type and size.',
-   invalid:'Check the reason and the dollar amount.', unavailable:'No change is confirmed yet. Send it again.',
-  },
-  states:{hold_pending:'Hold pending',open:'Funds held',responded:'Response recorded, funds held',refund_pending:'Refund pending',release_pending:'Release pending',refunded:'Refunded',released:'Released',denied:'Hold refused'},
+  download:'Download private evidence', title:'Marketplace disputes', intro:'Private cases · Simulated financial results', subject:'Order reference', organization:'Selected business reference (if applicable)', load:'Open current record', reason:'Private reason', file:'Private evidence (optional, up to 5 MB)', action:'Action', open:'Raise dispute', respond:'Seller response', refund:'Reasoned principal refund', release:'Reasoned release decision', amount:'Refund amount (USD)', submit:'Submit current action', retry:'Retry the same reference', refresh:'Refresh current authority', pending:'Awaiting Orders confirmation. Protection or money movement is not confirmed. Retry the same reference.', empty:'No dispute has been opened.', unavailable:'Temporarily unavailable. Keep this reference and retry; no change is confirmed.', denied:'Current access was denied. Sign in with the permitted account and business.', stale:'The record or assignment changed. Refresh and review before submitting again.', conflict:'This reference belongs to another request. Refresh and review the current record.', late:'The receipt window has closed. Closing date:', prerequisites:'Actual receipt and current prerequisites are required.', evidence:'The protected evidence could not be verified. Check its format and size.', invalid:'Check the required fields and dollar amount.', loading:'Checking current access…', closing:'Dispute closing date (Asia/Beirut)', reference:'Operation reference', response:'Seller response', decision:'Recorded decision', fee:'Refunds cover permitted principal only. Collected fees are never refunded.', signIn:'Sign in', states:{hold_pending:'Hold pending',open:'Financial hold confirmed',responded:'Response recorded · financial hold confirmed',refund_pending:'Refund pending',release_pending:'Release pending',refunded:'Principal refund confirmed',released:'Dispute release confirmed',denied:'Financial hold denied · protection not confirmed'}
  },
  ar: {
-  title:'نزاعات السوق', intro:'حالات خاصة · نتائج مالية محاكاة', views:'النزاعات حسب دورك فيها', buying:'الشراء', selling:'البيع', reviewing:'المراجعة',
-  emptyBuying:'لا مشتريات مدفوعة بعد', emptyBuyingBody:'بعد أن تدفع ثمن ساعة وتستلمها يظهر طلبها هنا لتتمكن من فتح نزاع.',
-  emptySelling:'لا مبيعات مدفوعة بعد', emptySellingBody:'عندما يدفع مشترٍ ثمن ساعتك يظهر الطلب هنا مع أي نزاع عليه.',
-  emptyReviewing:'لا حالة تحتاج إلى مراجع', emptyReviewingBody:'تظهر هنا الحالات المفتوحة التي تحتاج إلى قرار مستقل.', browse:'تصفّح الساعات',
-  watch:'ساعة', price:'سعر الساعة', received:'تاريخ الاستلام', closing:'تنتهي مهلة النزاع (بتوقيت بيروت)', open:'فتح سجل النزاع', claim:'تولّي هذه الحالة',
-  previous:'السابق', next:'التالي', back:'العودة إلى القائمة', loading:'جارٍ التحقق من الوصول الحالي…',
-  signIn:'سجّل الدخول لعرض النزاعات', signInBody:'الحالات خاصة بالمشتري والبائع والمراجع المكلّف.', account:'تسجيل الدخول',
-  unavailable:'النزاعات غير متاحة مؤقتاً', unavailableBody:'لم يتغيّر شيء. أعد المحاولة بعد قليل.', tryAgain:'إعادة المحاولة',
-  denied:'هذا السجل غير متاح لك', deniedBody:'سجّل الدخول بالحساب أو المؤسسة المشاركة فيه.', refresh:'التحقق من الوصول مجدداً',
-  notPaid:'لم يتأكد الدفع بعد.', notReceived:'يمكن فتح نزاع بعد تسجيل استلام الساعة.', inspectionRequired:'تحتاج هذه الساعة إلى فحص ناجح قبل فتح نزاع.',
-  late:'انتهت مهلة النزاع.', quiet:'لا شيء مطلوب منك الآن.', none:'لم يُفتح نزاع.',
-  action:'الإجراء الذي تتخذه', actions:{open:'فتح نزاع',respond:'الرد',refund:'استرداد',release:'إفراج'},
-  send:{open:'فتح النزاع',respond:'إرسال الرد',refund:'تسجيل قرار الاسترداد',release:'تسجيل قرار الإفراج'},
-  reason:'السبب الخاص', file:'دليل خاص (اختياري، JPEG أو PNG أو PDF حتى ٥ ميغابايت)', chooseFile:'اختيار ملف', noFile:'لم يتم اختيار ملف', amount:'مبلغ الاسترداد (دولار أمريكي)', retry:'إعادة الإرسال', check:'التحقق مجدداً',
-  pending:'بانتظار تأكيد خدمة الطلبات. لم يتأكد تعليق الأموال أو حركتها بعد.', fee:'يشمل الاسترداد سعر الساعة المسموح فقط. لا تُردّ الرسوم المحصّلة أبداً.',
-  caseReason:'سبب النزاع', response:'رد البائع', decision:'القرار المسجّل', decided:'مبلغ الاسترداد', files:'ملفات خاصة', download:'تنزيل الملف', downloadFailed:'تعذّر التحقق من الملف. أعد المحاولة.',
-  failures:{
-   stale:'تغيّر السجل. راجعه ثم أرسل مجدداً.', conflict:'حدث تغيير بطلب آخر. راجع السجل الحالي.', late:'انتهت مهلة النزاع.',
-   prerequisites:'السجل غير جاهز لهذه الخطوة بعد.', pending:'توجد خطوة سابقة بانتظار التأكيد.', evidence:'تعذّر قبول الملف. تحقّق من نوعه وحجمه.',
-   invalid:'تحقّق من السبب والمبلغ بالدولار.', unavailable:'لم يتأكد أي تغيير بعد. أعد الإرسال.',
-  },
-  states:{hold_pending:'تعليق الأموال قيد الانتظار',open:'الأموال معلّقة',responded:'سُجّل الرد والأموال معلّقة',refund_pending:'الاسترداد قيد الانتظار',release_pending:'الإفراج قيد الانتظار',refunded:'تم الاسترداد',released:'تم الإفراج',denied:'رُفض تعليق الأموال'},
- },
+  download:'تنزيل الدليل الخاص', title:'نزاعات السوق', intro:'حالات خاصة · نتائج مالية محاكاة', subject:'مرجع الطلب', organization:'مرجع المؤسسة المختارة (عند الاقتضاء)', load:'فتح السجل الحالي', reason:'السبب الخاص', file:'دليل خاص (اختياري، حتى ٥ ميغابايت)', action:'الإجراء', open:'فتح نزاع', respond:'رد البائع', refund:'قرار مسبّب بردّ أصل المبلغ', release:'قرار إفراج مسبّب', amount:'مبلغ الاسترداد (دولار أمريكي)', submit:'إرسال الإجراء الحالي', retry:'إعادة المحاولة بالمرجع نفسه', refresh:'تحديث الصلاحية الحالية', pending:'بانتظار تأكيد خدمة الطلبات. لم تتأكد الحماية أو حركة الأموال. أعد المحاولة بالمرجع نفسه.', empty:'لم يُفتح نزاع بعد.', unavailable:'غير متاح مؤقتاً. احتفظ بهذا المرجع وأعد المحاولة؛ لم يتأكد أي تغيير.', denied:'رُفض الوصول الحالي. سجّل الدخول بالحساب والمؤسسة المخوّلين.', stale:'تغيّر السجل أو الإسناد. حدّثه وراجعه قبل الإرسال مجدداً.', conflict:'هذا المرجع مرتبط بطلب آخر. حدّث السجل الحالي وراجعه.', late:'انتهت مهلة الاستلام. تاريخ الإغلاق:', prerequisites:'يلزم الاستلام الفعلي والمتطلبات الحالية.', evidence:'تعذّر التحقق من الدليل المحمي. تحقّق من صيغته وحجمه.', invalid:'تحقّق من الحقول المطلوبة والمبلغ بالدولار.', loading:'جارٍ التحقق من الوصول الحالي…', closing:'تاريخ إغلاق النزاع (آسيا/بيروت)', reference:'مرجع العملية', response:'رد البائع', decision:'القرار المسجّل', fee:'يشمل الاسترداد أصل المبلغ المسموح فقط. لا تُردّ الرسوم المحصّلة أبداً.', signIn:'تسجيل الدخول', states:{hold_pending:'تعليق الأموال قيد الانتظار',open:'تأكّد تعليق الأموال',responded:'سُجّل الرد · تأكّد تعليق الأموال',refund_pending:'الاسترداد قيد الانتظار',release_pending:'الإفراج قيد الانتظار',refunded:'تأكّد استرداد أصل المبلغ',released:'تأكّد الإفراج الخاص بالنزاع',denied:'رُفض تعليق الأموال · لم تتأكد الحماية'}
+ }
 } as const;

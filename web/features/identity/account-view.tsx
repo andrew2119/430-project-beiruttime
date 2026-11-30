@@ -213,7 +213,9 @@ function SecurityCard({ children }: { children: ReactNode }) {
     // The form is drawn after the session is restored, later than the browser's own jump to the address.
     queueMicrotask(()=>{
       if(!alive) return;
-      setOpen(true); document.getElementById('change-password')?.scrollIntoView?.();
+      setOpen(true);
+      // A reader who acted while this page was arriving keeps their place.
+      if(!document.documentElement?.hasAttribute('data-reader-moved')) document.getElementById('change-password')?.scrollIntoView?.();
     });
     return ()=>{alive = false;};
   },[]);

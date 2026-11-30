@@ -1,14 +1,13 @@
-# Job changes
+# Material change review
 
-A buyer asks the business to change something on a paid order, and the business accepts or declines.
-An answer records agreement only: it changes no price, no money and no order state.
+The feature delivery contract declares /business/job-changes.
+The page uses the shared foundation layout, and its two reads are defined in `read.ts` and asked through the shared page read hook.
+`page-boundary.ts` is no longer imported; its removal is owed.
 
-The Orders service owns the records (`services/orders/modules/order-changes`).
-The buyer asks on the order page (`changes.tsx`, shown by the orders detail view).
-Staff who can read the order answer on that page; any staff who may answer can do so on `/business/job-changes` (`view.tsx`), which lists up to 20 requests, waiting ones first and oldest first among them.
-The order page shows the newest 20.
-A paid order takes requests only while no refund or release of its money is open or done and no money review exists; one request waits at a time.
-Both reads are defined in `read.ts` and are asked through the shared page read hook.
-Each command keeps its operation key until the service confirms it or the text changes, so pressing again with the same text records it once.
-After every send the page reads the requests again, and nothing more can be sent until that read is back.
-If the read fails, the page says what it shows may be out of date, holds every send and offers to try again.
+The page uses the existing shell, PageFrame, PageHeader, Card, State, Button, Textarea and bidirectional references. Locale is absent from component keys and command identity. Reason and uncertain request bodies stay in mounted memory; no browser persistence is used. Identity, business or subject changes remount private forms. No files or passwords are requested here.
+
+Read keys are job-change-operation plus current access fingerprint, business and operation; job-change-review binds the subject and any operation being accepted. Current private reads use the shared request deadline and no-store policy. Failed current reads hide retained private details. First loading shows the shared state face; refresh keeps previously loaded content only while the current access binding remains valid. There is no additional arrival motion or query provider.
+
+Ready-before-press and data-on-intent warming are deferred to the route owner because private warming requires current scope. Kept answers use the existing root query cache, never as command authority. Content during refresh, first-load-only placeholders and one shared arrival are composed through existing boundaries. Per-page size measurement, first-frame rendering and newer source speed behavior remain unmeasured source-version gaps. No speculative speed claim is made.
+
+Runtime registration and the current review provider are required before this route can serve a connected journey. Unsupported responses show unavailable with the same-reference recovery action. No fixture is loaded by this page. Actual desktop and 390 by 844 geometry, both themes and languages, keyboard/focus, long mixed text and physical phone proof remain required. This single-record route has no list or invented counts; paginated job discovery remains with its existing owner.

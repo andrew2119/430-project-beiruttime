@@ -42,7 +42,7 @@ NAME, COMPONENT = 'app.kubernetes.io/name', 'app.kubernetes.io/component'
 PASSWORDS, KEYS, INIT = 'database-passwords', 'signing-keys', 'postgres-init'
 SERVICE_PORT, SITE_PORT, NODE_PORT = 8000, 3000, 30080
 APP_USER = 10001
-# Each signing variable reads one of the keys demo.sh generates per run.
+# Each signing variable reads one of the two demo key pairs demo.sh generates per run.
 SIGNING = {
     'BT_AUTH_PRIVATE_KEY': 'user-private-key',
     'BT_AUTH_PUBLIC_KEY': 'user-public-key',
@@ -52,7 +52,6 @@ SIGNING = {
     'BT_PRICING_EVENT_PRIVATE_KEY': 'service-private-key',
     'BT_TRUST_SERVICE_PRIVATE_KEY': 'service-private-key',
     'BT_INTAKE_SERVICE_PRIVATE_KEY': 'service-private-key',
-    'BT_PASSPORT_PRIVATE_KEY': 'passport-private-key',
 }
 URL = re.compile(r'postgresql://(?P<user>[^:@/]+):(?P<password>[^@]*)@(?P<host>[^/@]+)/(?P<db>[^/?]+)')
 COMPOSE_UNITS = {'': 1, 'b': 1, 'k': 1024, 'kb': 1024, 'm': 1024 ** 2, 'mb': 1024 ** 2, 'g': 1024 ** 3, 'gb': 1024 ** 3}

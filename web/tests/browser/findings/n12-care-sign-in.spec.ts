@@ -22,8 +22,6 @@ async function serve(page:Page){
  await page.route('**/api/**',async route=>{
   const request=route.request(),key=`${request.method()} ${new URL(request.url()).pathname}`;
   const answer=key===`POST ${api}/identity/v1/accounts/login`?{status:200,body:customer}
-   // Cleaning reads the customer's current case; this customer has none.
-   :key===`GET ${api}/service-operations/v1/care-cases/current`?{status:200,body:{case:null}}
    :key===`POST ${api}/identity/v1/accounts/refresh`?{status:401,body:{error:{code:'unauthorized',request_id:'support-test'}}}
    :{status:503,body:{error:{code:'unavailable',request_id:'support-test'}}};
   await route.fulfill({status:answer.status,contentType:'application/json',body:JSON.stringify(answer.body)});

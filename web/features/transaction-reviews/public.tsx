@@ -1,17 +1,27 @@
 'use client';
 import './reviews.css';
-import { Button, Card, State, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Card, CardHead, State, formatNumber } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
-export type ReviewPage = {items:{review_ref:string;rating:number;text:string;reply:string|null}[];total:number;average:number|null;distribution:number[];page:number;next_page:number|null};
-export function PublicReviews({data,onPage,onReport}:{data:ReviewPage;onPage:(page:number)=>void;onReport:(reference:string)=>void}) {
-  const locale=useLocale(); const ar=locale==='ar';
-  return <section className="transaction-reviews-content" aria-label={ar?'تقييمات المشترين':'Buyer ratings'}>
-    <p>{ar?'عدد المراجعات':'Review count'}: {formatNumber(data.total,locale)}</p>
-    <p>{ar?'المتوسط':'Average'}: {formatNumber(data.average,locale,{maximumFractionDigits:2})}</p>
-    <ol>{data.distribution.map((count,index)=><li key={index}>{formatNumber(index+1,locale)}: {formatNumber(count,locale)}</li>)}</ol>
-    {data.total===0&&<State title={ar?'لا توجد مراجعات':'No reviews'} body={ar?'تظهر المراجعات بعد عمليات الشراء المحررة فقط.':'Reviews appear only after released purchases.'}/>}
-    {data.items.map((item)=><Card key={item.review_ref}><p>{formatNumber(item.rating,locale)}</p><p dir="auto">{item.text}</p>{item.reply&&<><h2>{ar?'رد البائع':'Seller reply'}</h2><p dir="auto">{item.reply}</p></>}<Button type="button" onClick={()=>onReport(item.review_ref)}>{ar?'الإبلاغ عن المراجعة':'Report review'}</Button></Card>)}
-    <Button type="button" disabled={data.page===1} onClick={()=>onPage(data.page-1)}>{ar?'السابق':'Previous'}</Button>
-    <Button type="button" disabled={data.next_page===null} onClick={()=>{if(data.next_page!==null)onPage(data.next_page);}}>{ar?'التالي':'Next'}</Button>
+import type { ReviewPage } from './api';
+import { copy } from './copy';
+
+export function PublicReviews({data,onPage,onReport}:{data:ReviewPage;onPage:(page:number)=>void;onReport?:(reference:string)=>void}) {
+  const locale=useLocale(), t=copy[locale==='ar'?'ar':'en'];
+  return <section className="transaction-reviews-content" aria-label={t.listLabel}>
+    {data.total===0?<Card><State title={t.empty} body={t.emptyBody}/></Card>:<Card>
+      <p>{t.total}: {formatNumber(data.total,locale)}</p>
+      {data.average!==null&&<p>{t.average}: {formatNumber(data.average,locale,{maximumFractionDigits:1})} {t.of}</p>}
+      <ul className="transaction-reviews-spread">{data.distribution.map((amount,index)=><li key={index}><span>{t.stars} {formatNumber(index+1,locale)}</span><span>{formatNumber(amount,locale)}</span></li>).reverse()}</ul>
+    </Card>}
+    {data.items.map(item=><Card key={item.review_ref}>
+      <CardHead title={<>{t.ratingOf} {formatNumber(item.rating,locale)} {t.of}</>}/>
+      <p dir="auto">{item.text}</p>
+      {item.reply&&<div className="transaction-reviews-reply"><h3>{t.reply}</h3><p dir="auto">{item.reply}</p></div>}
+      {onReport&&<Button raised type="button" onClick={()=>onReport(item.review_ref)}>{t.report}</Button>}
+    </Card>)}
+    {(data.page>1||data.next_page!==null)&&<div className="transaction-reviews-pages">
+      <Button raised type="button" disabled={data.page===1} onClick={()=>onPage(data.page-1)}>{t.previous}</Button>
+      <Button raised type="button" disabled={data.next_page===null} onClick={()=>{if(data.next_page!==null)onPage(data.next_page);}}>{t.next}</Button>
+    </div>}
   </section>;
 }

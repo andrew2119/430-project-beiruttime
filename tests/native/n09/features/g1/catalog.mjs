@@ -83,7 +83,7 @@ async function dealerImport(ctx,mode) {
   await ctx.page.fill('textarea',`${header}\n${mode==='negative' ? '=1,Test,test,2024,Good,New York,-1.00,test-serial' : row}`);
   await observe(ctx);
   if(mode==='recovery') await loseResponse(ctx,'/seller/imports');
-  await button(ctx,ctx.cell.locale==='ar'?'إنشاء المسودات':'Create drafts');
+  await button(ctx,ctx.cell.locale==='ar'?'إنشاء مسودات خاصة':'Create private drafts');
   const receipt=await response(ctx,'/seller/imports');
   assert.equal(receipt.json.items.length,1);
   const item=receipt.json.items[0];
@@ -91,12 +91,12 @@ async function dealerImport(ctx,mode) {
   if(mode==='negative') assert.ok(!item.listing_id);
   else {
     assert.ok(item.listing_id);
-    if(mode!=='recovery') await visible(ctx,ctx.cell.locale==='ar'?'أُنشئت المسودة':'Draft created');
+    if(mode!=='recovery') await visible(ctx,ctx.cell.locale==='ar'?'مسودة خاصة':'Private draft');
   }
   const id=reference(receipt);
   if(mode==='recovery') {
     await observe(ctx);
-    await button(ctx,ctx.cell.locale==='ar'?'أعد المحاولة':'Try again');
+    await button(ctx,ctx.cell.locale==='ar'?'إعادة الاستيراد نفسه':'Retry the same import');
     const repeated=await response(ctx,'/seller/imports');
     assert.equal(reference(repeated),id);
     assert.deepEqual(repeated.json.items,receipt.json.items);

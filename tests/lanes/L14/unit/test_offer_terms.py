@@ -51,8 +51,6 @@ class DB:
             self.offer['state'] = 'acceptance_pending'
         return self.offer
     async def fetchval(self, sql, *args):
-        if 'count(*)' in sql:
-            return 0
         if 'clock_timestamp' in sql:
             return NOW
         if 'SELECT result' in sql:

@@ -1,6 +1,0 @@
-{
-  "version": 1,
-  "id": "L01.operator-permissions",
-  "migration_dependencies": ["L01.accounts"],
-  "migrations": ["migrations/L01_0001_operator_service_permissions.sql"]
-}

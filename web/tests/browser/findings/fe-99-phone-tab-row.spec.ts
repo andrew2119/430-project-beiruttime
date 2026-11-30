@@ -1,5 +1,5 @@
 import {expect,test,type Page} from '@playwright/test';
-import {OPERATIONS_PAGES,operationsTabRow,OPERATOR,serveOperations} from '../fixtures/operations';
+import {operationsTabRow,OPERATOR,serveOperations} from '../fixtures/operations';
 import {TRAY} from '../helpers/header-fold';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 
@@ -27,10 +27,10 @@ async function expectOneLinePaging(page:Page,count:number){
 
 const SCREENS=[
  {path:'/business',row:businessTabRow,tabs:5,first:'.business-card h2',paging:1},
- {path:'/operations/verification',row:operationsTabRow,tabs:OPERATIONS_PAGES.length,first:'.business-list li strong',paging:2},
- {path:'/operations/dashboard',row:operationsTabRow,tabs:OPERATIONS_PAGES.length,first:'.ops-queue-grid h2',paging:0},
- {path:'/operations/dashboard/queues/verification',row:operationsTabRow,tabs:OPERATIONS_PAGES.length,first:'.ops-records li',paging:0},
- {path:'/operations/moderation',row:operationsTabRow,tabs:OPERATIONS_PAGES.length,first:`${TRAY} h2`,paging:0},
+ {path:'/operations/verification',row:operationsTabRow,tabs:6,first:'.business-list li strong',paging:2},
+ {path:'/operations/dashboard',row:operationsTabRow,tabs:6,first:'.ops-queue-grid h2',paging:0},
+ {path:'/operations/dashboard/queues/verification',row:operationsTabRow,tabs:6,first:'.ops-records li',paging:0},
+ {path:'/operations/moderation',row:operationsTabRow,tabs:6,first:`${TRAY} h2`,paging:0},
 ] as const;
 
 for(const {locale,theme} of PREFERENCES){

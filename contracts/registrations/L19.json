@@ -15,18 +15,6 @@
       "fixtures": [
         "packages/contracts-identity/data-requests/fixtures.json"
       ]
-    },
-    {
-      "namespace": "service.authorized-work.v1",
-      "path": "packages/contracts-service/authorized-work",
-      "fixtures": [
-        "packages/contracts-service/authorized-work/fixtures.v1.json"
-      ]
-    },
-    {
-      "namespace": "trust.fraud-signals.v1",
-      "path": "packages/contracts-trust/fraud-signals",
-      "fixtures": []
     }
   ]
 }

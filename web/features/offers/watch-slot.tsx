@@ -12,6 +12,6 @@ export default function WatchOffer({resourceId,locale}:SlotContext){
  // A fixed price listing also takes offers, so say so where the offer starts.
  return <div className="discovery-offer-slot">
   {listing.data.facts.sale_mode==='fixed_price'&&<p className="discovery-help">{(locale==='ar'?ar:en).offerBelowPrice}</p>}
-  <ButtonLink raised variant="outline" size="sm" href={`/${locale}/offers?listing=${encodeURIComponent(resourceId!)}`}>{t.newOffer}</ButtonLink>
+  <ButtonLink variant="outline" href={`/${locale}/offers?listing=${encodeURIComponent(resourceId!)}`}>{t.newOffer}</ButtonLink>
  </div>;
 }

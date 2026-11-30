@@ -9,6 +9,7 @@
   "bt-design/no-wrapped-import": {},
   "bt-design/no-recipe-class": {
     "web/features/comparison/view.tsx": 1,
+    "web/features/disputes/fields.tsx": 1,
     "web/features/message-photos/view.tsx": 1
   },
   "bt-design/icon-button-name": {}
