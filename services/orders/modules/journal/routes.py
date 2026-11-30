@@ -9,7 +9,7 @@ from bt_contracts.orders.journal.v3 import Movement, FinancialReadiness
 from bt_contracts.orders.payments.signatures import callback_bytes
 from bt_runtime.app.db import unit_of_work
 from service_app.orders_kernel import command
-from .after_order import payouts, receipts, refunds, released_purchase, reviewable_purchases
+from .after_order import completed_sales, payouts, receipts, refunds, released_purchase, reviewable_purchases
 from .record import order_record
 from .refund_action import assigned_to, carry_out, refunds_due
 from .movements import reserve, lookup, settle, current_paid_fact, financial_readiness
@@ -110,6 +110,13 @@ async def my_reviewable_purchases(request: Request, actor=Depends(principal)):
         raise AccessDenied("A purchase is reviewed by the person who bought")
     async with unit_of_work(request.app.state.pool) as tx:
         return {"simulated": True, "items": await reviewable_purchases(tx, actor.actor.subject_id)}
+
+
+@router.get("/v1/sellers/{seller_id}/completed-sales")
+async def shop_completed_sales(seller_id: UUID, request: Request):
+    """Public: which watches this shop sold and when the sale was released. Demo sales only."""
+    async with unit_of_work(request.app.state.pool) as tx:
+        return {"simulated": True, "items": await completed_sales(tx, seller_id)}
 
 
 @router.get("/v1/refunds")

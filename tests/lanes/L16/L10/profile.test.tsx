@@ -7,6 +7,7 @@ vi.mock('@/shell/locale-context',()=>({useLocale:()=>mounted.locale}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>mounted.query}));
 vi.mock('@/features/seller-profile/read',()=>({useSellerRefresh:()=>{},useSellerRead:()=>mounted.query}));
 vi.mock('../../../../web/features/seller-profile/stock',()=>({SellerStock:({id}:{id:string})=><section data-stock={id}/>}));
+vi.mock('../../../../web/features/seller-profile/sales',()=>({SellerSales:({id}:{id:string})=><section data-sales={id}/>}));
 import SellerProfile from '../../../../web/features/seller-profile/view';
 import { ApiError } from '../../../../web/lib/api/client';
 
@@ -32,8 +33,9 @@ describe('public seller response boundary',()=>{
   const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
   expect(html).toContain(locale==='ar'?'بائع فردي':'Private seller');
   expect(html).not.toContain(source.identity.name);
-  expect(html).toContain(locale==='ar'?'لا تُعرض المبيعات المكتملة':'Completed sales and buyer reviews are not shown here yet');
-  expect(html).not.toContain(locale==='ar'?'لا توجد مبيعات مكتملة بعد':'No completed sales yet');
+  // Completed sales come from the orders read, never from the identity record's count.
+  expect(html).toContain('data-sales="seller-1"');
+  expect(html).not.toContain(locale==='ar'?'لا تُعرض المبيعات المكتملة':'Completed sales and buyer reviews are not shown here yet');
   expect(html).not.toContain('sample-read-1');
   expect(html).toContain('data-stock="seller-1"');
  });
