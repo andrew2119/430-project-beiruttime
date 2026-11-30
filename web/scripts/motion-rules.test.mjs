@@ -250,3 +250,13 @@ test('a page body never plays an entrance on arrival: route changes are frequent
   assert.equal(entrances('.bar > :not(.bar-body) { animation: rise 1s; }').length,0);
   assert.equal(entrances('.shop-content { animation: none; }').length,0);
 });
+
+test('reduced motion is decided in one block: the old motion sheet keeps no reduced-motion block of its own', () => {
+  const reducedBlocks=source=>[...source.matchAll(/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/g)].length;
+  assert.equal(reducedBlocks(readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8')),0,`${LEGACY_MOTION_OWNER} holds a second reduced-motion block`);
+  assert.equal(reducedBlocks(css),1,`${MOTION_OWNER} holds the one reduced-motion block`);
+  // Document snapshots stop in that one block too.
+  const reduced=entries.filter(entry=>entry.context.some(part=>/prefers-reduced-motion/.test(part)));
+  assert.ok(reduced.some(entry=>/::view-transition-new\(\*\)/.test(entry.context.at(-1)) && /^animation(?:-name)?$/.test(entry.prop) && /^none\b/.test(entry.value.trim())),'the theme and language cross-fades stop under reduced motion');
+  assert.equal(reducedBlocks('@media (prefers-reduced-motion: reduce) { a { x: 1 } } @media(prefers-reduced-motion:reduce){b{y:2}}'),2);
+});
