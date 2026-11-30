@@ -201,9 +201,6 @@
   }
   @media (max-width: 30rem) { :where(.bt-segmented) { inline-size: 100%; } }
   :where(.bt-segment-item:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: calc(-1 * var(--bt-space-half)); }
-  /* In a page header the row sits inside the card: no underline, no outdent, the card keeps its bottom space. */
-  .hx-head[data-opt="A"][data-nav]:has(> .hx-navrow .bt-segmented) { padding-block-end: var(--bt-pad-header-block); }
-  .hx-head[data-opt="A"] > .hx-navrow:has(.bt-segmented) { margin-inline: 0; padding-inline: 0; box-shadow: none; }
   :where(.bt-surface-stage) { position: fixed; inset: 0; z-index: var(--bt-layer-window); display: grid; place-items: center; padding-block: max(var(--bt-space-4), env(safe-area-inset-top, 0px)) max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-4), env(safe-area-inset-right, 0px)); pointer-events: none; }
   :where(.bt-surface-shade) { position: fixed; inset: 0; z-index: var(--bt-layer-shade); background: var(--bt-scrim); pointer-events: auto; }
   :where(.bt-surface-panel) { position: relative; z-index: var(--bt-layer-window); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--bt-space-4); box-sizing: border-box; inline-size: min(100%, var(--bt-window-read)); min-inline-size: 0; max-block-size: 100%; padding: var(--bt-space-6); border: var(--bt-border-width) solid var(--bt-border); border-radius: var(--bt-radius-2xl); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-dialog); pointer-events: auto; touch-action: auto; }

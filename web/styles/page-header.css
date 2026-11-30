@@ -1179,3 +1179,7 @@ a.hx-tab { text-decoration: none; }
     white-space: nowrap;
   }
 }
+
+/* A segmented row in a page header sits inside the card: no underline, no outdent, the card keeps its bottom space. */
+.hx-head[data-opt="A"][data-nav]:has(> .hx-navrow .bt-segmented) { padding-block-end: var(--bt-pad-header-block); }
+.hx-head[data-opt="A"] > .hx-navrow:has(.bt-segmented) { margin-inline: 0; padding-inline: 0; box-shadow: none; }
