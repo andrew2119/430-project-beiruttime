@@ -15,6 +15,7 @@ PERMISSIONS = (
     'moderation.review', 'moderation.assign', 'moderation.decide',
     'audit.references.read',
     'listing-questions.moderate',
+    'quality.review',
 )
 
 
