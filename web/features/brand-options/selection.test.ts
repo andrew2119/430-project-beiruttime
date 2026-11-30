@@ -57,7 +57,9 @@ function render() {
 }
 describe('active finishing package selection', () => {
   beforeEach(() => {
-    state.slots = ['brand', 'base', 'caliber', 'package', {}];
+    // The view's first states: brand, base, caliber, the open tab (none picked, so the first with
+    // choices opens), the part, and the picks.
+    state.slots = ['brand', 'base', 'caliber', '', 'package', {}];
     state.items = [packageOption]; state.save.mockReset();
   });
   it.each([{currency: 'LBP' as const}, {price_minor: -1}, {price_minor: 1.5}, {price_minor: Number.MAX_SAFE_INTEGER + 1}])(
@@ -74,7 +76,7 @@ describe('active finishing package selection', () => {
       // Invoke the callback directly to verify the command boundary as well as the disabled control.
       state.buttons[0].onClick();
       expect(state.save).not.toHaveBeenCalled();
-      expect(state.slots[4]).toEqual({'sophistication:package': 'package'});
+      expect(state.slots[5]).toEqual({'sophistication:package': 'package'});
     },
   );
   it('rejects a package withdrawn after selection', () => {
