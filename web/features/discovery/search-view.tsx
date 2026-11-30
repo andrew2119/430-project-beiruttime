@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, ScrollRegion, Select, Sheet, SheetCloseX, SheetContent, SheetTitle, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, ScrollRegion, Select, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
@@ -187,7 +187,7 @@ export default function SearchView() {
       </div>}/>
     </form>
     <Sheet open={refine} onOpenChange={setRefine}><SheetContent form="bottom" onCloseAutoFocus={event=>{event.preventDefault();refineButton.current?.focus({preventScroll:true});}}>
-      <header className="bt-surface-header"><div className="bt-surface-heading"><SheetTitle>{t.filters}</SheetTitle></div><SheetCloseX label={t.closeFilters}/></header>
+      <SheetHeader><SheetHeading><SheetTitle>{t.filters}</SheetTitle></SheetHeading><SheetCloseX label={t.closeFilters}/></SheetHeader>
       <ScrollRegion label={t.filters} className="bt-surface-body">
       <div className="discovery-refine"><SaleFields draft={draft} edit={edit} t={t}/><FilterFields draft={draft} edit={edit} t={t}/>
         <div className="discovery-refine-actions"><Button type="submit" form={formId}>{t.showResults}</Button><Link className="discovery-text-link" href={pathname} onClick={()=>{clearDraft();setRefine(false);}}>{t.reset}</Link></div></div>

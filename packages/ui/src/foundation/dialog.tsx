@@ -69,6 +69,10 @@ export function DialogClose({children, label}: {children:ReactNode; label?:strin
 export function DialogTitle({children,className}: {children:ReactNode; className?:string}) {return <Primitive.Title className={cn('bt-heading bt-surface-title',className)}>{children}</Primitive.Title>;}
 export function DialogDescription({children,className}: {children:ReactNode; className?:string}) {return <Primitive.Description className={cn('bt-surface-description',className)}>{children}</Primitive.Description>;}
 /** The row of answers at the foot of a window, primary last. */
+/** The header row of a window or sheet: the heading on one side, the close on the other. */
+export function SurfaceHeader({children}: {children:ReactNode}) {return <header className="bt-surface-header">{children}</header>;}
+/** The title and its description, stacked, inside a SurfaceHeader. */
+export function SurfaceHeading({children}: {children:ReactNode}) {return <div className="bt-surface-heading">{children}</div>;}
 export function DialogActions({children}: {children:ReactNode}) {return <div className="bt-surface-actions">{children}</div>;}
 
 type NativeContent = ComponentProps<typeof Primitive.Content>;
@@ -116,9 +120,9 @@ export function SurfaceCloseX({label,className}: {label:string; className?:strin
 export function SurfaceContent({title,description,closeLabel,children,form,...frame}: SurfaceContentProps & {form?:SheetForm}) {
   const descriptionId = useId();
   return <SurfaceFrame {...frame} form={form} describedBy={description ? descriptionId : undefined}>
-    <header className="bt-surface-header"><div className="bt-surface-heading"><DialogTitle>{title}</DialogTitle>{description && <Primitive.Description id={descriptionId} className="bt-surface-description">{description}</Primitive.Description>}</div>
+    <SurfaceHeader><SurfaceHeading><DialogTitle>{title}</DialogTitle>{description && <Primitive.Description id={descriptionId} className="bt-surface-description">{description}</Primitive.Description>}</SurfaceHeading>
       <SurfaceCloseX label={closeLabel}/>
-    </header>
+    </SurfaceHeader>
     <ScrollRegion label={title} className="bt-surface-body">{children}</ScrollRegion>
   </SurfaceFrame>;
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Menu } from 'lucide-react';
-import { Button, DirectionProvider, ScrollRegion, Sheet, SheetCloseX, SheetContent, SheetTitle, SheetTrigger, Toaster } from '@beirut-time/ui/foundation';
+import { Button, DirectionProvider, ScrollRegion, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, SheetTrigger, Toaster } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import type { NavEntry } from '@/registry-types';
 import { PageReadProvider } from '@/lib/page-speed/provider';
@@ -125,7 +125,7 @@ export function FoundationShell({locale,entries,path,children,accessRevision=0}:
     {!phone && <aside className="bt-shell-rail"><ScopedBrand locale={locale} accessRevision={accessRevision}/><ShellNavigation entries={entries} locale={locale} path={path}/><ShellProfile locale={locale} path={path}/></aside>}
     <header ref={topbar} className="bt-shell-topbar"><Sheet open={open} onOpenChange={value=>{if (value) {menuTrigger.current = topbar.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]') ?? null;escaped.current = false;}navigating.current = false;setDrawer(value ? path : null);}}><SheetTrigger asChild><Button raised variant="outline" size="icon" aria-label={t.menu}><Menu aria-hidden="true"/></Button></SheetTrigger>
       <SheetContent form="end" className="bt-navigation-sheet" onEscapeKeyDown={()=>{escaped.current = true;}} onCloseAutoFocus={event=>{if (navigating.current || drawer != null && drawer !== path) {event.preventDefault();return;}if ((escaped.current || menuTrigger.current?.closest('.bt-shell-dock')) && menuTrigger.current?.isConnected) {event.preventDefault();menuTrigger.current.focus({preventScroll:true});}escaped.current = false;}}>
-        <header className="bt-surface-header"><div className="bt-surface-heading"><SheetTitle>{t.navigation}</SheetTitle></div><SheetCloseX label={t.close}/></header>
+        <SheetHeader><SheetHeading><SheetTitle>{t.navigation}</SheetTitle></SheetHeading><SheetCloseX label={t.close}/></SheetHeader>
         <ScrollRegion label={t.navigation} className="bt-surface-body">
         {/* Close in the bubble phase, after the link's own handler has started the in-app navigation: closing earlier unmounts the link first, and the browser then does a full page load. A click on the brand mark that is still waiting for the person's landing starts no navigation yet, so that close alone hands focus back as any other does; every other link is a page change, even while that wait lasts. */}
         {phone && <div className="bt-shell-drawer-content" role="presentation" onClick={event=>{const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;if (anchor && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {navigating.current = !(anchor.classList.contains('bt-shell-brand') && brandClickHeld());setDrawer(null);}}}><ScopedBrand locale={locale} accessRevision={accessRevision}/><ShellNavigation entries={entries} locale={locale} path={path}/><ShellProfile locale={locale} path={path}/></div>}
