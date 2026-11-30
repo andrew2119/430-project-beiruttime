@@ -11,6 +11,20 @@
         "packages/contracts-pricing/counteroffers/fixtures/stale.v1.json",
         "packages/contracts-pricing/counteroffers/fixtures/success.v1.json"
       ]
+    },
+    {
+      "namespace": "trust.private-inspection.v1",
+      "path": "packages/contracts-trust/private-inspection",
+      "fixtures": [
+        "packages/contracts-trust/private-inspection/fixtures.json"
+      ]
+    },
+    {
+      "namespace": "trust.disputes.v1",
+      "path": "packages/contracts-trust/disputes",
+      "fixtures": [
+        "packages/contracts-trust/disputes/fixtures.json"
+      ]
     }
   ]
 }

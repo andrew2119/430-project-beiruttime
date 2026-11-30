@@ -9,9 +9,14 @@ from bt_events import OutboxRelay
 from bt_runtime.principal import CurrentPrincipal, current_principal
 
 
+def address(name):
+    key=name.upper().replace('-','_')
+    return os.getenv(f'BT_{key}_URL') or os.getenv(f'{key}_API_URL') or f'http://{name}:8000'
+
+
 def clients(app):
     if not hasattr(app.state,'intake_clients'):
-        app.state.intake_clients={name:DependencyClient(name,os.getenv('BT_'+name.upper().replace('-','_')+'_URL','http://'+name+':8000'),timeout=1.2,concurrency=4)
+        app.state.intake_clients={name:DependencyClient(name,address(name),timeout=1.2,concurrency=4)
             for name in ('identity','orders','service-operations','communications')}
     return app.state.intake_clients
 
