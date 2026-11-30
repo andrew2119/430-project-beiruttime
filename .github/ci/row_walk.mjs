@@ -109,7 +109,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F16', 'F17'];
+const focus = ['F2', 'F12', 'F16', 'F26', 'F33', 'F34', 'F58', 'F59'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -322,11 +322,13 @@ const plain = {
     F9: ['/seller/lifecycle', '/seller/listings'], F10: ['/seller/import'], F24: ['/offers'], F30: ['/operations/inspections'],
     F32: ['/disputes'], F34: ['/refunds'], F48: ['/business/job-changes', '/care/progress'],
     F52: ['/repair-quotes', '/brand-quotes'], F56: ['/business/quality', '/care/fit'], F57: ['/care/history'],
-    F59: ['/operations/fraud-signals'],
+    F59: ['/operations/fraud-signals'], F2: ['/account', '/business/contacts'],
+    F58: ['/operations/dashboard', '/operations/dashboard/queues/moderation', '/operations/moderation', '/operations/verification'],
+    F26: ['/orders', '/deliveries', '/receipts'], F33: ['/seller/payouts', '/returns', '/cancellations'],
 };
 for (const [row, paths] of Object.entries(plain)) {
     for (const path of paths) {
-        const name = path.slice(1).split('/').slice(0, path.startsWith('/sellers/') ? 1 : 2).join('-');
+        const name = path.slice(1).split('/').slice(0, path.startsWith('/sellers/') ? 1 : path.includes('/queues/') ? 4 : 2).join('-');
         await journey(row, name, async (page, facts) => {
             const status = await go(page, `/${language}${path}`);
             const body = await text(page);
@@ -355,6 +357,27 @@ await journey('F60', 'watch-record', async (page, facts) => {
     facts.record = {final: page.url().replace(origin, ''), start: clip(await text(page), 700), overflow: await overflow(page)};
     await picture(page, 'F60', 'public-record');
 });
+// Reporting a listing as a visitor, from the watch page and from the seller page.
+for (const from of ['watch', 'seller']) {
+    await journey('F59', `report-${from}`, async (page, facts) => {
+        if (from === 'watch') {
+            await go(page, `/${language}/watches`);
+            await go(page, (await cards(page)).find((card) => card.href).href);
+        } else {
+            await go(page, `/${language}/sellers/${SELLER}`);
+        }
+        const link = page.locator('main a[href*="/operations/moderation?"]:visible');
+        facts.links = await link.count();
+        facts.from = page.url().replace(origin, '');
+        if (!facts.links) return;
+        facts.label = clip(await link.first().innerText(), 80);
+        await picture(page, 'F59', `report-${from}-link`);
+        await link.first().click();
+        await page.waitForTimeout(4000);
+        facts.after = {final: page.url().replace(origin, ''), start: clip(await text(page), 700), overflow: await overflow(page)};
+        await picture(page, 'F59', `report-${from}-after`);
+    });
+}
 // Buy Now as a visitor: the watch page and where the button leads.
 await journey('F27', 'buy-now', async (page, facts) => {
     await go(page, `/${language}/watches`);
