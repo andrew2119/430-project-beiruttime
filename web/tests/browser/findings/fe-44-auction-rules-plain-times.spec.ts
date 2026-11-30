@@ -49,7 +49,7 @@ const PRICE={
  ar:{'0':'٠٫٠٠ USD','10':'١٠٫٠٠ USD','25':'٢٥٫٠٠ USD','1000':'١٬٠٠٠٫٠٠ USD'},
 } as const;
 /** A date and time on the Beirut clock, as the browser writes it. */
-const beirut=(page:Page,locale:string,value:string)=>page.evaluate(({locale,value})=>new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value)),{locale,value});
+const beirut=(page:Page,locale:string,value:string)=>page.evaluate(({locale,value})=>new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',calendar:'gregory',numberingSystem:locale==='ar'?'arab':'latn',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value)),{locale,value});
 
 for(const {locale,theme} of PREFERENCES){
  const t=locale==='ar'?ar:en;

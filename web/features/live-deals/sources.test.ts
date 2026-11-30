@@ -6,6 +6,7 @@ import {
   availabilityRows, inspectionRows, jobRows, noticeRows, offerRows, saleRows, shelvesFor, sourcesFor, viewerOf,
   type Get, type OrderFact,
 } from './sources';
+import { remember, type Seen } from './tracking';
 
 const session = (roles: string[], grants: { organization_id: string; permissions: string[] }[] = []) => ({
   principal: { actor: { subject_id: 'me', session_id: 's', organization_id: null }, roles, permissions: [], organizations: [], organization_grants: grants },
@@ -82,6 +83,19 @@ describe('which records are worth a pop-up', () => {
     expect(mine('expired')).toBeUndefined();
     expect(mine('accepted')).toMatchObject({ kind: 'offer-answered', accepted: true });
     expect(mine('rejected')).toMatchObject({ kind: 'offer-answered', accepted: false });
+  });
+  it('story step 12: the buyer hears a counter price the seller sends on an open offer', () => {
+    const seen: Seen = {};
+    const mine = (facts: Partial<Offer>) => offerRows([offer({ buyer_id: 'me', seller_id: 'other', ...facts })], 'me');
+    expect(remember(seen, 'offers', mine({}))).toEqual([]);
+    const [news] = remember(seen, 'offers', mine({ counter_minor: 450_000, counter_expires_at: '2026-12-02T10:00:00Z' }));
+    expect(news?.deal).toMatchObject({ kind: 'offer-answered', accepted: false, countered: true });
+    expect(remember(seen, 'offers', mine({ counter_minor: 450_000, counter_expires_at: '2026-12-02T10:00:00Z' }))).toEqual([]);
+    // The seller's own side of the same offer says nothing new when they send the counter.
+    const theirs = (facts: Partial<Offer>) => offerRows([offer(facts)], 'me');
+    const desk: Seen = {};
+    remember(desk, 'offers', theirs({}));
+    expect(remember(desk, 'offers', theirs({ counter_minor: 450_000 }))).toEqual([]);
   });
   it('pops only the notice kinds that ask for a step, and never a cleared one', () => {
     const notice = (kind: Notice['kind'], cleared_at: string | null = null) => noticeRows([{ id: 'n', kind, cleared_at, resource_revision: 1, event_time: 't' } as Notice])[0].deal;

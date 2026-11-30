@@ -103,7 +103,7 @@ export function PossessionForm({ fingerprint }: { fingerprint:string }) {
   const unavailable = error instanceof ApiError && [404,503].includes(error.status);
   const refused = error instanceof ApiError && error.status===403;
   return <Card><h2 id="possession">{t.listingProof}</h2><p>{t.listingProofBody}</p>
-    <Input label={t.listingReference} value={listing} disabled={pending || !!retryKind} onValueChange={value=>{setListing(value.trim());setStep(null);setCode(null);setError(null);if(file.current)file.current.value='';}}/>
+    <Input identifier label={t.listingReference} value={listing} disabled={pending || !!retryKind} onValueChange={value=>{setListing(value.trim());setStep(null);setCode(null);setError(null);if(file.current)file.current.value='';}}/>
     <Button raised disabled={pending || !listing} onClick={()=>void run('read')}>{t.readProof}</Button>
     {step && (step.state==='required'?<State title={t.noListingProof} body={t.issueHint}/>:<div role="status">
       <p>{proofKey&&t[proofKey]}</p>{step.reason&&<p>{step.reason}</p>}

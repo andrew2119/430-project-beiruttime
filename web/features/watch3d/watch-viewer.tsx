@@ -26,6 +26,21 @@ const calm = () => phone() || reducedMotion();
 /** This many idle frames in a row, each slower than this, mean the machine cannot turn the watch smoothly. */
 const SLOW_FRAME_MS = 50, SLOW_FRAMES = 5;
 
+/** Renderer names of WebGL drawn on the processor rather than a graphics chip. */
+const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software/i;
+/**
+ * True where WebGL runs on a real graphics chip. A software renderer usually reports a major performance caveat,
+ * but not where the browser was told to use one, so its name is checked as well.
+ */
+function fastGraphics() {
+  const context = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  if (!context) return false;
+  const debug = context.getExtension('WEBGL_debug_renderer_info');
+  const renderer = String(context.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : context.RENDERER));
+  context.getExtension('WEBGL_lose_context')?.loseContext();
+  return !SOFTWARE_RENDERER.test(renderer);
+}
+
 const subscribe = () => () => {};
 /** Phones and reduced motion keep the still until the person asks for the live model or makes a choice it cannot show. */
 function startMode(interactive: boolean): 'still' | 'ask' | 'live' {
@@ -39,13 +54,17 @@ function startMode(interactive: boolean): 'still' | 'ask' | 'live' {
  * or the arrow keys turn it, a slow idle turn stops at the first touch, and a new `angle` turns it there smoothly.
  * Phones and reduced motion load the model when asked, or at the first choice the still cannot show,
  * and never idle-turn or glide. A machine too slow to turn it smoothly rests the idle turn.
+ * A machine that can only draw it in software keeps the still and offers the live model, as a phone does:
+ * starting it unasked there would hold up the rest of the page for seconds.
  * Without WebGL or on a slow connection the still stays.
  */
-export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '/watch3d/watch-three-quarter.png', angle = 'three-quarter', interactive = true, className }: {
+export function WatchViewer({ label, turnLabel, turnHint, parts, engraving = '', still = '/watch3d/watch-three-quarter.png', angle = 'three-quarter', interactive = true, className }: {
   /** What the picture shows, for screen readers and the still's alt text. */
   label: string;
   /** The phone button that loads the live model, for example "Turn the watch". */
   turnLabel?: string;
+  /** How to turn the live watch from the keyboard, read after the label, for example "use the arrow keys to turn it". */
+  turnHint?: string;
   /** Per-part colour and finish (see CASE_FINISHES for the case); a part with visible false is hidden. Changes apply live. */
   parts?: Partial<Record<WatchPart, PartFinish>>;
   /** Text engraved on the case back, up to three lines; show it with angle "back". Changes apply live. */
@@ -58,11 +77,14 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
 }) {
   const host = useRef<HTMLDivElement | null>(null);
   const start = useSyncExternalStore(subscribe, () => startMode(interactive), () => 'still' as const);
-  const [asked, setAsked] = useState(false), [failed, setFailed] = useState(false);
+  const [asked, setAsked] = useState(false), [failed, setFailed] = useState(false), [software, setSoftware] = useState(false);
+  const begin = software && start === 'live' ? 'ask' : start;
   // The still is the watch as built, seen from three quarters. Anything else needs the model, which then stays.
   const chosen = Object.keys(parts ?? {}).length > 0 || engraving !== '' || angle !== 'three-quarter';
-  if (start === 'ask' && chosen && !asked) setAsked(true);
-  const mode = failed ? 'still' : asked ? 'live' : start;
+  if (begin === 'ask' && chosen && !asked) setAsked(true);
+  const mode = failed ? 'still' : asked ? 'live' : begin;
+  // Started without being asked: only a renderer with no major performance caveat may take over the page.
+  const unasked = interactive && mode === 'live' && !asked;
   const [ready, setReady] = useState(false);
   const live = useRef<{ model: WatchModel; turnTo: (angle: WatchAngle) => void; redraw: () => void } | null>(null);
   const latest = useRef({ parts, engraving, angle });
@@ -80,6 +102,7 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
     const element = host.current;
     let disposed = false, cleanup = () => {};
     void (async () => {
+      if (unasked && !fastGraphics()) { setSoftware(true); return; }
       const THREE = await import('three');
       const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
       if (disposed) return;
@@ -193,13 +216,13 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
       run();
     })();
     return () => { disposed = true; cleanup(); setReady(false); };
-  }, [mode, interactive]);
+  }, [mode, interactive, unasked]);
 
   return <div className={['bt-watch3d', className].filter(Boolean).join(' ')} data-ready={ready ? 'true' : undefined}>
-    <div className="bt-watch3d-view" ref={host} role="img" aria-label={label} tabIndex={mode === 'live' && interactive ? 0 : undefined}>
+    <div className="bt-watch3d-view" ref={host} role="img" aria-label={mode === 'live' && interactive && turnHint ? `${label}, ${turnHint}` : label} tabIndex={mode === 'live' && interactive ? 0 : undefined}>
       {!ready && <div className="bt-watch3d-still"><ImageFrame src={still} alt="" width={1024} height={1024} priority
         placeholder={<Watch className="bt-media-glyph" aria-hidden="true" />} /></div>}
     </div>
-    {mode === 'ask' && turnLabel && <div className="bt-watch3d-turn"><Button type="button" variant="outline" onClick={() => setAsked(true)}>{turnLabel}</Button></div>}
+    {mode === 'ask' && turnLabel && <div className="bt-watch3d-turn"><Button type="button" variant="outline" raised onClick={() => setAsked(true)}>{turnLabel}</Button></div>}
   </div>;
 }

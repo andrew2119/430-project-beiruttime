@@ -105,7 +105,7 @@ for(const {locale,theme} of PREFERENCES){
   });
 
   test('clears a search with a raised button',async({page})=>{
-   const search=page.getByRole('searchbox',{name:copy[locale].search});
+   const search=page.getByRole('search',{name:copy[locale].search}).getByRole('textbox',{name:copy[locale].search});
    await search.fill('Whish Money');
    await expect(page.locator('#main-content article')).toHaveCount(1);
    await expect(page.locator('#main-content article[aria-labelledby="help-payments"]')).toBeVisible();
@@ -140,7 +140,7 @@ for(const locale of ['en','ar'] as const){
    await unroll(page,size.width,size.height);
    await shoot('page',true);
    await page.setViewportSize({width:size.width,height:size.height});
-   await page.getByRole('searchbox',{name:copy[locale].search}).fill('Whish Money');
+   await page.getByRole('search',{name:copy[locale].search}).getByRole('textbox',{name:copy[locale].search}).fill('Whish Money');
    await expect(page.getByRole('button',{name:copy[locale].clear})).toBeVisible();
    await shoot('search',false);
    // The tray scrolls on its own, so it is the box that would run off the side.

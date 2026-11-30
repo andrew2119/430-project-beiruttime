@@ -82,7 +82,8 @@ for(const {locale,theme} of PREFERENCES){
   await expect(stats.getByText(discovery.currentPrice,{exact:true})).toBeVisible();
   await expect(stats.locator('strong').first()).toHaveText(PRICE[locale]['210']);
   // From the fixed moment to the end is 56 hours; the countdown keeps running on the page's own timer.
-  await expect(stats.locator('strong').nth(1)).toHaveText(/5[56]:\d\d:\d\d/);
+  // The countdown uses the same digits as the price beside it.
+  await expect(stats.locator('strong').nth(1)).toHaveText(locale==='ar'?/٥[٥٦]:[٠-٩]{2}:[٠-٩]{2}/:/5[56]:\d\d:\d\d/);
   await expect(page.locator('.proxy-panel input')).toBeVisible();
   const ordered=await head.evaluate(node=>['.live-auction','.proxy-panel'].every(selector=>{
    const later=document.querySelector(selector);
@@ -132,7 +133,7 @@ for(const {locale,theme} of PREFERENCES){
   await head.getByRole('button',{name:t.retry}).click();
   await expect(head.getByRole('heading',{name:watch.title})).toBeVisible();
   await expect(live.getByText(discovery.noBids,{exact:true})).toBeVisible({timeout:15000});
-  await expect(live.locator('[role=listitem]')).toHaveCount(0);
+  await expect(live.locator('.live-auction-history-row')).toHaveCount(0);
   expect(await fits(page),'nothing runs off the side').toBe(true);
  });
 

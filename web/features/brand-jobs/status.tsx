@@ -35,6 +35,6 @@ export function BrandJobStatus({ locale, receipt, loading, unavailable, operatio
     body={state === 'unavailable' ? t.recovery : receipt ? t.reconcile : t.body}
     kind={loading || state === 'pending' ? 'loading' : state === 'denied' || state === 'unavailable' ? 'error' : 'empty'}>
     {operationId && <><p>{t.reference}: <bdi>{operationId}</bdi></p>
-      <Button disabled={loading} onClick={() => onRetry(operationId)}>{t.retry}</Button></>}
+      <Button raised disabled={loading} onClick={() => onRetry(operationId)}>{t.retry}</Button></>}
   </State></Card>;
 }

@@ -50,7 +50,7 @@ export function Actions({record,submitAction,draft,onDraftChange}:{record:Record
     {kind==='accept' && <>{record.quote_lines?.map(line=><p key={line.id}>{locale==='ar'?line.label_ar:line.label_en} · {formatAmount((line.amount_minor/100).toFixed(2),locale,'USD','—')}</p>)}<p>{record.quote_terms?.[locale]}</p><Checkbox label={t.termsCheck} checked={acknowledged} disabled={busy||uncertain} onCheckedChange={setChecked}/></>}
     {kind==='work' && record.quote_lines?.map(line=><Checkbox key={line.id} label={locale==='ar'?line.label_ar:line.label_en} checked={completed.includes(line.id)} disabled={busy||uncertain} onCheckedChange={yes=>setCompleted(previous=>yes?[...previous,line.id]:previous.filter(id=>id!==line.id))}/>)}
     {kind==='fit' && <Checkbox label={t.pass} checked={checked} disabled={busy||uncertain} onCheckedChange={setChecked}/>}
-    <Button type="submit" disabled={busy || kind==='accept' && (!acknowledged||!record.quote_lines?.length||!record.quote_terms?.en||!record.quote_terms?.ar)}>{uncertain?t.retry:t.newAction}</Button>
+    <Button raised type="submit" disabled={busy || kind==='accept' && (!acknowledged||!record.quote_lines?.length||!record.quote_terms?.en||!record.quote_terms?.ar)}>{uncertain?t.retry:t.newAction}</Button>
     {error && <State kind="error" title={title} body={error}/>}
   </form>;
 }

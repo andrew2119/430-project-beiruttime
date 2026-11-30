@@ -53,6 +53,10 @@ test('the root button is flat unless it asks for the raised look, and the icon s
   fails('web/features/review/view.tsx', `${root} export default () => <Button chonk={false}>Edit</Button>;`, 'flat-action');
   fails('web/features/review/view.tsx', `${root} export default () => <Button chonk>Edit</Button>;`, 'root-import');
   assert.equal(auditSource('web/features/review/view.tsx', `${root} export default () => <Button chonk>Edit</Button>;`)['flat-action'], undefined);
+  // `raised` is the current name of the look; `chonk` is the old one the page batches remove.
+  fails('web/features/review/view.tsx', `${root} export default () => <Button raised size="icon" aria-label="Edit">E</Button>;`, 'flat-action');
+  fails('web/features/review/view.tsx', `${root} export default () => <Button raised={false}>Edit</Button>;`, 'flat-action');
+  assert.equal(auditSource('web/features/review/view.tsx', `${root} export default () => <Button raised>Edit</Button>;`)['flat-action'], undefined);
 });
 
 test('the five families are counted when a page draws them by hand', () => {

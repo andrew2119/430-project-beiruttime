@@ -1,6 +1,5 @@
 'use client';
-import { Badge, Button, Card, CardHead, Facts, Skeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
-import { Notice } from '@beirut-time/ui';
+import { Badge, Button, Card, CardHead, Facts, Notice, Skeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { SAMPLE_ISSUER_ID, type PassportState } from '../../../packages/contracts-trust/passports/v1';
@@ -26,7 +25,7 @@ export function PassportView({answer,retry}:{answer:PassportState;retry:()=>void
     </Card></section> : answer.state === 'loading' ? <div role="status" aria-label={copy.loading} aria-busy="true"><Skeleton/><Skeleton/></div> :
       <State kind={answer.state === 'invalid' || answer.state === 'unavailable' ? 'error' : 'empty'} title={copy[answer.state]} body={copy[`${answer.state}Body`]}>
         {answer.operation_id && <p>{copy.operation} <bdi>{answer.operation_id}</bdi></p>}
-        <Button type="button" onClick={retry}>{copy.retry}</Button>
+        <Button raised type="button" onClick={retry}>{copy.retry}</Button>
       </State>}
   </PageBody></PageFrame>;
 }

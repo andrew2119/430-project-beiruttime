@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Radio, Skeleton, AnimatedList, Textarea, State } from '@beirut-time/ui';
 import { formatUsd, Segmented } from '@beirut-time/ui/foundation';
+import { CircleDot, Gem, Layers, Palette } from 'lucide-react';
 import type { Brand, Component, Configuration, EngravingDetails, Kind, Localized, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
@@ -26,6 +27,12 @@ import { LISTS } from './lists';
 
 // The parts a buyer can personalize, shown while no brand offers them yet.
 const EXPLAINED_PARTS: Component[] = ['case','bezel','crystal','dial','markers','hands','crown','strap'];
+// The four kinds of choice, one word per tab so the row fits a phone; Finishing also holds the engraving.
+const TABS = ['color','material','dial','sophistication'] as const;
+type Tab = typeof TABS[number];
+const TAB_LABELS = {color:'tabColor',material:'tabMaterial',dial:'tabDial',sophistication:'tabFinishing'} as const;
+const TAB_ICONS = {color:<Palette/>,material:<Layers/>,dial:<CircleDot/>,sophistication:<Gem/>};
+const TAB_KINDS: Record<Tab,Kind[]> = {color:['color'],material:['material'],dial:['dial'],sophistication:['sophistication','engraving']};
 type Copy = typeof en;
 type Line = PreviewChoice & {label:Localized;revision:number;saved:boolean;current:boolean;text?:string};
 const choiceKey = (choice:{kind:Kind;component:Component}) => `${choice.kind}:${choice.component}`;
@@ -68,7 +75,7 @@ type IdentityState = {fingerprint:string|null;identityPending:boolean;identityEr
 function Configurator({fingerprint,identityPending,identityError,retryIdentity,initialBrand='',initialConfiguration='',initialBase='',initialCaliber=''}: InitialState & IdentityState) {
   const locale = useLocale(), t = locale === 'ar' ? ar : en, l = LISTS[locale], queryClient = useQueryClient();
   const [draftBrand,setBrand] = useState(initialBrand), [draftBase,setBase] = useState(initialBase), [draftCaliber,setCaliber] = useState(initialCaliber);
-  const [part,setPart] = useState<Component|''>(''), [picks,setPicks] = useState<Record<string,string>>({});
+  const [tab,setTab] = useState<Tab|''>(''), [part,setPart] = useState<Component|''>(''), [picks,setPicks] = useState<Record<string,string>>({});
   const [typed,setTyped] = useState<Record<string,string>>({});
   const [configurationId,setConfigurationId] = useState(initialConfiguration);
   const [pending,setPending] = useState(false);
@@ -108,9 +115,12 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const calibers = [...new Set(items.filter(o=>o.base_models.includes(base)).flatMap(o=>o.calibers))];
   const caliber=ack?.caliber??(draftCaliber||(calibers.length===1?calibers[0]:''));
   const fitting = items.filter(o=>o.base_models.includes(base)&&o.calibers.includes(caliber));
-  const parts = COMPONENT_ORDER.filter(component=>fitting.some(o=>o.component===component));
+  // Until the buyer picks a tab, start on the first one this watch has choices for.
+  const activeTab:Tab = tab||(TABS.find(value=>fitting.some(o=>TAB_KINDS[value].includes(o.kind)))??'color');
+  const inTab = fitting.filter(o=>TAB_KINDS[activeTab].includes(o.kind));
+  const parts = COMPONENT_ORDER.filter(component=>inTab.some(o=>o.component===component));
   const activePart = part&&parts.includes(part)?part:parts[0];
-  const groups = KIND_ORDER.map(kind=>({kind,options:fitting.filter(o=>o.component===activePart&&o.kind===kind)})).filter(group=>group.options.length);
+  const groups = KIND_ORDER.filter(kind=>TAB_KINDS[activeTab].includes(kind)).map(kind=>({kind,options:fitting.filter(o=>o.component===activePart&&o.kind===kind)})).filter(group=>group.options.length);
   const saved = new Map((ack?.selections??[]).map(selection=>[choiceKey(selection),selection]));
   // The engraving as typed, checked against the brand's line limits; null while empty or over a limit.
   const engravingText = (o:Option) => o.kind==='engraving'&&typed[choiceKey(o)]!==undefined?engravingLines(typed[choiceKey(o)],o.details.max_lines,o.details.max_line_length):null;
@@ -229,22 +239,23 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   // After a retry that fails again, say so, keep the retry and offer the pages that are open.
   const outage=failedRead&&failedRead.errorUpdateCount>1?<div role="alert"><State kind="error" title={t.outTitle} body={t.outBody}>
     {reference&&<p>{t.supportReference}: <BidiReference>{reference}</BidiReference></p>}
-    <Button variant="outline" onClick={retry}>{t.retry}</Button>
-    {hasRoute('/custom-requests')&&<ButtonLink variant="outline" href={`/${locale}/custom-requests`}>{t.privateRequests}</ButtonLink>}
-    <ButtonLink variant="outline" href={`/${locale}/services`}>{t.officialCare}</ButtonLink>
+    <Button raised variant="outline" onClick={retry}>{t.retry}</Button>
+    {hasRoute('/custom-requests')&&<ButtonLink chonk variant="outline" href={`/${locale}/custom-requests`}>{t.privateRequests}</ButtonLink>}
+    <ButtonLink chonk variant="outline" href={`/${locale}/services`}>{t.officialCare}</ButtonLink>
   </State></div>:null;
   // With no brand to choose and no saved design, the form below would have nothing to work with.
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} appearance={appearance} engraving={engraving} back={engravingStep||engravingBrand}/></div>;
+  const tabRow=<div className="bo-categories" inert={busy}><Segmented label={t.chooseKind} value={activeTab} locale={locale} onValueChange={value=>{setTab(value as Tab);setPart('');setMessage('');}} options={TABS.map(value=>({value,label:t[TAB_LABELS[value]],icon:TAB_ICONS[value]}))}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
     <div className="bo-layout">
       <div className="bo-showcase">{stage}<p className="bo-note">{t.illustration}</p></div>
       <Card className="bo-explain">
         <p className="eyebrow">{t.emptyEyebrow}</p><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p>
-        <h3>{t.emptyPartsTitle}</h3><ul className="bo-parts">{EXPLAINED_PARTS.map(component=><li key={component}>{l.parts[component]}</li>)}</ul>
+        {tabRow}<h3>{t.emptyPartsTitle}</h3><ul className="bo-parts">{EXPLAINED_PARTS.map(component=><li key={component}>{l.parts[component]}</li>)}</ul>
         <h3>{t.emptyStepsTitle}</h3><ol>{l.emptySteps.map(step=><li key={step}>{step}</li>)}</ol>
-        <div className="bo-actions"><ButtonLink href={`/${locale}/watches`}>{t.browse}</ButtonLink></div>
+        <div className="bo-actions"><ButtonLink chonk href={`/${locale}/watches`}>{t.browse}</ButtonLink></div>
       </Card>
     </div>
   </PageLayout>;
@@ -270,19 +281,20 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           </section>}
           {engravingBrands.filter(item=>item.organization_id!==brand).map(item=><div key={item.organization_id} className="bo-brand-line">
             <div><p><strong><bdi>{item.name[locale]}</bdi></strong> · {t.engravingLine}</p><BusinessNote name={item.name[locale]}/></div>
-            <Button variant="outline" disabled={busy||!!ack} onClick={()=>{setBrand(item.organization_id);setBase('');setCaliber('');setPicks({});setTyped({});updateUrl('',item.organization_id);updateBindings('','');}}>{t.engravingOpen}</Button>
+            <Button raised variant="outline" disabled={busy||!!ack} onClick={()=>{setBrand(item.organization_id);setBase('');setCaliber('');setPicks({});setTyped({});updateUrl('',item.organization_id);updateBindings('','');}}>{t.engravingOpen}</Button>
           </div>)}
-          {brandQuery.hasNextPage&&<Button variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
+          {brandQuery.hasNextPage&&<Button raised variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
           {catalogQuery.data?.brand.sample&&!engravingBrand&&<p className="notice">{t.sample}</p>}
           {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
-          {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
+          {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={retry}>{t.retry}</Button></div>)}
           {noBrandOffers&&<p className="notice">{t.noBrands}</p>}
           {awaiting.length>0&&<div className="bo-awaiting">
             {awaiting.map(item=><p key={item.id} className="notice"><span>{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</span></p>)}
-            <ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
+            <ButtonLink chonk variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
           </div>}
+          {tabRow}
           {!base||!caliber?((!!brand||!!listedBrands.length)&&<p className="bo-empty">{t.noSelection}</p>):!activePart?(!catalogQuery.isLoading&&<p className="bo-empty">{t.empty}</p>):<>
-            <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={activePart} locale={locale} onValueChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
+            <div className="bo-part-row" inert={busy}><Segmented label={t.chooseCategory} value={activePart} locale={locale} onValueChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
             {groups.map(group=>group.kind==='engraving'?<fieldset key={`${activePart}:${group.kind}`} className="bo-options" disabled={busy}><legend>{l.groups[group.kind]}</legend>
               {group.options.map(option=>option.kind==='engraving'&&<EngravingField key={option.id} option={option} locale={locale} t={t}
                 value={typed[choiceKey(option)]??saved.get(choiceKey(option))?.engraving_text??''} typed={typed[choiceKey(option)]!==undefined}
@@ -313,15 +325,15 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
             <p className="bo-total"><span>{t.priceChange}</span><strong>{totalText}</strong></p>
             <p className="bo-note">{t.priceBase}{partlyQuoted&&<> {t.priceQuoted}</>}</p></>:<p className="bo-note">{t.summaryEmpty}</p>}
           {identityPending&&<p className="bo-feedback" role="status">{t.loadingSaved}</p>}
-          {!!identityError&&<div className="notice" role="alert"><p>{t.identityUnavailable}</p><Button variant="outline" onClick={retryIdentity}>{t.retry}</Button></div>}
-          {!fingerprint&&!identityPending&&!identityError&&<div className="bo-signin"><ButtonLink href={signInHref('/customize'+(returnQuery.size?'?'+returnQuery:''),locale)}>{t.signIn}</ButtonLink><p>{t.signInBody}</p></div>}
+          {!!identityError&&<div className="notice" role="alert"><p>{t.identityUnavailable}</p><Button raised variant="outline" onClick={retryIdentity}>{t.retry}</Button></div>}
+          {!fingerprint&&!identityPending&&!identityError&&<div className="bo-signin"><ButtonLink chonk href={signInHref('/customize'+(returnQuery.size?'?'+returnQuery:''),locale)}>{t.signIn}</ButtonLink><p>{t.signInBody}</p></div>}
           {fingerprint&&<div className="bo-actions"><Button chonk disabled={!unsaved.length||busy} onClick={()=>void save()}>{busy?t.saving:t.save}</Button>
-            {(!!unsaved.length||!!Object.keys(typed).length)&&<Button variant="outline" disabled={busy} onClick={()=>{setPicks({});setTyped({});setMessage('');}}>{t.clear}</Button>}
-            {(ack||configurationId)&&<Button variant="outline" disabled={busy} onClick={startNew}>{t.new}</Button>}</div>}
+            {(!!unsaved.length||!!Object.keys(typed).length)&&<Button raised variant="outline" disabled={busy} onClick={()=>{setPicks({});setTyped({});setMessage('');}}>{t.clear}</Button>}
+            {(ack||configurationId)&&<Button raised variant="outline" disabled={busy} onClick={startNew}>{t.new}</Button>}</div>}
           <div aria-live="polite" role="status" className="bo-feedback">{busy?t.pending:reconciled&&!unsaved.length?t.saved:message}</div>
           {activeError&&<div role="alert" className="notice"><p>{errorCopy(activeError,t)}</p>
-            <Button variant="outline" disabled={busy} onClick={()=>{setFailure(null);void catalogQuery.refetch();void savedQuery.refetch();if(configurationId)void configurationQuery.refetch();}}>{t.refresh}</Button></div>}
-          {ack&&hasRoute('/custom-requests')&&(requestable?<ButtonLink variant="outline" href={`/${locale}/custom-requests?configuration=${ack.id}&revision=${ack.revision}`}>{t.next}</ButtonLink>:<p className="bo-note">{t.requestLimit}</p>)}
+            <Button raised variant="outline" disabled={busy} onClick={()=>{setFailure(null);void catalogQuery.refetch();void savedQuery.refetch();if(configurationId)void configurationQuery.refetch();}}>{t.refresh}</Button></div>}
+          {ack&&hasRoute('/custom-requests')&&(requestable?<ButtonLink chonk variant="outline" href={`/${locale}/custom-requests?configuration=${ack.id}&revision=${ack.revision}`}>{t.next}</ButtonLink>:<p className="bo-note">{t.requestLimit}</p>)}
           {!!savedQuery.data?.items.length&&<div className="bo-resume"><Label htmlFor="bo-resume">{t.resume}</Label><input type="hidden" name="saved_configuration" value={configurationId}/><Select id="bo-resume" value={configurationId} disabled={busy} onValueChange={value=>{setBrand(brand);setBase(base);setCaliber(caliber);setConfigurationId(value);setPicks({});setFailure(null);setOperation(null);updateUrl(value,'');}} options={savedQuery.data.items.map((c,index)=>({value:c.id,label:`${c.base_model} · ${t.design} ${index+1}`}))}/></div>}
         </Card>
       </div>
@@ -358,7 +370,7 @@ function PrivateReference({configurationId,referenceId,label,failureLabel,retryL
       .catch(()=>{if(!abort.signal.aborted)setResult({key:requestKey,url:'',failed:true});});
     return close;
   },[configurationId,referenceId,token,requestKey]);
-  if(current?.failed)return <div><p role="status">{failureLabel}</p><Button variant="outline" onClick={()=>setAttempt(prior=>prior+1)}>{retryLabel}</Button></div>;
+  if(current?.failed)return <div><p role="status">{failureLabel}</p><Button raised variant="outline" onClick={()=>setAttempt(prior=>prior+1)}>{retryLabel}</Button></div>;
   // Memory-only private data must never enter the public image optimizer.
   return current?.url?<Image unoptimized src={current.url} alt={label} width={120} height={120} onError={()=>setResult({key:requestKey,url:'',failed:true})}/>:<Skeleton role="status" aria-label={label} aria-hidden={false}/>;
 }

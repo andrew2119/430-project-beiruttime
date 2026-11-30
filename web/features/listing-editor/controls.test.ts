@@ -21,8 +21,8 @@ describe("Shared seller controls", () => {
   it("reserves the source cover geometry while announcing loading once", () => {
     const html = renderToStaticMarkup(createElement(ListingSkeleton, {label:"Loading watches"}));
     expect(html).toContain('role="status" aria-label="Loading watches"');
-    expect(html.match(/pg-skeleton-media-cover/g)).toHaveLength(5);
-    expect(html.match(/pg-skeleton-copy/g)).toHaveLength(5);
+    expect(html.match(/data-media="cover"/g)).toHaveLength(5);
+    expect(html.match(/bt-row-skeleton-copy/g)).toHaveLength(5);
   });
   it("keeps the lazy Select trigger named, disabled and selected without mounting a menu", () => {
     const html = renderToStaticMarkup(createElement(Select, {

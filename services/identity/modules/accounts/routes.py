@@ -173,6 +173,9 @@ async def refresh(request: Request, response: Response):
     name = refresh_cookie_name(slot)
     # This process's sample-entry values go on record before any link session is judged.
     await note_settings(request.app)
+    # A visitor who carries no session has nothing to restore; that is an answer, not a refusal.
+    if not request.cookies.get(name):
+        return Response(status_code=204)
     async with unit_of_work(request.app.state.pool) as tx:
         owner = await refresh_owner(tx, request, name)
         if not owner:

@@ -1,8 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Notice } from '@beirut-time/ui';
-import { Badge, Button, ButtonLink, Card, CardHead, RowSkeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
+import { Badge, Button, ButtonLink, Card, CardHead, Notice, RowSkeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
 import { signInHref, useSession, useSessionState } from '@/features/identity/session';
 import { scopedHref } from '@/features/listing-editor/api';
 import { ApiError } from '@/lib/api/client';
@@ -19,12 +18,12 @@ type Locale = 'en' | 'ar';
 export function RecordsList({records, locale, organization, retry}: {records: SellerRecords; locale: Locale; organization: string | null; retry: () => void}) {
   const copy = locale === 'ar' ? ar : en;
   if (!records.listings.length) return <State title={copy.noListings} body={copy.noListingsBody}>
-    <ButtonLink href={scopedHref(`/${locale}/seller/listings`, organization)}>{copy.openListings}</ButtonLink>
+    <ButtonLink raised href={scopedHref(`/${locale}/seller/listings`, organization)}>{copy.openListings}</ButtonLink>
   </State>;
   return <>
     {records.passports === null && <div role="status" className="passport-notice">
       <Notice><p><strong>{copy.statusUnknown}</strong></p><p>{copy.statusUnknownBody}</p></Notice>
-      <Button type="button" variant="outline" onClick={retry}>{copy.retry}</Button>
+      <Button raised type="button" variant="outline" onClick={retry}>{copy.retry}</Button>
     </div>}
     <ul className="passport-records">
       {records.listings.map(listing => {
@@ -37,7 +36,7 @@ export function RecordsList({records, locale, organization, retry}: {records: Se
           {passport ? <>
             <p className="passport-quiet">{copy.inspectedOn} <time dateTime={passport.inspected_at}>{formatDateTime(passport.inspected_at, locale)}</time></p>
             {passport.sample && <p className="passport-quiet">{copy.sampleNote}</p>}
-            <ButtonLink variant="outline" href={`/${locale}/passports/${passport.passport_id}`}>{copy.open}</ButtonLink>
+            <ButtonLink raised variant="outline" href={`/${locale}/passports/${passport.passport_id}`}>{copy.open}</ButtonLink>
           </> : records.passports && <p><strong>{copy.noPassport}</strong></p>}
         </Card></li>;
       })}
@@ -51,22 +50,22 @@ function Records({access, organization}: {access: string | null; organization: s
   const [cursor, setCursor] = useState('');
   const query = usePageRead(session === 'authenticated' && access ? sellerRecordsRead(access, organization ?? '', cursor) : null);
   const signIn = <State kind="locked" title={copy.signedOut} body={copy.signedOutBody}>
-    <ButtonLink href={signInHref(scopedHref('/seller/records', organization), locale)}>{copy.signIn}</ButtonLink>
+    <ButtonLink raised href={signInHref(scopedHref('/seller/records', organization), locale)}>{copy.signIn}</ButtonLink>
   </State>;
   const retry = () => { void query.refetch(); };
   const status = query.error instanceof ApiError ? query.error.status : 0;
   if (session === 'signed-out' || status === 401) return signIn;
   if (status === 403) return <State kind="locked" title={copy.recordsDenied} body={copy.recordsDeniedBody}/>;
   if (session === 'unavailable' || (query.isError && !query.data)) return <State kind="error" title={copy.recordsError} body={copy.recordsErrorBody}>
-    <Button type="button" onClick={session === 'unavailable' ? () => window.location.reload() : retry}>{copy.retry}</Button>
+    <Button raised type="button" onClick={session === 'unavailable' ? () => window.location.reload() : retry}>{copy.retry}</Button>
   </State>;
   if (!query.data) return <div role="status" aria-label={copy.recordsLoading} aria-busy="true"><RowSkeleton/><RowSkeleton/><RowSkeleton/></div>;
   return <section aria-label={copy.recordsTitle} className="passport-page">
     {/* After a failed refresh an older answer must not say a watch has no passport. */}
     <RecordsList records={query.isError ? {...query.data, passports: null} : query.data} locale={locale} organization={organization} retry={retry}/>
     {(cursor || query.data.next) && <div className="passport-paging">
-      {cursor && <Button type="button" variant="outline" onClick={() => setCursor('')}>{copy.newest}</Button>}
-      {query.data.next && <Button type="button" variant="outline" onClick={() => setCursor(query.data!.next!)}>{copy.older}</Button>}
+      {cursor && <Button raised type="button" variant="outline" onClick={() => setCursor('')}>{copy.newest}</Button>}
+      {query.data.next && <Button raised type="button" variant="outline" onClick={() => setCursor(query.data!.next!)}>{copy.older}</Button>}
     </div>}
   </section>;
 }

@@ -172,6 +172,7 @@ A shot fails, with its route named in the job summary and the log, when:
 - it shows the error or not-found screen;
 - its language, direction, theme, width, pixel ratio or pointer is not the one asked for, or its text is in the wrong script;
 - a frame fails the screenshot check `browser.mjs` uses (`validateScreenshot`).
+- the page logged an error while it loaded: an uncaught error, a `console.error`, or a browser error line such as a request the server refused (`Failed to load resource`); a guest page logs none.
 
 A failed shot keeps its frames, so the gallery shows what went wrong.
 
@@ -194,6 +195,26 @@ Everything Playwright wrote (results, traces, the HTML report and the pictures, 
 
 The job fails when any shot or spec test failed.
 A new push, or an edit that changes either block, cancels the run still going; a title edit or an edit that leaves both blocks as they were starts nothing.
+
+## Frontend gate (after a push to main, and on demand)
+
+`.github/workflows/frontend-gate.yml` runs after every push to `main`, and on demand from the Actions page.
+It does not run on pull requests, so it never holds machines that pull requests are waiting for.
+
+| Job | What it does |
+|---|---|
+| `lint, types and rules` | Lint, type check, money format test, interface rules and page contract, design rule tests, script tests and the production dependency audit |
+| `web build` | One production build that every browser machine reuses |
+| `browser specs` | Six Chromium and two WebKit machines, each starting the services and the built web |
+| `frontend gate` | The verdict |
+
+`.github/ci/browser_shard.py` lists every test of an engine's browser projects and splits the spec files between that engine's machines by test count, the same way on every machine.
+The verdict fails unless every machine reported, each spec file was on exactly one machine of its engine, each listed test was reached exactly once and every job passed.
+A test that its own spec marks as skipped is counted as skipped, not as run, in the summaries, and does not fail the verdict.
+A new browser project has to be added to `ENGINES` in that script, or the run stops and names it.
+
+A push runs four browser machines at a time, and a run started by hand runs all eight.
+Traces and pictures of failed specs are kept for three days as `gate-failures-<engine>-<machine>`.
 
 ## Demo Lab look (pull requests to the demo line)
 
@@ -222,7 +243,7 @@ Without a number, Light checks runs every light suite and Tests runs the full su
 
 A job passes only when its own runner exits 0, every required test in it runs, and nothing required is skipped or pending.
 An expected failure (`xfail`) never counts as passed in a service job, whether it fails or unexpectedly passes.
-Each job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
+Each test job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
 The last job of each workflow reads those reports and `required.json` and fails if:
 
 - a required job did not succeed, or a job the plan did not reach ran and failed;
