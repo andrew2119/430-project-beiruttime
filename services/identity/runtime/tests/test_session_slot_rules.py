@@ -15,8 +15,9 @@ except ImportError:  # a build without the deploy seed
     demo_seed = None
 
 NOW = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
-# The end of Tuesday 1 December 2026 in Beirut (UTC+2 in December), written out independently.
-CUTOFF = datetime(2026, 12, 1, 22, tzinfo=timezone.utc)
+# The end of Sunday 6 December 2026 in Beirut (UTC+2 in December), written out independently.
+CUTOFF = datetime(2026, 12, 6, 22, tzinfo=timezone.utc)
+BEIRUT = timezone(timedelta(hours=2))
 STANDIN = 'operator-standin@example.test'
 # The seed's own ids and addresses: uuid5 of its public demo keys, never a secret.
 BUYER_ID, BUYER = session_slots.seed_account('demo', 'buyer')
@@ -137,12 +138,16 @@ def test_an_account_matches_only_by_both_seed_id_and_address(listed):
 
 @pytest.mark.parametrize('until, on', [
     (NOW + timedelta(hours=3), True),
-    (NOW + timedelta(hours=24), True),
-    (NOW + timedelta(hours=24, seconds=1), False),
+    (NOW + timedelta(hours=24, seconds=1), True),
+    # The end time the demo sets on Tuesday morning: one minute before the end of Sunday in Beirut.
+    (datetime(2026, 12, 6, 21, 59, tzinfo=timezone.utc), True),
+    (CUTOFF, True),
+    (CUTOFF + timedelta(seconds=1), False),
+    (datetime(2026, 12, 7, 0, 1, tzinfo=BEIRUT), False),
     (NOW, False),
     (NOW - timedelta(minutes=1), False),
 ])
-def test_switch_needs_an_end_time_within_a_day(monkeypatch, until, on):
+def test_switch_needs_an_end_time_no_later_than_the_end_of_sunday(monkeypatch, until, on):
     monkeypatch.setenv('BT_DEMO_ENTRY_KEY_SHA256', hashlib.sha256(b'k' * 40).hexdigest())
     monkeypatch.setenv('BT_DEMO_ENTRY_UNTIL', until.isoformat())
     switch = session_slots.demo_switch(NOW)
@@ -293,17 +298,23 @@ def test_the_seed_accounts_are_exactly_the_deploy_seeds_own():
         assert set(demo_seed.SIGN_IN_ROLES) == set(session_slots.LISTED_ROLES)
 
 
-def test_the_operator_link_cutoff_is_the_end_of_tuesday_1_december_in_beirut(listed, monkeypatch):
-    """Ruling 252: fixed in code, so no setting can carry the Operator link past Tuesday; an
-    earlier end time still ends it sooner, and the sample links keep their own end time."""
-    assert session_slots.OPERATOR_LINK_CUTOFF == CUTOFF
+def test_the_operator_link_cutoff_is_the_end_of_sunday_6_december_in_beirut(listed, monkeypatch):
+    """The captain's 1 Dec ruling: every demo sign-in, the Operator link included, may stay on
+    through Sunday 6 December in Beirut. Fixed in code, so no setting carries any of them later;
+    an earlier end time still ends them sooner."""
+    assert session_slots.OPERATOR_LINK_CUTOFF == session_slots.DEMO_ENTRY_CEILING == CUTOFF
     assert session_slots.operator_link_open(NOW) and session_slots.operator_link_open(CUTOFF - timedelta(microseconds=1))
+    assert session_slots.operator_link_open(datetime(2026, 12, 6, 23, 58, tzinfo=BEIRUT))
+    assert not session_slots.operator_link_open(datetime(2026, 12, 7, 0, 0, tzinfo=BEIRUT))
     assert not session_slots.operator_link_open(CUTOFF) and not session_slots.operator_link_open(CUTOFF + timedelta(days=30))
-    # The longest end time the switch accepts, set just before the cutoff, still stops the Operator link at it.
+    # The longest end time the switch accepts ends every link, the Operator link included, at the cutoff.
     monkeypatch.setenv('BT_DEMO_ENTRY_KEY_SHA256', hashlib.sha256(b'k' * 40).hexdigest())
-    monkeypatch.setenv('BT_DEMO_ENTRY_UNTIL', (CUTOFF + timedelta(hours=20)).isoformat())
-    late = session_slots.demo_switch(CUTOFF - timedelta(hours=1))
-    assert late is not None
+    monkeypatch.setenv('BT_DEMO_ENTRY_UNTIL', CUTOFF.isoformat())
+    longest = session_slots.demo_switch(NOW)
+    assert longest is not None
+    assert session_slots.link_until('operator', longest) == session_slots.link_until('buyer', longest) == CUTOFF
+    # The switch never accepts a later end time; should one reach the Operator link, it still stops at the cutoff.
+    late = session_slots.DemoSwitch(CUTOFF + timedelta(hours=20), 'c' * 64)
     assert session_slots.link_until('operator', late) == CUTOFF
     assert session_slots.link_until('buyer', late) == session_slots.link_until('staff', late) == late.until
     early = session_slots.DemoSwitch(NOW + timedelta(hours=2), 'b' * 64)
