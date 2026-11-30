@@ -6,7 +6,9 @@ import { PageFrame, PageHeader, PageBody, PageLoading } from '@/shell/foundation
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
 import { useSession, useSessionState } from '@/features/identity/session';
-import { CareLinks, CareStart } from '@/features/care-start/start';
+import { CareLinks, CareNotOffered, CareStart } from '@/features/care-start/start';
+import { careCaseRead } from '@/features/care-start/case';
+import { businessLabel } from '@/shell/business-name';
 import { ApiError } from '@/lib/api/client';
 import type { FitCommand, FitContext } from '@contracts/contracts-service/fit-measurement/v1';
 import { contextRead, saveMeasurement, type Scope } from './api';
@@ -22,10 +24,26 @@ export default function FitMeasurement() {
   const params=useSearchParams();
   const scope={subject_id:params.get('subject_id')??'',watch_id:params.get('watch_id')??'',organization_id:params.get('organization_id')??''};
   const query=params.toString();
+  // An address that names no watch uses the business the customer saved.
+  if(access.fingerprint&&!Object.values(scope).some(Boolean)) return <OwnMeasurement key={access.fingerprint} access={access.fingerprint} sessionState={sessionState}/>;
   return <MeasurementForm key={`${access.fingerprint}:${scope.subject_id}:${scope.watch_id}:${scope.organization_id}`} scope={scope} access={access.fingerprint} sessionState={sessionState} returnTo={query?`/care/fit?${query}`:'/care/fit'}/>;
 }
-type FormProps={scope:Scope;access:string|null;sessionState:ReturnType<typeof useSessionState>;returnTo?:string};
+type FormProps={scope:Scope;access:string|null;sessionState:ReturnType<typeof useSessionState>;returnTo?:string;business?:string|null};
 const hasScope=(scope:Scope)=>Object.values(scope).every(value=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value));
+
+const NO_SCOPE:Scope={subject_id:'',watch_id:'',organization_id:''};
+
+function OwnMeasurement({access,sessionState}:{access:string;sessionState:ReturnType<typeof useSessionState>}) {
+  const t=copy[useLocale()];
+  const own=usePageRead(careCaseRead(access));
+  const mine=own.data?.case;
+  if(mine?.capabilities.includes('bracelet_fit')) return <MeasurementForm key={mine.watch_id} scope={{subject_id:mine.customer_id,watch_id:mine.watch_id,organization_id:mine.organization_id}} access={access} sessionState={sessionState} business={mine.business_name}/>;
+  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
+    {own.data?<AnswerArrival view="fit-measurement">{mine?<CareNotOffered page="fit"/>:<CareStart page="fit" signedIn sessionState={sessionState} returnTo="/care/fit"/>}</AnswerArrival>
+      :own.isError?<State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button onClick={()=>void own.refetch()}>{t.reload}</Button></State>
+      :<PageLoading label={t.loading}/>}
+  </PageBody></PageFrame>;
+}
 
 export function MeasurementForm(props:FormProps) {
   const t=copy[useLocale()];
@@ -34,10 +52,10 @@ export function MeasurementForm(props:FormProps) {
       <CareStart page="fit" signedIn={Boolean(props.access)} sessionState={props.sessionState} returnTo={props.returnTo??'/care/fit'}/>
     </PageBody></PageFrame>;
   }
-  return <ScopedMeasurementForm scope={props.scope} access={props.access}/>;
+  return <ScopedMeasurementForm scope={props.scope} access={props.access} business={props.business}/>;
 }
 
-function ScopedMeasurementForm({scope,access}:{scope:Scope;access:string}) {
+function ScopedMeasurementForm({scope,access,business}:{scope:Scope;access:string;business?:string|null}) {
   const locale=useLocale(), t=copy[locale];
   const [readFence]=useState(createReadFence);
   const query=usePageRead(contextRead(scope,access));
@@ -96,6 +114,7 @@ function ScopedMeasurementForm({scope,access}:{scope:Scope;access:string}) {
   return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
     {status==='loading'?<PageLoading label={t.loading}/>:<AnswerArrival view="fit-measurement"><Card>
       {status!=='denied'&&readFence.accepts()&&context&&<>
+        {business&&<p>{t.with} <bdi>{businessLabel(business,locale)}</bdi></p>}
         <p>{t.source}</p>
         <p>{context.record?<>{t.recorded}: <bdi dir="ltr">{formatNumber(context.record.circumference_mm,locale)} {t.mm}</bdi></>:t.empty}</p>
         {context.record&&<dl><dt>{t.method}</dt><dd>{context.record.method==='tape'?t.tape:t.string}</dd><dt>{t.target}</dt><dd>{context.record.target==='close'?t.close:context.record.target==='loose'?t.loose:t.comfortable}</dd></dl>}
