@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 VERSION = 'communications.messages.v1'
-CONTACT = re.compile(r'[\w.+-]+\s*[@＠]\s*[\w.-]+\.[a-zA-Z]{2,}|(?:\+?[\d٠-٩۰-۹][\s().-]*){7,}|(?:https?://|www\.)\S+|\b[\w.+-]+\s+(?:at|AT)\s+[\w.-]+\s+(?:dot|DOT)\s+\w+', re.UNICODE)
+CONTACT = re.compile(r'[\w.+-]+\s*[@＠]\s*[\w.-]+\.[a-zA-Z]{2,}|(?:\+?[\d٠-٩۰-۹][\s()./-]*){7,}|(?i:https?://|www\.)\S+|\b[\w.+-]+\s+(?:at|AT)\s+[\w.-]+\s+(?:dot|DOT)\s+\w+', re.UNICODE)
 
 
 class Denied(Exception):
@@ -26,8 +26,13 @@ def instant(value):
     return parsed.astimezone(timezone.utc)
 
 
+def storable(value):
+    """Text the database can hold: no NUL and no unpaired surrogate."""
+    return '\x00' not in value and not any('\ud800' <= letter <= '\udfff' for letter in value)
+
+
 def bounded(value, maximum=160):
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+    if not isinstance(value, str) or not value.strip() or len(value) > maximum or not storable(value):
         raise Denied('invalid_request', 422)
     return value
 
