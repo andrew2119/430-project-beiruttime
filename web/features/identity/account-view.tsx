@@ -237,6 +237,6 @@ function SecurityCard({ children }: { children: ReactNode }) {
   useArrival('change-password', ()=>setOpen(true));
   return <section id="security" aria-labelledby="security-title"><Card><h2 id="security-title">{t.security}</h2>
     <p><Link className={textLink} href={`/${locale}/account/security`}>{t.twoFactor}</Link></p>
-    <div id="change-password"><Fold raised label={t.changePassword} open={open} onOpenChange={setOpen}>{children}</Fold></div>
+    <div id="change-password"><Fold label={t.changePassword} open={open} onOpenChange={setOpen}>{children}</Fold></div>
     <p><Link className={textLink} href={`/${locale}/account/data`}>{t.yourData}</Link></p></Card></section>;
 }
