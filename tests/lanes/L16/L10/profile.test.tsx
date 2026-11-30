@@ -101,20 +101,18 @@ describe('public seller response boundary',()=>{
   expect(html).toContain('Information pending');
   expect(html).not.toContain('sample-read-1');
  });
- it.each([['en','Newer information could not be checked. Showing what was last loaded.'],['ar','تعذّر التحقق من معلومات أحدث. نعرض آخر ما تم تحميله.']])('keeps the loaded seller on screen through a re-read and a failed re-read in %s',(locale,kept)=>{
+ it.each(['en','ar'])('hides the loaded seller during a re-read and after a failed one in %s',locale=>{
   mounted.locale=locale;
-  const answer=validateProfile({...served,operation_id:'3f1c9a2e-5b7d-4e8f-9a01-23456789abcd'},'seller-1',1);
-  const uuid=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  const answer=validateProfile(served,'seller-1',1);
   for (const status of [
    {data:answer,error:undefined,isPending:false,isFetching:true,isError:false},
    {data:answer,error:new ApiError(503,'unavailable','read-2'),isPending:false,isFetching:false,isError:true},
   ]) {
    mounted.query={...mounted.query,...status};
    const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
-   expect(html).toContain('Sample seller بائع ⌚');
-   expect(html).not.toMatch(uuid);
-   expect(html.includes(kept)).toBe(status.isError);
+   expect(html).not.toContain('Sample seller بائع ⌚');
    if (status.isFetching) expect(html).toContain('aria-busy="true"');
+   else expect(html).not.toContain('aria-busy="true"');
   }
  });
  it('replaces a loaded seller when a re-read is refused',()=>{

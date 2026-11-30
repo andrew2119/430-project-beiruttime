@@ -224,6 +224,13 @@ async def test_only_orders_spends_a_proof_once_under_the_same_session(identity):
     refused = await identity.client.post('/internal/v1/two-factor/consume', headers={**seller, **identity.signed()},
                                          json={**body, 'operation_id': 'recipient-' + uuid4().hex})
     assert refused.status_code == 403
+    # Until the proof's own five minutes end the receipt still answers; after that even the same consume is refused.
+    assert 'proof_expires' not in spent.json() and 'expires' not in spent.json()
+    for seconds, accepted in ((299, True), (1, False)):
+        identity.now[0] += seconds
+        late = await identity.client.post('/internal/v1/two-factor/consume', json=body, headers={**seller, **identity.signed()})
+        assert (late.status_code == 200) is accepted, late.text
+    assert late.json()['error']['code'] == 'expired'
 
 
 @pytest.mark.asyncio
