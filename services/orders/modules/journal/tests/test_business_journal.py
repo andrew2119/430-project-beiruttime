@@ -105,3 +105,112 @@ async def test_explicit_orders_read_grant_still_reads_payment_history(shop):
     _, staff = person(["orders.read"], business)
     answer = await client.get(history(order_id), params={"organization_id": str(business)}, headers=staff)
     assert answer.status_code == 200, answer.text
+
+
+async def keep_quote(database_url, order_id):
+    """Keep the accepted price lines when the reservation flow did not."""
+    connection = await asyncpg.connect(database_url)
+    try:
+        await connection.execute(
+            "INSERT INTO l13_order_quotes"
+            "(order_id,quote_id,quote_revision,listing_revision,seller_type,snapshot)"
+            " SELECT id,quote_id,1,1,'dealer',$2::jsonb FROM l08_orders WHERE id=$1",
+            UUID(order_id),
+            '{"price_minor":120000,"buyer_fee_minor":5000,"shipping_minor":0,"tax_minor":0}',
+        )
+    finally:
+        await connection.close()
+
+
+async def registered_listing(database_url, order_id):
+    connection = await asyncpg.connect(database_url)
+    try:
+        return str(await connection.fetchval(
+            "SELECT w.listing_id FROM l08_orders o JOIN l08_watches w ON w.id=o.watch_id WHERE o.id=$1",
+            UUID(order_id),
+        ))
+    finally:
+        await connection.close()
+
+
+def record_turn():
+    from bt_runtime.modules import Module
+
+    journal = Module(
+        id="L13.journal", root=Path(__file__).resolve().parents[1], routes=(), migrations=(),
+        authorization=None, fixtures={}, hooks={}, workers=(),
+    )
+    return journal.load("record.py:turn")
+
+
+def record(order_id):
+    return "/v1/orders/" + order_id + "/record"
+
+
+@pytest.mark.asyncio
+async def test_each_side_reads_only_its_own_recorded_amounts(shop, database_url):
+    client, person, reservation = shop
+    business = uuid4()
+    order_id, buyer = await reservation(business)
+    before = await client.get(record(order_id), headers=buyer)
+    assert before.status_code == 200, before.text
+    assert before.json()["receipt"] is None
+    assert "paid" not in [item["kind"] for item in before.json()["milestones"]]
+
+    await keep_quote(database_url, order_id)
+    await post_held_payment(database_url, order_id)
+    bought = (await client.get(record(order_id), headers=buyer)).json()
+    _, staff = person(["business.records.read"], business)
+    answer = await client.get(record(order_id), params={"organization_id": str(business)}, headers=staff)
+    assert answer.status_code == 200, answer.text
+    sold = answer.json()
+    assert bought["listing_id"] == sold["listing_id"] == await registered_listing(database_url, order_id)
+    assert (bought["role"], sold["role"]) == ("buyer", "seller")
+    assert (sold["waiting_on"], sold["next_step"]) == (None, "not_recorded")
+    assert "paid" in [item["kind"] for item in bought["milestones"]]
+    receipt = bought["receipt"]
+    assert (receipt["price_minor"], receipt["buyer_fee_minor"]) == (120000, 5000)
+    assert receipt["net_minor"] == receipt["total_minor"] == 125000
+    # No payout is confirmed, so no fee or proceeds exist yet.
+    assert sold["receipt"]["commission_minor"] is None and sold["receipt"]["net_minor"] is None
+    assert not {"buyer_fee_minor", "total_minor", "refunded_minor"} & set(sold["receipt"])
+
+    _, neighbour = person(["business.records.read"], uuid4())
+    assert (await client.get(record(order_id), params={"organization_id": str(business)}, headers=neighbour)).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("movement", "state", "open_to_pay", "elapsed", "expected"),
+    [
+        ("reconciliation", "paid_held", False, False, ("beirut_time", "check_money")),
+        ("refund_pending", "paid_held", False, False, ("beirut_time", "confirm_refund")),
+        ("release_pending", "paid_held", False, False, ("beirut_time", "confirm_payout")),
+        ("none", "payment_unknown", False, False, ("beirut_time", "check_payment")),
+        ("none", "awaiting_payment", True, False, ("buyer", "pay")),
+        ("none", "awaiting_payment", False, True, ("beirut_time", "check_expiry")),
+        ("none", "paid_held", False, True, (None, "not_recorded")),
+    ],
+)
+def test_an_unconfirmed_result_never_reads_as_finished(movement, state, open_to_pay, elapsed, expected):
+    assert record_turn()({"state": state}, movement, False, open_to_pay, elapsed) == expected
+
+
+@pytest.mark.asyncio
+async def test_an_order_without_an_accepted_price_is_never_asked_to_pay(shop, database_url):
+    client, _, reservation = shop
+    order_id, buyer = await reservation(uuid4())
+    connection = await asyncpg.connect(database_url)
+    try:
+        await connection.execute(
+            "UPDATE l08_orders SET state='awaiting_payment',notified_at=clock_timestamp(),"
+            "deadline=clock_timestamp()+interval '1 hour' WHERE id=$1",
+            UUID(order_id),
+        )
+    finally:
+        await connection.close()
+    unpriced = (await client.get(record(order_id), headers=buyer)).json()
+    assert (unpriced["waiting_on"], unpriced["next_step"]) == (None, "not_recorded")
+
+    await keep_quote(database_url, order_id)
+    priced = (await client.get(record(order_id), headers=buyer)).json()
+    assert (priced["waiting_on"], priced["next_step"]) == ("buyer", "pay")

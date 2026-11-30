@@ -7,6 +7,7 @@ from bt_contracts.orders.journal.v2 import PaidOrderFactV2
 from bt_contracts.orders.journal.v3 import Movement, FinancialReadiness
 from bt_contracts.orders.payments.signatures import callback_bytes
 from bt_runtime.app.db import unit_of_work
+from .record import order_record
 from .movements import reserve, lookup, settle, current_paid_fact, financial_readiness
 
 router = APIRouter(tags=["payment-journal-v1"])
@@ -69,6 +70,17 @@ async def journal(order_id: UUID, request: Request, actor=Depends(principal)):
             "entries": [dict(r) for r in entries],
             "payout_authorized": False,
         }
+
+
+@router.get("/v1/orders/{order_id}/record")
+async def record(order_id: UUID, request: Request, actor=Depends(principal)):
+    async with unit_of_work(request.app.state.pool) as tx:
+        row = await tx.fetchrow("SELECT * FROM l08_orders WHERE id=$1", order_id)
+        if row is None:
+            raise PublicError("order_unknown", "Order not found.", status=404)
+        readable(actor, row)
+        buyer = actor.actor.organization_id is None and actor.actor.subject_id == row["buyer_id"]
+        return await order_record(tx, order_id, buyer)
 
 
 @router.post("/internal/v3/money-operations")
