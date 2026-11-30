@@ -216,24 +216,6 @@ async def test_an_order_without_an_accepted_price_is_never_asked_to_pay(shop, da
     assert (priced["waiting_on"], priced["next_step"]) == ("buyer", "pay")
 
 
-def after_order():
-    spec = importlib.util.spec_from_file_location(
-        "journal_after_order", Path(__file__).resolve().parents[1] / "after_order.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-async def released_read(database_url, order_id):
-    connection = await asyncpg.connect(database_url)
-    try:
-        async with connection.transaction():
-            return await after_order().released_purchase(connection, UUID(order_id))
-    finally:
-        await connection.close()
-
-
 async def execute(database_url, query, *values):
     connection = await asyncpg.connect(database_url)
     try:
@@ -264,47 +246,6 @@ async def test_a_buyer_lists_only_their_own_refunds_without_declined_ones(shop, 
     _, staff = person(["business.records.read"], business)
     refused = await client.get("/v1/refunds", params={"organization_id": str(business)}, headers=staff)
     assert refused.status_code == 403, refused.text
-
-
-@pytest.mark.asyncio
-async def test_a_shop_sees_its_own_sales_waiting_for_receipt_with_no_fee_claimed(shop, database_url):
-    client, person, reservation = shop
-    business, other = uuid4(), uuid4()
-    order_id, buyer = await reservation(business)
-    await keep_quote(database_url, order_id)
-    await post_held_payment(database_url, order_id)
-    _, staff = person(["business.records.read"], business)
-
-    seen = await client.get("/v1/payouts", params={"organization_id": str(business)}, headers=staff)
-    assert seen.status_code == 200, seen.text
-    assert [(item["order_id"], item["state"], item["price_minor"], item["fee_minor"], item["payout_minor"])
-            for item in seen.json()["items"]] == [(order_id, "awaiting_receipt", 120000, None, None)]
-    # The buyer sells nothing, and another business cannot read these sales.
-    assert (await client.get("/v1/payouts", headers=buyer)).json()["items"] == []
-    _, neighbour = person(["business.records.read"], other)
-    refused = await client.get("/v1/payouts", params={"organization_id": str(business)}, headers=neighbour)
-    assert refused.status_code == 403, refused.text
-
-
-@pytest.mark.parametrize(
-    ("facts", "expected"),
-    [
-        ({"review": True, "release_state": "confirmed"}, "review"),
-        ({"release_state": "confirmed"}, "paid"),
-        ({"fully_refunded": True, "release_state": "confirmed"}, "refunded"),
-        ({"fully_refunded": True, "custody": "received", "window_closed": True}, "refunded"),
-        ({"release_state": "pending", "custody": "received", "window_closed": True}, "confirming"),
-        ({"cancelling": True, "custody": "received", "window_closed": True}, "on_hold"),
-        ({"custody": "held"}, "on_hold"),
-        ({"custody": "handed_to_buyer"}, "awaiting_receipt"),
-        ({"custody": "received", "window_closed": False}, "window_open"),
-        ({"custody": "received", "window_closed": True}, "due"),
-    ],
-)
-def test_a_payout_never_reads_as_paid_before_it_is_confirmed(facts, expected):
-    row = dict.fromkeys(
-        ("review", "fully_refunded", "release_state", "cancelling", "refunding", "custody", "window_closed"))
-    assert after_order().position(row | facts) == expected
 
 
 async def confirm_movement(database_url, order_id, movement, total, entries, recognized=0):
@@ -434,10 +375,6 @@ async def test_releasing_charges_after_a_full_refund_is_not_a_released_purchase(
     fact = (await client.get(f"/internal/v1/orders/{order_id}/released-purchase", headers=trust)).json()
     assert (fact["state"], fact["released_at"]) == ("not_released", None)
     assert (await client.get("/v1/releases/reviewable", headers=buyer)).json()["items"] == []
-    _, staff = person(["business.records.read"], business)
-    sold = await client.get("/v1/payouts", params={"organization_id": str(business)}, headers=staff)
-    assert [(item["state"], item["payout_minor"], item["paid_at"]) for item in sold.json()["items"]] == [
-        ("refunded", None, None)]
 
 
 @pytest.mark.asyncio

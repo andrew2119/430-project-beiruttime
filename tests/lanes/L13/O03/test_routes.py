@@ -171,8 +171,7 @@ async def test_initiation_requires_recovery_assignment_before_attempt_or_extensi
             return datetime(2026, 11, 16, tzinfo=timezone.utc)
         if 'l13_quote_commitments' in sql:
             return 'acknowledged'
-        if ('l13_money_reconciliations' in sql or 'l13_payment_recovery_assignments' in sql
-                or 'l13_cancellations' in sql):
+        if 'l13_money_reconciliations' in sql or 'l13_payment_recovery_assignments' in sql:
             return None
         raise AssertionError(sql)
 

@@ -47,8 +47,6 @@ async def checkout(order_id: UUID, request: Request, actor=Depends(principal)):
         now = await tx.fetchval("SELECT clock_timestamp()")
         pricing_state = await tx.fetchval("SELECT state FROM l13_quote_commitments WHERE order_id=$1", order_id)
         readiness = await financial_readiness(tx, order_id)
-        held = await tx.fetchval(
-            "SELECT 1 FROM l13_cancellations WHERE order_id=$1 AND state<>'declined'", order_id)
         return {
             "financial_readiness": readiness,
             "order": order_fact(order),
@@ -61,7 +59,6 @@ async def checkout(order_id: UUID, request: Request, actor=Depends(principal)):
                 for route in ("card", "whish", "omt")
             },
             "payable": readiness["movement_status"] == "none" and quote is not None
-            and not held
             and pricing_state != "reconciliation"
             and (
                 order["state"] == "awaiting_payment"
@@ -159,11 +156,6 @@ async def start(
             not latest or latest["state"] != "declined"
         ):
             return {"status": "denied", "code": "reconciliation_required"}
-        if await tx.fetchval(
-            "SELECT 1 FROM l13_cancellations WHERE order_id=$1 AND state<>'declined'", order_id
-        ):
-            # No new money is taken while the customer's cancellation is open or accepted.
-            return {"status": "denied", "code": "cancellation_hold"}
         quote = await tx.fetchrow(
             "SELECT * FROM l13_order_quotes WHERE order_id=$1", order_id
         )

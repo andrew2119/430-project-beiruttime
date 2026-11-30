@@ -7,7 +7,7 @@ from bt_contracts.orders.journal.v2 import PaidOrderFactV2
 from bt_contracts.orders.journal.v3 import Movement, FinancialReadiness
 from bt_contracts.orders.payments.signatures import callback_bytes
 from bt_runtime.app.db import unit_of_work
-from .after_order import payouts, receipts, refunds, released_purchase, reviewable_purchases
+from .after_order import receipts, refunds, released_purchase, reviewable_purchases
 from .record import order_record
 from .movements import reserve, lookup, settle, current_paid_fact, financial_readiness
 
@@ -115,15 +115,6 @@ async def my_refunds(request: Request, actor=Depends(principal)):
         raise AccessDenied("Refunds are shown to the person who bought")
     async with unit_of_work(request.app.state.pool) as tx:
         return {"simulated": True, "items": await refunds(tx, actor.actor.subject_id)}
-
-
-@router.get("/v1/payouts")
-async def my_payouts(request: Request, actor=Depends(principal)):
-    selected = actor.actor.organization_id
-    if selected is not None:
-        require_order_read(actor, selected)
-    async with unit_of_work(request.app.state.pool) as tx:
-        return {"simulated": True, "items": await payouts(tx, actor.actor.subject_id, selected)}
 
 
 @router.post("/internal/v3/money-operations")

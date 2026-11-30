@@ -49,5 +49,5 @@ class UnpaidReleaseReceipt(Contract):
     order_revision: StrictInt = Field(ge=1)
     released_at: AwareDatetime
     attempt_count: StrictInt = Field(ge=0)
-    origin: Literal["expiry", "historical", "cancellation"]
+    origin: Literal["expiry", "historical"]
     allocation_authority: Literal[False] = False

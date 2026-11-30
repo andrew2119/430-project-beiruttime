@@ -1,1 +1,0 @@
-{"version":1,"id":"L24.custody","dependencies":["fastapi","asyncpg"],"routes":["handover_routes.py:router"],"migrations":["migrations/L24_0002_handover_record.sql"]}

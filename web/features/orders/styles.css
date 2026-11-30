@@ -11,6 +11,4 @@
 .orders-line dd { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
 @media print { .orders-read > :not(.orders-receipt), .orders-print { display:none; } }
 
-.orders-form { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--bt-gap-group); inline-size:100%; min-inline-size:0; }
-.orders-form > button { justify-self:start; }
 .orders-links { display:flex; flex-wrap:wrap; gap:var(--bt-gap-cluster); }
