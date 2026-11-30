@@ -74,9 +74,8 @@ async function unfold(page: Page) {
  * Opens each control that opens something, one kind and name at a time (a
  * list of rows with the same menu is one menu), scans what it opened at rest,
  * and closes it again. Controls inside closed or hidden content are out of a
- * person's reach and are left alone. Returns the openers it opened, the text
- * the scans judged and what they left undecided, so a popup with no text the
- * scan could judge is visible.
+ * person's reach and are left alone. A popup that shows text must come back
+ * with text judged. Returns the openers it opened and the text judged.
  */
 async function scanPopups(page: Page, where: string) {
   // A typing field opens its suggestions only once something is typed, so a click cannot open it.
@@ -89,7 +88,6 @@ async function scanPopups(page: Page, where: string) {
     }));
   const seen = new Set<string>();
   let judged = 0;
-  const undecided: string[] = [];
   for (const [index, key] of openers.entries()) {
     if (seen.has(key)) continue;
     seen.add(key);
@@ -109,13 +107,14 @@ async function scanPopups(page: Page, where: string) {
     await expect(page.locator(opened).first(), `${where}: ${key} opens what it names`).toBeVisible({ timeout: 10_000 });
     await atRest(page);
     const result = await scan(page, `${where} with ${key} open`, opened);
+    // A choice list with nothing to offer opens empty; anything that shows text must have had it judged.
+    if ((await page.locator(opened).first().innerText()).trim()) expect(result.judged, `${where}: ${key} holds text the scan judged; undecided: ${result.undecided.join(' | ')}`).toBeGreaterThan(0);
     judged += result.judged;
-    undecided.push(...result.undecided);
     await page.keyboard.press('Escape');
     await expect(page.locator(opened).first(), `${where}: ${key} closes`).toBeHidden({ timeout: 10_000 });
     await atRest(page);
   }
-  return { openers: seen.size, judged, undecided };
+  return { openers: seen.size, judged };
 }
 
 for (const route of PAGE_ROUTES) for (const locale of LOCALES) for (const theme of THEMES) {
@@ -129,8 +128,7 @@ for (const route of PAGE_ROUTES) for (const locale of LOCALES) for (const theme 
     expect((await scan(page, `/${locale}${route}`)).judged).toBeGreaterThan(0);
     await unfold(page);
     await scan(page, `/${locale}${route} unfolded`);
-    const popups = await scanPopups(page, `/${locale}${route}`);
-    if (popups.openers > 0) expect(popups.judged, `/${locale}${route}: its popups hold text the scan judged; undecided: ${popups.undecided.join(' | ')}`).toBeGreaterThan(0);
+    await scanPopups(page, `/${locale}${route}`);
   });
 }
 
@@ -145,7 +143,7 @@ for (const locale of LOCALES) for (const theme of THEMES) {
     await atRest(page);
     const popups = await scanPopups(page, `/${locale}/watches at phone width`);
     expect(popups.openers, 'the phone frame offers its menu').toBeGreaterThan(0);
-    expect(popups.judged, `the phone popups hold text the scan judged; undecided: ${popups.undecided.join(' | ')}`).toBeGreaterThan(0);
+    expect(popups.judged, 'the phone menu sheet holds text the scan judged').toBeGreaterThan(0);
   });
 }
 
@@ -185,6 +183,6 @@ for (const person of PEOPLE) for (const frame of FRAMES) for (const locale of LO
     expect((await scan(page, where)).judged).toBeGreaterThan(0);
     const popups = await scanPopups(page, where);
     if (frame.name === 'phone') expect(popups.openers, 'the phone frame offers its menu').toBeGreaterThan(0);
-    if (popups.openers > 0) expect(popups.judged, `${where}: its popups hold text the scan judged; undecided: ${popups.undecided.join(' | ')}`).toBeGreaterThan(0);
+    if (frame.name === 'phone') expect(popups.judged, `${where}: the menu sheet holds text the scan judged`).toBeGreaterThan(0);
   });
 }
