@@ -13,8 +13,9 @@ It is a fast signal for the piece being changed, not the full suite, and is neve
    - `service (<name>)`: one job per reached service, each with its own PostgreSQL;
    - `integration lanes`: the sprint-1 integration lane tests;
    - `web lint and types`: lint, type check and the money format test;
+   - `web build`: the production web build, when the change reaches the web or a service;
    - `web tests (1/4)` to `(4/4)`: every web Vitest suite, split across four shards (see below).
-3. `every reached test ran` (`verify.py light`) checks each reached job's report.
+3. `every reached test ran` (`verify.py light`) checks each reached test job's report and result; the web build writes no report, so only its result is checked.
 
 A new push to the same pull request cancels the run still in progress.
 
@@ -76,7 +77,7 @@ Each stage part starts its own stack from the build artifact on its own PostgreS
 Nothing else passes between jobs, so rerunning only the failed jobs is always valid.
 Two jobs stay whole on purpose: the container smoke needs every image in the same Docker engine, and the native stack lifecycle is one start-to-stop run of the same stack.
 The container smoke stays short anyway: uploading the image layers is the slow part, and the four image cache jobs do it beside the smoke instead of before it.
-A Tests run has 33 jobs and a Light checks run at most 17, each within the account's 40 jobs at a time.
+A Tests run has 33 jobs and a Light checks run at most 18, each within the account's 40 jobs at a time.
 Tests runs are grouped by pull request, and each push to `main` by itself:
 
 - a new push to a pull request cancels its run still in progress;
@@ -194,6 +195,26 @@ Everything Playwright wrote (results, traces, the HTML report and the pictures, 
 The job fails when any shot or spec test failed.
 A new push, or an edit that changes either block, cancels the run still going; a title edit or an edit that leaves both blocks as they were starts nothing.
 
+## Frontend gate (after a push to main, and on demand)
+
+`.github/workflows/frontend-gate.yml` runs after every push to `main`, and on demand from the Actions page.
+It does not run on pull requests, so it never holds machines that pull requests are waiting for.
+
+| Job | What it does |
+|---|---|
+| `lint, types and rules` | Lint, type check, money format test, interface rules and page contract, design rule tests, script tests and the production dependency audit |
+| `web build` | One production build that every browser machine reuses |
+| `browser specs` | Six Chromium and two WebKit machines, each starting the services and the built web |
+| `frontend gate` | The verdict |
+
+`.github/ci/browser_shard.py` lists every test of an engine's browser projects and splits the spec files between that engine's machines by test count, the same way on every machine.
+The verdict fails unless every machine reported, each spec file was on exactly one machine of its engine, each listed test was reached exactly once and every job passed.
+A test that its own spec marks as skipped is counted as skipped, not as run, in the summaries, and does not fail the verdict.
+A new browser project has to be added to `ENGINES` in that script, or the run stops and names it.
+
+A push runs four browser machines at a time, and a run started by hand runs all eight.
+Traces and pictures of failed specs are kept for three days as `gate-failures-<engine>-<machine>`.
+
 ## Testing one pull request on demand
 
 Light checks and Tests take an optional pull request number when started from the Actions tab (or `gh workflow run <workflow> -f pr=<number>`).
@@ -211,7 +232,7 @@ Without a number, Light checks runs every light suite and Tests runs the full su
 ## The pass rule
 
 A job passes only when its own runner exits 0, every required test in it runs, and nothing required is skipped or pending.
-Each job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
+Each test job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
 The last job of each workflow reads those reports and `required.json` and fails if:
 
 - a required job did not succeed, or a job the plan did not reach ran and failed;
