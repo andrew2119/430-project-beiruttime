@@ -1,0 +1,1 @@
+{"version":1,"id":"L22.saved-searches","dependencies":["fastapi","asyncpg","httpx","pydantic"],"routes":["composition.py:router"],"migrations":["migrations/L22_0001_saved_searches.sql","migrations/L22_0002_saved_searches_present.sql"],"hooks":{"saved-searches.pass.v1":"composition.py:search_pass"}}
