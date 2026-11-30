@@ -71,7 +71,9 @@ function Purchases({owner,actor,seller,locale,t}:{owner:string;actor:string;sell
     onReload={async()=>{
       // The form opens again only on fresh answers, so it never repeats facts the service has just refused.
       // The reviews are read first, so a reviewed purchase never gets its form back.
-      if((await own.refetch()).isError||(await read.refetch()).isError)return false;
+      // Another card's reload can replace a read under way; only a finished one counts.
+      const mine=await own.refetch();
+      if(mine.isError||mine.isFetching||(await read.refetch()).isError)return false;
       setSent(list=>others(list,item));return true;
     }}/>)}</>;
 }

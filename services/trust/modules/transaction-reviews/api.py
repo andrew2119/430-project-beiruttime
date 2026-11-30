@@ -122,12 +122,11 @@ def reference(value):
 
 
 @router.get('/mine')
-async def own_reviews(request: Request, response: Response, purchase: list[str] = Query(...)):
+async def own_reviews(request: Request, purchase: list[str] = Query(...)):
     if len(purchase) > OWN_LIMIT:
         raise HTTPException(422, detail='too_many_references')
     for value in purchase:
         reference(value)
-    response.headers['Cache-Control'] = 'no-store'
     try:
         principal = await current(request)
     except Refused:
