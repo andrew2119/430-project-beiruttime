@@ -3,15 +3,15 @@
 Identity's seed sends one `identity.demo-seed.handoff.v1` event per set and holder, through its own outbox
 and relay, on every seed run: 'ready' while its record proves, on rows it has locked, that holder's account (and,
 for staff, the staff's own sample business, membership and grant) is still the very row it inserted and active,
-else 'withdrawn'; its removal withdraws all four. Each carries Identity's order for that holder (seq) and an
+else 'withdrawn'; its removal withdraws each. Each carries Identity's order for that holder (seq) and an
 assertion: an RS256 signature, with the seed's own handoff key pair, over exactly the event id, the order, the
 fields and the issue time. Only Identity's seed holds the private half; Catalog holds only the public half
 (BT_DEMO_SEED_HANDOFF_PUBLIC_KEY), and neither is any service or event key, so neither Catalog's runtime role
 nor its service signing key can make one.
 
 The event ingress has already checked Identity's service signature, the audience and that the event's source is
-Identity. Here a handoff is refused (422) unless it names one of the four pinned set, holder, account and business
-tuples and its assertion verifies; it is refused (409, retried by Identity's relay) while Catalog's seed switch is
+Identity. Here a handoff is refused (422) unless it names one of the pinned set, holder, account and business
+tuples (L03_0005) and its assertion verifies; it is refused (409, retried by Identity's relay) while Catalog's seed switch is
 off or its handoff key is missing or wrongly set. An accepted one is stored only by `demo_seed_receive()`, which
 runs as the migration owner, under the seed's shared lock and the holder's own lock (409 while either is busy),
 only in the ingress transaction that wrote its inbox entry. It moves the holder's mark to the newest order it has
@@ -39,7 +39,8 @@ REASONS = ("busy", "unkeyed", "waiting", "invalid", "mismatched", "withdrawn", "
 
 class Handoff(Contract):
     sample_set: Literal["demo", "click-test"]
-    holder: Literal["seller", "staff"]
+    # "seller", "staff" or a catalogue lister's staff role; receive() accepts only the set's own holders.
+    holder: str = Field(pattern=r"^[a-z]+(-[a-z]+)*$", max_length=40)
     subject_id: UUID
     business_id: UUID | None
     state: Literal["ready", "withdrawn"]
@@ -74,7 +75,8 @@ async def receive(tx, event):
     except ValidationError:
         raise invalid() from None
     if (
-        (handoff.subject_id, handoff.business_id) != demo_seed.handoff_ids(handoff.sample_set, handoff.holder)
+        handoff.holder not in demo_seed.handoff_holders(handoff.sample_set)
+        or (handoff.subject_id, handoff.business_id) != demo_seed.handoff_ids(handoff.sample_set, handoff.holder)
         or event.subject != str(handoff.subject_id)
         or event.request_id != demo_seed.REQUEST_ID
         or not demo_seed.verify_handoff(

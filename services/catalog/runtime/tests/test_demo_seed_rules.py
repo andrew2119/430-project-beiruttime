@@ -5,6 +5,7 @@ Identity's handoff key pairs are made here for these tests only and never stored
 import asyncio
 import copy
 import io
+import json
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -19,7 +20,7 @@ from pydantic import ValidationError
 from bt_contracts.catalog.listings.v1 import incomplete
 from bt_contracts_core.errors import PublicError
 from bt_contracts_core.models import EventEnvelope
-from bt_runtime import demo_seed
+from bt_runtime import demo_catalogue, demo_seed
 from modules.listings import deploy_seed as drafts
 from modules.listings.handoff import REASONS, Handoff, admitted, fields, receive
 from modules.media import deploy_seed as photos
@@ -29,6 +30,8 @@ LISTINGS = Path(__file__).resolve().parents[2] / "modules" / "listings"
 RECEIPT = LISTINGS / "migrations" / "L03_0003_demo_seed.sql"
 # The step that replaced the receipt function in place when the demo staff business changed.
 REPINNED = LISTINGS / "migrations" / "L03_0004_demo_seed_staff_business.sql"
+# The step that pinned the catalogue listers too, and the one now in force.
+LISTERS = LISTINGS / "migrations" / "L03_0005_demo_seed_catalogue_listers.sql"
 
 
 def key_pair():
@@ -75,7 +78,7 @@ def inline_attribution(variants, credit):
 
 
 def test_every_seed_watch_is_complete_once_its_photo_is_attached():
-    for listing in demo_seed.listings():
+    for listing in [item for item in demo_seed.listings() if not item.catalogue]:
         value = drafts.facts(listing)
         assert incomplete(value, 1) == []
         assert incomplete(value, 0) == ["photos"]
@@ -93,7 +96,8 @@ def test_seed_text_is_labeled_plain_and_named_like_a_real_shop():
     assert labels[("demo", "buy-now")] == labels[("demo", "spare")] == "Demonstration Watch Me Lebanon"
     assert labels[("click-test", "buy-now")] == "Demonstration Sanawbar Watch House"
     texts = [*labels.values()]
-    for listing in demo_seed.listings():
+    # The storyline's own drafts; the catalogue's real brand names keep their own spelling (NOMOS Glashütte).
+    for listing in [item for item in demo_seed.listings() if not item.catalogue]:
         value = drafts.facts(listing)
         texts += [value.brand, value.model, value.reference, value.location, value.condition,
                   *value.component_wear.values()]
@@ -109,6 +113,11 @@ def test_drafts_belong_to_the_seed_s_own_sellers():
         owner, organization = drafts.seller(item)
         if item.seller == "private":
             assert (owner, organization) == (demo_seed.account(item.sample_set, "seller").id, None)
+        elif item.catalogue:
+            # The made-up staff member who lists that profile's stock, with that profile's business.
+            lister = demo_seed.lister(item.sample_set, item.holder)
+            assert (owner, organization) == (lister.account.id, lister.business.id)
+            assert item.holder == demo_catalogue.LISTERS[item.sample_set][item.watch["seller"]]
         else:
             # The sample staff of that set's own sample business, never another business or set.
             assert owner == demo_seed.account(item.sample_set, "staff").id
@@ -290,7 +299,8 @@ def test_the_handoff_contract_admits_only_the_seed_s_sets_holders_states_and_ord
     seller = {**demo_seed.handoff_data("demo", "seller", "withdrawn"), "seq": 3, "assertion": "signed"}
     assert Handoff.model_validate(seller).state == "withdrawn"
     assert Handoff.model_validate({**seller, "state": "ready"}).business_id is None
-    for wrong in ({**staff, "sample_set": "live"}, {**staff, "holder": "operator"}, {**staff, "subject_id": "x"},
+    for wrong in ({**staff, "sample_set": "live"}, {**staff, "holder": "Staff"}, {**staff, "holder": "staff-"},
+                  {**staff, "holder": "a" * 41}, {**staff, "subject_id": "x"},
                   {**staff, "state": "revoked"}, {**staff, "extra": True},
                   {**staff, "seq": 0}, {**staff, "seq": -1}, {**staff, "seq": "1"}, {**staff, "seq": 1.0},
                   {**staff, "seq": True}, {**staff, "seq": 2**63}, {**staff, "seq": None},
@@ -302,6 +312,9 @@ def test_the_handoff_contract_admits_only_the_seed_s_sets_holders_states_and_ord
             Handoff.model_validate(wrong)
     with pytest.raises(ValueError):
         demo_seed.handoff_data("demo", "seller", "revoked")
+    # A well-formed role that is not one of the set's own holders passes the contract; receive() refuses it.
+    assert Handoff.model_validate({**staff, "holder": "operator"}).holder == "operator"
+    assert "operator" not in demo_seed.handoff_holders("click-test")
 
 
 class Receiving:
@@ -383,6 +396,38 @@ def test_the_ingress_stores_only_identitys_signed_handoff_for_the_pinned_four(mo
     assert outcome(good) == (409, "demo_seed_off", [])
 
 
+def test_the_receipt_function_in_force_pins_the_four_handoffs_and_every_catalogue_lister():
+    tuples = r"\('([a-z-]+)', '([a-z-]+)', '([0-9a-f-]{36})'::uuid, (NULL|'[0-9a-f-]{36}')::uuid\)"
+    expected = set()
+    for sample_set in demo_seed.SETS:
+        for holder in demo_seed.HOLDERS.values():
+            subject, business = demo_seed.handoff_ids(sample_set, holder)
+            expected.add((sample_set, holder, str(subject), "NULL" if business is None else f"'{business}'"))
+    # Every staff member who may list a selling profile's catalogue watches, with exactly that profile.
+    for item, role in demo_catalogue.LISTERS["demo"].items():
+        subject = demo_seed.seed_id(demo_seed.demo_key("demo", "account", role))
+        business = demo_seed.seed_id(demo_seed.demo_key("demo", "business", item))
+        expected.add(("demo", role, str(subject), f"'{business}'"))
+    text = LISTERS.read_text()
+    assert len(re.findall(tuples, text)) == 13 and set(re.findall(tuples, text)) == expected
+    # Apart from its pins, the function is L03_0004's word for word, replaced in place.
+    repinned = REPINNED.read_text()
+    before = repinned[repinned.index("CREATE OR REPLACE FUNCTION"):].strip()
+    after = text[text.index("CREATE OR REPLACE FUNCTION"):].strip()
+    def pins(body):
+        return re.sub(r"PIN(,\s+PIN)+", "PIN", re.sub(tuples, "PIN", body))
+    assert pins(before) == pins(after)
+    assert text.count("CREATE OR REPLACE FUNCTION demo_seed_receive(") == 1
+    # The holders the receipt tables accept are exactly the pinned ones.
+    for constraint in ("demo_seed_handoffs_holder", "demo_seed_handoff_marks_holder"):
+        accepted = re.search(constraint + r" CHECK \(holder IN \(([^)]*)\)\)", text).group(1)
+        assert set(re.findall(r"'([a-z-]+)'", accepted)) == {holder for _, holder, _, _ in expected}
+    # Only the demo set has listers, and only for the profiles its catalogue has watches for.
+    assert demo_seed.handoff_holders("click-test") == ("seller", "staff")
+    listed = {demo_catalogue.LISTERS["demo"][item] for item in demo_catalogue.listed("demo")}
+    assert set(demo_seed.handoff_holders("demo")) == {"seller", "staff", *listed}
+
+
 def test_the_receipt_function_pins_exactly_the_seed_s_four_handoffs():
     text = RECEIPT.read_text()
     tuples = r"\('([a-z-]+)', '([a-z]+)', '([0-9a-f-]{36})'::uuid, (NULL|'[0-9a-f-]{36}')::uuid\)"
@@ -441,3 +486,94 @@ def test_shared_attribution_is_byte_identical_to_the_upload_route():
     embed_attribution(variants, CREDIT)
     assert variants == expected
     assert all(attribution_matches(variant["content"], CREDIT) for variant in variants.values())
+
+
+# A catalogue watch as demo/catalogue-watches.json lists one, for the rules below.
+CATALOGUE_WATCH = {
+    "item": "c001", "photo": "IMG-101", "brand": "Seiko", "model": "Prospex Alpinist", "reference": "SPB121",
+    "size_mm": 38, "movement": "Automatic, calibre 6R35", "year": 2020, "price_usd": 725,
+    "condition": "Worn lightly and kept in its box.", "wear": {"case": "Faint desk marks on the clasp side."},
+    "included": ["box", "papers"], "seller": "avant", "way": "offer", "location": "Achrafieh, Beirut",
+}
+
+
+def catalogue_listing(monkeypatch, **changes):
+    monkeypatch.setattr(demo_catalogue, "WATCHES", ({**CATALOGUE_WATCH, **changes},))
+    (listing,) = demo_seed.catalogue()
+    return listing
+
+
+def test_a_catalogue_watch_is_listed_by_its_profile_s_staff_with_its_public_facts(monkeypatch):
+    listing = catalogue_listing(monkeypatch)
+    staff = demo_seed.lister("demo", "avant-staff")
+    assert (listing.seller, listing.holder, listing.key) == ("dealer", "avant-staff", "DEMO-SEED-DEMO-LISTING-C001")
+    assert drafts.seller(listing) == (staff.account.id, staff.business.id)
+    assert drafts.label(listing) == "Demonstration " + staff.business.public_name
+    value = drafts.facts(listing)
+    assert incomplete(value, 1) == [] and incomplete(value, 0) == ["photos"]
+    assert (value.sale_mode, value.price_minor, value.no_documents) == ("offer", 72500, False)
+    assert value.condition.endswith("Case 38 mm. Movement: Automatic, calibre 6R35.")
+    private = catalogue_listing(monkeypatch, seller="private", way="buy-now", included=[])
+    assert (private.holder, drafts.label(private)) == ("seller", "Demonstration private seller")
+    assert drafts.facts(private).no_documents and drafts.facts(private).sale_mode == "fixed_price"
+    for wrong in ({"way": "auction"}, {"way": "swap"}):
+        with pytest.raises(ValueError):
+            catalogue_listing(monkeypatch, **wrong)
+    monkeypatch.setattr(demo_catalogue, "WATCHES", (CATALOGUE_WATCH, CATALOGUE_WATCH))
+    with pytest.raises(ValueError):
+        demo_seed.catalogue()
+
+
+def test_publication_fee_terms_follow_the_usd_v2_schedule_and_bind_the_listing(monkeypatch):
+    from modules.listings import deploy_publish
+    from modules.listings.quotes import publication_quote
+    from bt_contracts.catalog.listings.v1 import Publish
+
+    listing = catalogue_listing(monkeypatch)
+    owner, _ = drafts.seller(listing)
+    now = datetime(2026, 11, 30, 9, 0, tzinfo=timezone.utc)
+    terms = deploy_publish.fee_terms(listing, owner, 72550, now)
+    # 3% buyer fee and 5% commission, rounded half up; sample shipping and tax at zero.
+    assert (terms["buyer_fee_minor"], terms["seller_commission_minor"]) == (2177, 3628)
+    assert (terms["seller_net_minor"], terms["payable_minor"]) == (72550 - 3628, 72550 + 2177)
+    row = {"id": listing.id, "revision": 2, "facts": {"price_minor": 72550, "currency": "USD"}}
+    body = Publish(fee_quote_id=terms["id"], rules_version="usd-v2")
+    assert publication_quote(terms, body=body, row=row, owner_id=owner, accepted_at=now) == terms
+    assert terms["id"] == str(demo_seed.seed_id(listing.key + ":quote"))
+
+
+def test_a_catalogue_watch_publishes_only_on_orders_exact_registration(monkeypatch):
+    from modules.listings import deploy_publish
+
+    listing = catalogue_listing(monkeypatch)
+    answer = {"watch_id": str(listing.watch_id), "listing_id": str(listing.id), "sale_mode": "seller_base",
+              "status": "available", "revision": 1, "is_demo": True}
+    assert deploy_publish.registration(listing, answer) == {
+        "watch_id": str(listing.watch_id), "listing_id": str(listing.id), "sale_mode": "seller_base", "revision": 1}
+    for wrong in ({"sale_mode": "fixed"}, {"status": "reserved"}, {"is_demo": False}, {"revision": "1"},
+                  {"revision": 0}, {"listing_id": str(uuid4())}, {"watch_id": str(uuid4())}):
+        assert deploy_publish.registration(listing, {**answer, **wrong}) is None
+    assert deploy_publish.registration(listing, None) is None
+
+
+def test_a_catalogue_photo_is_read_only_from_its_own_folder(tmp_path):
+    assert photos.photo_path(tmp_path, "catalogue/seiko-spb121.jpg") == tmp_path / "watches/catalogue/seiko-spb121.jpg"
+    assert photos.photo_path(tmp_path, "watch-03.jpg") == tmp_path / "watches/watch-03.jpg"
+    for escape in ("catalogue/../secret.jpg", "../catalogue/x.jpg", "a/b/c.jpg", "/etc/passwd"):
+        assert photos.photo_path(tmp_path, escape).parent in (tmp_path / "watches", tmp_path / "watches/catalogue")
+        assert ".." not in photos.photo_path(tmp_path, escape).parts
+
+
+def test_the_catalogue_is_exactly_the_published_list_and_every_watch_is_complete():
+    root = Path(__file__).resolve().parents[4]
+    listed = json.loads((root / "demo" / "catalogue-watches.json").read_text(encoding="utf-8"))
+    assert list(demo_catalogue.WATCHES) == listed["watches"]
+    images = json.loads((root / "demo" / "catalogue-images.json").read_text(encoding="utf-8"))
+    credited = {asset["id"] for asset in images["assets"]}
+    for watch in demo_catalogue.WATCHES:
+        assert watch["photo"] in credited
+        value = drafts.catalogue_facts(watch)
+        assert incomplete(value, 1) == []
+        shown = " ".join([watch["brand"], watch["model"], watch["reference"], value.condition])
+        assert not re.search(r"\b(sample|demo|course)\b", shown, re.IGNORECASE), watch["item"]
+    assert len({watch["item"] for watch in demo_catalogue.WATCHES}) == len(demo_catalogue.WATCHES)

@@ -43,6 +43,7 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from bt_contracts_core.models import EventEnvelope
 
+from . import demo_catalogue
 from .demo_seed_deadline import SWITCH
 from .modules import discover
 
@@ -131,6 +132,9 @@ SHOP_STAFF = {
          ('business.stock.write', 'business.jobs.write', 'business.records.read')),
         ('sales-staff', 'Dana Khalil', 'boutique961', STAFF_CAPABILITIES),
         ('brand-staff', 'Nadim Azar', CUSTOMIZATION_ITEM, ('business.jobs.write', 'business.records.read')),
+        # The made-up staff who list the other selling profiles' catalogue watches (demo_catalogue); shop_staff()
+        # has only those whose profile the catalogue has watches for.
+        *((role, name, item, STAFF_CAPABILITIES) for role, name, item in demo_catalogue.SELLING_STAFF['demo']),
     ),
     'click-test': (),
 }
@@ -248,11 +252,20 @@ class MadeUpBrand:
 class Listing:
     sample_set: str
     item: str
+    # The listing's seller type: 'private', 'dealer' or 'brand'.
     seller: str
     key: str
     id: UUID
     watch_id: UUID
     photo_id: UUID
+    # The handoff holder that owns it: 'seller', 'staff' or a catalogue lister's staff role.
+    holder: str
+    # A catalogue watch's entry in demo_catalogue.WATCHES; None for the storyline's three drafts.
+    watch: dict | None = None
+
+    @property
+    def catalogue(self) -> bool:
+        return self.watch is not None
 
 
 @dataclass(frozen=True)
@@ -313,7 +326,10 @@ def shop_staff() -> list[ShopStaff]:
     shops = {item.key: item for item in [*profiles(), customization_brand()]}
     found = []
     for sample_set in SETS:
+        listing_only = {role: item for role, _name, item in demo_catalogue.SELLING_STAFF[sample_set]}
         for role, name, item, capabilities in SHOP_STAFF[sample_set]:
+            if role in listing_only and item not in demo_catalogue.listed(sample_set):
+                continue
             key = demo_key(sample_set, 'account', role)
             shop = shops[demo_key(sample_set, 'business', item)]
             # The app's own membership grant accepts the jobs permission only for a business that services or
@@ -367,13 +383,50 @@ def business(sample_set: str) -> Business:
 
 
 def listings() -> list[Listing]:
+    """The storyline's three drafts in each set, then the demo set's published catalogue."""
     found = []
     for sample_set in SETS:
         for item, seller in LISTINGS.items():
             key = demo_key(sample_set, 'listing', item)
             found.append(Listing(sample_set, item, seller, key, seed_id(key), seed_id(key + ':watch'),
-                                 seed_id(key + ':photo')))
+                                 seed_id(key + ':photo'), HOLDERS[seller]))
+    return found + catalogue()
+
+
+def catalogue() -> list[Listing]:
+    """The demo set's catalogue watches (demo_catalogue.WATCHES): a private watch is the set's private seller's;
+    a profile's watch is owned by the staff member who lists that profile's stock, with that business."""
+    sample_set = demo_catalogue.CATALOGUE_SET
+    kinds = {item.key: item.kind for item in profiles()}
+    found, seen = [], set()
+    for watch in demo_catalogue.WATCHES:
+        if watch['item'] in seen or watch['way'] not in demo_catalogue.WAYS:
+            raise ValueError('A catalogue watch has a repeated item or an unsupported way to buy')
+        seen.add(watch['item'])
+        if watch['seller'] == 'private':
+            seller, holder = 'private', HOLDERS['private']
+        else:
+            seller = kinds[demo_key(sample_set, 'business', watch['seller'])]
+            holder = demo_catalogue.LISTERS[sample_set][watch['seller']]
+        key = demo_key(sample_set, 'listing', watch['item'])
+        found.append(Listing(sample_set, watch['item'], seller, key, seed_id(key), seed_id(key + ':watch'),
+                             seed_id(key + ':photo'), holder, watch))
     return found
+
+
+def handoff_holders(sample_set: str) -> tuple[str, ...]:
+    """Every holder Identity sends one set's handoff for: its private seller, its staff, and in the demo set the
+    staff who list each selling profile its catalogue has watches for."""
+    listers = {demo_catalogue.LISTERS[sample_set][item] for item in demo_catalogue.listed(sample_set)}
+    return (*HOLDERS.values(), *sorted(listers))
+
+
+def lister(sample_set: str, holder: str) -> ShopStaff:
+    """A catalogue lister's shop staff entry: their account, business and membership."""
+    if holder in HOLDERS.values() or holder not in handoff_holders(sample_set):
+        raise ValueError('Not a catalogue lister')
+    return next(item for item in shop_staff()
+                if item.account.sample_set == sample_set and item.account.role == holder)
 
 
 def handoff_key(sample_set: str, holder: str) -> str:
@@ -381,7 +434,13 @@ def handoff_key(sample_set: str, holder: str) -> str:
 
 
 def handoff_ids(sample_set: str, holder: str) -> tuple[UUID, UUID | None]:
-    """The account, and for staff the business, that one set's handoff vouches for."""
+    """The account, and for staff and catalogue listers the business, that one set's handoff vouches for.
+    ValueError for a holder the set has no handoff for."""
+    if holder not in handoff_holders(sample_set):
+        raise ValueError('Not a demo seed handoff holder')
+    if holder not in HOLDERS.values():
+        staff = lister(sample_set, holder)
+        return staff.account.id, staff.business.id
     subject = account(sample_set, holder).id
     return subject, business(sample_set).id if holder == 'staff' else None
 
@@ -899,7 +958,7 @@ async def entry(module, settings):
 
 # Counts that mean a step's rows are in place. Any other nonzero count, a skip or a failure leaves the seed
 # partial: what the steps before it committed stays, and the deploy log says so instead of calling it done.
-COMPLETE_COUNTS = ('created', 'kept', 'attached', 'unchanged', 'handoff_sent')
+COMPLETE_COUNTS = ('created', 'kept', 'attached', 'published', 'unchanged', 'handoff_sent')
 
 
 def complete(result) -> bool:
