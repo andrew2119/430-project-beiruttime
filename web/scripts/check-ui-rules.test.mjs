@@ -349,11 +349,12 @@ test('one-letter and one-grapheme titles are valid; missing/opaque/conditional b
   assert.equal(meta('export default () => null;').missing, 1);
 });
 
-test('error evidence follows every returned path; shared-State alert behavior remains explicit debt', () => {
+test('error evidence follows every returned path; the shared State announces its error as an alert', () => {
   assert.ok(jsx(quietError, 'web/app/review/error.tsx')['bt-boundary-quiet']);
   assert.ok(jsx('export default function Error(){ const hidden = <p role="alert">Error</p>; return <p>Quiet</p>; }', 'web/app/global-error.tsx')['bt-boundary-quiet']);
   const actual = readFileSync(join(ROOT, 'packages/ui/src/index.tsx'), 'utf8');
-  assert.ok(jsx(actual, 'packages/ui/src/index.tsx')['bt-state-alert-gap']);
+  assert.equal(jsx(actual, 'packages/ui/src/index.tsx')['bt-state-alert-gap'], undefined);
+  assert.ok(jsx(actual.replace("kind === 'error' ? 'alert' : ", ''), 'packages/ui/src/index.tsx')['bt-state-alert-gap']);
 });
 
 const record = (source, counts) => ({sha256: hashSource(source), counts});
