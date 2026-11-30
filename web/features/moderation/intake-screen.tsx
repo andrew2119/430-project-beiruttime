@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { FormSelect } from '../business/form-select';
 import businessEn from '../business/en.json';
 import businessAr from '../business/ar.json';
@@ -20,8 +19,8 @@ export default function IntakeScreen({token,organizations}:{token:string;organiz
   const {t,locale}=useCopy();
   const [organizationId,setOrganizationId]=useState(()=>organizationChoice(token,organizations));
   useEffect(()=>saveOrganizationChoice(token,organizationId),[token,organizationId]);
-  // Workshop intake belongs to the teams of onboarded brands and dealers; anyone else is told how to join.
-  if(!organizations.length){const copy=businessCopy(locale);return <FeatureFrame title="intake" intro="intakeIntro"><State title={copy.intakeMembersOnly} body={copy.intakeMembersOnlyBody}><p>{copy.joinAsk} <Link className="text-primary-ink underline underline-offset-2" href={`/${locale}/help#help-support`}>{copy.joinContact}</Link></p></State></FeatureFrame>;}
+  // Workshop intake belongs to the teams of onboarded brands and dealers; anyone else is told the site has no business sign-up.
+  if(!organizations.length){const copy=businessCopy(locale);return <FeatureFrame title="intake" intro="intakeIntro"><State title={copy.intakeMembersOnly} body={copy.intakeMembersOnlyBody}><p>{copy.joinAsk}</p></State></FeatureFrame>;}
   return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect dir="ltr" value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{organizations.map(id=><option key={id} value={id}>{id}</option>)}</FormSelect></label></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
 }
 
