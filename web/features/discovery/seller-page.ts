@@ -23,16 +23,18 @@ export function useWatchSellerPage(seller: WatchDetail['seller']|undefined, enab
     for(const id of [stated!,account!]) if(await published(id,signal)) return id;
     return null;
   },enabled:!!account&&enabled,retry:false,staleTime:0});
-  return account?found.data??null:stated;
+  // A kept answer is dropped when asking again fails.
+  return account?found.isError?null:found.data??null:stated;
 }
 
 /** A follow keeps only the listing account, so the business is read from one of that account's watches on sale. */
 export function useFollowedSellerPage(account: string) {
-  return useQuery({queryKey:['discovery','public','followed-seller-page',account],queryFn:async({signal})=>{
+  const found=useQuery({queryKey:['discovery','public','followed-seller-page',account],queryFn:async({signal})=>{
     if(await published(account,signal)) return account;
-    const listing=(await discoveryApi.sellerListings(account,'',signal)).items[0];
+    const listing=(await discoveryApi.sellerListings(account,'',signal,1)).items[0];
     if(!listing) return null;
     const business=(await discoveryApi.detail(listing.id,signal)).seller.profile_id;
     return business&&business!==account&&await published(business,signal)?business:null;
-  },retry:false,staleTime:0}).data??null;
+  },retry:false,staleTime:0});
+  return found.isError?null:found.data??null;
 }
