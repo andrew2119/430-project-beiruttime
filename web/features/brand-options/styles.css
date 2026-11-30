@@ -85,4 +85,6 @@
 @container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}.bo-categories-stacked{display:block}.bo-categories-wide{display:none}}
 /* On a phone the watch is the hero, full width with its notes below; the part tabs follow it, above the pickers. */
 @container(max-width:30rem){.bo-layout{gap:var(--ds-space-3)}.bo-stage{padding:var(--ds-space-1)}}
+/* While a phone shows the still, its note says the picture is standard; the illustration note follows once the live watch draws, and the header already says the brand confirms in a quote. */
+@container(max-width:30rem){.bo-showcase:not(:has(.bt-watch3d[data-ready])) .bo-still-note+.bo-note{display:none}}
 @media(prefers-reduced-motion:reduce){.bo-option{transition:none}}
