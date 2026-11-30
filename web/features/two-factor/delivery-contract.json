@@ -3,8 +3,8 @@
   "file": "web/app/(two-factor)/account/security/page.tsx",
   "view": "web/features/two-factor/view.tsx",
   "kind": "reads",
-  "reason": "The signed-in account's own second-factor status, read when the page opens and never warmed on intent.",
-  "content": "Second-factor setup, its recovery codes and bilingual pending, denied and unavailable states.",
+  "reason": "A signed-in member reads their own second-factor status; a guest is asked to sign in.",
+  "content": "[data-page-answer]",
   "read": "web/features/two-factor/transport.ts#statusRead",
   "proof": "owed"
 }
