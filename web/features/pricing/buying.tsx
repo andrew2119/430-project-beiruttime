@@ -117,4 +117,6 @@ function Buying({reservationId,quoteId}:{reservationId?:string;quoteId?:string})
     </section>
   </>;
 }
-export default function BuyingPage(props:{reservationId?:string;quoteId?:string}) {const {t}=useCopy(),session=useSession();return <Desk title={t.buyingTitle} intro={t.buyingIntro} current="buying"><PrivateGate next="/buying">{session&&<Buying key={session.access_fingerprint} reservationId={props.reservationId} quoteId={props.quoteId}/>}</PrivateGate></Desk>;}
+/** The wall's return path keeps whichever reservation and quote the address named. */
+function buyingPath({reservationId,quoteId}:{reservationId?:string;quoteId?:string}) {const named=new URLSearchParams();if(reservationId)named.set('reservation_id',reservationId);if(quoteId)named.set('quote_id',quoteId);const query=named.toString();return query?`/buying?${query}`:'/buying';}
+export default function BuyingPage(props:{reservationId?:string;quoteId?:string}) {const {t}=useCopy(),session=useSession();return <Desk title={t.buyingTitle} intro={t.buyingIntro} current="buying"><PrivateGate purpose="buying" next={buyingPath(props)}>{session&&<Buying key={session.access_fingerprint} reservationId={props.reservationId} quoteId={props.quoteId}/>}</PrivateGate></Desk>;}
