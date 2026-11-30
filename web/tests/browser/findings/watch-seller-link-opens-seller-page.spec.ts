@@ -46,3 +46,25 @@ for (const [locale, t] of [['en', en], ['ar', ar]] as const) {
     }
   }
 }
+
+/**
+ * Regression: a guest's watch page from a shop whose business record has no public page asked Identity for that
+ * business profile and got a 403, a refused read on a page that works. The page now asks one question that always
+ * answers, so no seller-page read is refused.
+ */
+for (const locale of ['en', 'ar'] as const) {
+  test(`a guest watch page asks no seller-page question that is refused (${locale})`, async ({ page }) => {
+    const refused: string[] = [];
+    page.on('response', (response) => {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith('/api/web/v1/identity/v1/public-') && response.status() >= 400) refused.push(`${response.status()} ${url.pathname}`);
+    });
+    await serveCatalog(page, [listing(1)], { detail: () => ({ seller: { id: PERSON, profile_id: SHOP, kind: 'dealer', display_name: NAME, completed_sales: 4, joined_at: null } }) });
+    await serveSellerPage(page, PERSON, NAME, 'dealer');
+    await openWatches(page, `/${locale}/watches/watch-1`);
+    const panel = page.getByRole('region', { name: (locale === 'en' ? en : ar).seller });
+    await expect(panel.getByRole('link', { name: (locale === 'en' ? en : ar).seeSeller })).toHaveAttribute('href', `/${locale}/sellers/${PERSON}`);
+    await page.waitForLoadState('networkidle');
+    expect(refused).toEqual([]);
+  });
+}

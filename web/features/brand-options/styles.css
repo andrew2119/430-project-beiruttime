@@ -14,7 +14,7 @@
 .bo-binding{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ds-space-3)}
 .bo-binding>div{display:grid;gap:var(--ds-space-2);min-inline-size:0}
 .bo-binding>div:first-child{grid-column:1/-1}
-.bo-categories{min-inline-size:0}
+.bo-categories,.bo-part-row{min-inline-size:0}
 .bo-categories-stacked{display:none}
 /* The long introduction wraps inside the header card instead of being cut to one line. */
 .bo-page .hx-count{white-space:normal;overflow:visible}

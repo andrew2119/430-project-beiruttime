@@ -20,5 +20,5 @@ export function BusinessProfileLink({ business }: { business: string }) {
     return found.profile_id === business ? found : null;
   }, retry: false });
   const page = useWatchSellerPage(seller.data ?? undefined, !!seller.data);
-  return page ? <ButtonLink href={`/${locale}/sellers/${encodeURIComponent(page)}`}>{t.viewProfile}</ButtonLink> : null;
+  return page ? <ButtonLink raised href={`/${locale}/sellers/${encodeURIComponent(page)}`}>{t.viewProfile}</ButtonLink> : null;
 }

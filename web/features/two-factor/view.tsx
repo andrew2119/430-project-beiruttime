@@ -121,7 +121,7 @@ function SecurityForm({fingerprint}: {fingerprint: string}) {
         {state === 'enrolling' && !result?.secret && !pending && message !== 'expired' && message !== 'early' && <p>{t.resume}</p>}
         <form className="account-form" onSubmit={event=>void send(event)} aria-busy={busy}>
           {result?.secret ? <><p>{t.enrolling}</p><Input label={t.secret} value={result.secret} readOnly dir="ltr"/>
-            <Input label={t.confirmCode} value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" required disabled={busy || !!pending}/></> :
+            <Input identifier label={t.confirmCode} value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" required disabled={busy || !!pending}/></> :
             <Input label={t.password} value={password} onValueChange={setPassword} type="password" autoComplete="current-password" required disabled={busy || !!pending}/>}
           <div className="account-actions"><Button raised type="submit" busy={busy}>{pending ? t.retry : result?.secret ? t.confirm : t.enroll}</Button></div>
         </form>

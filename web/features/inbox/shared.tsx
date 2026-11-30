@@ -25,9 +25,9 @@ export function InboxGate({returnTo,children}:{returnTo:string;children:(scope:s
   const restore=()=>{setRestoreFailed(false);void refreshSession().then(()=>setRestored(true)).catch(()=>{setRestored(true);setRestoreFailed(true);});};
   useEffect(()=>{let active=true;if(!session)void refreshSession().then(()=>{if(active)setRestored(true);}).catch(()=>{if(active){setRestored(true);setRestoreFailed(true);}});return()=>{active=false;};},[session]);
   if(session) return <>{children(session.access_fingerprint)}</>;
-  if(restoreFailed) return <State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button onClick={restore}>{copy.retry}</Button></State>;
+  if(restoreFailed) return <State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button raised onClick={restore}>{copy.retry}</Button></State>;
   if(!restored) return <State kind="loading" title={copy.loading} body={copy.loadingBody}/>;
-  return <State title={copy.signIn} body={copy.signInBody}><ButtonLink href={signInHref(returnTo,locale)}>{copy.signIn}</ButtonLink></State>;
+  return <State title={copy.signIn} body={copy.signInBody}><ButtonLink raised href={signInHref(returnTo,locale)}>{copy.signIn}</ButtonLink></State>;
 }
 
 /** Opens the page a notice leads to. Opening only reads where it leads, so what goes wrong stays on that

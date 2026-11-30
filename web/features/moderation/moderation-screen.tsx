@@ -76,7 +76,7 @@ export default function ModerationScreen({token:access,initialCase='',target,pen
     })}</ul>
     {(offset>0||queue.data?.next_offset!=null)&&<div className="ops-actions">{offset>0&&<Button raised type="button" variant="outline" onClick={()=>setOffset(value=>Math.max(0,value-50))}>{t('previousPage')}</Button>}{queue.data?.next_offset!=null&&queue.data.next_offset<=10000&&<Button raised type="button" variant="outline" onClick={()=>setOffset(queue.data!.next_offset!)}>{t('nextPage')}</Button>}</div>}
     {releasing&&<form className="ops-form" onSubmit={release}><fieldset className="ops-form-fields" disabled={command.pending}><h3>{t('release')}</h3><p>{t('case_'+releasing.target_kind)} · {t(releasing.category)}</p><Textarea label={t('releaseReason')} required rows={3} value={releaseReason} error={releaseError} onValueChange={value=>{setReleaseReason(value);setReleaseError(undefined);}}/><Button raised type="submit">{t('confirmRelease')}</Button></fieldset></form>}</Card>
-    <CommandState {...command}/>{target&&report}</div>
+    <CommandState pending={command.pending} error={command.error} saved={command.saved}/>{target&&report}</div>
     <div className="ops-stack">{selected?<CasePanel key={`${selected}:${sequence}`} token={token} id={selected} reload={reload} onChange={queue.refresh}/>:<Card><h2>{t('decision')}</h2><p>{t('claimHint')}</p><p className="ops-policy">{t('duties')}</p></Card>}</div></div></FeatureFrame>;
 }
 
@@ -117,7 +117,7 @@ function ReportCard({token,target:linked,onSent,onOpen}:{token:string;target?:Re
     </>}
     <Choice label={t('category')} required value={category} onChange={value=>{setCategory(value);clear('category');}} error={errors.category} options={REASONS.map(reason=>({value:reason,label:t(reason)}))}/>
     <Textarea label={t('evidence')} hint={t('evidenceHint')} required rows={5} value={evidence} error={errors.evidence} onValueChange={value=>{setEvidence(value);clear('evidence');}}/>
-    <Button raised disabled={command.pending} type="submit">{t('submitReport')}</Button></fieldset></form><CommandState {...command}/></Card>;
+    <Button raised disabled={command.pending} type="submit">{t('submitReport')}</Button></fieldset></form><CommandState pending={command.pending} error={command.error} saved={command.saved}/></Card>;
 }
 
 function CasePanel({token,id,reload,onChange}:{token:string;id:string;reload:number;onChange:()=>void}) {
@@ -166,8 +166,8 @@ function CasePanel({token,id,reload,onChange}:{token:string;id:string;reload:num
     {data.last_action&&<section className="ops-private"><h3>{t('outcome')}</h3><p>{t(data.last_action)}</p>{data.delivery!=='none'&&<p role="status">{t(`${kind}${data.delivery==='acknowledged'?'Updated':'Waiting'}`)}</p>}</section>}
     {data.can_decide&&!decided&&<form className="ops-form" onSubmit={submit} aria-busy={decision.pending}><fieldset className="ops-form-fields" disabled={decision.pending}><h3>{t('decision')}</h3>
       <Choice label={t('action')} required value={action} onChange={value=>{setAction(value);setMissing(false);}} error={missing?t('actionRequired'):undefined} options={['warn',kind==='user'?'suspend':'hide','reinstate','dismiss'].map(value=>({value,label:t(value)}))}/>
-      <Textarea label={t('reason')} required rows={4} value={reason} error={reasonError} onValueChange={value=>{setReason(value);setReasonError(undefined);}}/><Button raised type="submit" disabled={decision.pending}>{t('saveDecision')}</Button><CommandState {...decision}/></fieldset></form>}
-    {data.can_appeal&&<form className="ops-form" onSubmit={submitAppeal} aria-busy={appeal.pending}><fieldset className="ops-form-fields" disabled={appeal.pending}><h3>{t('appeal')}</h3><Textarea label={t('appealReason')} required rows={4} value={appealReason} error={appealError} onValueChange={value=>{setAppealReason(value);setAppealError(undefined);}}/><Button raised type="submit" disabled={appeal.pending}>{t('submitAppeal')}</Button><CommandState {...appeal}/></fieldset></form>}
+      <Textarea label={t('reason')} required rows={4} value={reason} error={reasonError} onValueChange={value=>{setReason(value);setReasonError(undefined);}}/><Button raised type="submit" disabled={decision.pending}>{t('saveDecision')}</Button><CommandState pending={decision.pending} error={decision.error} saved={decision.saved}/></fieldset></form>}
+    {data.can_appeal&&<form className="ops-form" onSubmit={submitAppeal} aria-busy={appeal.pending}><fieldset className="ops-form-fields" disabled={appeal.pending}><h3>{t('appeal')}</h3><Textarea label={t('appealReason')} required rows={4} value={appealReason} error={appealError} onValueChange={value=>{setAppealReason(value);setAppealError(undefined);}}/><Button raised type="submit" disabled={appeal.pending}>{t('submitAppeal')}</Button><CommandState pending={appeal.pending} error={appeal.error} saved={appeal.saved}/></fieldset></form>}
     <h3>{t('history')}</h3><ol className="ops-audit">{data.audit.map(item=><li key={item.revision}><strong>{t(STEPS.includes(item.kind)?'kind_'+item.kind:item.kind)}</strong><p>{item.kind==='claim'?t('assignedTo'):item.reason}</p><time dateTime={item.created_at}>{when(item.created_at)}</time></li>)}</ol>
     {(data.audit_older_available||auditBefore)&&<div className="ops-actions">{data.audit_older_available&&data.audit[0]&&<Button raised type="button" variant="outline" onClick={()=>setAuditBefore(data.audit[0].revision)}>{t('olderHistory')}</Button>}{auditBefore&&<Button raised type="button" variant="outline" onClick={()=>setAuditBefore(null)}>{t('latestHistory')}</Button>}</div>}</Card>;
 }

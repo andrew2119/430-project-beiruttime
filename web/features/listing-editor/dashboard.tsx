@@ -1,11 +1,11 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { ButtonLink, BidiReference } from "@beirut-time/ui";
+import { BidiReference } from "@beirut-time/ui";
 import { Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ButtonLink as SignInLink, Card, State } from "@beirut-time/ui/foundation";
+import { ButtonLink, Card, State } from "@beirut-time/ui/foundation";
 import { UnreadNotices } from "@/features/proxy-bid/buyer-workspace";
 import { memberGrant, useBusinessName } from "@/shell/foundation/navigation";
 import { signInHref, useSession, useSessionState } from "@/features/identity/session";
@@ -32,7 +32,7 @@ export default function Dashboard() {
       <PageLayout className="le-page">
         <PageHeader title={t.dashboard} count={t.workspaceIntro} />
         <State title={t.signIn} body={t.dashboardSignIn}>
-          <SignInLink raised href={signInHref(scopedHref("/seller/dashboard", organization), locale)}>{t.signIn}</SignInLink>
+          <ButtonLink raised href={signInHref(scopedHref("/seller/dashboard", organization), locale)}>{t.signIn}</ButtonLink>
         </State>
       </PageLayout>
     );
@@ -173,7 +173,7 @@ function Workspace({
             <>
               <p>{organization ? t.auctionsNotAllowed : t.auctionsNeedApproval}</p>
               {!organization && (
-                <ButtonLink chonk variant="outline" href={`/${locale}/seller/verification`}>
+                <ButtonLink raised variant="outline" href={`/${locale}/seller/verification`}>
                   {t.sellerVerification}
                 </ButtonLink>
               )}
@@ -182,6 +182,7 @@ function Workspace({
             <p>{t.unavailable}</p>
           )}
           <ButtonLink
+            raised
             variant="outline"
             href={scopedHref(`/${locale}/seller/auctions`, organization)}
           >

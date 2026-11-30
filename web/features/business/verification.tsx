@@ -108,12 +108,12 @@ export default function VerificationDesk() {
                   <strong><bdi>{person(named.get(review.id))}</bdi></strong>
                   <p>{t[review.state]}</p>
                 </div>
-                <Button variant="outline" disabled={busy} onClick={() => { if (!busy) { if (selected !== review.id) setHistoryDenial(null); setSelected(review.id); } }}>{t.open}</Button>
+                <Button raised variant="outline" disabled={busy} onClick={() => { if (!busy) { if (selected !== review.id) setHistoryDenial(null); setSelected(review.id); } }}>{t.open}</Button>
               </li>
             ))}
           </ul>
         )}
-        <Button disabled={busy} onClick={() => { reload(); if (selected) { void detail.refetch(); void evidence.refetch(); } }}>{t.reload}</Button>
+        <Button raised disabled={busy} onClick={() => { reload(); if (selected) { void detail.refetch(); void evidence.refetch(); } }}>{t.reload}</Button>
         {query.data && !query.isError && <PageControls answer={query.data} change={setPage} disabled={busy} />}
       </Card>
     {busy && !currentDetail ? <PendingRecovery hideReference recovery={recovery} onPending={onPending} refresh={() => void detail.refetch()} /> : null}
@@ -122,7 +122,7 @@ export default function VerificationDesk() {
           {!currentDetail && (detail.isError || evidence.isError || historyDenial || listDenial) ? (
             <>
               <Feedback error={historyDenial ?? (evidence.isError ? evidence.error : detail.isError ? detail.error : listDenial)} />
-              <Button onClick={() => { reload(); void Promise.all([detail.refetch(), evidence.refetch()]).then(([record, files]) => {
+              <Button raised onClick={() => { reload(); void Promise.all([detail.refetch(), evidence.refetch()]).then(([record, files]) => {
                 if (!record.isError && !files.isError) setHistoryDenial(null);
               }); }}>{t.retry}</Button>
             </>
@@ -135,7 +135,7 @@ export default function VerificationDesk() {
               </h2>
               <h3>{t.evidence}</h3>
               <Feedback error={evidence.error} />
-              {evidence.isError && <Button onClick={() => void evidence.refetch()}>{t.retry}</Button>}
+              {evidence.isError && <Button raised onClick={() => void evidence.refetch()}>{t.retry}</Button>}
               {evidence.isPending && <BusinessLoading />}
               {!evidence.isError && evidence.data?.items.length === 0 && <BusinessEmpty text={t.evidenceIncomplete} />}
               <ul className="business-queue">
@@ -147,6 +147,7 @@ export default function VerificationDesk() {
                         : t.possessionProof}
                     </span>
                     <Button
+                      raised
                       disabled={action.pending}
                       onClick={() =>
                         void action.run(async () => {
@@ -227,7 +228,7 @@ export default function VerificationDesk() {
         <Card>
           <h2>{t.assign}</h2>
           {!choices && names.isError ? (
-            <><Feedback error={names.error} /><Button onClick={() => void names.refetch()}>{t.retry}</Button></>
+            <><Feedback error={names.error} /><Button raised onClick={() => void names.refetch()}>{t.retry}</Button></>
           ) : !choices ? (
             <BusinessLoading />
           ) : !busy && !waiting.length ? (

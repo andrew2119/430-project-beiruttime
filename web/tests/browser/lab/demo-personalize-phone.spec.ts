@@ -8,7 +8,7 @@ import ar from '../../../features/brand-options/ar.json';
  * Each waiting brand got its own notice box, the three pickers stacked one per row, and the part tabs
  * sat under all of it, off the first screen.
  * The waiting brands now share one notice, base model and caliber share a row, and the watch is the
- * phone's hero: full width, its notes below it, then the part tabs, before the pickers on screen and
+ * phone's hero: full width, its notes below it, then the four tabs (Color, Material, Dial, Finishing), before the pickers on screen and
  * in keyboard order. The parts, their prices, the engraving and the 3D watch all still show.
  * Runs where the demo is drawn: the Demo Lab look workflow serves the build with the Lab on.
  */
@@ -108,8 +108,10 @@ for (const locale of ['en', 'ar'] as const) {
     const option = page.locator('.bo-option').first();
     await expect(option).toBeVisible();
     await expect(option.locator('.bo-price')).not.toBeEmpty();
-    await expect(page.locator('.bo-engraving textarea')).toBeVisible();
     await option.locator('.bo-option-head').click();
     await expect(page.locator('.bo-showcase .bo-total')).toContainText(t.priceChange);
+    // Finishing holds the engraving.
+    await row.getByRole('radio', { name: t.tabFinishing }).click();
+    await expect(page.locator('.bo-engraving textarea')).toBeVisible();
   });
 }

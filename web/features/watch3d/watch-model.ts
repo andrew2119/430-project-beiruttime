@@ -31,7 +31,36 @@ const LOOK: Record<WatchPart, T.MeshPhysicalMaterialParameters> = {
 
 // Sizes in centimetres. The dial faces +Z, 12 o'clock is +Y and 3 o'clock (the crown) is +X.
 const CASE_R = 2.0, CASE_BACK = -0.55, CASE_TOP = 0.32, BEZEL_IN = 1.7, BEZEL_TOP = 0.52;
-const STRAP_W = 1.76, STRAP_T = 0.16, LUG_END = 2.5, LUG_Z = -0.15;
+const STRAP_T = 0.16;
+/** The lugs: centred this far either side of 12 and 6 o'clock, tilted back towards the wrist by `tilt` radians. */
+export const LUG = { x: 1.02, y: 2.03, z: -0.12, width: 0.3, length: 0.95, depth: 0.42, tilt: 0.18 } as const;
+/** The strap fills the space between the lugs, a hair narrower so its edges never show through them. */
+export const STRAP_W = 2 * (LUG.x - LUG.width / 2) - 0.02;
+/** Where the case flank stands, so the strap can start inside it. */
+export const CASE_RADIUS = 2.0;
+
+/**
+ * The centre line of the top strap half in the (y, z) plane, 12 o'clock up, the dial facing +z.
+ * It starts inside the case flank, runs straight out between the lugs along their tilt, then bends back
+ * in one smooth sweep and curls under, like a watch resting on a stand. The bottom half is its mirror.
+ * Built from straight runs and arcs that share their direction at every joint, so it never kinks.
+ */
+export function strapPath(): [number, number][] {
+  const along = (y: number) => LUG.z - Math.tan(LUG.tilt) * (y - LUG.y);
+  let y = 1.75, z = along(y), heading = LUG.tilt;
+  const points: [number, number][] = [[y, z]];
+  // [length, curvature]: out between the lugs, bend back, fall behind the case, curl under.
+  const runs: [number, number][] = [[0.8, 0], [0.6 * (Math.PI / 2 - LUG.tilt), 1 / 0.6], [1.3, 0], [1.4 * 1.1, 1 / 1.4]];
+  for (const [length, curvature] of runs) {
+    const steps = Math.max(2, Math.ceil(length / 0.05)), step = length / steps;
+    for (let i = 0; i < steps; i += 1) {
+      const middle = heading + (curvature * step) / 2;
+      y += Math.cos(middle) * step; z -= Math.sin(middle) * step; heading += curvature * step;
+      points.push([y, z]);
+    }
+  }
+  return points;
+}
 const TIME = { hour: 10, minute: 10, second: 35 };
 
 export type WatchModel = {
@@ -69,7 +98,7 @@ export function buildWatch(THREE: typeof import('three')): WatchModel {
   // Case: a turned middle with a rounded flank, four lugs and the crown at 3 o'clock.
   add('case', lathe([[0, CASE_BACK], [1.6, CASE_BACK], [1.85, CASE_BACK + 0.05], [1.98, -0.3], [CASE_R, 0], [1.99, 0.25], [1.9, CASE_TOP], [BEZEL_IN, CASE_TOP], [BEZEL_IN, 0.19]]));
   for (const x of [-1, 1]) for (const y of [-1, 1]) {
-    const lug = new THREE.BoxGeometry(0.3, 0.95, 0.42).rotateX(-y * 0.18).translate(x * 1.02, y * 2.03, -0.12);
+    const lug = new THREE.BoxGeometry(LUG.width, LUG.length, LUG.depth).rotateX(-y * LUG.tilt).translate(x * LUG.x, y * LUG.y, LUG.z);
     add('case', lug);
   }
   add('bezel', lathe([[BEZEL_IN, CASE_TOP], [2.03, CASE_TOP], [2.04, 0.44], [1.96, BEZEL_TOP], [1.72, BEZEL_TOP], [BEZEL_IN, 0.5], [BEZEL_IN, CASE_TOP]]));
@@ -111,18 +140,16 @@ export function buildWatch(THREE: typeof import('three')): WatchModel {
   // Sapphire crystal: a shallow dome that lets the light through.
   add('crystal', lathe([[0, 0.58], [0.6, 0.575], [1.2, 0.555], [1.6, 0.53], [BEZEL_IN, 0.5]]));
 
-  // Strap: two leather halves leaving the lugs and curving round behind the case, open at the bottom like a watch on a stand.
-  const centre = -2.3, radius = Math.hypot(LUG_END, LUG_Z - centre), start = Math.atan2(LUG_END, LUG_Z - centre);
+  // Strap: two leather halves that start inside the case between the lugs and curl round behind it, open at the bottom
+  // like a watch on a stand (see strapPath). The rounded band is swept along the path; its width runs along x.
   const band = new THREE.Shape();
   const w = STRAP_W / 2, t = STRAP_T / 2, round = 0.06;
   band.moveTo(-w + round, -t).lineTo(w - round, -t).quadraticCurveTo(w, -t, w, -t + round).lineTo(w, t - round).quadraticCurveTo(w, t, w - round, t)
     .lineTo(-w + round, t).quadraticCurveTo(-w, t, -w, t - round).lineTo(-w, -t + round).quadraticCurveTo(-w, -t, -w + round, -t);
-  for (const [from, to] of [[start, 2.45], [Math.PI * 2 - 2.45, Math.PI * 2 - start]]) {
-    const points = Array.from({ length: 33 }, (_, i) => {
-      const phi = from + ((to - from) * i) / 32;
-      return new THREE.Vector3(0, radius * Math.sin(phi), centre + radius * Math.cos(phi));
-    });
-    add('strap', new THREE.ExtrudeGeometry(band, { steps: 96, bevelEnabled: false, extrudePath: new THREE.CatmullRomCurve3(points) }));
+  const path = strapPath();
+  for (const side of [1, -1]) {
+    const curve = new THREE.CatmullRomCurve3(path.map(([y, z]) => new THREE.Vector3(0, side * y, z)));
+    add('strap', new THREE.ExtrudeGeometry(band, { steps: 160, bevelEnabled: false, extrudePath: curve }));
   }
 
   // Engraving: a circle on the case back whose letters are cut into the metal.

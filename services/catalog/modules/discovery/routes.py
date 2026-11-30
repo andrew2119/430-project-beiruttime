@@ -8,6 +8,7 @@ from .source_contract import PublicListing
 from .dependencies import from_app
 from . import service
 from .upstream import read_auction
+from .validator import validated_list
 
 router=APIRouter(prefix='/v1/discovery/watches',tags=['public-discovery'])
 canonical_router=APIRouter(tags=['public-catalog'])
@@ -27,7 +28,7 @@ async def find_watches(request:Request,seller_id:str=Query('',max_length=36),q:s
     min_minor:str|None=Query(None,max_length=16),max_minor:str|None=Query(None,max_length=16),currency:Literal['USD']='USD',sale_mode:Literal['','fixed','auction','offer']='',
     sort:Literal['newest','price_asc','price_desc','ending_soon']='newest',cursor:str=Query('',max_length=1024),limit:int=Query(12,ge=1,le=24)):
     filters=Filters(seller_id=seller_id,q=q,brand=brand,model=model,location=location,min_minor=minor(min_minor),max_minor=minor(max_minor),currency=currency,sale_mode=sale_mode,sort=sort,limit=limit)
-    return await service.find(request.app.state.pool,from_app(request.app,request.state.request_id),filters,cursor)
+    return validated_list(request,await service.find(request.app.state.pool,from_app(request.app,request.state.request_id),filters,cursor))
 
 
 @router.get('/{identifier}',response_model=WatchDetail)
@@ -55,7 +56,7 @@ async def seller_listings(request:Request,kind:Literal['private','dealer'],selle
     # Private: the person's own private listings; dealer: the business's listings. Public facts only.
     try:seller_id=str(UUID(seller_id))
     except ValueError:raise PublicError('not_found','Seller is not publicly available.',status=404)from None
-    return await service.seller_listings(request.app.state.pool,from_app(request.app,request.state.request_id),kind,seller_id,page)
+    return validated_list(request,await service.seller_listings(request.app.state.pool,from_app(request.app,request.state.request_id),kind,seller_id,page))
 
 @router.get('/{identifier}/history', response_model=HistoryPage)
 async def watch_history(identifier: Identifier, request: Request,

@@ -6,6 +6,7 @@
     "asyncpg"
   ],
   "routes": [
-    "routes.py:router"
+    "routes.py:router",
+    "seller_pages.py:router"
   ]
 }

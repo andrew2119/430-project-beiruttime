@@ -83,7 +83,7 @@ def main():
             for index in (8,9,10):
                 chrome(session,'open',f'http://localhost:3044/{locale}/watches/{listing_id(index)}')
                 check(chrome(session,'eval',"async () => {for(let i=0;i<40;i++){if(document.querySelector('.live-auction')?.dataset.connection==='connected')return true;await new Promise(resolve=>setTimeout(resolve,100));}return false;}"),'empty and sparse receipt auctions must remain available')
-                measured=chrome(session,'eval',"() => ({width:innerWidth,theme:document.documentElement.dataset.theme,price:document.querySelector('.live-auction-stats')?.textContent,history:document.querySelector('.live-auction-history')?.textContent,rows:document.querySelectorAll('.live-auction-history [role=listitem]').length})")
+                measured=chrome(session,'eval',"() => ({width:innerWidth,theme:document.documentElement.dataset.theme,price:document.querySelector('.live-auction-stats')?.textContent,history:document.querySelector('.live-auction-history')?.textContent,rows:document.querySelectorAll('.live-auction-history-row').length})")
                 check(measured['width']==390 and measured['theme']==theme,'sparse-receipt phone viewport and theme')
                 if index==8:
                     check(('Opening bid' if locale=='en' else 'مزايدة الافتتاح')in measured['price'] and measured['rows']==0,'opening price is explicit, not a fabricated accepted bid')
@@ -103,11 +103,11 @@ def main():
     for viewer in ('bt-l04','bt-l04-viewer'):
         chrome(viewer,'open','http://localhost:3044/en/watches/'+listing_id())
         chrome(viewer,'emulate','--viewport','390x844x3,mobile,touch' if viewer=='bt-l04' else '1440x900x1')
-        chrome(viewer,'eval',r"""() => { window.__l04Updates={};const observe=()=>{const sequence=document.querySelector('.live-auction-history [role=listitem]')?.dataset.sequence;if(sequence&&!window.__l04Updates[sequence])window.__l04Updates[sequence]=performance.timeOrigin+performance.now();};new MutationObserver(observe).observe(document.querySelector('.live-auction'),{subtree:true,childList:true,characterData:true});observe();return true;}""")
+        chrome(viewer,'eval',r"""() => { window.__l04Updates={};const observe=()=>{const sequence=document.querySelector('.live-auction-history-row')?.dataset.sequence;if(sequence&&!window.__l04Updates[sequence])window.__l04Updates[sequence]=performance.timeOrigin+performance.now();};new MutationObserver(observe).observe(document.querySelector('.live-auction'),{subtree:true,childList:true,characterData:true});observe();return true;}""")
     ack=mutate('advance');ack_time=time.time()*1000
     time.sleep(1.25)
     def observe(viewer):
-        return viewer,chrome(viewer,'eval',f"() => ({{sequence:{ack['sequence']},observedAt:window.__l04Updates['{ack['sequence']}'],history:document.querySelectorAll('.live-auction-history [role=listitem]').length}})")
+        return viewer,chrome(viewer,'eval',f"() => ({{sequence:{ack['sequence']},observedAt:window.__l04Updates['{ack['sequence']}'],history:document.querySelectorAll('.live-auction-history-row').length}})")
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         views=dict(pool.map(observe,('bt-l04','bt-l04-viewer')))
     for value in views.values():

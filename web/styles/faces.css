@@ -2,9 +2,8 @@
    Calm faces (components/faces/calm-face.tsx): the designed 404, the segment
    error boundary and the redirect interstitial. Extends the accepted
    Shared empty-state vocabulary (pg-empty-*) so every "nothing here"
-   moment reads as one system. Tokens only; motion on the shared ladder;
-   frozen under prefers-reduced-motion (the global baseline in motion.css;
-   the block at the end resets end-state transforms). Imported from
+   moment reads as one system. Tokens only; motion on the shared ladder and
+   frames (bt-motion.css), which also hold the reduced-motion baseline. Imported from
    app/globals.css into @layer components after controls.css.
    ========================================================================== */
 .pg-face {
@@ -25,7 +24,7 @@
   background: var(--card);
   box-shadow: var(--ds-shadow-shell), inset 0 1px 0 var(--ds-gloss-line),
     inset 0 -1px 0 var(--ds-gloss-under);
-  animation: pg-face-in var(--ds-motion-overlay) var(--ease-settle) both;
+  animation: bt-row-in var(--bt-motion-overlay) var(--bt-ease-settle) both;
 }
 .pg-face-copy {
   max-inline-size: 22rem;
@@ -49,50 +48,11 @@
   gap: 0.625rem;
   margin-block-start: 1.25rem;
 }
-.pg-face-primary {
-  text-decoration: none;
-  transition: transform var(--ds-motion-fast) var(--ease-settle);
-}
-.pg-face-primary:focus-visible,
-.pg-face-secondary:focus-visible {
-  outline: 0.125rem solid var(--ring);
-  outline-offset: 0.125rem;
-}
-.pg-face-secondary {
-  display: inline-flex;
-  min-block-size: 2.375rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  padding-inline: 1rem;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow: var(--ds-shadow-small);
-  cursor: pointer;
-  outline: none;
-  font-size: 0.8125rem;
-  font-weight: var(--ds-weight-strong);
-  transition: transform var(--ds-motion-fast) var(--ease-settle);
-}
-@media (hover: hover) and (pointer: fine) {
-  .pg-face-primary:hover,
-  .pg-face-secondary:hover { transform: translateY(-0.0625rem); }
-}
-.pg-face-primary:active,
-.pg-face-secondary:active { transform: scale(0.97); }
-
-@keyframes pg-face-in {
-  from { transform: translateY(0.375rem) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
+/* The card rises in on the shared row entrance; under reduced motion it only
+   fades, on the fast step. */
 @media (prefers-reduced-motion: reduce) {
-  .pg-face-card { animation: none; }
-  .pg-face-primary,
-  .pg-face-secondary { transition: none; }
-  .pg-face-primary:hover,
-  .pg-face-secondary:hover,
-  .pg-face-primary:active,
-  .pg-face-secondary:active { transform: none; }
+  .pg-face-card {
+    --bt-motion-kept-animation: var(--bt-motion-fast);
+    animation-name: bt-fade-in;
+  }
 }

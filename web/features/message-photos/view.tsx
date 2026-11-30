@@ -130,19 +130,19 @@ function PhotoForm({ provider }: Props) {
       setFile(chosen); setStatus('empty');
     }}/>
     <Checkbox checked={checked} disabled={locked} onCheckedChange={setChecked} label={t.confirm}/>
-    <Button disabled={!provider || !file || !checked || !!rejection || status === 'attached' || status === 'loading'} onClick={() => void share()}>{locked ? t.retry : t.send}</Button>
+    <Button raised disabled={!provider || !file || !checked || !!rejection || status === 'attached' || status === 'loading'} onClick={() => void share()}>{locked ? t.retry : t.send}</Button>
     {(state === 'loading' || (provider && !page && state === 'empty')) && <RowSkeleton/>}
     {state === 'empty' && page?.total === 0 && <State title={t.empty} body={t.emptyBody}/>}
     {state === 'pending' && <State kind="loading" title={t.pending} body={t.pendingBody}/>}
-    {state === 'attached' && <State title={t.attached} body={t.attachedBody}><Button onClick={() => { action.current = null; setLocked(false); setFile(null); setChecked(false); setStatus('empty'); if (input.current) input.current.value = ''; }}>{t.choose}</Button></State>}
-    {state === 'stale_revision' && <State kind="error" title={t.stale} body={t.staleBody}><ButtonLink href={`/${locale}/inbox`}>{t.review}</ButtonLink></State>}
-    {state === 'photo_limit' && <State kind="error" title={t.limit} body={t.limitBody}><Button onClick={() => void recover()}>{t.recheck}</Button><ButtonLink href={`/${locale}/inbox`}>{t.support}</ButtonLink></State>}
+    {state === 'attached' && <State title={t.attached} body={t.attachedBody}><Button raised onClick={() => { action.current = null; setLocked(false); setFile(null); setChecked(false); setStatus('empty'); if (input.current) input.current.value = ''; }}>{t.choose}</Button></State>}
+    {state === 'stale_revision' && <State kind="error" title={t.stale} body={t.staleBody}><ButtonLink raised href={`/${locale}/inbox`}>{t.review}</ButtonLink></State>}
+    {state === 'photo_limit' && <State kind="error" title={t.limit} body={t.limitBody}><Button raised onClick={() => void recover()}>{t.recheck}</Button><ButtonLink raised href={`/${locale}/inbox`}>{t.support}</ButtonLink></State>}
     {state === 'invalid' && <State kind="error" title={t.choose} body={t.invalid}/>}
-    {state === 'denied' && <State kind="error" title={t.denied} body={t.deniedBody}><Button onClick={() => void recover()}>{t.recheck}</Button><ButtonLink href={`/${locale}/inbox`}>{t.support}</ButtonLink></State>}
-    {state === 'unavailable' && <State kind="error" title={t.unavailable} body={t.recovery}><Button onClick={() => needsRecovery.current ? void recover() : setRefresh(value => value + 1)}>{t.retry}</Button></State>}
-    {page && <><p>{t.total}: {formatNumber(page.total, locale)}</p>{page.items.map(photo => <Button key={photo.id} onClick={() => void show(photo.id)}>{t.view}</Button>)}
-      <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>{t.previous}</Button>
-      <Button disabled={page.next_offset === null} onClick={() => setOffset(page.next_offset ?? 0)}>{t.next}</Button></>}
-    {preview && <><PrivatePhoto bytes={preview} label={t.alt} unavailable={t.unavailable}/><Button onClick={() => setPreview(null)}>{t.close}</Button></>}
+    {state === 'denied' && <State kind="error" title={t.denied} body={t.deniedBody}><Button raised onClick={() => void recover()}>{t.recheck}</Button><ButtonLink raised href={`/${locale}/inbox`}>{t.support}</ButtonLink></State>}
+    {state === 'unavailable' && <State kind="error" title={t.unavailable} body={t.recovery}><Button raised onClick={() => needsRecovery.current ? void recover() : setRefresh(value => value + 1)}>{t.retry}</Button></State>}
+    {page && <><p>{t.total}: {formatNumber(page.total, locale)}</p>{page.items.map(photo => <Button raised key={photo.id} onClick={() => void show(photo.id)}>{t.view}</Button>)}
+      <Button raised disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>{t.previous}</Button>
+      <Button raised disabled={page.next_offset === null} onClick={() => setOffset(page.next_offset ?? 0)}>{t.next}</Button></>}
+    {preview && <><PrivatePhoto bytes={preview} label={t.alt} unavailable={t.unavailable}/><Button raised onClick={() => setPreview(null)}>{t.close}</Button></>}
   </PageBody></PageFrame>;
 }

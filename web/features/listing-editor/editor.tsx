@@ -12,11 +12,12 @@ import {
   Textarea,
 } from "@beirut-time/ui";
 import { Button, ButtonLink, Card, formatDateTime, formatMoney, Segmented } from "@beirut-time/ui/foundation";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { Select } from '@beirut-time/ui';
 import { normalizeDigits } from "@beirut-time/i18n";
 import { useLocale } from "@/shell/locale-context";
+import { BackControl } from "@/shell/foundation/back";
 import { useAccessContext } from "@/shell/access-context";
 import type {
   Listing,
@@ -146,6 +147,8 @@ function DraftEditor({
   const pendingSave = useRef<{ signature: string; key: string } | null>(null);
   const [retainedFile, setRetainedFile] = useState<{file: File; kind: "public_photo" | "private_document"} | null>(null);
   const pendingUpload = useRef(new RetainedUpload());
+  const photoInput = useRef<HTMLInputElement>(null);
+  const documentInput = useRef<HTMLInputElement>(null);
   const [uploadUncertain, setUploadUncertain] = useState(false);
   const [uploadNeedsReview, setUploadNeedsReview] = useState(false);
   const media = useQuery({
@@ -314,12 +317,12 @@ function DraftEditor({
       <PageHeader
         title={`${form.brand || t.newListing} ${form.model}`}
         media={<span className="hx-cover" aria-hidden="true"><Watch /></span>}
-        lead={<ButtonLink raised variant="outline" size="sm" href={scopedHref(`/${locale}/seller/listings`, organization)}><ArrowLeft className="le-directional" aria-hidden="true" />{t.listings}</ButtonLink>}
+        lead={<BackControl locale={locale} href={scopedHref(`/${locale}/seller/listings`, organization)} place={t.listings} />}
         count={<span className="le-inline"><Status row={current} t={t} /><span>{t.revision} <BidiReference>{current.revision}</BidiReference></span>{current.is_demo && <span>{t.demo}</span>}</span>}
         actions={[{id:"save",label:busy ? t.working : current.status==='published'?t.saveRevision:t.save,phoneLabel:t.saveShort,icon:Save,primary:true,busy,disabled:uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3),onSelect:() => void run(save)}]}
         status={<span role="status">{dirty ? t.unsaved : notice || (current.status==='published'?t.published:t.saved)}</span>}
         nav={<Segmented semantics="tabs" label={t.newListing} locale={locale === "ar" ? "ar" : "en"} value={String(step)} onValueChange={value => setStep(Number(value))}
-          options={labels.map((label, i) => {const Icon = [ClipboardList, ShieldCheck, Images, Send][i]; return {value: String(i), label, icon: <Icon />, id: `listing-step-tab-${i}`, controls: "listing-step-panel"};})} />}
+          options={labels.map((label, i) => {const Icon = [ClipboardList, ShieldCheck, Images, Send][i]; return {value: String(i), label, icon: <Icon className={Icon === Send ? "bt-directional" : undefined} />, id: `listing-step-tab-${i}`, controls: "listing-step-panel"};})} />}
       />
       {!organization &&
         session &&
@@ -622,9 +625,11 @@ function DraftEditor({
                   >
                   {t.photoSafety}
                 </Checkbox>
-                <label className={`le-upload ${!safe ? "le-disabled" : ""}`}>
-                  {t.addPhoto}
+                <div className="le-upload">
                   <input
+                    ref={photoInput}
+                    className="bt-sr-only"
+                    tabIndex={-1}
                     aria-label={t.addPhoto}
                     type="file"
                     accept="image/jpeg,image/png"
@@ -634,7 +639,15 @@ function DraftEditor({
                       e.target.value = "";
                     }}
                   />
-                </label>
+                  <Button
+                    raised
+                    variant="outline"
+                    disabled={!editable || busy || uploadUncertain || uploadNeedsReview || !safe}
+                    onClick={() => photoInput.current?.click()}
+                  >
+                    {t.addPhoto}
+                  </Button>
+                </div>
                 <div className="le-photo-grid">
                   {current.photo_ids.map((asset, index) => (
                     <article key={asset} className="le-photo-item">
@@ -708,9 +721,11 @@ function DraftEditor({
               <section className="le-panel">
                 <h2>{t.privateDocuments}</h2>
                 <p>{t.documentHint}</p>
-                <label className="le-upload">
-                  {t.addDocument}
+                <div className="le-upload">
                   <input
+                    ref={documentInput}
+                    className="bt-sr-only"
+                    tabIndex={-1}
                     type="file"
                     aria-label={t.addDocument}
                     accept="image/jpeg,image/png,application/pdf"
@@ -720,7 +735,15 @@ function DraftEditor({
                       e.target.value = "";
                     }}
                   />
-                </label>
+                  <Button
+                    raised
+                    variant="outline"
+                    disabled={!editable || busy || uploadUncertain || uploadNeedsReview}
+                    onClick={() => documentInput.current?.click()}
+                  >
+                    {t.addDocument}
+                  </Button>
+                </div>
                 {media.error && (
                   <Failure
                     error={media.error}
@@ -856,7 +879,7 @@ function DraftEditor({
                   }
                   onClick={() => void run(publish)}
                 >
-                  <Send aria-hidden="true" />{busy ? t.publishing : t.publish}
+                  <Send className="bt-directional" aria-hidden="true" />{busy ? t.publishing : t.publish}
                 </Button>
               </div>
             </section>
@@ -898,7 +921,7 @@ function DraftEditor({
           <p className="le-aside-note">{t.emptyBody}</p>
         </aside>
       </div>
-      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <BidiReference>{entry.revision}</BidiReference></strong><p>{entry.reason}</p><p>{t.actor} <BidiReference>{entry.actor_id}</BidiReference> · <time dateTime={entry.created_at}>{formatDateTime(entry.created_at,locale,t.notSet)}</time></p><p>{t.price}: <BidiReference>{entry.before_facts.price_minor===null?t.notSet:money(entry.before_facts.price_minor)}</BidiReference><ArrowRight className="le-directional" aria-hidden="true" /><BidiReference>{entry.after_facts.price_minor===null?t.notSet:money(entry.after_facts.price_minor)}</BidiReference></p></li>)}</ul></Card>}
+      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <BidiReference>{entry.revision}</BidiReference></strong><p>{entry.reason}</p><p>{t.actor} <BidiReference>{entry.actor_id}</BidiReference> · <time dateTime={entry.created_at}>{formatDateTime(entry.created_at,locale,t.notSet)}</time></p><p>{t.price}: <BidiReference>{entry.before_facts.price_minor===null?t.notSet:money(entry.before_facts.price_minor)}</BidiReference><ArrowRight className="bt-directional" size={16} aria-hidden="true" /><BidiReference>{entry.after_facts.price_minor===null?t.notSet:money(entry.after_facts.price_minor)}</BidiReference></p></li>)}</ul></Card>}
       <footer className="le-editor-footer">
         <Button raised
           variant="outline"
@@ -909,7 +932,7 @@ function DraftEditor({
               ?.scrollTo({ top: 0, behavior: "instant" });
           }}
         >
-          {labels[(step + 1) % 4]}<ArrowRight className="le-directional" aria-hidden="true" />
+          {labels[(step + 1) % 4]}<ArrowRight className="bt-directional" size={16} aria-hidden="true" />
         </Button>
         <Button raised
           disabled={busy || uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3)}

@@ -9,6 +9,7 @@ export default {
   dictionaries: { en, ar },
   gateway: [
     {service:'identity',path:'/v1/public-profiles/:id',methods:['GET'],roles:['public']},
+    {service:'identity',path:'/v1/public-seller-pages',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/brand-options/brands',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/brand-options/brands/:brand',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/brand-options/brands/:brand/:kind/:option',methods:['PUT'],roles:['brand']},
