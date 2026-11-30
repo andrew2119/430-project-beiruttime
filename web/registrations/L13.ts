@@ -23,6 +23,8 @@ export default {
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/receipts',methods:['GET'],roles:['buyer',...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/releases/reviewable',methods:['GET'],roles:['buyer']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/refunds',methods:['GET'],roles:['buyer']},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/payout-recipients',methods:['GET','POST'],roles:['private_seller']},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/payout-recipients/operations/:id',methods:['GET'],roles:['private_seller']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'catalog',path:'/v1/me/withdrawals',methods:['GET'],roles:[...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'catalog',path:'/v1/listings/:id/withdrawals',methods:['POST'],roles:[...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'catalog',path:'/v1/listings/:id/withdrawals/current',methods:['GET'],roles:[...sellers]},

@@ -9,7 +9,9 @@ import { readFocusIndicator } from '../helpers/focus-indicator';
  * styles/base.css the shared ring would outline the whole page.
  */
 
-const SITE_FOCUS = 'main h1[tabindex="-1"], main#main-content[tabindex="-1"]';
+/** The content frame always carries tabindex -1 and the shell gives the page's
+ *  heading the same, so the focus the site moved is whichever of the two holds it. */
+const SITE_FOCUS = 'main h1[tabindex="-1"]:focus, main#main-content[tabindex="-1"]:focus';
 
 async function open(page: Page, baseURL: string | undefined, path: string) {
   await page.context().addCookies([{ name: 'bt-theme', value: 'light', url: baseURL! }]);
@@ -17,16 +19,16 @@ async function open(page: Page, baseURL: string | undefined, path: string) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Opens the watches page from the home page with the keyboard, the way a
- *  keyboard user follows a navigation link. */
+/** Opens Official care from Watches with the keyboard, the way a keyboard user
+ *  follows a navigation link to a new page. */
 async function followWithKeyboard(page: Page) {
-  await page.locator('a[href="/en/watches"]:visible').first().focus();
+  await page.locator('a[href="/en/services"]:visible').first().focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/en\/watches$/);
+  await expect(page).toHaveURL(/\/en\/services$/);
 }
 
 test('the page the site focuses after a keyboard page change draws no ring', async ({ page, baseURL }) => {
-  await open(page, baseURL, '/en');
+  await open(page, baseURL, '/en/watches');
   await followWithKeyboard(page);
   const focused = page.locator(SITE_FOCUS);
   await expect(focused).toBeFocused();
@@ -36,22 +38,25 @@ test('the page the site focuses after a keyboard page change draws no ring', asy
 });
 
 test('a control reached with Tab after a page change still shows its ring', async ({ page, baseURL }) => {
-  await open(page, baseURL, '/en');
+  await open(page, baseURL, '/en/watches');
   await followWithKeyboard(page);
-  await expect(page.locator(SITE_FOCUS)).toBeFocused();
+  // While the new page loads, the frame holds focus and has nothing to Tab to.
+  await expect(page.locator('main h1[tabindex="-1"]')).toBeFocused();
   await page.keyboard.press('Tab');
   const reached = await page.evaluate(() => {
     const active = document.activeElement;
     return active instanceof HTMLElement && active.matches('a[href], button, input, select, textarea, [role=tab], [role=button]');
   });
   expect(reached, 'Tab from the focused page reaches a control').toBe(true);
+  // Read the ring once it has finished drawing in, as the shared focus ring spec does.
+  await page.evaluate(() => Promise.all((document.activeElement?.getAnimations() ?? []).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))));
   const painted = (await page.evaluate(readFocusIndicator, undefined))!;
   expect(painted.focusVisible).toBe(true);
   expect(painted.ratio, JSON.stringify(painted)).toBeGreaterThanOrEqual(3);
 });
 
 test('a heading or page region focused by script never shows the ring', async ({ page, baseURL }) => {
-  await open(page, baseURL, '/en');
+  await open(page, baseURL, '/en/watches');
   await page.keyboard.press('Tab');
   const painted = await page.evaluate(() => ['h1', 'h2', 'main'].map(tag => {
     const node = document.createElement(tag);
