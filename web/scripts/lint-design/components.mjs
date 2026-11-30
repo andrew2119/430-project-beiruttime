@@ -117,6 +117,7 @@ export const SHARED_COMPONENTS = [
   {name:'Card', from, doc, recipes:['bt-card']},
   {name:'Badge', from, doc, recipes:['bt-badge', 'ui-badge']},
   {name:'StatusBadge', from, doc, recipes:['bt-badge', 'ui-badge']},
+  {name:'StatusWord', from, doc, recipes:['bt-status-word']},
   {name:'Facts', from, doc, recipes:['bt-facts', 'bt-fact']},
   {name:'State', from, doc, recipes:['bt-state']},
   {name:'Skeleton', from, doc, recipes:['bt-skeleton', 'ui-skeleton']},
@@ -132,6 +133,7 @@ export const SHARED_COMPONENTS = [
   {name:'WatchImage', from, doc, native:[{tag:'img'}], recipes:['bt-media', ...IMAGE]},
   {name:'ScrollRegion', from, doc, recipes:['bt-scroll', 'ui-scroll-box']},
   {name:'Fold', from, doc, recipes:['bt-fold']},
+  {name:'GrowingList', from, doc, recipes:['bt-growing-list']},
   {name:'Segmented', from, doc, recipes:['bt-segmented', 'bt-segment']},
 ];
 

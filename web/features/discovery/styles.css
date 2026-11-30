@@ -17,7 +17,7 @@
 .discovery-results-head { display:flex; align-items:start; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-gap-content); }
 .discovery-results-head h2 { font-size:1rem; font-weight:var(--ds-weight-heavy); }
 .discovery-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr)); gap:var(--ds-space-4); }
-.discovery-watch-card { min-inline-size:0; overflow:hidden; border:1px solid var(--border); border-radius:var(--radius-2xl); background:var(--card); box-shadow:var(--ds-shadow-small); }
+.discovery-watch-card { min-inline-size:0; }
 .discovery-card-copy { display:grid; gap:var(--ds-space-3); padding:0.875rem; }
 .discovery-card-copy h3 { font-size:0.8125rem; line-height:1.5; font-weight:var(--ds-weight-strong); overflow-wrap:anywhere; }
 .discovery-card-copy p { font-size:var(--ds-control-text); color:var(--muted-foreground); }

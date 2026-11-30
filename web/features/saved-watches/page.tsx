@@ -15,6 +15,7 @@ import { useLocale } from '@/shell/locale-context';
 import { savedAlertsRead, savedBase, savedRead } from './read';
 import { SavedTabs } from './tabs';
 import { copy } from './copy';
+import { retryFailed } from '@/lib/retry';
 
 type Copy = typeof copy.en;
 type Pending = {path:string;method:'PUT'|'POST';command:SaveCommand|AlertCommand};
@@ -105,7 +106,7 @@ function SavedView({access}:{access:string}) {
   return <PageFrame><PageHeader title={c.title} lead={c.intro} count={!denied && read.data?formatNumber(read.data.total,locale):undefined} tabs={<SavedTabs value="saved"/>} actions={<Button raised variant="outline" disabled={sending} onClick={refresh}>{c.refresh}</Button>}/><PageBody>
     {denied?<State kind="locked" title={c.denied} body={c.deniedBody}><ButtonLink raised href={`/${locale}/account`}>{c.account}</ButtonLink></State>:<div className="saved-stack">
       {pending && !sending && <State kind="error" title={c.pending} body={c.pendingBody}><Button raised onClick={()=>void send(pending)}>{c.retry}</Button></State>}
-      {!pending && (error || read.isError || updates.isError) ? <State kind="error" title={stale?c.stale:c.error} body={stale?c.staleBody:c.errorBody}><Button raised disabled={sending} onClick={()=>{setError(null);refresh();}}>{c.retry}</Button></State> : null}
+      {!pending && (error || read.isError || updates.isError) ? <State kind="error" title={stale?c.stale:c.error} body={stale?c.staleBody:c.errorBody}><Button raised disabled={sending} onClick={()=>{setError(null);void retryFailed(read,updates);}}>{c.retry}</Button></State> : null}
       {read.isPending && <><State kind="loading" title={c.loading} body={c.loadingBody}/><RowSkeleton/></>}
       {updates.data && updates.data.items.length>0 && <Card as="section" className="saved-item">
         <CardHead title={c.updates} icon={Bell} count={updates.data.unread?formatNumber(updates.data.unread,locale):undefined}/>
