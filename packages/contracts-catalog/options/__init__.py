@@ -71,6 +71,8 @@ class DialDetails(Contract):
     markers: Localized
     provenance: Literal["original", "aftermarket"]
     source_reference: Text
+    # The dial face colour the preview shows for this design. Absent leaves the model's own dial.
+    swatch: Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")] | None = None
 
 
 class SophisticationDetails(Contract):

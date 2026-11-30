@@ -13,10 +13,11 @@ const SURFACES = {metal:{metalness:1,roughness:0.22},brushed:{metalness:0.95,rou
 // Only a plain six-digit colour reaches the renderer; anything else leaves the model's own finish.
 const colour = (value:unknown) => typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?value:undefined;
 
-// A part with no choice keeps the model's own look. A colour choice wins over the material's colour.
+// A part with no choice keeps the model's own look. A dial design's colour wins over the dial material's,
+// and a colour choice wins over both.
 export function previewAppearance(choices:PreviewChoice[]):PreviewAppearance {
   const appearance:PreviewAppearance={};
-  for(const kind of ['material','color'] as const) {
+  for(const kind of ['material','dial','color'] as const) {
     for(const choice of choices) {
       const part=PARTS[choice.component];
       if(choice.kind!==kind||!part)continue;

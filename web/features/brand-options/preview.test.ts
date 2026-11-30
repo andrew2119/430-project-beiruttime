@@ -22,6 +22,14 @@ describe('component-bound preview appearance',()=>{
     expect(previewAppearance([material('case',{swatch:'#c9a35c'})]).case).toEqual({color:'#c9a35c'});
     expect(previewAppearance([material('case',{})])).toEqual({});
   });
+  it('paints the dial face with a dial design, under a colour choice and over the dial material',()=>{
+    const design=(swatch?:string):PreviewChoice=>({kind:'dial',component:'dial',details:{dial:text,hands:text,markers:text,provenance:'original',source_reference:'arz-dial-01',...(swatch?{swatch}:{})}});
+    expect(previewAppearance([design('#c4c7cc')])).toEqual({dial:{color:'#c4c7cc'}});
+    expect(previewAppearance([design('#e8dcc0')]).dial).not.toEqual(previewAppearance([design('#c4c7cc')]).dial);
+    expect(previewAppearance([material('dial',{swatch:'#f1ead8',surface:'gloss'}),design('#4a3426')]).dial).toEqual({color:'#4a3426',metalness:0.1,roughness:0.12});
+    expect(previewAppearance([design('#4a3426'),color('dial','#1b2f55')]).dial).toEqual({color:'#1b2f55'});
+    expect(previewAppearance([design()])).toEqual({});
+  });
   it('ignores injected CSS values rather than passing them to the renderer',()=>{
     expect(previewAppearance([color('case','url(https://invalid.example/pixel)')])).toEqual({});
   });

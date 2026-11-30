@@ -626,6 +626,19 @@
             "minLength": 1,
             "title": "Source Reference",
             "type": "string"
+          },
+          "swatch": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Swatch"
           }
         },
         "required": [

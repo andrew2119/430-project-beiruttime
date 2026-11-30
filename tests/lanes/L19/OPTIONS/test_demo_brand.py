@@ -42,6 +42,21 @@ def test_each_part_offers_materials_and_colours_with_listed_prices(part):
         assert all(isinstance(d['details']['price_change_usd_minor'], int) for d in offered)
 
 
+def test_the_dial_tab_offers_dial_designs_that_each_change_the_dial_face():
+    _, rows = seed.plan(DATA)
+    designs = [d for k, _, d in rows if k == 'dial']
+    assert len(designs) >= 3 and all(d['component'] == 'dial' for d in designs)
+    swatches = [d['details']['swatch'].lower() for d in designs]
+    assert len(set(swatches)) == len(swatches)
+
+
+def test_a_dial_design_without_a_swatch_keeps_its_stored_shape():
+    details = {'dial': {'en': 'Sector', 'ar': 'قطاعي'}, 'hands': {'en': 'Leaf', 'ar': 'ورقية'},
+               'markers': {'en': 'Baton', 'ar': 'خطية'}, 'provenance': 'original', 'source_reference': 'arz-dial-sector'}
+    assert seed.validator('dial')(details, 'dial') == details
+    assert seed.validator('dial')({**details, 'swatch': '#c4c7cc'}, 'dial')['swatch'] == '#c4c7cc'
+
+
 def test_no_visible_wording_reads_as_test_data():
     visible = ' '.join(texts(DATA)).lower()
     assert 'sample' not in visible and 'synthetic' not in visible and 'fixture' not in visible
