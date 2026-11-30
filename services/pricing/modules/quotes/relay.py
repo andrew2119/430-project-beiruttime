@@ -26,7 +26,9 @@ async def run(app, stop):
             current = jwt.encode({'sub': 'pricing', 'type': 'service', 'aud': 'communications',
                 'iss': app.state.settings.auth_issuer, 'iat': now, 'exp': now + 60}, private, algorithm='RS256')
         return {'Authorization': 'Bearer ' + current}
-    relay = OutboxRelay(app.state.pool, {'communications': InboxDestination(app.state.communications)}, headers=headers)
+    inbox = InboxDestination(app.state.communications)
+    # Offer notices have their own destination; the older notice destination stays switched off.
+    relay = OutboxRelay(app.state.pool, {'communications': inbox, 'offer-notices-v1': inbox}, headers=headers)
     while not stop.is_set():
         # Missing credentials leave due intent untouched; configuration recovery must
         # not wait behind hours of avoidable unauthorized-delivery backoff.

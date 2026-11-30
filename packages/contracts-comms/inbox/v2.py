@@ -12,6 +12,16 @@ class QuoteCreatedV3(NoticeInput):
     resource_revision: StrictInt = Field(ge=1)
 
 
+OFFER_NOTICE_KINDS = ('offer_received', 'offer_accepted', 'offer_declined', 'offer_countered')
+
+
+class OfferNoticeV1(NoticeInput):
+    """One offer news item for one person: the seller hears a new offer, the buyer hears its answer."""
+    kind: Literal['offer_received', 'offer_accepted', 'offer_declined', 'offer_countered']
+    resource_revision: StrictInt = Field(ge=1)
+    required: Literal[True] = True
+
+
 class PaymentActionRequiredV3(Contract):
     order_id: UUID
     buyer_id: UUID
@@ -39,6 +49,7 @@ OPERATIONS = {
     'orders.payment-action-required.v3': ('orders', PaymentActionRequiredV3),
     'pricing.quote-created.v3': ('pricing', QuoteCreatedV3),
     'auction.outbid.v2': ('auction', OutbidV2),
+    'pricing.offer-notice.v1': ('pricing', OfferNoticeV1),
     'payment_notice_receipt': ('POST', '/internal/v3/payment-notices'),
     'payment_notice_lookup': ('GET', '/internal/v2/inbox/payment-notices/{event_id}'),
 }

@@ -264,3 +264,48 @@ async def test_reservation_fee_preview_survives_the_quote_lifetime(api):
         order[field] = value
         assert (await client.get(path, headers=headers())).json()['quote']['status'] == 'binding_mismatch'
         order[field] = kept
+
+
+def offer_event(kind, offer_id, **patch):
+    now = datetime.now(timezone.utc).isoformat()
+    return {'id': str(uuid4()), 'type': 'pricing.offer-notice.v1', 'source': 'pricing', 'subject': str(offer_id), 'time': now,
+        'request_id': 'proof', 'data': {'occurrence_id': f'offer:{offer_id}:{kind}:1', 'recipient_id': str(ALICE), 'kind': kind,
+        'resource_id': str(offer_id), 'resource_revision': 1, 'resource_owner_id': str(ALICE), 'event_time': now,
+        'required': True, 'sample': True, **patch}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('kind', ['offer_received', 'offer_accepted', 'offer_declined', 'offer_countered'])
+async def test_offer_notice_reaches_its_party_once_and_opens_the_current_offer(api, kind):
+    # Regression: making or answering an offer left nobody a notice; each offer change now reaches its one party once.
+    app, client, token = api
+    offer_id, shop = uuid4(), uuid4()
+    payload, service_headers = offer_event(kind, offer_id), {'Authorization': 'Bearer ' + token()}
+    assert (await client.post(EVENTS, json=payload, headers=service_headers)).json() == {'accepted': True}
+    assert (await client.post(EVENTS, json={**payload, 'id': str(uuid4())}, headers=service_headers)).status_code == 200
+    assert (await client.post(EVENTS, json=payload, headers={'Authorization': 'Bearer ' + token('orders')})).status_code == 403
+    inbox = (await client.get('/v1/inbox', headers=headers())).json()
+    assert [(item['kind'], item['resource_id'], item['required']) for item in inbox['items']] == [(kind, str(offer_id), True)]
+    assert (await client.get('/v1/inbox', headers=headers(token='bob'))).json()['items'] == []
+    path = '/v1/inbox/' + inbox['items'][0]['id'] + '/destination'
+    seen = []
+
+    def pricing(reply):
+        def answer(request):
+            seen.append(request.url.path)
+            return reply
+        return DependencyClient('pricing', 'http://pricing', transport=httpx.MockTransport(answer))
+
+    # The buyer, and a private seller, open their own offers; a shop's seller opens the shop's offers.
+    for reply, url in ((httpx.Response(200, json={'party': 'buyer', 'organization_id': None}), '/offers'),
+                       (httpx.Response(200, json={'party': 'seller', 'organization_id': None}), '/offers'),
+                       (httpx.Response(200, json={'party': 'seller', 'organization_id': str(shop)}), '/offers?organization_id=' + str(shop))):
+        await app.state.pricing.aclose()
+        app.state.pricing = pricing(reply)
+        assert (await client.get(path, headers=headers())).json() == {'url': url, 'historical_revision': 1}
+    # Pricing checks current access: an offer this person can no longer see, or an unreadable answer, opens nothing.
+    for reply in (httpx.Response(403), httpx.Response(200, json={'party': 'seller', 'organization_id': 'not-a-shop'})):
+        await app.state.pricing.aclose()
+        app.state.pricing = pricing(reply)
+        assert (await client.get(path, headers=headers())).status_code == 503
+    assert set(seen) == {'/v1/offers/' + str(offer_id)}

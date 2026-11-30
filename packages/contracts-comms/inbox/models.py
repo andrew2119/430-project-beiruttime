@@ -7,7 +7,8 @@ from bt_contracts_core.models import Contract
 class NoticeInput(Contract):
     occurrence_id: str = Field(min_length=1, max_length=160)
     recipient_id: UUID
-    kind: Literal['quote_ready', 'bid_accepted', 'outbid', 'reservation_ready', 'payment_required', 'case_update']
+    kind: Literal['quote_ready', 'bid_accepted', 'outbid', 'reservation_ready', 'payment_required', 'case_update',
+                  'offer_received', 'offer_accepted', 'offer_declined', 'offer_countered']
     resource_id: UUID
     resource_revision: StrictInt | None = Field(default=None, ge=1)
     resource_owner_id: UUID

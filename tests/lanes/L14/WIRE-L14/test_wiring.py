@@ -112,7 +112,12 @@ def test_packaging_rejects_escape_before_writing(runtime, tmp_path):
 
 def test_unsubscribed_destinations_stay_disabled():
     manifest = json.loads((ROOT / 'contracts/registrations/L14.json').read_text())
-    assert all(not item['enabled'] for item in manifest['wiring']['destinations'].values())
+    destinations = manifest['wiring']['destinations']
+    unsubscribed = {'pricing-notices-v2', 'accepted-quotes-v1', 'committed-quotes-v3'}
+    assert all(destinations[name] == {'enabled': False, 'reason': 'receiver_subscription_required'} for name in unsubscribed)
+    # The only switched-on destination names the receiver that subscribed to exactly its events.
+    assert {name: item for name, item in destinations.items() if name not in unsubscribed} == {'offer-notices-v1': {
+        'enabled': True, 'receiver': 'communications:/internal/v1/inbox/events', 'events': ['pricing.offer-notice.v1']}}
     fixtures = manifest['wiring']['fixtures']
     assert {item['state'] for item in fixtures} == {'succeeded', 'denied', 'stale', 'pending'}
     assert len({item['operation_id'] for item in fixtures}) == 1

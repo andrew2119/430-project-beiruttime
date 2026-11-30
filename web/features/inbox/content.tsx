@@ -21,7 +21,7 @@ type Copy = typeof en;
 const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const ORDER = new RegExp(`^/buying\\?reservation_id=(${ID})$`);
 // Exactly the destinations the inbox service sends; anything else stays on the inbox.
-const OPENS = new RegExp(`^/(prices\\?quote_id=${ID}|watches/${ID}|buyer|seller/verification|operations/verification)$`);
+const OPENS = new RegExp(`^/(prices\\?quote_id=${ID}|watches/${ID}|buyer|seller/verification|operations/verification|offers|offers\\?organization_id=${ID})$`);
 /** The web page a notice's current record opens on, or null when the web serves no such page.
  * A reservation notice opens its order, where the person pays. */
 export function noticePath(url:string):string|null {
@@ -31,7 +31,7 @@ export function noticePath(url:string):string|null {
 }
 /** The one direct action each notice offers, named for what the person does next. */
 export function noticeAction(kind:Notice['kind'],copy:Copy):string {
-  return {quote_ready:copy.openFeePreview,bid_accepted:copy.openWatch,outbid:copy.bidAgain,reservation_ready:copy.payNow,payment_required:copy.payNow,case_update:copy.openRecord}[kind];
+  return {quote_ready:copy.openFeePreview,bid_accepted:copy.openWatch,outbid:copy.bidAgain,reservation_ready:copy.payNow,payment_required:copy.payNow,case_update:copy.openRecord,offer_received:copy.openOffers,offer_accepted:copy.openOffers,offer_declined:copy.openOffers,offer_countered:copy.openOffers}[kind];
 }
 export function InboxContent({locale,scope,status,data,preferences,preferencesUnavailable,opens,pending,failed,refused,refreshing,hasPrevious,onRefresh,onPrevious,onNext,onPreference,onMark,onOpen,onRetry}:InboxContentProps) {
   const copy=locale==='ar'?ar:en;

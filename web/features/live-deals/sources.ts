@@ -48,6 +48,7 @@ export function viewerOf(session: Session): Viewer {
 }
 
 const scoped = (path: string, shop: string | null) => (shop ? `${path}${path.includes('?') ? '&' : '?'}organization_id=${encodeURIComponent(shop)}` : path);
+// Offer notices stay out: their pop-ups already come from the offer lists, so one change pops once.
 const NOTICES: ReadonlySet<Notice['kind']> = new Set(['outbid', 'reservation_ready', 'payment_required', 'case_update']);
 
 export function noticeRows(items: Notice[]): Row[] {

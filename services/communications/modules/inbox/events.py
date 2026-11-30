@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from bt_runtime.app.db import unit_of_work
 from bt_events import consume
 from bt_contracts_core.models import EventEnvelope
-from bt_contracts.comms.inbox.v2 import PaymentActionRequiredV3, QuoteCreatedV3
+from bt_contracts.comms.inbox.v2 import OfferNoticeV1, PaymentActionRequiredV3, QuoteCreatedV3
 from bt_contracts.comms.bid_notices.v2 import OutbidV2
 from bt_contracts.comms.inbox.models import NoticeInput
 from bt_contracts.service.directory.events import CareEventData, PRODUCERS as CARE_PRODUCERS
@@ -54,6 +54,18 @@ async def option_receipt(tx, event):
     # Brand option events are receipt-only for the same reason.
     option_events.OptionEventData.model_validate(event.data)
 
+async def offer_notice(tx, event):
+    # Offer news names its one recipient, who must be a party to the offer it opens.
+    try:
+        data = OfferNoticeV1.model_validate(event.data)
+    except ValidationError:
+        raise invalid_notice() from None
+    if event.subject != str(data.resource_id) or data.recipient_id != data.resource_owner_id:
+        conflict()
+    await persist_notice(tx, event.source, data)
+
+OFFER_NOTICE = 'pricing.offer-notice.v1'
+
 # Receipt-only types: accepted once, with or without the notice receipt tables, and never turned into a notice.
 RECEIPT_ONLY = {*CARE_PRODUCERS, *option_events.EVENT_TYPES}
 
@@ -67,6 +79,7 @@ def handlers():
             'orders.payment-action-required.v3': ('orders', payment_required),
             'auction.outbid.v2': ('auction', outbid),
             'pricing.quote-created.v3': ('pricing', quote_created),
+            OFFER_NOTICE: ('pricing', offer_notice),
             **{kind: (source, care_receipt) for kind, source in CARE_PRODUCERS.items()},
             **{kind: (option_events.SOURCE, option_receipt) for kind in option_events.EVENT_TYPES}}
 
@@ -161,7 +174,7 @@ async def receive(event: EventEnvelope, request: Request):
     fingerprint = hashlib.sha256(json.dumps(facts, sort_keys=True).encode()).hexdigest()
     async with unit_of_work(request.app.state.pool, lock_key='notice-events') as tx:
         if not await receipt_schema_ready(tx):
-            if event.type not in {*NOTICE_TYPES, 'pricing.quote-reviewed.v1', *RECEIPT_ONLY}:
+            if event.type not in {*NOTICE_TYPES, 'pricing.quote-reviewed.v1', OFFER_NOTICE, *RECEIPT_ONLY}:
                 raise HTTPException(503)
             try:
                 accepted = await consume(tx, 'L07.inbox', event, registration[1])

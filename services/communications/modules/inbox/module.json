@@ -16,6 +16,7 @@
   "migrations": [
     "migrations/L07_0001_inbox.sql",
     "migrations/L07_0002_payment_notice.sql",
-    "migrations/L07_0003_bid_bridge.sql"
+    "migrations/L07_0003_bid_bridge.sql",
+    "migrations/L07_0004_offer_notices.sql"
   ]
 }
