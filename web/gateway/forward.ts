@@ -46,7 +46,7 @@ export async function forward(request: Request, context: { params: Promise<{ ser
   const headers=new Headers();
   // Identity's own CSRF guard must receive the browser origin already validated here.
   if(validatedOrigin) headers.set('Origin',validatedOrigin);
-  for(const key of ['Authorization','Content-Type','Idempotency-Key','If-Match','If-None-Match','Accept-Language']) { const value=request.headers.get(key); if(value) headers.set(key,value); }
+  for(const key of ['Authorization','Content-Type','Idempotency-Key','If-Match','If-None-Match','Accept-Language','X-Content-SHA256']) { const value=request.headers.get(key); if(value) headers.set(key,value); }
   const allowed=boundaryCookies(service,endpoint.forwardCookies);
   if(allowed.length) {
     // A sample tab names its session slot; only that slot's refresh cookie travels with it.

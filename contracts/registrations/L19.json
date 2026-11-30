@@ -1,1 +1,32 @@
-{"version":1,"lane":"L19","contracts":[{"namespace":"service.authorized-work.v1","path":"packages/contracts-service/authorized-work","fixtures":["packages/contracts-service/authorized-work/fixtures.v1.json"]}]}
+{
+  "version": 1,
+  "lane": "L19",
+  "contracts": [
+    {
+      "namespace": "identity.two-factor.v1",
+      "path": "packages/contracts-identity/two-factor",
+      "fixtures": [
+        "packages/contracts-identity/two-factor/fixtures.json"
+      ]
+    },
+    {
+      "namespace": "identity.data-requests.v1",
+      "path": "packages/contracts-identity/data-requests",
+      "fixtures": [
+        "packages/contracts-identity/data-requests/fixtures.json"
+      ]
+    },
+    {
+      "namespace": "service.authorized-work.v1",
+      "path": "packages/contracts-service/authorized-work",
+      "fixtures": [
+        "packages/contracts-service/authorized-work/fixtures.v1.json"
+      ]
+    },
+    {
+      "namespace": "trust.fraud-signals.v1",
+      "path": "packages/contracts-trust/fraud-signals",
+      "fixtures": []
+    }
+  ]
+}

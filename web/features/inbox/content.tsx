@@ -5,6 +5,7 @@ import { AnimatedList, Badge, Button, ButtonLink, Card, formatNumber, RowSkeleto
 import type { NoticePreferences } from './reads';
 import en from './en.json';
 import ar from './ar.json';
+import { EmailNoticesCard } from './email-link';
 export type InboxStatus = 'loading'|'ready'|'denied'|'unavailable';
 export type NoticeAction = 'read'|'clear';
 /** Where the last try at opening a notice stands: on its way, not reached this time, or a page the web does not serve. */
@@ -60,6 +61,7 @@ export function InboxContent({locale,scope,status,data,preferences,preferencesUn
       </article></Card>;}}
     </AnimatedList>}
     <nav className="l22-inbox-actions" aria-label={copy.pages}><Button variant="outline" disabled={!hasPrevious||blocked||refreshing} onClick={onPrevious}>{copy.previousPage}</Button><Button variant="outline" disabled={!data?.next_cursor||blocked||refreshing} onClick={()=>{if(data?.next_cursor)onNext(data.next_cursor);}}>{copy.loadMore}</Button></nav>
+    <EmailNoticesCard locale={locale} blocked={blocked}/>
     <Card><section className="l22-inbox-notice" aria-labelledby="inbox-reports"><h2 id="inbox-reports" className="bt-heading">{copy.myReports}</h2><p className="bt-text">{copy.myReportsBody}</p></section></Card>
   </div>;
 }
@@ -89,7 +91,7 @@ export function BusinessInboxContent({locale,scope,organizationId,ordinal,status
         <div className="l22-inbox-actions"><Badge>{copy.teamNotice}</Badge><span className="bt-text">{notice.read_at?copy.read:copy.unread}</span></div>
         <h3 className="bt-heading">{copy[notice.kind]}</h3>
         <p className="bt-text">{copy.eventTime}: <time dateTime={notice.event_time}>{formatDateTime(notice.event_time,locale)}</time></p>
-        <div className="l22-inbox-actions"><ButtonLink raised href={`/${locale}/business/work`}>{copy.openCareJobs}</ButtonLink>{!notice.read_at&&<Button raised variant="outline" disabled={blocked} onClick={()=>onMark(notice,'read')}>{copy.markRead}</Button>}<Button raised variant="outline" disabled={blocked} onClick={()=>onMark(notice,'clear')}>{copy.clearNotice}</Button></div>
+        <div className="l22-inbox-actions"><ButtonLink raised href={`/${locale}/business/work?organization_id=${encodeURIComponent(organizationId)}`}>{copy.openCareJobs}</ButtonLink>{!notice.read_at&&<Button raised variant="outline" disabled={blocked} onClick={()=>onMark(notice,'read')}>{copy.markRead}</Button>}<Button raised variant="outline" disabled={blocked} onClick={()=>onMark(notice,'clear')}>{copy.clearNotice}</Button></div>
       </article></Card>}
     </AnimatedList>}
     <nav className="l22-inbox-actions" aria-label={copy.businessPages}><Button raised variant="outline" disabled={!hasPrevious||blocked||refreshing} onClick={onPrevious}>{copy.previousPage}</Button><Button raised variant="outline" disabled={!data?.next_cursor||blocked||refreshing} onClick={()=>{if(data?.next_cursor)onNext(data.next_cursor);}}>{copy.loadMore}</Button></nav>

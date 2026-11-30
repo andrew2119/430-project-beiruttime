@@ -5,6 +5,7 @@ const en={
   refunds:'Refunds',refundsLead:'Refunds of what you paid. Fees already collected are not refunded.',noRefunds:'No refunds',noRefundsBody:'A refund appears here once one is started.',
   payouts:'Payouts',payoutsLead:'See where the money for each sale stands.',noPayouts:'No paid sales yet',noPayoutsBody:'Paid sales appear here.',
   simulated:'Demo amounts. No real money moved.',delivery:'Delivery',openOrder:'View order',amount:'Amount',recordedAt:'Recorded',
+  refundsDue:'Refunds to carry out',yourRefunds:'Your refunds',due_returned:'Watch received back',due_cancelled:'Cancellation accepted',since_returned:'Return receipt recorded on',since_cancelled:'Cancellation asked on',refundBuyer:'Refund the buyer',nameLoading:'Loading the watch name.',nameFailed:'The watch name could not be loaded, so this refund is waiting.',refundAsk:'Refund this amount to the buyer? It cannot be undone.',confirmRefund:'Confirm refund',keepRefund:'Not now',refundCarried:'Refund recorded. The order now shows it as refunded.',refundChanged:'This order changed. Check the list again.',refundFailed:'The refund is not confirmed. Try again; it will not be made twice.',
   refund_pending:'Waiting for confirmation',refund_confirmed:'Refunded',refund_review:'Being checked',
   payout_review:'Payment records are being checked',payout_refunded:'Refunded to the buyer',payout_paid:'Paid out',payout_confirming:'Payout waiting for confirmation',payout_on_hold:'On hold',payout_awaiting_receipt:'Waiting for the buyer to receive the watch',payout_window_open:'The buyer can still report a problem',payout_due:'Payout not made yet',
   price:'Price',fee:'Fee taken',paidOut:'Paid to you',paidAt:'Paid out on',closesAt:'Problem window closes',
@@ -19,7 +20,7 @@ const en={
   invalid:'Fill in the watch, condition, place, and a real date and time.',future:'Check the date and time. They cannot be in the future or before the handover.',
   operator:'No one is assigned to help with this order yet. Nothing was recorded.',
   assurance:'The business check is not available or not confirmed. Nothing was recorded.',stale:'This order changed. Check the details above, then save again.',failed:'The record is not confirmed. Try again; it will not be saved twice.',
-  orderLinks:'More about your orders',newest:'Only the newest records are shown.',
+  orderLinks:'More about your orders',jobChanges:'Job changes',newest:'Only the newest records are shown.',
 };
 const ar:typeof en={
   receipts:'الإيصالات',receiptsLead:'افتح إيصال أي طلب سُجّلت له دفعة.',openReceipt:'عرض الإيصال',noReceipts:'لا إيصالات بعد',noReceiptsBody:'يظهر الإيصال بعد تأكيد الدفع.',
@@ -28,6 +29,7 @@ const ar:typeof en={
   refunds:'المبالغ المستردة',refundsLead:'استرداد ما دفعته. الرسوم المحصّلة لا تُسترد.',noRefunds:'لا مبالغ مستردة',noRefundsBody:'يظهر الاسترداد هنا عند بدئه.',
   payouts:'الدفعات للبائع',payoutsLead:'اطّلع على وضع المال لكل عملية بيع.',noPayouts:'لا مبيعات مدفوعة بعد',noPayoutsBody:'تظهر هنا المبيعات المدفوعة.',
   simulated:'مبالغ تجريبية. لم تُنقل أي أموال حقيقية.',delivery:'التسليم',openOrder:'عرض الطلب',amount:'المبلغ',recordedAt:'تاريخ التسجيل',
+  refundsDue:'مبالغ بانتظار ردّها',yourRefunds:'مبالغك المستردة',due_returned:'استُلمت الساعة من جديد',due_cancelled:'قُبل الإلغاء',since_returned:'تاريخ تسجيل الاستلام',since_cancelled:'تاريخ طلب الإلغاء',refundBuyer:'رد المبلغ إلى المشتري',nameLoading:'جارٍ تحميل اسم الساعة.',nameFailed:'تعذّر تحميل اسم الساعة، لذلك ينتظر رد هذا المبلغ.',refundAsk:'هل تريد رد هذا المبلغ إلى المشتري؟ لا يمكن التراجع عن ذلك.',confirmRefund:'تأكيد الرد',keepRefund:'ليس الآن',refundCarried:'سُجّل رد المبلغ. يظهر الطلب الآن على أن مبلغه رُدّ.',refundChanged:'تغيّر هذا الطلب. راجع القائمة من جديد.',refundFailed:'لم يتأكد رد المبلغ. حاول مرة أخرى؛ لن يُرد مرتين.',
   refund_pending:'بانتظار التأكيد',refund_confirmed:'تم رد المبلغ',refund_review:'قيد التحقق',
   payout_review:'سجلات الدفع قيد التحقق',payout_refunded:'أُعيد المبلغ إلى المشتري',payout_paid:'تم الدفع للبائع',payout_confirming:'الدفعة بانتظار التأكيد',payout_on_hold:'معلّقة',payout_awaiting_receipt:'بانتظار استلام المشتري للساعة',payout_window_open:'لا يزال بإمكان المشتري الإبلاغ عن مشكلة',payout_due:'لم تُنفّذ الدفعة بعد',
   price:'السعر',fee:'الرسوم المقتطعة',paidOut:'المبلغ المدفوع لك',paidAt:'تاريخ الدفع',closesAt:'تنتهي مهلة الإبلاغ عن مشكلة',
@@ -42,6 +44,6 @@ const ar:typeof en={
   invalid:'أدخل الساعة والحالة والمكان وتاريخًا ووقتًا صحيحين.',future:'تحقق من التاريخ والوقت. لا يمكن أن يكونا في المستقبل أو قبل التسليم.',
   operator:'لم يُكلَّف أحد بمساعدة هذا الطلب بعد. لم يُسجّل شيء.',
   assurance:'التحقق من النشاط التجاري غير متاح أو غير مؤكد. لم يُسجّل شيء.',stale:'تغيّر هذا الطلب. راجع التفاصيل أعلاه ثم احفظ مجددًا.',failed:'لم يتأكد التسجيل. حاول مجددًا؛ لن يُحفظ مرتين.',
-  orderLinks:'المزيد عن طلباتك',newest:'تُعرض أحدث السجلات فقط.',
+  orderLinks:'المزيد عن طلباتك',jobChanges:'تغييرات العمل',newest:'تُعرض أحدث السجلات فقط.',
 };
 export const afterCopy={en,ar};

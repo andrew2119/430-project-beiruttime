@@ -63,11 +63,12 @@ async def test_business_diagnosis_is_saved_held_and_read_by_pricing_only(databas
         return await client.get('/v1/service-cases', params={'organization_id': str(organization)},
                                 headers={'Authorization': 'Bearer member'})
 
-    async def save(expected, diagnosis='The seals are worn.', lines=LINES, organization=business, subject=case):
+    async def save(expected, diagnosis='The seals are worn.', lines=LINES, organization=business, subject=case, seen=1):
         return await client.put(f'/v1/service-cases/{subject}/diagnosis',
                                 params={'organization_id': str(organization)},
                                 headers={'Authorization': 'Bearer member'},
-                                json={'expected_revision': expected, 'diagnosis': diagnosis, 'lines': lines})
+                                json={'expected_revision': expected, 'case_revision': seen, 'diagnosis': diagnosis,
+                                      'lines': lines})
 
     async def peer(method, path, body=None, token=None):
         return await client.request(method, f'/internal/v1/service-cases/{case}/{path}', json=body,
@@ -107,9 +108,16 @@ async def test_business_diagnosis_is_saved_held_and_read_by_pricing_only(databas
         assert (saved['case_id'], saved['case_revision'], saved['revision']) == (str(case), 1, 1)
         assert 'buyer_id' not in saved and str(buyer) not in (await listed()).text
         assert (await listed()).json()['items'] == [saved | {'current': True}]
+        # A page asks for its own requests, however many others have a diagnosis.
+        for wanted, found in ((case, [saved | {'current': True}]), (uuid4(), [])):
+            page = await client.get('/v1/service-cases', headers={'Authorization': 'Bearer member'},
+                                    params={'organization_id': str(business), 'case_id': str(wanted)})
+            assert page.json() == {'items': found}
         # The same entry again answers the same; a different entry from an old page is refused.
         assert (await save(0)).json() == saved
         assert (await save(0, diagnosis='Something else.')).status_code == 409
+        # Saved again unchanged from a current page, it stays the same diagnosis and never reads as new work.
+        assert (await save(1)).json() == saved
 
         # Pricing alone reads it, under its own identity.
         assert (await client.get(f'/internal/v1/service-cases/{case}/diagnosis')).status_code == 401
@@ -135,7 +143,7 @@ async def test_business_diagnosis_is_saved_held_and_read_by_pricing_only(databas
 
         second = (await save(1, diagnosis='The seals and the crown are worn.')).json()
         assert second['revision'] == 2 and second['assessment_id'] == saved['assessment_id']
-        assert not {line['id'] for line in second['lines']} & {line['id'] for line in saved['lines']}
+        assert second['lines'] == saved['lines']
         assert (await peer('POST', 'hold', hold)).status_code == 409
 
         # A hold ends by itself.
@@ -151,17 +159,38 @@ async def test_business_diagnosis_is_saved_held_and_read_by_pricing_only(databas
         assert (stale['current'], stale['diagnosis_allowed']) == (False, False)
         assert (await peer('POST', 'hold', {**latest, 'operation': 'accept-later'})).status_code == 409
         assert (await peer('POST', 'release', {'operation': 'accept-later'})).json() == {'released': True}
-        third = (await save(2, diagnosis='Checked again.')).json()
+        # Writing from the request as it was before is refused.
+        assert (await save(2, diagnosis='Checked again.')).status_code == 409
+        third = (await save(2, diagnosis='Checked again.', seen=2)).json()
         assert (third['case_revision'], third['revision']) == (2, 3)
         assert (await peer('GET', 'diagnosis')).json()['current'] is True
+        assert (await save(3, diagnosis='Checked again.', seen=2)).json() == third
+        assert third['lines'] == saved['lines']
 
         # A business the customer moves to starts its own diagnosis, and the first one no longer sees any.
         await owner.execute('UPDATE directory_choices SET organization_id=$2,revision=3 WHERE id=$1', case, other)
         assert (await listed()).json() == {'items': []} and (await listed(other)).json() == {'items': []}
-        moved = (await save(0, diagnosis='A second shop looked.', organization=other)).json()
+        moved = (await save(0, diagnosis='A second shop looked.', organization=other, seen=3)).json()
         assert moved['revision'] == 1 and moved['assessment_id'] != third['assessment_id']
         assert (await listed(other)).json()['items'] == [moved | {'current': True}]
         assert (await listed()).json() == {'items': []}
+        assert (await peer('GET', 'diagnosis')).json()['id'] == moved['assessment_id']
+
+        # The first business's record was never overwritten: it is there, outdated, if the customer comes back.
+        assert await owner.fetchval('SELECT count(*) FROM service_case_diagnoses') == 2
+        await owner.execute('UPDATE directory_choices SET organization_id=$2,revision=4 WHERE id=$1', case, business)
+        assert (await listed()).json()['items'] == [third | {'current': False}]
+        returned = (await peer('GET', 'diagnosis')).json()
+        assert (returned['id'], returned['revision'], returned['current']) == (third['assessment_id'], 3, False)
+        # Holding one business's diagnosis holds only that one.
+        changed = [{**LINES[0], 'label': LINES[0]['label'] + ' again'}, *LINES[1:]]
+        renewed = (await save(3, diagnosis='Checked again.', seen=4, lines=changed)).json()
+        assert (renewed['case_revision'], renewed['revision']) == (4, 4)
+        # A different list is different work, with its own references.
+        assert not {line['id'] for line in renewed['lines']} & {line['id'] for line in third['lines']}
+        assert (await peer('POST', 'hold', {**hold, 'revision': 4, 'operation': 'accept-back'})).status_code == 200
+        assert await owner.fetchval(
+            'SELECT count(*) FROM service_case_diagnoses WHERE held_operation IS NOT NULL') == 1
     finally:
         await client.aclose()
         for value in app.state.l19_case_clients.values():

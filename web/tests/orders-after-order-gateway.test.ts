@@ -10,3 +10,9 @@ test('the web server passes every after-order read through to Orders',()=>{
   expect(gatewayRegistrations.find(entry=>entry.service==='orders'&&entry.methods.includes('GET')&&pathMatches(entry.path,parts)),path).toBeDefined();
  }
 });
+
+test('only the team member role can send the carry-out-refund command',()=>{
+ const parts=['v1','refunds','00000000-0000-4000-8000-000000000001'];
+ const entry=gatewayRegistrations.find(found=>found.service==='orders'&&found.methods.includes('POST')&&pathMatches(found.path,parts));
+ expect(entry?.roles).toEqual(['operator']);
+});

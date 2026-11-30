@@ -56,6 +56,9 @@ it.each([
   ['PUT', '/v1/seller/listings/test-record/gallery', 32700],
   ['DELETE', '/v1/seller/listings/test-record/media/test-asset', 35700],
   ['GET', '/v1/seller/listings/test-record/revisions', 14700],
+  ['POST', '/v1/seller/listings/test-record/pause', 87200],
+  ['POST', '/v1/seller/listings/test-record/resume', 87200],
+  ['POST', '/v1/seller/listings/test-record/relist', 84700],
   ['POST', '/v1/seller/listings/test-record/revisions', 190200],
   ['POST', '/v1/seller/listing-edit-operations/test-record/resume', 148200],
   ['GET', '/v1/seller/listing-edit-operations/test-record', 11700],
@@ -106,6 +109,11 @@ it.each([
   ['GET', '/v1/accounts/recovery', undefined],
   ['POST', '/v1/contacts/challenges', 59200],
   ['POST', '/v1/contacts/challenges/test-record/verify', 62200],
+  ['GET', '/v1/two-factor', 9200],
+  ['POST', '/v1/two-factor', 9200],
+  ['GET', '/v1/data-requests', 18200],
+  ['POST', '/v1/data-requests/deletion', 49200],
+  ['POST', '/v1/data-requests/export', 70200],
   ['POST', '/v1/private-reviews', 80200],
   ['POST', '/v1/private-reviews/test-record/verdict', 86200],
   ['POST', '/v1/private-reviews/test-record/reassign', 71200],
@@ -153,8 +161,14 @@ it.each([
   ['GET', '/v1/quotes/test-record', 7400],
   ['GET', '/v1/offers', 7400],
   ['GET', '/v1/offers/test-record', 7400],
-  ['POST', '/v1/offers', 59800],
+  ['POST', '/v1/offers', 68800],
   ['POST', '/v1/offers/test-record/block', 28400],
+  ['POST', '/v1/offers/test-record/unblock', 28400],
+  ['POST', '/v1/offers/test-record/counter', 61600],
+  ['POST', '/v1/offers/test-record/counter/decline', 60400],
+  ['POST', '/v1/offers/test-record/counter/accept', 298800],
+  ['GET', '/v1/offers/minimum/test-record', 8600],
+  ['PUT', '/v1/offers/minimum/test-record', 26600],
   ['POST', '/v1/offers/test-record/answer', 298800],
   ['POST', '/v1/offers/test-record/reconcile', 298800],
   ['GET', '/v1/pricing-operations/test-key', 10400],
@@ -253,7 +267,7 @@ it.each([
 it.each([
   ['service-operations', 'GET', '/v1/service-cases', 7400],
   ['service-operations', 'PUT', '/v1/service-cases/test-record/diagnosis', 22400],
-  ['orders', 'POST', '/v1/work-authority/jobs/from-quote', 67800],
+  ['orders', 'POST', '/v1/work-authority/jobs/from-quote', 69000],
 ] as const)('assigns %s %s %s the expected override (%s)', (service, method, path, budget) => {
   expect(routeBudget(service, method, path)).toBe(budget);
 });
@@ -273,11 +287,17 @@ it.each([
   ['GET', '/v1/authorized-work/jobs', 9400],
   ['GET', '/v1/authorized-work/subjects/test-job', 9400],
   ['GET', '/v1/authorized-work/subjects/test-job/observations', 15400],
+  ['GET', '/v1/authorized-work/subjects/test-job/quality', 18400],
+  ['POST', '/v1/authorized-work/subjects/test-job/quality', 46400],
   ['GET', '/v1/authorized-work/operations/test-operation', 14400],
   ['POST', '/v1/authorized-work/commands', 62400],
   ['GET', '/v1/authorized-work/mine/test-job', 14400],
 ] as const)('assigns service operations authorized work %s %s the expected override (%s)', (method, path, budget) => {
   expect(routeBudget('service-operations', method, path)).toBe(budget);
+});
+
+it('assigns the customer service history read its own budget', () => {
+  expect(routeBudget('service-operations', 'GET', '/v1/history/mine/test-job')).toBe(8600);
 });
 
 it.each([
@@ -287,7 +307,6 @@ it.each([
   ['GET', '/v1/directory/businesses/test-record', 6700],
   ['GET', '/v1/directory/providers/test-record', 6700],
   ['GET', '/v1/directory/choices/current', 6700],
-  ['GET', '/v1/directory/maintenance/test-record/choices', 10200],
   ['GET', '/v1/care-cases/current', 7200],
   ['GET', '/v1/cleaning/requests/test-record', 6700],
   ['POST', '/v1/cleaning/requests/test-record', 33700],
@@ -302,6 +321,7 @@ it.each([
   ['GET', '/v1/appointments/business', 6700],
   ['GET', '/v1/appointments/operations/test-record', 7200],
   ['POST', '/v1/appointments/commands', 36700],
+  ['GET', '/v1/directory/maintenance/test-record/choices', 10200],
 ] as const)('assigns service operations %s %s the expected override (%s)', (method, path, budget) => {
   expect(routeBudget('service-operations', method, path)).toBe(budget);
 });

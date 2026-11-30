@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
-import { request, ApiError } from '@/lib/api/client';
+import { request, ApiError, type RequestOptions } from '@/lib/api/client';
 import { setAccessContext } from '@/shell/private-state';
 import type { Role } from '@/registry-types';
 import type { Session } from '@contracts/contracts-identity/accounts';
@@ -193,7 +193,7 @@ export function sessionRestoreState() { return restoreState; }
 export function useSessionState() {
   return useSyncExternalStore(callback => { listeners.add(callback); return () => listeners.delete(callback); }, sessionRestoreState, () => 'restoring' as const);
 }
-export type AuthenticatedRequestInit = RequestInit & { accessFingerprint?: string };
+export type AuthenticatedRequestInit = RequestOptions & { accessFingerprint?: string };
 export async function authenticatedRequest<T>(path: string, options: AuthenticatedRequestInit = {}): Promise<T> {
   const { accessFingerprint, ...init } = options;
   let session = current ?? await refreshSession();
@@ -224,10 +224,22 @@ export function safeReturnPath(value: string | null): string {
   try { parsed = new URL(value, 'https://beirut-time.invalid'); } catch { return '/account'; }
   if (parsed.origin !== 'https://beirut-time.invalid' || /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(parsed.pathname)) return '/account';
   const path = (parsed.pathname.replace(/^\/(en|ar)(?=\/|$)/, '') || '/') + parsed.search;
-  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/orders','/deliveries','/returns','/cancellations','/custom-requests','/care','/appointments','/consent','/account','/inbox','/messages','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
+  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/orders','/deliveries','/returns','/cancellations','/custom-requests','/care','/appointments','/consent','/account','/inbox','/messages','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation',
+    '/about','/auction-policy','/help','/image-credits','/passports','/questions','/sell','/sellers','/settings','/seller/payout-recipient','/operations/auction-exceptions','/operations/audit','/operations/inspections','/operations/fraud-signals'];
   // Single pages: they come back with their query, and nothing exists below them.
-  const pages = ['/offers','/brand-quotes','/repair-quotes','/receipts','/refunds','/saved','/saved-searches','/following','/seller/payouts','/notification-devices'];
+  const pages = ['/offers','/brand-quotes','/repair-quotes','/seller/import','/seller/withdrawals','/seller/lifecycle','/receipts','/refunds','/saved','/saved-searches','/following','/seller/payouts','/notification-devices','/seller/records'];
   return pages.includes(path.split('?')[0]) || allowed.some(prefix => path === prefix || path.startsWith(prefix + '/') || path.startsWith(prefix + '?')) ? path : '/account';
+}
+/** Each person's own start page after sign-in. One home per role: operators
+ * the operations desk, dealers and brands their shop, approved private sellers
+ * their selling workspace, and every other signed-in person My buying. Someone
+ * holding several roles lands on the first of these that is theirs. */
+export function landingPath(session: Session | null): string {
+  const roles = session?.principal.roles ?? [];
+  const member = session?.principal.organization_grants?.some(grant => grant.roles.some(role => role === 'dealer' || role === 'brand')) ?? false;
+  if (roles.includes('operator')) return '/operations/dashboard';
+  if (member || roles.includes('dealer') || roles.includes('brand') || roles.includes('private_seller')) return '/seller/dashboard';
+  return '/buyer';
 }
 export function signInHref(next: string, locale: 'en' | 'ar' = 'en') { return `/${locale}/account?next=${encodeURIComponent(safeReturnPath(next))}`; }
 export const accountApi = base;

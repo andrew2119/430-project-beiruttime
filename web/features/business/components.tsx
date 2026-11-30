@@ -58,7 +58,7 @@ export function Workspace({
   }, [pathname, shown]);
   return (
     <PageFrame>
-      <PageHeader title={title} lead={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <nav ref={row} className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
+      <PageHeader title={title} count={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <nav ref={row} className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
       <PageBody><div className="business-content">{children}</div></PageBody>
     </PageFrame>
   );
@@ -195,14 +195,21 @@ export function useAction() {
 export function Submit({
   pending,
   label,
+  raised,
 }: {
   pending: boolean;
   label: string;
+  raised?: boolean;
 }) {
   const t = useCopy();
-  return (
+  const text = pending ? t.loading : label;
+  return raised ? (
+    <Button raised type="submit" disabled={pending} aria-busy={pending}>
+      {text}
+    </Button>
+  ) : (
     <Button type="submit" disabled={pending} aria-busy={pending}>
-      {pending ? t.loading : label}
+      {text}
     </Button>
   );
 }
