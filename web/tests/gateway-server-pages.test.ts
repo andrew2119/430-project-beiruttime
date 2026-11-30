@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import profile from '../../packages/contracts-identity/public-profile/fixtures/success-response.v1.json';
-import served from '../../packages/contracts-identity/public-profile/fixtures/listings-unavailable-response.v1.json';
 
 // Each page call goes through the real gateway registrations; only the service at the far end is stood in.
 const services = vi.hoisted(() => ({ identity: vi.fn(), catalog: vi.fn(), orders: vi.fn(), trust: vi.fn(), communications: vi.fn() }));
@@ -60,20 +59,24 @@ const page = { items: [], page: 0, total: 0, watch_id: 'watch-22', source_revisi
 
 it('reaches the public seller profile for a visitor who is not signed in', async () => {
   services.identity.mockResolvedValue(Response.json({ ...profile, subject_id: seller, operation_id: 'profile-read-1' }));
-  const answer = await sellerRead(seller, 1, 'profile-read-1', 'en').ask(new AbortController().signal);
+  const answer = await sellerRead(seller, 1, 'profile-read-1').ask(new AbortController().signal);
   expect(answer.state).toBe('ready');
   expect(upstream('identity')).toEqual([
-    { method: 'GET', path: `/v1/public-profiles/${seller}?page=1&operation_id=profile-read-1`, authorization: null, language: 'en' },
+    { method: 'GET', path: `/v1/public-profiles/${seller}?page=1&operation_id=profile-read-1`, authorization: null, language: null },
   ]);
 });
 
-it('accepts the served seller profile with nothing public left out, in the page language', async () => {
-  services.identity.mockResolvedValue(Response.json({ ...served, subject_id: seller, operation_id: 'profile-read-2' }));
-  const answer = await sellerRead(seller, 1, 'profile-read-2', 'ar').ask(new AbortController().signal);
+it('accepts a seller profile whose sales, reviews and listings are unavailable', async () => {
+  services.identity.mockResolvedValue(Response.json({
+    ...profile, subject_id: seller, operation_id: 'profile-read-2',
+    sales: { state: 'unavailable', released_count: null },
+    reviews: { state: 'unavailable', distribution: null },
+    listings: { ...profile.listings, state: 'unavailable', items: [], total: null },
+  }));
+  const answer = await sellerRead(seller, 1, 'profile-read-2').ask(new AbortController().signal);
   expect(answer.state).toBe('ready');
-  expect(answer.sales).toBeUndefined();
+  expect(answer.sales.state).toBe('unavailable');
   expect(answer.listings.state).toBe('unavailable');
-  expect(upstream('identity')[0].language).toBe('ar');
 });
 
 it('keeps the public seller profile read-only', async () => {

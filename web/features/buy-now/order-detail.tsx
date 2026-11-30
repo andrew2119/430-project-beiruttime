@@ -125,6 +125,7 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
             </div>
             <div className="checkout-watch-terms">
               <p className="checkout-line"><span className="bt-text">{t.total}</span><span className="bt-number">{formatMinor(record.total_minor,record.currency,locale)}</span></p>
+              {buyer&&<ButtonLink raised variant="outline" href={`/${locale}/orders/${encodeURIComponent(record.id)}`}>{t.progressReceipt}</ButtonLink>}
               {deadline&&<p className="bt-text checkout-deadline" data-deadline="">{deadline}</p>}
             </div>
           </div>
