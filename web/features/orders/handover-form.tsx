@@ -62,7 +62,7 @@ export function HandoverForm({scope,organization,current,kind,listed=[],refresh}
   const options=(['yes','wrong_watch','missing_accessories','condition'] as const).map(value=>({value,label:a[`match_${value}`]}));
   return <Card className="orders-panel"><h2 className="bt-heading">{kind==='handover'?a.handoverTitle:kind==='receipt'?a.receiptTitle:a.returnTitle}</h2>
     <form className="orders-form" onSubmit={event=>void save(event)} noValidate>
-      {kind!=='handover'&&<Select label={a.matches} value={matches} onValueChange={value=>setMatches(value as Matches)} options={options} messages={messages}/>}
+      {kind!=='handover'&&<Select label={kind==='return'?a.matchesReturn:a.matches} value={matches} onValueChange={value=>setMatches(value as Matches)} options={options} messages={messages}/>}
       <Input label={a.actualWatch} value={watch} onValueChange={setWatch} required/>
       <Textarea label={a.accessories} value={accessories} onValueChange={setAccessories} rows={3}/>
       {kind==='return'&&<p className="bt-caption">{a.sentList}</p>}

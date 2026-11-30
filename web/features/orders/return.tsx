@@ -32,7 +32,9 @@ function Return({scope,id,organization}:{scope:string;id:string;organization:str
   if(!current)return <AfterLoading/>;
   const dates=[[a.askedOn,current.requested_at],[a.returnedOn,current.received_at]] as const;
   const reasons=[[a.buyerReason,current.reason],[a.decisionGiven,current.decision_reason]] as const;
-  const refund=current.refund==='review'?a.refundReview:current.refund==='confirmed'?a.refundDone:current.refund==='pending'?a.refundPending:current.state==='received'?a.refundOpen:null;
+  const refund=current.refund==='review'?a.refundReview:current.refund==='confirmed'?a.refundDone:current.refund==='pending'?a.refundPending
+    // Only the buyer and the person deciding are told that nothing was refunded; others may not see refunds.
+    :current.state==='received'&&(current.buying||current.reviewing)?a.refundOpen:null;
   const refresh=()=>void read.refetch();
   return <AnswerArrival view="order-return"><div className="orders-stack orders-read">
     <h2 className="bt-heading">{name}</h2>

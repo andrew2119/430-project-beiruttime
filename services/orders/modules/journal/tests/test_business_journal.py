@@ -307,11 +307,13 @@ async def test_a_shop_sees_its_own_sales_waiting_for_receipt_with_no_fee_claimed
         ({"custody": "handed_to_buyer"}, "awaiting_receipt"),
         ({"custody": "received", "window_closed": False}, "window_open"),
         ({"custody": "received", "window_closed": True}, "due"),
+        ({"returning": True, "custody": "received", "window_closed": True}, "on_hold"),
     ],
 )
 def test_a_payout_never_reads_as_paid_before_it_is_confirmed(facts, expected):
     row = dict.fromkeys(
-        ("review", "fully_refunded", "release_state", "cancelling", "refunding", "custody", "window_closed"))
+        ("review", "fully_refunded", "release_state", "cancelling", "returning", "refunding", "custody",
+         "window_closed"))
     assert after_order().position(row | facts) == expected
 
 
