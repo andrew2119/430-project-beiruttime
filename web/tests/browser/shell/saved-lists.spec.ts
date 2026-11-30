@@ -187,7 +187,7 @@ for (const viewport of SCREENS) for (const locale of ['en', 'ar'] as const) for 
     await page.setViewportSize(viewport);
     await serve(page, true);
     await serveSellerPage(page, published, 'Boutique961', 'dealer');
-    await page.route(url => url.pathname === `${web}/catalog/v1/discovery/watches`, route => route.fulfill({ json: { items: [{ id: OMEGA }], next_cursor: null, server_time: NOW.toISOString() } }));
+    await page.route(url => url.pathname === `${web}/catalog/v1/discovery/watches`, route => route.fulfill({ json: { items: new URL(route.request().url()).searchParams.get('seller_id') === DEALER ? [{ id: OMEGA }] : [], next_cursor: null, server_time: NOW.toISOString() } }));
     await page.route(url => url.pathname === `${web}/catalog/v1/discovery/watches/${OMEGA}`, route => route.fulfill({ json: { ...detail, seller: { ...detail.seller, profile_id: SHOP } } }));
     await page.goto(`/${locale}/following`);
     const link = page.locator('article.saved-item').filter({ hasText: 'Boutique961' }).getByRole('link', { name: follows[locale].view, exact: true });
