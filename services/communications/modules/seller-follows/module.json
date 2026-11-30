@@ -1,0 +1,1 @@
+{"version":1,"id":"L22.seller-follows","dependencies":["fastapi","asyncpg","httpx","pydantic"],"routes":[],"migrations":["postgres/L22_0101_seller_follows.sql"]}
