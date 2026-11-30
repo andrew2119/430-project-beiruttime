@@ -1,10 +1,14 @@
-"""The signed-in private seller's own payout recipient: read it, change it, and look up a change.
+"""The signed-in seller's payout recipient: read it, change it, and look up a change.
+
+A private seller reaches only their own recipient. A business has one recipient of its own, reached by a
+member who selected that business and holds its owner permission.
 
 A change is saved only after identity's two-factor module consumes a single-use proof for it. Identity
 issues that proof after the current password and a fresh authenticator or recovery code, bound to the
-seller, their session, this exact change and the recipient revision it replaces; orders consumes it once,
+person, their session, this exact change and the recipient revision it replaces; orders consumes it once,
 signed with its service key, before the new version is written. A change without such a proof is refused.
-Business recipients stay closed: dealer and brand sessions, and any organization scope, are refused.
+Staff without the owner permission are refused, and a business recipient cannot be a bank account,
+because the payment journal pays no bank route.
 """
 import asyncio
 import hashlib
@@ -18,6 +22,8 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError
 from bt_bulkheads import Unavailable
+from bt_contracts_core.errors import AccessDenied
+from bt_runtime.principal import require_scope
 from service_app.orders_dependencies import clients, delivery_headers, principal
 
 from .adapter import envelope
@@ -27,6 +33,7 @@ router = APIRouter(tags=['payout-recipients-v1'])
 BUDGET_SECONDS = 2
 MAX_BODY_BYTES = 2048
 CONSUME = '/internal/v1/two-factor/consume'
+OWNER = 'business.staff.manage'
 STORE_ERRORS = (
     asyncpg.PostgresConnectionError, asyncpg.InterfaceError, asyncpg.LockNotAvailableError,
     asyncpg.QueryCanceledError, asyncpg.DeadlockDetectedError, asyncpg.SerializationError,
@@ -64,10 +71,23 @@ def request_digest(change):
 
 
 def allowed(current, request):
-    # A buyer role alone grants no access, and no permission yet lets a business member read or change a
-    # business recipient, so only a private seller's own personal recipient is served.
-    return ('private_seller' in current.roles and current.actor.organization_id is None
-            and 'organization_id' not in request.query_params)
+    # A buyer role alone grants no access. Without a selected business only a private seller's own personal
+    # recipient is served; with one, only that business's recipient and only to its owner.
+    organization = current.actor.organization_id
+    if organization is None:
+        return 'private_seller' in current.roles and 'organization_id' not in request.query_params
+    if 'organization_id' not in request.query_params:
+        return False
+    try:
+        require_scope(current, OWNER, organization)
+    except AccessDenied:
+        return False
+    return True
+
+
+def recipient_scope(service, subject, organization):
+    # A business recipient belongs to the business, whichever owner saved it.
+    return '-:' + str(organization) if organization else service.scope(subject, None)
 
 
 async def read(pool, actor, scope, permitted):
@@ -120,11 +140,14 @@ async def consumed(request, change):
         signed = delivery_headers('identity')['Authorization']
     except RuntimeError:
         return 'authority_unavailable'
+    spent = {'operation_id': 'recipient-' + str(change.operation_id), 'record_id': record_id(change),
+             'record_revision': change.expected_revision, 'proof_id': change.proof_id}
+    if change.organization_id:
+        spent['organization_id'] = str(change.organization_id)
     response = await clients(request.app)['identity'].request('POST', CONSUME, headers={
         'Authorization': request.headers['Authorization'], 'X-Service-Authorization': signed,
         'X-Request-ID': request.state.request_id,
-    }, json={'operation_id': 'recipient-' + str(change.operation_id), 'record_id': record_id(change),
-             'record_revision': change.expected_revision, 'proof_id': change.proof_id})
+    }, json=spent)
     if isinstance(response, Unavailable):
         return 'try_later' if response.status_code == 429 else 'authority_unavailable'
     if response.status_code == 401:
@@ -185,79 +208,86 @@ async def changed(request, actor, scope, change):
     return {'state': 'denied', 'code': 'stale_revision', 'revision': revision}
 
 
-def answer(service, subject, value, operation_id=None, expected_revision=None):
+def answer(service, subject, organization, value, operation_id=None, expected_revision=None):
     if value.get('state') == 'pending':
-        result = service.envelope(value, str(subject), subject, None, operation_id=operation_id)
+        result = service.envelope(value, str(subject), subject, organization, operation_id=operation_id)
         result['expected_revision'] = expected_revision
         return result
     return envelope({'expected_revision': expected_revision, **value},
-                    SimpleNamespace(actor_id=subject, subject_id=subject, organization_id=None), operation_id)
+                    SimpleNamespace(actor_id=subject, subject_id=subject, organization_id=organization),
+                    operation_id)
 
 
 @router.get('/v1/payout-recipients')
 async def current(request: Request, actor=Depends(principal)):
-    subject = actor.actor.subject_id
+    subject, organization = actor.actor.subject_id, actor.actor.organization_id
     service = Service(None, None, lambda: datetime.now(timezone.utc))
-    scope = service.scope(subject, None)
+    scope = recipient_scope(service, subject, organization)
     try:
         value = await read(request.app.state.pool, str(subject), scope, allowed(actor, request))
     except (TimeoutError, *STORE_ERRORS):
         value = {'state': 'pending', 'pending_reason': 'store_unavailable'}
-    return answer(service, subject, value)
+    return answer(service, subject, organization, value)
 
 
 @router.post('/v1/payout-recipients')
 async def change(request: Request, actor=Depends(principal)):
-    subject = actor.actor.subject_id
+    subject, organization = actor.actor.subject_id, actor.actor.organization_id
     service = Service(None, None, lambda: datetime.now(timezone.utc))
-    scope = service.scope(subject, None)
+    scope = recipient_scope(service, subject, organization)
     pool = request.app.state.pool
     command = None
     try:
         if not allowed(actor, request):
             await decide(pool, str(subject), scope, 'access_denied')
-            return answer(service, subject, {'state': 'denied', 'code': 'access_denied'})
+            return answer(service, subject, organization, {'state': 'denied', 'code': 'access_denied'})
         # Bound the bytes before parsing; no recipient or proof value enters a log or the audit.
         body = bytearray()
         async for part in request.stream():
             body.extend(part)
             if len(body) > MAX_BODY_BYTES:
                 await decide(pool, str(subject), scope, 'request_too_large')
-                return answer(service, subject, {'state': 'denied', 'code': 'request_too_large'})
+                return answer(service, subject, organization, {'state': 'denied', 'code': 'request_too_large'})
         try:
             command = Change.model_validate_json(bytes(body))
         except ValidationError:
             await decide(pool, str(subject), scope, 'invalid_request')
-            return answer(service, subject, {'state': 'denied', 'code': 'invalid_request'})
-        if command.subject_id != subject or command.organization_id is not None:
+            return answer(service, subject, organization, {'state': 'denied', 'code': 'invalid_request'})
+        if command.subject_id != subject or command.organization_id != organization:
             await decide(pool, str(subject), scope, 'scope_mismatch')
-            return answer(service, subject, {'state': 'denied', 'code': 'scope_mismatch'},
+            return answer(service, subject, organization, {'state': 'denied', 'code': 'scope_mismatch'},
+                          command.operation_id, command.expected_revision)
+        if organization and command.method == 'bank':
+            await decide(pool, str(subject), scope, 'invalid_request')
+            return answer(service, subject, organization, {'state': 'denied', 'code': 'invalid_request'},
                           command.operation_id, command.expected_revision)
         value = await changed(request, str(subject), scope, command)
     except (TimeoutError, *STORE_ERRORS):
         value = {'state': 'pending', 'pending_reason': 'store_unavailable'}
     if command is None:
-        return answer(service, subject, value)
-    return answer(service, subject, value, command.operation_id, command.expected_revision)
+        return answer(service, subject, organization, value)
+    return answer(service, subject, organization, value, command.operation_id, command.expected_revision)
 
 
 @router.get('/v1/payout-recipients/operations/{operation_id}')
 async def lookup(operation_id: UUID, request: Request, actor=Depends(principal)):
-    subject = actor.actor.subject_id
+    subject, organization = actor.actor.subject_id, actor.actor.organization_id
     service = Service(None, None, lambda: datetime.now(timezone.utc))
-    scope = service.scope(subject, None)
+    scope = recipient_scope(service, subject, organization)
     pool = request.app.state.pool
     try:
         if not allowed(actor, request):
             await decide(pool, str(subject), scope, 'access_denied')
-            return answer(service, subject, {'state': 'denied', 'code': 'access_denied'}, operation_id)
+            return answer(service, subject, organization, {'state': 'denied', 'code': 'access_denied'},
+                          operation_id)
         row, revision = await prior(pool, scope, operation_id)
         await decide(pool, str(subject), scope, 'lookup')
     except (TimeoutError, *STORE_ERRORS):
-        return answer(service, subject, {'state': 'pending', 'pending_reason': 'store_unavailable'}, operation_id)
+        return answer(service, subject, organization,
+                      {'state': 'pending', 'pending_reason': 'store_unavailable'}, operation_id)
     if row is None:
         # Nothing was saved under this operation: the same change may be sent again.
-        return answer(service, subject, {'state': 'pending', 'pending_reason': 'operation_unknown',
-                                         'revision': revision}, operation_id)
+        return answer(service, subject, organization,
+                      {'state': 'pending', 'pending_reason': 'operation_unknown', 'revision': revision}, operation_id)
     value = saved(row)
-    return answer(service, subject, value, operation_id, value['expected_revision'])
+    return answer(service, subject, organization, value, operation_id, value['expected_revision'])
