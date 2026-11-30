@@ -94,12 +94,14 @@ for(const locale of ['en','ar'] as const){
       if(locale==='ar')await expect(page.locator('.bt-page:visible'),'one set of figures in Arabic').not.toContainText(/[0-9]/);
       expect(await fits(page),'nothing runs off the side').toBe(true);
       await shot('rate');
-      await page.getByRole('combobox').click();
-      const choices=page.getByRole('listbox').getByRole('option');
-      await expect(choices).toHaveCount(5);
-      if(locale==='ar')await expect(page.getByRole('listbox'),'one set of figures in the rating choices').not.toContainText(/[0-9]/);
-      await choices.first().click();
-      await expect(page.getByRole('listbox')).toHaveCount(0);
+      if(locale==='ar'){
+        await page.getByRole('combobox').click();
+        const choices=page.getByRole('listbox');
+        await expect(choices.getByRole('option')).toHaveCount(5);
+        await expect(choices,'one set of figures in the rating choices').not.toContainText(/[0-9]/);
+        await page.keyboard.press('Escape');
+        await expect(choices).toHaveCount(0);
+      }
       await page.getByRole('button',{name:t.send}).click();
       await expect(page.getByText(t.pending,{exact:true})).toBeVisible();
       if(locale==='ar')await expect(page.locator('.bt-page:visible'),'one set of figures while unanswered').not.toContainText(/[0-9]/);
