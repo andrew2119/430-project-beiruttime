@@ -167,15 +167,13 @@ function Reservations({owner,t,locale,reserved}:{owner:string;t:Copy;locale:Loca
 
 function ReservationRow({reservation,t,locale}:{reservation:BuyerReservation;t:Copy;locale:Locale}){
   const read=useQuery({queryKey:['l08-watch',reservation.listing_id],queryFn:({signal})=>buyNowApi.watch(reservation.listing_id,signal),retry:false,staleTime:60_000});
-  const summary=read.data?watchSummary(read.data,locale):null;
-  // The public watch page answers 404 once a watch leaves the listings; the row says so instead of a bare "Watch".
-  const name=summary?.name||(read.error instanceof ApiError&&read.error.status===404?t.unlisted:t.watchFallback);
+  const summary=read.data?watchSummary(read.data,locale):null,name=summary?.name||t.watchFallback;
   const payable=reservation.state==='awaiting_payment',action=payable?t.open:t.view;
   return <article className="checkout-reservation">
     <ImageFrame className="checkout-reservation-photo" src={summary?.photo?.url} alt={summary?.photo?.alt??''} width={96} height={72} placeholder={<Watch className="bt-media-glyph" aria-hidden="true"/>}/>
     <div className="checkout-reservation-copy">
       {read.data||read.error?<h3 className="bt-heading">{name}</h3>:<Skeleton size="title"/>}
-      <p className="checkout-reservation-state"><Badge tone={payable?'warning':'neutral'}>{t[`state_${reservation.state}`]}</Badge>{reservation.expires_at&&<span className="bt-caption">{fill(t.heldUntil,{time:formatBeirutDateTime(reservation.expires_at,locale,t.zone)})}</span>}</p>
+      <p className="checkout-reservation-state"><Badge tone={payable?'warning':'neutral'}>{t[`state_${reservation.state}`]}</Badge>{reservation.expires_at&&<span className="bt-caption">{fill(t.payBy,{time:formatBeirutDateTime(reservation.expires_at,locale,t.zone)})}</span>}</p>
       <p className="bt-number">{formatMinor(reservation.total_minor,reservation.currency,locale)}</p>
       {reservation.is_demo&&<p className="bt-caption">{t.sample}</p>}
     </div>

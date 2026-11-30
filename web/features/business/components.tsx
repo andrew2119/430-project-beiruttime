@@ -133,8 +133,6 @@ export function Feedback({
               ? t.evidenceIncomplete
               : api?.code === "invalid_contact"
                 ? t.invalidContact
-              : api?.code === "try_later"
-                ? t.tooManySearches
                 : api?.status === 422
                   ? t.checkFields
                   : api?.status === 401

@@ -2,7 +2,6 @@ import {beforeEach,expect,it,vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {QueryClient,QueryClientProvider,QueryObserver,useQuery as realUseQuery} from '@tanstack/react-query';
 import {LocaleContext} from '@/shell/locale-context';
-import {PageReadProvider} from '@/lib/page-speed/provider';
 import Withdrawals from './page';
 import en from './en.json';
 import ar from './ar.json';
@@ -25,7 +24,7 @@ vi.mock('@/features/identity/session',()=>({
 let client:QueryClient;
 beforeEach(()=>{client=new QueryClient({defaultOptions:{queries:{retry:false}}});mock.history=null;});
 function render(locale:'en'|'ar'){
-  return renderToStaticMarkup(<LocaleContext value={locale}><PageReadProvider><QueryClientProvider client={client}><Withdrawals/></QueryClientProvider></PageReadProvider></LocaleContext>);
+  return renderToStaticMarkup(<LocaleContext value={locale}><QueryClientProvider client={client}><Withdrawals/></QueryClientProvider></LocaleContext>);
 }
 it.each(['en','ar'] as const)('retains rows and their operation on an uncached page transition in %s',locale=>{
   render(locale);

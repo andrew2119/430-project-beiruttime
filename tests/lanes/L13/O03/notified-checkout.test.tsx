@@ -63,9 +63,7 @@ for(const locale of ['en','ar'] as const){
         method_deadlines:{card:'2026-11-17T12:00:00Z',whish:'2026-11-18T12:00:00Z',omt:'2026-11-18T12:00:00Z'},
       });
       const html=renderToStaticMarkup(<QueryClientProvider client={client}><LocaleContext.Provider value={locale}><CheckoutPayment orderId={id} onRefresh={()=>{}}/></LocaleContext.Provider></QueryClientProvider>);
-      // A price still being confirmed never stops a payment, so the page says nothing about it.
-      if(pricing==='pending')expect(html).not.toContain(t.sourceSync);
-      else expect(html).toContain(t.sourceHold);
+      expect(html).toContain(pricing==='pending'?t.sourceSync:t.sourceHold);
       expect(html).not.toContain(t.paid);
     });
   }

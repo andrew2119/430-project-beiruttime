@@ -3,7 +3,7 @@ import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 
 /**
  * FE-53: a successful reservation says what happened and what to do next.
- * It reads "<watch> is reserved for you until <Beirut time>." with a Pay now
+ * It reads "<watch> is reserved for you. Pay by <Beirut time>." with a Pay now
  * button that opens the reservation. Enter on Reserve submits the form.
  */
 
@@ -31,9 +31,9 @@ async function serve(page:Page,answers:Answers){
 
 const words={
   en:{review:'See the total with fees',terms:'I accept this total of 226.60 USD. Fees are not refundable.',reserve:'Reserve this watch',
-    reserved:'Seiko 5 Automatic is reserved for you until Sun 29 Nov, 4:50 AM (Beirut).',pay:'Pay now'},
+    reserved:'Seiko 5 Automatic is reserved for you. Pay by Sun 29 Nov, 4:50 AM (Beirut).',pay:'Pay now'},
   ar:{review:'اعرض المجموع مع الرسوم',terms:'أوافق على هذا المجموع البالغ ٢٢٦٫٦٠ دولار أمريكي. الرسوم غير قابلة للاسترداد.',reserve:'احجز هذه الساعة',
-    reserved:'Seiko 5 Automatic محجوزة لك حتى الأحد ٢٩ نوفمبر، ٤:٥٠ ص (بيروت).',pay:'ادفع الآن'},
+    reserved:'Seiko 5 Automatic محجوزة لك. ادفع بحلول الأحد ٢٩ نوفمبر، ٤:٥٠ ص (بيروت).',pay:'ادفع الآن'},
 } as const;
 
 for(const {locale,theme} of PREFERENCES){

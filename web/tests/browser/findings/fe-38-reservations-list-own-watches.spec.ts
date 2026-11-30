@@ -36,10 +36,10 @@ const base:Answers={
 };
 
 const words={
-  en:{orders:'Reservations',state:'Awaiting payment',checking:'Checking payment',payBy:'Held until Sun 29 Nov, 4:50 AM (Beirut)',total:'226.60 USD',pay:'Pay now',view:'View reservation',more:'Show more',
+  en:{orders:'Reservations',state:'Awaiting payment',checking:'Checking payment',payBy:'Pay by Sun 29 Nov, 4:50 AM (Beirut)',total:'226.60 USD',pay:'Pay now',view:'View reservation',more:'Show more',
     none:'No reservations yet',failed:'Your reservations could not load.',retry:'Try again',loading:'Loading…',yours:'You reserved this watch.',open:'Open your reservation',
     missing:'This watch cannot be bought at a fixed price right now.',review:'See the total with fees'},
-  ar:{orders:'الحجوزات',state:'بانتظار الدفع',checking:'جارٍ التحقق من الدفع',payBy:'محجوزة حتى الأحد ٢٩ نوفمبر، ٤:٥٠ ص (بيروت)',total:'٢٢٦٫٦٠ دولار أمريكي',pay:'ادفع الآن',view:'اعرض الحجز',more:'اعرض المزيد',
+  ar:{orders:'الحجوزات',state:'بانتظار الدفع',checking:'جارٍ التحقق من الدفع',payBy:'ادفع بحلول الأحد ٢٩ نوفمبر، ٤:٥٠ ص (بيروت)',total:'٢٢٦٫٦٠ دولار أمريكي',pay:'ادفع الآن',view:'اعرض الحجز',more:'اعرض المزيد',
     none:'لا حجوزات بعد',failed:'تعذّر تحميل حجوزاتك.',retry:'حاول مرة أخرى',loading:'جارٍ التحميل…',yours:'لقد حجزت هذه الساعة.',open:'افتح حجزك',
     missing:'لا يمكن شراء هذه الساعة بسعر ثابت الآن.',review:'اعرض المجموع مع الرسوم'},
 } as const;

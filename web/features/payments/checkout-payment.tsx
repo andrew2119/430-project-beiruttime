@@ -106,6 +106,7 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
     {!data&&!detail.error&&<div className="checkout-wait" role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>}
     {detail.error&&<State kind="error" headingLevel={3} title={t.loadFailed} body={detail.error instanceof ApiError&&detail.error.status===403?t.deniedRead:t.unavailable}><Button raised onClick={()=>void detail.refetch()}>{t.retry}</Button></State>}
     {data&&!quote&&<div className="checkout-outcome"><p className="bt-text">{t.legacy}</p><div className="checkout-actions"><ButtonLink raised variant="outline" href={supportHref(locale,orderId)}>{t.support}</ButtonLink></div></div>}
+    {data?.pricing_commit_state==='pending'&&<p className="bt-text" role="status">{t.sourceSync}</p>}
     {data?.pricing_commit_state==='reconciliation'&&<p className="bt-text">{t.sourceHold}</p>}
     {quote&&<p className="bt-caption">{isJob?t.jobFeeTerms:t.feeTerms} <Link className="checkout-link" href={feesHref(locale)}>{t.feesLink}</Link></p>}
     {live&&<p className="bt-caption">{t.clockTerms}</p>}
@@ -128,6 +129,7 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
     </div>}
     {attempt&&<div className="checkout-outcome">
       <p><Badge tone={attempt.state==='confirmed'?'success':attempt.state==='declined'?'error':'warning'}>{t[attempt.state]}</Badge></p>
+      <p className="bt-caption">{t.reference}: <bdi dir="ltr">{attempt.reference}</bdi></p>
       {financial&&movement==='none'&&!paid&&!pending&&attempt.state==='pending'&&<div className="checkout-actions">{(['confirmed','declined','pending'] as const).map(outcome=><Button raised key={outcome} variant={outcome==='confirmed'?'default':'outline'} busy={busy} onClick={()=>void run(`${root}/payment-attempts/${attempt.id}/simulate`,{outcome})}>{outcome==='confirmed'?t.pay:outcome==='declined'?t.decline:t.leavePending}</Button>)}</div>}
     </div>}
     {pending&&<div className="checkout-outcome">

@@ -10,22 +10,12 @@ export type ListingProof = {
   evidence_available: boolean;
 };
 export type ProofHistory = { revision: number; state: PossessionState; reason: string; recorded_at: string };
-/** The colleague's account name and the email address they verified, read only by a current owner. */
-export type StaffMember = {
-  subject_id: string; display_name: string | null; email: string | null; revision: number;
-  state: 'active'|'suspended'|'revoked'; permissions: string[]; ordinary: boolean;
-};
-/** An active account that verified the whole email address an owner entered, with its membership of that business, if any. */
-export type PersonMatch = {
-  id: string; display_name: string;
-  membership: { state: StaffMember['state']; ordinary: boolean } | null;
-};
-export type PersonMatches = { items: PersonMatch[] };
+export type StaffMember = { subject_id: string; revision: number; state: 'active'|'suspended'|'revoked'; permissions: string[]; ordinary: boolean };
 export type StaffWorkspace = Page<StaffMember> & {
   organization_id: string; actor_id: string; can_manage: boolean; ceiling_revision: number;
   ceiling: string[]; responsibilities_current: boolean;
   jobs: { job_id: string; responsible_id: string; revision: number }[];
-  replacements: { subject_id: string; display_name: string | null; revision: number }[];
+  replacements: { subject_id: string; revision: number }[];
 };
 export type BusinessResult = {
   operation_id: string; operation_state: 'pending'|'committed'; state: 'issued'|'pending'|'approved'|'correction'|'rejected'|'suspended'|'active'|'revoked';

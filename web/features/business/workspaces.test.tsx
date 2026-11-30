@@ -14,7 +14,7 @@ import { StaffEditor } from './membership';
 const review:PossessionReview = {listing_id:'listing',watch_id:'watch',listing_revision:3,state:'pending',revision:4,assignment_revision:1,expires_at:null,
   submitted_at:'2026-11-17T10:00:00Z',reason:null,pending_reason:'possession_review_required',next_actor:'operator',next_review_at:null,can_issue:false,can_submit:false,
   seller_id:'test-seller',seller_name:'Test Seller',reviewer_id:null,reviewer_name:null,can_assign:true,can_assign_self:true,can_decide:false,evidence_available:false};
-const workspace:StaffWorkspace = {organization_id:'selected-business',actor_id:'administrator',can_manage:true,ceiling_revision:2,ceiling:['business.records.read'],responsibilities_current:true,jobs:[{job_id:'active-job',responsible_id:'colleague',revision:5}],replacements:[{subject_id:'qualified-replacement',display_name:'Sample Replacement Nour',revision:2}],items:[],total:1000,page:1,page_size:25};
+const workspace:StaffWorkspace = {organization_id:'selected-business',actor_id:'administrator',can_manage:true,ceiling_revision:2,ceiling:['business.records.read'],responsibilities_current:true,jobs:[{job_id:'active-job',responsible_id:'colleague',revision:5}],replacements:[{subject_id:'qualified-replacement',revision:2}],items:[],total:1000,page:1,page_size:25};
 describe.each(['en','ar'])('private business forms in %s', locale => {
   it('offers assign to me first and a reference for another reviewer', () => {
     state.locale=locale;const copy=locale==='ar'?ar:en;
@@ -39,7 +39,7 @@ describe.each(['en','ar'])('private business forms in %s', locale => {
   });
   it('offers only ordinary permissions within the ceiling and qualified replacements', () => {
     state.locale=locale;const copy=locale==='ar'?ar:en;
-    const html=renderToStaticMarkup(<StaffEditor data={workspace} member={{subject_id:'colleague',display_name:'Sample Colleague Karim',email:'karim@example.test',revision:3,state:'active',ordinary:true,permissions:['business.records.read']}} refresh={vi.fn()} />);
+    const html=renderToStaticMarkup(<StaffEditor data={workspace} member={{subject_id:'colleague',revision:3,state:'active',ordinary:true,permissions:['business.records.read']}} refresh={vi.fn()} />);
     expect(html).toContain(copy.recordsRead);expect(html).not.toContain(copy.stockWrite);
     expect(html).not.toContain(copy.staffManage);expect(html).toContain('qualified-replacement');
     expect(html).toContain('name="replacement"');expect(html).toContain('value="suspend"');expect(html).toContain('value="remove"');
@@ -47,7 +47,7 @@ describe.each(['en','ar'])('private business forms in %s', locale => {
   });
   it('preserves mixed user text without interpreting it as markup', () => {
     state.locale=locale;
-    const html=renderToStaticMarkup(<StaffEditor data={workspace} member={{subject_id:'colleague',display_name:'زميل Latin 😀 <private>',email:null,revision:3,state:'active',ordinary:true,permissions:[]}} refresh={vi.fn()} />);
+    const html=renderToStaticMarkup(<StaffEditor data={workspace} member={{subject_id:'زميل Latin 😀 <private>',revision:3,state:'active',ordinary:true,permissions:[]}} refresh={vi.fn()} />);
     expect(html).toContain('زميل Latin 😀 &lt;private&gt;');
   });
 });

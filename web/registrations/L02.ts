@@ -99,36 +99,6 @@ export default {
     },
     {
       service: "identity",
-      path: "/v2/businesses/mine",
-      methods: ["GET"],
-      roles: ["buyer", "private_seller", "dealer", "brand", "operator"],
-    },
-    {
-      service: "identity",
-      path: "/v2/business-staff/workspaces/:id",
-      methods: ["GET"],
-      roles: ["dealer", "brand"],
-    },
-    {
-      service: "identity",
-      path: "/v2/business-staff/workspaces/:id/people",
-      methods: ["POST"],
-      roles: ["dealer", "brand"],
-    },
-    {
-      service: "identity",
-      path: "/v2/business-staff/commands",
-      methods: ["POST"],
-      roles: ["dealer", "brand"],
-    },
-    {
-      service: "identity",
-      path: "/v2/business-operations/:id",
-      methods: ["GET"],
-      roles: ["dealer", "brand", "operator"],
-    },
-    {
-      service: "identity",
       path: "/v1/memberships",
       methods: ["POST"],
       roles: ["operator"],
