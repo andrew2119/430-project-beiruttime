@@ -50,7 +50,8 @@ export const deliveryRead=definePageRead({
   key:(scope:string,id:string,organization:string)=>['order-delivery.v1',scope,id,organization],warm:'open-only',fresh:0,
   ask:(signal:AbortSignal,scope:string,id:string,organization:string)=>authenticatedRequest<Handover>(`${api}/order-handovers/${encodeURIComponent(id)}${selected(organization)}`,{signal,accessFingerprint:scope}),
 });
-const RECORDED={handover:['order-handovers','handovers'],receipt:['order-handovers','buyer-receipts'],return:['order-returns','receipts'],
+const RECORDED={handover:['order-handovers','handovers'],receipt:['order-handovers','buyer-receipts'],
+  expert_receipt:['order-handovers','expert-receipts'],expert_handover:['order-handovers','expert-handovers'],return:['order-returns','receipts'],
   request:['order-returns','requests'],decision:['order-returns','decisions']} as const;
 export function recordHandover(scope:string,id:string,organization:string,kind:keyof typeof RECORDED,body:string,key:string) {
   const [record,path]=RECORDED[kind];
