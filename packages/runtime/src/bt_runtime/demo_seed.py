@@ -129,8 +129,10 @@ SHOP_STAFF = {
          ('business.stock.write', 'business.jobs.write', 'business.records.read')),
         ('sales-staff', 'Dana Khalil', 'boutique961', STAFF_CAPABILITIES),
         ('brand-staff', 'Nadim Azar', CUSTOMIZATION_ITEM, ('business.jobs.write', 'business.records.read')),
-        # The made-up staff who list the other selling profiles' catalogue watches (demo_catalogue).
-        *((role, name, item, STAFF_CAPABILITIES) for role, name, item in demo_catalogue.SELLING_STAFF['demo']),
+        # The made-up staff who list the other selling profiles' catalogue watches (demo_catalogue), for each
+        # profile the catalogue has watches for.
+        *((role, name, item, STAFF_CAPABILITIES) for role, name, item in demo_catalogue.SELLING_STAFF['demo']
+          if item in demo_catalogue.listed('demo')),
     ),
     'click-test': (),
 }
@@ -389,9 +391,10 @@ def catalogue() -> list[Listing]:
 
 
 def handoff_holders(sample_set: str) -> tuple[str, ...]:
-    """Every holder Identity sends one set's handoff for: its private seller, its staff, and in the demo set each
-    catalogue lister."""
-    return (*HOLDERS.values(), *sorted(set(demo_catalogue.LISTERS[sample_set].values())))
+    """Every holder Identity sends one set's handoff for: its private seller, its staff, and in the demo set the
+    staff who list each selling profile its catalogue has watches for."""
+    listers = {demo_catalogue.LISTERS[sample_set][item] for item in demo_catalogue.listed(sample_set)}
+    return (*HOLDERS.values(), *sorted(listers))
 
 
 def lister(sample_set: str, holder: str) -> ShopStaff:

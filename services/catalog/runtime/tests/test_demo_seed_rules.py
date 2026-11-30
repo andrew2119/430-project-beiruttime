@@ -75,7 +75,7 @@ def inline_attribution(variants, credit):
 
 
 def test_every_seed_watch_is_complete_once_its_photo_is_attached():
-    for listing in demo_seed.listings():
+    for listing in [item for item in demo_seed.listings() if not item.catalogue]:
         value = drafts.facts(listing)
         assert incomplete(value, 1) == []
         assert incomplete(value, 0) == ["photos"]

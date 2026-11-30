@@ -37,3 +37,11 @@ CATALOGUE_SET = 'demo'
 # One entry per watch, from demo/catalogue-watches.json: item, photo (asset id), brand, model, reference,
 # size_mm, movement, year, price_usd, condition, wear, included, seller (a LISTERS key or 'private'), way, location.
 WATCHES: tuple[dict, ...] = ()
+
+
+def listed(sample_set: str) -> list[str]:
+    """The selling profiles (LISTERS keys) the set's catalogue has watches for, sorted: only their staff are
+    created, and only they get a handoff."""
+    if sample_set != CATALOGUE_SET:
+        return []
+    return sorted({watch['seller'] for watch in WATCHES if watch['seller'] != 'private'})
