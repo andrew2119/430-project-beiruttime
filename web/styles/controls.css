@@ -35,6 +35,10 @@
   box-shadow: var(--ds-shadow-small);
 }
 .pg-toggle-item-inactive { color: var(--foreground); }
+.pg-toggle-item:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}
 .pg-toggle-item:active { transform: scale(0.97); }
 .pg-toggle-compact {
   padding: 0.1875rem;
@@ -50,22 +54,21 @@
    rung) instead of each option snapping its own fill. The group measures the
    active option and hands its geometry over as custom properties; the thumb is
    painted first so the positioned options above it keep their labels legible.
+   Only the slide glides: the thumb takes the new option's size at once, since
+   size is layout.
    Until the first measurement lands, the active option paints its own fill. */
 .pg-seg-item { position: relative; }
 .pg-seg-thumb {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
-  z-index: 0;
   inline-size: var(--pg-seg-w);
   block-size: var(--pg-seg-h);
   border-radius: var(--radius-lg);
   background: var(--card);
   box-shadow: var(--ds-shadow-small);
   transform: translate(var(--pg-seg-x), var(--pg-seg-y));
-  transition: transform var(--ds-motion-popover) var(--ease-settle),
-    inline-size var(--ds-motion-popover) var(--ease-settle),
-    block-size var(--ds-motion-popover) var(--ease-settle);
+  transition: transform var(--ds-motion-popover) var(--ease-settle);
   pointer-events: none;
 }
 .pg-toggle-compact .pg-seg-thumb { border-radius: var(--radius-md); }

@@ -315,14 +315,6 @@
       "bt-style-opaque": 23
     }
   },
-  "web/styles/controls.css": {
-    "sha256": "d6e237a61b3bd1253fdb475017b31447de328ce246dc2a80b238a1a28a43d863",
-    "counts": {
-      "bt-stack-escape": 1,
-      "bt-reflow-motion": 2,
-      "bt-focus-lost": 1
-    }
-  },
   "web/styles/foundation.css": {
     "sha256": "0756e1c22615488935cc64c0be06fd989f2d3fa68f7a57f4c8dfbc7d2f84a64d",
     "counts": {
