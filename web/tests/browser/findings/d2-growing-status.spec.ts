@@ -51,12 +51,16 @@ async function serve(page:Page){
  * One picture of the auction card at the width under review, with nothing wider than the screen.
  * The page scrolls inside its own frame, so a whole-page picture would hold only the first screen;
  * the card itself is pictured instead, state word and history together.
+ * On a phone the open card is taller than the screen, so the window is made tall for the picture
+ * alone (same width, so the same layout) and the card sits in its middle, clear of the header and tabs.
  */
 async function picture(page:Page,info:TestInfo,name:string){
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
- const card=page.locator('.live-auction');
- await card.scrollIntoViewIfNeeded();
+ const screen=page.viewportSize()!,card=page.locator('.live-auction');
+ await page.setViewportSize({width:screen.width,height:3000});
+ await card.evaluate(node=>node.scrollIntoView({block:'center'}));
  await card.screenshot({path:info.outputPath(`${name}.png`),animations:'disabled'});
+ await page.setViewportSize(screen);
 }
 const WIDTHS=[1440,390] as const;
 const size=(width:number)=>({width,height:width===390?844:900});
