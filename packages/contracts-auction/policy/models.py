@@ -53,6 +53,7 @@ class PolicySnapshot(Contract):
 class SellerPolicySnapshot(PolicySnapshot):
     reserve_met: bool
     cancellation_eligible: bool
+    bid_placed: bool
 
 
 class PrebidOutcome(Contract):
