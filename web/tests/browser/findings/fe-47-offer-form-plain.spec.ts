@@ -14,7 +14,7 @@ const NOW=new Date('2026-11-28T10:00:00Z');
 /* The accepted wording, kept here so a renamed label fails. The preview expires at 12:15 in Beirut. */
 const ACCEPTED={
  en:{buyerFee:'Buyer fee',send:'Send this offer',retry:'Try again',asking:/^Asking price 5,000\.00 USD$/,expires:/^This fee preview expires at .*12:15/},
- ar:{buyerFee:'رسم المشتري',send:'إرسال هذا العرض',retry:'حاول مرة أخرى',asking:/^السعر المطلوب .*دولار أمريكي$/,expires:/^تنتهي معاينة الرسوم هذه في .*(12:15|١٢:١٥)/},
+ ar:{buyerFee:'رسم المشتري',send:'إرسال هذا العرض',retry:'حاول مرة أخرى',asking:/^السعر المطلوب ٥٬٠٠٠٫٠٠ USD$/,expires:/^تنتهي معاينة الرسوم هذه في .*(12:15|١٢:١٥)/},
 };
 const api='/api/web/v1';
 const BUYER='4d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d';

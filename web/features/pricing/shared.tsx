@@ -1,13 +1,10 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
 import { HeaderTabs, PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
-import { Button, ButtonLink, Card, ImageFrame, RowSkeleton, State, formatAmount } from '@beirut-time/ui/foundation';
-import { discoveryApi } from '@/features/discovery/api';
-import identityEn from '@/features/identity/en.json';
-import identityAr from '@/features/identity/ar.json';
+import { Button, ButtonLink, RowSkeleton, State } from '@beirut-time/ui/foundation';
 import en from './en.json';
 import ar from './ar.json';
 export function useCopy() { const locale=useLocale(); return {locale,t:locale==='ar'?ar:en}; }
@@ -20,45 +17,13 @@ export function Desk({children,title,intro,current,before}:{children:ReactNode;t
   const tabs=<HeaderTabs nav label={t.eyebrow} value={current} onChange={()=>{}} items={(['prices','inbox','buying'] as const).map(path=>({id:path,label:labels[path],href:`/${locale}/${path}`}))}/>;
   return <PageFrame><PageHeader title={title} lead={intro} tabs={tabs}/><PageBody><div className="l14-desk">{before}{children}</div></PageBody></PageFrame>;
 }
-/** Restores the session once, then shows the sign-in wall or the private desk. */
-export function PrivateGate({children,next,purpose}:{children:ReactNode;next:string;purpose:'prices'|'buying'}) {
-  const session=useSession(),state=useSessionState(),{t}=useCopy();
+/** Restores the session once, then shows sign-in or the private desk. */
+export function PrivateGate({children,next}:{children:ReactNode;next:string}) {
+  const session=useSession(),state=useSessionState(),{locale,t}=useCopy();
   if(session) return children;
   if(state==='restoring') return <Loading/>;
   if(state==='unavailable') return <State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button raised variant="outline" onClick={()=>void refreshSession().catch(()=>null)}>{t.retry}</Button></State>;
-  return <SignInWall next={next} purpose={purpose}/>;
-}
-export type WallPurpose='prices'|'buying'|'offers'|'quotes'|'consent'|'seller'|'requests';
-const wallBody={prices:'wallPrices',buying:'wallBuying',offers:'wallOffers',quotes:'wallQuotes',consent:'wallConsent',seller:'wallSeller',requests:'wallRequests'} as const;
-const listingId=/^[A-Za-z0-9_-]{1,64}$/;
-type WallWatch={name:string;price:string|null;photo:{url:string;alt:string}|null};
-/** The one sign-in wall. It names the chosen watch when there is one, says the account is free,
- * and both choices keep the return path. */
-export function SignInWall({next,purpose,listing}:{next:string;purpose:WallPurpose;listing?:string}) {
-  const locale=useLocale(),t=locale==='ar'?identityAr:identityEn;
-  const [watch,setWatch]=useState<WallWatch|null>(null);
-  useEffect(()=>{
-    if(!listing||!listingId.test(listing))return;
-    const abort=new AbortController();
-    discoveryApi.detail(listing,abort.signal).then(detail=>{
-      const photo=detail.thumbnail??detail.photos?.[0]??null;
-      setWatch({name:detail.title||`${detail.brand} ${detail.model}`,price:detail.price?formatAmount(detail.price.amount,locale,t.currency,'')||null:null,photo:photo?{url:photo.url,alt:(locale==='ar'?photo.alt_ar:null)??photo.alt}:null});
-    },()=>undefined);
-    return ()=>abort.abort();
-  },[listing,locale,t.currency]);
-  const signIn=signInHref(next,locale);
-  const choices=[{href:signIn.replace('/account?','/account?mode=register&'),label:t.register,variant:'default'},{href:signIn,label:t.signin,variant:'outline'}] as const;
-  return <Card><section className="grid gap-4" aria-labelledby="sign-in-wall-title">
-    {watch&&<div className="flex items-center gap-4"><ImageFrame src={watch.photo?.url} alt={watch.photo?.alt??''} width={96} height={96} placeholder={<span aria-hidden="true"/>}/><div className="grid gap-1 min-w-0"><p className="bt-text font-semibold"><bdi>{watch.name}</bdi></p>{watch.price&&<p className="bt-text"><bdi>{watch.price}</bdi></p>}</div></div>}
-    <h2 id="sign-in-wall-title" className="bt-heading">{t.wallTitle}</h2>
-    <p className="bt-text">{t[wallBody[purpose]]}</p>{listing&&<p className="bt-text">{t.wallWatch}</p>}
-    <div className="flex flex-wrap gap-2">{choices.map(choice=><ButtonLink key={choice.variant} raised variant={choice.variant} href={choice.href}>{choice.label}</ButtonLink>)}</div>
-  </section></Card>;
-}
-/** The wall once the visitor is known to be signed out. While the session is still being restored,
- * or could not be, the page keeps what it passes in, which says so and offers the retry. */
-export function GuestWall({children,next,purpose}:{children:ReactNode;next:string;purpose:WallPurpose}) {
-  return useSessionState()==='signed-out'?<SignInWall next={next} purpose={purpose}/>:children;
+  return <State title={t.signIn} body={t.signInBody}><ButtonLink raised href={signInHref(next,locale)}>{t.signIn}</ButtonLink></State>;
 }
 /** One plain refusal: what happened, who can help, and Try again only when it can work. */
 export function Failure({error,retry,next='/prices'}:{error:unknown;retry?:()=>void;next?:string}) {

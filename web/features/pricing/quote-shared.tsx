@@ -1,14 +1,11 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import { useLocale } from '@/shell/locale-context';
-import { businessLabel } from '@/shell/business-name';
 import { PageBody, PageFrame, PageHeader, HeaderTabs } from '@/shell/foundation/page';
-import { useSession, useSessionState, refreshSession } from '@/features/identity/session';
-import { SignInWall, type WallPurpose } from './shared';
-import { ApiError, request } from '@/lib/api/client';
-import { definePageRead } from '@/lib/page-speed/definition';
-import { usePageRead } from '@/lib/page-speed/read';
-import { Button, Radio, RowSkeleton, State } from '@beirut-time/ui/foundation';
+import { useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
+import { ApiError } from '@/lib/api/client';
+import { Button, ButtonLink, Radio, RowSkeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
+import type { Locale } from '@beirut-time/i18n';
 import { validReference } from './money';
 import { unconfirmedWrite } from './quote-commands';
 import en from './quote-en.json';
@@ -43,13 +40,14 @@ export function returnPath(path:string,query:string){
  const search=new URLSearchParams(query),organization=organizationInUrl();if(organization)search.set('organization_id',organization);
  return search.size?`${path}?${search}`:path;
 }
+function SignInLink({next}:{next:string}){const {locale,t}=useQuoteCopy();return <ButtonLink href={signInHref(next,locale)}>{t.signIn}</ButtonLink>;}
 function Retry({onRetry}:{onRetry:()=>void}){const {t}=useQuoteCopy();return <Button variant="outline" onClick={onRetry}>{t.retry}</Button>;}
-export function QuoteGate({children,next,purpose='quotes',listing}:{children:ReactNode;next:string;purpose?:WallPurpose;listing?:string}){
+export function QuoteGate({children,next}:{children:ReactNode;next:string}){
  const session=useSession(),state=useSessionState(),{t}=useQuoteCopy();
  if(session)return children;
  if(state==='restoring')return <QuoteLoading/>;
  if(state==='unavailable')return <State kind="error" title={t.unavailableTitle} body={t.unavailable}><Retry onRetry={()=>void refreshSession().catch(()=>null)}/></State>;
- return <SignInWall next={next} purpose={purpose} listing={listing}/>;
+ return <State title={t.signIn} body={t.signInBody}><SignInLink next={next}/></State>;
 }
 /** One plain refusal: says what happened, who can help, and offers Try again only when it can work.
  * `write` marks a change that was sent: when its answer is lost, the page must not claim nothing changed. */
@@ -71,37 +69,21 @@ export function useQuoteScope(){
   suffix:organization?`?organization_id=${encodeURIComponent(organization)}`:'',
   asBusiness:!!organization};
 }
-/** Each shop's public name, read from its public business record. A record that cannot be read is left out. */
-export const shopNamesRead=definePageRead({
- key:(ids:readonly string[])=>['quote-shop-names',...ids],
- warm:'open-only',
- ask:async(signal,ids:readonly string[])=>{
-  const found=await Promise.all(ids.map(async id=>{
-   const record=await request<{public_name?:unknown}>(`/api/web/v1/identity/v1/businesses/${encodeURIComponent(id)}`,{signal}).catch(()=>null);
-   return [id,typeof record?.public_name==='string'?record.public_name.trim():''] as const;
-  }));
-  return Object.fromEntries(found.filter(([,name])=>name));
- },
-});
-function useShopNames(ids:readonly string[]){return usePageRead(ids.length?shopNamesRead(ids):null).data;}
 /** Personal or one of the signed-in person's businesses; hidden when there is no business to choose. */
 export function QuoteScope({value,onChange}:{value:string;onChange:(v:string)=>void}){
- const session=useSession(),{locale,t}=useQuoteCopy();const orgs=session?.principal.organizations??[];
- const names=useShopNames(orgs);
+ const session=useSession(),{t}=useQuoteCopy();const orgs=session?.principal.organizations??[];
  if(!orgs.length)return null;
- // Until a shop's name is read, or if it cannot be, the shop goes by its place in the list. Its reference is never shown.
- const choices=[{value:'',label:t.personal},...orgs.map((id,index)=>{const name=names?.[id];return {value:id,label:name?businessLabel(name,locale):orgs.length===1?t.business:`${t.business} ${index+1}`};})];
+ const choices=[{value:'',label:t.personal},...orgs.map((id,index)=>({value:id,label:orgs.length===1?t.business:`${t.business} ${index+1}`}))];
  return <fieldset className="l14-scope"><legend className="bt-text">{t.scope}</legend>{choices.map(choice=><Radio key={choice.value||'personal'} name="quote-scope" value={choice.value} label={choice.label} checked={value===choice.value} onCheckedChange={checked=>{if(checked)onChange(choice.value);}}/>)}</fieldset>;
 }
 /** A chosen business's view of the customers who picked it. The server does not list them yet, so it stays this one sentence. */
 export function ChosenCustomers({organization}:{organization:string}){
- const {locale,t}=useQuoteCopy(),orgs=useSession()?.principal.organizations??[],index=orgs.indexOf(organization);
- const names=useShopNames(orgs);
- // The same name the scope choice shows.
- const name=names?.[organization],business=name?businessLabel(name,locale):orgs.length>1&&index>=0?`${t.business} ${index+1}`:t.yourBusiness;
+ const {t}=useQuoteCopy(),orgs=useSession()?.principal.organizations??[],index=orgs.indexOf(organization);
+ // The same numbered name the scope choice shows; the session carries no business names.
+ const business=orgs.length>1&&index>=0?`${t.business} ${index+1}`:t.yourBusiness;
  return <State title={t.chosenTitle} body={fill(t.chosenEmpty,{business})}/>;
 }
 export function SamplePolicy(){const {t}=useQuoteCopy();return <p className="bt-text l14-note">{t.sample}</p>;}
 export const quoteBase='/api/web/v1/pricing/v1';
 export function post(body:unknown,key:string):RequestInit{return {method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)};}
-export function expiry(value:string,locale:string){return new Date(value).toLocaleString(locale==='ar'?'ar-LB':'en-GB',{timeZone:'Asia/Beirut'});}
+export function expiry(value:string,locale:Locale){return formatDateTime(value,locale);}

@@ -1,5 +1,7 @@
 # Reduction page contract
 
+The record and business come from the address (`?record=` and `organization_id=`); nobody types them. Without a session the page offers sign-in back to the same address; without both references it starts from a business or from the customer's own requests (`features/care-start`).
+
 The route composes the canonical page frame, header, fields, choices and states inside the root shell. Its one current-record read is `reduction.v1 / access fingerprint / organization / record`, defined once through the shared read boundary. Private answers are open-only, immediately stale and retained only within the shared access partition. They never authorize a command. Intent data warming is withheld for private records; module warming and route readiness belong to the shared route steward. No second cache, provider, shell, arrival animation or theme is introduced.
 
 The initial frame shows a current-record placeholder only while there is no answer. Refresh keeps existing content; command permission is always rechecked. The same mounted form owns language-independent values and the exact pending command. Changing language changes labels only. Changing identity removes the private subtree. Unknown command results lock record switching and keep the same operation reference for retry. Inputs and commands remain in memory; no files are collected here. The page contains one bounded record with at most 100 actual parts, not a sliced collection or guessed total.

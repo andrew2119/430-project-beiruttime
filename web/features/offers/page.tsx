@@ -104,7 +104,7 @@ function Offers({initialListing}:{initialListing?:string}){
      <WatchName listingId={offer.listing_id}/>
      <div className="l14-row"><ButtonLink variant="ghost" href={`/${locale}/watches/${offer.listing_id}`}>{t.watchContext}</ButtonLink><Badge tone={offer.state==='accepted'?'success':offer.state==='acceptance_pending'?'warning':'neutral'}>{t[offer.state]}</Badge></div>
      <Fees quote={offer.quote} seller={!isBuyer}/>
-     <p className="l14-copy">{t.expires}: <bdi dir="ltr">{expiry(offer.expires_at,locale)}</bdi></p>
+     <p className="l14-copy">{t.expires}: <bdi>{expiry(offer.expires_at,locale)}</bdi></p>
      {!isBuyer&&offer.state==='open'&&<div className="l14-actions"><Button disabled={action.isPending} onClick={()=>action.mutate({offer,kind:'accept'})}>{t.acceptOffer}</Button><Button variant="outline" disabled={action.isPending} onClick={()=>action.mutate({offer,kind:'reject'})}>{t.rejectOffer}</Button></div>}
      {offer.state==='acceptance_pending'&&<p className="bt-text" role="status">{t.pending}</p>}
      {!isBuyer&&offer.state==='acceptance_pending'&&<div className="l14-actions"><Button variant="outline" disabled={action.isPending} onClick={()=>action.mutate({offer,kind:'reconcile'})}>{t.reconcile}</Button></div>}
@@ -117,4 +117,4 @@ function Offers({initialListing}:{initialListing?:string}){
 }
 export default function OffersPage({initialListing:linked}:{initialListing?:string}){
  // Only a whole watch reference opens the offer form; any other link shows the person's offers.
- const session=useSession(),initialListing=linked&&validReference(linked)?linked:undefined;return <QuoteDesk kind="offers"><QuoteGate purpose="offers" listing={initialListing} next={returnPath('/offers',initialListing?`listing=${encodeURIComponent(initialListing)}`:'')}>{session&&<Offers key={session.access_fingerprint} initialListing={initialListing}/>}</QuoteGate></QuoteDesk>;}
+ const session=useSession(),initialListing=linked&&validReference(linked)?linked:undefined;return <QuoteDesk kind="offers"><QuoteGate next={returnPath('/offers',initialListing?`listing=${encodeURIComponent(initialListing)}`:'')}>{session&&<Offers key={session.access_fingerprint} initialListing={initialListing}/>}</QuoteGate></QuoteDesk>;}

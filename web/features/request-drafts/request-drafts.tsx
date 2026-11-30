@@ -6,16 +6,13 @@ import { BidiReference, Button, ButtonLink, Card, Input, State, Textarea, Animat
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
 import { businessLabel, hasBusinessNote } from '@/shell/business-name';
-import { useSession } from '@/features/identity/session';
-import { SignInWall } from '@/features/pricing/shared';
+import { useSession, signInHref } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
 import type { DraftInput, RequestDraft } from '@contracts/contracts-catalog/request-drafts';
 import { draftApi, type BusinessOption } from './api';
 import { recall,remember,purge,draftMemoryEpoch,type DraftMemory } from './memory';
 import en from './en.json';
 import ar from './ar.json';
-import consentEn from '../consent/en.json';
-import consentAr from '../consent/ar.json';
 import Submission from './submission';
 import { changeRequestLocale } from './locale';
 import { privateAccessDenied, readPrivateDrafts } from './private-drafts';
@@ -52,7 +49,7 @@ export default function RequestDrafts(){
   const boundary=useQuery({queryKey:['l08-draft-boundary'],enabled:!session,queryFn:({signal})=>draftApi.list(signal),retry:false});
   if(!session){
     const outage=boundary.error instanceof ApiError&&boundary.error.status>=500;
-    return <PageLayout className="request-page"><PageHeader title={t.title} count={t.intro}/>{boundary.isPending||outage?<State kind={outage?'error':'loading'} title={t.title} body={outage?t.error:t.loading}>{outage&&<Button onClick={()=>void boundary.refetch()}>{t.reload}</Button>}</State>:<SignInWall next="/custom-requests" purpose="requests"/>}</PageLayout>;
+    return <PageLayout className="request-page"><PageHeader title={t.title} count={t.intro}/><State kind={boundary.isPending?'loading':outage?'error':'empty'} title={t.title} body={boundary.isPending?t.loading:outage?t.error:t.signInBody}>{outage?<Button onClick={()=>void boundary.refetch()}>{t.reload}</Button>:!boundary.isPending&&<ButtonLink href={signInHref('/custom-requests',locale)}>{t.signIn}</ButtonLink>}</State></PageLayout>;
   }
   if(denied)return <PageLayout className="request-page"><PageHeader title={t.title}/><State kind="error" title={t.title} body={t.forbidden}><Button onClick={()=>{replaceDraftReference(null);setAccessEpoch(value=>value+1);setDenied(false);}}>{t.reload}</Button></State></PageLayout>;
   const sourceId=search.get('configuration'),sourceRevision=search.get('revision');
@@ -157,6 +154,6 @@ function Editor({owner,initial,onDenied,onReferenceChange,onOpenDraft}:{owner:st
     </fieldset><div className="request-tools"><Button type="submit" chonk disabled={busy||submissionPending||!!submittedRequestId||!!readiness.data?.draft.submitted_request_id}>{busy?t.saving:uncertain?t.retry:t.save}</Button>{id&&!uncertain&&<Button type="button" variant="outline" disabled={busy||submissionPending} onClick={()=>void reload()}>{t.reload}</Button>}</div>
   </form></Card>
   {id&&form.kind==='customization'&&<Submission key={`${owner}:${id}`} draftId={id} revision={revision} configurationId={form.configuration_id??null} configurationRevision={form.configuration_revision??null} brand={form.brand_id} dirty={dirty||busy} onPendingChange={setSubmissionPending} onSubmitted={setSubmittedRequestId} onDenied={onDenied}/>}
-  <Card className="checkout-result"><h2>{t.readiness}</h2><p>{t.noProgress}</p><ul className="request-readiness">{(['quote','consent','work','quality','collection']as const).map(section=><li key={section}><strong>{t[section]}</strong><span>{t.unavailable} - {t.notAssessed}</span></li>)}</ul>{id&&form.kind==='customization'&&form.brand_id&&!dirty&&!busy&&!submittedRequestId&&!readiness.data?.draft.submitted_request_id&&<p><a className="font-semibold text-primary-ink underline underline-offset-4" href={`/${locale}/consent?request=${encodeURIComponent(id)}`}>{(locale==='ar'?consentAr:consentEn).fromRequest}</a></p>}<h2>{t.technical}</h2><p>{upstreamStatus(readiness.data?.intake)==='available'?t.available:t.technicalUnavailable}</p>{readiness.isFetching&&<p role="status">{t.loading}</p>}<div className="request-tools"><ButtonLink variant="outline" href={`/${locale}/customize`}>{t.openOptions}</ButtonLink><ButtonLink variant="outline" href={`/${locale}/services`}>{t.openServices}</ButtonLink></div></Card></div>
+  <Card className="checkout-result"><h2>{t.readiness}</h2><p>{t.noProgress}</p><ul className="request-readiness">{(['quote','consent','work','quality','collection']as const).map(section=><li key={section}><strong>{t[section]}</strong><span>{t.unavailable} — {t.notAssessed}</span></li>)}</ul><h2>{t.technical}</h2><p>{upstreamStatus(readiness.data?.intake)==='available'?t.available:t.technicalUnavailable}</p>{readiness.isFetching&&<p role="status">{t.loading}</p>}<div className="request-tools"><ButtonLink variant="outline" href={`/${locale}/customize`}>{t.openOptions}</ButtonLink><ButtonLink variant="outline" href={`/${locale}/services`}>{t.openServices}</ButtonLink></div></Card></div>
   <aside><Card><h2>{t.resume}</h2><Button variant="outline" disabled={busy||uncertain||submissionPending} onClick={()=>{if(draftMemoryEpoch()!==generation)return;setId(null);setRevision(0);setSubmittedRequestId(null);setForm({...blank,options:{}});setDirty(false);setSaved(false);setError(null);op.current=null;onReferenceChange(null);}}>{t.new}</Button>{drafts.isPending&&<p role="status">{t.loading}</p>}{drafts.error&&<div role="alert"><p>{message(drafts.error,t)}</p><Button onClick={()=>void drafts.refetch()}>{t.reload}</Button></div>}{drafts.data?.pages[0]?.total===0&&<p>{t.empty}</p>}<AnimatedList role="list" aria-label={t.resume} className="request-list" items={drafts.data?.pages.flatMap(page=>page.items)??[]} getKey={draft=>draft.id}>{draft=><div role="listitem" className="request-list-row"><Button variant="outline" disabled={busy||uncertain||submissionPending} onClick={()=>onOpenDraft(draft)}>{draft.watch_reference||t[draft.kind]}</Button><small>{t.updated} <time dateTime={draft.updated_at}>{new Date(draft.updated_at).toLocaleString(locale,{timeZone:'Asia/Beirut'})}</time></small></div>}</AnimatedList>{drafts.data&&<p>{t.totalDrafts}: {drafts.data.pages[0].total.toLocaleString(locale)}</p>}{drafts.hasNextPage&&<Button variant="outline" disabled={drafts.isFetchingNextPage} onClick={()=>void drafts.fetchNextPage()}>{t.moreDrafts}</Button>}</Card></aside></div></PageLayout>;
 }

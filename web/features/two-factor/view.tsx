@@ -4,7 +4,7 @@ import { Button, ButtonLink, Card, Input, State } from '@beirut-time/ui/foundati
 import { PageBody, PageFrame as PageLayout, PageHeader } from '@/shell/foundation/page';
 import { useRouter } from 'next/navigation';
 import { useLocale } from '@/shell/locale-context';
-import { signInHref, useSession } from '@/features/identity/session';
+import { useSession } from '@/features/identity/session';
 import { usePageRead } from '@/lib/page-speed/read';
 import { ApiError } from '@/lib/api/client';
 import type { TwoFactorResult } from '@contracts/contracts-identity/two-factor/current';
@@ -15,7 +15,7 @@ export default function SecurityView({connected = false}: {connected?: boolean} 
   const session = useSession(), locale = useLocale(), t = COPY[locale], router = useRouter();
   return <PageLayout><PageHeader title={t.title} lead={t.lead}/><PageBody>
     {!connected ? <State kind="error" title={t.title} body={t.unavailable}><Button onClick={()=>router.refresh()}>{t.retry}</Button></State> : session ? <SecurityForm key={session.access_fingerprint} fingerprint={session.access_fingerprint}/> :
-      <State title={t.title} body={t.signin}><ButtonLink href={signInHref('/account/security', locale)}>{t.signin}</ButtonLink></State>}
+      <State title={t.title} body={t.signin}><ButtonLink href={`/${locale}/account`}>{t.signin}</ButtonLink></State>}
   </PageBody></PageLayout>;
 }
 

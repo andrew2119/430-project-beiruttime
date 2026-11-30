@@ -30,7 +30,7 @@ vi.mock('./components', () => ({
     state.running = invoke().catch(() => {}); return state.running;
   } }),
 }));
-import { ContactDetailsPanel as ContactDetails } from './contacts';
+import ContactDetails from './contacts';
 function elements(node: ReactNode): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(node)) return node.flatMap(elements);
   if (!node || typeof node !== 'object' || !('props' in node)) return [];

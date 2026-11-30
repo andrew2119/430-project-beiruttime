@@ -81,8 +81,6 @@ vi.mock('@beirut-time/ui', () => {
   };
 });
 vi.mock('@/shell/page-header', () => ({ PageLayout:({children}:{children:ReactNode})=><div>{children}</div>, PageHeader:()=>null }));
-// The sign-in wall draws real design-system links, which this minimal document cannot host.
-vi.mock('@/features/pricing/shared', () => ({ SignInWall:({next}:{next:string})=><div>sign-in wall for {next}</div> }));
 import RequestDrafts from './request-drafts';
 import { changeRequestLocale } from './locale';
 const draft = {id:'draft',revision:1,kind:'customization',brand_id:'brand',configuration_id:'config',configuration_revision:3,watch_context:'owned_watch',watch_reference:'Private watch نص ⌚',scope_intent:'Private scope',notes:'Private notes',options:{},updated_at:'2026-11-16T00:00:00Z'};
@@ -160,7 +158,6 @@ it('clears and rechecks private access on a current access change',async()=>{
 it('restores an authenticated configuration entry without a false denial or losing its source',async()=>{
   await mount(false);
   expect(nodes(container).some(node=>node.tagName==='FORM')).toBe(false);
-  expect(container.textContent).toContain('sign-in wall for /custom-requests');
   state.session=true;
   await act(async()=>accessChanged());await render();await settle();
   expect(nodes(container).some(node=>node.tagName==='FORM')).toBe(true);

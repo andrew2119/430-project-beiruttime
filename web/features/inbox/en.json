@@ -1,6 +1,6 @@
 {
   "inboxTitle": "Your private inbox.",
-  "inboxIntro": "Historical notices, current records. A notice never grants access or confirms a payment.",
+  "inboxIntro": "News about your offers, bids, reservations and care jobs.",
   "emptyInbox": "You’re all caught up.",
   "emptyInboxBody": "New notices from actual marketplace activity will appear here.",
   "unread": "Unread",
@@ -39,7 +39,7 @@
   "pages": "Inbox pages",
   "previousPage": "Newer notices",
   "signIn": "Sign in",
-  "signInBody": "Create a free account or sign in to see your private notices.",
+  "signInBody": "Sign in to view your private notices.",
   "actionRefused": "This action was refused",
   "actionRefusedBody": "Review the refreshed record and choose an available action.",
   "preferencesUnavailable": "This setting cannot load right now. Required notices still arrive.",

@@ -3,13 +3,14 @@ import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authenticatedRequest, useSession } from '@/features/identity/session';
-import { Badge, Button, Card, Input, Radio, State } from '@beirut-time/ui/foundation';
+import { Badge, Button, Card, Input, Radio, State, formatDateTime, formatNumber } from '@beirut-time/ui/foundation';
+import type { Locale } from '@beirut-time/i18n';
 import type { Quote, QuoteInput, QuotePage } from '@contracts/contracts-pricing/quotes';
 import { command, Desk, Failure, Loading, PrivateGate, useCopy } from './shared';
 import { money, parseMinor, parseRevision, validReference } from './money';
 import { stableOperation } from './quote-commands';
 const base='/api/web/v1/pricing/v1/quotes';
-const when=(value:string,locale:string)=>new Date(value).toLocaleString(locale==='ar'?'ar-LB':'en-GB',{timeZone:'Asia/Beirut'});
+const when=(value:string,locale:Locale)=>formatDateTime(value,locale);
 
 /** The exact amounts of one preview; the seller lines show only to the side that owns them. */
 export function QuoteFees({quote,seller=true}:{quote:Quote;seller?:boolean}) {
@@ -75,15 +76,14 @@ function Prices({initialId}:{initialId?:string}) {
       </Card>
     </div>
     <section className="l14-stack" aria-labelledby="price-history"><h2 id="price-history" className="bt-heading">{t.history}</h2>
-      {data&&<p className="bt-text" role="status">{t.quoteCount}: {new Intl.NumberFormat(locale).format(data.total)}</p>}
+      {data&&<p className="bt-text" role="status">{t.quoteCount}: {formatNumber(data.total,locale)}</p>}
       {history.isPending?<Loading/>:<Failure error={history.error} retry={()=>void history.refetch()}/>}
       {history.isSuccess&&(data!.items.length===0?<State title={t.history} body={t.emptyQuotes} headingLevel={3}/>:<ul className="l14-lines">{data!.items.map(quote=><li key={quote.id} className="l14-line"><div className="l14-row"><strong><bdi dir="ltr">{money(quote.payable_minor,quote.currency,locale)}</bdi></strong><span className="l14-copy">{({purchase:t.purchase,offer:t.offer,bid:t.bid,business_quote:t.business_quote} as Record<string,string>)[quote.purpose]??t.purchase} · <time dateTime={quote.created_at}>{when(quote.created_at,locale)}</time></span><Button raised variant="ghost" onClick={()=>{setSelected(quote.id);review.reset();}}>{t.viewQuote}</Button></div></li>)}</ul>)}
-      {data&&data.total>data.page_size&&<div className="l14-actions"><Button raised variant="outline" disabled={page===1||history.isFetching} onClick={()=>setPage(current=>current-1)}>{t.previous}</Button><span className="bt-text">{t.page} {new Intl.NumberFormat(locale).format(page)} / {new Intl.NumberFormat(locale).format(pages)}</span><Button raised variant="outline" disabled={page>=pages||history.isFetching} onClick={()=>setPage(current=>current+1)}>{t.next}</Button></div>}
+      {data&&data.total>data.page_size&&<div className="l14-actions"><Button raised variant="outline" disabled={page===1||history.isFetching} onClick={()=>setPage(current=>current-1)}>{t.previous}</Button><span className="bt-text">{t.page} {formatNumber(page,locale)} / {formatNumber(pages,locale)}</span><Button raised variant="outline" disabled={page>=pages||history.isFetching} onClick={()=>setPage(current=>current+1)}>{t.next}</Button></div>}
     </section>
   </>;
 }
 export default function PricingPage({initialId}:{initialId?:string}) {
   const {t}=useCopy(),session=useSession();
-  const next=initialId?`/prices?${new URLSearchParams({quote_id:initialId})}`:'/prices';
-  return <Desk title={t.pricesTitle} intro={t.pricesIntro} current="prices" before={<FeeRule/>}><PrivateGate purpose="prices" next={next}>{session&&<Prices key={session.access_fingerprint} initialId={initialId}/>}</PrivateGate></Desk>;
+  return <Desk title={t.pricesTitle} intro={t.pricesIntro} current="prices" before={<FeeRule/>}><PrivateGate next="/prices">{session&&<Prices key={session.access_fingerprint} initialId={initialId}/>}</PrivateGate></Desk>;
 }

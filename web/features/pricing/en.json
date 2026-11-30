@@ -85,7 +85,7 @@
   "paymentClock": "The time to pay starts once the payment notice is in the buyer's inbox: 24 hours for simulated card; 48 hours for Whish Money, OMT Pay or no selection. Switching method keeps the same start time. If a payment result is unclear, nothing is released until support checks it.",
   "feeRuleTitle": "How watch fees work",
   "feeRule": "The buyer pays the watch price plus 3%.",
-  "feeExample": "At $5,000 the buyer pays $5,150.",
+  "feeExample": "At 5,000.00 USD the buyer pays 5,150.00 USD.",
   "feeHelp": "Exact watch fees and refunds",
   "unavailableTitle": "We could not confirm this",
   "deniedTitle": "Not available to this account",

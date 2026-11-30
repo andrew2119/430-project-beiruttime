@@ -13,8 +13,8 @@ import guidance from '../../../../packages/contracts-comms/help-policies/guidanc
 const NOW=new Date('2026-11-28T10:00:00Z');
 /* The accepted rule and example, checked against the figures Help publishes. */
 const ACCEPTED={
- en:{rule:'The buyer pays the watch price plus 3%.',example:'At $5,000 the buyer pays $5,150.',published:['plus 3%','At $5,000 the buyer pays $5,150']},
- ar:{rule:'يدفع المشتري سعر الساعة مضافاً إليه 3%.',example:'بسعر 5,000 دولار يدفع المشتري 5,150 دولاراً.',published:['مضافاً إليه 3%','بسعر 5,000 دولار يدفع المشتري 5,150 دولاراً']},
+ en:{rule:'The buyer pays the watch price plus 3%.',example:'At 5,000.00 USD the buyer pays 5,150.00 USD.',published:['plus 3%','At 5,000.00 USD the buyer pays 5,150.00 USD']},
+ ar:{rule:'يدفع المشتري سعر الساعة مضافاً إليه ٣٪.',example:'بسعر ٥٬٠٠٠٫٠٠ USD يدفع المشتري ٥٬١٥٠٫٠٠ USD.',published:['مضافاً إليه ٣٪','بسعر ٥٬٠٠٠٫٠٠ USD يدفع المشتري ٥٬١٥٠٫٠٠ USD']},
 };
 const api='/api/web/v1';
 const BUYER='4d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d';

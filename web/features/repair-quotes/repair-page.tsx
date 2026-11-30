@@ -71,7 +71,7 @@ export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{q
   <p className="bt-text">{t.indicative}: <bdi dir="ltr">{money(quote.indicative_min_minor,quote.currency,locale)} - {money(quote.indicative_max_minor,quote.currency,locale)}</bdi></p>
   <p className="bt-text l14-terms">{quote.indicative_basis}</p>
   <p className="bt-text">{t.days}: <bdi dir="ltr">{quote.lead_time_days}</bdi></p>
-  {status==='accepted'?<p className="l14-copy">{t.frozenEconomics}</p>:<p className="l14-copy">{t.expires}: <bdi dir="ltr">{expiry(quote.expires_at,locale)}</bdi></p>}
+  {status==='accepted'?<p className="l14-copy">{t.frozenEconomics}</p>:<p className="l14-copy">{t.expires}: <bdi>{expiry(quote.expires_at,locale)}</bdi></p>}
   <p className="l14-copy">{quote.policy.revision===2?t.jobFeeTerms:t.legacyReadonly}</p>
   <p className="l14-copy">{t.handback}</p>
   <div className="l14-actions"><ButtonLink variant="ghost" href={`/${locale}/inbox`}>{t.contactSupport}</ButtonLink></div>
