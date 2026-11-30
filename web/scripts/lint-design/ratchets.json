@@ -55,7 +55,6 @@
         "flat-action": 1
       },
       "web/app/(image-credits)/image-credits/page.tsx": {
-        "hand-built-card": 1,
         "root-import": 1
       },
       "web/app/(reduction)/care/reduction/error.tsx": {
@@ -86,7 +85,6 @@
       "web/features/brand-options/view.tsx": {
         "clickable-box": 1,
         "flat-action": 8,
-        "hand-built-card": 1,
         "root-import": 1
       },
       "web/features/brand-quotes/page.tsx": {
@@ -136,8 +134,7 @@
         "flat-action": 7
       },
       "web/features/comparison/view.tsx": {
-        "flat-action": 5,
-        "hand-built-card": 1
+        "flat-action": 5
       },
       "web/features/counteroffers/view.tsx": {
         "flat-action": 8
@@ -350,8 +347,7 @@
         "root-import": 1
       },
       "web/shell/settings.tsx": {
-        "flat-action": 1,
-        "hand-built-card": 1
+        "flat-action": 1
       },
       "web/shell/theme-switch.tsx": {
         "flat-action": 1
