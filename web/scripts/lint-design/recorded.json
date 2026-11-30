@@ -2,7 +2,6 @@
   "bt-design/no-native-control": {
     "web/app/global-error.tsx": 1,
     "web/features/business/canonical-select.tsx": 1,
-    "web/features/business/form-select.tsx": 1,
     "web/features/discovery/photo.tsx": 1,
     "web/shell/page-header.tsx": 1
   },

@@ -72,7 +72,7 @@ export class BusinessOperation {
   }
   private result(result: BusinessResult) {
     if (!['pending','committed'].includes(result.operation_state) || result.operation_id !== this.id || !Number.isInteger(result.revision) || result.revision < 1
-      || !['issued','pending','approved','correction','rejected','suspended','active','revoked'].includes(result.state))
+      || !['issued','pending','assigned','approved','correction','rejected','suspended','active','revoked'].includes(result.state))
       throw new Error('invalid_response');
     return result;
   }
