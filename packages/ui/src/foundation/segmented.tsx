@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useCallback, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { markMotionInput } from '../motion-tokens';
+import { inlineStartShift, readsRtl } from '../inline-start';
 import { cn } from '../utils';
 import { nextChoice } from './choice';
 import { formatNumber } from './numbers';
@@ -62,7 +63,7 @@ function place(row: HTMLElement, glide: boolean) {
   row.toggleAttribute('data-measured', Boolean(active));
   if (active) {
     if (isVertical(row)) placeThumb(thumb, active.offsetTop, active.offsetHeight, true);
-    else placeThumb(thumb, active.offsetLeft, active.offsetWidth);
+    else placeThumb(thumb, inlineStartShift(active, row, readsRtl(row)), active.offsetWidth);
   }
   if (still) {
     void thumb.offsetWidth;
