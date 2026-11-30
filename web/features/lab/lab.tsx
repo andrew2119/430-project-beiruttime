@@ -2,14 +2,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Check, FlaskConical, X } from 'lucide-react';
-import { Button, ButtonLink, Card, Input, Segmented } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, Segmented } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { useLocale, useLocaleChange } from '@/shell/locale-context';
 import { switchLocale } from '@/shell/foundation/locale-control';
 import { sampleTabHref, useHeldSampleTab } from '@/features/identity/sample-accounts';
 import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/popup-event';
 import { LAB_COPY } from './copy';
-import { forgetLabKey, keepLabKey, useLabKey } from './key';
+import { forgetLabKey, keepLabKey, readLabKey, useLabKey } from './key';
 import { actionDoes, barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick, useProgress } from './progress';
 import { hearLabSignals } from './signal';
 import { reviewItems, tourSteps } from './tour';
@@ -64,18 +64,20 @@ export function Lab() {
   </div>;
 }
 
-/** The link that opens a page in a new sample tab, already signed in as the right person. */
-function useSeatLink(locale: Locale) {
-  const key = useLabKey();
-  return { key, href: (sample: SampleSeat, path: string) => sampleTabHref(locale, sample.set, sample.role, key, path) };
+/** Opens a page in a new sample tab, already signed in as the right person. The link is built
+ * only at the click, so the kit key never sits in a link address on the page, where a hover
+ * preview or "copy link" would show it. */
+function openSeat(locale: Locale, sample: SampleSeat, path: string) {
+  const key = readLabKey();
+  if (key) window.open(sampleTabHref(locale, sample.set, sample.role, key, path), '_blank', 'noopener,noreferrer');
 }
 
 function OpenAs({ t, locale, sample, path, label }: { t: Copy; locale: Locale; sample: SampleSeat; path: string; label: string }) {
-  const { key, href } = useSeatLink(locale);
+  const key = useLabKey();
   return <div className="lab-open">
     <p className="lab-seat">{t.signedInAs} {t.roles[sample.role]}</p>
     {key
-      ? <ButtonLink raised size="sm" href={href(sample, path)} target="_blank" rel="noopener noreferrer" prefetch={false} aria-label={`${label}: ${t.open}`}>{t.open}</ButtonLink>
+      ? <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => openSeat(locale, sample, path)}>{t.open}</Button>
       : <p role="status" className="lab-note">{t.keyNeeded}</p>}
   </div>;
 }

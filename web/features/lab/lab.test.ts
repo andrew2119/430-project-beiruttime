@@ -101,3 +101,13 @@ describe('tour content', () => {
     for (const entry of tourSteps) if (entry.done.kind === 'route') expect(entry.done.path.startsWith('/')).toBe(true);
   });
 });
+
+describe('kit key on the page', () => {
+  it('builds a sample tab link only at the click, so no link address on the page carries the key', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./lab.tsx', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/ButtonLink|href=\{/);
+    expect(source).toContain("window.open(sampleTabHref(");
+    expect(source).toContain("'noopener,noreferrer'");
+  });
+});

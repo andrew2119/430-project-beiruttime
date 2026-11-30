@@ -20,6 +20,11 @@ function subscribe(notify: () => void) {
   return () => { window.removeEventListener('storage', storage); window.removeEventListener(changed, notify); };
 }
 
+/** The kept key as stored right now, for a click handler. */
+export function readLabKey(): string | null {
+  return read();
+}
+
 /** The kept key, for a view: null on the server. */
 export function useLabKey(): string | null {
   return useSyncExternalStore(subscribe, read, () => null);
