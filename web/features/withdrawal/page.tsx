@@ -8,6 +8,7 @@ import {useLocale} from '@/shell/locale-context';
 import {authenticatedRequest,useSession,useSessionState,signInHref} from '@/features/identity/session';
 import {ApiError} from '@/lib/api/client';
 import {usePageRead} from '@/lib/page-speed/read';
+import {formatNumber} from '@beirut-time/ui/foundation';
 import {businessLabel} from '@/shell/business-name';
 import {businessNamesRead} from '../authorized-work/read';
 import en from './en.json';
@@ -56,7 +57,7 @@ function Workspace(){
   }
   const names=usePageRead(grants.length?businessNamesRead(grants.map(g=>g.organization_id).join(',')):null).data;
   // A business goes by its public name, or by its place in the list; its reference is never shown.
-  const businesses=grants.map((g,index)=>({value:g.organization_id,label:names?.[g.organization_id]?businessLabel(names[g.organization_id],locale):`${t.business} ${new Intl.NumberFormat(locale).format(index+1)}`}));
+  const businesses=grants.map((g,index)=>({value:g.organization_id,label:names?.[g.organization_id]?businessLabel(names[g.organization_id],locale):`${t.business} ${formatNumber(index+1,locale)}`}));
   const titleOf=(listing:string)=>{const found=listings.data?.items.find(l=>l.id===listing);return found?`${found.facts.brand} ${found.facts.model}`:t.listing;};
   // Identity decides who may withdraw: a refused read is a missing approval, not a failed withdrawal.
   const unapproved=history.error instanceof ApiError&&history.error.status===403;

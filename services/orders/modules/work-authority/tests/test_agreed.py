@@ -149,18 +149,20 @@ async def test_an_agreed_price_opens_one_job(database_access, monkeypatch):
 
         # Once paid, the same diagnosis still opens no second job; new diagnosed work does.
         first = opened.json()["order_id"]
-        # A real held payment: a confirmed attempt and its exactly balanced journal group.
+        # A real held payment: a confirmed attempt and its exactly balanced journal group,
+        # written together because the database only accepts them as one change.
         attempt, group = uuid4(), uuid4()
-        await owner.execute("""INSERT INTO l13_payment_recovery_assignments(order_id,operator_id)
-            VALUES($1::uuid,$2) ON CONFLICT DO NOTHING""", first, uuid4())
-        await owner.execute("""INSERT INTO l13_payment_attempts(id,order_id,buyer_id,quote_id,quote_revision,currency,
-            total_minor,route,reference,state) SELECT $2,id,buyer_id,quote_id,quote_revision,'USD',total_minor,
-            'card',$3,'confirmed' FROM l08_orders WHERE id=$1::uuid""", first, attempt, "proof-" + str(attempt))
-        await owner.execute("""INSERT INTO l13_journal_groups(id,order_id,attempt_id,currency,total_minor)
-            SELECT $2,id,$3,'USD',total_minor FROM l08_orders WHERE id=$1::uuid""", first, group, attempt)
-        await owner.execute("""INSERT INTO l13_journal_entries(group_id,account,amount_minor)
-            VALUES($1,'simulated_clearing',20000),($1,'buyer_held',-20000)""", group)
-        await owner.execute("UPDATE l08_orders SET state='paid_held' WHERE id=$1::uuid", first)
+        async with owner.transaction():
+            await owner.execute("""INSERT INTO l13_payment_recovery_assignments(order_id,operator_id)
+                VALUES($1::uuid,$2) ON CONFLICT DO NOTHING""", first, uuid4())
+            await owner.execute("""INSERT INTO l13_payment_attempts(id,order_id,buyer_id,quote_id,quote_revision,
+                currency,total_minor,route,reference,state) SELECT $2,id,buyer_id,quote_id,1,currency,total_minor,
+                'card',$3,'confirmed' FROM l08_orders WHERE id=$1::uuid""", first, attempt, "proof-" + str(attempt))
+            await owner.execute("""INSERT INTO l13_journal_groups(id,order_id,attempt_id,currency,total_minor)
+                SELECT $2,id,$3,currency,total_minor FROM l08_orders WHERE id=$1::uuid""", first, group, attempt)
+            await owner.execute("""INSERT INTO l13_journal_entries(group_id,account,amount_minor)
+                VALUES($1,'simulated_clearing',20000),($1,'buyer_held',-20000)""", group)
+            await owner.execute("UPDATE l08_orders SET state='paid_held' WHERE id=$1::uuid", first)
         refused(await agree(quoted=replaced()), 409, "job_already_open")
         assert (await agree(quoted=replaced(assessment_revision=2))).json()["created"] is True
 
