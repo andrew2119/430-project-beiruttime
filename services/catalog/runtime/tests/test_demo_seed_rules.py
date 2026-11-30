@@ -5,6 +5,7 @@ Identity's handoff key pairs are made here for these tests only and never stored
 import asyncio
 import copy
 import io
+import json
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -556,3 +557,18 @@ def test_a_catalogue_photo_is_read_only_from_its_own_folder(tmp_path):
     for escape in ("catalogue/../secret.jpg", "../catalogue/x.jpg", "a/b/c.jpg", "/etc/passwd"):
         assert photos.photo_path(tmp_path, escape).parent in (tmp_path / "watches", tmp_path / "watches/catalogue")
         assert ".." not in photos.photo_path(tmp_path, escape).parts
+
+
+def test_the_catalogue_is_exactly_the_published_list_and_every_watch_is_complete():
+    root = Path(__file__).resolve().parents[4]
+    listed = json.loads((root / "demo" / "catalogue-watches.json").read_text(encoding="utf-8"))
+    assert list(demo_catalogue.WATCHES) == listed["watches"]
+    images = json.loads((root / "demo" / "catalogue-images.json").read_text(encoding="utf-8"))
+    credited = {asset["id"] for asset in images["assets"]}
+    for watch in demo_catalogue.WATCHES:
+        assert watch["photo"] in credited
+        value = drafts.catalogue_facts(watch)
+        assert incomplete(value, 1) == []
+        shown = " ".join([watch["brand"], watch["model"], watch["reference"], value.condition])
+        assert not re.search(r"\b(sample|demo|course)\b", shown, re.IGNORECASE), watch["item"]
+    assert len({watch["item"] for watch in demo_catalogue.WATCHES}) == len(demo_catalogue.WATCHES)
