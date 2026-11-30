@@ -201,3 +201,40 @@ async def test_a_received_shop_sale_releases_once_to_the_business_account(shop, 
     assert second.status_code == 200 and second.json()["state"] == "denied", second.text
     assert "release_exists" in second.json()["missing"]
     assert await releases(database_url, order_id) == [("release", "confirmed")]
+
+
+@pytest.mark.asyncio
+async def test_the_payouts_list_shows_an_operator_only_their_received_shop_sales(shop, database_url, monkeypatch):
+    client, person, order_id, buyer, staff, selected, operator_id, operator = await received(
+        shop, database_url, monkeypatch, account=False)
+    listed = await client.get("/v1/releases/assigned", headers=operator)
+    assert listed.status_code == 200, listed.text
+    [item] = listed.json()["items"]
+    assert (item["order_id"], item["state"]) == (order_id, "ready")
+    # The identity double names no business, so the page falls back to the sale alone.
+    assert item["shop_name"] is None
+    preview = item["preview"]
+    assert preview["snapshot"]["organization_id"] == selected["organization_id"]
+    assert preview["snapshot"]["principal_minor"] == 121400
+    assert {"recipient_unverified", "window_open"} <= set(preview["missing"]) and preview["closes_at"]
+    # The same preview the single-sale read gives, so the page's Release button binds to it.
+    single = (await client.get(f"/v1/releases/{order_id}", headers=operator)).json()
+    assert single["snapshot"] == preview["snapshot"] and single["missing"] == preview["missing"]
+    # Another operator sees none of it; buyers, shop staff and visitors cannot read the list.
+    _, stranger = person(roles=["buyer", "operator"])
+    assert (await client.get("/v1/releases/assigned", headers=stranger)).json() == {"items": []}
+    for headers, status in ((buyer, 403), (staff, 403), ({}, 401)):
+        assert (await client.get("/v1/releases/assigned", headers=headers)).status_code == status
+    # An operator acting for a business is not acting as the operator.
+    with_business_selected(client, monkeypatch, operator_id, selected["organization_id"])
+    assert (await client.get("/v1/releases/assigned", headers=operator)).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_the_payouts_list_leaves_out_a_sale_its_operator_belongs_to(shop, database_url, monkeypatch):
+    client, person, order_id, _, _, selected, _, _ = await received(shop, database_url, monkeypatch)
+    # A member of the selling business, even assigned, never sees its sale to release.
+    member_id, member = person(["business.records.read"], UUID(selected["organization_id"]), ["buyer", "operator"])
+    await assign(database_url, order_id, member_id)
+    listed = await client.get("/v1/releases/assigned", headers=member)
+    assert listed.status_code == 200 and listed.json() == {"items": []}, listed.text
