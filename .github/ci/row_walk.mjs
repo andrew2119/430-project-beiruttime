@@ -112,7 +112,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['C1'];
+const focus = ['P396'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -830,6 +830,29 @@ for (const name of ['customize', 'business', 'prices', 'help', 'care/reduction',
         await picture(page, 'P377', name.replace('/', '-'));
     });
 }
+
+// Pull 396: the four part tabs on /customize stay fully in view, and no long dash in the copy.
+await journey('P396', 'customize', async (page, facts) => {
+    facts.status = await go(page, `/${language}/customize`);
+    await page.waitForTimeout(2000);
+    facts.final = page.url().replace(origin, '');
+    facts.tabs = await page.evaluate(() => [...document.querySelectorAll('[role=tablist]')].map((node) => {
+        const items = [...node.querySelectorAll('[role=tab]')].map((item) => {
+            const box = item.getBoundingClientRect();
+            return {label: item.textContent.trim().slice(0, 40), left: Math.round(box.left), right: Math.round(box.right),
+                top: Math.round(box.top), clipped: box.right > innerWidth + 1 || box.left < -1};
+        });
+        return {items: items.length, clipped: items.filter((item) => item.clipped).length, scrolls: node.scrollWidth > node.clientWidth + 1,
+            width: node.clientWidth, scrollWidth: node.scrollWidth, list: items};
+    }));
+    facts.overflow = await overflow(page);
+    const body = await text(page);
+    facts.emDash = (body.match(/\u2014/g) || []).length;
+    facts.enDash = (body.match(/\u2013/g) || []).length;
+    facts.dashLines = body.split('\n').filter((line) => /[\u2014\u2013]/.test(line)).map((line) => clip(line, 160)).slice(0, 8);
+    facts.start = clip(body, 400);
+    await picture(page, 'P396', 'customize');
+});
 
 // The personalise page loaded ten times per site in a fresh browser each time: how often the brand
 // catalog notice shows, and which reads behind it answered badly.
