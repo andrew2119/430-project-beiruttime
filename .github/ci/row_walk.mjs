@@ -111,7 +111,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F63'];
+const focus = ['F4'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -642,6 +642,24 @@ for (const mode of ['no-screen', 'virtual-screen']) {
         }
     });
 }
+
+// The public pages where businesses appear to a visitor.
+await journey('F4', 'public-businesses', async (page, facts) => {
+    await go(page, `/${language}/watches`);
+    facts.watches = (await cards(page)).map((card) => card.text.slice(0, 70));
+    await picture(page, 'F4', 'watches');
+    const menu = page.locator('a[href]').filter({hasText: /^\s*(Official businesses|الأعمال الرسمية)\s*$/});
+    const directory = await menu.first().getAttribute('href');
+    for (const [name, path] of [['directory', directory], ['services', `/${language}/services`], ['customize', `/${language}/customize`]]) {
+        const status = await go(page, path);
+        const body = await text(page);
+        facts[name] = {status, final: page.url().replace(origin, ''), characters: body.length,
+            start: clip(body, 900), notes: (body.match(/(not affiliated|غير تابع|لا ينتسب|لا صلة)/gi) || []).length,
+            links: await page.locator('main a[href]').evaluateAll((all) => [...new Set(all.map((a) => a.getAttribute('href')))].slice(0, 30)),
+            overflow: await overflow(page)};
+        await picture(page, 'F4', name);
+    }
+});
 
 await browser.close();
 await writeFile(join(out, 'rows.json'), JSON.stringify({origin, size, language, taken: new Date().toISOString(),
