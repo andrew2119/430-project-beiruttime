@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LayoutDashboard, RefreshCw, ShieldCheck, Wrench } from 'lucide-react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useSession } from '@/features/identity/session';
-import { HeaderTabs, PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
+import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
-import { Button, ButtonLink, RowSkeleton, Select, State } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, RowSkeleton, Segmented, Select, State } from '@beirut-time/ui/foundation';
 import en from './en.json';
 import ar from './ar.json';
 import { operationsRequest } from './api';
@@ -28,14 +28,13 @@ export function Reload({busy,onSelect}:{busy:boolean;onSelect:()=>void}) {
 export function FeatureFrame({title,intro,children,actions}:{title:string;intro:string;children:ReactNode;actions?:ReactNode}) {
   const {locale,t}=useCopy();
   const pathname=usePathname().replace(/^\/(en|ar)(?=\/|$)/,'');
-  const router=useRouter();
   const roles=useSession()?.principal.roles??[];
   const entries=[{id:'/operations/dashboard',key:'dashboard',roles:['operator'],icon:LayoutDashboard},{id:'/operations/moderation',key:'moderation',roles:['operator'],icon:ShieldCheck},{id:'/business-intake',key:'intake',roles:['brand','dealer'],icon:Wrench}];
   const operating=pathname.startsWith('/operations/')&&roles.includes('operator');
   const visibleEntries=entries.filter(item=>item.roles.some(role=>roles.includes(role))).map(item=>({...item,label:t(item.key),href:`/${locale}${item.id}`}));
   const active=visibleEntries.find(item=>pathname===item.id||pathname.startsWith(item.id+'/'))?.id??pathname;
   return <PageFrame><PageHeader title={t(title)} actions={actions}
-    tabs={operating?<OperationsTabs locale={locale} path={pathname}/>:visibleEntries.length?<HeaderTabs nav label={t('eyebrow')} items={visibleEntries} value={active} onChange={id=>router.push(`/${locale}${id}`)}/>:undefined}/>
+    tabs={operating?<OperationsTabs locale={locale} path={pathname}/>:visibleEntries.length?<Segmented label={t('eyebrow')} value={active} locale={locale==='ar'?'ar':'en'} options={visibleEntries.map(({id,label,icon:Icon,href})=>({value:id,label,icon:<Icon/>,href}))}/>:undefined}/>
     <PageBody><div className="ops-content"><p className="ops-muted">{t(intro)}</p>{children}</div></PageBody></PageFrame>;
 }
 

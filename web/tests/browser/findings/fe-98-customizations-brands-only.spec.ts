@@ -46,7 +46,9 @@ for(const {locale,theme} of PREFERENCES){
   await expect(main.getByText(copy.brandsOnlyBody,{exact:true})).toBeVisible();
   await expect(main.locator('.bd-org')).toHaveCount(0);
   await expect(main).not.toContainText(copy.intro);
-  expect(asked.filter(path=>path.includes('/customization-requests')||path.startsWith(`${api}/identity/v1/businesses`)),'nothing is fetched for a dealer').toEqual([]);
+  // The sidebar reads the dealer's own business name; the page itself reads nothing.
+  const own=`${api}/identity/v1/businesses/${DEALER_ORG}`;
+  expect(asked.filter(path=>path.includes('/customization-requests')||(path.startsWith(`${api}/identity/v1/businesses`)&&path!==own)),'nothing is fetched for a dealer').toEqual([]);
  });
 
  test(`a brand with no requests sees its own name in ${locale} ${theme}`,async({page,context,baseURL})=>{
