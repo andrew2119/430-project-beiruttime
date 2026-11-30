@@ -404,7 +404,8 @@ async def test_slow_auction_is_unavailable_not_confirmation():
     finally:await client.aclose()
 
 
-# The demo and live answered 503 to the watch list whenever three or more readers arrived together:
+# The demo and live answered 503 to the watch list whenever three or more readers arrived together
+# (8 parallel guest reads: 6 of 8 on the demo, 5 of 8 on live, 2026-11-30):
 # each list asks Identity and Orders about four listings at once, and the shipped clients turned the
 # extra calls away instead of letting them wait a moment for a free place. Run the real lifecycle's
 # clients, with their shipped budgets, over the strict fixtures with a small network delay.
@@ -412,7 +413,8 @@ SHIPPED={'auction.public.v1':'auction','orders.availability.v1':'orders','identi
 
 
 @pytest.mark.asyncio
-async def test_readers_arriving_together_all_get_the_list(database_url,database_owner_url,monkeypatch):
+@pytest.mark.parametrize('readers',[8,16])
+async def test_readers_arriving_together_all_get_the_list(database_url,database_owner_url,monkeypatch,readers):
     rows=[source_row(i)for i in range(8)]
     for index,row in enumerate(rows):change_mode(row,'fixed_price');row.update(seller_type='dealer',seller_label='Sample business',organization_id=reference('3',index))
     async with environment(database_url,database_owner_url,rows=rows)as(owner,pool,state,_):
@@ -425,8 +427,8 @@ async def test_readers_arriving_together_all_get_the_list(database_url,database_
         try:
             await asyncio.sleep(0)
             reads=dependencies.from_app(app)
-            pages=await asyncio.gather(*(service.find(pool,reads,repository.Filters())for _ in range(4)),return_exceptions=True)
-            assert[getattr(page,'code',repr(page))if isinstance(page,BaseException)else'list'for page in pages]==['list']*4
+            pages=await asyncio.gather(*(service.find(pool,reads,repository.Filters())for _ in range(readers)),return_exceptions=True)
+            assert[getattr(page,'code',repr(page))if isinstance(page,BaseException)else'list'for page in pages]==['list']*readers
             assert all(len(page.items)==8 for page in pages)
         finally:
             stop.set();await running
