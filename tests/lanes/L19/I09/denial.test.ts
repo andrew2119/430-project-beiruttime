@@ -22,10 +22,15 @@ vi.mock('react', async importOriginal => ({
 }));
 vi.mock('@/shell/locale-context', () => ({useLocale: () => harness.locale}));
 vi.mock('@/features/identity/session', () => ({useSession: () => ({access_fingerprint: 'test-scope'})}));
+vi.mock('@/features/identity/shared', () => ({SessionPrompt: 'prompt'}));
+vi.mock('@/features/pricing/shared', () => ({GuestWall: 'wall'}));
 vi.mock('@/lib/page-speed/read', () => ({usePageRead: () => harness.status}));
+vi.mock('@/lib/page-speed/definition', () => ({optionsFor: () => ({queryKey: ['status']})}));
+vi.mock('@/lib/page-speed/provider', () => ({usePageReadScope: () => ({client: {
+  cancelQueries: async () => {}, setQueryData: () => {}, invalidateQueries: async () => {},
+}})}));
 vi.mock('@/shell/foundation/page', () => ({PageBody: 'body', PageFrame: 'layout', PageHeader: 'header'}));
-vi.mock('@beirut-time/ui/foundation', () => ({Button: 'button', ButtonLink: 'a', Card: 'card', Input: 'input', State: 'state'}));
-vi.mock('next/navigation', () => ({useRouter: () => ({refresh: vi.fn()})}));
+vi.mock('@beirut-time/ui/foundation', () => ({Button: 'button', Card: 'card', Input: 'input', State: 'state', StatusBadge: 'badge'}));
 vi.mock('@/features/two-factor/transport', () => ({statusRead: vi.fn(), submitFactor: harness.submit}));
 import SecurityView from '../../../../web/features/two-factor/view';
 import { SensitiveProofForm } from '../../../../web/features/two-factor/step-up';
@@ -38,7 +43,7 @@ function nodes(value: unknown): Node[] {
   return [node, ...nodes(node.props.children)];
 }
 function mounted(kind: 'security' | 'proof') {
-  const outer = kind === 'security' ? SecurityView({connected: true}) : SensitiveProofForm({
+  const outer = kind === 'security' ? SecurityView() : SensitiveProofForm({
     scope: {action: 'seller_payout', record_id: 'test-record', record_revision: 1, organization_id: null, factor_revision: 2}, onProof: vi.fn(),
   });
   const form = nodes(outer).find(node => typeof node.type === 'function')!;
@@ -121,4 +126,16 @@ it('pending responses retain the same command across language change and retry',
   await submit(render());
   expect(harness.submit.mock.calls[1][0]).toEqual(original);
   expect(nodes(render()).some(node=>node.props.value === 'test-private-secret')).toBe(true);
+});
+it('a proof sends the current password with the code for the exact action, then forgets both', async () => {
+  const render = mounted('proof');
+  enter(render(), COPY.en.password, 'test-password');
+  enter(render(), COPY.en.code, '123456');
+  harness.submit.mockResolvedValueOnce({state: 'proved', proof_id: 'proof_0123456789abcdef', expires_at: '2026-11-29T12:05:00Z', revision: 3});
+  await submit(render());
+  expect(harness.submit.mock.calls[0][0]).toMatchObject({
+    kind: 'prove', current_password: 'test-password', proof: '123456', expected_revision: 2,
+    action: 'seller_payout', record_id: 'test-record', record_revision: 1, organization_id: null,
+  });
+  expect(JSON.stringify(harness.values)).not.toMatch(/test-password|123456/);
 });

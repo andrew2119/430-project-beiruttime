@@ -166,8 +166,8 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
     <PageBody><div className="account-grid"><div className="account-stack">
       <Card><h2 ref={heading} tabIndex={-1}>{session ? t.profile : t[mode]}</h2><div className="account-stack">
         {sessionState === 'restoring' && <p role="status">{t.loading}</p>}
-        {sessionState === 'unavailable' && <div className="account-feedback" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>{setError(null);void refreshSession().catch(setError);}}>{t.retry}</Button></div>}
-        {session ? <div className="account-stack"><p>{session.account.display_name}</p><p><bdi>{session.account.email}</bdi></p><div className="account-actions"><SellerOffer key={session.access_fingerprint} fingerprint={session.access_fingerprint}/></div><p><Link className={textLink} href={`/${locale}/consent`}>{t.consentLink}</Link></p><Button variant="outline" disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div> : <>
+        {sessionState === 'unavailable' && <div className="account-feedback" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={()=>{setError(null);void refreshSession().catch(setError);}}>{t.retry}</Button></div>}
+        {session ? <div className="account-stack"><p>{session.account.display_name}</p><p><bdi>{session.account.email}</bdi></p><div className="account-actions"><SellerOffer key={session.access_fingerprint} fingerprint={session.access_fingerprint}/></div><p><Link className={textLink} href={`/${locale}/consent`}>{t.consentLink}</Link></p><Button raised variant="outline" disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div> : <>
           <div className="identity-tabs" inert={pending}><Segmented locale={locale} disabled={pending} value={mode} label={t.profile} options={(['signin','register','recovery'] as const).map(value=>({value,label:t[value]}))} onValueChange={value=>{setMode(value as Mode);setError(null);setMessage('');}}/></div>
           {mode==='recovery' && <p className="identity-muted">{t.recoveryIntro}</p>}
           <form key={mode} method="post" onSubmit={submit} className="account-form" aria-busy={pending}>
@@ -175,16 +175,16 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
             {mode!=='reset' && <Input label={t.email} name="email" type="email" autoComplete="email" required/>}
             {mode==='reset' && <Input label={t.token} name="token" type="password" autoComplete="off"/>}
             {mode!=='recovery' && <Input label={mode==='reset'?t.newPassword:t.password} name="password" type="password" autoComplete={mode==='signin'?'current-password':'new-password'} hint={creating ? t.passwordHint : undefined} required/>}
-            <Button type="submit" disabled={pending}>{pending?t.working:t[submitLabel[mode]]}</Button>
+            <Button raised type="submit" disabled={pending}>{pending?t.working:t[submitLabel[mode]]}</Button>
             {mode==='register' && <p className="identity-muted">{t.termsLead} <Link className={textLink} href={`/${locale}/help#help-terms`}>{t.termsLink}</Link></p>}
           </form>
         </>}
-        <ErrorNotice error={error}/>{unresolved&&<Button disabled={pending} onClick={()=>void send()}>{t.retry}</Button>}{message&&<p className="account-feedback" role="status">{t[message]}</p>}
-        {revokeFailed&&<div className="account-feedback" role="alert"><p>{t.logoutFailed}</p><Button disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div>}
+        <ErrorNotice error={error}/>{unresolved&&<Button raised disabled={pending} onClick={()=>void send()}>{t.retry}</Button>}{message&&<p className="account-feedback" role="status">{t[message]}</p>}
+        {revokeFailed&&<div className="account-feedback" role="alert"><p>{t.logoutFailed}</p><Button raised disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div>}
       </div></Card>
-      {session&&<SecurityCard><form method="post" onSubmit={password} className="account-form"><input type="hidden" autoComplete="username" value={session.account.email} readOnly/><Input label={t.currentPassword} type="password" name="current_password" autoComplete="current-password" required/><Input label={t.newPassword} type="password" name="new_password" autoComplete="new-password" hint={t.passwordHint} required/><Button type="submit" disabled={pending}>{pending?t.working:t.resetSubmit}</Button></form></SecurityCard>}
+      {session&&<SecurityCard><form method="post" onSubmit={password} className="account-form"><input type="hidden" autoComplete="username" value={session.account.email} readOnly/><Input label={t.currentPassword} type="password" name="current_password" autoComplete="current-password" required/><Input label={t.newPassword} type="password" name="new_password" autoComplete="new-password" hint={t.passwordHint} required/><Button raised type="submit" disabled={pending}>{pending?t.working:t.resetSubmit}</Button></form></SecurityCard>}
       {session&&<section id="contact-details" aria-labelledby="contact-details-title" className="account-stack"><h2 id="contact-details-title">{t.contactsTitle}</h2><p className="identity-muted">{t.contactsIntro}</p><ContactDetailsPanel/></section>}
-    </div><aside className="account-stack">{session&&<Card><p className="eyebrow">{t.privacy}</p><h2>{t.privateSelling}</h2><p>{t.privateIntro}</p><p>{t.privacyBody}</p></Card>}<div className="identity-demo">{t.demo}</div></aside></div>
+    </div><aside className="account-stack">{session&&<Card><p className="eyebrow">{t.privacy}</p><h2>{t.privateSelling}</h2><p>{t.privateIntro}</p><p>{t.privacyBody}</p></Card>}{!session&&<p><Link className={textLink} href={`/${locale}/account/data`}>{t.yourData}</Link></p>}<div className="identity-demo">{t.demo}</div></aside></div>
   </PageBody></PageFrame>;
 }
 
@@ -195,7 +195,7 @@ function SellerOffer({ fingerprint }: { fingerprint: string }) {
   const { data, error } = usePageRead(sellerApplicationRead(fingerprint));
   if (!data && !error) return null;
   const approved = data?.application?.status === 'approved';
-  return <>{approved && <StatusBadge tone="success">{t.approved}</StatusBadge>}<ButtonLink variant={data ? 'default' : 'outline'} href={`/${locale}${approved ? '/seller/dashboard' : '/seller/verification'}`}>{approved ? t.openWorkspace : data ? t.apply : t.privateSelling}</ButtonLink></>;
+  return <>{approved && <StatusBadge tone="success">{t.approved}</StatusBadge>}<ButtonLink raised variant={data ? 'default' : 'outline'} href={`/${locale}${approved ? '/seller/dashboard' : '/seller/verification'}`}>{approved ? t.openWorkspace : data ? t.apply : t.privateSelling}</ButtonLink></>;
 }
 
 /** Security: the two-factor page link and the change-password form behind its own button. */
@@ -214,5 +214,6 @@ function SecurityCard({ children }: { children: ReactNode }) {
   },[]);
   return <section id="security" aria-labelledby="security-title"><Card><h2 id="security-title">{t.security}</h2>
     <p><Link className={textLink} href={`/${locale}/account/security`}>{t.twoFactor}</Link></p>
-    <div id="change-password"><Fold label={t.changePassword} open={open} onOpenChange={setOpen}>{children}</Fold></div></Card></section>;
+    <div id="change-password"><Fold raised label={t.changePassword} open={open} onOpenChange={setOpen}>{children}</Fold></div>
+    <p><Link className={textLink} href={`/${locale}/account/data`}>{t.yourData}</Link></p></Card></section>;
 }
