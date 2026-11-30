@@ -99,7 +99,7 @@ async function step(row, name, work) {
     let timer;
     try {
         await Promise.race([work(record.facts), new Promise((_, fail) => {
-            timer = setTimeout(() => fail(new Error('step took too long')), ['BC', 'C1'].includes(row) ? 400000 : 100000);
+            timer = setTimeout(() => fail(new Error('step took too long')), ['BC', 'C1'].includes(row) ? 900000 : 100000);
         })]);
     } catch (error) {
         record.problems.push(`${name}: ${clip(error.message, 400)}`);
@@ -112,7 +112,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['P396'];
+const focus = ['C1'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -808,6 +808,49 @@ await journey('C1', 'search', async (page, facts) => {
     facts.total = await lines(page, /(Total matching|إجمالي)/i, 3);
     Object.assign(facts, await shared(page));
     await picture(page, 'C1', 'search');
+}, {serviceWorkers: 'block'});
+
+// Catalogue follow-up: every watch page's own photo credit matched to the credits page, the unpriced
+// cards' own words, and every credits photo brought into view before it is counted.
+await journey('C1', 'every', async (page, facts) => {
+    await demoGo(page, `/${language}/image-credits`);
+    const entries = await page.locator('main img').evaluateAll((images) => images.map((image) => {
+        let box = image.parentElement;
+        while (box && box.innerText.replace(/\s+/g, ' ').length < 40) box = box.parentElement;
+        return {src: image.currentSrc || image.src, text: (box?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 260)};
+    }));
+    const images = page.locator('main img');
+    for (let index = 0; index < await images.count(); index += 1) await images.nth(index).scrollIntoViewIfNeeded().catch(() => {});
+    await page.waitForTimeout(2500);
+    const after = await photos(page, 'main');
+    facts.creditPhotos = after.length;
+    facts.creditNotLoaded = after.filter((image) => !image.loaded).length;
+    facts.noPriceCards = listed.filter((card) => !/(USD|\$|دولار)/.test(card.text)).map((card) => card.text);
+    const pages = [];
+    for (const card of listed.filter((one) => one.href)) {
+        const path = card.href.startsWith('http') ? new URL(card.href).pathname : card.href;
+        const response = await page.goto(DEMO + path, {waitUntil: 'load', timeout: 30000}).catch(() => null);
+        const status = response?.status();
+        await page.waitForFunction(() => [...document.querySelectorAll('main img')].every((image) => image.complete), null, {timeout: 5000}).catch(() => {});
+        await page.waitForTimeout(300);
+        const all = await photos(page, 'main');
+        const body = await text(page);
+        const credit = (body.split('\n').find((line) => /(CC BY|CC0|Public domain|Wikimedia|ملك عام|المشاع)/i.test(line)) || '').trim();
+        const matches = entries.filter((entry) => {
+            const author = (entry.text.match(/([^·]+?)\s*·\s*(CC|Public domain|ملك)/i) || [])[1];
+            const name = author ? author.split(/\s+/).slice(-1)[0].replace(/[()]/g, '') : '';
+            return name.length > 2 && credit.includes(name);
+        }).map((entry) => entry.text.slice(0, 80));
+        pages.push({path, status, title: card.title, photos: all.length, loaded: all.filter((image) => image.loaded).length,
+            credit: clip(credit, 200), matched: matches.length, match: matches.slice(0, 2), overflow: await overflow(page)});
+    }
+    facts.pages = pages.length;
+    facts.noPhotoPage = pages.filter((one) => !one.loaded).map((one) => `${one.title} ${one.path}`);
+    facts.noCreditLine = pages.filter((one) => one.loaded && !one.credit).map((one) => `${one.title} ${one.path}`);
+    facts.unmatched = pages.filter((one) => one.credit && !one.matched).map((one) => `${one.title} | ${one.credit}`);
+    facts.bad = pages.filter((one) => one.status !== 200 || one.overflow > 0).map((one) => `${one.path} ${one.status} ${one.overflow}`);
+    facts.detail = pages;
+    facts.creditEntries = entries.map((entry) => entry.text.slice(0, 120));
 }, {serviceWorkers: 'block'});
 
 // Pull 377: the shared toggle and tab row on the pages a visitor reaches.
