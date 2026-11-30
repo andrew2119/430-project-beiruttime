@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Button, ButtonLink, Card, Input, Select, State, formatAmount, formatNumber, Figure, formatMoney } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Input, Select, State, formatNumber, Figure, formatMoney } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { signInHref, useSession } from '@/features/identity/session';

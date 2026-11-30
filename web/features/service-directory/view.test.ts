@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { formatNumber } from '@beirut-time/ui/foundation';
 import en from './en.json';
 import ar from './ar.json';
 import { usdCents } from '../movement-option/offering';
@@ -67,7 +68,8 @@ it.each(['en', 'ar'] as const)('keeps request draft controls, native POST and tr
   expect(html).toContain('method="post"');
   for (const name of ['kind', 'brand_id', 'watch_context', 'watch_reference', 'scope_intent', 'notes']) expect(html).toContain(`name="${name}"`);
   expect(html).toContain('ui-textarea');
-  expect(html).toContain(`${locale === 'en' ? requestEn.totalDrafts : requestAr.totalDrafts}: ${(1234).toLocaleString(locale)}`);
+  expect(html).toContain(`${locale === 'en' ? requestEn.totalDrafts : requestAr.totalDrafts}: <span class="bt-figure">${formatNumber(1234, locale)}</span>`);
+  expect(html).toContain(locale === 'en' ? '>1,234<' : '>١٬٢٣٤<');
 });
 
 it('uses server totals and real page controls rather than a loaded length',()=>{

@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Button, Checkbox, Input, Select, State, formatAmount, Figure, formatMoney } from '@beirut-time/ui/foundation';
+import { Button, Checkbox, Input, Select, State, Figure, formatMoney } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { type RecordView } from './api';
