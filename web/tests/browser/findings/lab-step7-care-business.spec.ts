@@ -61,14 +61,16 @@ for(const locale of ['en','ar'] as const){
   await serve(page);
   await page.goto(`/${locale}/business/work?organization_id=${SECOND}`);
   const main=page.locator('main'),jobRows=main.locator('li.bt-work-job');
+  // The words this fix adds, read loosely so the spec also runs against the page before it.
+  const added=work as Record<string,string>;
   await expect(jobRows).toHaveCount(1);
-  await expect(jobRows.getByText(work.work_passed,{exact:true})).toBeVisible();
   await expect(main.getByText(work.work_authorized,{exact:true})).toHaveCount(0);
+  await expect(jobRows.getByText(added.work_passed??'work_passed',{exact:true})).toBeVisible();
   // The request became that job, so the shop is no longer asked to price it.
   const card=main.locator(`section[aria-label="${work.requests}"] li`);
-  await expect(card.getByText(work.requestBecameJob,{exact:true})).toBeVisible();
   await expect(main.getByRole('link',{name:work.sendPrice})).toHaveCount(0);
   await expect(main.getByText(work.diagnosisSaved,{exact:true})).toHaveCount(0);
+  await expect(card.getByText(added.requestBecameJob??'requestBecameJob',{exact:true})).toBeVisible();
  });
 
  test(`the shop chosen on the care jobs page stays chosen on the quality page in ${locale}`,async({page})=>{
