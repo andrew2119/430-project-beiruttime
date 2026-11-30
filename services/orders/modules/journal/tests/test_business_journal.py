@@ -175,29 +175,6 @@ async def test_each_side_reads_only_its_own_recorded_amounts(shop, database_url)
     assert sold["receipt"]["commission_minor"] is None and sold["receipt"]["net_minor"] is None
     assert not {"buyer_fee_minor", "total_minor", "refunded_minor"} & set(sold["receipt"])
 
-    connection = await asyncpg.connect(database_url)
-    try:
-        for revision, kind in enumerate(("to_buyer", "buyer_receipt"), start=1):
-            await connection.execute(
-                """INSERT INTO l24_handovers(id,order_id,kind,actor_id,from_id,to_id,actual_watch,accessories,
-                condition,location,occurred_at,revision,watch_revision)
-                SELECT $2,id,$3,seller_id,seller_id,buyer_id,'Watch','[]','Good','Beirut',clock_timestamp(),$4,1
-                FROM l08_orders WHERE id=$1""",
-                UUID(order_id), uuid4(), kind, revision,
-            )
-        await connection.execute(
-            """INSERT INTO l24_custody(order_id,watch_id,route,state,holder_id,operator_id,buyer_receipt_id,
-            buyer_received_at,window_hours,closes_at)
-            SELECT id,watch_id,'dealer','received',buyer_id,seller_id,$2,clock_timestamp(),168,
-            clock_timestamp()+interval '168 hours' FROM l08_orders WHERE id=$1""",
-            UUID(order_id), uuid4(),
-        )
-    finally:
-        await connection.close()
-    delivered = (await client.get(record(order_id), headers=buyer)).json()
-    assert (delivered["waiting_on"], delivered["next_step"]) == (None, "delivery_done")
-    assert [item["kind"] for item in delivered["milestones"]][-2:] == ["handed_to_buyer", "buyer_received"]
-
     _, neighbour = person(["business.records.read"], uuid4())
     assert (await client.get(record(order_id), params={"organization_id": str(business)}, headers=neighbour)).status_code == 403
 

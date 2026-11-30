@@ -1,0 +1,12 @@
+[
+  {
+    "route": "/seller/import",
+    "file": "web/app/(dealer-import)/seller/import/page.tsx",
+    "view": "web/features/dealer-import/view.tsx",
+    "kind": "reads",
+    "reason": "A dealer's own form; the only read is the public name of each of their businesses.",
+    "content": ".bt-page-body",
+    "read": "authorized-work-business-names.v1",
+    "proof": "owed"
+  }
+]

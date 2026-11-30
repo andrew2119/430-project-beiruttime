@@ -1,30 +1,53 @@
-"""Durable local command boundary; provider facts must be freshly resolved."""
+"""Durable PostgreSQL command boundary; provider facts are freshly resolved on every call."""
+import asyncio
 import hashlib
 import json
-import sqlite3
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
+from bt_runtime.app.db import unit_of_work
+
+ASSESSMENT_KEYS = ('assessment_id', 'assessment_revision', 'assessor_id')
+FOLLOWUP_KEYS = ('responsible_operator_id', 'next_action', 'escalation_at')
+DIMENSIONS = {'color_finish', 'material_grade', 'movement', 'dial_hands_markers', 'finishing_package'}
+FOLLOWUP_SECONDS = 1.2
 
 
 class Rejected(Exception):
     pass
 
 
+def lapsed(record, facts):
+    # A claim held by someone other than the assessor Catalog now assigns can never be continued.
+    assessor = facts.get('assessor_id')
+    return record['claimant'] is not None and assessor is not None and record['claimant'] != assessor
+
+
+async def lock(conn, operation, subject):
+    # One order everywhere (operation, then subject) so concurrent writers never deadlock.
+    await conn.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', 'l17-assessment-operation:' + operation)
+    await conn.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', 'l17-assessment-subject:' + subject)
+
+
+async def record_body(conn, subject):
+    body = await conn.fetchval('SELECT body FROM l17_assessment_records WHERE subject_id=$1', subject)
+    return json.loads(body) if body is not None else None
+
+
+async def save(conn, subject, organization, body):
+    await conn.execute('''INSERT INTO l17_assessment_records(subject_id,organization_id,body) VALUES($1,$2,$3::jsonb)
+        ON CONFLICT(subject_id) DO UPDATE SET body=EXCLUDED.body,updated_at=now()''', subject, organization, body)
+    await conn.execute('INSERT INTO l17_assessment_history(subject_id,body) VALUES($1,$2::jsonb)', subject, body)
+
+
 class Assessment:
-    def __init__(self, path, resolve, assign_followup=None):
-        self.db = sqlite3.connect(path, isolation_level=None)
-        self.db.executescript('''
-        CREATE TABLE IF NOT EXISTS l17_records(subject TEXT PRIMARY KEY, body TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS l17_receipts(operation TEXT PRIMARY KEY, digest TEXT NOT NULL, body TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS l17_history(subject TEXT, body TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS l17_outbox(operation TEXT PRIMARY KEY, body TEXT NOT NULL, delivered INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0, next_at TEXT NOT NULL DEFAULT '');
-        ''')
+    def __init__(self, pool, resolve, assign_followup=None):
+        self.pool = pool
         self.resolve = resolve
         self.assign_followup = assign_followup
 
-    def authority(self, actor, organization, subject):
+    async def authority(self, actor, organization, subject):
         # The resolver must use a bounded current provider read, never a projection.
-        facts = self.resolve(actor, organization, subject)
+        facts = await self.resolve(actor, organization, subject)
         if not facts:
             raise Rejected('unavailable')
         if not (facts['active'] and facts['technical'] and facts['official_brand']
@@ -34,13 +57,15 @@ class Assessment:
             raise Rejected('denied')
         return facts
 
-    def lookup(self, actor, organization, subject, operation):
-        facts = self.authority(actor, organization, subject)
-        current = self._read(actor, organization, subject, facts)
-        row = self.db.execute('SELECT body FROM l17_receipts WHERE operation=?', (operation,)).fetchone()
-        if not row:
+    async def lookup(self, actor, organization, subject, operation):
+        facts = await self.authority(actor, organization, subject)
+        async with self.pool.acquire(timeout=2) as conn:
+            record = await record_body(conn, subject)
+            receipt = await conn.fetchval('SELECT body FROM l17_assessment_receipts WHERE operation_id=$1', operation)
+        current = self._read(actor, organization, subject, facts, record)
+        if receipt is None:
             return None
-        result = json.loads(row[0])
+        result = json.loads(receipt)
         if (result['actor_id'], result['organization_id'], result['subject_id']) != (actor, organization, subject):
             raise Rejected('denied')
         if current['claimant'] != actor:
@@ -50,14 +75,16 @@ class Assessment:
             raise Rejected('denied')
         return self.recover(result, facts, current)
 
-    def read(self, actor, organization, subject):
-        return self._read(actor, organization, subject, self.authority(actor, organization, subject))
+    async def read(self, actor, organization, subject):
+        facts = await self.authority(actor, organization, subject)
+        async with self.pool.acquire(timeout=2) as conn:
+            record = await record_body(conn, subject)
+        return self._read(actor, organization, subject, facts, record)
 
-    def _read(self, actor, organization, subject, f):
-        row = self.db.execute('SELECT body FROM l17_records WHERE subject=?', (subject,)).fetchone()
-        if row:
-            r = json.loads(row[0])
-            if r['organization_id'] != organization or (r['claimant'] is not None and r['claimant'] != actor):
+    def _read(self, actor, organization, subject, f, r):
+        if r is not None:
+            if r['organization_id'] != organization or (
+                    r['claimant'] is not None and r['claimant'] != actor and not lapsed(r, f)):
                 raise Rejected('denied')
         else:
             r = {'schema_version': 'brand-assessment.v1', 'subject_id': subject, 'organization_id': organization,
@@ -65,7 +92,7 @@ class Assessment:
                  'state': 'submitted', 'pending_reason': None, 'next_actor': actor, 'next_review_at': None}
         revised = (r.get('request_revision', f['request_revision']) != f['request_revision']
                    or r.get('capability_revision', f['capability_revision']) != f['capability_revision']
-                   or r['watch_id'] != f['watch_id'])
+                   or r['watch_id'] != f['watch_id'] or lapsed(r, f))
         if r['claimant'] is None or revised:
             r = self.summary(r)
         return {**r, 'actor_id': actor, 'state': 'revised' if revised else r['state'],
@@ -94,45 +121,66 @@ class Assessment:
                     'current_capability_revision': facts['capability_revision']}
         return result
 
-    def command(self, c):
-        c = c.model_dump()
-        f = self.authority(c['actor_id'], c['organization_id'], c['subject_id'])
-        digest = hashlib.sha256(json.dumps(c, sort_keys=True).encode()).hexdigest()
-        self.db.execute('BEGIN IMMEDIATE')
+    async def followup(self, c):
         try:
-            old = self.db.execute('SELECT digest,body FROM l17_receipts WHERE operation=?', (c['operation_id'],)).fetchone()
+            if not self.assign_followup:
+                return None
+            return await asyncio.wait_for(self.assign_followup(c['organization_id'], c['subject_id'], c['operation_id']),
+                                          timeout=FOLLOWUP_SECONDS)
+        except (TimeoutError, ConnectionError):
+            raise Rejected('unavailable') from None
+
+    async def command(self, c):
+        c = c.model_dump()
+        f = await self.authority(c['actor_id'], c['organization_id'], c['subject_id'])
+        digest = hashlib.sha256(json.dumps(c, sort_keys=True).encode()).hexdigest()
+        replacement = None
+        if c['kind'] == 'reassign' and c['replacement_id'] and c['replacement_id'] != c['actor_id']:
+            # Resolve the replacement before any lock is held; its answer is applied at the same point as before.
+            try:
+                await self.authority(c['replacement_id'], c['organization_id'], c['subject_id'])
+            except Rejected as error:
+                replacement = error
+        owner = None
+        if c['kind'] == 'correct':
+            # The follow-up owner is a provider call: ask before any lock is held, and only when no receipt exists yet.
+            async with self.pool.acquire(timeout=2) as conn:
+                replay = await conn.fetchval('SELECT 1 FROM l17_assessment_receipts WHERE operation_id=$1', c['operation_id'])
+            if replay is None:
+                owner = await self.followup(c)
+        async with unit_of_work(self.pool) as conn:
+            await lock(conn, c['operation_id'], c['subject_id'])
+            old = await conn.fetchrow('SELECT digest,body FROM l17_assessment_receipts WHERE operation_id=$1', c['operation_id'])
+            current = await record_body(conn, c['subject_id'])
             if old:
-                if old[0] != digest:
+                if old['digest'] != digest:
                     raise Rejected('operation_conflict')
-                record = self.db.execute('SELECT body FROM l17_records WHERE subject=?', (c['subject_id'],)).fetchone()
-                current = json.loads(record[0]) if record else None
                 owns = current and current['organization_id'] == c['organization_id'] and current['claimant'] == c['actor_id']
                 if not owns and c['kind'] not in ('release', 'correct', 'reassign'):
                     raise Rejected('denied')
-                self.db.execute('COMMIT')
-                return self.recover(json.loads(old[1]), f, current) if owns else self.summary(json.loads(old[1]))
-            row = self.db.execute('SELECT body FROM l17_records WHERE subject=?', (c['subject_id'],)).fetchone()
-            r = json.loads(row[0]) if row else {'revision': 0, 'assignment_revision': 0, 'claimant': None, 'state': 'submitted'}
+                return self.recover(json.loads(old['body']), f, current) if owns else self.summary(json.loads(old['body']))
+            r = current if current is not None else {'revision': 0, 'assignment_revision': 0, 'claimant': None, 'state': 'submitted'}
             if (f['request_revision'] != c['request_revision'] or f['watch_id'] != c['watch_id']
                     or f['capability_revision'] != c['capability_revision']
                     or r['revision'] != c['expected_revision']
                     or r['assignment_revision'] != c['assignment_revision']):
                 raise Rejected('stale')
-            if row and r['organization_id'] != c['organization_id']:
+            if current is not None and r['organization_id'] != c['organization_id']:
                 raise Rejected('denied')
             snapshots = f['option_snapshots']
             if (f['request_state'] != 'submitted' or len(snapshots) != 5
-                    or {item['dimension'] for item in snapshots} != {'color_finish', 'material_grade', 'movement', 'dial_hands_markers', 'finishing_package'}
+                    or {item['dimension'] for item in snapshots} != DIMENSIONS
                     or any(not item['option_id'] or type(item['option_revision']) is not int or item['option_revision'] < 1 for item in snapshots)):
                 raise Rejected('request_not_current')
             kind = c['kind']
-            revised = row and (r['request_revision'] != f['request_revision'] or r['capability_revision'] != f['capability_revision'] or r['watch_id'] != f['watch_id'])
+            revised = current is not None and (r['request_revision'] != f['request_revision'] or r['capability_revision'] != f['capability_revision']
+                                               or r['watch_id'] != f['watch_id'] or lapsed(r, f))
             if revised and kind != 'claim':
                 raise Rejected('stale')
             if r['state'] == 'correction_pending':
                 raise Rejected('pending')
             if kind == 'claim':
-                if r['claimant'] is not None and not (revised and r['claimant'] == c['actor_id']):
+                if r['claimant'] is not None and not (revised and (r['claimant'] == c['actor_id'] or lapsed(r, f))):
                     raise Rejected('claimed')
                 r['claimant'] = c['actor_id']
                 r['assignment_revision'] += 1
@@ -145,7 +193,8 @@ class Assessment:
                     if kind == 'reassign':
                         if not target or target == c['actor_id']:
                             raise Rejected('replacement_required')
-                        self.authority(target, c['organization_id'], c['subject_id'])
+                        if replacement is not None:
+                            raise replacement
                     r['claimant'] = target
                     r['assignment_revision'] += 1
                     r['state'] = 'claimed' if target else 'submitted'
@@ -162,12 +211,11 @@ class Assessment:
                     if not c['reason'].strip():
                         raise Rejected('reason_required')
                     r['state'] = 'correction_pending'
-                    self.db.execute('INSERT INTO l17_outbox(operation,body) VALUES(?,?)', (c['operation_id'], json.dumps(c)))
             if kind != 'assess':
-                for key in ('assessment_id', 'assessment_revision', 'assessor_id'):
+                for key in ASSESSMENT_KEYS:
                     r.pop(key, None)
             if kind != 'correct':
-                for key in ('responsible_operator_id', 'next_action', 'escalation_at'):
+                for key in FOLLOWUP_KEYS:
                     r.pop(key, None)
             now = datetime.now(timezone.utc)
             r.update({**c, 'option_snapshots': snapshots, 'base_id': f['base_id'], 'caliber_id': f['caliber_id'], 'revision': r['revision'] + 1, 'assignment_revision': r['assignment_revision'],
@@ -175,50 +223,39 @@ class Assessment:
                       'next_actor': 'catalog' if kind == 'correct' else c['actor_id'],
                       'next_review_at': (now + timedelta(hours=24)).isoformat() if kind == 'correct' else None})
             if kind == 'correct':
-                try:
-                    owner = self.assign_followup(c['organization_id'], c['subject_id'], c['operation_id']) if self.assign_followup else None
-                except (TimeoutError, ConnectionError):
-                    raise Rejected('unavailable') from None
                 if not isinstance(owner, str) or not owner.strip() or len(owner) > 100:
                     raise Rejected('unavailable')
                 r.update(responsible_operator_id=owner,
                          next_action='recover_catalog_receipt' if owner else 'assignment_unavailable',
                          escalation_at=(now + timedelta(hours=48)).isoformat())
             body = json.dumps(r)
-            self.db.execute('INSERT OR REPLACE INTO l17_records VALUES(?,?)', (c['subject_id'], body))
-            self.db.execute('INSERT INTO l17_history VALUES(?,?)', (c['subject_id'], body))
-            self.db.execute('INSERT INTO l17_receipts VALUES(?,?,?)', (c['operation_id'], digest, body))
-            self.db.execute('COMMIT')
+            await save(conn, c['subject_id'], c['organization_id'], body)
+            await conn.execute('INSERT INTO l17_assessment_receipts(operation_id,subject_id,digest,body) VALUES($1,$2,$3,$4::jsonb)',
+                               c['operation_id'], c['subject_id'], digest, body)
+            if kind == 'correct':
+                await conn.execute('INSERT INTO l17_assessment_outbox(operation_id,subject_id,body) VALUES($1,$2,$3::jsonb)',
+                                   c['operation_id'], c['subject_id'], json.dumps(c))
             return r
-        except Exception:
-            self.db.execute('ROLLBACK')
-            raise
 
-    def catalog_receipt(self, operation, subject, old_revision, new_revision):
+    async def catalog_receipt(self, operation, subject, old_revision, new_revision):
         """Called only by the authenticated Catalog adapter after its durable receipt."""
-        self.db.execute('BEGIN IMMEDIATE')
-        try:
-            item = self.db.execute('SELECT body,delivered FROM l17_outbox WHERE operation=?', (operation,)).fetchone()
+        async with unit_of_work(self.pool) as conn:
+            await lock(conn, operation, subject)
+            item = await conn.fetchrow('SELECT body,delivered FROM l17_assessment_outbox WHERE operation_id=$1', operation)
             if not item:
                 raise Rejected('unknown_operation')
-            c = json.loads(item[0])
+            c = json.loads(item['body'])
             if c['subject_id'] != subject or c['request_revision'] != old_revision or new_revision != old_revision + 1:
                 raise Rejected('receipt_conflict')
-            if not item[1]:
-                r = json.loads(self.db.execute('SELECT body FROM l17_records WHERE subject=?', (subject,)).fetchone()[0])
-                for key in ('assessment_id', 'assessment_revision', 'assessor_id'):
-                    r.pop(key, None)
-                for key in ('responsible_operator_id', 'next_action', 'escalation_at'):
-                    r.pop(key, None)
-                r.update(state='correction', pending_reason=None, request_revision=new_revision,
-                         claimant=None, assignment_revision=r['assignment_revision'] + 1,
-                         revision=r['revision'] + 1, next_actor='buyer', next_review_at=None)
-                body = json.dumps(r)
-                self.db.execute('UPDATE l17_records SET body=? WHERE subject=?', (body, subject))
-                self.db.execute('UPDATE l17_receipts SET body=? WHERE operation=?', (body, operation))
-                self.db.execute('INSERT INTO l17_history VALUES(?,?)', (subject, body))
-                self.db.execute('UPDATE l17_outbox SET delivered=1 WHERE operation=?', (operation,))
-            self.db.execute('COMMIT')
-        except Exception:
-            self.db.execute('ROLLBACK')
-            raise
+            if item['delivered']:
+                return
+            r = await record_body(conn, subject)
+            for key in ASSESSMENT_KEYS + FOLLOWUP_KEYS:
+                r.pop(key, None)
+            r.update(state='correction', pending_reason=None, request_revision=new_revision,
+                     claimant=None, assignment_revision=r['assignment_revision'] + 1,
+                     revision=r['revision'] + 1, next_actor='buyer', next_review_at=None)
+            body = json.dumps(r)
+            await save(conn, subject, r['organization_id'], body)
+            await conn.execute('UPDATE l17_assessment_receipts SET body=$2::jsonb WHERE operation_id=$1', operation, body)
+            await conn.execute('UPDATE l17_assessment_outbox SET delivered=true WHERE operation_id=$1', operation)

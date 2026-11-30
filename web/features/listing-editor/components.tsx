@@ -120,7 +120,7 @@ export function Failure({
 }
 export function Status({ row, t }: { row: Listing; t: Copy }) {
   return (
-    <StatusBadge hue={row.is_hidden ? "neutral" : row.status === "published" ? "green" : row.status === "publication_pending" ? "orange" : "neutral"}>
+    <StatusBadge hue={row.is_hidden ? "neutral" : row.status === "published" ? "green" : row.status === "publication_pending" || row.status === "paused" || row.status === "withdrawal_pending" ? "orange" : "neutral"}>
       {row.is_hidden ? t.hidden : t[row.status]}
     </StatusBadge>
   );

@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, AwareDatetime, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, AwareDatetime, StrictBool, StrictInt, field_validator
 
 class Contract(BaseModel):
     model_config = ConfigDict(extra='forbid', frozen=True)
@@ -119,3 +119,27 @@ class Operation(Contract):
     escalation_at: AwareDatetime
     release_eligible: Literal[False]
     hold_revision: StrictInt | None = Field(default=None, ge=1)
+
+
+class QualityTest(Contract):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=160)
+    result: str = Field(min_length=1, max_length=160)
+    passed: StrictBool
+
+
+class QualityFinding(Contract):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    note: str = Field(min_length=1, max_length=2000)
+    passed: StrictBool
+
+
+class QualityCheck(Contract):
+    """A second staff member's check of finished work. It records nothing about where the watch is."""
+    schema_version: Literal['authorized-work.v1']
+    operation_id: UUID
+    expected_revision: StrictInt = Field(ge=0)
+    tests: tuple[QualityTest, ...] = Field(min_length=1, max_length=20)
+    condition: QualityFinding
+    fit: QualityFinding
+    returned_parts: QualityFinding

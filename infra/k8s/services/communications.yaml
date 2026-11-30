@@ -132,6 +132,8 @@ spec:
               value: "communications"
             - name: BT_TRUST_URL
               value: "http://trust:8000"
+            - name: CATALOG_API_URL
+              value: "http://catalog:8000"
             - name: IDENTITY_API_URL
               value: "http://identity:8000"
             - name: ORDERS_API_URL

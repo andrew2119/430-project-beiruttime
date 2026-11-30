@@ -10,8 +10,7 @@ import { formatNumber } from '../../../packages/ui/src/foundation/numbers';
 import { afterCopy } from './after-copy';
 import { copy } from './copy';
 import { SignedIn, type Session } from './gate';
-import { orderTitle } from './order-title';
-import { orderRead, orderWatchRead } from './read';
+import { orderWatchRead } from './read';
 import './styles.css';
 
 export const RECORDS=['orders.read','business.records.read'];
@@ -45,16 +44,12 @@ export function AfterLoading() {
   const locale=useLocale();
   return <div role="status" aria-label={copy[locale].loading}><RowSkeleton/><RowSkeleton/></div>;
 }
-export type OrderRef={scope:string;organization:string;id:string};
-/** Pass the order where it can be a care job; returns and payouts are sales only. */
-export function useWatchName(listing:string|null|undefined,order?:OrderRef) {
+export function useWatchName(listing:string|null|undefined) {
   const locale=useLocale(),watch=usePageRead(listing?orderWatchRead(listing):null);
-  // Only a watch with no public page needs the order's kind to be told apart.
-  const one=usePageRead(order&&(listing===null||watch.error)?orderRead(order.scope,order.id,order.organization):null);
-  return orderTitle(watch.data?watchSummary(watch.data,locale).name:undefined,one.data?.order.order_kind,copy[locale]);
+  return watch.data?watchSummary(watch.data,locale).name:copy[locale].watch;
 }
-export function WatchRow({listing,order,href,action,children}:{listing:string|null;order?:OrderRef;href:string;action:string;children:ReactNode}) {
-  const name=useWatchName(listing,order);
+export function WatchRow({listing,href,action,children}:{listing:string|null;href:string;action:string;children:ReactNode}) {
+  const name=useWatchName(listing);
   return <Card className="orders-row">
     <div className="orders-copy"><h2 className="bt-heading">{name}</h2>{children}</div>
     <ButtonLink raised variant="outline" href={href} aria-label={`${action}: ${name}`}>{action}</ButtonLink>

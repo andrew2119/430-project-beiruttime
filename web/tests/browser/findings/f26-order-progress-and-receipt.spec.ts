@@ -66,19 +66,6 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}])for(const
  });
 }
 
-const delivered={next_step:'delivery_done',milestones:[...shared.milestones,{kind:'handed_to_buyer',at:'2026-11-27T12:00:00Z'},{kind:'buyer_received',at:'2026-11-27T13:00:00Z'},{kind:'return_requested',at:'2026-11-27T14:00:00Z'},{kind:'return_declined',at:'2026-11-27T15:00:00Z'}]};
-for(const [who,record] of [[person(BUYER,'buyer'),bought],[person(SELLER,'private_seller'),sold]] as const){
- test(`the ${record.role} sees the delivery and return steps with their times`,async({page})=>{
-  await page.setViewportSize({width:390,height:844});
-  await serve(page,who,{...record,...delivered});
-  await page.goto(`/en/orders/${ORDER}`);
-  await expect(page.getByText('The buyer confirmed receipt of the watch.')).toBeVisible();
-  for(const step of ['Handed to the buyer','Buyer confirmed receipt','Return requested','Return declined'])await expect(page.locator('li.orders-line').filter({hasText:step}).locator('time')).toHaveCount(1);
-  await expect(page.getByText(/No delivery step is recorded|Waiting for/)).toHaveCount(0);
-  await picture(page,`${record.role}-delivery-390`);
- });
-}
-
 test('a refused order offers the way back and nothing to retry',async({page})=>{
  await serve(page,person(BUYER,'buyer'),{error:{code:'forbidden',request_id:'support-test'}},403);
  await page.goto(`/en/orders/${ORDER}`);

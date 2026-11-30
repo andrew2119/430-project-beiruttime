@@ -22,7 +22,7 @@ function Deliveries({session}:{session:Session}) {
     {read.error?<ReadFailed error={read.error} retry={()=>void read.refetch()}/>
       :!read.data?<AfterLoading/>
       :<AnswerArrival view="order-deliveries"><AfterRows count={read.data.items.length} empty={a.noDeliveries} emptyBody={a.noDeliveriesBody}>
-        {read.data.items.map(item=><WatchRow key={item.order_id} listing={item.listing_id} order={{scope:session.access_fingerprint,organization:view.organization,id:item.order_id}} href={`/${locale}/deliveries/${encodeURIComponent(item.order_id)}${selectedQuery(view.organization)}`} action={a.openDelivery}>
+        {read.data.items.map(item=><WatchRow key={item.order_id} listing={item.listing_id} href={`/${locale}/deliveries/${encodeURIComponent(item.order_id)}${selectedQuery(view.organization)}`} action={a.openDelivery}>
           <p className="orders-meta"><Badge>{a[`state_${item.state}`]}</Badge><span className="bt-caption">{item.buying?t.buying:t.selling}</span></p>
         </WatchRow>)}
       </AfterRows></AnswerArrival>}
