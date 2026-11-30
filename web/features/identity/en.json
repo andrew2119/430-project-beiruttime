@@ -117,6 +117,7 @@
   "twoFactor": "Two-factor sign-in",
   "contactsTitle": "My contact details",
   "contactsIntro": "Verify the email and phone we use to reach you. Only you can see them.",
+  "contactsSample": "Sample accounts have no password, so their contact details can be read here but not changed.",
   "expiresAt": "Expires at {time}",
   "contactsMoved": "Your contact details are now on your account",
   "contactsMovedBody": "Verify your email and phone from your account page.",
