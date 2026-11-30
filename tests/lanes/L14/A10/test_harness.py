@@ -4,8 +4,15 @@ from dataclasses import replace
 
 import pytest
 
-from contract import CASES, EXPECTED, INVARIANTS, CaseResult, Dataset, Sample
+from contract import CASES, EXPECTED, INVARIANTS, OPERATIONS, CaseResult, Dataset, Sample
 from harness import run, summary
+
+
+def test_manifest_publishes_v2_maximum_command_and_owner_reads():
+    maximum = '/v2/auctions/{auction_id}/maximum'
+    assert OPERATIONS['maximum'] == 'POST ' + maximum
+    assert OPERATIONS['own_maximum'] == 'GET ' + maximum
+    assert OPERATIONS['maximum_lookup'] == 'GET ' + maximum + '/operations/{operation_id}'
 
 
 class FixtureProvider:

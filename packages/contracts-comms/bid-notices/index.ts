@@ -12,5 +12,8 @@ export type OpenedBidNotice = {
 };
 export type OutbidV2 = {auction_id:string;recipient_id:string;revision:number;sequence:number;reason:'displaced_holder'|'immediately_beaten_challenger';sample?:boolean};
 export type BidNoticeReceipt = {
-  event_id:string;notice_id:string;auction_id:string;sequence:number;inbox_id:string|null;
-};
+  event_id:string;notice_id:string;auction_id:string;sequence:number;revision:number;kind:BidNotice['kind'];
+} & (
+  | {inbox_id:string;available_at:string}
+  | {inbox_id:null;available_at:null}
+);

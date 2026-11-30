@@ -1,6 +1,8 @@
 """Native request, process ownership and fail-closed report checks."""
 import asyncio
 import json
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID
 
@@ -8,8 +10,9 @@ import httpx
 import pytest
 
 from contract import CASES, Dataset
+from diagnostics import FailedExchange
 from native_provider import MissingCapability, NativeProvider, Replica, local_url, private_json
-from run_native import SCENARIOS, execute
+from run_native import SCENARIOS, STOCK, check_inputs, execute, stock_is_claimed
 
 
 @pytest.mark.parametrize('error,elapsed', [(False, 10), (True, 10), (False, 30001)])
@@ -20,18 +23,31 @@ def test_immediately_beaten_challenger_requires_durable_notice(error, elapsed):
         pass
 
     provider = NativeProvider(None, {}, None, None)
-    lot = {'id': 'test-auction', 'current_minor': 400000}
-    receipt = {'status': 'succeeded', 'current_minor': 430000, 'accepted_sequence': 2}
+    lot = {'id': 'test-auction', 'current_minor': 400000, 'revision': 1}
+    receipt = {'status': 'succeeded', 'current_minor': 430000, 'accepted_sequence': 3}
+    provider.subjects.update({0: 'owner', 2: 'other'})
     provider.snapshot = AsyncMock(side_effect=[lot, lot, ContinuedJourney()])
-    provider.command = AsyncMock(return_value={'amount_minor': 420000})
-    provider.request = AsyncMock(return_value={'status': 'succeeded'})
+    provider.command = AsyncMock(return_value={'amount_minor': 420000, 'fee_quote_id': 'quote'})
+    operation = {}
+
+    async def request(service, method, path, *, actor, **kwargs):
+        if method == 'POST':
+            operation.update(state='accepted', operation_id=kwargs['key'], actor_id='owner',
+                             organization_id=None, subject_id=lot['id'], quote_id='quote', expected_revision=1)
+        if method == 'POST' or '/operations/' in path:
+            return operation
+        return dict(schema_version=2, auction_id=lot['id'], actor_id=provider.subjects[actor],
+                    amount_minor=450000 if actor == 0 else None, active=actor == 0)
+
+    provider.request = AsyncMock(side_effect=request)
     provider.submit = AsyncMock(return_value=receipt)
-    provider.observe_notice = AsyncMock(return_value=Sample(1, 0, 2, elapsed, error))
+    provider.observe_notice = AsyncMock(return_value=Sample(1, 0, 3, elapsed, error))
     expected = AssertionError if error or elapsed > 30000 else ContinuedJourney
     with pytest.raises(expected):
         asyncio.run(provider.maximum_journey(lot))
     observation = provider.observe_notice.await_args
     assert observation.args[:3] == (lot, 1, receipt)
+    assert observation.kwargs == {'kind': 'outbid'}
     assert isinstance(observation.args[3], float)
     assert provider.submit.await_count == 1
     assert provider.snapshot.await_count == (2 if expected is AssertionError else 3)
@@ -111,6 +127,100 @@ def test_missing_setup_writes_every_named_failure(tmp_path):
                and row['operation_ids'] == [] for row in result['scenarios'].values())
 
 
+def dispatchable_input(run_dir):
+    path, _ = prepared_input(run_dir)
+    inputs = private_json(path)
+    inputs.update(schema_version=1, scope_organization_id=str(UUID(int=999)), scope_actor_index=0,
+                  stock_series=UUID(int=998).hex,
+                  listings={name: str(UUID(int=i + 1)) for i, name in enumerate(STOCK)})
+    path.write_text(json.dumps(inputs))
+    return path, inputs
+
+
+@pytest.mark.parametrize('issue', [None, 'missing', 'duplicate', 'already_dispatched', 'missing_series'])
+def test_stage_input_gate_writes_missing_summary_without_dispatch(tmp_path, issue):
+    path, inputs = dispatchable_input(tmp_path)
+    expected = None
+    if issue == 'missing':
+        del inputs['listings']['before_end']
+        inputs['actors'].pop()
+        expected = 'fresh-published-listing:before_end'
+    elif issue == 'duplicate':
+        inputs['listings']['bidders'] = inputs['listings']['viewers'].upper()
+        expected = 'distinct-fresh-published-listings'
+    elif issue == 'already_dispatched':
+        (tmp_path / 'a10-dispatched').write_text(inputs['stock_series'])
+        expected = 'fresh-stock-series-already-dispatched'
+    elif issue == 'missing_series':
+        del inputs['stock_series']
+        expected = 'private-stock-series-required'
+    path.write_text(json.dumps(inputs))
+    assert check_inputs(tmp_path) == int(issue is not None)
+    result = tmp_path / 'scenarios/a10/summary.json'
+    if expected:
+        summary = private_json(result)
+        assert expected in summary['missing_capabilities']
+        assert 'test-cookie' not in result.read_text()
+    else:
+        assert not result.exists()
+        assert not stock_is_claimed(tmp_path, inputs['stock_series'])
+
+
+@pytest.mark.parametrize('issue', ['missing_series', 'already_dispatched', 'checkpoint_handoff'])
+def test_execution_refuses_missing_consumed_or_unhanded_input_before_start(tmp_path, monkeypatch, issue):
+    path, inputs = dispatchable_input(tmp_path)
+    replica = MagicMock()
+    monkeypatch.setattr('run_native.Replica', replica)
+    if issue == 'missing_series':
+        del inputs['stock_series']
+        path.write_text(json.dumps(inputs))
+        expected = 'private-stock-series-required'
+    elif issue == 'already_dispatched':
+        (tmp_path / 'a10-dispatched').write_text(inputs['stock_series'])
+        expected = 'fresh-stock-series-already-dispatched'
+    else:
+        (tmp_path / 'a10-sessions-in-use').touch(mode=0o600)
+        expected = 'a10-session-checkpoint-handoff-required'
+    assert asyncio.run(execute(tmp_path)) == 1
+    assert private_json(tmp_path / 'scenarios/a10/summary.json')['missing_capabilities'] == [expected]
+    replica.assert_not_called()
+
+
+def test_claim_is_exclusive_and_survives_interruption_before_any_scenario(tmp_path, monkeypatch):
+    path, inputs = dispatchable_input(tmp_path)
+    series = inputs['stock_series']
+    output = tmp_path / 'scenarios/a10'
+    calls = []
+
+    async def contend():
+        entered = asyncio.Event()
+
+        async def interrupted(run_dir, value, report):
+            calls.append(value['stock_series'])
+            assert stock_is_claimed(run_dir, value['stock_series'])
+            assert (run_dir / 'a10-sessions-in-use').exists()
+            entered.set()
+            await asyncio.Future()
+
+        monkeypatch.setattr('run_native.run_claimed', interrupted)
+        task = asyncio.create_task(execute(tmp_path))
+        await asyncio.wait_for(entered.wait(), 2)
+        try:
+            assert await execute(tmp_path) == 1
+            assert not (output / 'summary.json').exists()
+            assert private_json(output / 'dispatch-refusal.json')['missing_capabilities'] == ['a10_dispatch_in_progress']
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(contend())
+    (tmp_path / 'a10-sessions-in-use').unlink()
+    assert asyncio.run(execute(tmp_path)) == 1
+    assert private_json(output / 'summary.json')['missing_capabilities'] == ['fresh-stock-series-already-dispatched']
+    assert calls == [series]
+    assert private_json(path)['stock_series'] == series
+
+
 def test_missing_notice_observations_cannot_be_reported_as_latency():
     provider = NativeProvider(None, {}, None, None)
     with pytest.raises(MissingCapability, match='complete_bid_notice_observations'):
@@ -187,11 +297,10 @@ def test_bidder_rebinds_only_after_stale_denial_and_restarts_mid_load():
             return {'status': 'denied', 'code': 'stale_revision'}
         return {'status': 'succeeded', 'accepted_sequence': len(calls) - 1}
     provider.submit = submit
-    async def lookup(*args, **kwargs):
-        return {'status': 'succeeded', 'accepted_sequence': len(calls) - 1}
-    provider.request = lookup
     from contract import Sample
-    provider.observe_notice = AsyncMock(return_value=Sample(0, 0, 1, 1))
+    async def notice(lot, actor, result, submitted):
+        return Sample(actor, 0, result['accepted_sequence'], 1)
+    provider.observe_notice = notice
     rows = asyncio.run(provider.run_load('bidders', Dataset(bidders=2)))
     assert len(rows) == 2 and all(not row.error for row in rows)
     assert len({key for _, key in calls}) == 3
@@ -203,12 +312,12 @@ def test_recovery_checks_load_receipts_history_and_winner():
     from unittest.mock import Mock
     replica = Mock(restart=AsyncMock())
     provider = NativeProvider(None, {}, replica, None)
-    provider.lots['bidders'] = {'id': 'test-lot'}
+    provider.lots['bidders'] = {'id': 'test-lot', 'ends_at': 'test-fixed-end'}
     receipt = {'status': 'succeeded', 'accepted_sequence': 1}
     provider.acknowledged = [(0, 'test-key', receipt)]
     provider.owned_acknowledged = list(provider.acknowledged)
     provider.mid_load_restarted = True
-    provider.snapshot = AsyncMock(return_value={'accepted_sequence': 1})
+    provider.snapshot = AsyncMock(return_value={'accepted_sequence': 1, 'ends_at': 'test-fixed-end'})
     provider.load_allocation = AsyncMock(return_value=('test-order', 'test-watch'))
     provider.history = AsyncMock(return_value=[{
         'sequence': 1, 'bidder': 'Bidder test', 'amount_minor': 400000}])
@@ -220,7 +329,7 @@ def test_recovery_checks_load_receipts_history_and_winner():
     assert result.invariants == ('all_acknowledged_retained', 'same_sequence')
     replica.restart.assert_awaited_once()
     assert provider.load_allocation.await_count == 2
-    assert provider.snapshot.await_count == 2
+    assert provider.snapshot.await_count == 4
     assert provider.history.await_count == 4
 
 
@@ -388,11 +497,11 @@ def test_revocation_consumes_session_after_other_scenarios(tmp_path):
             assert request.headers['Cookie'] == 'bt_refresh=test-cookie-1'
             return httpx.Response(200, json={'signed_out': True})
         assert endpoint.endswith('/bids')
-        return httpx.Response(401, json={})
+        return httpx.Response(401, json={'error': {'code': 'unauthorized'}})
 
     async def scenario():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
-            provider = NativeProvider(tmp_path, private_json(path), None, client)
+            provider = NativeProvider(tmp_path, private_json(path), SimpleNamespace(port=8100), client)
             provider.session_emails[0] = email
             provider.tokens[0] = 'test-verified-token'
             provider.session_deadlines[0] = float('inf')
@@ -407,63 +516,83 @@ def test_revocation_consumes_session_after_other_scenarios(tmp_path):
     asyncio.run(scenario())
     assert SCENARIOS[-1] == 'revoked_identity'
     assert calls == ['/api/web/v1/identity/v1/accounts/logout',
-                     '/api/web/v1/auction/v1/auctions/test-lot/bids']
+                     '/v1/auctions/test-lot/bids']
 
 
-def test_notice_measurement_requires_bound_recipient_event_and_public_inbox():
+@pytest.mark.parametrize('kind', ['bid_accepted', 'outbid'])
+@pytest.mark.parametrize('mismatch', [None, 'event_id', 'revision', 'kind', 'inbox_id'])
+def test_notice_measurement_requires_exact_owner_receipts_and_inbox(kind, mismatch):
     import time
     provider = NativeProvider(None, {}, None, None)
-    provider.notice_binding = AsyncMock(return_value=('test-notice', 'test-inbox'))
-    notice = {'id': 'test-notice', 'auction_id': 'test-lot',
-              'sequence': 3, 'kind': 'bid_accepted'}
-    provider.request = AsyncMock(side_effect=[
-        {'items': [notice]}, {'notice': notice}, {'items': [{'id': 'test-inbox'}]}])
+    source = {'event_id': 'test-event', 'auction_id': 'test-lot', 'sequence': 3, 'revision': 4, 'kind': kind}
+    binding = {**source, 'notice_id': 'test-notice', 'inbox_id': 'test-inbox', 'available_at': 'test-committed'}
+    if mismatch:
+        binding[mismatch] = 'different'
+    provider.request = AsyncMock(side_effect=[source, binding,
+        {'items': [{**source, 'id': 'test-notice'}]},
+        {'items': [{'id': 'test-inbox', 'resource_id': 'test-lot', 'kind': kind, 'required': True}]}])
     row = asyncio.run(provider.observe_notice({'id': 'test-lot'}, 7,
-        {'accepted_sequence': 3}, time.monotonic() - .1))
+        {'accepted_sequence': 3, 'revision': 4}, time.monotonic() - .1, kind=kind))
     assert row.participant == 7 and row.sequence == 3 and row.elapsed_ms >= 100
-    provider.notice_binding.assert_awaited_once_with({'id': 'test-lot'}, 7, 3)
-    assert all(call.kwargs == {'actor': 7} for call in provider.request.await_args_list)
-    assert provider.request.await_args_list[-1].args[2] == '/v1/inbox?limit=50'
+    assert row.error == bool(mismatch)
+    calls = provider.request.await_args_list
+    assert [call.args[2] for call in calls[:2]] == [
+        '/v1/auctions/test-lot/bid-receipts/3?kind=' + kind,
+        '/v1/bid-notice-receipts/test-event?kind=' + kind]
+    assert all(call.kwargs['actor'] == 7 for call in calls)
+    assert all(call.kwargs['owner_read'] for call in calls[:2])
 
 
-def test_notice_wrong_event_never_passes(monkeypatch):
+@pytest.mark.parametrize('duplicate_page', [None, 0, 1])
+def test_fresh_replay_counts_other_required_inbox_ids(duplicate_page):
     provider = NativeProvider(None, {}, None, None)
-    provider.request = AsyncMock(return_value={'items': [{
-        'id': 'test-unrelated', 'auction_id': 'test-lot',
-        'sequence': 2, 'kind': 'bid_accepted'}]})
-    provider.notice_binding = AsyncMock()
-    clock = [0]
-    def tick():
-        clock[0] += 10
-        return clock[0]
-    monkeypatch.setattr('native_provider.time.monotonic', tick)
-    monkeypatch.setattr('native_provider.asyncio.sleep', AsyncMock())
-    row = asyncio.run(provider.observe_notice({'id': 'test-lot'}, 7, {'accepted_sequence': 3}, 0))
-    assert row.error and row.participant == 7 and row.sequence == 3
-    provider.notice_binding.assert_not_awaited()
-
-
-def test_notice_binding_uses_authenticated_owner_receipts():
-    provider = NativeProvider(None, {}, None, None)
+    binding = {'notice_id': 'notice', 'inbox_id': 'inbox', 'auction_id': 'auction',
+               'kind': 'bid_accepted', 'sequence': 1}
+    row = {'id': 'inbox', 'resource_id': 'auction', 'kind': 'bid_accepted', 'required': True}
+    duplicate = {**row, 'id': 'different-inbox'}
+    page1 = [row, {**row, 'id': 'unrelated', 'resource_id': 'other-auction'}]
+    if duplicate_page == 0:
+        page1.append(duplicate)
+    cursor = str(UUID(int=1))
     provider.request = AsyncMock(side_effect=[
-        {'event_id': 'test-event', 'auction_id': 'test-lot', 'sequence': 3},
-        {'event_id': 'test-event', 'auction_id': 'test-lot', 'sequence': 3,
-         'notice_id': 'test-notice', 'inbox_id': 'test-inbox'}])
-    assert asyncio.run(provider.notice_binding({'id': 'test-lot'}, 7, 3)) == (
-        'test-notice', 'test-inbox')
-    assert [call.args[2] for call in provider.request.await_args_list] == [
-        '/v1/auctions/test-lot/bid-receipts/3', '/v1/bid-notice-receipts/test-event']
-    assert all(call.kwargs['actor'] == 7 for call in provider.request.await_args_list)
+        {'items': [{'id': 'notice', 'auction_id': 'auction', 'kind': 'bid_accepted', 'sequence': 1}]},
+        {'items': page1, 'next_cursor': cursor},
+        {'items': [duplicate] if duplicate_page == 1 else [], 'next_cursor': None},
+    ])
+    run = provider.assert_unique_notice(binding, 0, fresh_replay=True)
+    if duplicate_page is None:
+        asyncio.run(run)
+    else:
+        with pytest.raises(FailedExchange, match='inbox_binding_mismatch'):
+            asyncio.run(run)
+    path = '/v1/inbox?limit=50'
+    assert provider.request.await_args.args[2] == (path if duplicate_page == 0 else path + '&cursor=' + cursor)
 
 
-@pytest.mark.parametrize('receipt', [
-    {'error': {'code': 'not_found'}},
-    {'event_id': 'test-event', 'auction_id': 'test-lot', 'sequence': 3,
-     'notice_id': 'test-notice', 'inbox_id': None}])
-def test_notice_binding_waits_for_committed_inbox(receipt):
-    provider = NativeProvider(None, {}, None, None)
-    provider.request = AsyncMock(side_effect=[{'event_id': 'test-event'}, receipt])
-    assert asyncio.run(provider.notice_binding({'id': 'test-lot'}, 7, 3)) is None
+@pytest.mark.parametrize('status,body', [(200, 'undelivered'), (404, 'missing'), (404, 'committed'), (200, 'committed')])
+def test_notice_binding_requires_success_status_and_committed_inbox(status, body):
+    source = {'event_id': 'test-event', 'auction_id': 'test-lot', 'sequence': 3,
+              'revision': 4, 'kind': 'bid_accepted'}
+    receipt = {**source, 'notice_id': 'test-notice', 'inbox_id': None, 'available_at': None}
+    if body == 'missing':
+        receipt = {'error': {'code': 'not_found'}}
+    elif body == 'committed':
+        receipt.update(inbox_id='test-inbox', available_at='2026-11-25T00:00:00+00:00')
+
+    def handle(request):
+        assert request.url.port == 8108 and request.url.params['kind'] == 'bid_accepted'
+        return httpx.Response(status, json=receipt, headers={'X-Request-ID': 'receipt-wire'})
+
+    async def observe():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            provider = NativeProvider(None, {}, None, client)
+            provider.renew_session = AsyncMock()
+            provider.tokens[7] = 'buyer-token'
+            result = await provider.notice_binding(source, 7)
+            assert provider.exchange.get()['status'] == status
+            return result
+
+    assert asyncio.run(observe()) == (receipt if status == 200 and body == 'committed' else None)
 
 
 @pytest.mark.parametrize('kind,count', [('viewers', 100), ('bidders', 200)])
@@ -478,6 +607,8 @@ def test_load_preserves_every_participant_error(kind, count):
     assert len(rows) == count and all(row.error for row in rows)
     if kind == 'bidders':
         assert provider.failures == {'request_transport': 200}
+        notices = asyncio.run(provider.run_load('notices', Dataset()))
+        assert len(notices) == count and all(row.error and row.sequence == 0 for row in notices)
 
 
 def test_post_commit_response_loss_retries_original_command():
@@ -509,7 +640,10 @@ def test_report_keeps_error_measurements_and_denials(tmp_path, monkeypatch):
         def __init__(self, *args):
             self.operations = []
             self.acknowledged = []
-            self.failures = {'stale_revision': 3}
+            self.denials = {'stale_revision': 3}
+            self.failures = {'auction_http_503': 1}
+            self.viewer_failures = {}
+            self.notice_failures = {}
         async def prepare(self):
             pass
         async def run_load(self, name, dataset):
@@ -518,7 +652,7 @@ def test_report_keeps_error_measurements_and_denials(tmp_path, monkeypatch):
                     for person in range(count) for replica in range(replicas)]
         async def exercise(self, name, dataset):
             raise MissingCapability('test_control_unavailable')
-    monkeypatch.setattr('run_native.private_json', lambda path: {})
+    dispatchable_input(tmp_path)
     monkeypatch.setattr('run_native.Replica', Process)
     monkeypatch.setattr('run_native.NativeProvider', Provider)
     assert asyncio.run(execute(tmp_path)) == 1
@@ -526,6 +660,7 @@ def test_report_keeps_error_measurements_and_denials(tmp_path, monkeypatch):
     bidders = report['scenarios']['bidders']
     assert bidders['state'] == 'failed'
     assert bidders['business_denials'] == {'stale_revision': 3}
+    assert bidders['participant_failures'] == {'auction_http_503': 1}
     assert bidders['measurements']['samples'] == 200
     assert bidders['measurements']['errors'] == 1
     assert bidders['measurements']['p50_ms'] == bidders['measurements']['p95_ms'] == 10
@@ -550,12 +685,14 @@ def test_owned_writers_remain_concurrent():
             active -= 1
         return {'status': 'succeeded', 'accepted_sequence': sequence}
     provider.submit = submit
-    provider.observe_notice = AsyncMock(return_value=Sample(0, 0, 1, 1))
-    rows = asyncio.run(provider.run_load('bidders', Dataset(bidders=8)))
-    assert len(rows) == 8 and all(not row.error for row in rows)
+    async def notice(lot, actor, result, submitted):
+        return Sample(actor, 0, result['accepted_sequence'], 1)
+    provider.observe_notice = notice
+    rows = asyncio.run(provider.run_load('bidders', Dataset(bidders=16)))
+    assert len(rows) == 16 and all(not row.error for row in rows)
     assert peak > 1
-    assert set(provider.acknowledged_processes.values()) == {0, 1}
-    assert len(provider.owned_acknowledged) == 4
+    assert set(provider.acknowledged_processes.values()) == {(0, 0), (1, 0), (1, 1)}
+    assert len(provider.owned_acknowledged) == 8
     provider.replica.restart.assert_awaited_once()
 
 
@@ -580,9 +717,19 @@ def test_retained_native_urls_are_validated(tmp_path, key, value):
 
 @pytest.mark.parametrize('case', ['timeout_pending', 'outbox_replay_duplicate_notice',
                                   'one_winner_allocation_restart'])
-def test_interrupted_cases_dispatch_with_fresh_stock(case):
+def test_interrupted_cases_dispatch_with_fresh_stock(case, monkeypatch, tmp_path):
     from contract import CaseResult
-    provider = NativeProvider(None, {}, None, None)
+    fences = []
+
+    @asynccontextmanager
+    async def exclusive(run_dir):
+        assert run_dir == tmp_path
+        fences.append('fenced')
+        yield
+        fences.append('restored')
+
+    monkeypatch.setattr('native_provider.exclusive_workers', exclusive)
+    provider = NativeProvider(tmp_path, {}, None, None)
     lot = {'id': 'test-auction'}
     provider.lot = AsyncMock(return_value=lot)
     expected = CaseResult('pending' if case == 'timeout_pending' else 'succeeded', ())
@@ -590,6 +737,7 @@ def test_interrupted_cases_dispatch_with_fresh_stock(case):
     assert asyncio.run(provider.exercise(case, Dataset())) == expected
     provider.lot.assert_awaited_once_with(case)
     provider.interrupted_journey.assert_awaited_once_with(case, lot)
+    assert fences == ([] if case == 'timeout_pending' else ['fenced', 'restored'])
 
 
 @pytest.mark.parametrize('final_operation', ['test-operation', 'test-different-operation'])
@@ -627,7 +775,7 @@ def test_pending_control_reconciles_original_operation_and_restores_environment(
     assert replica.restart.await_count == 2
 
 
-@pytest.mark.parametrize('boundary_code', ['auction_ended', None])
+@pytest.mark.parametrize('boundary_code', ['auction_ended', 'auction_committed', None])
 def test_equal_deadline_requires_owner_boundary_and_real_denial(boundary_code):
     lot = {'id': 'test-auction', 'ends_at': '2026-11-17T00:00:00+00:00',
            'revision': 1, 'accepted_sequence': 0, 'current_minor': 0}
@@ -641,7 +789,7 @@ def test_equal_deadline_requires_owner_boundary_and_real_denial(boundary_code):
     provider.snapshot = AsyncMock(return_value={**lot, 'server_time': '2026-11-17T00:00:01+00:00'})
     provider.history = AsyncMock(return_value=[])
     provider.submit = AsyncMock(return_value={'status': 'denied', 'code': 'auction_ended'})
-    if boundary_code is None:
+    if boundary_code != 'auction_ended':
         with pytest.raises(AssertionError):
             asyncio.run(provider.exercise('equal_end', Dataset()))
         provider.submit.assert_not_awaited()
@@ -659,12 +807,14 @@ def test_equal_deadline_requires_owner_boundary_and_real_denial(boundary_code):
 def test_allocation_requires_current_winning_commitment(changed, value):
     provider = NativeProvider(None, {}, None, None)
     provider.subjects[0] = 'test-buyer'
-    receipt = {'won': True, 'order_id': 'test-order'}
+    receipt = {'won': True, 'order_id': 'test-order', 'closing_minor': 400000}
     order = {'id': 'test-order', 'watch_id': 'test-watch', 'buyer_id': 'test-buyer',
-             'listing_id': 'test-listing', 'state': 'awaiting_payment'}
+             'listing_id': 'test-listing', 'state': 'awaiting_payment', 'quote_id': 'test-quote',
+             'currency': 'USD', 'total_minor': 412000}
     watch = {'watch_id': 'test-watch', 'listing_id': 'test-listing', 'status': 'reserved'}
     commitment = {'order_id': 'test-order', 'watch_id': 'test-watch',
-                  'buyer_id': 'test-buyer', 'state': 'awaiting_payment', 'current': True}
+                  'buyer_id': 'test-buyer', 'state': 'awaiting_notification', 'current': True,
+                  'quote_id': 'test-quote'}
     if changed:
         commitment[changed] = value
     provider.request = AsyncMock(side_effect=[receipt, receipt, {'order': order},
@@ -675,7 +825,7 @@ def test_allocation_requires_current_winning_commitment(changed, value):
         with pytest.raises(AssertionError):
             asyncio.run(journey)
     else:
-        assert asyncio.run(journey)[-1] == commitment
+        assert asyncio.run(journey)[-1] == {k: v for k, v in commitment.items() if k != 'state'}
     provider.current_commitment.assert_awaited_once_with('test-order')
 
 
@@ -690,8 +840,8 @@ def test_deadline_denial_accepts_only_unchanged_empty_close(case, changed, value
     if changed:
         closed[changed] = value
     boundary = {'auction_id': lot['id'], 'ends_at': lot['ends_at'],
-                'evaluated_at': lot['ends_at'], 'revision': 2,
-                'accepted_sequence': 0, 'code': 'auction_committed'}
+                'evaluated_at': lot['ends_at'], 'revision': 1,
+                'accepted_sequence': 0, 'code': 'auction_ended'}
     provider = NativeProvider(None, {}, None, None)
     provider.lot = AsyncMock(return_value=lot)
     provider.command = AsyncMock(return_value={'amount_minor': 400000})

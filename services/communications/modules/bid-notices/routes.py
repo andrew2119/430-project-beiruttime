@@ -1,4 +1,5 @@
 import os
+from typing import Literal
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, Request
 from bt_bulkheads import DependencyClient, Unavailable
@@ -77,17 +78,22 @@ async def open_notice(notice_id: UUID, request: Request):
 
 
 @router.get('/v1/bid-notice-receipts/{event_id}', response_model=BidNoticeReceipt)
-async def notice_receipt(event_id: UUID, request: Request):
+async def notice_receipt(event_id: UUID, request: Request,
+                         kind: Literal['bid_accepted', 'outbid'] = 'bid_accepted'):
     subject = await owner(request)
     async with request.app.state.pool.acquire() as tx:
         async with tx.transaction(isolation='repeatable_read', readonly=True):
-            row = await tx.fetchrow('''SELECT * FROM bid_notices WHERE event_id=$1
-                AND recipient_id=$2 AND kind='bid_accepted' ''', event_id, subject)
+            row = await tx.fetchrow('''SELECT id,auction_id,sequence,source_revision FROM bid_notices
+                WHERE event_id=$1 AND recipient_id=$2 AND kind=$3 AND source_revision>0''',
+                event_id, subject, kind)
             if not row:
                 raise PublicError('not_found', 'Notice receipt not found.', status=404)
-            inbox = await tx.fetchrow('''SELECT id FROM l07_notices WHERE recipient_id=$1
-                AND source='communications' AND occurrence_id=$2 AND kind='bid_accepted'
-                AND resource_id=$3''', subject, str(row['id']), row['auction_id'])
+            inbox = await tx.fetchrow('''SELECT id,received_at FROM l07_notices WHERE recipient_id=$1
+                AND source='communications' AND occurrence_id=$2 AND resource_id=$3
+                AND kind=$4 AND resource_owner_id=$1 AND required''',
+                subject, str(row['id']), row['auction_id'], kind)
     return {'event_id': str(event_id), 'notice_id': str(row['id']),
             'auction_id': str(row['auction_id']), 'sequence': row['sequence'],
-            'inbox_id': str(inbox['id']) if inbox else None}
+            'revision': row['source_revision'], 'kind': kind,
+            'inbox_id': str(inbox['id']) if inbox else None,
+            'available_at': inbox['received_at'].isoformat() if inbox else None}

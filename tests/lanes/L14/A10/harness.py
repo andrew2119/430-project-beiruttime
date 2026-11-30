@@ -16,7 +16,7 @@ def summary(samples: list[Sample], count: int, replicas: int, target_ms=None):
     for row in samples:
         if (type(row.elapsed_ms) not in (int, float) or not math.isfinite(row.elapsed_ms)
                 or row.elapsed_ms < 0 or type(row.error) is not bool
-                or type(row.sequence) is not int or row.sequence < 1):
+                or type(row.sequence) is not int or row.sequence < (0 if row.error else 1)):
             raise ValueError('Invalid measurement')
     values = sorted(row.elapsed_ms for row in samples if not row.error)
     def percentile(p):

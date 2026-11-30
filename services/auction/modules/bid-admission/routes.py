@@ -1,5 +1,6 @@
+from typing import Annotated, Literal
 from uuid import UUID
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Path, Query, Request
 from bt_contracts.auction.core.models import BidCommand, BidSourceReceipt
 from bt_contracts_core.errors import PublicError
 from service_app.engine import decoded, mask, public_lot, time_denial
@@ -75,21 +76,27 @@ async def mine(request: Request, limit: int = Query(default=50, ge=1, le=100), c
 
 
 @router.get('/v1/auctions/{auction_id}/bid-receipts/{sequence}', response_model=BidSourceReceipt)
-async def bid_receipt(auction_id: UUID, sequence: int, request: Request):
+async def bid_receipt(auction_id: UUID, sequence: Annotated[int, Path(ge=1, le=2**63-1)],
+                      request: Request, kind: Literal['bid_accepted', 'outbid'] = 'bid_accepted'):
     principal = await request.app.state.auction.dependencies.principal(request)
-    if principal.actor.organization_id is not None:
+    if principal.actor.organization_id is not None or 'buyer' not in principal.roles:
         raise PublicError('not_found', 'Bid receipt not found.', status=404)
     async with request.app.state.pool.acquire() as tx:
-        row = await tx.fetchrow('''SELECT event_id FROM outbox
-            WHERE destination='communications' AND envelope->>'source'='auction'
+        rows = await tx.fetch('''SELECT event_id,(envelope->'data'->>'revision')::bigint AS revision
+            FROM outbox WHERE destination='communications' AND envelope->>'source'='auction'
             AND envelope->>'type'='auction.bid-accepted.v1'
-            AND envelope->>'subject'=$1 AND envelope->'data'->>'sequence'=$2
-            AND envelope->'data'->>'bidder_id'=$3''', str(auction_id), str(sequence),
-            str(principal.actor.subject_id))
-    if not row:
+            AND envelope->>'subject'=$1 AND envelope->'data'->>'auction_id'=$1
+            AND envelope->'data'->>'sequence'=$2 AND (
+                ($4='bid_accepted' AND envelope->'data'->>'bidder_id'=$3) OR
+                ($4='outbid' AND envelope->'data'->>'leader_id'<>$3 AND
+                    (envelope->'data'->>'previous_leader_id'=$3 OR envelope->'data'->>'bidder_id'=$3))
+            ) LIMIT 2''', str(auction_id), str(sequence), str(principal.actor.subject_id), kind)
+    if not rows:
         raise PublicError('not_found', 'Bid receipt not found.', status=404)
-    return {'event_id': str(row['event_id']), 'auction_id': str(auction_id),
-            'sequence': sequence}
+    if len(rows) != 1:
+        raise PublicError('bid_receipt_unavailable', 'The bid receipt is unavailable.', status=503)
+    return {'event_id': str(rows[0]['event_id']), 'auction_id': str(auction_id),
+            'sequence': sequence, 'revision': rows[0]['revision'], 'kind': kind}
 
 
 @router.get('/v1/auctions/{auction_id}/deadline-boundary')

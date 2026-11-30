@@ -5,7 +5,9 @@ from typing import Protocol
 VERSION = 'auction-recovery-proof.v1'
 OPERATIONS = {
     'bid': 'POST /v1/auctions/{auction_id}/bids',
-    'maximum': 'POST /v1/auctions/{auction_id}/maximum',
+    'maximum': 'POST /v2/auctions/{auction_id}/maximum',
+    'own_maximum': 'GET /v2/auctions/{auction_id}/maximum',
+    'maximum_lookup': 'GET /v2/auctions/{auction_id}/maximum/operations/{operation_id}',
     'lookup': 'GET /v1/auction-operations/by-key/{key}',
     'snapshot': 'GET /v2/auctions/{auction_id}',
     'replay': 'GET /v2/auctions/{auction_id}/history?after_sequence={sequence}&limit=100',

@@ -8,20 +8,24 @@ import httpx
 
 class ResponseBarrier:
     """Forward unchanged requests; retain one committed response until released."""
-    def __init__(self, upstream, matches, on_commit=None):
+    def __init__(self, upstream, matches, on_commit=None, *, committed_result=None):
         parsed = urlsplit(upstream)
-        if parsed.scheme != 'http' or parsed.hostname != '127.0.0.1':
+        if (parsed.scheme != 'http' or parsed.hostname != '127.0.0.1'
+                or parsed.path not in ('', '/') or parsed.username is not None or parsed.password is not None
+                or parsed.query or parsed.fragment):
             raise ValueError('A local dependency is required')
         self.upstream, self.matches = upstream.rstrip('/'), matches
         self.on_commit = on_commit
+        self.committed_result = committed_result
         self.committed = asyncio.Event()
         self.release = asyncio.Event()
-        self.captured = None
+        self.redelivered = asyncio.Event()
+        self.captured = self.initial_result = self.repeated_result = None
         self.server = self.client = None
         self.tasks = set()
 
     async def __aenter__(self):
-        self.client = httpx.AsyncClient(timeout=5, trust_env=False)
+        self.client = httpx.AsyncClient(timeout=5, trust_env=False, follow_redirects=False)
         self.server = await asyncio.start_server(self.handle, '127.0.0.1', 0, limit=65536)
         self.url = 'http://127.0.0.1:' + str(self.server.sockets[0].getsockname()[1])
         return self
@@ -38,22 +42,22 @@ class ResponseBarrier:
     async def forward(self, method, path, headers, content):
         response = await self.client.request(method, self.upstream + path,
                                              headers=headers, content=content)
-        if (self.captured is None and 200 <= response.status_code < 300
-                and self.matches(method, path, json.loads(content or b'{}'))):
-            self.captured = (method, path, headers, content)
-            if self.on_commit is not None:
-                self.on_commit()
-            self.committed.set()
-            await self.release.wait()
+        if 200 <= response.status_code < 300 and self.matches(method, path, json.loads(content or b'{}')):
+            result = response.json()
+            if self.captured is None and (self.committed_result is None or self.committed_result(result)):
+                self.captured = (method, path, headers, content)
+                self.initial_result = result
+                if self.on_commit is not None:
+                    self.on_commit()
+                self.committed.set()
+                await self.release.wait()
+            elif self.captured is not None and self.release.is_set():
+                _, _, original_headers, original_content = self.captured
+                if (self.repeated_result is None and json.loads(content) == json.loads(original_content)
+                        and headers.get('idempotency-key') == original_headers.get('idempotency-key')):
+                    self.repeated_result = result
+                    self.redelivered.set()
         return response
-
-    async def replay(self):
-        """Re-deliver the identical authenticated event, never manufacture one."""
-        if self.captured is None:
-            raise AssertionError('No committed request was captured')
-        method, path, headers, content = self.captured
-        return await self.client.request(method, self.upstream + path,
-                                         headers=headers, content=content)
 
     async def handle(self, reader, writer):
         task = asyncio.current_task()

@@ -93,3 +93,5 @@ class BidSourceReceipt(Contract):
     event_id: UUID
     auction_id: UUID
     sequence: StrictInt = Field(ge=1)
+    revision: StrictInt = Field(ge=1)
+    kind: Literal['bid_accepted', 'outbid']
