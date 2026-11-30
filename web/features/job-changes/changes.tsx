@@ -66,7 +66,7 @@ export function ChangeFacts({item}:{item:Change}){
   {item.answered_at&&<p className="bt-caption">{t.answeredAt}: {when(item.answered_at)}</p>}
  </>;
 }
-/** `held` stops a send while what is on screen could not be read again. */
+/** `held` stops a send while the requests are being read again or could not be read. */
 export function AnswerForm({scope,organization,change,canAccept,held,done}:{scope:string;organization:string;change:string;canAccept:boolean;held:boolean;done:()=>unknown}){
  const locale=useLocale(),t=words[locale],[reply,setReply]=useState(''),[picked,setPicked]=useState(''),{busy,failure,send}=useSend(scope,done);
  const long=length(reply)>LONGEST;
@@ -115,10 +115,10 @@ export default function OrderChanges({scope,order,organization}:{scope:string;or
   {read.error&&<Stale retry={done}/>}
   {data.items.length>0&&<ul className="jc-list">{data.items.map(item=><li key={item.change_id} className="jc-item">
    <ChangeFacts item={item}/>
-   {data.can_answer&&item.state==='asked'&&<AnswerForm scope={scope} organization={organization} change={item.change_id} canAccept={data.can_accept} held={Boolean(read.error)} done={done}/>}
+   {data.can_answer&&item.state==='asked'&&<AnswerForm scope={scope} organization={organization} change={item.change_id} canAccept={data.can_accept} held={Boolean(read.error)||read.isFetching} done={done}/>}
   </li>)}</ul>}
   {data.items.length>=LISTED&&<p className="bt-caption">{t.newest}</p>}
-  {data.role==='buyer'&&(data.can_ask?<AskForm scope={scope} order={order} held={Boolean(read.error)} done={done}/>
+  {data.role==='buyer'&&(data.can_ask?<AskForm scope={scope} order={order} held={Boolean(read.error)||read.isFetching} done={done}/>
    :data.items.some(item=>item.state==='asked')&&<p className="bt-caption">{t.waiting}</p>)}
  </Card>;
 }

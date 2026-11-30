@@ -10,7 +10,10 @@ vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/features/identity/session',()=>({authenticatedRequest:vi.fn()}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({refetch:vi.fn(),...state.query})}));
 vi.mock('@beirut-time/ui/foundation',()=>{
- const box=(tag:string)=>({children}:{children?:ReactNode})=>createElement(tag,null,children);
+ const box=(tag:string)=>{
+  const Box=({children}:{children?:ReactNode})=>createElement(tag,null,children);
+  return Box;
+ };
  return {
   Badge:box('b'),Card:box('article'),
   Button:({children,disabled}:{children?:ReactNode;disabled?:boolean})=>createElement('button',{disabled},children),
@@ -71,7 +74,10 @@ describe('change requests on an order',()=>{
  it('lets nothing be sent from requests it could not read again',()=>{
   state.query={data:{role:'buyer',can_ask:true,can_answer:false,can_accept:true,items:[]}};
   expect(render()).not.toContain('disabled=""');
-  state.query={...state.query,error:new ApiError(503,'unavailable','r')};
+  const loaded=state.query;
+  state.query={...loaded,error:new ApiError(503,'unavailable','r')};
+  expect(render()).toContain('disabled=""');
+  state.query={...loaded,isFetching:true};
   expect(render()).toContain('disabled=""');
  });
  it('explains a refused command in plain words',()=>{

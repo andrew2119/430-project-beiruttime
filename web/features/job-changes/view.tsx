@@ -48,7 +48,7 @@ function Changes({session}:{session:Session}){
      :<State kind="error" title={t.unavailable} body={t.unavailableBody}><Button raised onClick={()=>void read.refetch()}>{t.retry}</Button></State>)
    :!read.data?<div role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>
    :<AnswerArrival view="order-changes">{read.data.items.length
-     ?<div className="jc-stack">{read.data.items.map(item=><Row key={item.change_id} item={item} scope={scope} organization={organization} openable={openable} held={Boolean(read.error)} done={()=>read.refetch()}/>)}
+     ?<div className="jc-stack">{read.data.items.map(item=><Row key={item.change_id} item={item} scope={scope} organization={organization} openable={openable} held={Boolean(read.error)||read.isFetching} done={()=>read.refetch()}/>)}
        {read.data.items.length>=LISTED&&<p className="bt-caption">{t.recent}</p>}</div>
      :<State title={t.empty} body={organization?t.emptyBusiness:t.emptyBuyer}><ButtonLink raised variant="outline" href={`/${locale}/orders`}>{t.toOrders}</ButtonLink></State>}</AnswerArrival>}
  </div>;

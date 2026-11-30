@@ -25,7 +25,7 @@
  "errorWaiting": "The last request is still waiting for an answer.",
  "errorAnswered": "This request already has an answer.",
  "errorClosed": "This order is no longer open for changes.",
- "errorMoved": "This changed while you were looking. The page now shows the current state.",
+ "errorMoved": "This changed while you were looking. Check the requests shown here, then try again.",
  "errorDenied": "You cannot do this on this order.",
  "empty": "No change requests",
  "emptyBusiness": "When a buyer asks for a change on a paid order, it appears here.",
