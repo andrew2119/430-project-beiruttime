@@ -146,6 +146,8 @@ function DraftEditor({
   const pendingSave = useRef<{ signature: string; key: string } | null>(null);
   const [retainedFile, setRetainedFile] = useState<{file: File; kind: "public_photo" | "private_document"} | null>(null);
   const pendingUpload = useRef(new RetainedUpload());
+  const photoInput = useRef<HTMLInputElement>(null);
+  const documentInput = useRef<HTMLInputElement>(null);
   const [uploadUncertain, setUploadUncertain] = useState(false);
   const [uploadNeedsReview, setUploadNeedsReview] = useState(false);
   const media = useQuery({
@@ -622,9 +624,11 @@ function DraftEditor({
                   >
                   {t.photoSafety}
                 </Checkbox>
-                <label className={`le-upload ${!safe ? "le-disabled" : ""}`}>
-                  {t.addPhoto}
+                <div className="le-upload">
                   <input
+                    ref={photoInput}
+                    className="bt-sr-only"
+                    tabIndex={-1}
                     aria-label={t.addPhoto}
                     type="file"
                     accept="image/jpeg,image/png"
@@ -634,7 +638,15 @@ function DraftEditor({
                       e.target.value = "";
                     }}
                   />
-                </label>
+                  <Button
+                    raised
+                    variant="outline"
+                    disabled={!editable || busy || uploadUncertain || uploadNeedsReview || !safe}
+                    onClick={() => photoInput.current?.click()}
+                  >
+                    {t.addPhoto}
+                  </Button>
+                </div>
                 <div className="le-photo-grid">
                   {current.photo_ids.map((asset, index) => (
                     <article key={asset} className="le-photo-item">
@@ -708,9 +720,11 @@ function DraftEditor({
               <section className="le-panel">
                 <h2>{t.privateDocuments}</h2>
                 <p>{t.documentHint}</p>
-                <label className="le-upload">
-                  {t.addDocument}
+                <div className="le-upload">
                   <input
+                    ref={documentInput}
+                    className="bt-sr-only"
+                    tabIndex={-1}
                     type="file"
                     aria-label={t.addDocument}
                     accept="image/jpeg,image/png,application/pdf"
@@ -720,7 +734,15 @@ function DraftEditor({
                       e.target.value = "";
                     }}
                   />
-                </label>
+                  <Button
+                    raised
+                    variant="outline"
+                    disabled={!editable || busy || uploadUncertain || uploadNeedsReview}
+                    onClick={() => documentInput.current?.click()}
+                  >
+                    {t.addDocument}
+                  </Button>
+                </div>
                 {media.error && (
                   <Failure
                     error={media.error}
