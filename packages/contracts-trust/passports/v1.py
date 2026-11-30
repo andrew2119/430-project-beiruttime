@@ -1,8 +1,14 @@
 """Inspection summary v1. Public fields are an explicit closed allowlist."""
 from datetime import datetime, timezone
+import json
 from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+# Pinned issuers. A sample passport carries its own signed issuer, so it can never pass for a real one.
+ISSUER_ID = UUID('2b7c1e0a-5d3f-5a86-9c41-7e2f0b6d4a10')
+SAMPLE_ISSUER_ID = UUID('2b7c1e0a-5d3f-5a86-9c41-7e2f0b6d4a5a')
 
 
 class Closed(BaseModel):
@@ -42,3 +48,9 @@ class Signed(Closed):
     summary: Summary
     key_id: UUID
     signature: str = Field(pattern=r'^[A-Za-z0-9_-]{86}$')
+
+
+def canonical(summary: Summary) -> bytes:
+    """The exact bytes a summary signature covers."""
+    return b'beirut-time.passports.summary.v1\n' + json.dumps(
+        summary.model_dump(mode='json'), sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()
