@@ -15,7 +15,7 @@ It is a fast signal for the piece being changed, not the full suite, and is neve
    - `web lint and types`: lint, type check and the money format test;
    - `web build`: the production web build, when the change reaches the web or a service;
    - `web tests (1/4)` to `(4/4)`: every web Vitest suite, split across four shards (see below).
-3. `every reached test ran` (`verify.py light`) checks each reached job's report.
+3. `every reached test ran` (`verify.py light`) checks each reached test job's report and result; the web build writes no report, so only its result is checked.
 
 A new push to the same pull request cancels the run still in progress.
 
@@ -232,7 +232,7 @@ Without a number, Light checks runs every light suite and Tests runs the full su
 ## The pass rule
 
 A job passes only when its own runner exits 0, every required test in it runs, and nothing required is skipped or pending.
-Each job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
+Each test job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
 The last job of each workflow reads those reports and `required.json` and fails if:
 
 - a required job did not succeed, or a job the plan did not reach ran and failed;

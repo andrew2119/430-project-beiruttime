@@ -247,7 +247,7 @@ jobs:
           mv .ci-self/.github .github && mv .ci-self "$RUNNER_TEMP/ci-self"
       - uses: ./.github/actions/node-env
       - name: Production web build
-        run: pnpm --filter beirut-time-web build
+        run: pnpm --fail-if-no-match --filter beirut-time-web build
 
   vitest:
     name: web tests (${{ matrix.shard }}/4)
