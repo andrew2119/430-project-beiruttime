@@ -76,9 +76,6 @@
       "web/features/auction-policy/prebid-slot.tsx": {
         "root-import": 1
       },
-      "web/features/audit-references/screen.tsx": {
-        "flat-action": 7
-      },
       "web/features/brand-assessment/view.tsx": {
         "flat-action": 6
       },

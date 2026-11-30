@@ -1,3 +1,4 @@
+import { beirutDayStart } from '@beirut-time/ui/foundation';
 import type { AuditQuery, Outcome } from '@contracts/contracts-comms/audit-references';
 export type Filters = {organization:string;actor:string;resource:string;outcome:string;after:string;before:string;operation:string};
 export const emptyFilters:Filters = {organization:'',actor:'',resource:'',outcome:'',after:'',before:'',operation:''};
@@ -12,4 +13,24 @@ export function queryFrom(filters:Filters):AuditQuery|null {
   return {schema_version:'audit-references.v1',operation_id:operation,organization_id:organization,
     ...(actor?{actor_id:actor}:{}),...(resource?{resource_id:resource}:{}),...(outcome?{outcome:outcome as Outcome}:{}),
     after,before,offset:0,limit:20};
+}
+
+export type Period = 'day'|'week'|'month'|'dates';
+export type Dates = {from:string;to:string};
+const hours = {day:24,week:168,month:720} as const;
+// The owners read at most 31 days. Thirty whole Beirut days stay inside that when the clocks go back.
+const MOST_DAYS = 30;
+const stamp = (time:number) => new Date(time).toISOString().replace('.000Z','Z');
+
+/** The UTC range a period asks for: the last day, week or thirty days up to now, or two Beirut dates with both days included. */
+export function periodRange(period:Period,dates:Dates,now:number):{after:string;before:string}|null {
+  if (period !== 'dates') {
+    return {after:stamp(now - hours[period] * 3600000),before:stamp(now)};
+  }
+  const after = beirutDayStart(dates.from);
+  if (!after || !beirutDayStart(dates.to)) return null;
+  const last = Date.parse(`${dates.to}T00:00:00Z`);
+  const days = (last - Date.parse(`${dates.from}T00:00:00Z`)) / 86400000 + 1;
+  const before = beirutDayStart(new Date(last + 86400000).toISOString().slice(0,10));
+  return days >= 1 && days <= MOST_DAYS && before ? {after,before} : null;
 }
