@@ -44,11 +44,33 @@ const ENTRIES = ['/', '/en/', '/watches', '/api/health'];
 const TROUBLE = /(information unavailable|temporarily unavailable|something went wrong|application error|page (was )?not found|is unavailable|are unavailable|could not (be )?load)/i;
 const ID = /^([0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d+|(?=[^/]*\d)[A-Za-z0-9_-]{12,})$/;
 const MAX_FOUND = 25;
+const PAGE_LIMIT = 90000;
 const SAMPLE = /(sample listing|إعلان تجريبي)/i;
 
 const clip = (text, length = 200) => (text || '').replace(/\s+/g, ' ').trim().slice(0, length);
 const bare = (pathname) => pathname.replace(/^\/(en|ar)(?=\/|$)/, '');
 const shape = (pathname) => bare(pathname).split('/').map((part) => (ID.test(part) ? ':id' : part)).join('/');
+
+// A page can freeze the browser's own script thread, which no Playwright call times out.
+const within = (milliseconds, work) => {
+    let timer;
+    return Promise.race([work, new Promise((_, fail) => {
+        timer = setTimeout(() => fail(new Error(`no answer from the page within ${milliseconds / 1000} seconds`)),
+            milliseconds);
+    })]).finally(() => clearTimeout(timer));
+};
+
+// The app scrolls inside its own panel, so the window is made tall enough to show the whole of it.
+async function grow(page) {
+    const extra = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('body *')]
+        .filter((node) => node.scrollHeight > node.clientHeight + 1 && node.clientHeight > innerHeight / 2
+            && /auto|scroll/.test(getComputedStyle(node).overflowY))
+        .map((node) => node.scrollHeight - node.clientHeight)));
+    if (!extra) return;
+    const {width, height} = page.viewportSize();
+    await page.setViewportSize({width, height: Math.min(height + extra, 5000)});
+    await page.waitForTimeout(600);
+}
 
 async function visit(context, entry, number) {
     const page = await context.newPage();
@@ -60,7 +82,7 @@ async function visit(context, entry, number) {
         if (url.origin === origin && response.status() >= 400) failed.push(`${response.status()} ${url.pathname}`);
     });
     const result = {number, group: entry.group, asked: entry.path, size, language};
-    try {
+    const look = async () => {
         let response;
         for (let attempt = 1; ; attempt += 1) {
             try {
@@ -119,14 +141,19 @@ async function visit(context, entry, number) {
         result.links = seen.links;
         const name = `${String(number).padStart(3, '0')}-${bare(end.pathname).replace(/[^A-Za-z0-9]+/g, '-')
             .replace(/^-|-$/g, '').slice(0, 60) || 'home'}.jpg`;
+        await grow(page);
         await page.screenshot({path: join(out, 'shots', name), fullPage: true, type: 'jpeg', quality: 70});
         result.shot = `shots/${name}`;
+    };
+    try {
+        await within(PAGE_LIMIT, look());
     } catch (error) {
         result.error = clip(error.message, 400);
+        result.frozen = /no answer from the page within/.test(error.message);
     }
     result.pageErrors = [...new Set(errors)].slice(0, 5);
     result.failedRequests = [...new Set(failed)].slice(0, 10);
-    await page.close();
+    await within(10000, page.close()).catch(() => {});
     return result;
 }
 
@@ -156,9 +183,10 @@ div{height:${height}px;overflow:hidden}img{width:100%;display:block}</style>${ti
 
 await mkdir(join(out, 'shots'), {recursive: true});
 await mkdir(join(out, 'sheets'), {recursive: true});
-const browser = await chromium.launch();
-const context = await browser.newContext({...SIZES[size], locale: language === 'ar' ? 'ar-LB' : 'en-US',
-    timezoneId: 'Asia/Beirut', colorScheme: 'light', reducedMotion: 'reduce'});
+const visitor = {...SIZES[size], locale: language === 'ar' ? 'ar-LB' : 'en-US', timezoneId: 'Asia/Beirut',
+    colorScheme: 'light', reducedMotion: 'reduce'};
+let browser = await chromium.launch();
+let context = await browser.newContext(visitor);
 
 const queue = Object.entries(PAGES).flatMap(([group, paths]) => paths.map((path) => ({group,
     path: `/${language}${path}`})));
@@ -168,6 +196,9 @@ const found = [];
 const results = [];
 let watches = 0;
 let sample = false;
+// Written after every page, so a stopped run still leaves its answers.
+const save = () => writeFile(join(out, 'results.json'), JSON.stringify({origin, size, language,
+    taken: new Date().toISOString(), labelledSampleWatchFound: sample, results}, null, 1));
 for (let index = 0; index < queue.length; index += 1) {
     const entry = queue[index];
     const result = await visit(context, entry, index + 1);
@@ -193,13 +224,18 @@ for (let index = 0; index < queue.length; index += 1) {
     }
     delete result.links;
     results.push(result);
+    await save();
+    if (result.frozen) {
+        await within(15000, browser.close()).catch(() => {});
+        browser = await chromium.launch();
+        context = await browser.newContext(visitor);
+    }
     console.log([result.number, result.status ?? 'no answer', result.asked, result.final ?? '', result.heading ?? result.error]
         .join('  '));
 }
-await sheets(browser, results);
-await browser.close();
-await writeFile(join(out, 'results.json'), JSON.stringify({origin, size, language, taken: new Date().toISOString(),
-    labelledSampleWatchFound: sample, results}, null, 1));
+await within(120000, sheets(browser, results));
+await within(15000, browser.close()).catch(() => {});
+await save();
 
 if (process.env.GITHUB_STEP_SUMMARY) {
     const cell = (text) => String(text ?? '').replace(/\|/g, '/').replace(/[<>]/g, ' ');
@@ -210,8 +246,11 @@ if (process.env.GITHUB_STEP_SUMMARY) {
         '|---|---|---|---|---|---|---|---|', ...rows, ''].join('\n'));
 }
 // A guest page that gave no answer or an error answer fails the job; the other groups are recorded only.
-const bad = results.filter((r) => r.group === 'guest' && (!r.status || r.status >= 400));
+const bad = results.filter((r) => r.group === 'guest' && (!r.status || r.status >= 400 || r.frozen));
 if (bad.length) {
     console.error(`guest pages without a good answer: ${bad.map((r) => `${r.asked} ${r.status ?? r.error}`).join(', ')}`);
     process.exitCode = 1;
 }
+
+// A page that froze can leave its browser behind; do not wait on it.
+setTimeout(() => process.exit(process.exitCode ?? 0), 5000).unref();
