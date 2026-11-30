@@ -104,7 +104,7 @@ export function MyJobCard({ fingerprint, job }: { fingerprint: string; job: MyJo
       && <ButtonLink raised href={`/checkout/${encodeURIComponent(job.id)}`}>{next === 'nextPay' ? t.pay : t.seePayment}</ButtonLink>}
     {failed ? <State kind="error" title={t.stepsTitle} body={t.stepsUnavailable} headingLevel={3}><Button raised onClick={() => { void detail.refetch(); void shop.refetch(); }}>{t.retry}</Button></State>
       : !timeline ? <Skeleton/>
-      : <ol aria-label={t.stepsTitle} className="bt-work-steps">
+      : <ol aria-label={t.stepsTitle} className="bt-work-steps bt-text">
         {timeline.map((step, index) => <li key={index}><span>{t[step.word]}</span> <time dateTime={step.at}>{formatDateTime(step.at, locale)}</time></li>)}
       </ol>}
   </Card>;

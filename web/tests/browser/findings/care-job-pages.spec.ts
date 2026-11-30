@@ -191,8 +191,8 @@ test('a member who only works jobs can record an intake without opening saved re
  await shot(page,'care-intake-jobs-only',{fullPage:true});
  await phoneShot(page,'care-intake-jobs-only');
  const form=page.locator('form.ops-form');
- await form.getByRole('combobox').first().click();
- await page.getByRole('option',{name:new RegExp(`^${opsEn.intakeServiceJob}`)}).first().click();
+ await form.locator('.ui-select').first().click();
+ await page.getByRole('menuitemradio',{name:new RegExp(`^${opsEn.intakeServiceJob}`)}).first().click();
  for(const [label,value] of [[opsEn.serial,'SN-1001'],[opsEn.reference,'REF-77'],[opsEn.movement,'Automatic'],[opsEn.received_condition,'Light wear.'],[opsEn.reported_issue,'Stops overnight.']])
   await page.getByLabel(label,{exact:true}).fill(value);
  await page.getByRole('button',{name:opsEn.saveIntake,exact:true}).click();

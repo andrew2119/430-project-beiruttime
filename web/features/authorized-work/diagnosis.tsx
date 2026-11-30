@@ -4,7 +4,7 @@ import { Button, ButtonLink, Checkbox, Input, Radio, State, Textarea, formatNumb
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { sendDiagnosis, type Diagnosis, type DiagnosisLine } from './read';
-import { copyFor } from './words';
+import { copyFor, comma } from './words';
 
 const MAX_LINES = 40;
 const blank: DiagnosisLine = { label: '', kind: 'labor', mandatory: true };
@@ -32,8 +32,8 @@ export default function RequestDiagnosis({ fingerprint, organization, request, r
   if (!draft) return <div className="bt-work-arrival">
     <p className="bt-text"><strong>{!saved ? t.requestNext : saved.current ? t.diagnosisSaved : t.diagnosisOutdated}</strong></p>
     {saved && <>
-      <p className="bt-text">{saved.diagnosis}</p>
-      <ul>{saved.lines.map(line => <li key={line.id} className="bt-text">{line.label}, {line.kind === 'part' ? t.linePart : t.lineLabor}, {line.mandatory ? t.lineRequired : t.lineOptional}</li>)}</ul>
+      <p className="bt-text"><bdi>{saved.diagnosis}</bdi></p>
+      <ul className="bt-work-lines">{saved.lines.map(line => <li key={line.id} className="bt-text"><bdi>{line.label}</bdi>{comma(locale)}{line.kind === 'part' ? t.linePart : t.lineLabor}{comma(locale)}{line.mandatory ? t.lineRequired : t.lineOptional}</li>)}</ul>
     </>}
     <div className="bt-work-pages">
       {saved?.current && <ButtonLink raised href={priceHref(locale, organization, saved)}>{t.sendPrice}</ButtonLink>}

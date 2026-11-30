@@ -19,7 +19,7 @@ import HistoryList from './history';
 import CustomerRequests from './requests';
 import SignedOut from './signed-out';
 import BusinessSelect from './business-select';
-import { copyFor, jobKind, refusal, isAccessDenied } from './words';
+import { copyFor, comma, jobKind, refusal, isAccessDenied } from './words';
 
 export { refusal };
 
@@ -70,7 +70,7 @@ export function WorkJobs({ list, disabled, opened, onOpen, arrival }: { list: Re
     <h2 className="bt-heading">{t.jobs}</h2>
     {page.data.items.length === 0 ? <State title={t.jobsEmpty} body={t.jobsEmptyBody}/> : <ul>
       {page.data.items.map(job => {
-        const label = `${t[jobKind(job.order_kind)]}, ${formatDateTime(job.created_at, locale)}`;
+        const label = `${t[jobKind(job.order_kind)]}${comma(locale)}${formatDateTime(job.created_at, locale)}`;
         return <li key={job.id} className="bt-work-job">
           <h3 className="bt-heading">{t[jobKind(job.order_kind)]}</h3>
           <p className="bt-text"><strong>{t[workStatus(job)]}</strong></p>
@@ -129,8 +129,8 @@ export function WorkForm({ fingerprint, organization, canWrite = false, initialJ
           {phase:'before',value:before,instant:beforeAt},
           {phase:'after',value:after,instant:afterAt},
         ].filter(row=>row.value!=='').map(row=>{
-          if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/.test(row.instant) ||
-              !Number.isFinite(Date.parse(row.instant)) || Date.parse(row.instant)>now.getTime()) {
+          // The picker gives the time on the staff member's own clock; a missing time reads as not a number.
+          if (!(Date.parse(row.instant)<=now.getTime())) {
             throw new RangeError('Invalid observation time');
           }
           return {phase:row.phase,seconds_per_day:Number(row.value),method,observed_at:new Date(row.instant).toISOString()};
@@ -186,9 +186,9 @@ export function WorkForm({ fingerprint, organization, canWrite = false, initialJ
           <Input id="work-quantity" label={t.quantity} type="number" min={1} max={1000} step={1} value={quantity} onValueChange={value=>field('quantity',value)}/>
           <Select id="work-disposition" label={t.disposition} value={disposition} onValueChange={value=>field('disposition',value)} messages={t.select} options={['installed','consumed','removed_return','unused_return'].map(value=>({value,label:String(t[value as keyof typeof t])}))}/>
           <Input id="work-before" label={t.before} type="number" min={-86400} max={86400} step={1} value={before} onValueChange={value=>field('before',value)}/>
-          <Input id="work-before-at" label={t.beforeAt} value={beforeAt} onValueChange={value=>field('beforeAt',value)} placeholder="2026-11-17T12:00:00Z"/>
+          <Input id="work-before-at" label={t.beforeAt} type="datetime-local" dir="ltr" value={beforeAt} onValueChange={value=>field('beforeAt',value)}/>
           <Input id="work-after" label={t.after} type="number" min={-86400} max={86400} step={1} value={after} onValueChange={value=>field('after',value)}/>
-          <Input id="work-after-at" label={t.afterAt} value={afterAt} onValueChange={value=>field('afterAt',value)} placeholder="2026-11-17T12:00:00Z"/>
+          <Input id="work-after-at" label={t.afterAt} type="datetime-local" dir="ltr" value={afterAt} onValueChange={value=>field('afterAt',value)}/>
           <Input id="work-method" label={t.method} value={method} onValueChange={value=>field('method',value.slice(0,160))}/>
         </>}
         <Textarea id="work-note" label={t.note} value={note} onValueChange={value=>field('note',value.slice(0,2000))}/>

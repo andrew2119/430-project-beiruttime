@@ -13,7 +13,7 @@ import BusinessSelect from './business-select';
 import Quality from './quality';
 import { JobHistory } from './history';
 import SignedOut from './signed-out';
-import { copyFor, jobKind } from './words';
+import { copyFor, comma, jobKind } from './words';
 
 /** The shop's finished work, one job at a time, for the staff member who checks it. */
 export default function QualityDesk() {
@@ -47,7 +47,7 @@ export function QualityJobs({ fingerprint, organization, initialJob = '' }: { fi
   useEffect(() => { if (selected) opened.current?.focus(); }, [selected]);
   return <>
     {selected ? <div ref={opened} tabIndex={-1} className="bt-work-opened"><Card>
-      {job && <p className="bt-text"><strong>{t[jobKind(job.order_kind)]}, <time dateTime={job.created_at}>{formatDateTime(job.created_at, locale)}</time></strong></p>}
+      {job && <p className="bt-text"><strong>{t[jobKind(job.order_kind)]}{comma(locale)}<time dateTime={job.created_at}>{formatDateTime(job.created_at, locale)}</time></strong></p>}
       <JobHistory key={`history:${selected}`} fingerprint={fingerprint} organization={organization} job={selected} revision={standing.data?.revision}/>
       <Quality key={selected} fingerprint={fingerprint} organization={organization} job={selected} standing={standing} disabled={false}
         onRecorded={() => { void standing.refetch(); void jobs.page.refetch(); }}/>

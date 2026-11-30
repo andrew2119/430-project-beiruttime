@@ -17,6 +17,23 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+.bt-work-history,
+.bt-work-history .bt-card {
+  display: grid;
+  gap: var(--ds-space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.bt-work-lines {
+  display: grid;
+  gap: var(--ds-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-work-lines li {
+  margin: 0;
+}
 .bt-work-pages {
   display: flex;
   flex-wrap: wrap;

@@ -9,12 +9,14 @@ import { copyFor, isAccessDenied } from './words';
 /** The work recorded on one job, fifty entries at a time, oldest first. */
 export default function HistoryList({ data, offset, onOffset }: { data: History; offset: number; onOffset: (offset: number) => void }) {
   const locale = useLocale(); const t = copyFor(locale);
-  return <section aria-label={t.history}>
+  return <section aria-label={t.history} className="bt-work-history">
     <h2 className="bt-heading">{t.history} · {formatNumber(data.total, locale)}</h2>
     {data.items.length === 0 && <State title={t.history} body={t.historyEmpty} headingLevel={3}/>}
-    {data.items.map(row => <Card key={row.operation_id}><p className="bt-text">{String(t[row.kind as keyof typeof t] ?? t.note)}</p><p className="bt-text" dir="auto">{row.note}</p><p className="bt-text" dir="auto">{row.next_action}</p><time dateTime={row.observed_at}>{formatDateTime(row.observed_at, locale)}</time></Card>)}
-    <Button raised disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - 50))}>{t.previous}</Button>
-    <Button raised disabled={data.next_offset === null} onClick={() => onOffset(data.next_offset ?? offset)}>{t.next}</Button>
+    {data.items.map(row => <Card key={row.operation_id}><p className="bt-text">{String(t[row.kind as keyof typeof t] ?? t.note)}</p><p className="bt-text"><bdi>{row.note}</bdi></p><p className="bt-text"><bdi>{row.next_action}</bdi></p><p className="bt-text"><time dateTime={row.observed_at}>{formatDateTime(row.observed_at, locale)}</time></p></Card>)}
+    {(offset > 0 || data.next_offset !== null) && <div className="bt-work-pages">
+      <Button raised variant="outline" disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - 50))}>{t.previous}</Button>
+      <Button raised variant="outline" disabled={data.next_offset === null} onClick={() => onOffset(data.next_offset ?? offset)}>{t.next}</Button>
+    </div>}
   </section>;
 }
 
