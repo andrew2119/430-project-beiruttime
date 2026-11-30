@@ -49,7 +49,7 @@ ROLES = ('buyer', 'seller', 'staff', 'operator', 'rival')
 LISTED_ROLES = ('buyer', 'seller', 'staff', 'rival')
 # The demo set's made-up shop staff accounts (decision 307), by set and role: seed accounts, never listed, so
 # neither a sample tab nor the Operator link opens them.
-SHOP_STAFF = (('demo', 'service-staff'), ('demo', 'sales-staff'))
+SHOP_STAFF = (('demo', 'service-staff'), ('demo', 'sales-staff'), ('demo', 'brand-staff'))
 SETS = ('demo', 'click-test')
 OPERATOR_SETTING = 'BT_DEMO_OPERATOR_EMAIL'
 SAMPLE_EMAIL = re.compile(r'[a-z0-9._+-]+@example\.test')
