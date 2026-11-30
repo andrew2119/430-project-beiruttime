@@ -8,7 +8,10 @@ import { listing, serveCatalog } from '../fixtures/catalog';
  */
 // Real cards only: while a read waits, the list shows loading placeholders built from the same card.
 const cards = '.discovery-grid:not([role="status"]) .discovery-listing';
-const WORDS = { en: { watches: 'Watches' }, ar: { watches: 'الساعات' } } as const;
+const WORDS = {
+  en: { watches: 'Watches', waiting: 'The watches will show here when the connection returns.' },
+  ar: { watches: 'الساعات', waiting: 'ستظهر الساعات هنا عند عودة الاتصال.' },
+} as const;
 const SIZES = [{ width: 1440, height: 900 }, { width: 390, height: 844 }] as const;
 
 test.use({ serviceWorkers: 'allow' });
@@ -36,10 +39,12 @@ for (const locale of ['en', 'ar'] as const) {
       await page.waitForTimeout(3000);
       await page.screenshot({ path: test.info().outputPath(`offline-${locale}-${size.width}.png`) });
       await expect.soft(page.locator('#main-content [aria-busy="true"], #main-content .discovery-grid[role="status"]'), 'nothing claims the list is on its way while offline').toHaveCount(0);
+      await expect.soft(page.getByRole('heading', { name: WORDS[locale].waiting, exact: true }), 'the list says it waits for the connection').toBeVisible();
 
       await context.setOffline(false);
       await expect(page.locator(cards), 'the watch list returns with no button pressed').toHaveCount(3, { timeout: 15_000 });
       await expect(page.locator('.bt-shell-connectivity')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: WORDS[locale].waiting, exact: true })).toHaveCount(0);
       await expect(page).toHaveURL(new RegExp(`/${locale}/watches$`));
       await page.screenshot({ path: test.info().outputPath(`returned-${locale}-${size.width}.png`) });
     });
