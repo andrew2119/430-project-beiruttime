@@ -80,7 +80,7 @@ vi.mock('@beirut-time/ui', () => {
     Select:Box, AnimatedList:({items,children}:{items:typeof draft[];children:(item:typeof draft)=>ReactNode})=><div>{items.map(item=><div key={item.id}>{children(item)}</div>)}</div>,
   };
 });
-vi.mock('@beirut-time/ui/foundation', () => ({ Segmented:()=><div/> }));
+vi.mock('@beirut-time/ui/foundation', async importOriginal => ({ ...await importOriginal<typeof import('@beirut-time/ui/foundation')>(), Segmented:()=><div/> }));
 vi.mock('@/shell/page-header', () => ({ PageLayout:({children}:{children:ReactNode})=><div>{children}</div>, PageHeader:()=>null }));
 // The sign-in wall draws real design-system links, which this minimal document cannot host.
 vi.mock('@/features/pricing/shared', () => ({ SignInWall:({next}:{next:string})=><div>sign-in wall for {next}</div> }));
