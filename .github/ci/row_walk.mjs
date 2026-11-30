@@ -112,7 +112,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['C1'];
+const focus = ['L'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -809,6 +809,38 @@ await journey('C1', 'search', async (page, facts) => {
     Object.assign(facts, await shared(page));
     await picture(page, 'C1', 'search');
 }, {serviceWorkers: 'block'});
+
+// Landing walk: what a guest sees on live after a landing (no sign-in, no write).
+const LANDING = 'L405';
+for (const [name, path] of [['watches', '/watches'], ['watch', null], ['inspections', '/operations/inspections'], ['devices', '/notification-devices'], ['help', '/help'], ['customize', '/customize']]) {
+    await journey('L', name, async (page, facts) => {
+        const errors = [], bad = [];
+        page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
+        page.on('console', (message) => { if (message.type() === 'error') errors.push(clip(message.text(), 160)); });
+        page.on('response', (response) => {
+            const url = response.url();
+            if (response.status() >= 400 && url.startsWith(origin)) bad.push(`${response.status()} ${url.replace(origin, '').split('?')[0].slice(0, 90)}`);
+        });
+        let target = path ? `/${language}${path}` : null;
+        if (!target) {
+            await go(page, `/${language}/watches`);
+            const href = await page.locator('.discovery-listing a[href*="/watches/"]').first().getAttribute('href').catch(() => null);
+            target = href ? (href.startsWith('http') ? new URL(href).pathname : href) : `/${language}/watches`;
+        }
+        facts.landing = LANDING;
+        facts.status = await go(page, target);
+        await page.waitForTimeout(4000);
+        facts.final = page.url().replace(origin, '');
+        facts.overflow = await overflow(page);
+        facts.dialogs = await page.evaluate(() => [...document.querySelectorAll('[role=dialog], [role=alertdialog], dialog[open]')]
+            .filter((node) => node.getBoundingClientRect().height > 0).map((node) => node.innerText.replace(/\s+/g, ' ').slice(0, 120)));
+        facts.errors = [...new Set(errors)].slice(0, 8);
+        facts.bad = [...new Set(bad)].slice(0, 12);
+        facts.dir = await page.evaluate(() => document.documentElement.dir);
+        facts.start = clip(await text(page), 240);
+        await picture(page, 'L', `${LANDING.toLowerCase()}-${name}`);
+    });
+}
 
 // Catalogue follow-up: every watch page's own photo credit matched to the credits page, the unpriced
 // cards' own words, and every credits photo brought into view before it is counted.
