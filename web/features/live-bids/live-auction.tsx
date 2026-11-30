@@ -37,7 +37,8 @@ export default function LiveAuction({listingId}:{listingId:string}) {
   const [snapshot,setSnapshot]=useState<AuctionSnapshot|null>(null),[connection,setConnection]=useState<Connection>('connecting'),[clock,setClock]=useState<ServerClock|null>(null),[now,setNow]=useState(0);
   const latest=useRef<AuctionSnapshot|null>(null);
   useEffect(()=>{
-    let disposed=false, generation=0, failures=0, timer:ReturnType<typeof setTimeout>|undefined, controller:AbortController|undefined;
+    // over: the last snapshot said the auction ended or was cancelled, so nothing on it can change and no read follows.
+    let disposed=false, over=false, generation=0, failures=0, timer:ReturnType<typeof setTimeout>|undefined, controller:AbortController|undefined;
     latest.current=null;
     async function poll(){
       if(disposed)return;
@@ -54,15 +55,16 @@ export default function LiveAuction({listingId}:{listingId:string}) {
           if(!next||next.listing_id!==listingId)throw new Error('resync');
           const receivedAt=performance.now();latest.current=next;
           setSnapshot(next);setClock({serverMs:Date.parse(next.server_time),receivedAt,roundTripMs:receivedAt-started});setNow(receivedAt);setConnection('connected');failures=0;
+          over=next.status==='ended'||next.status==='cancelled';
         }
       }catch{
         if(disposed||mine!==generation)return;
         failures++;setConnection(navigator.onLine?'reconnecting':'offline');
       }finally{
-        if(!disposed&&mine===generation)timer=setTimeout(()=>void poll(),failures?Math.min(8000,1000*2**Math.min(failures-1,3)):Math.max(50,1000-(performance.now()-started)));
+        if(!disposed&&!over&&mine===generation)timer=setTimeout(()=>void poll(),failures?Math.min(8000,1000*2**Math.min(failures-1,3)):Math.max(50,1000-(performance.now()-started)));
       }
     }
-    function resume(){generation++;clearTimeout(timer);controller?.abort();if(!disposed){setConnection(navigator.onLine?'connecting':'offline');void poll();}}
+    function resume(){if(over)return;generation++;clearTimeout(timer);controller?.abort();if(!disposed){setConnection(navigator.onLine?'connecting':'offline');void poll();}}
     const ticker=setInterval(()=>setNow(performance.now()),1000);
     window.addEventListener('online',resume);window.addEventListener('offline',resume);document.addEventListener('visibilitychange',resume);void poll();
     return ()=>{disposed=true;generation++;clearTimeout(timer);clearInterval(ticker);controller?.abort();window.removeEventListener('online',resume);window.removeEventListener('offline',resume);document.removeEventListener('visibilitychange',resume);};
