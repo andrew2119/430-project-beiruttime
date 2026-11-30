@@ -10,6 +10,7 @@ import type { BrandRequest } from '@contracts/contracts-catalog/request-drafts/v
 import { decisionRead, readinessRead, requestsRead, scoped, type Decision } from './read';
 import { dimensions, RuleEditor } from './rules';
 import References from './references';
+import Assignments from './assignments';
 import en from './en.json';
 import ar from './ar.json';
 
@@ -65,6 +66,7 @@ function DecisionCard({request,organization}:{request:BrandRequest;organization:
   <dl className="bd-scope" aria-label={t.scope}>{dimensions.map(dimension=><div key={dimension}><dt>{t[dimension]}</dt><dd>{label(request.configuration.selections[dimension].definition.label??request.configuration.selections[dimension].definition['label_'+locale],locale)} · <bdi>{request.configuration.selections[dimension].option_revision}</bdi></dd></div>)}</dl>
   <p className="bt-text">{request.scope_intent}</p><p className="bt-text">{request.notes}</p>
   <References requestId={request.id} ids={request.configuration.reference_ids} organization={organization}/>
+  <Assignments requestId={request.id} organization={organization}/>
   <section className="bd-form"><h3 className="bt-heading">{t.readiness}</h3><p className="bt-text">{readyBindings?t.ready:ready.data?.status==='unavailable'?t.prerequisitesUnavailable:t.notReady}</p><p className="bt-text">{t.simulation}</p>{readyBindings&&<bdi>{formatMoney(readyBindings.amount_minor,readyBindings.currency,locale)}</bdi>}</section>
   <Textarea name="decision_reason" label={t.reason} value={reason} disabled={busy||frozen||uncertain} onValueChange={value=>setReason(value.slice(0,1000))}/>
   <div className="bd-actions"><Button raised disabled={undecidable} onClick={()=>void decide('approve')}>{t.approve}</Button><Button raised variant="outline" disabled={undecidable} onClick={()=>void decide('reject')}>{t.reject}</Button>{uncertain&&status==='not_decided'&&<Button raised disabled={busy} onClick={()=>void decide(operation.current!.body.decision as 'approve'|'reject')}>{t.reconcile}</Button>}{status==='pending'&&<Button raised disabled={busy} onClick={()=>void resume()}>{t.reconcile}</Button>}<Button raised variant="outline" onClick={refresh}>{t.reload}</Button></div>

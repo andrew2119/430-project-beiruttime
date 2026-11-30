@@ -9,6 +9,8 @@ export default {
     {service:'service-operations',path:'/v1/brand-assessments/:id',methods:['GET'],roles:['brand']},
     {service:'service-operations',path:'/v1/brand-assessments/:id/operations/:operation',methods:['GET'],roles:['brand']},
     {service:'service-operations',path:'/v1/brand-assessments/:id/commands',methods:['POST'],roles:['brand'],maxBodyBytes:65536},
-    {service:'service-operations',path:'/v1/business-jobs',methods:['GET'],roles:['brand','dealer']}
+    {service:'service-operations',path:'/v1/business-jobs',methods:['GET'],roles:['brand','dealer']},
+    // Brand staff choose who handles a customization request; Service operations tells Catalog.
+    {service:'service-operations',path:'/v1/customization-assignments/:id',methods:['GET','POST'],roles:['brand']}
   ],slots:[]
 } satisfies import('../registry-types').Registration;

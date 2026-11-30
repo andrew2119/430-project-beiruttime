@@ -469,6 +469,14 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['orders', 'POST', '/v1/payout-recipients', 2 * standardCallMs + 4 * recipientStepMs + localWorkMs],
   // Its operation lookup reads the operation, then records the lookup.
   ['orders', 'GET', '/v1/payout-recipients/operations/:id', standardCallMs + 2 * recipientStepMs + localWorkMs],
+  // customization-watches resolves the principal (1.2 s), then reads the request and its binding
+  // from Catalog at once (1.2 s). The choices are one transaction: the owned watches and the latest link.
+  ['orders', 'GET', '/v1/customization-watches/:id', 2 * standardCallMs + transactionMs(2) + localWorkMs],
+  // A link resolves the principal, checks for a replay, reads Catalog, then keeps the link in one transaction: the key lock,
+  // replay, request lock, pending check, order, watch lock and row, ownership, next revision and insert.
+  // It then leases the link, sends it to Catalog (1.2 s), saves the answer and reads it back.
+  ['orders', 'POST', '/v1/customization-watches/:id', 3 * standardCallMs + 2 * pooledReadMs + transactionMs(10)
+    + 2 * transactionMs(1) + localWorkMs],
 
   // Communications seller-workspace uses 1.5 s for principal and one parallel
   // wave. Operator-workspace uses 1.2 s for principal and up to two queue reads.
@@ -759,6 +767,14 @@ export const routeBudgets: readonly RouteBudget[] = [
   // (2 s, the l17 orders client) and its paused-job read run alongside the
   // Catalog pages and are shorter.
   ['service-operations', 'GET', '/v1/business-jobs', standardCallMs + 3 * (standardCallMs + pooledReadMs) + pooledReadMs + localWorkMs],
+  // request-assignments resolves the principal (1.2 s), reads the request and then its binding from
+  // Catalog (1.2 s each), the brand's job staff from Identity (1.2 s) and the latest choice.
+  ['service-operations', 'GET', '/v1/customization-assignments/:id', 4 * standardCallMs + pooledReadMs + localWorkMs],
+  // A choice makes the same four calls, checks for a replay, then keeps the choice in one transaction:
+  // the key lock, replay, request lock, pending check, next revision and insert. It then leases the
+  // choice, sends it to Catalog (1.2 s), saves the answer and reads it back.
+  ['service-operations', 'POST', '/v1/customization-assignments/:id', 5 * standardCallMs + 2 * pooledReadMs
+    + transactionMs(6) + 2 * transactionMs(1) + localWorkMs],
 
   // authorized-work/dependencies resolves the principal (1.2 s), then asks
   // Orders, which answers within its own 2 s deadline (ORDERS_SECONDS).

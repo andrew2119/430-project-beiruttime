@@ -27,5 +27,7 @@ export default {
   {service:'catalog',path:'/v1/customization-requests/:id/decision',methods:['GET'],roles:[...participants]},
   {service:'catalog',path:'/v1/brand-decision-operations/:id',methods:['GET'],roles:[...participants]},
   {service:'catalog',path:'/v1/brand-decision-operations/:id/resume',methods:['POST'],roles:['brand']},
+  // The buyer links a watch they own to a submitted request; Orders checks the purchase and tells Catalog.
+  {service:'orders',path:'/v1/customization-watches/:id',methods:['GET','POST'],roles:['buyer']},
  ],slots:[],
 } satisfies import('../registry-types').Registration;
