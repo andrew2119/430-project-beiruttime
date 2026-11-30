@@ -40,6 +40,7 @@ async function serve(page:Page,signedIn:boolean,{second=false,shop,asked=[]}:Cas
       return json({operation_id,state:'stale'});
     }
     if(key===`GET ${api}/catalog/v1/discovery/watches/${LISTING}`)return json({id:LISTING,title:TITLE});
+    if(key===`GET ${api}/trust/v1/transaction-reviews/purchases/${PURCHASE}`||key===`GET ${api}/trust/v1/transaction-reviews/purchases/${SECOND}`)return json({review:null});
     if(key===`GET ${api}/catalog/v1/discovery/watches`)return json({items:[],next_cursor:null,server_time:'2026-11-28T10:00:00Z'});
     if(key===`GET ${api}/identity/v1/public-profiles/${SELLER}`)return json({
       schema_version:'public-profile.v1',subject_id:SELLER,operation_id:url.searchParams.get('operation_id'),revision:1,state:'ready',

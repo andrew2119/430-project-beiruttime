@@ -146,6 +146,12 @@ async def test_a_buyer_saves_a_review_of_a_released_business_sale_and_both_selle
         # Nothing public names the purchase or the people.
         assert purchase['purchase_id'] not in str(page) and BUYER not in str(page)
     assert await stored(pool) == [1, 1, 1]
+    address = f"/v1/transaction-reviews/purchases/{purchase['purchase_id']}"
+    for token, expected in (('buyer', {'rating': body['rating'], 'text': body['text']}),
+                            ('stranger', None), ('colleague', None)):
+        answer = await client.get(address, headers={'Authorization': 'Bearer ' + token})
+        assert (answer.status_code, answer.json()) == (200, {'review': expected}), token
+        assert answer.headers['cache-control'] == 'no-store'
     outbox = await pool.fetchval('SELECT payload FROM l18_transaction_review_outbox')
     assert BUYER not in outbox and body['text'] not in outbox
 
@@ -257,6 +263,7 @@ async def test_sign_in_is_needed_and_only_saving_and_reading_are_offered(service
     body = command(peers.add(sale()))
     address = f"/v1/transaction-reviews/purchases/{body['subject_id']}"
     assert (await client.post(address, json=body)).status_code == 401
+    assert (await client.get(address)).status_code == 401
     headers = {'Authorization': 'Bearer buyer'}
     assert (await client.post(address, json=body | {'kind': 'reply'}, headers=headers)).status_code == 422
     assert (await client.post(address, json=body | {'subject_id': 'another'}, headers=headers)).status_code == 422

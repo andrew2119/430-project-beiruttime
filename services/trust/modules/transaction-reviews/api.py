@@ -1,4 +1,4 @@
-"""A buyer saves one review of a released purchase; anyone reads a seller's reviews.
+"""A buyer saves one review of a released purchase and reads it back; anyone reads a seller's reviews.
 
 Reply, report and decision commands are not offered here."""
 import os
@@ -114,10 +114,25 @@ async def create(subject_id: str, request: Request, response: Response, body: di
         return refusal(echo(body), actor, str(error))
 
 
+def reference(value):
+    if not 1 <= len(value) <= 128 or not value.isascii() or not value.isprintable():
+        raise HTTPException(422, detail='invalid_reference')
+
+
+@router.get('/purchases/{subject_id}')
+async def own_review(subject_id: str, request: Request, response: Response):
+    reference(subject_id)
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        principal = await current(request)
+    except Refused:
+        raise HTTPException(503, detail='unavailable') from None
+    return {'review': await store.own(request.app.state.pool, subject_id, str(principal.actor.subject_id))}
+
+
 @router.get('/sellers/{seller_id}')
 async def seller_reviews(seller_id: str, request: Request, page: int = Query(1, ge=1, le=LAST_PAGE)):
-    if not 1 <= len(seller_id) <= 128 or not seller_id.isascii() or not seller_id.isprintable():
-        raise HTTPException(422, detail='invalid_reference')
+    reference(seller_id)
     return await store.public(request.app.state.pool, seller_id, page)
 
 

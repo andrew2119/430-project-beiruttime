@@ -10,6 +10,11 @@ export type Transport = (command:ReviewCommand) => Promise<Outcome>;
 /** The seller a public page is addressed by: the business for a shop, the person for a private seller. */
 export const sellerOf=(purchase:ReleasedPurchase)=>purchase.organization_id??purchase.seller_id;
 
+export function ReviewLink({purchase}:{purchase:ReleasedPurchase}) {
+  const locale=useLocale()==='ar'?'ar':'en';
+  return <ButtonLink raised href={localizePath(`/reviews?seller=${encodeURIComponent(sellerOf(purchase))}`,locale)}>{copy[locale].read}</ButtonLink>;
+}
+
 /** The first send fixes the command; every later send repeats it unchanged until the service gives a final answer. */
 export function ReviewForm({purchase,actor,transport,onSend,onSaved,onReload}:{purchase:ReleasedPurchase;actor:string;transport:Transport;onSend:()=>void;onSaved?:()=>void;onReload:()=>void|Promise<boolean>}) {
   const locale=useLocale(), t=copy[locale==='ar'?'ar':'en'];
@@ -36,7 +41,7 @@ export function ReviewForm({purchase,actor,transport,onSend,onSaved,onReload}:{p
     if(fresh!==false){setCommand(null);setOutcome(null);}
   }
   if(outcome==='saved')return <State live headingLevel={3} title={t.saved} body={t.savedBody}>
-    <ButtonLink raised href={localizePath(`/reviews?seller=${encodeURIComponent(sellerOf(purchase))}`,locale==='ar'?'ar':'en')}>{t.read}</ButtonLink>
+    <ReviewLink purchase={purchase}/>
   </State>;
   const closed=outcome==='denied'||outcome==='stale';
   return <form className="transaction-reviews-form" onSubmit={event=>{event.preventDefault();void submit();}}>

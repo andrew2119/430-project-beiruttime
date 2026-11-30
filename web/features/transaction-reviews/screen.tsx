@@ -2,15 +2,15 @@
 import './reviews.css';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Card, CardHead, RowSkeleton, State, formatDate } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, CardHead, RowSkeleton, State, formatDate, formatNumber } from '@beirut-time/ui/foundation';
 import { refreshSession, useSession, useSessionState, signInHref } from '@/features/identity/session';
 import { usePageRead } from '@/lib/page-speed/read';
 import { useLocale } from '@/shell/locale-context';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { localizePath } from '@/shell/paths';
-import { releasedPurchasesRead, releasedWatchRead, sellerReviewsRead, sendReview, type ReleasedPurchase } from './api';
+import { ownReviewRead, releasedPurchasesRead, releasedWatchRead, sellerReviewsRead, sendReview, type ReleasedPurchase } from './api';
 import { copy, type Copy } from './copy';
-import { ReviewForm, sellerOf } from './form';
+import { ReviewForm, ReviewLink, sellerOf } from './form';
 import { PublicReviews } from './public';
 
 type Locale='en'|'ar';
@@ -61,8 +61,10 @@ function Purchases({owner,actor,seller,locale,t}:{owner:string;actor:string;sell
   if(!items.length)return <Card><State title={t.none} body={t.noneBody}/></Card>;
   const others=(list:ReleasedPurchase[],item:ReleasedPurchase)=>list.filter(held=>held.purchase_id!==item.purchase_id);
   return <>{items.map(item=><Purchase key={item.purchase_id} item={item} actor={actor} owner={owner} locale={locale} t={t}
+    held={sent.some(held=>held.purchase_id===item.purchase_id)}
     onSend={()=>setSent(list=>[...others(list,item),item])}
-    onSaved={()=>void cache.invalidateQueries({predicate:query=>query.queryKey[2]==='transaction-reviews.v1'&&query.queryKey[3]==='seller'})}
+    onSaved={()=>void cache.invalidateQueries({predicate:query=>query.queryKey[2]==='transaction-reviews.v1'&&(query.queryKey[3]==='seller'
+      ||query.queryKey[3]==='own'&&query.queryKey[5]===item.purchase_id)})}
     onReload={async()=>{
       // The form opens again only on a fresh answer, so it never repeats facts the service has just refused.
       if((await read.refetch()).isError)return false;
@@ -70,10 +72,21 @@ function Purchases({owner,actor,seller,locale,t}:{owner:string;actor:string;sell
     }}/>)}</>;
 }
 
-function Purchase({item,actor,owner,locale,t,onSend,onSaved,onReload}:{item:ReleasedPurchase;actor:string;owner:string;locale:Locale;t:Copy;onSend:()=>void;onSaved:()=>void;onReload:()=>Promise<boolean>}) {
+function Purchase({item,actor,owner,locale,t,held,onSend,onSaved,onReload}:{item:ReleasedPurchase;actor:string;owner:string;locale:Locale;t:Copy;held:boolean;onSend:()=>void;onSaved:()=>void;onReload:()=>Promise<boolean>}) {
   const watch=usePageRead(item.listing_id?releasedWatchRead(item.listing_id):null);
+  const own=usePageRead(ownReviewRead(owner,item.purchase_id));
+  // The form opens only once this visit has been told there is no review, and a later failed check never takes it away.
+  const [open,setOpen]=useState(false);
+  if(!open&&own.isFetchedAfterMount&&!own.isError&&own.data?.review===null)setOpen(true);
+  const review=own.data?.review;
   return <Card>
     <CardHead title={<bdi>{watch.data?.title??t.purchase}</bdi>} description={<>{t.completed} <time dateTime={item.released_at}>{formatDate(item.released_at,locale)}</time></>}/>
-    <ReviewForm purchase={item} actor={actor} transport={command=>sendReview(command,owner)} onSend={onSend} onSaved={onSaved} onReload={onReload}/>
+    {held||(open&&!review)?<ReviewForm purchase={item} actor={actor} transport={command=>sendReview(command,owner)} onSend={onSend} onSaved={onSaved}
+        onReload={async()=>!(await own.refetch()).isError&&onReload()}/>
+      :review?<div className="transaction-reviews-content">
+        <State headingLevel={3} title={t.reviewed} body={<>{t.rating}: {formatNumber(review.rating,locale)} {t.of}<br/><bdi>{review.text}</bdi></>}><ReviewLink purchase={item}/></State>
+      </div>
+      :own.isError?<State kind="error" headingLevel={3} title={t.checkFailed} body={t.checkFailedBody}><Button raised onClick={()=>void own.refetch()}>{t.retry}</Button></State>
+      :<div role="status" aria-label={t.checking}><RowSkeleton media="none"/></div>}
   </Card>;
 }
