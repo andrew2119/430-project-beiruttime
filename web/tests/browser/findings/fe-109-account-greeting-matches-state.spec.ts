@@ -5,7 +5,9 @@ import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
  * The account greeting matches the person: "Welcome back" for someone who
  * returns, a welcome for someone who has just created their account, and an
  * approved private seller sees their approval with the way to the seller
- * workspace instead of the application.
+ * workspace instead of the application. The sidebar has its own row to the
+ * application until approval grants the seller role, so the application link is
+ * read inside the page.
  */
 
 // The promised wording, written out here so a changed catalog cannot move the expectation with it.
@@ -40,7 +42,7 @@ for(const {locale,theme} of PREFERENCES){
     await chooseTheme(context,baseURL!,theme);await serve(page,{signedIn:true,application:null});
     await page.goto(`/${locale}/account`);
     await expect(page.getByRole('heading',{level:1})).toHaveText(t.welcome);
-    await expect(page.getByRole('link',{name:t.apply})).toHaveAttribute('href',`/${locale}/seller/verification`);
+    await expect(page.locator('main').getByRole('link',{name:t.apply})).toHaveAttribute('href',`/${locale}/seller/verification`);
     await expect(page.getByText(t.approved,{exact:true})).toHaveCount(0);
   });
 
@@ -62,6 +64,6 @@ for(const {locale,theme} of PREFERENCES){
     await page.goto(`/${locale}/account`);
     await expect(page.getByText(t.approved,{exact:true})).toBeVisible();
     await expect(page.getByRole('link',{name:t.openWorkspace})).toHaveAttribute('href',`/${locale}/seller/dashboard`);
-    await expect(page.getByRole('link',{name:t.apply}),'no second application once approved').toHaveCount(0);
+    await expect(page.locator('main').getByRole('link',{name:t.apply}),'no second application once approved').toHaveCount(0);
   });
 }

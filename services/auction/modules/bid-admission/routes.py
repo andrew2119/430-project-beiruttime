@@ -62,8 +62,9 @@ async def mine(request: Request, limit: int = Query(default=50, ge=1, le=100), c
         rows = await tx.fetch('''SELECT a.* FROM auction_lots a WHERE a.currency='USD' AND EXISTS
             (SELECT 1 FROM auction_operations o WHERE o.auction_id=a.id AND o.subject_id=$1
              AND o.outcome->>'status'='succeeded' AND o.outcome->>'code'='bid_accepted')
-             AND ($3::uuid IS NULL OR (a.ends_at,a.id)<(SELECT c.ends_at,c.id FROM auction_lots c
-               WHERE c.id=$3 AND EXISTS(SELECT 1 FROM auction_operations own WHERE own.auction_id=c.id
+             AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM auction_lots c WHERE c.id=$3
+               AND (a.ends_at<c.ends_at OR (a.ends_at=c.ends_at AND a.id>c.id))
+               AND EXISTS(SELECT 1 FROM auction_operations own WHERE own.auction_id=c.id
                AND own.subject_id=$1 AND own.outcome->>'code'='bid_accepted')))
              ORDER BY a.ends_at DESC,a.id LIMIT $2''', principal.actor.subject_id, limit + 1, cursor)
         now = await tx.fetchval('SELECT clock_timestamp()')

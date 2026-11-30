@@ -5,6 +5,7 @@ import type { SensitiveAction } from '@contracts/contracts-identity/two-factor/c
 import { useLocale } from '@/shell/locale-context';
 import { useSession } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
+import '../identity/rebuilt.css';
 import { COPY } from './copy';
 import { submitFactor, type FactorCommand } from './transport';
 
@@ -55,10 +56,10 @@ function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string})
     } finally {flight.current = false; if (live.current) setBusy(false);}
   }
   if (denied) return <State kind="error" title={t.prove} body={t.denied}/>;
-  return <form onSubmit={event=>void send(event)}>
+  return <form className="account-form" onSubmit={event=>void send(event)}>
     <Input label={t.password} value={password} onValueChange={setPassword} type="password" autoComplete="current-password" required disabled={busy || !!pending || message === 'verified'}/>
     <Input label={t.code} value={code} onValueChange={setCode} autoComplete="one-time-code" required disabled={busy || !!pending || message === 'verified'}/>
     {message && <p role="status">{t[message]}</p>}
-    <Button type="submit" busy={busy} disabled={message === 'verified'}>{pending ? t.retry : t.prove}</Button>
+    <div className="account-actions"><Button raised type="submit" busy={busy} disabled={message === 'verified'}>{pending ? t.retry : t.prove}</Button></div>
   </form>;
 }
