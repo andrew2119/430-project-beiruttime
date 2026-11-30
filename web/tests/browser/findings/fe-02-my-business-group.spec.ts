@@ -42,8 +42,8 @@ async function navigation(page: Page, row: Row) {
 
 const SHOP = 'Cedar Hours';
 const COPY = {
-  en: { rows: ['Overview', 'Stock', 'Colleagues', 'Work', 'Quotes', 'Inbox'], card: `${SHOP} - manage your shop` },
-  ar: { rows: ['نظرة عامة', 'المخزون', 'الزملاء', 'العمل', 'عروض الأسعار', 'الصندوق'], card: `${SHOP} - أدر متجرك` },
+  en: { rows: ['Overview', 'Stock', 'Colleagues', 'Workshop intake', 'Quotes', 'Inbox'], card: `${SHOP} - manage your shop` },
+  ar: { rows: ['نظرة عامة', 'المخزون', 'الزملاء', 'استلام الورشة', 'عروض الأسعار', 'الصندوق'], card: `${SHOP} - أدر متجرك` },
 } as const;
 
 for (const row of ROWS) {
