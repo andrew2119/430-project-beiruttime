@@ -3,14 +3,17 @@
 The feature-local `delivery-contract.json` declares the public route. The view
 uses shared PageFrame and PageHeader composition and its read uses usePageRead.
 The shared scope owns cancellation, access-bound answers and retry behavior.
-The read key contains subject, page and stable operation reference. Locale changes
-and retries retain that reference; changed access or page replaces it. The public
-profile_read query criterion preserves it on document reload and grants no access.
+The read key contains subject, page, stable operation reference and page language.
+The read sends the page language, so a private seller's public name follows the page, not the browser.
+A language change asks again with the same reference; retries retain it; changed access or page replaces it.
+The public profile_read query criterion preserves it on document reload and grants no access.
 Pagination preserves other query criteria and the fragment.
 
 Current permission is checked on every request. Identity is hidden during refresh
 and failures. Private evidence and contacts never enter the public projection.
 Missing history stays unavailable rather than becoming zero.
+Sales, reviews, city, logo and banner the response leaves out are hidden, never shown as placeholders.
+When listings cannot be read, the seller card still shows and only the listings card says so.
 
 The shared shell does not yet supply this declared public route's read scope.
 That foundation connection and discovery support remain owed. No local provider
