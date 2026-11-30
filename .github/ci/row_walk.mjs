@@ -109,7 +109,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F42'];
+const focus = ['F11', 'F16'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -384,7 +384,10 @@ for (const card of pick.slice(0, 4)) {
         await go(page, card.href);
         const link = page.locator('main a[href*="/sellers/"]');
         const key = `from${pick.indexOf(card) + 1}`;
+        await link.first().waitFor({timeout: 8000}).catch(() => {});
         facts[key] = {watch: card.href, link: (await link.count()) ? await link.first().getAttribute('href') : null};
+        if (facts[key].link) await link.first().scrollIntoViewIfNeeded();
+        await picture(page, 'F16', `link-${pick.indexOf(card) + 1}`, {screen: Boolean(facts[key].link)});
         if (!facts[key].link) return;
         await link.first().click();
         await settle(page);
