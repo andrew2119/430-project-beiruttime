@@ -5,6 +5,7 @@ GET /internal/v1/brand-assessments/{id}/current, so Catalog read it as unavailab
 """
 import time
 from pathlib import Path
+from uuid import UUID
 import httpx
 import jwt
 import pytest
@@ -40,8 +41,10 @@ class Catalog:
         self.approver = APPROVER
         self.down = False
         self.invalid_json_path = None
+        self.omitted_binding_field = None
+        self.before_bindings = None
 
-    def respond(self, request):
+    async def respond(self, request):
         path = request.url.path
         token = request.headers.get('Authorization', '').removeprefix('Bearer ')
         if path == '/internal/v1/principal':
@@ -64,10 +67,14 @@ class Catalog:
                 return httpx.Response(200, content=b'{')
             subject = path.split('/')[4]
             if path.endswith('/bindings'):
-                return httpx.Response(200, json={
-                    'request_id': subject, 'request_revision': self.revision, 'binding_revision': 2,
-                    'watch_id': WATCH, 'recovery_operator_id': None, 'assessor_id': self.assessor,
-                    'approver_id': self.approver, 'quality_reviewer_id': QUALITY})
+                if self.before_bindings is not None:
+                    before_bindings, self.before_bindings = self.before_bindings, None
+                    await before_bindings()
+                body = {'request_id': subject, 'request_revision': self.revision, 'binding_revision': 2,
+                        'watch_id': WATCH, 'recovery_operator_id': None, 'assessor_id': self.assessor,
+                        'approver_id': self.approver, 'quality_reviewer_id': QUALITY}
+                return httpx.Response(200, json={key: value for key, value in body.items()
+                                                 if key != self.omitted_binding_field})
             selections = {name: {'option_id': name + '-option', 'option_revision': 1}
                           for name in ('color', 'material', 'dial', 'sophistication', 'movement')}
             return httpx.Response(200, json={
@@ -110,13 +117,18 @@ async def command(client, **changes):
     return answer.json()
 
 
-async def assessed(client):
-    await command(client)
-    done = await command(client, operation_id='operation-2', kind='assess', expected_revision=1, assignment_revision=1,
+async def assess(client, operation_id, expected_revision):
+    done = await command(client, operation_id=operation_id, kind='assess', expected_revision=expected_revision,
+                         assignment_revision=1,
                          feasibility='feasible', parts=['Sapphire caseback', 'Engraved rotor'],
                          limitations='Rotor engraving limited to 20 characters.',
                          lead_time_basis='Six weeks of workshop time.')
     return done['assessment_id']
+
+
+async def assessed(client):
+    await command(client)
+    return await assess(client, 'operation-2', 1)
 
 
 async def current(client, assessment, sender='catalog'):
@@ -125,8 +137,9 @@ async def current(client, assessment, sender='catalog'):
 
 @pytest.mark.asyncio
 async def test_catalog_and_pricing_read_the_current_assessment_by_its_id(live):
-    client, catalog = live
+    client, _ = live
     assessment = await assessed(client)
+    line_ids = (await current(client, assessment)).json()['line_ids']
     for sender in ('catalog', 'pricing'):
         answer = await current(client, assessment, sender)
         assert answer.status_code == 200, answer.text
@@ -143,9 +156,16 @@ async def test_catalog_and_pricing_read_the_current_assessment_by_its_id(live):
         assert [(line['label'], line['kind'], line['mandatory'], line['part_reference']) for line in body['lines']] == [
             ('Sapphire caseback', 'part', True, None), ('Engraved rotor', 'part', True, None),
             ('Workshop labor', 'labor', True, None)]
-        assert body['line_ids'] == [line['id'] for line in body['lines']] and len(set(body['line_ids'])) == 3
-    # The same assessment names its scope lines the same way on every read, so a quote can bind them.
-    assert (await current(client, assessment)).json()['line_ids'] == body['line_ids']
+        assert body['line_ids'] == [line['id'] for line in body['lines']] == line_ids
+        assert len(set(line_ids)) == 3 and all(UUID(line_id).version == 5 for line_id in line_ids)
+    replacement = await assess(client, 'operation-3', 2)
+    answer = await current(client, replacement)
+    assert answer.status_code == 200, answer.text
+    replacement_body = answer.json()
+    replacement_ids = replacement_body['line_ids']
+    assert replacement_ids == [line['id'] for line in replacement_body['lines']]
+    assert len(set(replacement_ids)) == 3 and all(UUID(line_id).version == 5 for line_id in replacement_ids)
+    assert set(line_ids).isdisjoint(replacement_ids)
 
 
 @pytest.mark.asyncio
@@ -171,12 +191,37 @@ async def test_current_assessment_read_is_not_current_after_the_request_or_peopl
     catalog.revision = 1
     catalog.assessor = NEXT
     body = (await current(client, assessment)).json()
-    assert body['qualified'] is False and body['assignment_current'] is False
+    assert body['current'] is False and body['qualified'] is False and body['assignment_current'] is False
     catalog.assessor = STAFF
     catalog.approver = None
     body = (await current(client, assessment)).json()
     assert body['approver_id'] is None and body['approval_assignment_current'] is False
     catalog.down = True
+    assert (await current(client, assessment)).status_code == 503
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('transition', ['release', 'replace'])
+async def test_current_assessment_returns_not_found_if_id_changes_during_catalog_read(live, transition):
+    client, catalog = live
+    assessment = await assessed(client)
+
+    async def change_assessment():
+        if transition == 'release':
+            await command(client, operation_id='operation-3', kind='release', expected_revision=2, assignment_revision=1)
+        else:
+            await assess(client, 'operation-3', 2)
+
+    catalog.before_bindings = change_assessment
+    assert (await current(client, assessment)).status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('field', ['approver_id', 'watch_id', 'assessor_id'])
+async def test_current_assessment_reports_missing_binding_field_as_unavailable(live, field):
+    client, catalog = live
+    assessment = await assessed(client)
+    catalog.omitted_binding_field = field
     assert (await current(client, assessment)).status_code == 503
 
 
