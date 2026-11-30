@@ -28,6 +28,16 @@ it('retries the exact command and rejects unbound success',async()=>{
   await expect(saveMeasurement(fixture.command,'current',signal)).rejects.toThrow();
 });
 
+it('keeps a link request bound to the command that asked for it',async()=>{
+  const signal=new AbortController().signal;
+  const command:FitCommand={...fixture.command,direction:'add_links'};
+  request.mockResolvedValue({...fixture.record,direction:'add_links'});
+  expect((await saveMeasurement(command,'current',signal)).direction).toBe('add_links');
+  await expect(saveMeasurement(fixture.command,'current',signal)).rejects.toThrow();
+  request.mockResolvedValue(fixture.record);
+  await expect(saveMeasurement(command,'current',signal)).rejects.toThrow();
+});
+
 it('shares the mounted question with an opening-only current read',async()=>{
   const answer={...scope,source_revision:1,record:fixture.record};
   request.mockResolvedValue(answer);
@@ -40,7 +50,8 @@ it('shares the mounted question with an opening-only current read',async()=>{
 
 it('declares the private page with its owned shared view and read identity',()=>{
   const declaration=JSON.parse(readFileSync(new URL('./delivery-contract.json',import.meta.url),'utf8'));
-  expect(declaration).toEqual({
+  expect(declaration.map((page:{route:string})=>page.route)).toEqual(['/care/fit','/care/enlargement']);
+  expect(declaration[0]).toEqual({
     route:'/care/fit',
     file:'web/app/(fit-measurement)/care/fit/page.tsx',
     view:'web/features/fit-measurement/view.tsx',

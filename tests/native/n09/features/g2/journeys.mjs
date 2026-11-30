@@ -3,6 +3,7 @@ import {api, button, check, confirmed, enter, field, mutate, observe, received, 
 
 import {handoverObservations} from './handover.mjs';
 import {releasedPurchase} from './purchase.mjs';
+import { pickWatch } from '../pick-watch.mjs';
 
 const post = (service, path) => `/api/web/v1/${service}${path}`;
 const amount = minor => (minor / 100).toFixed(2);
@@ -142,8 +143,8 @@ export function fees() {
     async prepare(ctx) {
       await ctx.actor('buyer');current = await listing(ctx);
       const actor = await enter(ctx, 'buyer', '/prices');
-      await ctx.page.fill('[name="subject"]', current.id);
-      await ctx.page.fill('[name="subject_revision"]', String(current.revision));
+      await button(ctx, 'Choose a watch', 'اختر ساعة');
+      await pickWatch(ctx.page, current.id);
       await ctx.page.fill('[name="price"]', amount(current.facts.price_minor));
       return actor;
     },

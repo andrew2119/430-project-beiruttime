@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { requireValue, signedIn, read, click, fill, visible, observe, response, receipt, finish, deferred, prepareDevice } from './browser.mjs';
+import { requireValue, signedIn, read, control, click, fill, visible, observe, response, receipt, finish, deferred, prepareDevice } from './browser.mjs';
 
 import { pending, disconnectedPage, runPending } from './pending-scenarios.mjs';
+import { pickWatch } from '../pick-watch.mjs';
 
 async function pendingScenario(ctx, mode, feature) {
   const actor = await signedIn(ctx, pending[feature].role);
@@ -28,11 +29,11 @@ async function watch(ctx, fixed = false) {
 async function preview(ctx, actor) {
   const item = await watch(ctx, true), t = await words(ctx, 'pricing');
   await start(ctx, '/prices');
-  await click(ctx, t.source, 'field');
+  await click(ctx, t.chooseWatch);
+  await fill(ctx, t.searchWatches, item.title);
+  await click(ctx, t.search);
+  await pickWatch(ctx.page, item.id);
   await click(ctx, t.listingSource, 'choice');
-  await fill(ctx, t.subject, item.id);
-  await fill(ctx, t.subjectRevision, String(item.revision));
-  await fill(ctx, t.price, requireValue(item.price?.amount, 'published USD price'));
   await observe(ctx, '/pricing/v1/quotes$');
   await click(ctx, t.createQuote);
   const result = await response(ctx);
@@ -106,21 +107,26 @@ export async function inbox(ctx, mode) {
 export async function savedWatches(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer');
   const current = await read(ctx, 'communications', '/v1/saved-watches?offset=0&limit=20');
-  const existing = current.items[0];
+  // A sold row offers no alert choices.
+  const existing = current.items.find(row => row.status !== 'sold');
   const item = existing || await watch(ctx);
-  await start(ctx, '/saved');
+  // A first save is made on the watch page; alert choices are changed on the saved list.
+  await start(ctx, existing ? '/saved' : `/watches/${encodeURIComponent(item.id)}`);
   if (existing) {
     // The row submits its current revision, including after an earlier save.
     await visible(ctx, existing.title || language(ctx, 'Watch details unavailable', 'تفاصيل الساعة غير متاحة'));
     await arm(ctx, '/communications/v1/saved-watches/[^/]+$', mode);
     await click(ctx, language(ctx, 'Save alert choices', 'حفظ خيارات التنبيهات'));
   } else {
-    await fill(ctx, language(ctx, 'Public watch reference', 'مرجع الساعة المنشورة'), item.id);
-    await click(ctx, language(ctx, 'Price changes', 'تغيّر السعر'), 'switch');
     await arm(ctx, '/communications/v1/saved-watches/[^/]+$', mode);
     await click(ctx, language(ctx, 'Save watch', 'حفظ الساعة'));
   }
-  return finish(ctx, actor, mode, ['saved'], item.title);
+  const outcome = await finish(ctx, actor, mode, ['saved'], item.title);
+  if (!existing && mode !== 'negative') {
+    await start(ctx, '/saved');
+    await visible(ctx, item.title);
+  }
+  return outcome;
 }
 
 export async function savedSearches(ctx, mode) {
@@ -149,40 +155,47 @@ export async function follows(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer'), item = await watch(ctx);
   requireValue(item.seller?.id, 'published seller identity');
   assert.notEqual(item.seller.id, actor.actor_id);
-  await start(ctx, '/following');
-  await fill(ctx, language(ctx, 'Seller reference', 'مرجع البائع'), item.seller.id);
-  await click(ctx, language(ctx, 'New-publication alerts', 'تنبيهات المنشورات الجديدة'), 'switch');
+  const current = await read(ctx, 'communications', `/v1/seller-follows/sellers/${encodeURIComponent(item.seller.id)}`);
+  await start(ctx, `/watches/${encodeURIComponent(item.id)}`);
+  const alerts = language(ctx, 'New listing alerts', 'تنبيهات الإعلانات الجديدة');
+  // Leave the seller followed with alerts off, so the proven command turns them on.
+  if (!current.following) await click(ctx, language(ctx, 'Follow seller', 'متابعة البائع'));
+  else if (current.alerts_enabled) await click(ctx, alerts, 'switch');
+  // The switch only resolves once any earlier change is confirmed and it is enabled again.
+  await control(ctx, alerts, 'switch');
   await arm(ctx, '/communications/v1/seller-follows$', mode);
-  await click(ctx, language(ctx, 'Follow seller', 'متابعة البائع'));
+  await click(ctx, alerts, 'switch');
   if (mode !== 'negative') {
     const result = (await response(ctx)).json.result;
     assert.equal(result.following, true);
     assert.equal(result.alerts_enabled, true);
   }
-  return finish(ctx, actor, mode, ['accepted'], item.seller.id);
+  const outcome = await finish(ctx, actor, mode, ['accepted'], language(ctx, 'Unfollow', 'إلغاء المتابعة'));
+  if (mode !== 'negative') {
+    await start(ctx, '/following');
+    await visible(ctx, item.seller.display_name);
+  }
+  return outcome;
 }
 
 export async function questions(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer'), item = await watch(ctx);
-  await start(ctx, '/questions');
-  await fill(ctx, language(ctx, 'Listing reference', 'مرجع الإعلان'), item.id);
-  await click(ctx, language(ctx, 'Open questions', 'فتح الأسئلة'));
+  await start(ctx, `/questions?listing=${encodeURIComponent(item.id)}`);
   const question = `${ctx.uniq('test-question')} Which items are included with this watch?`;
-  await fill(ctx, language(ctx, 'Your public question', 'سؤالك العلني'), question);
-  await click(ctx, language(ctx, 'Find matching answers', 'البحث عن إجابات مطابقة'));
-  await visible(ctx, language(ctx, 'Matching previous answers', 'إجابات سابقة مطابقة'));
+  await fill(ctx, language(ctx, 'Your question', 'سؤالك'), question);
+  await click(ctx, language(ctx, 'See if it was already answered', 'هل أُجيب عنه من قبل؟'));
+  await visible(ctx, language(ctx, 'Earlier answers', 'الإجابات السابقة'));
   await arm(ctx, '/communications/v1/listing-questions/[^/]+/commands$', mode);
-  await click(ctx, language(ctx, 'Send question anyway', 'إرسال السؤال على أي حال'));
+  await click(ctx, language(ctx, 'Send my question', 'إرسال سؤالي'));
   return finish(ctx, actor, mode, ['published'], question);
 }
 
 export async function messages(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer'), item = await watch(ctx);
-  await start(ctx, '/messages');
-  await fill(ctx, language(ctx, 'Record reference', 'مرجع السجل'), item.id);
-  await click(ctx, language(ctx, 'Open record conversation', 'فتح محادثة السجل'));
+  await start(ctx, `/watches/${item.id}`);
+  await click(ctx, language(ctx, 'Message the seller', 'راسل البائع'));
   const body = `${ctx.uniq('test-message')} Please confirm the included watch items.`;
-  await fill(ctx, language(ctx, 'Message', 'الرسالة'), body);
+  await fill(ctx, language(ctx, 'Your message', 'رسالتك'), body);
   await arm(ctx, '/communications/v1/messages/threads/[^/]+/commands$', mode);
   await click(ctx, language(ctx, 'Send', 'إرسال'));
   return finish(ctx, actor, mode, ['accepted'], body);

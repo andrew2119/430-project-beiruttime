@@ -6,10 +6,12 @@ import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
 import { businessesRead } from '@/features/audit-references/read';
 import { watchSummary } from '@/features/buy-now/api';
+import { formatNumber } from '../../../packages/ui/src/foundation/numbers';
 import { afterCopy } from './after-copy';
 import { copy } from './copy';
 import { SignedIn, type Session } from './gate';
-import { orderWatchRead } from './read';
+import { orderTitle } from './order-title';
+import { orderRead, orderWatchRead } from './read';
 import './styles.css';
 
 export const RECORDS=['orders.read','business.records.read'];
@@ -28,7 +30,9 @@ export function useBusinessView(session:Session,permissions:string[]) {
   const [organization,setOrganization]=useState('');
   const names=usePageRead(businesses.length?businessesRead(session.access_fingerprint):null);
   const messages={placeholder:t.select,filter:t.filter,emptyTitle:t.noOptions,emptyBody:t.noOptionsBody,close:t.close,loading:t.loading,errorTitle:t.unavailable,errorBody:t.unavailableBody,retry:t.retry};
-  const options=[{value:'',label:t.personal},...businesses.map(id=>({value:id,label:names.data?.find(item=>item.id===id)?.public_name??t.business}))];
+  const options=[{value:'',label:t.personal},...businesses.map((id,index)=>({value:id,label:names.data?.find(item=>item.id===id)?.public_name
+    // Without names, the choices still have to be told apart.
+    ??(businesses.length>1?`${t.business} ${formatNumber(index+1,locale)}`:t.business)}))];
   const picker=businesses.length>0?<Select label={t.view} value={organization} onValueChange={setOrganization} options={options} messages={messages}/>:null;
   return {organization,picker};
 }
@@ -41,12 +45,16 @@ export function AfterLoading() {
   const locale=useLocale();
   return <div role="status" aria-label={copy[locale].loading}><RowSkeleton/><RowSkeleton/></div>;
 }
-export function useWatchName(listing:string|null|undefined) {
+export type OrderRef={scope:string;organization:string;id:string};
+/** Pass the order where it can be a care job; returns and payouts are sales only. */
+export function useWatchName(listing:string|null|undefined,order?:OrderRef) {
   const locale=useLocale(),watch=usePageRead(listing?orderWatchRead(listing):null);
-  return watch.data?watchSummary(watch.data,locale).name:copy[locale].watch;
+  // Only a watch with no public page needs the order's kind to be told apart.
+  const one=usePageRead(order&&(listing===null||watch.error)?orderRead(order.scope,order.id,order.organization):null);
+  return orderTitle(watch.data?watchSummary(watch.data,locale).name:undefined,one.data?.order.order_kind,copy[locale]);
 }
-export function WatchRow({listing,href,action,children}:{listing:string|null;href:string;action:string;children:ReactNode}) {
-  const name=useWatchName(listing);
+export function WatchRow({listing,order,href,action,children}:{listing:string|null;order?:OrderRef;href:string;action:string;children:ReactNode}) {
+  const name=useWatchName(listing,order);
   return <Card className="orders-row">
     <div className="orders-copy"><h2 className="bt-heading">{name}</h2>{children}</div>
     <ButtonLink raised variant="outline" href={href} aria-label={`${action}: ${name}`}>{action}</ButtonLink>

@@ -52,14 +52,14 @@ async def shop(database_url):
     }
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://orders")
 
-    def person(permissions=(), business=None):
+    def person(permissions=(), business=None, roles=None):
         identity = str(uuid4())
         grants = []
         if business:
             grants.append({"organization_id": str(business), "roles": ["dealer"], "permissions": list(permissions)})
         people[identity] = {
             "actor": {"subject_id": identity, "session_id": "test", "organization_id": None},
-            "roles": ["buyer", "dealer"] if business else ["buyer"],
+            "roles": roles or (["buyer", "dealer"] if business else ["buyer"]),
             "permissions": [],
             "organizations": [str(business)] if business else [],
             "organization_grants": grants,
@@ -145,6 +145,9 @@ async def test_staff_with_business_records_read_their_own_shops_reservations(sho
         assert answer.status_code == 200, (path, answer.text)
     listed = (await client.get("/v1/orders", params=selected, headers=staff)).json()["items"]
     assert [(item["id"], item["state"]) for item in listed] == [(order_id, "awaiting_notification")]
+    for kind, expected in (("sale", [order_id]), ("service_job", [])):
+        only = (await client.get("/v1/orders", params={**selected, "order_kind": kind}, headers=staff)).json()["items"]
+        assert [item["id"] for item in only] == expected
     seen = (await client.get("/v1/orders/" + order_id, params=selected, headers=staff)).json()
     assert seen["order"]["id"] == order_id
     assert ("reserve", "Fixed-price reservation") in [(entry["action"], entry["reason"]) for entry in seen["history"]]

@@ -14,6 +14,8 @@ import { buyNowApi, watchSummary } from './api';
 import { arrivalTime, copy, deadlineText, errorText, requireAcknowledgedOperation, useNow, uuid } from './copy';
 import HoldControl from './hold-control';
 import { formatMinor } from './money';
+import { copy as orderWords } from '@/features/orders/copy';
+import { orderTitle } from '@/features/orders/order-title';
 import { fill } from './connected-copy';
 
 type Locale='en'|'ar';
@@ -113,12 +115,17 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
   }
 
   const name=summary?.name;
+  const label=orderTitle(name,record?.order_kind,{...orderWords[locale],watch:t.watchFallback});
   const title=record&&name?fill(t.pageTitle,{watch:name}):t.pageTitlePlain;
   const history:Entry[]=detail.data?.history??[];
   const noticeInHistory=history.some(entry=>entry.action==='payment-notified');
   const time=(value:string)=><time dateTime={value}>{formatBeirutDateTime(value,locale,t.zone)}</time>;
   return <PageFrame>
-    <PageHeader title={title} actions={<ButtonLink raised variant="outline" href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink>}/>
+    <PageHeader title={title} actions={<>
+      {/* Either side of a private sale can talk about it; business sales have no message inbox yet. */}
+      {record&&!record.organization_id&&(buyer||principal?.actor.subject_id===record.seller_id)&&<ButtonLink raised href={`/${locale}/messages?order=${encodeURIComponent(record.id)}`}>{t.messageOrder}</ButtonLink>}
+      <ButtonLink raised variant="outline" href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink>
+    </>}/>
     <PageBody>
       {!valid&&<Card className="checkout-read"><State kind="error" title={t.badLink} body={t.loadFailed}><ButtonLink raised href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink></State></Card>}
       {valid&&!record&&!detail.error&&<Card className="checkout-summary checkout-read"><div className="checkout-wait" role="status" aria-label={t.loading}><Skeleton size="card"/><Skeleton size="title"/><Skeleton/></div></Card>}
@@ -126,9 +133,9 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
       {record&&<div className="checkout-order">
         <Card className="checkout-summary">
           <div className="checkout-watch">
-            <WatchImage src={summary?.photo?.url} alt={summary?.photo?.alt??name??t.watchFallback} priority/>
+            <WatchImage src={summary?.photo?.url} alt={summary?.photo?.alt??label} priority/>
             <div className="checkout-watch-copy">
-              {name||watch.error||!listing?<h2 className="bt-heading">{name??t.watchFallback}</h2>:<Skeleton size="title"/>}
+              {name||watch.error||!listing?<h2 className="bt-heading">{label}</h2>:<Skeleton size="title"/>}
               <p><Badge tone={stateTone(shownState??record.state)}>{t[shownState??record.state]}</Badge></p>
             </div>
             <div className="checkout-watch-terms">

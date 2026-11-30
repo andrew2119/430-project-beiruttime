@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "service.directory.event-data.v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["resource_id", "revision", "organization_id"],
+  "properties": {
+    "resource_id": {"type": "string", "format": "uuid"},
+    "revision": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "organization_id": {"type": "string", "format": "uuid"}
+  }
+}

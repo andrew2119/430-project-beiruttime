@@ -1,6 +1,7 @@
 """Shop staff read the payment history of their own shop's reservations and no other."""
 
 import importlib.util
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -175,6 +176,45 @@ async def test_each_side_reads_only_its_own_recorded_amounts(shop, database_url)
     assert sold["receipt"]["commission_minor"] is None and sold["receipt"]["net_minor"] is None
     assert not {"buyer_fee_minor", "total_minor", "refunded_minor"} & set(sold["receipt"])
 
+    async def write(sql, *values):
+        connection = await asyncpg.connect(database_url)
+        try:
+            return await connection.fetchval(sql, UUID(order_id), *values)
+        finally:
+            await connection.close()
+
+    handover = """INSERT INTO l24_handovers(id,order_id,kind,actor_id,from_id,to_id,actual_watch,accessories,
+        condition,location,occurred_at,revision,watch_revision)
+        SELECT $2::uuid,id,$3::text,seller_id,seller_id,buyer_id,'Watch','[]','Good','Beirut',clock_timestamp(),$4::bigint,1
+        FROM l08_orders WHERE id=$1 RETURNING occurred_at"""
+    sent_at = await write(handover, uuid4(), "to_buyer", 1)
+    await write(
+        """INSERT INTO l24_custody(order_id,watch_id,route,state,holder_id,operator_id)
+        SELECT id,watch_id,'dealer','handed_to_buyer',seller_id,seller_id FROM l08_orders WHERE id=$1""")
+    handed = (await client.get(record(order_id), headers=buyer)).json()
+    assert (handed["waiting_on"], handed["next_step"]) == ("buyer", "confirm_receipt")
+
+    got_at = await write(handover, uuid4(), "buyer_receipt", 2)
+    await write(
+        """UPDATE l24_custody SET state='received',buyer_receipt_id=$2,buyer_received_at=clock_timestamp(),
+        window_hours=168,closes_at=clock_timestamp()+interval '168 hours' WHERE order_id=$1""", uuid4())
+    asked_at = await write(
+        """INSERT INTO l19_returns(order_id,watch_id,buyer_id,organization_id,state,reason)
+        SELECT id,watch_id,buyer_id,organization_id,'requested','Not as described'
+        FROM l08_orders WHERE id=$1 RETURNING requested_at""")
+    expected = [("handed_to_buyer", sent_at), ("buyer_received", got_at), ("return_requested", asked_at)]
+    for params, headers in (({}, buyer), ({"organization_id": str(business)}, staff)):
+        seen = (await client.get(record(order_id), params=params, headers=headers)).json()
+        assert (seen["waiting_on"], seen["next_step"]) == ("beirut_time", "return_waiting")
+        assert [(item["kind"], datetime.fromisoformat(item["at"])) for item in seen["milestones"]][-3:] == expected
+
+    await write(
+        """UPDATE l19_returns SET state='received',decided_by=$2,decision_reason='Allowed',
+        decided_at=clock_timestamp(),updated_at=clock_timestamp() WHERE order_id=$1""", uuid4())
+    await write("UPDATE l24_custody SET state='returned' WHERE order_id=$1")
+    owed = (await client.get(record(order_id), headers=buyer)).json()
+    assert (owed["waiting_on"], owed["next_step"]) == ("beirut_time", "refund_due")
+
     _, neighbour = person(["business.records.read"], uuid4())
     assert (await client.get(record(order_id), params={"organization_id": str(business)}, headers=neighbour)).status_code == 403
 
@@ -193,6 +233,24 @@ async def test_each_side_reads_only_its_own_recorded_amounts(shop, database_url)
 )
 def test_an_unconfirmed_result_never_reads_as_finished(movement, state, open_to_pay, elapsed, expected):
     assert record_turn()({"state": state}, movement, False, open_to_pay, elapsed) == expected
+
+
+@pytest.mark.parametrize(
+    "movement,custody,returning,expected",
+    [
+        ("none", "handed_to_buyer", None, ("buyer", "confirm_receipt")),
+        ("none", "receipt_paused", None, (None, "receipt_paused")),
+        ("none", "received", "requested", ("beirut_time", "return_waiting")),
+        ("none", "received", "declined", (None, "delivery_done")),
+        ("none", "returned", "received", (None, "return_done")),
+        ("refund_pending", "received", "permitted", ("beirut_time", "confirm_refund")),
+    ],
+)
+def test_a_delivery_step_follows_the_record_and_money_comes_first(movement, custody, returning, expected):
+    order = {"state": "paid_held"}
+    assert record_turn()(order, movement, False, False, True, True, custody, returning) == expected
+    owed = ("beirut_time", "refund_due") if movement == "none" else expected
+    assert record_turn()(order, movement, False, False, True, True, custody, returning, True) == owed
 
 
 @pytest.mark.asyncio
@@ -214,6 +272,24 @@ async def test_an_order_without_an_accepted_price_is_never_asked_to_pay(shop, da
     await keep_quote(database_url, order_id)
     priced = (await client.get(record(order_id), headers=buyer)).json()
     assert (priced["waiting_on"], priced["next_step"]) == ("buyer", "pay")
+
+
+def after_order():
+    spec = importlib.util.spec_from_file_location(
+        "journal_after_order", Path(__file__).resolve().parents[1] / "after_order.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+async def released_read(database_url, order_id):
+    connection = await asyncpg.connect(database_url)
+    try:
+        async with connection.transaction():
+            return await after_order().released_purchase(connection, UUID(order_id))
+    finally:
+        await connection.close()
 
 
 async def execute(database_url, query, *values):
@@ -246,6 +322,57 @@ async def test_a_buyer_lists_only_their_own_refunds_without_declined_ones(shop, 
     _, staff = person(["business.records.read"], business)
     refused = await client.get("/v1/refunds", params={"organization_id": str(business)}, headers=staff)
     assert refused.status_code == 403, refused.text
+
+
+@pytest.mark.asyncio
+async def test_a_shop_sees_its_own_sales_waiting_for_receipt_with_no_fee_claimed(shop, database_url):
+    client, person, reservation = shop
+    business, other = uuid4(), uuid4()
+    order_id, buyer = await reservation(business)
+    await keep_quote(database_url, order_id)
+    await post_held_payment(database_url, order_id)
+    _, staff = person(["business.records.read"], business)
+
+    seen = await client.get("/v1/payouts", params={"organization_id": str(business)}, headers=staff)
+    assert seen.status_code == 200, seen.text
+    assert [(item["order_id"], item["state"], item["price_minor"], item["fee_minor"], item["payout_minor"])
+            for item in seen.json()["items"]] == [(order_id, "awaiting_receipt", 120000, None, None)]
+    # The buyer sells nothing, and another business cannot read these sales.
+    assert (await client.get("/v1/payouts", headers=buyer)).json()["items"] == []
+    _, neighbour = person(["business.records.read"], other)
+    refused = await client.get("/v1/payouts", params={"organization_id": str(business)}, headers=neighbour)
+    assert refused.status_code == 403, refused.text
+    # A paid job is not a watch sale.
+    connection = await asyncpg.connect(database_url)
+    try:
+        await connection.execute("UPDATE l08_orders SET order_kind='service_job' WHERE id=$1", UUID(order_id))
+    finally:
+        await connection.close()
+    jobs = await client.get("/v1/payouts", params={"organization_id": str(business)}, headers=staff)
+    assert jobs.json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    ("facts", "expected"),
+    [
+        ({"review": True, "release_state": "confirmed"}, "review"),
+        ({"release_state": "confirmed"}, "paid"),
+        ({"fully_refunded": True, "release_state": "confirmed"}, "refunded"),
+        ({"fully_refunded": True, "custody": "received", "window_closed": True}, "refunded"),
+        ({"release_state": "pending", "custody": "received", "window_closed": True}, "confirming"),
+        ({"cancelling": True, "custody": "received", "window_closed": True}, "on_hold"),
+        ({"custody": "held"}, "on_hold"),
+        ({"custody": "handed_to_buyer"}, "awaiting_receipt"),
+        ({"custody": "received", "window_closed": False}, "window_open"),
+        ({"custody": "received", "window_closed": True}, "due"),
+        ({"returning": True, "custody": "received", "window_closed": True}, "on_hold"),
+    ],
+)
+def test_a_payout_never_reads_as_paid_before_it_is_confirmed(facts, expected):
+    row = dict.fromkeys(
+        ("review", "fully_refunded", "release_state", "cancelling", "returning", "refunding", "custody",
+         "window_closed"))
+    assert after_order().position(row | facts) == expected
 
 
 async def confirm_movement(database_url, order_id, movement, total, entries, recognized=0):
@@ -375,6 +502,10 @@ async def test_releasing_charges_after_a_full_refund_is_not_a_released_purchase(
     fact = (await client.get(f"/internal/v1/orders/{order_id}/released-purchase", headers=trust)).json()
     assert (fact["state"], fact["released_at"]) == ("not_released", None)
     assert (await client.get("/v1/releases/reviewable", headers=buyer)).json()["items"] == []
+    _, staff = person(["business.records.read"], business)
+    sold = await client.get("/v1/payouts", params={"organization_id": str(business)}, headers=staff)
+    assert [(item["state"], item["payout_minor"], item["paid_at"]) for item in sold.json()["items"]] == [
+        ("refunded", None, None)]
 
 
 @pytest.mark.asyncio

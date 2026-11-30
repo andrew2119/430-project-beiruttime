@@ -7,6 +7,11 @@ import { validatedBrowserOrigin } from './origin';
 function error(status: number, code: string, id: string) {
   return Response.json({ error: { code, message: status===503 ? 'Service is temporarily unavailable.' : 'The request could not be completed.', request_id:id, details:{} } },{status,headers:privateHeaders(id)});
 }
+/** The one cookie a service other than Identity may receive and set through the gateway. */
+const serviceCookies:ReadonlyMap<string,string>=new Map([['communications','bt_push_device']]);
+function boundaryCookies(service: string, named: string[] = []) {
+  return service==='identity' ? named : named.filter(name=>name===serviceCookies.get(service));
+}
 const entityTag=/^(?:W\/)?"[\x21\x23-\x7e]{1,200}"$/;
 export function pathMatches(pattern: string, parts: string[]) {
   const expected=pattern.split('/').slice(1);
@@ -40,9 +45,9 @@ export async function forward(request: Request, context: { params: Promise<{ ser
   const headers=new Headers();
   // Identity's own CSRF guard must receive the browser origin already validated here.
   if(validatedOrigin) headers.set('Origin',validatedOrigin);
-  for(const key of ['Authorization','Content-Type','Idempotency-Key','If-Match','If-None-Match','Accept-Language']) { const value=request.headers.get(key); if(value) headers.set(key,value); }
-  if(service==='identity' && endpoint.forwardCookies?.length) {
-    const allowed=endpoint.forwardCookies;
+  for(const key of ['Authorization','Content-Type','Idempotency-Key','If-Match','If-None-Match','Accept-Language','X-Content-SHA256']) { const value=request.headers.get(key); if(value) headers.set(key,value); }
+  const allowed=boundaryCookies(service,endpoint.forwardCookies);
+  if(allowed.length) {
     const cookies=(request.headers.get('Cookie')??'').split(';').filter(c=>allowed.includes(c.trim().split('=')[0]));
     if(cookies.length) headers.set('Cookie',cookies.join(';'));
   }
@@ -62,6 +67,7 @@ export async function forward(request: Request, context: { params: Promise<{ ser
   // A list read the server can validate keeps its validator, so a revisit can ask whether it changed.
   const etag=upstream.headers.get('ETag');
   if(etag && entityTag.test(etag)) responseHeaders.set('ETag',etag);
-  if(service==='identity' && endpoint.forwardCookies?.length) for(const cookie of upstream.headers.getSetCookie()) responseHeaders.append('Set-Cookie',cookie);
+  // Identity owns every cookie it sets; another service may set only the cookies its boundary names.
+  if(allowed.length) for(const cookie of upstream.headers.getSetCookie()) if(service==='identity' || allowed.includes(cookie.split('=')[0].trim())) responseHeaders.append('Set-Cookie',cookie);
   return new Response(upstream.body,{status:upstream.status,headers:responseHeaders});
 }
