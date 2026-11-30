@@ -48,13 +48,15 @@ export default function Cancellations(){
 
 function Workspace({owner,buyer,locale,t}:{owner:string;buyer:string;locale:Locale;t:Copy}){
  const orders=usePageRead(cancellationRead());
- const mine=(orders.data?.items??[]).filter(item=>item.buyer_id===buyer&&item.state!=='expired_released');
+ // An ended reservation stays listed while this browser remembers a request for it, so the answer can be checked.
+ const mine=(orders.data?.items??[]).filter(item=>item.buyer_id===buyer&&(item.state!=='expired_released'||!!readNonSecretDraft(owner,rememberedKey(item.id))));
  const[selected,setSelected]=useState(''),[reason,setReason]=useState(''),[lookupOpen,setLookupOpen]=useState(false),[saved,setSaved]=useState('');
  const[operation,setOperation]=useState<Command|null>(null),[outcome,setOutcome]=useState<Outcome|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<Problem|null>(null);
  const[previous,setPrevious]=useState(''),[lookupOnly,setLookupOnly]=useState(false),[rejected,setRejected]=useState(false);
  const active=useRef(false),unresolved=useRef(false),heading=useId();
  const order=mine.find(item=>item.id===selected)??null;
  const currency=order?.currency??'USD';
+ const ended=order?.state==='expired_released';
  const earlier=order&&!operation?readNonSecretDraft(owner,rememberedKey(order.id)):null;
 
  function remember(command:Command){
@@ -68,7 +70,7 @@ function Workspace({owner,buyer,locale,t}:{owner:string;buyer:string;locale:Loca
   if(reference!==null&&!uuid.test(reference)){setError('reference');return;}
   if(!operation&&reference===null&&!reason.trim()){setError('invalid');return;}
   if(!operation&&reference===null&&reason.trim().length>REASON_LIMIT){setError('long');return;}
-  const command:Command=operation??{schema_version:1,operation_id:reference??crypto.randomUUID(),subject_id:order!.id,watch_id:order!.watch_id,organization_id:order!.organization_id,expected_revision:order!.revision,action:'request',reason:reason.trim()};
+  const command:Command=operation??{schema_version:1,operation_id:reference??crypto.randomUUID(),subject_id:order!.id,watch_id:order!.watch_id,organization_id:null,expected_revision:order!.revision,action:'request',reason:reason.trim()};
   if(reference!==null)setLookupOnly(true);
   else if(!operation)remember(command);
   setOperation(command);setBusy(true);setError(null);active.current=true;
@@ -106,15 +108,15 @@ function Workspace({owner,buyer,locale,t}:{owner:string;buyer:string;locale:Loca
   </Card>
   {!!mine.length&&<Card className="checkout-panel">
    <h2 className="bt-heading">{t.request}</h2>
-   <p className="bt-text">{t.consequences}</p>
-   <form className="checkout-form" method="post" autoComplete="off" onSubmit={event=>{event.preventDefault();void send();}}>
+   <p className="bt-text">{ended?t.ended:t.consequences}</p>
+   {!ended&&<form className="checkout-form" method="post" autoComplete="off" onSubmit={event=>{event.preventDefault();void send();}}>
     <Textarea name="reason" label={t.reason} value={reason} required disabled={!!operation} onValueChange={value=>{setReason(value);setError(null);}}/>
     {(canSend||outcome?.state==='denied'||rejected)&&<div className="checkout-actions">
      {canSend&&<Button raised type="submit" busy={busy}>{operation?t.retry:t.submit}</Button>}
      {(outcome?.state==='denied'||rejected)&&<Button raised variant="outline" disabled={busy} onClick={edit}>{t.edit}</Button>}
     </div>}
     {formProblem&&<p className="bt-text checkout-reason" role="alert">{formProblem}</p>}
-   </form>
+   </form>}
    {earlier&&<div className="checkout-outcome">
     <p className="bt-text">{t.asked}</p>
     <Button raised variant="outline" busy={busy} onClick={()=>void send(true,earlier)}>{t.check}</Button>
