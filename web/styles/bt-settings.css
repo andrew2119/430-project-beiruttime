@@ -3,9 +3,7 @@
   :where(.bt-settings-layout) { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--bt-space-4); }
   :where(.bt-settings-tabs) { min-inline-size: 0; }
   :where(.bt-settings-index) { display: none; }
-  :where(.bt-settings-index nav) { display: grid; gap: var(--bt-space-1); }
-  :where(.bt-settings-index .bt-button) { justify-content: start; }
-  :where(.bt-settings-index [aria-current="location"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); }
+  :where(.bt-settings-index .bt-segmented) { inline-size: 100%; }
   :where(.bt-settings-layout section) { min-inline-size: 0; scroll-margin-block-start: var(--bt-space-4); }
   :where(.bt-settings-themes) { inline-size: 100%; }
   /* Each theme is a small picture of the page above its name. */

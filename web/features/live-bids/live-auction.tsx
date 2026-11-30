@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { AnimatedList, BidiReference, Card, StatusBadge } from '@beirut-time/ui';
+import { Card, dateFormatter, formatNumber, GrowingList, NumberFlowStill, StatusChip, StatusWord, Figure, Verbatim } from '@beirut-time/ui/foundation';
 import { OwnStanding, useOwnBidderLabel } from '../auction-management/bid-slot';
-import { beirutTime } from '../auction-management/api';
+import { beirutTime, moneyFigure } from '../auction-management/api';
 import bidEn from '../auction-management/en.json';
 import bidAr from '../auction-management/ar.json';
 import { useLocale } from '@/shell/locale-context';
@@ -14,19 +14,28 @@ import ar from '../discovery/ar.json';
 import { countdown, displayedPrice, reconcileSnapshot, secondsRemaining, type ServerClock } from './projection';
 
 type Connection='connecting'|'connected'|'reconnecting'|'offline'|'not_started';
+/** The price as plain text until it first changes, then rolling to each new bid; an amount it cannot read stays the exact text. */
+function Price({money,locale}:{money:{amount:string;currency:string};locale:'en'|'ar'}) {
+  if(!/^\d{1,13}(?:\.\d{1,2})?$/.test(money.amount))return <>{exactMoney(money.amount,money.currency,locale)}</>;
+  const [whole,fraction='']=money.amount.split('.');
+  return <NumberFlowStill {...moneyFigure(Number(whole)*100+Number(fraction.padEnd(2,'0')),money.currency)} locale={locale}/>;
+}
 type Bid=AuctionSnapshot['bids'][number];
 /** Says the new price when the top bid changes; the bids already there on arrival are not news. */
 function NewBidStatus({top,locale}:{top?:Bid;locale:'en'|'ar'}) {
   const [first]=useState(()=>top?.sequence??0);
   return <p className="sr-only" role="status">{top&&top.sequence>first?(locale==='ar'?bidAr:bidEn).newBidAmount.replace('{amount}',exactMoney(top.amount.amount,top.amount.currency,locale)):''}</p>;
 }
-/** The auction's one bid history: newest first, Beirut time, with the signed-in buyer's own rows marked. */
+/** The auction's one bid history: newest first, Beirut time, with the signed-in buyer's own rows marked.
+ * The latest three bids always show; the rest open under them in a fixed-height area with its own
+ * scroll, so a busy auction never stretches the card. */
 function BidHistory({snapshot,version,locale}:{snapshot:AuctionSnapshot;version:string;locale:'en'|'ar'}) {
   const t=locale==='ar'?ar:en,copy=locale==='ar'?bidAr:bidEn;
   const own=useOwnBidderLabel(snapshot.auction_id,version,snapshot.bids);
   const bids=[...snapshot.bids].sort((a,b)=>b.sequence-a.sequence);
   return <div className="live-auction-history"><h3>{copy.bidHistory}</h3><p className="discovery-help">{copy.historyOrder} {copy.historyNames}</p>
-    {!bids.length?<p>{snapshot.history_truncated?copy.historyNone:t.noBids}</p>:<div role="list"><AnimatedList items={bids} getKey={bid=>bid.sequence} enters={(_bid,shownBefore)=>!shownBefore}>{bid=><div role="listitem" className="live-auction-history-row" data-sequence={bid.sequence}><span><BidiReference>{bid.bidder_label}</BidiReference>{bid.bidder_label===own&&<> <StatusBadge hue="blue">{copy.you}</StatusBadge></>}</span><strong>{exactMoney(bid.amount.amount,bid.amount.currency,locale)}</strong><time dateTime={bid.accepted_at}>{beirutTime(bid.accepted_at,locale,true)}</time></div>}</AnimatedList></div>}
+    {!bids.length?<p>{snapshot.history_truncated?copy.historyNone:t.noBids}</p>:<GrowingList label={copy.earlierBids} showAll={copy.showAllBids.replace('{count}',formatNumber(bids.length,locale))} showLatest={copy.showLatestBids}
+      entries={bids.map(bid=>({key:String(bid.sequence),content:<div className="live-auction-history-row" data-sequence={bid.sequence}><span><Verbatim>{bid.bidder_label}</Verbatim>{bid.bidder_label===own&&<> <StatusChip hue="blue">{copy.you}</StatusChip></>}</span><strong>{exactMoney(bid.amount.amount,bid.amount.currency,locale)}</strong><time dateTime={bid.accepted_at}>{beirutTime(bid.accepted_at,locale,true)}</time></div>}))}/>}
     {snapshot.history_truncated&&<p className="discovery-help">{copy.historyLatest}</p>}</div>;
 }
 export default function LiveAuction({listingId}:{listingId:string}) {
@@ -67,13 +76,13 @@ export default function LiveAuction({listingId}:{listingId:string}) {
   const fresh=connection==='connected',remaining=snapshot&&clock?secondsRemaining(snapshot.ends_at,clock,now):null,price=snapshot?displayedPrice(snapshot):null;
   const closed=snapshot?.status==='ended'||snapshot?.status==='cancelled';
   const status=connection==='connected'?closed?t[snapshot!.status]:copy.liveStatus:connection==='connecting'?t.connecting:connection==='offline'?t.offline:connection==='not_started'?t.notStarted:t.reconnecting;
-  return <Card className="live-auction" aria-labelledby="live-auction-title" data-connection={connection}>
+  return <Card as="section" className="live-auction" aria-labelledby="live-auction-title">
     <div className="live-auction-heading"><h2 id="live-auction-title">{closed?t.auctionTitle:t.live}</h2><p role="status" className="discovery-help">{status}</p></div>
     {!fresh&&connection!=='not_started'&&<p className="notice">{t.auctionUnavailable}</p>}
     {snapshot&&<>
-      <div className="live-auction-stats"><div><p>{price?.opening?t.openingPrice:snapshot.status==='ended'?t.finalPrice:t.currentPrice}{!fresh?' · —':''}</p><strong>{fresh&&price?exactMoney(price.money.amount,price.money.currency,locale):'—'}</strong></div><div><p>{t.remaining}</p><strong><BidiReference>{fresh&&remaining!==null?countdown(remaining):'—'}</BidiReference></strong></div><StatusBadge hue={snapshot.status==='open'?'green':snapshot.status==='scheduled'?'blue':'neutral'}>{t[snapshot.status]}</StatusBadge></div>
-      {fresh&&<p className="discovery-help">{t.endsAt}: <time dateTime={snapshot.ends_at}>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.ends_at))}</time></p>}
-      {fresh&&snapshot.status==='scheduled'&&snapshot.starts_at&&<p className="discovery-help">{t.startsAt}: <time dateTime={snapshot.starts_at}>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.starts_at))}</time></p>}
+      <div className="live-auction-stats"><div><p>{price?.opening?t.openingPrice:snapshot.status==='ended'?t.finalPrice:t.currentPrice}{!fresh?' · —':''}</p><strong>{fresh&&price?<Price money={price.money} locale={locale}/>:'—'}</strong></div><div><p>{t.remaining}</p><strong><Figure>{fresh&&remaining!==null?countdown(remaining,locale):'—'}</Figure></strong></div><StatusWord hue={snapshot.status==='open'?'green':snapshot.status==='scheduled'?'blue':'neutral'}>{t[snapshot.status]}</StatusWord></div>
+      {fresh&&<p className="discovery-help">{t.endsAt}: <time dateTime={snapshot.ends_at}>{dateFormatter(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.ends_at))}</time></p>}
+      {fresh&&snapshot.status==='scheduled'&&snapshot.starts_at&&<p className="discovery-help">{t.startsAt}: <time dateTime={snapshot.starts_at}>{dateFormatter(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.starts_at))}</time></p>}
       {fresh&&remaining===0&&snapshot.status==='open'&&<p role="status">{copy.endPassed}</p>}
       <OwnStanding listingId={listingId} auctionId={snapshot.auction_id} version={`${snapshot.revision}:${snapshot.last_sequence}`} open={fresh&&snapshot.status==='open'&&remaining!==0} locale={locale}/>
       <NewBidStatus top={snapshot.bids.reduce<Bid|undefined>((top,bid)=>top&&top.sequence>bid.sequence?top:bid,undefined)} locale={locale}/>

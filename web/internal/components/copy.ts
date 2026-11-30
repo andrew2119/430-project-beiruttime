@@ -19,7 +19,7 @@ const en = {
   previous:'Previous',next:'Next',page:'Page',of:'of',records:'demonstration records',missing:'Unavailable',
   addRow:'Add a live row',removeRow:'Remove first row',undo:'Undo removal',reverse:'Reverse rows',removeMidway:'Add, then remove during entry',undoMidway:'Remove, then undo during exit',liveRow:'Live demonstration row',motionHint:'Pointer arrivals may move once. Keyboard changes are immediate; a rapid undo reverses rather than restarting.',
   counts:{zero:'No watches',one:'{count} watch',two:'{count} watches',few:'{count} watches',many:'{count} watches',other:'{count} watches'} satisfies CountWords,
-  price:'Price',reference:'Reference',light:'Use light theme',dark:'Use dark theme',playIcon:'Play an occasional pointer arrival',pendingIcon:'Pending navigation example',activeIcon:'Active navigation example',
+  price:'Price',reference:'Reference',light:'Light theme',dark:'Dark theme',playIcon:'Play an occasional pointer arrival',pendingIcon:'Pending navigation example',activeIcon:'Active navigation example',
   cardBody:'Flat surfaces, readable paired ink and shared spacing. Identifying text wraps instead of disappearing.',badgeNeutral:'Inactive',badgeSuccess:'Ready',badgeWarning:'Attention',badgeError:'Unavailable',
 };
 type Translated<T> = {[K in keyof T]:T[K] extends string ? string : Translated<T[K]>};
@@ -43,7 +43,7 @@ const ar:BoardCopy = {
   previous:'السابق',next:'التالي',page:'الصفحة',of:'من',records:'سجلات تجريبية',missing:'غير متاح',
   addRow:'إضافة صف متجدد',removeRow:'إزالة أول صف',undo:'التراجع عن الإزالة',reverse:'عكس الترتيب',removeMidway:'إضافة ثم إزالة أثناء الظهور',undoMidway:'إزالة ثم تراجع أثناء الاختفاء',liveRow:'صف تجريبي متجدد',motionHint:'قد تتحرك العناصر مرة عند استخدام المؤشر. تغييرات لوحة المفاتيح فورية، والتراجع السريع يعكس الحركة بدلاً من إعادة بدئها.',
   counts:{zero:'لا توجد ساعات',one:'ساعة واحدة',two:'ساعتان',few:'{count} ساعات',many:'{count} ساعة',other:'{count} ساعة'},
-  price:'السعر',reference:'المرجع',light:'استخدام المظهر الفاتح',dark:'استخدام المظهر الداكن',playIcon:'عرض حركة وصول عابرة بالمؤشر',pendingIcon:'مثال تنقل قيد الانتظار',activeIcon:'مثال تنقل نشط',
+  price:'السعر',reference:'المرجع',light:'المظهر الفاتح',dark:'المظهر الداكن',playIcon:'عرض حركة وصول عابرة بالمؤشر',pendingIcon:'مثال تنقل قيد الانتظار',activeIcon:'مثال تنقل نشط',
   cardBody:'أسطح مسطحة ونص واضح ومسافات مشتركة. يلتف النص التعريفي بدلاً من اختفائه.',badgeNeutral:'غير نشط',badgeSuccess:'جاهز',badgeWarning:'انتباه',badgeError:'غير متاح',
 };
 export const COPY = {en,ar};

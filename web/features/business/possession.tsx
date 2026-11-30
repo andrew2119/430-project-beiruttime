@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useBusinessRead } from './reads';
-import { Button, ButtonLink, Card, Input, State } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Input, State, formatDateTime } from '@beirut-time/ui/foundation';
 import type { Page } from '@contracts/contracts-identity/businesses/workspace_v2';
 import type { PossessionStep } from '@/features/identity/possession-view';
 import { useAccessContext } from '@/shell/access-context';
@@ -12,6 +12,7 @@ import { PageControls } from './pagination';
 import { distinct, useReviewChoices, type ReviewerChoice } from './review-choices';
 import { BusinessEmpty, BusinessLoading, Feedback, Select, text, useAction, useCopy } from './components';
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands, type PendingChange } from './command-form';
+import type { Locale } from '@/lib/i18n';
 
 /** A submitted possession proof still waiting for a decision. */
 export type PossessionWaiting = {
@@ -25,8 +26,7 @@ export type PossessionReview = PossessionStep & {
 };
 export const reviewPath = (listing: string) => `/v1/listing-reviews/${encodeURIComponent(listing)}`;
 const titlesPath = (ids: string[]) => `/api/web/v1/catalog/v1/operator/possession-listings?ids=${ids.map(encodeURIComponent).join(',')}`;
-const when = (value: string, locale: string) => Number.isNaN(Date.parse(value)) ? value
-  : new Date(value).toLocaleString(locale, { timeZone: 'Asia/Beirut', dateStyle: 'medium', timeStyle: 'short' });
+const when = (value: string, locale: Locale) => formatDateTime(value, locale, value);
 // A reviewer may suspend an approved proof; a waiting proof gets the first decision.
 const VERDICTS = { pending: ['approved', 'correction', 'rejected'], approved: ['suspended'] } as const;
 
@@ -52,7 +52,7 @@ export function PossessionReviewControls({ review, refresh, onPending, onDenied,
       <Select name="assignee" label={t.assignReviewer} options={assignees} />
     </CommandForm> : <p role="status">{t.noReviewers}</p>)}
     {review.can_decide && <>
-      {review.evidence_available ? <Button disabled={action.pending} onClick={() => void action.run(async () => {
+      {review.evidence_available ? <Button raised disabled={action.pending} onClick={() => void action.run(async () => {
         try {
           const blob = await businessFile(`${path}/photo`, session?.access_token ?? null);
           const url = URL.createObjectURL(blob), link = document.createElement('a');
@@ -91,7 +91,7 @@ export function ListingPossession() {
   const held = useCommandSnapshot(choices.isError ? undefined : choices.data, busy, access.fingerprint, accessDenied(choices.error));
   const reload = () => {void queue.refetch();if (selection) void review.refetch();if (current?.can_assign) void choices.refetch();};
   return <Card><h2 id="possession-queue">{t.possessionQueue}</h2><p>{t.possessionQueueHelp}</p>
-    {queue.isPending ? <BusinessLoading /> : queue.isError ? <><Feedback error={queue.error} /><Button onClick={() => void queue.refetch()}>{t.retry}</Button></>
+    {queue.isPending ? <BusinessLoading /> : queue.isError ? <><Feedback error={queue.error} /><Button raised onClick={() => void queue.refetch()}>{t.retry}</Button></>
       : !queue.data.items.length ? <BusinessEmpty text={t.noPossessionWaiting} /> : <>
         <ol className="business-list">{queue.data.items.map(item => {
           const title = named.get(item.listing_id);
@@ -101,7 +101,7 @@ export function ListingPossession() {
             <p>{t.possessionSeller}: <bdi>{item.seller_name ?? t.unnamedPerson}</bdi></p>
             <p>{t.waitingSince}: <time dateTime={item.waiting_since}>{when(item.waiting_since, locale)}</time></p>
             <p>{t.assignedTo}: {item.reviewer_id ? <bdi>{item.reviewer_name ?? t.unnamedPerson}</bdi> : t.notAssigned}</p>
-            <Button disabled={busy} onClick={() => {setDenial(null);setSelection(item.listing_id);}}>{t.open}</Button>
+            <Button raised disabled={busy} onClick={() => {setDenial(null);setSelection(item.listing_id);}}>{t.open}</Button>
           </li>;
         })}</ol>
         {titles.isError && <p role="status">{t.titlesUnavailable}</p>}
@@ -119,7 +119,7 @@ export function SellerPossession() {
   const t = useCopy(), locale = useLocale();
   return <Card><h2>{t.listingProof}</h2>
     <State title={t.sellerPossessionTitle} body={t.sellerPossessionBody}>
-      <ButtonLink href={`/${locale}/seller/verification#possession`}>{t.openPossessionProof}</ButtonLink>
+      <ButtonLink raised href={`/${locale}/seller/verification#possession`}>{t.openPossessionProof}</ButtonLink>
     </State>
   </Card>;
 }

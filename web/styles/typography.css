@@ -82,4 +82,8 @@
     direction: ltr;
     unicode-bidi: isolate;
   }
+
+  :where(.bt-figure) {
+    unicode-bidi: isolate;
+  }
 }

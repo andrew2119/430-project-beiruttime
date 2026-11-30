@@ -11,6 +11,7 @@
 .bo-binding>div{display:grid;gap:var(--ds-space-2);min-inline-size:0}
 .bo-binding>div:first-child{grid-column:1/-1}
 .bo-categories{min-inline-size:0}
+.bo-categories-stacked{display:none}
 .bo-options{border:0;margin:0;padding:0;min-inline-size:0}
 .bo-options [data-animated-list]{display:grid;gap:var(--ds-space-3)}
 .bo-option{cursor:pointer;padding:var(--ds-space-4);margin-block-end:var(--ds-space-3);border-radius:var(--radius-xl);background:var(--card);box-shadow:var(--ds-shadow-border);transition:box-shadow var(--ds-motion-popover) var(--ease-standard),transform var(--ds-motion-fast) var(--ease-settle)}
@@ -42,7 +43,7 @@
 .bo-actions{display:flex;gap:var(--ds-space-2);flex-wrap:wrap}
 .bo-feedback{color:var(--green-ink);font-size:0.75rem}
 .bo-feedback:empty{display:none}
-.bo-empty{padding:var(--ds-space-8) var(--ds-space-4);color:var(--muted-foreground);font-size:0.8125rem;text-align:center;background:var(--muted);border-radius:var(--radius-xl)}
+.bo-empty{padding:var(--ds-space-8) var(--ds-space-4);color:var(--bt-muted-foreground);font-size:0.8125rem;text-align:center;background:var(--muted);border-radius:var(--radius-xl)}
 .bo-awaiting{display:grid;gap:var(--ds-space-2);justify-items:start}
 .bo-signin p{font-size:0.75rem;color:var(--muted-foreground);margin-block-start:var(--ds-space-2)}
 .bo-reference{padding-block-start:var(--ds-space-4);border-block-start:0.0625rem solid var(--border)}
@@ -53,7 +54,9 @@
 .bo-private-images{display:flex;gap:var(--ds-space-3);flex-wrap:wrap}
 .bo-private-images img,.bo-private-images>.ui-skeleton{inline-size:7.5rem;block-size:7.5rem;object-fit:contain;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border)}
 @media(hover:hover) and (pointer:fine){.bo-option:hover{transform:translateY(-0.0625rem)}.bo-option:not([data-selected=true]):hover{box-shadow:var(--ds-shadow-medium)}}
-@container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}.bo-binding{grid-template-columns:minmax(0,1fr)}}
-/* On a phone the watch sits beside its note, so the part tabs stay on the first screen. */
-@container(max-width:30rem){.bo-layout{gap:var(--ds-space-3)}.bo-showcase{grid-template-columns:8rem minmax(0,1fr);align-items:center}.bo-stage{padding:var(--ds-space-1)}}
-@media(prefers-reduced-motion:reduce){.bo-option{transition:none}.bo-option:hover{transform:none}}
+/* Press feedback starts on press-down and lets go on the settle curve. */
+.bo-option:active{transform:scale(.98);transition-duration:var(--bt-motion-none)}
+@container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}.bo-categories-stacked{display:block}.bo-categories-wide{display:none}}
+/* On a phone the watch is the hero, full width with its note below; the part tabs follow it, above the pickers. */
+@container(max-width:30rem){.bo-layout{gap:var(--ds-space-3)}.bo-stage{padding:var(--ds-space-1)}}
+@media(prefers-reduced-motion:reduce){.bo-option{transition-property:box-shadow;--bt-motion-kept-transition:var(--bt-motion-fast)}@media(hover:hover) and (pointer:fine){.bo-option:hover{transform:none}}.bo-option:active{transform:none}}

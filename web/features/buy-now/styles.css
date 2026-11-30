@@ -54,7 +54,7 @@
 .checkout-slot { display:grid; gap:var(--ds-space-3); min-inline-size:0; }
 .checkout-slot .buyer-card-head { margin:0; }
 .checkout-slot > p { color:var(--muted-foreground); font-size:.75rem; }
-.checkout-slot .ui-btn { justify-self:start; }
+.checkout-slot .bt-button { justify-self:start; }
 .auction-result > .auction-result-line { color:var(--bt-foreground); font-size:var(--bt-text-body); overflow-wrap:anywhere; }
 .auction-result > .bt-button { justify-self:start; }
 #discovery-live-auction { display:grid; gap:var(--ds-gap-content); }

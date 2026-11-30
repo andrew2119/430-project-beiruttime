@@ -4,7 +4,9 @@ import { cn } from '../utils';
 
 type Icon = ComponentType<{className?:string; 'aria-hidden'?:boolean|'true'}>;
 type HeadingLevel = 2|3|4;
-const headingTag = {1:'h1', 2:'h2', 3:'h3', 4:'h4'} as const satisfies Record<1|HeadingLevel,string>;
+/** A state may stand in for a whole page, so it alone can carry the page's own heading. */
+type StateHeadingLevel = 1|HeadingLevel;
+const headingTag = {1:'h1', 2:'h2', 3:'h3', 4:'h4'} as const satisfies Record<StateHeadingLevel,string>;
 
 /** What a card holds, which sets its inside: a summary of figures, a form,
  * a list of rows that run to its edges, a picture that fills its top, or an
@@ -110,7 +112,7 @@ export type StateKind = 'empty'|'error'|'loading'|'locked';
 const stateIcon:Record<StateKind,Icon> = {empty:Inbox, error:CircleAlert, loading:Clock3, locked:LockKeyhole};
 /** An empty, failed, loading or locked section. A failure is always an alert;
  * a loading state, or any state marked `live`, is announced politely. */
-export function State({title, body, children, kind = 'empty', icon, headingLevel = 2, className, live = false}: {title:ReactNode; body?:ReactNode; children?:ReactNode; kind?:StateKind; icon?:Icon; headingLevel?:1|HeadingLevel; className?:string; live?:boolean}) {
+export function State({title, body, children, kind = 'empty', icon, headingLevel = 2, className, live = false}: {title:ReactNode; body?:ReactNode; children?:ReactNode; kind?:StateKind; icon?:Icon; headingLevel?:StateHeadingLevel; className?:string; live?:boolean}) {
   const Glyph = icon ?? stateIcon[kind], Heading = headingTag[headingLevel];
   return <section className={cn('bt-state', className)} data-kind={kind} role={kind === 'error' ? 'alert' : kind === 'loading' || live ? 'status' : undefined} aria-busy={kind === 'loading' ? true : undefined}>
     <span className="bt-state-icon" aria-hidden="true"><Glyph aria-hidden="true"/></span>

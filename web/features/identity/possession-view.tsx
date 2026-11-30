@@ -108,7 +108,7 @@ export function PossessionForm({ fingerprint }: { fingerprint:string }) {
   ] : [];
   return <Card><CardHead id="possession" title={t.listingProof} description={t.listingProofBody}/>
     <div className="account-lookup">
-      <Input label={t.listingReference} value={listing} disabled={pending || !!retryKind} onValueChange={value=>{setListing(value.trim());setStep(null);setCode(null);setError(null);if(file.current)file.current.value='';}}/>
+      <Input identifier label={t.listingReference} value={listing} disabled={pending || !!retryKind} onValueChange={value=>{setListing(value.trim());setStep(null);setCode(null);setError(null);if(file.current)file.current.value='';}}/>
       <Button raised variant="outline" disabled={pending || !listing} onClick={()=>void run('read')}>{t.readProof}</Button>
     </div>
     {step && (step.state==='required'?<State title={t.noListingProof} body={t.issueHint} headingLevel={3}/>:<div role="status" className="account-stack">

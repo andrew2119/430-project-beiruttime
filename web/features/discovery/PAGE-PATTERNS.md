@@ -11,8 +11,8 @@ Documents, modifications and component wear come from listing declarations. An u
 | Method | Current behavior |
 | --- | --- |
 | Ready before press | Route links use the shared navigation boundary; no private shell or route loader is installed. |
-| Data on intent | Public watch links warm the exact detail read on pointer intent and keyboard focus. |
-| Retained answers | Root query cache retains `['discovery','public',criteria]` and `['discovery','public','watch',id]`; locale is excluded because underlying facts are identical. |
+| Data on intent | The card has no warm of its own; the shared page engine warms a watch link's detail read (`discovery.watch.v1`) through the page table when the link shows in the results area (`data-bt-glance="first"`) or on pointer intent and keyboard focus. |
+| Retained answers | The shared page-read scope retains `discovery.search.v1` (by written search) and `discovery.watch.v1` (by watch id), read through `reads.ts`; locale is excluded because underlying facts are identical. |
 | Content during refresh | Cached content remains mounted during a successful background refresh; failed detail refresh removes sale controls. |
 | First-load placeholders | A pending read without cached data uses shared skeletons; no second provider or speculative success frame exists. |
 | One arrival | Shared list and dialog primitives own entry/exit motion and reduced-motion behavior. |

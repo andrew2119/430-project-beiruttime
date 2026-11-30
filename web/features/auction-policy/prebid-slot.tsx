@@ -1,11 +1,11 @@
 'use client';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Button as RootButton, Card as RootCard } from '@beirut-time/ui';
 import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, Skeleton, State } from '@beirut-time/ui/foundation';
 import type { SlotContext } from '@/registry-types';
 import { useSession, useSessionState } from '@/features/identity/session';
 import { readLots, type Auction } from '@/features/auction-management/api';
-import { discoveryApi } from '@/features/discovery/api';
+import { watchRead } from '@/features/discovery/reads';
+import { usePageRead } from '@/lib/page-speed/read';
 import { readLegacyOperation } from './api';
 import en from './en.json';
 import ar from './ar.json';
@@ -18,7 +18,7 @@ export function buyerOwner(session:ReturnType<typeof useSession>){
 }
 /** The watch's name from the shared watch read, a title-sized placeholder while it loads. */
 export function WatchName({listingId,t}:{listingId:string;t:Copy}){
-  const watch=useQuery({queryKey:['discovery','public','watch',listingId],queryFn:({signal})=>discoveryApi.detail(listingId,signal),retry:false});
+  const watch=usePageRead(watchRead(listingId));
   if(watch.data)return <>{watch.data.title}</>;
   if(watch.isError)return <>{t.nameMissing}</>;
   return <><Skeleton size="title"/><span className="bt-sr-only">{t.nameLoading}</span></>;
@@ -67,8 +67,7 @@ export default function PrebidSlot({resourceId,locale,standalone=false}:PrebidPr
     </Card>;
   }
   if(!lot)return null;
-  // The watch page keeps the look of its other panels until that page moves to the foundation as a whole.
-  return <RootCard className="auction-policy-panel"><h2>{t.title}</h2><p>{t.excluded}</p>
-    {!!owner&&(mine.isPending?<p role="status">{t.loading}</p>:mine.isError?<State kind="error" title={t.history} body={t.unavailable}><RootButton chonk size="sm" onClick={()=>void mine.refetch()}>{t.retry}</RootButton></State>:outcome)}
-  </RootCard>;
+  return <Card className="auction-policy-panel"><CardHead title={t.title}/><p className="bt-description">{t.excluded}</p>
+    {!!owner&&(mine.isPending?loading:mine.isError?<Failed headingLevel={3} title={t.history} body={t.unavailable} retry={mine.refetch} t={t}/>:outcome)}
+  </Card>;
 }

@@ -4,8 +4,8 @@
 .account-grid :is(p,bdi,h2){overflow-wrap:anywhere}
 .account-actions{display:flex;flex-wrap:wrap;gap:var(--ds-space-2)}
 .account-feedback{display:grid;gap:var(--ds-space-2);overflow-wrap:anywhere}
-.account-file{display:grid;gap:var(--ds-space-2);min-inline-size:0}
-.account-file input{max-inline-size:100%;min-block-size:var(--ds-hit-target);font-size:1rem;color:var(--foreground)}
+.account-file{display:grid;gap:var(--bt-space-2);min-inline-size:0;overflow-wrap:anywhere;color:var(--bt-foreground);font-size:var(--bt-text-small);font-weight:var(--bt-weight-strong);line-height:var(--bt-leading-body)}
+.account-file input{max-inline-size:100%;min-block-size:var(--bt-hit-target);font-size:max(1rem,16px);font-weight:400;color:var(--bt-foreground)}
 .account-lookup{display:flex;flex-wrap:wrap;gap:var(--ds-space-2);align-items:end}
 .account-lookup>:first-child{flex:1 1 14rem;min-inline-size:0}
 .account-grid .identity-feedback:is([data-tone=correction],[data-tone=rejected],[data-tone=suspended]){padding:var(--ds-space-3) var(--ds-space-4);border-inline-start:0.1875rem solid var(--bt-status-orange);background:color-mix(in oklab,var(--bt-status-orange) 8%,var(--card));font-size:0.875rem;line-height:1.5}
