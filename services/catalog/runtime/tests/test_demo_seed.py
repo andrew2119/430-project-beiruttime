@@ -78,6 +78,12 @@ def handoff_key(monkeypatch):
     monkeypatch.delenv(demo_seed.HANDOFF_PRIVATE_KEY, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def no_catalogue(monkeypatch):
+    # These scenarios hold the six sample drafts; the catalogue's own scenario below lists its two watches.
+    monkeypatch.setattr(demo_catalogue, "WATCHES", ())
+
+
 def drafts_counts(**counts):
     return {"created": 0, "kept": 0, "foreign": 0, **dict.fromkeys(REASONS, 0), **counts}
 
