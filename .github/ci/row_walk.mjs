@@ -112,7 +112,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['P377'];
+const focus = ['F30'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -670,6 +670,17 @@ for (const mode of ['no-screen', 'virtual-screen']) {
             await lasting.close();
             screen?.kill();
         }
+    });
+}
+
+// F30 (pull 378): the private sale custody pages a guest can open, the expert's inspections list and a delivery.
+for (const name of ['operations/inspections', 'deliveries', 'deliveries/00000000-0000-4000-8000-000000000000']) {
+    const shot = name.startsWith('deliveries/') ? 'delivery-one' : name.replace('/', '-');
+    await journey('F30', shot, async (page, facts) => {
+        const status = await go(page, `/${language}/${name}`);
+        await page.waitForTimeout(1500);
+        facts[shot] = {status, final: page.url().replace(origin, ''), start: clip(await text(page), 400), overflow: await overflow(page)};
+        await picture(page, 'F30', shot);
     });
 }
 
