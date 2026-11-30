@@ -1,10 +1,13 @@
 import {chromium,expect,test} from '@playwright/test';
+import ar from '../../../features/brand-options/ar.json';
+import en from '../../../features/brand-options/en.json';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 
 /**
  * On a computer that draws the watch slowly, the idle turn redrew it without end
  * and the rest of the page waited: a one second retry ran seconds late. The watch
- * now rests when it cannot be turned smoothly.
+ * now rests when it cannot be turned smoothly. A computer that can only draw it
+ * in software keeps the still picture until the person asks for the live watch.
  */
 
 const api='/api/web/v1';
@@ -34,6 +37,10 @@ for(const {locale,theme} of PREFERENCES){
    });
    await page.goto(`/${locale}/customize`);
    const watch=page.locator('.bt-watch3d').first();
+   const turn=watch.getByRole('button',{name:(locale==='ar'?ar:en).turn,exact:true});
+   await expect(turn).toBeVisible({timeout:30_000});
+   await expect(watch.locator('canvas')).toHaveCount(0);
+   await turn.click();
    await expect(watch).toHaveAttribute('data-ready','true',{timeout:60_000});
    const canvas=watch.locator('canvas');
    // Five slow frames end the idle turn; the wait leaves room for the slowest runner.
