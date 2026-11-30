@@ -46,6 +46,8 @@ function PayoutRow({item,fingerprint,actor}:{item:Payout;fingerprint:string;acto
   const [running,setRunning]=useState(false);
   const [outcome,setOutcome]=useState<ReleaseResult|null>(null);
   const [problem,setProblem]=useState<Problem|null>(null);
+  // The window is placed against the time this list was opened, not each redraw.
+  const [now]=useState(()=>Date.now());
   // One operation id per preview, so pressing again after a lost answer is the same release.
   const attempt=useRef<{operation:string;record:string}|null>(null);
   async function release() {
@@ -60,7 +62,7 @@ function PayoutRow({item,fingerprint,actor}:{item:Payout;fingerprint:string;acto
       setProblem(refused(error)?'notAssigned':'unconfirmed');
     } finally {setRunning(false);}
   }
-  return <PayoutCard item={item} outcome={outcome} problem={problem} running={running} now={Date.now()} onRelease={()=>{void release();}}/>;
+  return <PayoutCard item={item} outcome={outcome} problem={problem} running={running} now={now} onRelease={()=>{void release();}}/>;
 }
 
 /** One payout as the page draws it; every refusal is said in plain words on its card. */
