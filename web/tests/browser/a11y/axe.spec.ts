@@ -25,7 +25,7 @@ import { openAtRest, PHONE_WIDTH } from '../visual/at-rest';
  * are named.
  */
 const ROUTES = [
-  { name: 'home', route: '' },
+  { name: 'services', route: '/services' },
   { name: 'about', route: '/about' },
 ] as const;
 
@@ -127,7 +127,7 @@ for (const { locale, theme } of PREFERENCES) {
  * are recorded for the reader and not required.
  */
 test('browser identity and required rendering capabilities are recorded', async ({ page, browser, browserName }, info) => {
-  await openAtRest(page, localePath('en'));
+  await openAtRest(page, localePath('en', '/about'));
   const evidence = await page.evaluate(() => ({
     userAgent: navigator.userAgent,
     viewport: { width: innerWidth, height: innerHeight },
