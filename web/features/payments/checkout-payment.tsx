@@ -93,8 +93,8 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
   const left=routeDeadline?formatTimeLeft(routeDeadline,now,locale):null;
   const live=!!data&&!paid&&(data.order.state==='awaiting_notification'||data.order.state==='awaiting_payment'||data.order.state==='payment_unknown');
   const canStart=!!quote&&!!data&&!!financial&&movement==='none'&&!paid&&data.payable&&!pending&&(!attempt||attempt.state==='declined');
-  // A payment notice counts only once it reaches a verified contact; until then nothing can be paid.
-  const awaitingNotice=data?.order.state==='awaiting_notification'&&!data.order.notified_at&&data.pricing_commit_state!=='reconciliation';
+  // Until the payment notice reaches a verified contact nothing can be paid, whatever else holds the order.
+  const awaitingNotice=data?.order.state==='awaiting_notification'&&!data.order.notified_at;
   const startFailed=!!error&&!pending&&failedStart;
   useEffect(()=>{if(startFailed)payButton.current?.focus();},[startFailed]);
   const amount=quote?formatMinor(quote.payable_minor,quote.currency,locale):'';

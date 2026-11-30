@@ -34,7 +34,7 @@
   "payBy": "Pay by {time} - {left} left",
   "finishBy": "Finish paying by {time} - {left} left",
   "payEnded": "The time to pay ended on {time}.",
-  "notificationPending": "Your time to pay starts once your payment notice reaches a verified contact.",
+  "notificationPending": "Your time to pay is counted from the payment notice in your inbox.",
   "awaiting_notification": "Reserved",
   "awaiting_payment": "Awaiting payment",
   "payment_unknown": "Checking payment",

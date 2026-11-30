@@ -34,7 +34,7 @@
   "payBy": "ادفع بحلول {time} - يتبقى {left}",
   "finishBy": "أكمل الدفع بحلول {time} - يتبقى {left}",
   "payEnded": "انتهت مهلة الدفع في {time}.",
-  "notificationPending": "تبدأ مهلة الدفع عندما يصل إشعار الدفع إلى جهة اتصال موثّقة.",
+  "notificationPending": "تُحتسب مهلة الدفع من وقت وصول إشعار الدفع إلى صندوق رسائلك.",
   "awaiting_notification": "محجوزة",
   "awaiting_payment": "بانتظار الدفع",
   "payment_unknown": "جارٍ التحقق من الدفع",
