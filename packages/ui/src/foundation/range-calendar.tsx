@@ -144,11 +144,11 @@ export function RangeCalendar({ label, from, to, onPick, today, min, locale = 'e
     <div role="group" aria-label={label} className={cn('bt-calendar', className)} data-pending={pending ? '' : undefined}>
       <div className="bt-calendar-head">
         <Button variant="ghost" size="icon-sm" aria-label={messages.previous} disabled={!!min && shiftMonth(month, -1) < min.slice(0, 7)} onClick={() => turn(-1)}>
-          {locale === 'ar' ? <ChevronRight aria-hidden /> : <ChevronLeft aria-hidden />}
+          <ChevronLeft className="bt-directional" aria-hidden />
         </Button>
         <p className="bt-calendar-title" aria-live="polite">{write(`${month}-01`, locale, { month: 'long', year: 'numeric' })}</p>
         <Button variant="ghost" size="icon-sm" aria-label={messages.next} onClick={() => turn(1)}>
-          {locale === 'ar' ? <ChevronLeft aria-hidden /> : <ChevronRight aria-hidden />}
+          <ChevronRight className="bt-directional" aria-hidden />
         </Button>
       </div>
       <table className="bt-calendar-grid" role="grid" aria-label={write(`${month}-01`, locale, { month: 'long', year: 'numeric' })}>
