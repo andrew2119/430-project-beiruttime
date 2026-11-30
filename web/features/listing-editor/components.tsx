@@ -204,7 +204,7 @@ export function ListingCards({
   return (
     <AnimatedList items={rows} getKey={row => row.id} className="le-listing-rows">
       {row => <article className="le-watch-row pg-row">
-        <Link className="le-row-open" href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization)} aria-label={`${row.status === "published" ? t.review : t.next}: ${row.facts.brand} ${row.facts.model}`} {...coverPressLook} />
+        <Link className="le-row-open" href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization)} aria-label={`${row.status === "published" ? t.review : t.next}: ${row.facts.brand} ${row.facts.model}`} onPointerDown={coverPressLook.onPointerDown} onPointerUp={coverPressLook.onPointerUp} onPointerCancel={coverPressLook.onPointerCancel} onClickCapture={coverPressLook.onClickCapture} />
         <div className="le-row-chevron-spacer" aria-hidden="true" />
         <div className="le-row-cover">
           {row.cover_id ? <OwnerPhoto compact key={row.cover_id} listingId={row.id} assetId={row.cover_id} alt={`${row.facts.brand} ${row.facts.model}`} /> : <Watch aria-hidden="true" />}

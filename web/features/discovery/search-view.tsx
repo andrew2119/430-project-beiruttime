@@ -57,7 +57,7 @@ export function selectMessages(t:Copy):SelectMessages {
 
 /** The auction's own line: the live bid and the time left, when it starts, or how it ended.
     Where the live bidding sits on the same page (`bidHref`), an open auction points there instead of quoting a second price and clock. */
-export function AuctionSummary({id,className,bidHref}:{id:string;className?:string;bidHref?:string}) {
+export function AuctionSummary({id,onSalePanel=false,bidHref}:{id:string;onSalePanel?:boolean;bidHref?:string}) {
   const locale=useLocale(),t=locale==='ar'?ar:en,tick=useClock();
   const auction=useQuery({queryKey:['discovery','public','auction',id],queryFn:({signal})=>discoveryApi.auction(id,signal),retry:false,staleTime:15000,refetchInterval:30000});
   const read=auction.data;
@@ -65,7 +65,7 @@ export function AuctionSummary({id,className,bidHref}:{id:string;className?:stri
   // A failed refresh withdraws the last figure rather than letting it stand as current.
   const line=auction.isError?t.auctionLineUnavailable:read&&tick?auctionLine(read,tick+(Number.isFinite(skew)?skew:0),locale,t):null;
   const below=Boolean(bidHref&&line!==null&&!auction.isError&&read?.state==='available'&&read.snapshot.status==='open');
-  return <p className={className??'discovery-listing-line'} aria-busy={line===null||undefined}>{below?<a className="discovery-text-link" href={bidHref}>{t.auctionLiveBelow}</a>:line??<span className="sr-only">{t.auctionChecking}</span>}</p>;
+  return <p className={onSalePanel?'discovery-sale-line':'discovery-listing-line'} aria-busy={line===null||undefined}>{below?<a className="discovery-text-link" href={bidHref}>{t.auctionLiveBelow}</a>:line??<span className="sr-only">{t.auctionChecking}</span>}</p>;
 }
 
 /** Who is selling, read from the watch's own record until the list carries it. */

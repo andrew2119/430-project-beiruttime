@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQueries } from '@tanstack/react-query';
 import { Badge, Button, Card, Dialog, DialogContent, ScrollRegion, formatNumber } from '@beirut-time/ui/foundation';
@@ -55,7 +55,7 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
       // Removing down to one watch disables Compare, which cannot take focus.
       event.preventDefault();(compareButton.current?.disabled?clearButton.current:compareButton.current)?.focus({preventScroll:true});}}>
       <ScrollRegion axis="horizontal" label={t.compareTable}>
-        <table className="discovery-compare-table" style={{'--compare-columns':chosen.length} as CSSProperties}>
+        <table className="discovery-compare-table" data-columns={chosen.length}>
           <thead><tr><th scope="col">{t.compareWatch}</th>{columns.map(({watch,state},index)=>{return <th scope="col" key={chosen[index]}>
             {watch?<><Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>{watch.title}</Link>{watch.sale_state!=='available'&&<Badge tone="warning">{saleStateLabel(watch.sale_state,t)}</Badge>}{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</>:state==='loading'?t.loading:state==='unchecked'?t.compareUnchecked:t.listingUnavailable}
           </th>;})}</tr></thead>
