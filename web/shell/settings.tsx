@@ -80,7 +80,7 @@ export function SettingsPage() {
       </Card></section>
       <section id="settings-appearance"><Card className="grid gap-3"><h2 className="bt-heading">{appearance}</h2>
         <Segmented disabled={!running} className="bt-settings-themes" label={appearance} value={theme} locale={locale} onValueChange={next => {if (next !== theme) cycleTheme();}}
-          options={(['light','dark'] as const).map(mode => ({value:mode,icon:<span className="bt-settings-shot" data-theme={mode} aria-hidden="true"><span className="bt-settings-shot-rail"><i data-on/><i/><i/></span><span className="bt-settings-shot-tray"><span className="bt-settings-shot-card"><b/><i/><i data-short/></span><span className="bt-settings-shot-bar"><em/><i/></span></span></span>,label:<span className="bt-settings-theme-label">{mode === 'light' ? <Sun aria-hidden="true"/> : <Moon aria-hidden="true"/>}{mode === 'light' ? (ar ? 'فاتح' : 'Light') : (ar ? 'داكن' : 'Dark')}</span>}))}/>
+          options={(['light','dark'] as const).map(mode => ({value:mode,icon:<span className="bt-settings-shot" data-theme={mode} aria-hidden="true"><span className="bt-settings-shot-rail"><i data-on/><i/><i/></span><span className="bt-settings-shot-tray"><span className="bt-settings-shot-sheet"><b/><i/><i data-short/></span><span className="bt-settings-shot-bar"><em/><i/></span></span></span>,label:<span className="bt-settings-theme-label">{mode === 'light' ? <Sun aria-hidden="true"/> : <Moon aria-hidden="true"/>}{mode === 'light' ? (ar ? 'فاتح' : 'Light') : (ar ? 'داكن' : 'Dark')}</span>}))}/>
         <p className="bt-text">{ar ? 'تُحفظ تفضيلات المظهر واللغة في هذا المتصفح.' : 'Appearance and language are kept in this browser.'}</p>
       </Card></section>
     </div></div></AnswerArrival></PageBody>

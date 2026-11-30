@@ -17,6 +17,7 @@ import { BuyerCounter, CounterNote, SellerCounter } from './counter';
 import { PrivateMinimums } from './minimums';
 import { HowOffersWork } from './how';
 import { QuoteDesk, QuoteGate, QuoteLoading, QuoteRefresh, QuoteScope, QuoteFailure, SamplePolicy, fill, returnPath, useQuoteCopy, useQuoteScope, quoteBase, post, expiry } from '@/features/pricing/quote-shared';
+import { retryFailed } from '@/lib/retry';
 
 type Listing={id:string;revision:number;status:string;facts:{brand:string;model:string;currency:'USD'|'LBP';price_minor:number|null;sale_mode:string};is_demo:boolean};
 type Availability={listing_id:string;status:string;sale_mode:string};
@@ -54,7 +55,7 @@ function Make({listingId,onSaved}:{listingId:string;onSaved:()=>void}){
  const askingMinor=listing?.facts.price_minor,asking=askingMinor!=null?fill(t.askingPrice,{price:formatUsd(askingMinor,locale)}):undefined;
  const failure=source.error||availability.error;
  return <div data-offer-compose><Card className="l14-stack"><h2 className="bt-heading">{t.newOffer}</h2>
-  {source.isPending||availability.isPending?<QuoteLoading/>:failure?<QuoteFailure error={failure} retry={()=>{void source.refetch();void availability.refetch();}}/>:open?<>
+  {source.isPending||availability.isPending?<QuoteLoading/>:failure?<QuoteFailure error={failure} retry={()=>void retryFailed(source,availability)}/>:open?<>
    <p className="bt-text">{listing.facts.brand} · {listing.facts.model}</p>
    {listing.is_demo&&<div className="l14-row"><Badge>{t.sampleListing}</Badge></div>}
    <form className="l14-form" noValidate onSubmit={event=>{event.preventDefault();review();}}>

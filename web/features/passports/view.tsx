@@ -1,6 +1,5 @@
 'use client';
-import { Badge, Button, Card, CardHead, Facts, Skeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
-import { Notice } from '@beirut-time/ui';
+import { Badge, Button, Card, CardHead, Facts, Notice, Skeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { SAMPLE_ISSUER_ID, type PassportState } from '../../../packages/contracts-trust/passports/v1';
