@@ -71,12 +71,12 @@ class FactorEngine:
 
     def receipt(self, state, authority, result, command):
         return {'session_id': authority.session_id, 'generation': state.get('generation'),
-                'binding': self.lookup_binding(command), 'result': result}
+                'binding': self.lookup_binding(command), 'result': result, 'expires': result.pop('proof_expires', None)}
 
     def lookup_binding(self, command):
         return self.digest(json.dumps(command.model_dump(exclude={'proof'}), sort_keys=True))
 
-    def read_receipt(self, command, sealed, state, authority):
+    def read_receipt(self, command, sealed, state, authority, now):
         receipt = self.open(command.subject_id, sealed)
         result = receipt['result']
         private = command.kind == 'consume' or any(key in result for key in ('secret', 'recovery_codes', 'proof_id'))
@@ -85,6 +85,8 @@ class FactorEngine:
                 or authority.session_id == state.get('blocked_session')
                 or (private and receipt['session_id'] != authority.session_id)):
             raise Rejected('denied')
+        if command.kind == 'consume' and now >= (receipt.get('expires') or 0):
+            raise Rejected('expired')
         if result['state'] == 'pending' and state['status'] == 'empty':
             return dict(result, state='sign_in_required', revision=state['revision'],
                         pending_reason=None, next_actor=None, next_review_at=None)
@@ -147,7 +149,8 @@ class FactorEngine:
             if now >= proof['expires']:
                 raise Rejected('expired')
             del s['proofs'][c.proof_id]
-            return {'state': 'consumed'}
+            # Kept in the sealed receipt only, never in the answer: a retry may not outlive the proof it spent.
+            return {'state': 'consumed', 'proof_expires': proof['expires']}
         raise Rejected('denied')
 
     def verify(self, state, supplied, now, recovery=True):
@@ -204,7 +207,7 @@ class FactorStore(FactorEngine):
         if not row:
             raise Rejected('unavailable')
         state = self.open(command.subject_id, row[1])
-        return self.read_receipt(command, row[0], state, authority)
+        return self.read_receipt(command, row[0], state, authority, int(self.clock()))
 
     def committed(self, command, authority):
         row = self.db.execute('''SELECT o.digest,o.result,f.data FROM operations o JOIN factors f
@@ -214,7 +217,7 @@ class FactorStore(FactorEngine):
             return None
         if not hmac.compare_digest(row[0], self.digest(command.model_dump_json())):
             raise Rejected('conflict')
-        return self.read_receipt(command, row[1], self.open(command.subject_id, row[2]), authority)
+        return self.read_receipt(command, row[1], self.open(command.subject_id, row[2]), authority, int(self.clock()))
 
     def execute(self, command):
         authority = self.admit(command)
@@ -247,7 +250,7 @@ class FactorStore(FactorEngine):
             if prior:
                 if not hmac.compare_digest(prior[0], payload):
                     raise Rejected('conflict')
-                result = self.read_receipt(command, prior[1], state, authority)
+                result = self.read_receipt(command, prior[1], state, authority, int(self.clock()))
             else:
                 if state['revision'] != command.expected_revision:
                     raise Rejected('stale_revision')
