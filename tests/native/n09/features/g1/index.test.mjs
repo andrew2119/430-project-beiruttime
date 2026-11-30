@@ -224,7 +224,7 @@ test('audit recovery retries only its named source panel in each language', asyn
       const clicked = [];
       const panels = ['Order records', locale==='ar'?'سجلات المراجعة':'Review records', 'Service records']
         .map(name=>({getAttribute:()=>name,querySelectorAll:()=>[{
-          textContent:locale==='ar'?'أعد المحاولة':'Retry',disabled:false,click:()=>clicked.push(name),
+          textContent:locale==='ar'?'حدّث':'Refresh',disabled:false,click:()=>clicked.push(name),
         }]}));
       globalThis.document = {querySelectorAll:()=>panels};
       await retryTrust({cell:{locale},page:{evaluate:(fn,arg)=>fn(arg)}});

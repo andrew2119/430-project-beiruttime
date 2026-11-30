@@ -1,10 +1,10 @@
 'use client';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import Image from 'next/image';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Segmented, Radio, Skeleton, AnimatedList, Textarea, State } from '@beirut-time/ui';
-import { formatUsd } from '@beirut-time/ui/foundation';
+import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Radio, Skeleton, AnimatedList, Textarea, State } from '@beirut-time/ui';
+import { formatUsd, Segmented } from '@beirut-time/ui/foundation';
 import type { Brand, Component, Configuration, EngravingDetails, Kind, Localized, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
@@ -24,11 +24,6 @@ import en from './en.json';
 import ar from './ar.json';
 import { LISTS } from './lists';
 
-// Part tabs sit in even rows, never one tab alone on a row: up to five a row on a wide pane, three on a narrow one.
-function tabRows(count:number){
-  const columns=(most:number)=>Math.ceil(count/Math.ceil(count/most));
-  return {'--bo-tabs-wide':columns(5),'--bo-tabs-narrow':columns(3)} as CSSProperties;
-}
 // The parts a buyer can personalize, shown while no brand offers them yet.
 const EXPLAINED_PARTS: Component[] = ['case','bezel','crystal','dial','markers','hands','crown','strap'];
 type Copy = typeof en;
@@ -287,7 +282,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
             <ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
           </div>}
           {!base||!caliber?((!!brand||!!listedBrands.length)&&<p className="bo-empty">{t.noSelection}</p>):!activePart?(!catalogQuery.isLoading&&<p className="bo-empty">{t.empty}</p>):<>
-            <div className="bo-categories" inert={busy} style={tabRows(parts.length)}><Segmented aria-label={t.chooseCategory} value={activePart} onChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
+            <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={activePart} locale={locale} onValueChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
             {groups.map(group=>group.kind==='engraving'?<fieldset key={`${activePart}:${group.kind}`} className="bo-options" disabled={busy}><legend>{l.groups[group.kind]}</legend>
               {group.options.map(option=>option.kind==='engraving'&&<EngravingField key={option.id} option={option} locale={locale} t={t}
                 value={typed[choiceKey(option)]??saved.get(choiceKey(option))?.engraving_text??''} typed={typed[choiceKey(option)]!==undefined}

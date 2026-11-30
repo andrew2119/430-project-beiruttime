@@ -17,12 +17,6 @@
 .bo-categories{min-inline-size:0}
 /* The long introduction wraps inside the header card instead of being cut to one line. */
 .bo-page .hx-count{white-space:normal;overflow:visible}
-/* Even rows of equal tabs (counts come from tabRows in view.tsx); on a phone the rows sit far enough apart that the
-   44 px touch areas of two rows never overlap. */
-.bo-categories{container-type:inline-size}
-.bo-categories .pg-toggle{display:grid;grid-template-columns:repeat(var(--bo-tabs-narrow,3),minmax(0,1fr));row-gap:calc(0.125rem + 2 * var(--_seg-slop,0px));inline-size:100%;max-inline-size:100%}
-.bo-categories .pg-toggle-item{min-inline-size:0;padding-inline:0.5rem}
-@container(min-width:30rem){.bo-categories .pg-toggle{grid-template-columns:repeat(var(--bo-tabs-wide,5),minmax(0,1fr))}}
 .bo-options{border:0;margin:0;padding:0;min-inline-size:0}
 .bo-options legend{padding:0;margin-block-end:var(--ds-space-3);font-size:0.75rem;font-weight:var(--ds-weight-strong);color:var(--muted-foreground)}
 .bo-options .pg-list{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-3)}

@@ -203,6 +203,27 @@ test('a raise committed on a branch, or on main after the first record, stays he
   assert.throws(() => acceptedOneSystem(unanchored.root), /read from main/);
 });
 
+test('only the foundation Segmented draws a toggle, a tab row or a segmented choice', () => {
+  const from = (module, name, body) => `import { ${name} } from '${module}'; export function Part() { return ${body}; }`;
+  // Every older part counts, whichever path or local name brings it in.
+  fails('web/features/review/view.tsx', from('@/shell/foundation/page', 'HeaderTabs', '<HeaderTabs items={[]} />'), 'second-tab-row');
+  fails('web/features/review/view.tsx', from('@beirut-time/ui', 'HeaderTabs as Tabs', '<Tabs items={[]} />'), 'second-tab-row');
+  fails('web/features/review/view.tsx', from('@beirut-time/ui', 'Segmented', '<Segmented aria-label="View" />'), 'second-tab-row');
+  fails('packages/ui/src/review.tsx', from('./segmented', 'SegmentedGroup', '<SegmentedGroup />'), 'second-tab-row');
+  fails('packages/ui/src/review.tsx', from('./segmented', 'SegmentedItem', '<SegmentedItem />'), 'second-tab-row');
+  const spaced = (module, body) => `import * as Parts from '${module}'; export function Part() { return ${body}; }`;
+  fails('web/features/review/view.tsx', spaced('@/shell/foundation/page', '<Parts.HeaderTabs items={[]} />'), 'second-tab-row');
+  fails('web/features/review/view.tsx', spaced('@beirut-time/ui', '<Parts.Segmented aria-label="View" />'), 'second-tab-row');
+  fails('web/features/review/view.tsx', page('<div role="radiogroup" aria-label="View"><button type="button">One</button></div>'), 'second-tab-row');
+  fails('web/features/review/view.tsx', page('<div role="radiogroup" aria-label="View">{[1].map(item => <span key={item} role="radio" aria-checked="false">{item}</span>)}</div>'), 'second-tab-row');
+  // A list of radios is not a row.
+  passes('web/features/review/view.tsx', page('<div role="radiogroup" aria-label="Method"><Choice value="card" /></div>'));
+  passes('web/features/review/view.tsx', spaced('@beirut-time/ui/foundation', '<Parts.Segmented label="View" value="one" options={[]} />'));
+  // The foundation's row is the one allowed, and an on/off setting is a Switch.
+  passes('web/features/review/view.tsx', page('<Segmented label="View" value="one" options={[]} onValueChange={() => {}} />'));
+  passes('web/features/review/view.tsx', from('@beirut-time/ui/foundation', 'Switch', '<Switch aria-label="Alerts" />'));
+});
+
 test('the rulebook names every one-system count in the rule it enforces', () => {
   const law = readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8');
   for (const [check, id] of Object.entries(ONE_SYSTEM_CHECKS)) {

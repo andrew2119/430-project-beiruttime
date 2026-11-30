@@ -5,6 +5,9 @@ import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import './rebuilt.css';
 import { useRouter } from 'next/navigation';
 import { Button, ButtonLink, Card, Fold, Input, Segmented, StatusBadge } from '@beirut-time/ui/foundation';
+import { KeyRound, LogIn, UserPlus } from 'lucide-react';
+
+const MODE_ICONS={signin:<LogIn/>,register:<UserPlus/>,recovery:<KeyRound/>};
 import { request, ApiError } from '@/lib/api/client';
 import { discoveryApi } from '@/features/discovery/api';
 import { ContactDetailsPanel } from '@/features/business/contacts';
@@ -178,7 +181,7 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
         {sessionState === 'restoring' && <p role="status">{t.loading}</p>}
         {sessionState === 'unavailable' && <div className="account-feedback" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={()=>{setError(null);void refreshSession().catch(setError);}}>{t.retry}</Button></div>}
         {session ? <div className="account-stack"><p>{session.account.display_name}</p><p><bdi>{session.account.email}</bdi></p><div className="account-actions"><SellerOffer key={session.access_fingerprint} fingerprint={session.access_fingerprint}/></div><p><Link className={textLink} href={`/${locale}/consent`}>{t.consentLink}</Link></p><Button raised variant="outline" disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div> : sample ? sessionState === 'signed-out' && <SampleTabSignedOut set={sample.set} role={sample.role}/> : <>
-          <div className="identity-tabs" inert={pending}><Segmented locale={locale} disabled={pending} value={mode} label={t.profile} options={(['signin','register','recovery'] as const).map(value=>({value,label:t[value]}))} onValueChange={value=>{setMode(value as Mode);setError(null);setMessage('');}}/></div>
+          <div className="identity-tabs" inert={pending}><Segmented locale={locale} disabled={pending} value={mode} label={t.profile} options={(['signin','register','recovery'] as const).map(value=>({value,label:t[value],icon:MODE_ICONS[value]}))} onValueChange={value=>{setMode(value as Mode);setError(null);setMessage('');}}/></div>
           {mode==='recovery' && <p className="identity-muted">{t.recoveryIntro}</p>}
           <form key={mode} method="post" onSubmit={submit} className="account-form" aria-busy={pending}>
             {mode==='register' && <Input label={t.name} name="display_name" autoComplete="name" required/>}
