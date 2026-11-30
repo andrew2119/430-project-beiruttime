@@ -315,13 +315,6 @@
       "bt-style-opaque": 23
     }
   },
-  "web/styles/ar.css": {
-    "sha256": "fb0534bb9a993c4a9f0ac57adb009aca7448b5b4e97ee082a6f490cb6ac79f3e",
-    "counts": {
-      "bt-motion-owner": 2,
-      "bt-touch-hover": 3
-    }
-  },
   "web/styles/auth.css": {
     "sha256": "6adab4a038b03c3da036437758dfdabd5c91fc4158a96a207dd17342c6adc1bd",
     "counts": {
