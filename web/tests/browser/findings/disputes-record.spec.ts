@@ -3,6 +3,7 @@ import {expect,test,type Page} from '@playwright/test';
 import {copy} from '../../../features/disputes/copy';
 import {BUYER,OPERATOR,serveOperations} from '../fixtures/operations';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
+import {wrappedChoices} from '../helpers/choice-rows';
 import {shot} from '../visual/shot';
 
 /**
@@ -94,6 +95,11 @@ for(const {locale,theme} of PREFERENCES){
    await expect(cards).toHaveCount(2);
    await expect(page.getByRole('radio',{name:t.reviewing,exact:true}),'reviewing is for reviewers').toHaveCount(0);
    await expect(main.locator('input, select, textarea'),'nothing to type to find an order').toHaveCount(0);
+   const [card,title,views]=(await Promise.all([main.locator('header.hx-head'),main.getByRole('heading',{level:1}),main.getByRole('radiogroup',{name:t.views})].map(part=>part.boundingBox()))).map(box=>box!);
+   expect(card.y+card.height-views.y-views.height,'the view switch keeps the bottom space of its card').toBeGreaterThanOrEqual(8);
+   const startEdge=(box:typeof card)=>locale==='ar'?box.x+box.width:box.x;
+   expect(Math.abs(startEdge(views)-startEdge(title)),'the view switch lines up with the title').toBeLessThanOrEqual(1);
+   expect(await wrappedChoices(page),'no view name breaks').toEqual([]);
    expect(await fits(page)).toBe(true);
    await shot(page,`disputes-list-${locale}-${theme}-${width}`,{fullPage:true});
 
@@ -144,6 +150,9 @@ for(const {locale,theme} of PREFERENCES){
    expect(seen.claims).toBe(1);
    await main.getByLabel(t.amount).fill('٤٠٠');
    await main.getByLabel(t.reason).fill('The file shows the crack on arrival.');
+   const decisions=main.getByRole('radiogroup',{name:t.action});
+   for(const name of [t.actions.refund,t.actions.release])await expect(decisions.getByRole('radio',{name,exact:true}),'both decisions are offered').toBeVisible();
+   expect(await wrappedChoices(page),'no view or action name breaks').toEqual([]);
    await expect(main.locator('select'),'choices are tabs, never a dropdown').toHaveCount(0);
    expect(await fits(page)).toBe(true);
    await shot(page,`disputes-review-${locale}-${theme}-${width}`,{fullPage:true});
