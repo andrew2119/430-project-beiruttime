@@ -55,5 +55,5 @@
 @media(hover:hover) and (pointer:fine){.bo-option:hover{transform:translateY(-0.0625rem)}.bo-option:not([data-selected=true]):hover{box-shadow:var(--ds-shadow-medium)}}
 @container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}.bo-binding{grid-template-columns:minmax(0,1fr)}}
 /* On a phone the watch sits beside its note, so the part tabs stay on the first screen. */
-@container(max-width:30rem){.bo-showcase{grid-template-columns:11rem minmax(0,1fr);align-items:center}.bo-stage{padding:var(--ds-space-2)}}
+@container(max-width:30rem){.bo-layout{gap:var(--ds-space-3)}.bo-showcase{grid-template-columns:8rem minmax(0,1fr);align-items:center}.bo-stage{padding:var(--ds-space-1)}}
 @media(prefers-reduced-motion:reduce){.bo-option{transition:none}.bo-option:hover{transform:none}}
