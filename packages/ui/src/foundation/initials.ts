@@ -9,10 +9,8 @@ export function initialsOf(name:string): string[] {
   return chosen.map(word => [...current.segment(word.toUpperCase())][0]?.segment ?? '').filter(Boolean);
 }
 
-/** `localPreview` is for a picture this page read into memory itself: raster data only, never markup. */
-export function usableImageSource(src:string | null | undefined, localPreview = false): string | undefined {
+export function usableImageSource(src:string | null | undefined): string | undefined {
   if (!src) return undefined;
-  if (localPreview && /^data:image\/(?:jpeg|png|webp);base64,/.test(src)) return src;
   if (src.startsWith('/') && !src.startsWith('//')) return src;
   try {const url = new URL(src); return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) ? url.href : undefined;} catch {return undefined;}
 }

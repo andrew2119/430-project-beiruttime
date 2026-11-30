@@ -247,6 +247,7 @@
         "root-import": 1
       },
       "web/features/listing-editor/editor.tsx": {
+        "flat-action": 23,
         "root-import": 1
       },
       "web/features/listing-editor/list-view.tsx": {
@@ -258,6 +259,10 @@
       },
       "web/features/listing-editor/styles.css": {
         "dashed-button": 1
+      },
+      "web/features/listing-lifecycle/view.tsx": {
+        "flat-action": 5,
+        "root-import": 1
       },
       "web/features/listing-questions/view.tsx": {
         "flat-action": 18

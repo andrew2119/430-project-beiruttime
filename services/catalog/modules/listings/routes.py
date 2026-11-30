@@ -84,8 +84,7 @@ async def own(request: Request, limit: int = Query(30, ge=1, le=50), before: UUI
             rows = await tx.fetch(
                 """SELECT * FROM catalog_listings WHERE
               (($2::uuid IS NULL AND owner_subject_id=$1 AND organization_id IS NULL) OR organization_id=$2)
-              AND ($3::uuid IS NULL OR (created_at,id) < (SELECT created_at,id FROM catalog_listings WHERE id=$3))
-              ORDER BY created_at DESC,id DESC LIMIT $4""",
+              AND ($3::uuid IS NULL OR id < $3) ORDER BY id DESC LIMIT $4""",
                 person.actor.subject_id,
                 person.actor.organization_id,
                 before,

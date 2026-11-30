@@ -152,7 +152,7 @@ export function TipBubble({ tip }: { tip: Tip | null }) {
 
 
 export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
-  const [fit, setFit] = React.useState<"" | "tight" | "squeeze" | "wrap">("");
+  const [fit, setFit] = React.useState<"" | "tight" | "squeeze">("");
   const check = React.useCallback(() => {
     const el = row.current;
     const wrap = el?.closest<HTMLElement>(".hx-wrap");
@@ -167,23 +167,16 @@ export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
     const em = title.scrollWidth / (parseFloat(getComputedStyle(title).fontSize) || 20);
     const kids = [...actions.children].filter((k) => getComputedStyle(k).display !== "none") as HTMLElement[];
     let need = Math.max(0, kids.length - 1) * (parseFloat(getComputedStyle(actions).columnGap) || 0);
-    // What the actions still take once the primary label has shortened to a few letters.
-    let least = need;
     for (const k of kids) {
       const cs = getComputedStyle(k);
-      const width = k.getBoundingClientRect().width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
-      need += width;
-      least += width;
+      need += k.getBoundingClientRect().width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
       k.querySelectorAll<HTMLElement>(".hx-act-label").forEach((l) => {
-        if (l.offsetParent === null) return;
-        need += l.scrollWidth - l.clientWidth;
-        if (k.classList.contains("hx-act-primary")) least -= Math.max(0, l.clientWidth - 24);
+        if (l.offsetParent !== null) need += l.scrollWidth - l.clientWidth;
       });
     }
     const room = el.clientWidth;
     if (was !== null) el.setAttribute("data-fit", was);
-    // A name too long for one line wraps to two instead of losing its end.
-    setFit(em * 20 + 12 + need <= room ? "" : em * 18 + 8 + need <= room ? "tight" : em * 18 + 8 + least <= room ? "squeeze" : "wrap");
+    setFit(em * 20 + 12 + need <= room ? "" : em * 18 + 8 + need <= room ? "tight" : "squeeze");
   }, [row]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- measures the title row after layout, then picks how the title fits (the lab's own measure-then-draw step)
   React.useLayoutEffect(check);

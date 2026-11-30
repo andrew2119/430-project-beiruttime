@@ -77,7 +77,7 @@ async def confirm(pricing, row):
     if isinstance(outcome, dict):
         if outcome.get("status") == "denied":
             return "reconciliation", "pricing_commitment_refused", None
-        if "status" in outcome and outcome.get("status") not in ("succeeded", "valid"):
+        if "status" in outcome and outcome.get("status") not in ("committed", "succeeded", "valid"):
             return "pending", "pricing_commitment_unavailable", None
     validation = await pricing.request(
         "GET", f"/internal/v3/quotes/{row['quote_id']}/validation?buyer_id={body['buyer_id']}", headers=headers,

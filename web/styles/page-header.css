@@ -1148,12 +1148,11 @@ a.hx-tab { text-decoration: none; }
   .hx-tip { animation: none; }
 }
 
-/* The phone title line stays ONE line while the title fits. When it does not
-   fit beside the actions at 20 px, "tight" sets it at 18 px with an 8 gap, and
-   "squeeze" also lets the primary label shorten with an ellipsis; a name too
-   long even then ("wrap") takes two lines at 18 px rather than lose its end
-   (header-tips.tsx measures, from natural widths). A detail title (with a
-   cover) keeps its two-line clamp. A primary action's short phone label
+/* The phone title line stays ONE line. The title never
+   wraps; when it does not fit beside the actions at 20 px, "tight" sets it at
+   18 px with an 8 gap, and "squeeze" also lets the primary label shorten with
+   an ellipsis (page-header.tsx measures, from natural widths). A detail title
+   (with a cover) keeps its two-line clamp. A primary action's short phone label
    (`phoneLabel`) replaces its label on a phone. */
 .hx-act-label-phone { display: none; }
 @container hx (max-width: 30rem) {
@@ -1178,14 +1177,5 @@ a.hx-tab { text-decoration: none; }
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .hx-titlerow[data-fit="wrap"]:not([data-media]) .hx-title {
-    display: -webkit-box;
-    margin-block-end: 0;
-    padding-block-end: 0;
-    overflow-wrap: anywhere;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
 }
