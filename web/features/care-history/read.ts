@@ -1,0 +1,64 @@
+import { definePageRead } from '@/lib/page-speed/definition';
+import { ApiError } from '@/lib/api/client';
+import { authenticatedRequest } from '@/features/identity/session';
+import { isAccessDenied } from '@/features/authorized-work/words';
+import type { AssessedQuote } from '@contracts/contracts-pricing/quotes/assessed';
+
+const orders = '/api/web/v1/orders/v1/orders';
+const history = '/api/web/v1/service-operations/v1/history/mine';
+const pricing = '/api/web/v1/pricing/v1';
+// Jobs are asked about a few at a time, so a long list never floods the services behind it.
+const AT_ONCE = 3;
+
+export type CareKind = 'service_job' | 'customization_job';
+export type Part = {reference:string;quantity:number;disposition:'installed'|'consumed'|'removed_return'|'unused_return'};
+export type Finished = {checked_at:string;quote_id:string;business_name:string|null;parts:Part[]};
+/** What the customer accepted: the work it covers and the warranty terms the shop gave with it. */
+export type Agreement = {work:string[];terms:string};
+export type FinishedJob = {id:string;kind:CareKind;finished:Finished;agreement:Agreement|null};
+/** `incomplete` means at least one job could not be asked about, so the list may be missing one. */
+export type CareHistory = {jobs:FinishedJob[];incomplete:boolean};
+
+async function agreementOf(signal:AbortSignal,fingerprint:string,kind:CareKind,quote:string):Promise<Agreement|null> {
+  const desks = kind === 'customization_job' ? ['brand-quotes','repair-quotes'] : ['repair-quotes','brand-quotes'];
+  for (const desk of desks) {
+    try {
+      const answer = await authenticatedRequest<AssessedQuote>(`${pricing}/${desk}/${encodeURIComponent(quote)}`,{signal,accessFingerprint:fingerprint});
+      const accepted = answer.decision?.selected_line_ids;
+      if (!accepted) return null;
+      return {work:answer.lines.filter(line=>line.mandatory || accepted.includes(line.id)).map(line=>line.label),terms:answer.warranty_terms};
+    } catch (error) {
+      if (signal.aborted) throw error;
+      // Only "not at this desk" is worth asking the other one.
+      if (!(error instanceof ApiError && error.status === 404)) return null;
+    }
+  }
+  return null;
+}
+
+export const careHistoryRead = definePageRead({
+  key:(fingerprint:string)=>['care-history.v1',fingerprint],
+  ask:async(signal:AbortSignal,fingerprint:string):Promise<CareHistory>=>{
+    const list = await authenticatedRequest<{items:{id:string;order_kind:string}[]}>(orders,{signal,accessFingerprint:fingerprint});
+    const care = list.items.filter((order):order is {id:string;order_kind:CareKind}=>order.order_kind === 'service_job' || order.order_kind === 'customization_job');
+    const jobs:FinishedJob[] = [];
+    let incomplete = false;
+    for (let start = 0; start < care.length; start += AT_ONCE) {
+      await Promise.all(care.slice(start,start + AT_ONCE).map(async order=>{
+        let finished:Finished|null;
+        try {
+          finished = (await authenticatedRequest<{finished:Finished|null}>(`${history}/${encodeURIComponent(order.id)}`,{signal,accessFingerprint:fingerprint})).finished;
+        } catch (error) {
+          if (signal.aborted || isAccessDenied(error)) throw error;
+          incomplete = true;
+          return;
+        }
+        if (finished) jobs.push({id:order.id,kind:order.order_kind,finished,agreement:await agreementOf(signal,fingerprint,order.order_kind,finished.quote_id)});
+      }));
+    }
+    // Newest finished work first.
+    jobs.sort((a,b)=>Date.parse(b.finished.checked_at) - Date.parse(a.finished.checked_at));
+    return {jobs,incomplete};
+  },
+  warm:'open-only',fresh:0,
+});
