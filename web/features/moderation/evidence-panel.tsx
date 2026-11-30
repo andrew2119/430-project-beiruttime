@@ -1,10 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { FormSelect } from '../business/form-select';
-import { BidiReference, Button, Card, Input } from '@beirut-time/ui';
+import { Button, Card, Label, formatNumber } from '@beirut-time/ui/foundation';
 import { ApiError } from '@/lib/api/client';
 import { mutation, operationsRequest } from './api';
-import { CommandState, LoadState, useCommand, useCopy, useResource } from './common';
+import { Choice, CommandState, LoadState, useCommand, useCopy, useResource } from './common';
 
 type Evidence = {id:string;kind:string;media_type:string;size:number};
 function asBase64(file:File):Promise<string> {
@@ -52,6 +51,6 @@ export default function EvidencePanel({token,id,revision,query,onChange}:{token:
       return true;
     });
   }
-  return <Card><h2>{t('privateEvidence')}</h2><p className="ops-muted">{t('privateEvidenceHint')}</p><LoadState loading={resource.loading} error={resource.error} refresh={resource.refresh}/><ul className="ops-records">{resource.data?.items.map(item=><li key={item.id}><div><p>{t(item.kind)} · {item.size.toLocaleString(locale)} B</p><BidiReference>{item.id}</BidiReference></div><Button type="button" variant="outline" disabled={command.pending} onClick={()=>void download(item)}>{t('downloadPrivate')}</Button></li>)}</ul>
-    <form className="ops-form" onSubmit={upload} aria-busy={command.pending}><fieldset className="ops-form-fields" disabled={command.pending}><label>{t('evidenceKind')}<FormSelect value={kind} onChange={event=>setKind(event.target.value)}><option value="condition_photo">{t('condition_photo')}</option><option value="prior_owner_record">{t('prior_owner_record')}</option></FormSelect></label><label>{t('privateFile')}<Input type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" onChange={event=>setFile(event.target.files?.[0]??null)}/></label><Button chonk type="submit" disabled={!file||command.pending}>{t('attachPrivate')}</Button></fieldset></form><CommandState {...command} successKey={lastAction==='download'?'downloadReady':'saved'}/></Card>;
+  return <Card><h2>{t('privateEvidence')}</h2><p className="ops-muted">{t('privateEvidenceHint')}</p><LoadState loading={resource.loading} error={resource.error} refresh={resource.refresh}/><ul className="ops-records">{resource.data?.items.map((item,index)=><li key={item.id}><div><p>{formatNumber(index+1,locale)}. {t(item.kind)} · {formatNumber(item.size,locale)} B</p></div><Button raised type="button" variant="outline" disabled={command.pending} onClick={()=>void download(item)}>{t('downloadPrivate')}</Button></li>)}</ul>
+    <form className="ops-form" onSubmit={upload} aria-busy={command.pending}><fieldset className="ops-form-fields" disabled={command.pending}><Choice label={t('evidenceKind')} value={kind} onChange={setKind} options={['condition_photo','prior_owner_record'].map(value=>({value,label:t(value)}))}/><Label htmlFor="intake-private-file">{t('privateFile')}</Label><input id="intake-private-file" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" onChange={event=>setFile(event.target.files?.[0]??null)}/><Button raised type="submit" disabled={!file||command.pending}>{t('attachPrivate')}</Button></fieldset></form><CommandState pending={command.pending} error={command.error} saved={command.saved} successKey={lastAction==='download'?'downloadReady':'saved'}/></Card>;
 }

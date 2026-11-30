@@ -22,7 +22,7 @@ vi.mock('@beirut-time/ui/foundation', () => ({ Button: 'button', State: 'output'
 vi.mock('./operation-v2', () => ({ BusinessOperation: class { constructor() { return { ...harness.operation, id: crypto.randomUUID() }; } } }));
 vi.mock('./components', () => ({
   Feedback: 'output',
-  useCopy: () => ({ save: 'Save', newAction: 'New action', retry: 'Retry', recoverAction: 'Recover' }),
+  useCopy: () => ({ save: 'Save', editRetry: 'Edit and try again', newAction: 'New action', retry: 'Retry', recoverAction: 'Recover' }),
   useAction: () => ({ pending: harness.pending, error: null, run: (invoke: () => Promise<void>) => {
     harness.pending = true;
     harness.running = invoke().catch(() => {}).finally(() => { harness.pending = false; });
@@ -45,39 +45,36 @@ beforeEach(() => {
   vi.stubGlobal('FormData', class extends NativeFormData { constructor() { super(); } });
 });
 
-it.each(['retry', 'recover'])('protects the original reference when %s after rejection becomes uncertain', async mode => {
+it('treats a refusal of the first attempt as final and hands the fields back', async () => {
   const submit = vi.fn().mockRejectedValueOnce(new ApiError(409, 'stale_revision', ''));
   const onPending = vi.fn(), onComplete = vi.fn();
   const render = () => {
     harness.index = 0;
     return elements(CommandForm({ children: null, submit, onPending, onComplete }));
   };
-  const button = (nodes: ReturnType<typeof render>, label: string) => nodes.find(node => node.type === 'button' && node.props.children === label)!;
-  const form = render().find(node => node.type === 'form')!;
-  (form.props.onSubmit as (event: unknown) => void)({ preventDefault() {}, currentTarget: {} });
+  const button = (nodes: ReturnType<typeof render>, label: string) => nodes.find(node => node.type === 'button' && node.props.children === label);
+  const start = () => (render().find(node => node.type === 'form')!.props.onSubmit as (event: unknown) => void)({ preventDefault() {}, currentTarget: {} });
+  start();
   await harness.running;
-  const reset = button(render(), 'New action');
-  expect(reset).toBeDefined();
-  expect(onPending).toHaveBeenLastCalledWith(false, expect.any(String));
-  let fail!: (error: unknown) => void;
-  const uncertain = new Promise<never>((_, reject) => { fail = reject; });
-  if (mode === 'retry') submit.mockReturnValueOnce(uncertain);
-  else harness.operation.recover.mockReturnValueOnce(uncertain);
-  (button(render(), mode === 'retry' ? 'Retry' : 'Recover').props.onClick as () => void)();
-  expect(onPending).toHaveBeenLastCalledWith(true, expect.any(String), expect.any(Object));
-  (reset.props.onClick as () => void)();
-  expect(harness.operation.dispose).not.toHaveBeenCalled();
-  expect(button(render(), 'New action')).toBeUndefined();
-  fail(new TypeError('Response unavailable'));
+  const first = onPending.mock.calls[0][1];
+  expect(onPending).toHaveBeenLastCalledWith(false, first);
+  expect(harness.operation.dispose).toHaveBeenCalledOnce();
+  const nodes = render();
+  for (const label of ['Recover', 'Retry', 'New action']) expect(button(nodes, label)).toBeUndefined();
+  const submitButton = nodes.find(node => node.type === 'button' && node.props.type === 'submit')!;
+  expect(submitButton.props.children).toBe('Edit and try again');
+  expect(submitButton.props.disabled).toBe(false);
+  expect(nodes.find(node => node.type === 'fieldset')!.props.disabled).toBe(false);
+  submit.mockResolvedValueOnce({ operation_id: 'test', operation_state: 'committed', state: 'approved', revision: 2 });
+  start();
   await harness.running;
-  expect(button(render(), 'New action')).toBeUndefined();
-  expect(onPending).toHaveBeenLastCalledWith(true, expect.any(String), expect.any(Object));
-  expect(harness.operation.dispose).not.toHaveBeenCalled();
-  if (mode === 'retry') expect(submit.mock.calls[1]).toEqual(submit.mock.calls[0]);
+  expect(submit).toHaveBeenCalledTimes(2);
+  expect(onPending.mock.calls.at(-1)![1]).not.toBe(first);
+  expect(onComplete).toHaveBeenCalledOnce();
 });
 
 
-it('keeps the second form pending when a rejected first form tries recovery, retry or reset', async () => {
+it('keeps the second form pending when a refused first form is submitted again', async () => {
   const workspace: unknown[] = [], first: unknown[] = [], second: unknown[] = [];
   const mount = <T,>(slots: unknown[], render: () => T) => {
     harness.slots = slots; harness.index = 0;
@@ -98,17 +95,9 @@ it('keeps the second form pending when a rejected first form tries recovery, ret
   expect(pending().busy).toBe(false);
   start(form(second, uncertain)); await harness.running;
   expect(pending().busy).toBe(true);
-  const completed = onComplete.mock.calls.length;
-  const held = form(first, rejected);
-  for (const label of ['Recover', 'Retry', 'New action']) {
-    const control = button(held, label);
-    expect(control.props.disabled).toBe(true);
-    (control.props.onClick as () => void)();
-  }
+  start(form(first, rejected));
   expect(rejected).toHaveBeenCalledTimes(1);
-  expect(harness.operation.recover).not.toHaveBeenCalled();
-  expect(harness.operation.dispose).not.toHaveBeenCalled();
-  expect(onComplete).toHaveBeenCalledTimes(completed);
+  expect(onComplete).not.toHaveBeenCalled();
   expect(pending().busy).toBe(true);
   // Even a duplicate release from the first operation cannot release the second.
   pending().onPending(false, 'test-other-operation');

@@ -1,6 +1,6 @@
 {
   "title": "Buy now",
-  "eyebrow": "Buy now",
+  "eyebrow": "Buy Now",
   "loading": "Checking current state…",
   "unavailable": "A required service is unavailable. No reservation is confirmed.",
   "available": "Reserve it now and pay within the stated deadline",
@@ -34,7 +34,7 @@
   "payBy": "Pay by {time} - {left} left",
   "finishBy": "Finish paying by {time} - {left} left",
   "payEnded": "The time to pay ended on {time}.",
-  "notificationPending": "Your time to pay starts once the payment notice is in your inbox.",
+  "notificationPending": "Your time to pay is counted from the payment notice in your inbox.",
   "awaiting_notification": "Reserved",
   "awaiting_payment": "Awaiting payment",
   "payment_unknown": "Checking payment",

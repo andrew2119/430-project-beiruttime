@@ -87,9 +87,9 @@ const PLACES = [
   { name: 'official-businesses', path: '/business', answers: directory(PRESENTED), spots: ['.business-card h2 + small'] },
   { name: 'official-care', path: `/services?business=${DEALER}`, answers: services(PRESENTED), spots: ['.directory-business h2 + small', '.directory-detail h2 + small'] },
   { name: 'seller-profile', path: `/sellers/${DEALER}`, answers: profile('dealer', PRESENTED), spots: ['main h2.bt-heading + small'] },
-  { name: 'watch-seller', path: '/watches/watch', answers: watch('dealer', PRESENTED), spots: ['.discovery-seller-card h3 + small'] },
+  { name: 'watch-seller', path: '/watches/watch', answers: watch('dealer', PRESENTED), spots: ['.discovery-detail-copy section h3 + small'] },
   // The name a listing stores, which the page prints when the business record cannot be read.
-  { name: 'watch-seller-stored-name', path: '/watches/watch', answers: watch('dealer', `Demonstration ${PRESENTED}`), spots: ['.discovery-seller-card h3 + small'] },
+  { name: 'watch-seller-stored-name', path: '/watches/watch', answers: watch('dealer', `Demonstration ${PRESENTED}`), spots: ['.discovery-detail-copy section h3 + small'] },
 ] as const;
 
 for (const locale of ['en', 'ar'] as const) {

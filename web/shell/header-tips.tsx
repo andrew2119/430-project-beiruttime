@@ -161,11 +161,10 @@ export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
     const title = el.querySelector<HTMLElement>(".hx-title");
     const actions = el.querySelector<HTMLElement>(".hx-actions");
     if (!title || !actions) return setFit("");
-    // Natural one-line width, even while a long title is wrapping.
-    const wrapping = title.style.whiteSpace;
-    title.style.whiteSpace = "nowrap";
+    // Measure the plain one-line row, so the answer never depends on the step already chosen.
+    const was = el.getAttribute("data-fit");
+    el.removeAttribute("data-fit");
     const em = title.scrollWidth / (parseFloat(getComputedStyle(title).fontSize) || 20);
-    title.style.whiteSpace = wrapping;
     const kids = [...actions.children].filter((k) => getComputedStyle(k).display !== "none") as HTMLElement[];
     let need = Math.max(0, kids.length - 1) * (parseFloat(getComputedStyle(actions).columnGap) || 0);
     // What the actions still take once the primary label has shortened to a few letters.
@@ -182,6 +181,7 @@ export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
       });
     }
     const room = el.clientWidth;
+    if (was !== null) el.setAttribute("data-fit", was);
     // A name too long for one line wraps to two instead of losing its end.
     setFit(em * 20 + 12 + need <= room ? "" : em * 18 + 8 + need <= room ? "tight" : em * 18 + 8 + least <= room ? "squeeze" : "wrap");
   }, [row]);

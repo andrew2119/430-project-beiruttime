@@ -14,6 +14,7 @@ describe('safe intended destination',()=>{
     const {safeReturnPath,signInHref}=await import('./session');
     for(const bad of ['https://evil.test','//evil.test','/\\evil.test','/admin','/watches/../../operations/dashboard','/watches/%2e%2e/%2e%2e/operations','/watches/%5cevil','/account#secret','/api/web/v1/identity','javascript:alert(1)'])expect(safeReturnPath(bad)).toBe('/account');
     expect(safeReturnPath('/ar/watches/sample?mode=auction')).toBe('/watches/sample?mode=auction');
+    for(const page of ['/help','/about','/sell','/settings','/auction-policy?listing_id=sample','/offers'])expect(safeReturnPath('/en'+page)).toBe(page);
     expect(signInHref('/buyer','ar')).toBe('/ar/account?next=%2Fbuyer');
     for(const care of ['/care/cleaning','/care/fit','/care/reduction','/care/enlargement'])expect(safeReturnPath(`/en${care}`)).toBe(care);
     expect(safeReturnPath('/careers')).toBe('/account');
@@ -22,9 +23,14 @@ describe('safe intended destination',()=>{
     expect(safeReturnPath('/ar/offers?listing=sample')).toBe('/offers?listing=sample');
     expect(safeReturnPath('/brand-quotes?organization_id=sample')).toBe('/brand-quotes?organization_id=sample');
     expect(safeReturnPath('/repair-quotes')).toBe('/repair-quotes');
-    for(const below of ['/offers/anything','/brand-quotes/anything','/repair-quotes/anything'])expect(safeReturnPath(below)).toBe('/account');
+    for(const below of ['/offers/anything','/brand-quotes/anything','/repair-quotes/anything','/reviews/anything'])expect(safeReturnPath(below)).toBe('/account');
     expect(safeReturnPath('/ar/seller/payouts?organization_id=sample')).toBe('/seller/payouts?organization_id=sample');
     for(const below of ['/receipts/anything','/refunds/anything','/seller/payouts/anything'])expect(safeReturnPath(below)).toBe('/account');
+    expect(safeReturnPath('/ar/seller/withdrawals?listing=sample&organization_id=sample')).toBe('/seller/withdrawals?listing=sample&organization_id=sample');
+    expect(safeReturnPath('/seller/lifecycle?organization_id=sample')).toBe('/seller/lifecycle?organization_id=sample');
+    for(const below of ['/seller/withdrawals/anything','/seller/lifecycle/anything'])expect(safeReturnPath(below)).toBe('/account');
+    expect(safeReturnPath('/ar/receipts?organization_id=sample')).toBe('/receipts?organization_id=sample');
+    expect(signInHref('/reviews','ar')).toBe('/ar/account?next=%2Freviews');
   });
 });
 it('coalesces refresh and retains credentials only in module memory',async()=>{
