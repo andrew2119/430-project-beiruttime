@@ -1,6 +1,7 @@
 // Use the guest journeys of the live site as a signed-out visitor, one journey per row of the
 // feature list, and keep pictures and what the page showed. Read only: every request to the site
-// other than GET or HEAD is stopped in the browser and listed.
+// other than GET or HEAD is stopped in the browser and listed, except the sign-in renewal the app
+// sends for every visitor, which a signed-out visitor gets refused and which writes nothing.
 //
 // Usage: node .github/ci/row_walk.mjs <desktop|phone> <en|ar> <out-dir>   (SITE_ORIGIN is the site)
 import {createRequire} from 'node:module';
@@ -20,12 +21,15 @@ if (!SIZES[size] || !['en', 'ar'].includes(language) || !out) {
     throw new Error('usage: row_walk.mjs <desktop|phone> <en|ar> <out-dir>');
 }
 const SELLER = '3f9e86ec-faab-4c1f-bd2b-d6e275749799';
+const RENEWAL = '/api/web/v1/identity/v1/accounts/refresh';
+const SEARCH = '/api/web/v1/catalog/v1/discovery/watches';
 const WORDS = {
     en: {compare: 'Compare', more: 'More filters', refine: 'Refine your search', show: 'Show watches',
         apply: 'Explore watches', min: 'Minimum price (USD)', max: 'Maximum price (USD)', sort: 'Sort by',
-        high: 'Price: high to low', next: 'Next watches', dialog: 'Watches side by side', similar: 'Similar watches'},
+        high: 'Price: high to low', dialog: 'Watches side by side', similar: 'Similar watches',
+        explore: 'Explore services'},
     ar: {compare: 'قارن', more: 'فلاتر إضافية', show: 'اعرض الساعات', dialog: 'الساعات جنباً إلى جنب',
-        similar: 'ساعات مشابهة'},
+        similar: 'ساعات مشابهة', explore: 'استكشف الخدمات'},
 }[language];
 
 const clip = (text, length = 300) => (text || '').replace(/\s+/g, ' ').trim().slice(0, length);
@@ -41,8 +45,10 @@ async function open(options = {}) {
     const context = await browser.newContext({...visitor, ...options});
     await context.route('**/*', (route) => {
         const request = route.request();
-        if (new URL(request.url()).origin === origin && !['GET', 'HEAD'].includes(request.method())) {
-            blocked.push(`${request.method()} ${new URL(request.url()).pathname}`);
+        const target = new URL(request.url());
+        const renewal = request.method() === 'POST' && target.pathname === RENEWAL;
+        if (target.origin === origin && !renewal && !['GET', 'HEAD'].includes(request.method())) {
+            blocked.push(`${request.method()} ${target.pathname}`);
             return route.abort();
         }
         return route.continue();
@@ -164,19 +170,41 @@ if (language === 'en') {
     await journey('F11', 'shared', async (page, facts) => {
         await go(page, '/en/watches?min_price=200&max_price=3000&sort=price_desc');
         facts.sharedCards = (await cards(page)).map((card) => card.text);
-        const next = page.getByRole('link', {name: WORDS.next});
-        facts.hasNextPage = (await next.count()) > 0;
-        await go(page, '/en/watches');
-        const more = page.getByRole('link', {name: WORDS.next});
-        if (await more.count()) {
-            await more.click();
-            await settle(page);
-            facts.pageTwoAddress = page.url().replace(origin, '');
-            facts.pageTwoCards = (await cards(page)).map((card) => card.text.slice(0, 80));
-            await picture(page, 'F11', '5-page-two');
-        }
     });
 }
+
+// Six watches are fewer than one page, so this browser asks the live search for two at a time; the
+// site itself answers each page and its "next" position.
+await journey('F11', 'paging', async (page, facts) => {
+    let asked = 0;
+    await page.route((url) => url.pathname === SEARCH, (route) => {
+        const url = new URL(route.request().url());
+        url.searchParams.set('limit', '2');
+        asked += 1;
+        return route.continue({url: url.toString()});
+    });
+    await go(page, `/${language}/watches?sort=price_desc`);
+    const pages = facts.pages = [];
+    for (let number = 1; number <= 4; number += 1) {
+        pages.push({address: page.url().replace(origin, ''),
+            cards: (await cards(page)).map((card) => card.href?.split('/').pop())});
+        await picture(page, 'F11', `5-page-${number}`);
+        const links = page.locator('.discovery-pagination a');
+        pages.at(-1).controls = await links.allInnerTexts();
+        const forward = links.filter({hasText: /Next|التالي/});
+        if (!(await forward.count())) break;
+        await forward.first().click();
+        await settle(page);
+    }
+    facts.asked = asked;
+    const back = page.locator('.discovery-pagination a').filter({hasNotText: /Next|التالي/});
+    if (await back.count()) {
+        await back.first().click();
+        await settle(page);
+        facts.back = {address: page.url().replace(origin, ''),
+            cards: (await cards(page)).map((card) => card.href?.split('/').pop())};
+    }
+}, {serviceWorkers: 'block'});
 
 // Watch pages: the first of each distinct kind among the listed watches.
 const pick = [];
@@ -268,7 +296,7 @@ await journey('F13', 'disappeared', async (page, facts) => {
     await page.getByRole('dialog').waitFor();
     await page.waitForTimeout(2000);
     facts.standIns = stood;
-    facts.dialog = clip(await page.getByRole('dialog').innerText(), 900);
+    facts.goneDialog = clip(await page.getByRole('dialog').innerText(), 900);
     await picture(page, 'F13', '4-one-gone', {screen: true});
 });
 
@@ -308,16 +336,24 @@ for (const card of pick.slice(0, 4)) {
 }
 await journey('F49', 'choose', async (page, facts) => {
     await go(page, `/${language}/services`);
-    facts.controls = await page.locator('main button:visible, main [role=combobox]:visible, main [role=radio]:visible, main a[href]:visible')
-        .evaluateAll((nodes) => nodes.map((n) => (n.innerText || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 60)).slice(0, 40));
-    const choice = page.locator('main button, main [role=radio], main a').filter({hasText: /Sample Dealer|تاجر/});
-    if (await choice.count()) {
-        await choice.first().click();
-        await settle(page);
-        facts.after = clip(await text(page), 900);
-        facts.address = page.url().replace(origin, '');
-        await picture(page, 'F49', 'chosen');
+    await page.getByRole('button', {name: WORDS.explore}).or(page.getByRole('link', {name: WORDS.explore})).first().click();
+    await settle(page);
+    facts.opened = clip(await text(page), 1200);
+    facts.address = page.url().replace(origin, '');
+    await picture(page, 'F49', '1-business-opened');
+    const service = page.locator('main [role=combobox]:visible');
+    if (await service.count()) {
+        await service.last().click();
+        facts.services = await page.getByRole('option').allInnerTexts();
+        await page.getByRole('option').last().click();
+        await page.waitForTimeout(800);
+    } else {
+        const radios = page.locator('main [role=radio]:visible, main input[type=radio]:visible');
+        facts.radios = await radios.count();
+        if (facts.radios) await radios.last().click();
     }
+    facts.chosen = clip(await text(page), 1200);
+    await picture(page, 'F49', '2-service-chosen');
 });
 
 // Language switch: what was typed and chosen must still be there.
@@ -347,11 +383,18 @@ await journey('F62', 'watches', async (page, facts) => {
     facts.before = {address: page.url().replace(origin, ''), search: await page.locator('input[name=q]').first().inputValue(),
         tray: clip(await page.locator('.discovery-compare-tray').innerText())};
     await picture(page, 'F62', '1-watches-before', {screen: true});
+    const top = async (name) => {
+        await page.locator('input[name=q]').first().scrollIntoViewIfNeeded();
+        await page.waitForTimeout(500);
+        await picture(page, 'F62', name, {screen: true});
+    };
+    await top('1b-search-before');
     await switchLanguage(page, facts);
     facts.after = {address: page.url().replace(origin, ''), dir: await page.evaluate(() => document.documentElement.dir),
         search: await page.locator('input[name=q]').first().inputValue(),
         tray: clip(await page.locator('.discovery-compare-tray').innerText({timeout: 4000}).catch(() => 'no tray'))};
     await picture(page, 'F62', '2-watches-after', {screen: true});
+    await top('2b-search-after');
 });
 await journey('F62', 'sign-in', async (page, facts) => {
     await go(page, `/${language}/account`);
@@ -367,7 +410,7 @@ await journey('F62', 'sign-in', async (page, facts) => {
     await secret.first().fill('typed-only-never-sent');
     await picture(page, 'F62', '3-sign-in-before', {screen: true});
     await switchLanguage(page, facts);
-    facts.after = {address: page.url().replace(origin, ''), dir: await page.evaluate(() => document.documentElement.dir),
+    facts.signInAfter = {address: page.url().replace(origin, ''), dir: await page.evaluate(() => document.documentElement.dir),
         password: (await secret.count()) ? await secret.first().inputValue() : null,
         name: (await first.count()) ? await first.first().inputValue() : null};
     await picture(page, 'F62', '4-sign-in-after', {screen: true});
