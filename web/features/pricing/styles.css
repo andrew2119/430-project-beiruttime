@@ -24,8 +24,6 @@
 .l07-error p { overflow-wrap:anywhere; color:var(--destructive-ink); }
 .l07-status { display:flex; align-items:center; gap:var(--ds-space-2); font-size:.75rem; color:var(--muted-foreground); padding-block:var(--ds-space-2); border-block-end:1px solid var(--border); }
 .l07 .ui-card { min-inline-size:0; }
-/* HeaderTabs measures offsetLeft (physical), including in RTL. Keep the shared
-   Pane's measured indicator anchored to the same physical origin. Promote to kit. */
 @container(max-width:44rem) { .l07-grid { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:850px) { .l07-form .ui-input { font-size:1rem; } }
 @media(max-width:390px) { .l07-pair { grid-template-columns:minmax(0,1fr); } }
