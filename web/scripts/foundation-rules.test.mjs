@@ -33,13 +33,13 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   const write = (file, source) => {mkdirSync(dirname(join(directory,file)), {recursive:true}); writeFileSync(join(directory,file), source);};
   try {
-    const file = 'web/shell/pwa.tsx', source = git('show', `HEAD:${file}`);
+    const file = 'web/shell/primitives.tsx', source = git('show', `HEAD:${file}`);
     write(file, source);
     assert.equal(census(directory)[file].counts['bt-control-detour'] ?? 0, 0);
     write(file, source + '\n/* changed */');
     assert.ok(census(directory)[file].counts['bt-control-detour']);
-    write('web/features/review/pwa.tsx', source);
-    assert.ok(census(directory)['web/features/review/pwa.tsx'].counts['bt-control-detour']);
+    write('web/features/review/primitives.tsx', source);
+    assert.ok(census(directory)['web/features/review/primitives.tsx'].counts['bt-control-detour']);
     write(file, source.replace("'@beirut-time/ui'", "'@beirut-time/ui/foundation'"));
     assert.equal(census(directory)[file].counts['bt-control-detour'] ?? 0, 0);
   } finally {rmSync(directory, {recursive:true, force:true});}
