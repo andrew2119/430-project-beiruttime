@@ -195,26 +195,6 @@ Everything Playwright wrote (results, traces, the HTML report and the pictures, 
 The job fails when any shot or spec test failed.
 A new push, or an edit that changes either block, cancels the run still going; a title edit or an edit that leaves both blocks as they were starts nothing.
 
-## Frontend gate (after a push to main, and on demand)
-
-`.github/workflows/frontend-gate.yml` runs after every push to `main`, and on demand from the Actions page.
-It does not run on pull requests, so it never holds machines that pull requests are waiting for.
-
-| Job | What it does |
-|---|---|
-| `lint, types and rules` | Lint, type check, money format test, interface rules and page contract, design rule tests, script tests and the production dependency audit |
-| `web build` | One production build that every browser machine reuses |
-| `browser specs` | Six Chromium and two WebKit machines, each starting the services and the built web |
-| `frontend gate` | The verdict |
-
-`.github/ci/browser_shard.py` lists every test of an engine's browser projects and splits the spec files between that engine's machines by test count, the same way on every machine.
-The verdict fails unless every machine reported, each spec file was on exactly one machine of its engine, each listed test was reached exactly once and every job passed.
-A test that its own spec marks as skipped is counted as skipped, not as run, in the summaries, and does not fail the verdict.
-A new browser project has to be added to `ENGINES` in that script, or the run stops and names it.
-
-A push runs four browser machines at a time, and a run started by hand runs all eight.
-Traces and pictures of failed specs are kept for three days as `gate-failures-<engine>-<machine>`.
-
 ## Testing one pull request on demand
 
 Light checks and Tests take an optional pull request number when started from the Actions tab (or `gh workflow run <workflow> -f pr=<number>`).
@@ -232,17 +212,23 @@ Without a number, Light checks runs every light suite and Tests runs the full su
 ## The pass rule
 
 A job passes only when its own runner exits 0, every required test in it runs, and nothing required is skipped or pending.
-Each test job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
+An expected failure (`xfail`) never counts as passed in a service job, whether it fails or unexpectedly passes.
+Each job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
 The last job of each workflow reads those reports and `required.json` and fails if:
 
 - a required job did not succeed, or a job the plan did not reach ran and failed;
 - a report is missing or not ok;
 - a service or the lanes collected a different set of tests than passed, or fewer than their files declare;
+- a service with a manifest (`manifests/<service>.txt`, one test id per line) did not collect and pass every id it lists, each with its setup, call and teardown passed, or collected an id from a file it names that it does not list;
+- a service with pinned skips (`manifests/<service>.skips.json`, a list of `{"id", "reason"}`) did not collect and run each pinned id exactly once, skipped once in its setup or call with exactly its pinned reason and every other phase passed, or skipped any id it does not pin;
 - the web shards did not list every web suite of the tree exactly once, did not run every part of every suite exactly once, or the tests they ran differ from the listed tests in count or identity;
 - a web test was skipped, pending, todo or failed, unless it is a known gap pinned in `required.json`;
 - a pinned gap was not reported skipped exactly once: it passed, went missing, was renamed or was reported twice;
 - a stage part did not report exactly its pinned steps, a step ran in two parts, or the two browser parts did not run every pinned browser check exactly once;
 - `required.json` names different services from `scripts/native-services.json`.
+
+A service report with a manifest also carries `manifest` (the ids listed), `manifest_passed` and `manifest_sha256` (the sha256 of the sorted listed ids).
+A service report with pinned skips also carries `skipped`, the sorted ids skipped as pinned; a pinned skip never counts as passed, so its job proves only that the test was collected and stopped for its stated reason.
 
 The image cache jobs are outside the pass rule: they test nothing, the check job does not wait for them, and a failed one shows red on its own.
 

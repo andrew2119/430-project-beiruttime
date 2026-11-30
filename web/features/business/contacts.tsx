@@ -44,7 +44,7 @@ function ExpiresAt({ dateTime: value }: { dateTime: string }) {
 }
 
 /** The person's own email and phone verification, shown on the account page. */
-export function ContactDetailsPanel() {
+export function ContactDetailsPanel({ readOnly = false }: { readOnly?: boolean } = {}) {
   const t = useCopy(),
     access = useAccessContext(),
     action = useAction();
@@ -130,7 +130,7 @@ export function ContactDetailsPanel() {
               </Card>
             ))}
           </div>}
-          <Card>
+          {!readOnly && <Card>
             <h2>{t.requestCode}</h2>
             <p>{t.currentStays}</p>
             <form
@@ -295,7 +295,7 @@ export function ContactDetailsPanel() {
               </div>
             )}
             <Feedback error={action.error} success={action.success} />
-          </Card>
+          </Card>}
           </>}
         </>
       );

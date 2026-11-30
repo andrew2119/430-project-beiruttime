@@ -368,6 +368,7 @@ async def correct(request_id: UUID, body: Correction, request: Request):
             },
             mounting=old["movement_mounting"],
             reference_ids=old["reference_ids"],
+            kept_engraving=old.get("engraving"),
         )
         if validated["status"] in ("incompatible", "parts_unavailable"):
             raise PublicError(
