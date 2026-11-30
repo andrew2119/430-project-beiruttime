@@ -73,7 +73,7 @@ function Content({signedIn}:{signedIn:boolean}) {
       </form>
       {reference && <p>{t.reference}: <bdi>{reference.request}</bdi> · {t.operation}: <bdi>{reference.operation}</bdi></p>}
       {status && <State kind={status==='saved'?'empty':status==='pending'?'loading':'error'} title={t.title} body={t[status as 'saved'|'pending'|'denied'|'stale'|'invalid'|'error']}/>}
-      <form onSubmit={event=>{event.preventDefault();if(!actionPending){setAnswer(null);setOpened(lookup);}}}><Input label={t.requestId} required value={lookup} onValueChange={setLookup}/><Button raised type="submit" disabled={Boolean(actionPending)}>{t.load}</Button></form>
+      <form onSubmit={event=>{event.preventDefault();if(!actionPending){setAnswer(null);setOpened(lookup);}}}><Input identifier label={t.requestId} required value={lookup} onValueChange={setLookup}/><Button raised type="submit" disabled={Boolean(actionPending)}>{t.load}</Button></form>
       {actionPending && <State kind="error" title={t.operation} body={t.actionPending}><p><bdi>{(actionPending as {operation_id:string}).operation_id}</bdi></p><Button raised onClick={()=>void submitAction(actionPending)}>{t.retry}</Button></State>}
       {actionError && <State kind="error" title={t.operation} body={t[actionError as 'denied'|'stale'|'invalid'|'actionPending']}/>}
       {opened && read.isPending && <State kind="loading" title={t.assessment} body={t.loading}/>}

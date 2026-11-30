@@ -1,4 +1,4 @@
-import { act, createElement, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
+import { act, createElement, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Listing } from "@contracts/contracts-catalog/listings/v1";
@@ -7,10 +7,11 @@ import { ApiError } from "@/lib/api/client";
 import { descendants, mountedHost, type HostNode } from "./mounted-dom";
 import { copy } from "./copy";
 
+type Field = {label?: string; value?: string; onValueChange?: (value: string) => void};
 const state = vi.hoisted(() => ({
   read: vi.fn(), save: vi.fn(), upload: vi.fn(), publish: vi.fn(),
   tabs: null as null | {onValueChange: (value: string) => void; value: string},
-  inputs: [] as ComponentProps<"input">[],
+  inputs: [] as Field[],
 }));
 vi.mock("next/navigation", () => ({useSearchParams: () => new URLSearchParams()}));
 vi.mock("@/shell/access-context", () => ({useAccessContext: () => ({fingerprint: "owner"})}));
@@ -33,10 +34,10 @@ vi.mock("@beirut-time/ui/foundation", async importOriginal => ({
   Card: ({children}: {children: ReactNode}) => createElement("section", null, children),
   formatMoney: (minor: number) => String(minor / 100),
   formatDateTime: (value: string) => value,
+  Input: (field: Field) => {state.inputs.push(field); return createElement("input", {value: field.value ?? "", readOnly: true, "aria-label": field.label});},
+  Textarea: (field: Field) => createElement("textarea", {value: field.value ?? "", readOnly: true, "aria-label": field.label}),
 }));
 vi.mock("@beirut-time/ui", () => ({
-  Input: (props: ComponentProps<"input">) => {state.inputs.push(props); return createElement("input", props);},
-  Textarea: (props: ComponentProps<"textarea">) => createElement("textarea", props),
   Checkbox: ({children, ...props}: ComponentProps<"input">) => createElement("label", null, createElement("input", {...props, type: "checkbox"}), children),
   Skeleton: () => null, Select: () => null,
 }));
@@ -110,7 +111,7 @@ it("keeps dirty facts, step, private file and uncertain reference through in-pla
   state.upload.mockRejectedValue(new TypeError("lost response"));
   await render("en");
   const mixed = "ساعة Reference ⌚";
-  await act(async () => state.inputs.find(input => input.value === "Sample")!.onChange!({target: {value: mixed}} as ChangeEvent<HTMLInputElement>));
+  await act(async () => state.inputs.find(input => input.value === "Sample")!.onValueChange!(mixed));
   await render("ar");
   expect(state.inputs.some(input => input.value === mixed)).toBe(true);
   expect(state.save).not.toHaveBeenCalled();
@@ -134,7 +135,7 @@ it("reviews the current version before retrying stale dirty facts", async () => 
   state.save.mockRejectedValueOnce(new ApiError(409, "stale_revision", ""));
   await render("en");
   const mixed = "ساعة Changed ⌚";
-  await act(async () => state.inputs.find(input => input.value === "Sample")!.onChange!({target: {value: mixed}} as ChangeEvent<HTMLInputElement>));
+  await act(async () => state.inputs.find(input => input.value === "Sample")!.onValueChange!(mixed));
   await click(copy("en").save);
   expect(state.save.mock.calls[0][0].revision).toBe(1);
   await render("ar");

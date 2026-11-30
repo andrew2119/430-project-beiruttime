@@ -239,3 +239,31 @@ describe('fields, keyboards and the copy square', () => {
     expect(css).toContain(':where(.bt-select-trigger[aria-expanded="true"] .bt-select-caret) { transform: rotate(180deg); }');
   });
 });
+
+describe('the listing editor and reference fields use the one shared field', () => {
+  const web = new URL('../', import.meta.url);
+  const rootNames = (source: string) => [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@beirut-time\/ui['"]/g)]
+    .flatMap(match => match[1].split(',').map(name => name.trim().split(/\s+as\s+/)[0]));
+  it('the listing editor takes no older root input or text area', () => {
+    const names = rootNames(readFileSync(new URL('features/listing-editor/editor.tsx', web), 'utf8'));
+    expect(names.filter(name => name === 'Input' || name === 'Textarea')).toEqual([]);
+  });
+  it('the listing editor keeps no rules for the older field', () => {
+    expect(readFileSync(new URL('features/listing-editor/styles.css', web), 'utf8')).not.toMatch(/\.ui-(input|textarea)\b/);
+  });
+  it('reference fields ask the phone for the identifier keyboard', () => {
+    const fields: [string, RegExp][] = [
+      ['features/moderation/moderation-screen.tsx', /<Input identifier label=\{t\('targetId'\)\}/],
+      ['features/audit-references/screen.tsx', /<Input identifier label=\{t\.actor\}/],
+      ['features/audit-references/screen.tsx', /<Input identifier label=\{t\.resource\}/],
+      ['features/audit-references/screen.tsx', /<Input identifier label=\{t\.search\}/],
+      ['features/brand-assessment/view.tsx', /<Input identifier label=\{t\.request\}/],
+      ['features/care-progress/view.tsx', /<Input identifier id="progress-job"/],
+      ['features/custody/view.tsx', /<Input identifier label=\{t\.order\}/],
+      ['features/enlargement/view.tsx', /<Input identifier label=\{t\.requestId\}/],
+      ['features/releases/view.tsx', /<Input identifier label=\{t\.order\}/],
+      ['features/returns/returns.tsx', /<Input identifier label=\{t\.order\}/],
+    ];
+    for (const [file, field] of fields) expect(readFileSync(new URL(file, web), 'utf8'), file).toMatch(field);
+  });
+});

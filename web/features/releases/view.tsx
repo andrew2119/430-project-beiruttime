@@ -57,7 +57,7 @@ export function ReleaseDesk({actor,organization,fingerprint}: {actor:string;orga
   </PageBody></PageFrame>;
   return <PageFrame><PageHeader title={t.title} lead={t.lead} notice={<p className="bt-caption">{t.simulated}</p>}/><PageBody>
     <form onSubmit={event=>{event.preventDefault();if (uuid.test(draft) && !memory && !busy) {setOrder(draft);setError(null);}}}>
-      <Input label={t.order} value={draft} onValueChange={setDraft} disabled={!!memory || busy} autoComplete="off"/>
+      <Input identifier label={t.order} value={draft} onValueChange={setDraft} disabled={!!memory || busy} autoComplete="off"/>
       <Button raised type="submit" disabled={!uuid.test(draft) || !!memory || busy}>{t.open}</Button>
     </form>
     {!order ? <State title={t.empty} body={t.emptyBody}/> : !answer && query.isPending ? <div role="status" aria-label={t.loading}><RowSkeleton/></div> : null}

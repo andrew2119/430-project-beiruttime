@@ -54,7 +54,7 @@ export default function Returns({provider}:{provider?:ReturnProvider}) {
   }
   return <PageLayout><PageHeader title={t.title} lead={t.lead}/><Card>
     <form onSubmit={submit}>
-      <Input label={t.order} value={order} onValueChange={changeOrder} disabled={busy||pending} required/>
+      <Input identifier label={t.order} value={order} onValueChange={changeOrder} disabled={busy||pending} required/>
       <Textarea label={t.reason} value={reason} onValueChange={setReason} disabled={busy||pending} required/>
       <Select messages={locale==='ar'?{placeholder:'اختر إجراءً',filter:'تصفية الإجراءات',emptyTitle:'لا توجد إجراءات',emptyBody:'غيّر التصفية وحاول مجدداً.',close:'إغلاق',loading:'جارٍ تحميل الإجراءات',errorTitle:'الإجراءات غير متاحة',errorBody:'حاول تحميل الإجراءات مجدداً.',retry:'إعادة المحاولة'}:{placeholder:'Choose an action',filter:'Filter actions',emptyTitle:'No actions',emptyBody:'Change the filter and try again.',close:'Close',loading:'Loading actions',errorTitle:'Actions unavailable',errorBody:'Try loading the actions again.',retry:'Retry'}} label={locale==='ar'?'الإجراء':'Action'} value={kind} onValueChange={value=>setKind(value as ReturnCommand['kind'])} disabled={busy||pending} options={(['request','permit','decline','receive'] as const).map((value,index)=>({value,label:(locale==='ar'?['طلب الإرجاع','السماح بالإرجاع','رفض الإرجاع','تسجيل الاستلام الفعلي']:['Request return','Permit return','Decline return','Record actual receipt'])[index]}))}/>
       {kind==='receive'&&<Input identifier label={locale==='ar'?'مرجع إيصال الحيازة الفعلي':'Actual custody receipt reference'} value={receipt} onValueChange={setReceipt} disabled={busy||pending} required/>}
