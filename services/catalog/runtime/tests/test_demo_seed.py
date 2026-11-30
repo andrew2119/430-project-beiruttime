@@ -1473,7 +1473,7 @@ async def test_a_catalogue_watch_is_published_only_once_orders_registers_it_and_
     settings = seed_settings(database_owner_url)
     offer, buy_now = catalogued["c001"], catalogued["c002"]
     assert demo_seed.handoff_holders("demo") == ("seller", "staff", "avant-staff")
-    before = await contents(database_owner_url)
+    before = await contents(database_owner_url, options=True)
     receipts = await ledger(database_owner_url)
     # Orders has registered neither watch yet: both are drafted with their photos and wait.
     first = await demo_seed.apply(settings)
@@ -1527,7 +1527,7 @@ async def test_a_catalogue_watch_is_published_only_once_orders_registers_it_and_
         "L03.media": photo_counts(unchanged=8, published=1),
         "L10.options-color": options_counts(kept=OPTIONS),
     }
-    seeded = await contents(database_owner_url)
+    seeded = await contents(database_owner_url, options=True)
     record = await ledger(database_owner_url)
     # Exactly the new rows are in the record, both publication records included.
     assert set(seeded) - set(before) == set(record) - set(receipts)
@@ -1544,12 +1544,12 @@ async def test_a_catalogue_watch_is_published_only_once_orders_registers_it_and_
         "L10.options-color": options_counts(kept=OPTIONS),
     }
     assert orders.asked == asked
-    assert await contents(database_owner_url) == seeded
+    assert await contents(database_owner_url, options=True) == seeded
     assert await ledger(database_owner_url) == record
     # Removal deletes every recorded row, publications first, and nothing else.
     monkeypatch.setenv(demo_seed.SWITCH, demo_seed.REMOVE_VALUE)
     assert await demo_seed.apply(settings) == {"remove": {"removed": len(record), "kept": 0}}
-    after = await contents(database_owner_url)
+    after = await contents(database_owner_url, options=True)
     assert set(after) == set(seeded) - set(record)
     assert unchanged(after, seeded)
     assert await ledger(database_owner_url) == {}
