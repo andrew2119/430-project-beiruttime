@@ -41,4 +41,4 @@ export function proxy(request: NextRequest) {
   response.headers.set('Content-Security-Policy', csp);
   return response;
 }
-export const config = { matcher: ['/((?!api|_next|icons|sw.js|favicon.ico).*)'] };
+export const config = { matcher: ['/((?!api|_next|icons|sw.js|push-events.js|favicon.ico).*)'] };
