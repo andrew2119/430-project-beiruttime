@@ -73,7 +73,8 @@ async def record(request: Request, watch_id: str = Listing, owner=Depends(buyer)
 
 
 async def saved_lists(app, stop):
-    """The three saved lists share this one worker, because a service supervises at most eight."""
+    """The three saved lists and device alerts share this one worker, because a service supervises at most eight."""
     passes = [(20, records(app).check_due, logging.getLogger('communications.saved-watches'))]
-    passes += [app.state.hooks[name](app) for name in ('saved-searches.pass.v1', 'seller-follows.pass.v1')]
+    hooks = ('saved-searches.pass.v1', 'seller-follows.pass.v1', 'browser-push.pass.v1')
+    passes += [app.state.hooks[name](app) for name in hooks]
     await asyncio.gather(*(every(stop, *one) for one in passes))
