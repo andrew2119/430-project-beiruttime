@@ -5,7 +5,8 @@ import { keepLabKey, readLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, type SeatPlace } from './seats';
 import { barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick } from './progress';
 import { reviewItems, tourSteps } from './tour';
-import type { LabStep } from './types';
+import { LAB_COPY } from './copy';
+import { guest, type LabStep } from './types';
 
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
@@ -73,6 +74,9 @@ describe('tour progress', () => {
     expect(seatFits(steps[2], { set: 'demo', role: 'buyer' })).toBe(false);
     expect(seatFits(steps[2], { set: 'click-test', role: 'seller' })).toBe(false);
     expect(seatFits(steps[2], null)).toBe(true);
+    const open = { ...steps[2], sample: guest };
+    expect(seatFits(open, { set: 'demo', role: 'buyer' })).toBe(true);
+    expect(seatFits(open, null)).toBe(true);
   });
 });
 
@@ -96,11 +100,32 @@ describe('tour content', () => {
       for (const entry of list) {
         expect(entry.title.en && entry.title.ar && entry.line.en && entry.line.ar).toBeTruthy();
         expect(samplePagePath(entry.path)).toBe(entry.path);
+        if (entry.sample === guest) continue;
         const seat = sampleTab(entry.sample.set, entry.sample.role);
         expect(seat.site || seat.email !== null).toBe(true);
       }
     }
     for (const entry of tourSteps) if (entry.done.kind === 'route') expect(entry.done.path.startsWith('/')).toBe(true);
+  });
+});
+
+describe('who each step runs as', () => {
+  it('names in every step line the person its button signs in as, or says no sign-in is needed', () => {
+    for (const step of tourSteps) {
+      if (step.sample === guest) {
+        expect(step.line.en, step.id).toContain('As a guest (no sign-in needed)');
+        expect(step.line.ar, step.id).toContain('كزائر (دون تسجيل الدخول)');
+        continue;
+      }
+      expect(step.line.en.toLowerCase(), step.id).toContain(`as ${LAB_COPY.en.roles[step.sample.role]}`);
+      expect(step.line.ar, step.id).toContain(LAB_COPY.ar.roles[step.sample.role]);
+    }
+  });
+  it('runs the personalize steps as the buyer, and step 16 names all the 3D watch shows', () => {
+    for (const id of ['personalize-options', 'personalize-3d']) expect(tourSteps.find(step => step.id === id)?.sample).toEqual({ set: 'demo', role: 'buyer' });
+    const turn = tourSteps.find(step => step.id === 'personalize-3d');
+    expect(turn?.line.en).toContain('your chosen case, dial, finishing and engraving');
+    expect(turn?.line.ar).toContain('العلبة والميناء والتشطيب والنقش');
   });
 });
 

@@ -18,6 +18,10 @@ export type DoneSignal =
 /** Who the step's button signs in as: one sample set's role. */
 export type SampleSeat = { set: SampleSet; role: SampleRole };
 
+/** A step anyone can do needs no sign-in: its button opens the page in this tab. */
+export const guest = 'guest' as const;
+export type StepPerson = SampleSeat | typeof guest;
+
 /** One numbered step of the "How to try it" tour. */
 export type LabStep = {
   /** Stable and unique; tour progress is stored under it. */
@@ -26,8 +30,9 @@ export type LabStep = {
   title: Bilingual;
   /** One plain line: what to do and what you should see. */
   line: Bilingual;
-  /** The sample person the button signs in as. */
-  sample: SampleSeat;
+  /** The sample person the button signs in as, or `guest` for a step that needs no sign-in.
+   * The line names the same person ("As the buyer, ..."), or says no sign-in is needed. */
+  sample: StepPerson;
   /** The page the button opens, with no locale prefix; it starts with a single slash. */
   path: string;
   /** What ticks the step green. */
