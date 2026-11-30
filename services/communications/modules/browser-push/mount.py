@@ -21,7 +21,9 @@ COOKIE = 'bt_push_device'
 COOKIE_PATH = '/api/web/v1/communications/v1/browser-push'
 CAPABILITY = re.compile(r'^[A-Za-z0-9_-]{64}$')
 # Only the browsers' own push services may receive a subscription.
-PUSH_HOSTS = frozenset({'fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com'})
+# jmt17.google.com is the second address of the fcm.googleapis.com service: pre-release browser builds use it.
+PUSH_HOSTS = frozenset({'fcm.googleapis.com', 'jmt17.google.com', 'updates.push.services.mozilla.com',
+                        'web.push.apple.com'})
 PUSH_SUFFIXES = ('.notify.windows.com', '.push.apple.com')
 
 

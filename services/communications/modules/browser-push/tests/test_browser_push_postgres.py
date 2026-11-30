@@ -107,6 +107,11 @@ async def test_device_lifecycle_on_postgres(push):
     assert rebound['revision'] == 3
     with pytest.raises(Conflict):
         await push.command('credential', capability, command(expected_revision=2, action='revoke', subscription=None))
+    # An address outside the accepted push services is refused under its own name.
+    foreign = {'endpoint': 'https://evil.example/x', 'p256dh': 'a' * 87, 'auth': 'b' * 22}
+    with pytest.raises(Denied) as unsupported:
+        await push.command('credential', capability, command(expected_revision=3, action='rebind', subscription=foreign))
+    assert unsupported.value.code == 'unsupported_push_service'
 
 
 @pytest.mark.asyncio
@@ -129,8 +134,10 @@ async def test_host_refuses_foreign_endpoints_and_keeps_grants_stable(push):
     allowed = loaded.load('mount.py:allowed_endpoint')
     assert allowed('https://fcm.googleapis.com/fcm/send/x')
     assert allowed('https://wns2-par02p.notify.windows.com/w/?token=x')
+    assert allowed('https://jmt17.google.com/fcm/send/x')
     for endpoint in ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x', 'https://evil.example/x',
-                     'https://fcm.googleapis.com.evil.example/x', 'https://user@fcm.googleapis.com/x']:
+                     'https://fcm.googleapis.com.evil.example/x', 'https://user@fcm.googleapis.com/x',
+                     'https://google.com/x', 'https://other.google.com/fcm/send/x', 'https://jmt17.google.com.evil.example/x']:
         assert not allowed(endpoint)
     revision = loaded.load('mount.py:access_revision')
     actor = {'subject_id': str(UUID(int=1)), 'session_id': 'session-one'}

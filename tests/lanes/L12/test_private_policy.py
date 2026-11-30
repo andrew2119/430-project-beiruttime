@@ -37,6 +37,7 @@ async def test_private_reserve_rechecks_current_owner_and_permission(monkeypatch
     if current_owner and current_permission:
         value = await handler(lot['id'], request)
         assert value['reserve_met'] is False and value['cancellation_eligible'] is True
+        assert value['bid_placed'] is False
         assert 'reserve_minor' not in value
     else:
         with pytest.raises(AccessDenied): await handler(lot['id'], request)
