@@ -6,7 +6,6 @@
 .bo-binding>div{display:grid;gap:var(--ds-space-2);min-inline-size:0}
 .bo-binding>div:first-child{grid-column:1/-1}
 .bo-categories{min-inline-size:0}
-.bo-categories .pg-toggle{display:flex;flex-wrap:wrap;max-inline-size:100%}
 .bo-options{border:0;margin:0;padding:0;min-inline-size:0}
 .bo-options [data-animated-list]{display:grid;gap:var(--ds-space-3)}
 .bo-option{cursor:pointer;padding:var(--ds-space-4);margin-block-end:var(--ds-space-3);border-radius:var(--radius-xl);background:var(--card);box-shadow:var(--ds-shadow-border);transition:box-shadow var(--ds-motion-popover) var(--ease-standard),transform var(--ds-motion-fast) var(--ease-settle)}

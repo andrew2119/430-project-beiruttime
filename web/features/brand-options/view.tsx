@@ -3,7 +3,9 @@ import { PageHeader, PageLayout } from '@/shell/page-header';
 import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Segmented, Radio, Skeleton, AnimatedList, State } from '@beirut-time/ui';
+import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Radio, Skeleton, AnimatedList, State } from '@beirut-time/ui';
+import { Segmented } from '@beirut-time/ui/foundation';
+import { CircleDot, Gem, Layers, Palette } from 'lucide-react';
 import type { Configuration, Kind, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
@@ -21,6 +23,7 @@ import en from './en.json';
 import ar from './ar.json';
 
 const kinds: Kind[] = ['color','material','dial','sophistication'];
+const KIND_ICONS = {color:<Palette/>,material:<Layers/>,dial:<CircleDot/>,sophistication:<Gem/>};
 type Copy = typeof en;
 function errorCopy(error: unknown, t: Copy) {
   if (!(error instanceof ApiError)) return t.genericError;
@@ -177,7 +180,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         {(brandQuery.isLoading||catalogQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
         {outage??((brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
         {brandQuery.isSuccess&&!listedBrands.length&&!brandQuery.hasNextPage&&<p className="notice">{t.noBrands}</p>}
-        <div className="bo-categories" inert={busy}><Segmented aria-label={t.chooseCategory} value={kind} onChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[value]}))}/></div>
+        <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[value],icon:KIND_ICONS[value]}))}/></div>
         {!base||!caliber?<p className="bo-empty">{t.noSelection}</p>:<fieldset className="bo-options" disabled={busy}><legend className="sr-only">{t[kind]}</legend>
           {supported.length?<AnimatedList items={supported} getKey={option=>option.id}>{option=><div className="bo-option" data-selected={chosen===option.id} onClick={event=>{if(!busy&&option.available){setChosen(option.id);setMessage('');event.currentTarget.querySelector('input')?.focus();}}}>
             <Radio className="bo-option-title" name="brand-option" value={option.id} checked={chosen===option.id} disabled={!option.available} onChange={()=>{setChosen(option.id);setMessage('');}}>{option.label[locale]}</Radio>

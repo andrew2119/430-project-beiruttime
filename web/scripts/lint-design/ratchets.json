@@ -87,8 +87,7 @@
         "clickable-box": 1,
         "flat-action": 8,
         "hand-built-card": 1,
-        "root-import": 1,
-        "second-tab-row": 1
+        "root-import": 1
       },
       "web/features/brand-quotes/page.tsx": {
         "flat-action": 11
@@ -269,8 +268,7 @@
       },
       "web/features/request-drafts/request-drafts.tsx": {
         "flat-action": 17,
-        "root-import": 1,
-        "second-tab-row": 1
+        "root-import": 1
       },
       "web/features/request-drafts/submission.tsx": {
         "flat-action": 7,
