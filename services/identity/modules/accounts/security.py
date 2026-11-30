@@ -14,7 +14,7 @@ from bt_contracts_core.models import Actor, EventEnvelope
 from bt_contracts_core.errors import PublicError
 from bt_events import enqueue
 from bt_runtime import demo_seed
-from service_app.identity import live_actor as live_actor
+from service_app.identity import limit as limit, live_actor as live_actor
 from service_app.session_slots import link_until, refresh_cookie_name
 from bt_runtime.principal import CurrentPrincipal, OrganizationGrant
 
@@ -112,17 +112,6 @@ async def attempts(tx, scope: str, *, seconds=900) -> int:
         RETURNING attempts''', digest(scope), seconds)
 
 
-async def limit(tx, scope: str, *, maximum=12, seconds=900):
-    row = await tx.fetchrow('''INSERT INTO identity_auth_limits(scope,attempts,resets_at)
-        VALUES($1,1,now()+$2*interval '1 second') ON CONFLICT(scope) DO UPDATE
-        SET attempts=CASE WHEN identity_auth_limits.resets_at<=now() THEN 1 ELSE identity_auth_limits.attempts+1 END,
-        resets_at=CASE WHEN identity_auth_limits.resets_at<=now() THEN excluded.resets_at ELSE identity_auth_limits.resets_at END
-        RETURNING attempts,resets_at''', digest(scope), seconds)
-    if row['attempts'] > maximum:
-        raise PublicError('try_later', 'Try again later.', status=429)
-    return row['resets_at']
-
-
 async def give_back(tx, scope: str, resets_at):
     """Stops counting one admitted attempt, only in the window that counted it."""
     await tx.execute('''UPDATE identity_auth_limits SET attempts=attempts-1
@@ -168,7 +157,8 @@ async def session_response(tx, request, account, session, refresh, *, until=None
     # A link session's access token never outlives the session's own end time.
     expires = now + timedelta(minutes=5) if until is None else min(now + timedelta(minutes=5), until)
     token = jwt.encode({'iss': request.app.state.settings.auth_issuer, 'aud': request.app.state.settings.auth_audience,
-        'sub': str(account['id']), 'sid': str(session), 'iat': now, 'exp': expires, 'type': 'access'}, private_key(), algorithm='RS256')
+        'sub': str(account['id']), 'sid': str(session), 'iat': now, 'exp': expires, 'type': 'access',
+        'access_revision': account['access_revision']}, private_key(), algorithm='RS256')
     principal = await projection(tx, account, session)
     return {'access_token': token, 'token_type': 'Bearer', 'expires_in': max(0, int((expires - now).total_seconds())),
         'account': {'id': str(account['id']), 'email': account['email'], 'display_name': account['display_name']},
