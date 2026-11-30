@@ -4,7 +4,8 @@ import type { ReadScope } from './scope';
 export { FOLLOW, FRESH, type FollowClock, type FreshClock };
 export type PageRead<T> = Readonly<{key:QueryKey;ask:(signal:AbortSignal)=>Promise<T>;warm:'safe'|'open-only';fresh:number}>;
 /** A read answered page by page. Every view of it, and a warm, share the first page and how the next is found. */
-export type PagedRead<T,P> = Readonly<{key:QueryKey;ask:(signal:AbortSignal,page:P)=>Promise<T>;first:P;next:(last:T,all:T[])=>P|undefined|null;warm:'safe'|'open-only';fresh:number;paged:true}>;
+/** ask and next are written as methods so any paged read can stand where a paged read of unknown pages is expected. */
+export type PagedRead<T,P> = Readonly<{key:QueryKey;ask(signal:AbortSignal,page:P):Promise<T>;first:P;next(last:T,all:T[]):P|undefined|null;warm:'safe'|'open-only';fresh:number;paged:true}>;
 export type AnyPageRead = PageRead<unknown>|PagedRead<unknown,unknown>;
 /** One freshness clock per read: a clock name from the policy, or an exact time no longer than the list clock. */
 function clock(fresh:number|FreshClock|undefined) {
@@ -37,7 +38,7 @@ export function optionsFor<T>(scope:ReadScope,read:PageRead<T>) {
   return {queryKey:['bt-page',scope.key,...read.key],queryFn:guarded(scope,read.ask),staleTime:read.fresh,gcTime:ANSWER_HELD_MS,retry:false as const};
 }
 export function pagedOptionsFor<T,P>(scope:ReadScope,read:PagedRead<T,P>) {
-  return {queryKey:['bt-page',scope.key,'paged',...read.key],queryFn:({signal,pageParam}:{signal:AbortSignal;pageParam:P})=>guarded(scope,s=>read.ask(s,pageParam))({signal}),
+  return {queryKey:['bt-page',scope.key,'paged',...read.key],queryFn:({signal,pageParam}:{signal:AbortSignal;pageParam?:unknown})=>guarded(scope,s=>read.ask(s,pageParam as P))({signal}),
     initialPageParam:read.first,getNextPageParam:(last:T,all:T[])=>read.next(last,all) ?? undefined,staleTime:read.fresh,gcTime:ANSWER_HELD_MS,retry:false as const};
 }
 export function keptPageAnswer<T>(scope:ReadScope,answer:T|undefined,previous:Pick<Query,'queryKey'|'queryHash'>|undefined):T|undefined {

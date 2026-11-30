@@ -29,7 +29,7 @@ const none = (route:string):PageRow=>({route,read:'none',warm:true});
  * folder is added without a row. Private pages warm their route code only: their answers belong
  * to the signed-in person and are asked when the page opens.
  */
-export const PAGE_TABLE:readonly PageRow[] = Object.freeze([
+const ROWS:PageRow[] = [
   none('/'),none('/about'),none('/settings'),none('/help'),none('/sell'),none('/account/external'),none('/internal/components'),
   none('/operations/auction-exceptions'),
   {route:'/internal/page',read:'page-demo',warm:true,reads:async()=>{
@@ -69,7 +69,8 @@ export const PAGE_TABLE:readonly PageRow[] = Object.freeze([
     '/seller/dashboard','/seller/import','/seller/lifecycle','/seller/listings','/seller/payout-recipient','/seller/payouts','/seller/records',
     '/seller/verification','/seller/withdrawals','/services',
   ].map(open),
-].map(row=>Object.freeze(row)));
+];
+export const PAGE_TABLE:readonly PageRow[] = Object.freeze(ROWS.map(row=>Object.freeze(row)));
 
 type Part = Readonly<{kind:'word';text:string}|{kind:'one'|'some'|'any';name:string}>;
 const RANK = {word:0,one:1,some:2,any:3} as const;
@@ -121,7 +122,7 @@ const before = (a:readonly number[],b:readonly number[])=>{
   for (let index = 0;index < Math.max(a.length,b.length);index++) {const left = a[index] ?? 4, right = b[index] ?? 4;if (left !== right) return left < right;}
   return false;
 };
-export type MatchedPage = PageRow & Readonly<{params:PageAddress['params']}>;
+export type MatchedPage = Omit<PageRow,'params'> & Readonly<{params:PageAddress['params']}>;
 /** The most specific row for a locale-free path: a fixed word beats [one], which beats [...some], which beats [[...any]]. */
 export function createPageMatcher(rows:readonly PageRow[]) {
   const compiled = rows.map(compile);
