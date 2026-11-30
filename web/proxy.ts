@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 /** Addresses that moved for good, by their path after the language prefix.
  * Each answers one permanent redirect to its new address, query kept. */
-const MOVED: ReadonlyMap<string, string> = new Map([['/search', '/watches'], ['/messages/photos', '/messages']]);
+const MOVED: ReadonlyMap<string, string> = new Map([['/search', '/watches']]);
 const savedLocale = (request: NextRequest) => (request.cookies.get('bt-locale')?.value === 'ar' ? 'ar' : 'en');
 export function proxy(request: NextRequest) {
   // Classify the public URL, not a mutable/normalized NextURL from routing.

@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Button, Input, Textarea, State, Select } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
@@ -13,12 +13,6 @@ import { assessmentRead, submit, lookupOperation } from './api';
 import { words } from './copy';
 import './styles.css';
 
-export const ASSESS = 'business.jobs.write';
-
-export function selectMessages(t: (typeof words)['en']) {
-  return { placeholder: t.choose, filter: t.filter, emptyTitle: t.noOptions, emptyBody: t.noOptions, close: t.close, loading: t.optionLoading, errorTitle: t.optionError, errorBody: t.optionBody, retry: t.retry };
-}
-
 export function reconcileAssessment(result: Current | null, current: Current | undefined) {
   if (!result || !current) return result ?? current;
   const sameBinding = result.subject_id === current.subject_id
@@ -29,17 +23,12 @@ export function reconcileAssessment(result: Current | null, current: Current | u
   return sameBinding && result.revision > current.revision ? result : current;
 }
 
-function Shell({ embedded, title, lead, children }: { embedded: boolean; title: string; lead?: string; children: ReactNode }) {
-  if (embedded) return <section className="bt-assessment-embedded" aria-label={title}><h3>{title}</h3>{lead && <p className="bt-text">{lead}</p>}{children}</section>;
-  return <PageFrame><PageHeader title={title} lead={lead}/><PageBody>{children}</PageBody></PageFrame>;
-}
-
-export function AssessmentForm({ organizationId, initialSubject = '', embedded = false, picker }: { organizationId: string; initialSubject?: string; embedded?: boolean; picker?: ReactNode }) {
+export function AssessmentForm() {
   const locale = useLocale(), t = words[locale];
-  const [draft, setDraft] = useState({ request: initialSubject, parts: '', limitations: '', basis: '', reason: '', replacement: '' });
-  const [subject, setSubject] = useState(initialSubject);
+  const [draft, setDraft] = useState({ request: '', parts: '', limitations: '', basis: '', reason: '', replacement: '' });
+  const [subject, setSubject] = useState('');
   const [feasibility, setFeasibility] = useState<Feasibility>('manual');
-  const read = usePageRead(subject ? assessmentRead(organizationId, subject) : null);
+  const read = usePageRead(subject ? assessmentRead(subject) : null);
   const [result, setResult] = useState<Current | null>(null);
   const [operation, setOperation] = useState<Command | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,7 +62,7 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
     flight.current = true;
     setBusy(true);
     try {
-      const answer = await lookupOperation(organizationId, current.subject_id, current.operation_id);
+      const answer = await lookupOperation(current.subject_id, current.operation_id);
       if (revoked.current) return;
       setResult(answer);
       setStatus(answer.pending_reason ? 'pending' : 'saved');
@@ -116,11 +105,10 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
     };
     reset();
   }, [readDenied]);
-  if (status === 'denied' || readDenied) return <Shell embedded={embedded} title={t.title}><State kind="error" title={t.denied} body={t.deniedBody}/></Shell>;
-  return <Shell embedded={embedded} title={t.title} lead={t.lead}>
-    {picker}
-    {!initialSubject && <><Input label={t.request} value={draft.request} onValueChange={request => setDraft({ ...draft, request })}/>
-    <Button disabled={busy || status === 'pending' || status === 'unavailable' || !draft.request.trim() || draft.request.length > 100} onClick={() => { if (subject !== draft.request.trim()) setDraft({ request: draft.request.trim(), parts: '', limitations: '', basis: '', reason: '', replacement: '' }); setSubject(draft.request.trim()); setResult(null); setStatus('idle'); setOperation(null); }}>{t.open}</Button></>}
+  if (status === 'denied' || readDenied) return <PageFrame><PageHeader title={t.title}/><PageBody><State kind="error" title={t.denied} body={t.deniedBody}/></PageBody></PageFrame>;
+  return <PageFrame><PageHeader title={t.title} lead={t.lead}/><PageBody>
+    <Input label={t.request} value={draft.request} onValueChange={request => setDraft({ ...draft, request })}/>
+    <Button disabled={busy || status === 'pending' || status === 'unavailable' || !draft.request.trim() || draft.request.length > 100} onClick={() => { if (subject !== draft.request.trim()) setDraft({ request: draft.request.trim(), parts: '', limitations: '', basis: '', reason: '', replacement: '' }); setSubject(draft.request.trim()); setResult(null); setStatus('idle'); setOperation(null); }}>{t.open}</Button>
     {!subject && <State title={t.empty} body={t.emptyBody}/>}
     {read.isLoading && <PageLoading label={t.loading}/>}
     {read.isError && <State kind="error" title={readDenied ? t.denied : t.unavailable} body={readDenied ? t.deniedBody : t.recovery}><Button onClick={() => void read.refetch()}>{t.retry}</Button></State>}
@@ -135,10 +123,10 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
         <p className="bt-text">{t.operation}: <bdi>{current.operation_id}</bdi></p>
         <Button disabled={busy} onClick={() => void recoverOperation()}>{t.retry}</Button>
       </State>}
-      <SavedAssessment current={current} embedded={embedded}/>
+      <SavedAssessment current={current}/>
       <Select label={t.feasibility} value={feasibility} onValueChange={value => setFeasibility(value as Feasibility)}
         options={(['feasible', 'incompatible', 'parts_unavailable', 'manual'] as const).map(value => ({ value, label: t[value] }))}
-        messages={{ ...selectMessages(t), placeholder: t.feasibility }}/>
+        messages={{ placeholder: t.feasibility, filter: t.filter, emptyTitle: t.noOptions, emptyBody: t.noOptions, close: t.close, loading: t.optionLoading, errorTitle: t.optionError, errorBody: t.optionBody, retry: t.retry }}/>
       {(['parts', 'limitations', 'basis', 'reason'] as const).map(key => <Textarea key={key} label={t[key]} value={draft[key]} onValueChange={value => setDraft({ ...draft, [key]: value })}/>)}
       <Input label={t.replacement} value={draft.replacement} onValueChange={replacement => setDraft({ ...draft, replacement })}/>
       {(['claim', 'assess', 'correct', 'release', 'reassign'] as const).map(kind => <Button key={kind} disabled={blocked} onClick={() => act(kind)}>{t[kind]}</Button>)}
@@ -148,25 +136,21 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
       {(status === 'pending' || status === 'unavailable') && operation && <Button disabled={busy} onClick={() => void send(operation)}>{t.retry}</Button>}
       {(status === 'stale' || status === 'saved') && <Button onClick={() => { setResult(null); setStatus('idle'); void read.refetch(); }}>{t.reload}</Button>}
     </State>}
-  </Shell>;
+  </PageBody></PageFrame>;
 }
 
 export function AssessmentView() {
-  const signedIn = useSession(), session = useSessionState(), access = useAccessContext(), locale = useLocale(), t = words[locale];
-  const grants = signedIn?.principal.organization_grants?.filter(grant => grant.permissions.includes(ASSESS)) ?? [];
-  const [business, setBusiness] = useState('');
+  useSession();
+  const session = useSessionState(), access = useAccessContext(), t = words[useLocale()];
   if (session === 'restoring') return <PageLoading label={t.loading}/>;
-  if (session !== 'authenticated' || !grants.length) return <PageFrame><PageHeader title={t.title}/><PageBody><State title={t.denied} body={t.deniedBody}/></PageBody></PageFrame>;
-  const selected = grants.some(grant => grant.organization_id === business) ? business : grants[0].organization_id;
-  const picker = grants.length > 1 ? <Select label={t.business} value={selected} onValueChange={setBusiness} messages={selectMessages(t)} options={grants.map(grant => ({ value: grant.organization_id, label: grant.organization_id }))}/> : null;
-  return <AssessmentForm key={`${access.fingerprint}:${selected}`} organizationId={selected} picker={picker}/>;
+  if (session !== 'authenticated') return <PageFrame><PageHeader title={t.title}/><PageBody><State title={t.denied} body={t.deniedBody}/></PageBody></PageFrame>;
+  return <AssessmentForm key={access.fingerprint}/>;
 }
 
-export function SavedAssessment({ current, embedded = false }: { current: Current; embedded?: boolean }) {
+export function SavedAssessment({ current }: { current: Current }) {
   const t = words[useLocale()];
   if (!current.assessment_id) return null;
-  const Heading = embedded ? 'h4' : 'h2';
-  return <section className="bt-assessment-scope" aria-label={t.saved}><Heading>{t.saved}</Heading><dl>
+  return <section className="bt-assessment-scope" aria-label={t.saved}><h2>{t.saved}</h2><dl>
     <dt>{t.assessment}</dt><dd><bdi>{current.assessment_id}</bdi> · {current.assessment_revision}</dd>
     <dt>{t.assessor}</dt><dd><bdi>{current.assessor_id}</bdi></dd>
     <dt>{t.feasibility}</dt><dd>{current.feasibility ? t[current.feasibility] : t.missing}</dd>

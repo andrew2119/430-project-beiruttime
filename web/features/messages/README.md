@@ -1,16 +1,9 @@
-# Private messages page
+# Private conversation view
 
-`/messages` is the members' private conversation page, registered by `web/registrations/L22.ts` with its navigation entry, gateway paths and the watch-page contact card.
-`/messages/photos` redirects to it, because photos travel inside a conversation.
+`MessagesView` uses the common page frame/header, canonical fields, segmented control, buttons, cards, states, skeletons and one answer arrival. The root keeps the only shell and provider. The additive route descriptor remains dormant until its steward enables the shared private page scope and registers the page contract. Activate `messages/composition.tsx` as the route page only with that registration, mounting `MessagesView` inside the shared scope; do not create a feature query provider. Navigation registration and the common page-contract registry are outside this module.
 
-- `view.tsx` restores the session and shows either the list (ten conversations a page) or the one named by `?conversation=<id>`.
-- `conversation.tsx` reads the thread status and its newest messages, refreshes about every fifteen seconds while the tab is visible, and sends text, photos, read markers, blocks, reports, appeals and paid-held delivery contacts.
-- `photo.tsx` reduces a chosen photo to a JPEG of at most 1600 pixels on its longest edge before upload, and reads protected photos with the session credential into a canvas, so no shareable address exists.
-- `watch-slot.tsx` opens a conversation from a watch page; the service decides who may talk about that watch.
-- `operation.ts` keeps one command until its receipt is known: an uncertain reply is looked up before the identical command is sent again.
+The actual read keys are `messages/threads/cursor` and `messages/thread-id/cursor`, nested under the common current access scope. Reads are open-only, immediately stale, with retained answers owned by the shared memory. The page uses server totals and bounded 20-row pagination. There is no speculative private warming. The six shared delivery methods remain shared: prepare code before press, data on intent where permitted, retain answers between visits, keep content during refresh, first-load-only skeletons and one arrival fade. Code warming, first-frame geometry and measured page-size gates need the common route registration and separate-machine proof; none are claimed measured here.
 
-Nothing private is written to browser storage.
-A change of account remounts the page.
-Every read is keyed by the current access and a denied refresh hides what was already shown.
+Locale changes keep the same form identity, drafts, reasons, selected kind, page cursor and exact pending command in memory. Account/access replacement remounts the workspace. No private content is written to browser storage. A failed send retains its exact command; reconciliation runs before one identical retry. Only a definitive denial before any uncertain response allows correction with a new reference. Once a reply is uncertain, later access or revision denials retain the original command; retry looks up its receipt before attempting the identical command. Contact previews use the server's masked form and warning, with a separate false-positive appeal. Post-payment delivery fields are separate from ordinary messages. No private attachment upload is exposed.
 
-Business conversations, assigned moderation of reports and message notices are not composed yet.
+The connected notice/trust/authority adapters, assigned moderation completion, runtime storage/outbox composition and canonical shell registration remain required before connected acceptance. Visual, keyboard and screen-reader proof in both languages/themes, actual 390×844 geometry with `window.innerWidth === 390`, overflow/targets, private-input locale retention, physical-phone feel and production bundle measurement remain owed.

@@ -9,7 +9,6 @@
       "contracts/**",
       "infra/foundation/discover-contracts.py",
       "infra/foundation/package-contracts.py",
-      "demo/customization.json",
       ".dockerignore",
       "infra/railway/service-operations.json"
     ]

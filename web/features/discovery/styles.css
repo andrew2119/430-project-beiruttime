@@ -84,8 +84,6 @@
 .discovery-help>.discovery-text-link { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); }
 .live-auction-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-space-4); }
 .live-auction-heading h2 { font-size:1rem; }
-.live-auction-outcome { display:grid; gap:var(--ds-gap-title); margin-block-start:var(--ds-space-3); }
-.live-auction-outcome>p { margin:0; }
 .live-auction-stats { display:flex; flex-wrap:wrap; gap:var(--ds-space-6); align-items:center; margin-block:var(--ds-space-4); }
 .live-auction-stats>div { min-inline-size:0; max-inline-size:100%; }
 .live-auction-stats p { font-size:var(--ds-control-text); color:var(--muted-foreground); }

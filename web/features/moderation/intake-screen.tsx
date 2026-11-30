@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { FormSelect } from '../business/form-select';
 import businessEn from '../business/en.json';
 import businessAr from '../business/ar.json';
+import { BusinessNamesNotice, useBusinessChoices } from '../business/choices';
 import { normalizeDigits } from '@beirut-time/i18n';
 import { BidiReference, Button, Card, Checkbox, Input, State, StatusBadge, Textarea } from '@beirut-time/ui';
 import { operationsRequest, mutation, type IntakeBody, type IntakeDetail, type IntakeSummary } from './api';
@@ -18,10 +19,11 @@ const businessCopy=(locale:string)=>locale==='ar'?businessAr:businessEn;
 export default function IntakeScreen({token,organizations}:{token:string;organizations:string[]}) {
   const {t,locale}=useCopy();
   const [organizationId,setOrganizationId]=useState(()=>organizationChoice(token,organizations));
+  const names=useBusinessChoices(organizations);
   useEffect(()=>saveOrganizationChoice(token,organizationId),[token,organizationId]);
   // Workshop intake belongs to the teams of onboarded brands and dealers; anyone else is told the site has no business sign-up.
   if(!organizations.length){const copy=businessCopy(locale);return <FeatureFrame title="intake" intro="intakeIntro"><State title={copy.intakeMembersOnly} body={copy.intakeMembersOnlyBody}><p>{copy.joinAsk}</p></State></FeatureFrame>;}
-  return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect dir="ltr" value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{organizations.map(id=><option key={id} value={id}>{id}</option>)}</FormSelect></label></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
+  return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect dir="ltr" value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{names.choices.map(choice=><option key={choice.value} value={choice.value} disabled={choice.disabled}>{choice.label}</option>)}</FormSelect></label><BusinessNamesNotice failed={names.failed} retry={names.retry}/></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
 }
 
 function OrganizationIntake({token,organizationId}:{token:string;organizationId:string}) {
