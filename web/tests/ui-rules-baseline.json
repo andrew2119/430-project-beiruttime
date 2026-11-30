@@ -252,12 +252,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(service-directory)/services/page.tsx": {
-    "sha256": "c764e732ad218f4a4a044fc703c74ad7a0ce8c5c7fbb07fcbf5c87e07ef2e7d2",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(withdrawals)/seller/withdrawals/page.tsx": {
     "sha256": "fb3d5b4ee70bff28ee29a42069e3b17bc560b9018ef105e8d0ce72e61cbe75bf",
     "counts": {
