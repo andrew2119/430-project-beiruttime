@@ -36,20 +36,20 @@ export function noticeAction(kind:Notice['kind'],copy:Copy):string {
 export function InboxContent({locale,scope,status,data,preferences,preferencesUnavailable,opens,pending,failed,refused,refreshing,hasPrevious,onRefresh,onPrevious,onNext,onPreference,onMark,onOpen,onRetry}:InboxContentProps) {
   const copy=locale==='ar'?ar:en;
   const blocked=pending||failed;
-  if(status==='denied') return <State kind="error" title={copy.accessDenied} body={copy.accessDeniedBody}><Button onClick={onRefresh}>{copy.retry}</Button></State>;
+  if(status==='denied') return <State kind="error" title={copy.accessDenied} body={copy.accessDeniedBody}><Button raised onClick={onRefresh}>{copy.retry}</Button></State>;
   if(status==='loading'&&!data) return <div role="status" aria-label={copy.loading} aria-busy="true"><RowSkeleton/><RowSkeleton/><RowSkeleton/></div>;
-  const unavailable=status==='unavailable'?<State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button busy={refreshing} onClick={onRefresh}>{copy.retry}</Button></State>:null;
+  const unavailable=status==='unavailable'?<State kind="error" title={copy.unavailable} body={copy.unavailableBody}><Button raised busy={refreshing} onClick={onRefresh}>{copy.retry}</Button></State>:null;
   // While the inbox has never loaded, only the message and the retry show: no counts, paging or settings.
   // A later page that fails keeps the full view, so the way back to newer notices stays.
   if(unavailable&&!data&&!hasPrevious) return unavailable;
   return <div className="l22-inbox">
     <Card><Switch label={copy.optionalNotices} hint={preferencesUnavailable?copy.preferencesUnavailable:copy.preferencesInfo} checked={preferences?.optional_enabled??false} disabled={!preferences||preferencesUnavailable||blocked} onCheckedChange={onPreference}/></Card>
-    <div className="l22-inbox-actions"><ButtonLink href={`/${locale}/notification-devices`} variant="outline">{copy.deviceNotices}</ButtonLink></div>
+    <div className="l22-inbox-actions"><ButtonLink raised href={`/${locale}/notification-devices`} variant="outline">{copy.deviceNotices}</ButtonLink></div>
     {unavailable}
-    {refused&&<State kind="error" title={copy.actionRefused} body={copy.actionRefusedBody}><Button onClick={onRefresh}>{copy.refreshInbox}</Button></State>}
-    {failed&&<State kind="error" title={copy.actionUncertain} body={copy.actionUncertainBody}><Button disabled={pending} onClick={onRetry}>{copy.retrySameAction}</Button></State>}
+    {refused&&<State kind="error" title={copy.actionRefused} body={copy.actionRefusedBody}><Button raised onClick={onRefresh}>{copy.refreshInbox}</Button></State>}
+    {failed&&<State kind="error" title={copy.actionUncertain} body={copy.actionUncertainBody}><Button raised disabled={pending} onClick={onRetry}>{copy.retrySameAction}</Button></State>}
     {pending&&<p role="status" className="bt-text">{copy.pending}</p>}
-    <div className="l22-inbox-actions"><p className="bt-text">{copy.total}: <span className="bt-number">{formatNumber(data?.total_count,locale)}</span> · {copy.unread}: <span className="bt-number">{formatNumber(data?.unread_count,locale)}</span></p><Button variant="outline" busy={refreshing} onClick={onRefresh}>{copy.refreshInbox}</Button></div>
+    <div className="l22-inbox-actions"><p className="bt-text">{copy.total}: <span className="bt-number">{formatNumber(data?.total_count,locale)}</span> · {copy.unread}: <span className="bt-number">{formatNumber(data?.unread_count,locale)}</span></p><Button raised variant="outline" busy={refreshing} onClick={onRefresh}>{copy.refreshInbox}</Button></div>
     {data&&<AnimatedList scopeKey={scope} items={data.items} getKey={notice=>notice.id} empty={<Card><State title={copy.emptyInbox} body={copy.emptyInboxBody}/></Card>}>
       {notice=>{const open=opens?.get(notice.id);return <Card><article className="l22-inbox-notice" aria-labelledby={`notice-${notice.id}`}>
         <div className="l22-inbox-actions"><Badge>{notice.required?copy.required:copy.optional}</Badge><span className="bt-text">{notice.read_at?copy.read:copy.unread}</span></div>
@@ -57,10 +57,10 @@ export function InboxContent({locale,scope,status,data,preferences,preferencesUn
         {notice.sample&&<p className="bt-text">{copy.sampleNotice}</p>}
         <p className="bt-text">{copy.eventTime}: <time dateTime={notice.event_time}>{formatDateTime(notice.event_time,locale)}</time></p>
         {open==='unreached'&&<p role="status" className="bt-text">{copy.openFailed}</p>}
-        <div className="l22-inbox-actions">{notice.destination&&open!=='unserved'?<Button busy={open==='opening'} disabled={blocked} onClick={()=>onOpen(notice)}>{noticeAction(notice.kind,copy)}</Button>:<p className="bt-text">{copy.linkUnavailable}</p>}{!notice.read_at&&<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'read')}>{copy.markRead}</Button>}<Button variant="outline" disabled={blocked} onClick={()=>onMark(notice,'clear')}>{copy.clearNotice}</Button></div>
+        <div className="l22-inbox-actions">{notice.destination&&open!=='unserved'?<Button raised busy={open==='opening'} disabled={blocked} onClick={()=>onOpen(notice)}>{noticeAction(notice.kind,copy)}</Button>:<p className="bt-text">{copy.linkUnavailable}</p>}{!notice.read_at&&<Button raised variant="outline" disabled={blocked} onClick={()=>onMark(notice,'read')}>{copy.markRead}</Button>}<Button raised variant="outline" disabled={blocked} onClick={()=>onMark(notice,'clear')}>{copy.clearNotice}</Button></div>
       </article></Card>;}}
     </AnimatedList>}
-    <nav className="l22-inbox-actions" aria-label={copy.pages}><Button variant="outline" disabled={!hasPrevious||blocked||refreshing} onClick={onPrevious}>{copy.previousPage}</Button><Button variant="outline" disabled={!data?.next_cursor||blocked||refreshing} onClick={()=>{if(data?.next_cursor)onNext(data.next_cursor);}}>{copy.loadMore}</Button></nav>
+    <nav className="l22-inbox-actions" aria-label={copy.pages}><Button raised variant="outline" disabled={!hasPrevious||blocked||refreshing} onClick={onPrevious}>{copy.previousPage}</Button><Button raised variant="outline" disabled={!data?.next_cursor||blocked||refreshing} onClick={()=>{if(data?.next_cursor)onNext(data.next_cursor);}}>{copy.loadMore}</Button></nav>
     <EmailNoticesCard locale={locale} blocked={blocked}/>
     <Card><section className="l22-inbox-notice" aria-labelledby="inbox-reports"><h2 id="inbox-reports" className="bt-heading">{copy.myReports}</h2><p className="bt-text">{copy.myReportsBody}</p></section></Card>
   </div>;

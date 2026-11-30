@@ -77,11 +77,11 @@ function PrivateForm({current, gateway, state}: ScreenProps) {
         <Input id="private-offer-minimum" label={t.amount} inputMode="decimal" error={invalid ? t.invalid : undefined}
           value={amount ?? dollars(current.minimum_minor)} disabled={locked}
           onValueChange={value => { if (value.length <= 17) setAmount(value); setInvalid(false); }}/>
-        <Button type="submit" disabled={locked}>{t.save}</Button>
-        <Button type="button" variant="outline" disabled={locked} onClick={() => void submit(true)}>{t.remove}</Button>
-        {phase === 'pending' && <Button type="button" disabled={busy} onClick={() => void submit()}>{t.retry}</Button>}
+        <Button raised type="submit" disabled={locked}>{t.save}</Button>
+        <Button raised type="button" variant="outline" disabled={locked} onClick={() => void submit(true)}>{t.remove}</Button>
+        {phase === 'pending' && <Button raised type="button" disabled={busy} onClick={() => void submit()}>{t.retry}</Button>}
       </form>}
-      {gateway && state !== 'loading' && (phase !== 'pending' || state === 'unavailable') && <Button type="button" variant="outline" onClick={() => {
+      {gateway && state !== 'loading' && (phase !== 'pending' || state === 'unavailable') && <Button raised type="button" variant="outline" onClick={() => {
         if (phase !== 'pending') {
           dispatch({type: 'reset'});
           setInvalid(false);

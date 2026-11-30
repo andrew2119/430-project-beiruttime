@@ -78,12 +78,12 @@ function DeviceSettings({scope}:{scope:string}) {
   return (
     <State title={title} body={read.isError?c.unavailable:state==='ready'&&read.data?.state==='active'?null:c[state]} kind={state==='pending'?'loading':state==='unavailable'||read.isError?'error':waiting?'loading':'empty'}>
       {!!device&&!waiting&&!read.isError&&<>
-        <Button disabled={busy||!!pending||read.data?.state==='active'} onClick={()=>void change()}>{c.enable}</Button>
-        <Button variant="outline" disabled={busy||!!pending||read.data?.state!=='active'} onClick={()=>void change(true)}>{c.revoke}</Button>
+        <Button raised disabled={busy||!!pending||read.data?.state==='active'} onClick={()=>void change()}>{c.enable}</Button>
+        <Button raised variant="outline" disabled={busy||!!pending||read.data?.state!=='active'} onClick={()=>void change(true)}>{c.revoke}</Button>
       </>}
-      {pending&&<Button disabled={busy} onClick={()=>void change()}>{c.retry}</Button>}
-      {(read.isError||state==='unavailable')&&<Button disabled={busy} onClick={refresh}>{c.refresh}</Button>}
-      <ButtonLink href={`/${locale}/inbox`} variant="outline">{c.inbox}</ButtonLink>
+      {pending&&<Button raised disabled={busy} onClick={()=>void change()}>{c.retry}</Button>}
+      {(read.isError||state==='unavailable')&&<Button raised disabled={busy} onClick={refresh}>{c.refresh}</Button>}
+      <ButtonLink raised href={`/${locale}/inbox`} variant="outline">{c.inbox}</ButtonLink>
     </State>
   );
 }
@@ -94,6 +94,6 @@ export default function NotificationDevices() {
   const note=!session||config.isPending?c.noteInbox:config.data?.delivery==='on'?c.noteOn:c.note;
   return <PageFrame><PageHeader title={c.title} lead={c.intro}/><PageBody>
     <p className="bt-description">{note}</p>
-    {session?<DeviceSettings key={session.access_fingerprint} scope={session.access_fingerprint}/>:<State title={status==='restoring'?c.loading:c.signin} body={status==='unavailable'?c.unavailable:c.ready} kind={status==='restoring'?'loading':'empty'}><ButtonLink href={`/${locale}/account`}>{c.signinaction}</ButtonLink></State>}
+    {session?<DeviceSettings key={session.access_fingerprint} scope={session.access_fingerprint}/>:<State title={status==='restoring'?c.loading:c.signin} body={status==='unavailable'?c.unavailable:c.ready} kind={status==='restoring'?'loading':'empty'}><ButtonLink raised href={`/${locale}/account`}>{c.signinaction}</ButtonLink></State>}
   </PageBody></PageFrame>;
 }

@@ -35,7 +35,7 @@ test('canonical curve ownership never permits a slow-start response token', () =
 });
 
 test('four logical sheet forms, reversible fold and non-inheriting reduction are shared', () => {
-  for (const name of ['bt-sheet-bottom','bt-sheet-end','bt-sheet-responsive','bt-sheet-phone']) assert.ok(css.includes(name));
+  for (const name of ['bt-sheet-bottom','bt-sheet-start','bt-sheet-end','bt-sheet-responsive','bt-sheet-phone']) assert.ok(css.includes(name));
   assert.ok(css.includes(':dir(rtl)'));
   assert.ok(css.includes('@media (min-width: 641px)'));
   assert.ok(css.includes('@media (max-width: 640px)'));

@@ -59,6 +59,7 @@ export function DecisionHistory({
       </ol>
       {cursor !== null && (
         <Button
+          raised
           disabled={action.pending}
           onClick={() =>
             void action.run(async () => {
