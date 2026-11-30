@@ -1,6 +1,6 @@
 import { normalizeDigits } from '@beirut-time/i18n';
 import type { AuctionRead } from '@contracts/contracts-catalog/discovery';
-import { formatAmount, formatNumber } from '@beirut-time/ui/foundation';
+import { dateFormatter, formatAmount, formatNumber } from '@beirut-time/ui/foundation';
 import { displayedPrice } from '../live-bids/projection';
 export const fields = ['q','brand','model','location','min_price','max_price','currency','sale_mode','sort','cursor'] as const;
 export type SearchField = typeof fields[number];
@@ -108,7 +108,7 @@ export function fill(line: string, values: Record<string, string>): string {
 export function beirutTime(iso: string, locale: 'en'|'ar'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LB' : 'en-LB', {dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Beirut'}).format(date);
+  return dateFormatter(locale, {dateStyle:'medium', timeStyle:'short'}).format(date);
 }
 /** Time left, to the minute: "1 h 37 min", "2 d 4 h" or "12 min". */
 export function timeLeft(ms: number, locale: 'en'|'ar', t: Record<string,string>): string {

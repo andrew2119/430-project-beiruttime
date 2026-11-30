@@ -28,7 +28,7 @@ export type { ToastOptions, ToastKind } from './toast-store';
 export { Select } from './select';
 export type { SelectOption, SelectProps, SelectMessages } from './select-types';
 export { AnimatedList } from './animated-list';
-export { beirutDayStart, formatBeirutDateTime, formatCount, formatAmount, formatDate, formatDateTime, formatMoney, formatNumber, formatTimeLeft, numberFormatter, placeName } from './numbers';
+export { beirutDayStart, dateFormatter, formatBeirutDateTime, formatCount, formatAmount, formatDate, formatDateTime, formatMoney, formatNumber, formatTimeLeft, numberFormatter, placeName } from './numbers';
 export type { CountWords, Moment } from './numbers';
 export { parseUsdInput, usdInputValue, formatUsd, usdPercentage } from './usd';
 export type { DollarInput } from './usd';

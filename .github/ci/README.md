@@ -172,6 +172,7 @@ A shot fails, with its route named in the job summary and the log, when:
 - it shows the error or not-found screen;
 - its language, direction, theme, width, pixel ratio or pointer is not the one asked for, or its text is in the wrong script;
 - a frame fails the screenshot check `browser.mjs` uses (`validateScreenshot`).
+- the page logged an error while it loaded: an uncaught error, a `console.error`, or a browser error line such as a request the server refused (`Failed to load resource`); a guest page logs none.
 
 A failed shot keeps its frames, so the gallery shows what went wrong.
 
