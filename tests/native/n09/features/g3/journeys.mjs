@@ -178,11 +178,10 @@ export async function questions(ctx, mode) {
 
 export async function messages(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer'), item = await watch(ctx);
-  await start(ctx, '/messages');
-  await fill(ctx, language(ctx, 'Record reference', 'مرجع السجل'), item.id);
-  await click(ctx, language(ctx, 'Open record conversation', 'فتح محادثة السجل'));
+  await start(ctx, `/watches/${item.id}`);
+  await click(ctx, language(ctx, 'Message the seller', 'راسل البائع'));
   const body = `${ctx.uniq('test-message')} Please confirm the included watch items.`;
-  await fill(ctx, language(ctx, 'Message', 'الرسالة'), body);
+  await fill(ctx, language(ctx, 'Your message', 'رسالتك'), body);
   await arm(ctx, '/communications/v1/messages/threads/[^/]+/commands$', mode);
   await click(ctx, language(ctx, 'Send', 'إرسال'));
   return finish(ctx, actor, mode, ['accepted'], body);
