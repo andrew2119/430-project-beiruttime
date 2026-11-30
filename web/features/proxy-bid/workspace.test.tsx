@@ -31,11 +31,21 @@ describe('buyer workspace private presentation',()=>{
     const html=render(client);
     expect(html).toContain('Your current account cannot use buyer actions.');expect(html).not.toContain('reservation-A');expect(html).not.toContain('auction-A');
   });
+  it.each([
+    ['awaiting_notification','Not paid yet. Payment needs a verified email or phone on your account.'],
+    ['awaiting_payment','Not paid yet. Open the reservation to check its status.'],
+    ['payment_unknown','Payment is not confirmed yet. Open the reservation to follow it.'],
+  ])('says where a %s reservation stands without calling payment unavailable',(state,line)=>{
+    const client=new QueryClient();
+    client.setQueryData(['L06','buyer-workspace','owner-A'],{...activity,reservations:{...activity.reservations,items:[{...activity.reservations.items[0],state}]}});
+    const html=render(client);
+    expect(html).toContain(line);expect(html).not.toContain('are not available yet');
+  });
   it('renders real DTO activity and honest payment limitations',()=>{
     const client=new QueryClient();client.setQueryData(['L06','buyer-workspace','owner-A'],activity);
     const html=render(client);
     expect(html).toContain('You are leading');expect(html).toContain('Awaiting payment');
-    expect(html).toContain('This is not a paid order.');expect(html).toContain('Sample listing');
+    expect(html).toContain('Not paid yet.');expect(html).toContain('Sample listing');
     expect(html).not.toContain('>reservation-A<');expect(html).not.toContain('>auction-A<');
     expect(html).toContain('/en/checkout/reservation-A');expect(html).not.toContain('/checkout?order=');
     expect(html).not.toContain('memory-only');expect(html).not.toContain('private_maximum_minor');expect(html).not.toContain('450000');
