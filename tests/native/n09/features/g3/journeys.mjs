@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { requireValue, signedIn, read, control, click, fill, visible, observe, response, receipt, finish, deferred, prepareDevice } from './browser.mjs';
 
 import { pending, disconnectedPage, runPending } from './pending-scenarios.mjs';
+import { pickWatch } from '../pick-watch.mjs';
 
 async function pendingScenario(ctx, mode, feature) {
   const actor = await signedIn(ctx, pending[feature].role);
@@ -28,11 +29,11 @@ async function watch(ctx, fixed = false) {
 async function preview(ctx, actor) {
   const item = await watch(ctx, true), t = await words(ctx, 'pricing');
   await start(ctx, '/prices');
-  await click(ctx, t.source, 'field');
+  await click(ctx, t.chooseWatch);
+  await fill(ctx, t.searchWatches, item.title);
+  await click(ctx, t.search);
+  await pickWatch(ctx.page, item.id);
   await click(ctx, t.listingSource, 'choice');
-  await fill(ctx, t.subject, item.id);
-  await fill(ctx, t.subjectRevision, String(item.revision));
-  await fill(ctx, t.price, requireValue(item.price?.amount, 'published USD price'));
   await observe(ctx, '/pricing/v1/quotes$');
   await click(ctx, t.createQuote);
   const result = await response(ctx);
