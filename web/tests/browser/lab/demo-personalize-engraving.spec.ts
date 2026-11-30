@@ -51,7 +51,7 @@ async function serve(page: Page) {
       const [, id, kind] = saving, body = request.postDataJSON();
       const option = items.find(item => item.id === body.option_id)!;
       const found = designs.get(id) ?? { revision: 0, selections: [] };
-      const { id: _id, kind: _kind, revision: _revision, ...definition } = option;
+      const definition = { component: option.component, label: option.label, base_models: option.base_models, calibers: option.calibers, available: option.available, details: option.details };
       found.selections = [...found.selections.filter(item => !(item.kind === kind && item.component === body.component)),
         { kind, component: body.component, option_id: option.id, option_revision: option.revision, reference_ids: body.reference_ids, definition, current: true, engraving_text: body.engraving_text ?? null }];
       found.revision += 1;

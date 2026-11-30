@@ -159,7 +159,7 @@ describe('canonical option view state without effect mirrors',()=>{
       definition:{component:'case' as const,label:{en:'Engraving',ar:'نقش'},base_models:['atelier-38'],calibers:['manual-01'],available:true,details:{position:'case_back' as const,max_lines:3,max_line_length:24,price_change_usd_minor:15000}}};
     state.data.configuration={...saved,selections:[option]};
     const html=render({initialConfiguration:saved.id});
-    expect(html).toContain(en.priceChange);expect(html.split('+150.00 USD').length-1).toBeGreaterThanOrEqual(2);expect(html).not.toContain(en.quoted);
+    expect(html).toContain(en.priceChange);expect(html.split('+150.00 USD').length-1).toBeGreaterThanOrEqual(2);expect(html).not.toContain(en.priceQuoted);
   });
   it('retains unsaved URL bindings when no canonical snapshot exists',()=>{
     signIn();
