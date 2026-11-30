@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Languages, Moon, ShieldCheck, Sun, SunMoon, UserRound } from 'lucide-react';
-import { Avatar, ButtonLink, Card, Segmented, Skeleton, State } from '@beirut-time/ui/foundation';
+import { Avatar, ButtonLink, Card, MiddleTruncate, Segmented, Skeleton, State } from '@beirut-time/ui/foundation';
 import { useSession, useSessionState } from '@/features/identity/session';
 import { useTheme } from './theme-provider';
 import { useLocale, useLocaleChange } from './locale-context';
@@ -63,7 +63,7 @@ export function SettingsPage() {
       <aside className="bt-settings-index"><Card><nav aria-label={sectionLabel}>{sectionLinks()}</nav></Card></aside>
       <div className="bt-page-example-stack">
       <section id="settings-profile"><Card><h2 className="bt-heading">{profile}</h2>
-        {sessionState === 'restoring' ? <Skeleton size="title"/> : session ? <><Avatar name={session.account.display_name} label={profile}/><p className="bt-text">{session.account.display_name}</p><p className="bt-text"><bdi dir="ltr">{session.account.email}</bdi></p>{accountActions}</> :
+        {sessionState === 'restoring' ? <Skeleton size="title"/> : session ? <><Avatar name={session.account.display_name} label={profile}/><p className="bt-text">{session.account.display_name}</p><p className="bt-text"><MiddleTruncate text={session.account.email} kind="email"/></p>{accountActions}</> :
           <State kind={sessionState === 'unavailable' ? 'error' : 'empty'} headingLevel={3}
             title={sessionState === 'unavailable' ? (ar ? 'تعذر استعادة جلستك.' : 'Your session could not be restored.') : (ar ? 'أنت تتصفح كزائر.' : 'You are browsing as a guest.')}
             body={sessionState === 'unavailable' ? (ar ? 'سجّل الدخول مجدداً أو حاول لاحقاً.' : 'Sign in again or try later.') : (ar ? 'سجّل الدخول أو أنشئ حساباً لحجز الساعات وتقديم العروض.' : 'Sign in or create an account to reserve watches and make offers.')}>{accountActions}</State>}

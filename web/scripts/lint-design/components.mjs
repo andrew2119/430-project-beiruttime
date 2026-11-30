@@ -123,6 +123,7 @@ export const SHARED_COMPONENTS = [
   {name:'RowSkeleton', from, doc, recipes:['bt-row-skeleton']},
   {name:'AnimatedList', from, doc, recipes:['bt-live-list', 'bt-row-grid', 'bt-row-motion']},
   {name:'MiddleTruncate', from, doc, recipes:['bt-middle-truncate']},
+  {name:'CopySquare', from, doc, recipes:['bt-copy-square']},
   {name:'NumberFlowStill', from, doc, recipes:['bt-number-flow']},
   {name:'NumberFlowLazy', from, doc, recipes:['bt-number-flow']},
   // The three image components share one frame.

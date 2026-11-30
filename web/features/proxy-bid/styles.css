@@ -13,6 +13,7 @@
 .buyer-activity dt { color:var(--muted-foreground); }
 .buyer-activity dd { margin:0; min-inline-size:0; }
 .buyer-note { color:var(--muted-foreground); font-size:.75rem; line-height:1.5; }
+.buyer-reference { display:flex; flex-wrap:wrap; align-items:center; gap:var(--bt-space-2); }
 .proxy-panel { min-inline-size:0; display:grid; gap:var(--ds-space-4); }
 .proxy-panel > p { color:var(--muted-foreground); font-size:.8125rem; }
 .proxy-panel form { display:grid; gap:var(--ds-space-3); }

@@ -5,6 +5,8 @@ export type { EnterKeyHint, InputType } from './fields';
 export { isCommitEnter } from './enter-key';
 export { Card, CardHead, Facts, StatusChip, Badge, StatusBadge, CardActions, auditCardActions, State, Skeleton, RowSkeleton } from './state';
 export type { Fact, ChipHue, BadgeTone, CardAction, CardActionProblem, StateKind } from './state';
+export { CopySquare, COPIED_HOLD_MS, copyText } from './copy-square';
+export type { CopySquareProps } from './copy-square';
 export { MiddleTruncate, splitMiddle } from './middle-truncate';
 export type { MiddleKind } from './middle-truncate';
 export { NumberFlowStill, NumberFlowLazy } from './number-flow';

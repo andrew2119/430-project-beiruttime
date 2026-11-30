@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, Select, Sheet, SheetContent, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, Select, Sheet, SheetContent, Skeleton, State, copyText, toast, type SelectMessages } from '@beirut-time/ui/foundation';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
@@ -170,8 +170,9 @@ export default function SearchView() {
   // Clearing also drops what was typed but never sent, even when the address does not change.
   const clearDraft=()=>{setDraftState({key:criteriaKey,value:defaults});setRefusedKey(null);};
   async function copySearch(){
-    try{const url=new URL(location.href);url.search=writeSearch(state);url.hash='';await navigator.clipboard.writeText(url.href);toast.success(t.copyDone,{id:'discovery-copy',description:t.copyDoneBody});}
-    catch{toast.error(t.copyFailedTitle,{id:'discovery-copy',description:t.copyFailed});}
+    const url=new URL(location.href);url.search=writeSearch(state);url.hash='';
+    if(await copyText(url.href))toast.success(t.copyDone,{id:'discovery-copy',description:t.copyDoneBody});
+    else toast.error(t.copyFailedTitle,{id:'discovery-copy',description:t.copyFailed});
   }
   const held=new Map(reservations.map(reservation=>[reservation.listing_id,reservation]));
   const results=query.data?.items??[];

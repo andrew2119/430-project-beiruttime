@@ -168,6 +168,9 @@
   :where(.bt-middle-truncate) { display: inline-flex; justify-self: start; max-inline-size: 100%; min-inline-size: 0; white-space: nowrap; unicode-bidi: isolate; }
   :where(.bt-middle-truncate-head) { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
   :where(.bt-middle-truncate-tail) { flex: none; max-inline-size: 75%; overflow: hidden; text-overflow: ellipsis; }
+  /* The copy square: the copy mark turns to a green tick for a moment after a copy. */
+  :where(.bt-copy-square) { flex: none; }
+  :where(.bt-copy-square-done) { color: var(--bt-success-ink); }
   /* The still figure is drawn as the rolling digits draw a figure before they
      run: an inline-block host at line height 1 around one inline-block run with
      kerning off, padded by twice the digit mask's half height, so nothing moves
