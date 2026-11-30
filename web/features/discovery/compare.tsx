@@ -48,8 +48,8 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
   return <section className="discovery-compare-dock" aria-label={t.compare}><Card className="discovery-compare-tray">
     <p role="status">{fill(t.compareCount,{count})}{gone>0&&<> <Badge tone="warning">{fill(t.compareGoneCount,{count:formatNumber(gone,locale)})}</Badge></>}</p>
     <div className="discovery-compare-actions">
-      <Button ref={compareButton} aria-haspopup="dialog" aria-expanded={open} disabled={chosen.length<2} onClick={()=>setOpen(true)}>{t.compareOpen}</Button>
-      <Button ref={clearButton} variant="ghost" size="sm" onClick={clear}>{t.compareClear}</Button>
+      <Button raised ref={compareButton} aria-haspopup="dialog" aria-expanded={open} disabled={chosen.length<2} onClick={()=>setOpen(true)}>{t.compareOpen}</Button>
+      <Button raised ref={clearButton} variant="ghost" size="sm" onClick={clear}>{t.compareClear}</Button>
     </div></Card>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent size="wide" title={t.compareTable} description={t.compareHelp} closeLabel={t.closeCompare} onCloseAutoFocus={event=>{
       // Removing down to one watch disables Compare, which cannot take focus.
@@ -65,7 +65,7 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
             // One note spans the column: facts that are no longer for sale, or could not be checked, are not compared.
             return rowIndex===0?<td key={chosen[index]} rowSpan={rows.length} className="discovery-compare-gone"><p className="notice">{state==='unchecked'?t.compareUncheckedNote:t.compareGone}</p></td>:null;
           })}</tr>)}</tbody>
-          <tfoot><tr><td/>{chosen.map(id=><td key={id}><Button variant="outline" size="sm" aria-label={t.removeComparison} onClick={()=>{remove(id);if(chosen.length<=2)setOpen(false);}}>{t.removeShort}</Button></td>)}</tr></tfoot>
+          <tfoot><tr><td/>{chosen.map(id=><td key={id}><Button raised variant="outline" size="sm" aria-label={t.removeComparison} onClick={()=>{remove(id);if(chosen.length<=2)setOpen(false);}}>{t.removeShort}</Button></td>)}</tr></tfoot>
         </table>
       </ScrollRegion>
     </DialogContent></Dialog>

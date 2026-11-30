@@ -41,7 +41,7 @@ function OwnMeasurement({access,sessionState,addLinks}:{access:string;sessionSta
   if(mine?.capabilities.includes('bracelet_fit')) return <MeasurementForm key={mine.watch_id} scope={{subject_id:mine.customer_id,watch_id:mine.watch_id,organization_id:mine.organization_id}} access={access} sessionState={sessionState} business={mine.business_name} addLinks={addLinks}/>;
   return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
     {own.data?<AnswerArrival view="fit-measurement">{mine?<CareNotOffered page={startPage(addLinks)}/>:<CareStart page={startPage(addLinks)} signedIn sessionState={sessionState} returnTo={address(addLinks)}/>}</AnswerArrival>
-      :own.isError?<State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button onClick={()=>void own.refetch()}>{t.reload}</Button></State>
+      :own.isError?<State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button raised onClick={()=>void own.refetch()}>{t.reload}</Button></State>
       :<PageLoading label={t.loading}/>}
   </PageBody></PageFrame>;
 }
@@ -129,14 +129,14 @@ function ScopedMeasurementForm({scope,access,business,addLinks}:{scope:Scope;acc
           <Select label={t.unit} value={unit} onValueChange={value=>setUnit(value as typeof unit)} disabled={locked} messages={t.select} options={[{value:'cm',label:t.cm},{value:'mm',label:t.mm}]}/>
           <Select label={t.method} value={method} onValueChange={value=>setMethod(value as typeof method)} disabled={locked} messages={t.select} options={[{value:'tape',label:t.tape},{value:'string_and_ruler',label:t.string}]}/>
           <Select label={t.target} value={target} onValueChange={value=>setTarget(value as typeof target)} disabled={locked} messages={t.select} options={[{value:'close',label:t.close},{value:'comfortable',label:t.comfortable},{value:'loose',label:t.loose}]}/>
-          <Button type="submit" disabled={locked} aria-busy={status==='saving'}>{t.save}</Button>
+          <Button raised type="submit" disabled={locked} aria-busy={status==='saving'}>{t.save}</Button>
         </form>
       </>}
       {status!=='ready'&&status!=='invalid'&&<State body={status==='denied'?t.denied:status==='unavailable'?t.unavailable:t.intro} kind={status==='saved'?'empty':status==='saving'||status==='pending'?'loading':'error'} title={status==='saved'?t.saved:status==='saving'?t.saving:status==='pending'?t.pending:status==='denied'?t.deniedTitle:status==='stale'?t.stale:status==='unavailable'?t.unavailableTitle:t.error}>{status==='denied'?<CareLinks/>:null}</State>}
       {reference&&<p>{t.reference}: <bdi dir="ltr">{reference}</bdi></p>}
-      {status==='pending'&&<Button onClick={()=>void submit()}>{t.retry}</Button>}
+      {status==='pending'&&<Button raised onClick={()=>void submit()}>{t.retry}</Button>}
       {status!=='denied'&&context&&<div className="fit-measurement-next"><ButtonLink raised variant="outline" href={`/${locale}/appointments`}>{n.visit}</ButtonLink>{!addLinks&&<ButtonLink raised variant="outline" href={`/${locale}/care/enlargement${sameScope}`}>{n.askLinks}</ButtonLink>}</div>}
-      {['unavailable','stale','error'].includes(status)&&<Button onClick={()=>{if(!context) setStatus('loading');void query.refetch();}}>{t.reload}</Button>}
+      {['unavailable','stale','error'].includes(status)&&<Button raised onClick={()=>{if(!context) setStatus('loading');void query.refetch();}}>{t.reload}</Button>}
     </Card></AnswerArrival>}
   </PageBody></PageFrame>;
 }

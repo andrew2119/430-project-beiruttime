@@ -180,31 +180,31 @@ export default function SearchView() {
   return <PageLayout className="discovery-page">
     <form id={formId} className="discovery-filter" aria-label={t.searchTitle} onSubmit={event=>{event.preventDefault();setRefine(false);setRefusedKey(null);router.push(href({...draft,cursor:''}));}}>
       <PageHeader title={t.title} count={t.intro} lead={<span className="discovery-help">{t.eyebrow}</span>} tools={<div className="discovery-filter-content">
-        <div className="discovery-search-row"><Input className="discovery-search" label={t.search} name="q" type="search" value={draft.q} onValueChange={value=>edit('q',value)} placeholder={t.searchPlaceholder}/><Button type="submit">{t.apply}</Button></div>
-        <div className="discovery-phone-only"><Button ref={refineButton} variant="outline" aria-haspopup="dialog" aria-expanded={refine} onClick={()=>setRefine(true)}>{t.filters}</Button></div>
+        <div className="discovery-search-row"><Input className="discovery-search" label={t.search} name="q" type="search" value={draft.q} onValueChange={value=>edit('q',value)} placeholder={t.searchPlaceholder}/><Button raised type="submit">{t.apply}</Button></div>
+        <div className="discovery-phone-only"><Button raised ref={refineButton} variant="outline" aria-haspopup="dialog" aria-expanded={refine} onClick={()=>setRefine(true)}>{t.filters}</Button></div>
         <div className="discovery-desktop-only"><Fold label={t.moreFilters} open={more} onOpenChange={setMore}><FilterFields draft={draft} edit={edit} t={t}/></Fold></div>
         <div className="discovery-sort-row discovery-desktop-only"><SaleFields draft={draft} edit={edit} t={t}/><Link className="discovery-text-link" href={pathname} onClick={clearDraft}>{t.reset}</Link></div>
       </div>}/>
     </form>
     <Sheet open={refine} onOpenChange={setRefine}><SheetContent form="bottom" title={t.filters} closeLabel={t.closeFilters} onCloseAutoFocus={event=>{event.preventDefault();refineButton.current?.focus({preventScroll:true});}}>
       <div className="discovery-refine"><SaleFields draft={draft} edit={edit} t={t}/><FilterFields draft={draft} edit={edit} t={t}/>
-        <div className="discovery-refine-actions"><Button type="submit" form={formId}>{t.showResults}</Button><Link className="discovery-text-link" href={pathname} onClick={()=>{clearDraft();setRefine(false);}}>{t.reset}</Link></div></div>
+        <div className="discovery-refine-actions"><Button raised type="submit" form={formId}>{t.showResults}</Button><Link className="discovery-text-link" href={pathname} onClick={()=>{clearDraft();setRefine(false);}}>{t.reset}</Link></div></div>
     </SheetContent></Sheet>
     {guest&&<GuestIntro locale={locale}/>}
     <section aria-labelledby="discovery-results">
       <div className="discovery-results-head"><h2 id="discovery-results">{t.results}</h2>
         <p className="discovery-help" role="status">{!invalid&&query.data?.total!=null?`${t.total}: ${new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(query.data.total)}`:null}</p>
-        <Button variant="outline" size="sm" onClick={()=>void copySearch()}>{t.copy}</Button>
+        <Button raised variant="outline" size="sm" onClick={()=>void copySearch()}>{t.copy}</Button>
       </div>
       {refused&&<p className="notice" role="status">{t.refused}</p>}
       {unlisted.length>0&&<div className="discovery-reserved">{unlisted.map(reservation=><HeldWatch key={reservation.reservation_id} reservation={reservation} locale={locale} t={t}/>)}</div>}
       {invalid||failure?.code==='invalid_range'?<p className="notice" role="alert">{t.rangeError}</p>
         :query.isPending||(cleanKey!==null&&cleanKey!==key)?<GridSkeleton label={t.loading}/>
-        :query.isError?<div role="alert"><State kind="error" title={query.error instanceof ApiError&&query.error.status===403?t.denied:t.unavailable} body={query.error instanceof ApiError&&query.error.status===403?t.deniedBody:query.error instanceof ApiError&&query.error.code==='invalid_cursor'?t.invalidCursor:t.unavailableBody}><Button onClick={()=>void query.refetch()}>{t.retry}</Button>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}</State></div>
+        :query.isError?<div role="alert"><State kind="error" title={query.error instanceof ApiError&&query.error.status===403?t.denied:t.unavailable} body={query.error instanceof ApiError&&query.error.status===403?t.deniedBody:query.error instanceof ApiError&&query.error.code==='invalid_cursor'?t.invalidCursor:t.unavailableBody}><Button raised onClick={()=>void query.refetch()}>{t.retry}</Button>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}</State></div>
         :!results.length?<State title={t.empty} body={t.emptyBody}><Link className="discovery-text-link" href={pathname} onClick={clearDraft}>{t.reset}</Link></State>
         :<>
           <AnimatedList scopeKey={key} grid items={results} getKey={watch=>watch.id} className="discovery-grid">{(watch,index)=><WatchCard eager={index<4} watch={watch} locale={locale} t={t} warm={warm} compared={comparison.includes(watch.id)} full={comparison.length>=3} toggle={()=>setComparison(ids=>toggleComparison(ids,watch.id))} reservation={held.get(watch.id)}/>}</AnimatedList>
-          <nav className="discovery-pagination" aria-label={t.results}>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}{query.data?.next_cursor&&<ButtonLink href={href({...state,cursor:query.data.next_cursor})} variant="outline" size="sm">{t.next}</ButtonLink>}</nav>
+          <nav className="discovery-pagination" aria-label={t.results}>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}{query.data?.next_cursor&&<ButtonLink raised href={href({...state,cursor:query.data.next_cursor})} variant="outline" size="sm">{t.next}</ButtonLink>}</nav>
         </>}
     </section>
     <Comparison ids={comparison} remove={id=>setComparison(ids=>ids.filter(value=>value!==id))} clear={()=>setComparison([])}/>

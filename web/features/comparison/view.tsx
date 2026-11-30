@@ -31,9 +31,9 @@ export function ComparisonColumn({ column, busy, onRemove, onRetry, onReview }: 
 }) {
   const locale = useLocale(), t = messages[locale];
   return <article className="bt-card comparison-column" aria-label={column.watch_id}>
-    <div className="comparison-actions"><bdi>{column.watch_id}</bdi><Button variant="ghost" onClick={onRemove} aria-label={`${t.remove}: ${column.watch_id}`}>{t.remove}</Button></div>
+    <div className="comparison-actions"><bdi>{column.watch_id}</bdi><Button raised variant="ghost" onClick={onRemove} aria-label={`${t.remove}: ${column.watch_id}`}>{t.remove}</Button></div>
     {busy ? <State kind="loading" title={t.loading} body={t.refresh}><Skeleton size="card"/></State> : column.state === 'available' && column.facts ? <FactsView facts={column.facts}/> : <State headingLevel={3} kind={column.state === 'pending' ? 'loading' : column.state === 'denied' ? 'error' : 'empty'} title={t[column.state]} body={t[`${column.state}Body` as 'unavailableBody']}>
-      <Button onClick={column.state === 'stale' ? onReview : onRetry}>{column.state === 'stale' ? t.review : t.retry}</Button>
+      <Button raised onClick={column.state === 'stale' ? onReview : onRetry}>{column.state === 'stale' ? t.review : t.retry}</Button>
     </State>}
   </article>;
 }
@@ -60,10 +60,10 @@ export default function ComparisonView() {
     <form className="comparison-form" onSubmit={event => {
       event.preventDefault(); const items = addSelection(selection.items, draft.trim());
       if (!items) { setInvalid(true); return; } replace(items); setDraft(''); setInvalid(false);
-    }}><div><Input id="comparison-reference" label={t.identifier} value={draft} onValueChange={value => setDraft(value.slice(0, 100))} error={invalid ? t.invalid : undefined}/></div><Button type="submit" disabled={selection.items.length >= 3}>{t.add}</Button>{selection.items.length > 0 && <Button type="button" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>{t.retry}</Button>}</form>
+    }}><div><Input id="comparison-reference" label={t.identifier} value={draft} onValueChange={value => setDraft(value.slice(0, 100))} error={invalid ? t.invalid : undefined}/></div><Button raised type="submit" disabled={selection.items.length >= 3}>{t.add}</Button>{selection.items.length > 0 && <Button raised type="button" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>{t.retry}</Button>}</form>
   }/><PageBody>
     {selection.operation && <p className="bt-text comparison-reference">{t.operation}: <bdi>{selection.operation}</bdi></p>}
-    {!selection.items.length ? <State title={t.empty} body={t.emptyBody}/> : <>{query.isError && <State kind="error" title={t.error} body={t.errorBody}><Button onClick={() => { void query.refetch(); }}>{t.retry}</Button></State>}<div className="comparison-grid" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+    {!selection.items.length ? <State title={t.empty} body={t.emptyBody}/> : <>{query.isError && <State kind="error" title={t.error} body={t.errorBody}><Button raised onClick={() => { void query.refetch(); }}>{t.retry}</Button></State>}<div className="comparison-grid" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
       {selection.items.map(item => <ComparisonColumn key={item.watch_id} busy={!query.isError && (query.isFetching || !query.data)} column={(!query.isError && query.data?.columns.find(column => column.watch_id === item.watch_id)) || { ...item, state: 'pending', revision: null, facts: null }} onRemove={() => replace(selection.items.filter(selected => selected.watch_id !== item.watch_id))} onRetry={() => { void query.refetch(); }} onReview={() => replace(selection.items.map(selected => selected.watch_id === item.watch_id ? { ...selected, expected_revision: null } : selected))}/>)}
     </div></>}
   </PageBody></PageFrame>;

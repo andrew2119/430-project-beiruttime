@@ -23,7 +23,7 @@ export default function WatchView({id}:{id:string}) {
   const denied=query.error instanceof ApiError&&query.error.status===403;
   const watch=query.data,notFound=query.error instanceof ApiError&&query.error.status===404;
   // A failed availability refresh must not retain a purchase affordance.
-  if(query.isError||!watch)return <PageLayout><div role="alert"><State kind="error" title={denied?t.denied:notFound?t.listingUnavailable:t.unavailable} body={denied?t.deniedBody:notFound?t.listingUnavailableBody:t.unavailableBody}><Button size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button><Link className="discovery-text-link" href={`/${locale}/watches`}>{t.back}</Link></State></div></PageLayout>;
+  if(query.isError||!watch)return <PageLayout><div role="alert"><State kind="error" title={denied?t.denied:notFound?t.listingUnavailable:t.unavailable} body={denied?t.deniedBody:notFound?t.listingUnavailableBody:t.unavailableBody}><Button raised size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button><Link className="discovery-text-link" href={`/${locale}/watches`}>{t.back}</Link></State></div></PageLayout>;
   const assurance=watch.assurance;
   const includedLabels:Record<string,string>={box:t.box,papers:t.papers,links:t.links};
   const assuranceTitle=assurance.kind==='official_business'?(assurance.status==='onboarded'?t.official:t.assuranceUnavailable):({pending:t.pending,passed:t.passed,failed:t.failed,inconclusive:t.inconclusive,unavailable:t.assuranceUnavailable,onboarded:t.assuranceUnavailable}[assurance.status]);
