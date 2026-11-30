@@ -4,14 +4,16 @@ import BuyerAuctionPage from '../app/(buyer)/buyer/auctions/[listingId]/page';
 import BuyerAuctionView from '../features/proxy-bid/auction-page';
 import ProxyBidSlot from '../features/proxy-bid/proxy-bid';
 import { PageHeader } from '../shell/foundation/page';
+import { watchRead } from '../features/discovery/reads';
 import en from '../features/proxy-bid/en.json';
 import ar from '../features/proxy-bid/ar.json';
 
-const state = vi.hoisted(() => ({locale:'en' as 'en'|'ar'}));
+const state = vi.hoisted(() => ({locale:'en' as 'en'|'ar',asked:[] as unknown[]}));
 vi.mock('@/shell/locale', () => ({getLocale:async () => state.locale}));
 vi.mock('@/shell/locale-context', () => ({useLocale:() => state.locale}));
 vi.mock('../features/proxy-bid/proxy-bid', () => ({default:() => null}));
-afterEach(() => {state.locale='en';});
+vi.mock('@/lib/page-speed/read', () => ({usePageRead:(read:{key:readonly unknown[]}) => {state.asked.push(read.key);return {};}}));
+afterEach(() => {state.locale='en';state.asked=[];});
 
 type Part = ReactElement<Record<string,unknown>>;
 it('the auction page draws the shared header with its one way back to My buying around the same slot in each language', async () => {
@@ -30,4 +32,5 @@ it('the auction page draws the shared header with its one way back to My buying 
     expect(slot.type).toBe(ProxyBidSlot);
     expect(slot.props).toEqual({locale,resourceId:listingId});
   }
+  expect(state.asked,'the page asks the shared watch read once per drawing').toEqual([watchRead(listingId).key,watchRead(listingId).key]);
 });
