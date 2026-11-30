@@ -195,7 +195,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
         {allListed&&roster&&!listedBrands.length&&!awaiting.length&&<p className="notice">{t.noBrands}</p>}
         {awaiting.length>0&&<div className="bo-awaiting">
-          {awaiting.map(item=><p key={item.id} className="notice">{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</p>)}
+          {awaiting.map(item=><p key={item.id} className="notice"><span>{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</span></p>)}
           <ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
         </div>}
         <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[value],icon:KIND_ICONS[value]}))}/></div>
