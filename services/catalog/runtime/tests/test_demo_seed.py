@@ -1156,9 +1156,19 @@ async def test_a_hung_photo_step_ends_at_the_seed_budget(database_owner_url, see
     }
 
 
+def storyline_only(path):
+    """A PYTHONPATH entry whose sitecustomize empties the catalogue in every process started with it, the seed's
+    own supervised child included, so a pre-deploy run seeds the six sample drafts alone, as no_catalogue does
+    in process."""
+    path.mkdir()
+    (path / "sitecustomize.py").write_text("from bt_runtime import demo_catalogue\ndemo_catalogue.WATCHES = ()\n")
+    return os.pathsep.join(filter(None, [str(path), os.environ.get("PYTHONPATH")]))
+
+
 async def test_a_hung_photo_step_never_holds_up_the_pre_deploy_step(database_owner_url, handed, tmp_path):
     environment = {**os.environ, "BT_DATABASE_URL": database_owner_url, demo_seed.SWITCH: demo_seed.SWITCH_VALUE,
-                   "BT_SERVICE_NAME": "catalog", "BT_DEMO_ROOT": str(stuck_root(tmp_path))}
+                   "BT_SERVICE_NAME": "catalog", "BT_DEMO_ROOT": str(stuck_root(tmp_path)),
+                   "PYTHONPATH": storyline_only(tmp_path / "storyline")}
     command = [sys.executable, "-m", "service_app.migrate"]
     started = time.monotonic()
     # Its stuck reader dies with the process, so nothing is left waiting on the manifest afterwards.
