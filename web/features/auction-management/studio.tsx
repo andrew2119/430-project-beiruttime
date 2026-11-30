@@ -115,7 +115,7 @@ function AuctionStudioView({session,locale,organization,organizationControl,sess
     }
     finally { if(scope.active) setPending(false); }
   }
-  const instant=(value:ScheduleReview['starts'])=><>{formatDateTime(value.utc,locale)} <bdi dir="ltr">(UTC{value.offset})</bdi></>;
+  const instant=(value:ScheduleReview['starts'])=><>{formatDateTime(value.utc,locale)} <bdi dir="ltr" className="auction-studio-offset">(UTC{value.offset})</bdi></>;
   const noWatch=watches.isSuccess&&lots.isSuccess&&!eligible.length&&!uncertain;
   return <div className="auction-studio" data-session-state={sessionState}><PageFrame><PageHeader title={t.title} count={t.subtitle}/><PageBody>
     {!session?sessionState==='restoring'?<State kind="loading" title={t.title} body={t.restoringSession}/>:sessionState==='unavailable'?<State kind="error" title={t.title} body={t.unavailable}><Button raised onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></State>:<State title={t.title} body={t.signedout}><ButtonLink raised href={signInHref('/seller/auctions',locale)}>{t.signin}</ButtonLink></State>:<>
