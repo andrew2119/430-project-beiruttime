@@ -15,6 +15,11 @@ CASES = [
     ('seller-follows/postgres/L22_0101_seller_follows', 'L22.seller-follows/L22_0101_seller_follows.sql',
      {'l22_follows', 'l22_follow_operations', 'l22_follow_notices'}),
 ]
+# L22_0001 for saved searches runs once, held by the ledger; L22_0002 is its file that may run again.
+SEARCH_PRESENT = ('saved-searches/migrations/L22_0002_saved_searches_present',
+                  'L22.saved-searches/L22_0002_saved_searches_present.sql')
+RERUNNABLE = [(SEARCH_PRESENT[0], SEARCH_PRESENT[1], case[2]) if case[0].startswith('saved-searches/') else case
+              for case in CASES]
 
 
 async def snapshot(url):
@@ -76,12 +81,23 @@ async def test_downgrade_and_upgrade_touch_only_their_own_tables(database_owner_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('stem,step,owned', CASES)
+@pytest.mark.parametrize('stem,step,owned', RERUNNABLE)
 async def test_each_migration_file_can_run_again_without_change(database_owner_url, stem, step, owned):
     await database.migrate(database_owner_url)
     before = await snapshot(database_owner_url)
     await run(database_owner_url, (MODULES / f'{stem}.sql').read_text())
     assert await snapshot(database_owner_url) == before
+
+
+@pytest.mark.asyncio
+async def test_a_database_that_recorded_the_first_search_step_takes_only_the_second(database_owner_url):
+    await database.migrate(database_owner_url)
+    before = await snapshot(database_owner_url)
+    await run(database_owner_url, (MODULES / f'{SEARCH_PRESENT[0]}.down.sql').read_text())
+    assert SEARCH_PRESENT[1] not in (await snapshot(database_owner_url))[2]
+    await database.migrate(database_owner_url)
+    assert await snapshot(database_owner_url) == before
+    assert await ready(database_owner_url)
 
 
 @pytest.mark.asyncio
