@@ -32,7 +32,10 @@ async def orders(database_access):
         token = request.headers.get("Authorization", "").removeprefix("Bearer ")
         if token not in users:
             return httpx.Response(401)
-        if request.url.params.get("organization_id") not in users[token]["organizations"]:
+        named = request.url.params.get("organization_id")
+        if named is None:
+            return httpx.Response(200, json={**users[token], "actor": {**users[token]["actor"], "organization_id": None}})
+        if named not in users[token]["organizations"]:
             return httpx.Response(403)
         return httpx.Response(200, json=users[token])
 
