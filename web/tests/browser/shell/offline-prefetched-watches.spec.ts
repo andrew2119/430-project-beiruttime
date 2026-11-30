@@ -26,13 +26,16 @@ for (const locale of ['en', 'ar'] as const) {
         if (!workers.controller) await new Promise<void>((resolve) => workers.addEventListener('controllerchange', () => resolve(), { once: true }));
       });
       await fetchedAhead;
+      // Every part of the Watches page is held before the drop, so the click needs no network.
+      await page.waitForLoadState('networkidle');
 
       await context.setOffline(true);
       await page.getByRole('link', { name: WORDS[locale].watches, exact: true }).filter({ visible: true }).first().click();
+      await expect(page, 'the app opens the held page itself').toHaveURL(new RegExp(`/${locale}/watches$`));
       await expect(page.locator('.bt-shell-connectivity'), 'the app says the connection is down').toBeVisible();
       await page.waitForTimeout(3000);
       await page.screenshot({ path: test.info().outputPath(`offline-${locale}-${size.width}.png`) });
-      await expect.soft(page.locator('#main-content .bt-page-wait'), 'no loading frame claims the page is on its way while offline').toHaveCount(0);
+      await expect.soft(page.locator('#main-content [aria-busy="true"], #main-content .discovery-grid[role="status"]'), 'nothing claims the list is on its way while offline').toHaveCount(0);
 
       await context.setOffline(false);
       await expect(page.locator(cards), 'the watch list returns with no button pressed').toHaveCount(3, { timeout: 15_000 });
