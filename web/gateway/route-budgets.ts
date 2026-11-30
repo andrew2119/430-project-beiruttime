@@ -451,6 +451,31 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['communications', 'POST', '/v1/inbox/:id/read', standardCallMs + transactionMs(6) + localWorkMs],
   ['communications', 'POST', '/v1/inbox/:id/clear', standardCallMs + transactionMs(6) + localWorkMs],
 
+  // Saved watches, saved searches and followed sellers each start with the runtime's
+  // 1.2 s Identity lookup. Lists count and read in one transaction; the saved watch
+  // list then allows one 2.5 s window for current listing facts, and saving or
+  // following reads up to three public records before its transaction.
+  ['communications', 'GET', '/v1/saved-watches', standardCallMs + transactionMs(2) + 2500 + localWorkMs],
+  ['communications', 'GET', '/v1/saved-watches/alerts', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-watches/alerts/:id', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-watches/operations/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'PUT', '/v1/saved-watches/:id', 4 * standardCallMs + transactionMs(8) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-watches/:id', 3 * standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'PUT', '/v1/seller-follows', 4 * standardCallMs + transactionMs(8) + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/sellers/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/operations/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/notices', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'PUT', '/v1/seller-follows/notices', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/notices/:id/destination', 2 * standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-searches/commands', 2 * standardCallMs + transactionMs(8) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches/operations/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches/notices', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-searches/notices/:id/read', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-searches/notices/:id/clear', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches/notices/:id/destination', 3 * standardCallMs + pooledReadMs + localWorkMs],
+
   // purchase-readiness/routes listing and read use the runtime's 1.2 s
   // Identity lookup and one pool read. Send and accept perform the same
   // ownership read before returning the unreleased result.
