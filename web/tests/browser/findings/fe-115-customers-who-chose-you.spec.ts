@@ -13,18 +13,18 @@ import ar from '../../../features/pricing/quote-ar.json';
 const NOW=new Date('2026-11-28T10:00:00Z');
 const api='/api/web/v1';
 const BUYER='4d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d';
-const session=(organizations:string[]=[])=>({access_token:'test-token',token_type:'Bearer',expires_in:900,account:{id:BUYER,email:'buyer@example.test',display_name:'Test Buyer'},principal:{actor:{subject_id:BUYER,session_id:'session-1',organization_id:null},roles:['buyer'],permissions:[],organizations,organization_grants:[]},access_fingerprint:'fingerprint-1'});
+const session=(organizations:string[]=[],jobs=true)=>({access_token:'test-token',token_type:'Bearer',expires_in:900,account:{id:BUYER,email:'buyer@example.test',display_name:'Test Buyer'},principal:{actor:{subject_id:BUYER,session_id:'session-1',organization_id:null},roles:['buyer'],permissions:[],organizations,organization_grants:jobs?organizations.map(organization_id=>({organization_id,permissions:['business.jobs.write']})):[]},access_fingerprint:'fingerprint-1'});
 type Answer={status?:number;body:unknown};
 const unavailable:Answer={status:503,body:{error:{code:'unavailable',request_id:'finding-test'}}};
 /** Signs the buyer in (or leaves a guest signed out) and answers the page's own requests; anything else is an outage. */
-async function serve(page:Page,signedIn:boolean|string[],answer:(key:string,address:URL,body:unknown)=>Answer|undefined){
+async function serve(page:Page,signedIn:boolean|string[],answer:(key:string,address:URL,body:unknown)=>Answer|undefined,jobs=true){
  const seen:{key:string;address:URL;body:unknown}[]=[];
  await page.clock.setFixedTime(NOW);
  await page.route('**/api/**',async route=>{
   const request=route.request(),address=new URL(request.url()),key=`${request.method()} ${address.pathname}`;
   const body=request.postData()?JSON.parse(request.postData()!):undefined;
   seen.push({key,address,body});
-  const reply=key===`POST ${api}/identity/v1/accounts/refresh`?signedIn?{body:session(Array.isArray(signedIn)?signedIn:[])}:{status:401,body:{error:{code:'unauthenticated',request_id:'finding-test'}}}
+  const reply=key===`POST ${api}/identity/v1/accounts/refresh`?signedIn?{body:session(Array.isArray(signedIn)?signedIn:[],jobs)}:{status:401,body:{error:{code:'unauthenticated',request_id:'finding-test'}}}
    :signedIn?answer(key,address,body)??unavailable:unavailable;
   await route.fulfill({status:reply.status??200,contentType:'application/json',body:JSON.stringify(reply.body)});
  });
@@ -85,6 +85,15 @@ for(const {locale,theme} of PREFERENCES){
    await expect(page.locator('.l14-desk').getByRole('radio',{name:t.business})).toBeChecked();
   });
  }
+
+ test(`a member who does not work on jobs is told who answers servicing requests in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await serve(page,[ORG],answers,false);
+  await page.goto(`/${locale}/repair-quotes?organization_id=${ORG}`);
+  const chosen=page.locator('.l14-desk .bt-state').filter({has:page.getByRole('heading',{name:t.chosenTitle})});
+  await expect(chosen.getByText(t.chosenReadOnly.replace('{business}',locale==='ar'?'عملك':'your business'),{exact:true})).toBeVisible();
+  await expect(chosen.locator('a,button')).toHaveCount(0);
+ });
 
  for(const route of ['brand-quotes','repair-quotes'] as const){
   test(`each of two businesses is named beside its own quotes on ${route} in ${locale} ${theme}`,async({page,context,baseURL})=>{
