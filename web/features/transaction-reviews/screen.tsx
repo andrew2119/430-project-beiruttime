@@ -19,7 +19,7 @@ type Locale='en'|'ar';
 export default function ReviewsScreen({seller}:{seller:string|null}) {
   const locale:Locale=useLocale()==='ar'?'ar':'en', t=copy[locale];
   return <PageFrame>
-    <PageHeader title={seller?t.sellerTitle:t.title} lead={t.lead}/>
+    <PageHeader title={seller?t.sellerTitle:t.title} count={t.lead}/>
     <PageBody>
       {seller&&<SellerReviews key={seller} seller={seller} locale={locale} t={t}/>}
       <Rate seller={seller} locale={locale} t={t}/>

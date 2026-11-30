@@ -110,7 +110,7 @@ export default function BuyerWorkspace() {
             </AnimatedList>}
           {data.reservations.next_cursor&&<p className="buyer-note">{t.more}</p>}
           <p className="buyer-note">{t.pendingNotice}</p>
-          <div className="proxy-actions proxy-actions-after-note"><ButtonLink raised variant="outline" href={`/${locale}/checkout`}>{t.reviewRequests}</ButtonLink></div>
+          <div className="proxy-actions"><ButtonLink raised variant="outline" href={`/${locale}/checkout`}>{t.reviewRequests}</ButtonLink></div>
         </Card></>}
         <Card as="section" className="buyer-wide" aria-label={t.results}><CardHead title={t.results} icon={Trophy}/>
           {results.isError?failed(()=>results.refetch()):!finished?<Waiting label={t.loadingResults}/>:
