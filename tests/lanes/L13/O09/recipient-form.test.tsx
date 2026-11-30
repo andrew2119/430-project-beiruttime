@@ -80,6 +80,20 @@ it('a good change asks for the password and a fresh code first, then shows the n
  expect(status(render())?.props.body).toBe('المستلم الحالي: أو إم تي باي · synthetic_Ab_1');
 });
 
+it('a newer or denied read replaces the answer the page saved itself',async()=>{
+ enter(render(),'synthetic_mine');choose(render(),'omt');await proceed();render();
+ hooks.request.mockImplementationOnce(async (_path,options)=>({...base,state:'succeeded',revision:1,recipient_version:1,expected_revision:0,method:'omt',reference:'synthetic_mine',operation_id:JSON.parse(options.body).operation_id}));
+ await prove('proof_0123456789abcdef');
+ // The first read is older, so the saved answer stays until a read catches up.
+ expect(status(render())?.props.body).toBe('Current recipient: OMT Pay · synthetic_mine');
+ hooks.read={...hooks.read,data:{...base,state:'succeeded',revision:2,operation_id:null,method:'bank',reference:'synthetic_other_tab'}};
+ expect(status(render())?.props.body).toBe('Current recipient: Bank · synthetic_other_tab');
+ hooks.read={...hooks.read,data:{...base,state:'denied',code:'access_denied',revision:0,operation_id:null}};
+ const tree=render();
+ expect(status(tree)?.props.title).toBe('Only a private seller can manage their own payout recipient');
+ expect(find(tree,node=>node.type==='form')).toBeUndefined();
+});
+
 it('without a second factor the page links to account security and sends nothing',async()=>{
  hooks.factor.mockResolvedValueOnce({schema_version:1,revision:0,state:'empty'});
  enter(render(),'synthetic_one');await proceed();
