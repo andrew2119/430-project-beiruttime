@@ -33,7 +33,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.setViewportSize({ width, height: 844 });
       await serve(page);
       await page.goto(`/${locale}/customize`);
-      const row = page.locator('.bo-categories .bt-segmented');
+      const row = page.locator('.bo-categories:visible .bt-segmented');
       await expect(row).toBeVisible();
       for (const label of [t.tabColor, t.tabMaterial, t.tabDial, t.tabFinishing])
         await expect(row.getByText(label, { exact: true })).toBeInViewport({ ratio: 1 });
