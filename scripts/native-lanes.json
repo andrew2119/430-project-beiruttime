@@ -2474,7 +2474,8 @@
           "services/catalog/modules/options/color",
           "services/catalog/modules/options/material",
           "services/catalog/modules/options/dial",
-          "services/catalog/modules/options/sophistication"
+          "services/catalog/modules/options/sophistication",
+          "services/catalog/modules/options/engraving"
         ],
         "core_baseline": "empty",
         "test_roots": [
@@ -2483,6 +2484,7 @@
           "services/catalog/modules/options/material",
           "services/catalog/modules/options/dial",
           "services/catalog/modules/options/sophistication",
+          "services/catalog/modules/options/engraving",
           "tests/foundation",
           "tests/lanes/L00",
           "tests/lanes/L10"
@@ -2514,6 +2516,7 @@
           "services/catalog/modules/options/material",
           "services/catalog/modules/options/dial",
           "services/catalog/modules/options/sophistication",
+          "services/catalog/modules/options/engraving",
           "tests/foundation",
           "tests/lanes/L00",
           "tests/lanes/L10",
@@ -2535,6 +2538,7 @@
         "services/catalog/modules/options/material",
         "services/catalog/modules/options/dial",
         "services/catalog/modules/options/sophistication",
+        "services/catalog/modules/options/engraving",
         "tests/lanes/L10",
         "tests/foundation",
         "tests/lanes/L00",
@@ -2552,6 +2556,7 @@
           "services/catalog/modules/options/material",
           "services/catalog/modules/options/dial",
           "services/catalog/modules/options/sophistication",
+          "services/catalog/modules/options/engraving",
           "packages/contracts-catalog/options",
           "tests/lanes/L10"
         ],
@@ -2565,6 +2570,7 @@
           "services/catalog/modules/options/material",
           "services/catalog/modules/options/dial",
           "services/catalog/modules/options/sophistication",
+          "services/catalog/modules/options/engraving",
           "packages/contracts-catalog/options",
           "tests/lanes/L10"
         ]
