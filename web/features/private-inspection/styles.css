@@ -1,0 +1,14 @@
+/* Assigned inspections, evidence and findings layout. Paint comes from the foundation. */
+.inspection-stack { display:grid; gap:var(--bt-gap-block); align-content:start; max-inline-size:var(--bt-window-read); min-inline-size:0; }
+.inspection-stack > * { min-inline-size:0; }
+.inspection-card,.inspection-form { display:grid; gap:var(--bt-gap-content); min-inline-size:0; }
+.inspection-card :is(p, dd, dt) { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
+.inspection-back { justify-self:start; }
+.inspection-rows { display:grid; gap:var(--bt-gap-group); margin:0; padding:0; list-style:none; }
+.inspection-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--bt-gap-group); min-inline-size:0; }
+.inspection-check { display:grid; gap:var(--bt-gap-group); margin:0; padding:0; border:0; min-inline-size:0; }
+.inspection-check legend { padding:0; margin-block-end:var(--bt-gap-group); font-weight:var(--bt-weight-strong); }
+.inspection-check:disabled { opacity:.6; }
+.inspection-file { display:grid; gap:var(--bt-gap-group); justify-items:start; min-inline-size:0; }
+.inspection-file input { max-inline-size:100%; min-block-size:var(--bt-control-target); font-size:inherit; }
+.inspection-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--bt-gap-group); }
