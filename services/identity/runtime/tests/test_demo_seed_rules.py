@@ -393,11 +393,12 @@ def test_the_customization_file_must_name_the_made_up_brand(tmp_path):
 
 
 def test_the_made_up_shop_staff_each_work_at_their_one_listed_shop():
-    """Decision 307: Maya Haddad at Maison Cadrans and Dana Khalil at Boutique961, each a member of that shop only."""
+    """Decision 307: Maya Haddad at Maison Cadrans, Dana Khalil at Boutique961 and Nadim Azar at the made-up brand
+    Atelier Arz, each a member of that one business only."""
     found = demo_seed.shop_staff()
     assert [(item.account.display_name, item.business.public_name) for item in found] == [
-        ("Maya Haddad", "Maison Cadrans"), ("Dana Khalil", "Boutique961")]
-    maya, dana = found
+        ("Maya Haddad", "Maison Cadrans"), ("Dana Khalil", "Boutique961"), ("Nadim Azar", "Atelier Arz")]
+    maya, dana, nadim = found
     assert str(maya.account.id) == "ad08e1d8-e95a-51c6-be08-6943bf24f648"
     assert str(maya.membership_id) == "475edb5a-d1ee-5829-bccc-9be44b4936a8"
     assert str(maya.business.id) == "cf8cd6ed-2807-5d90-9845-0eb928288245"
@@ -405,14 +406,19 @@ def test_the_made_up_shop_staff_each_work_at_their_one_listed_shop():
     # Maya runs care jobs at the service shop; Dana keeps the dealer's stock, as the sample staff do.
     assert maya.capabilities == ("business.stock.write", "business.jobs.write", "business.records.read")
     assert dana.capabilities == demo_seed.STAFF_CAPABILITIES and "business.jobs.write" not in dana.capabilities
-    assert (maya.scope, dana.scope) == (demo_seed.SHOP_SCOPES[True], demo_seed.SHOP_SCOPES[False])
+    # Nadim moves the brand's personal-order jobs on and reads its records; the brand sells nothing, so no stock.
+    assert nadim.business == demo_seed.customization_brand()
+    assert nadim.capabilities == ("business.jobs.write", "business.records.read")
+    assert (maya.scope, dana.scope, nadim.scope) == (
+        demo_seed.SHOP_SCOPES[(True, True)], demo_seed.SHOP_SCOPES[(True, False)], demo_seed.SHOP_SCOPES[(False, True)])
     # Their own accounts: never a sample tab's, a sample business's staff or each other's.
     seeded = {item.id for item in demo_seed.accounts()}
     ids = {item.account.id for item in found} | {item.membership_id for item in found}
-    assert len(ids) == 4 and not ids & seeded
+    assert len(ids) == 6 and not ids & seeded
     assert {item.account.sample_set for item in found} == {"demo"} and demo_seed.SHOP_STAFF["click-test"] == ()
     assert all(item.account.role not in demo_seed.ROLES for item in found)
-    assert {item.business.id for item in found} <= {item.id for item in demo_seed.profiles()}
+    assert {item.business.id for item in found} <= {item.id for item in demo_seed.profiles()} | {
+        demo_seed.customization_brand().id}
 
 
 def test_a_shop_staff_member_needs_a_shop_that_takes_their_work(monkeypatch):
@@ -422,6 +428,15 @@ def test_a_shop_staff_member_needs_a_shop_that_takes_their_work(monkeypatch):
     with pytest.raises(ValueError, match="unsupported"):
         demo_seed.shop_staff()
     monkeypatch.setitem(demo_seed.SHOP_STAFF, "demo", (("staff", "Dana Khalil", "boutique961", ()),))
+    with pytest.raises(ValueError, match="unsupported"):
+        demo_seed.shop_staff()
+    # The made-up brand sells nothing, so no stock there; and a member who may do neither has no place.
+    monkeypatch.setitem(demo_seed.SHOP_STAFF, "demo", (("brand-staff", "Nadim Azar", demo_seed.CUSTOMIZATION_ITEM,
+                                                        demo_seed.STAFF_CAPABILITIES),))
+    with pytest.raises(ValueError, match="unsupported"):
+        demo_seed.shop_staff()
+    monkeypatch.setitem(demo_seed.SHOP_STAFF, "demo", (("brand-staff", "Nadim Azar", demo_seed.CUSTOMIZATION_ITEM,
+                                                        ("business.records.read",)),))
     with pytest.raises(ValueError, match="unsupported"):
         demo_seed.shop_staff()
 

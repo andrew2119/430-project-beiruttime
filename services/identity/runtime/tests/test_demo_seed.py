@@ -101,22 +101,22 @@ def key_pair():
 HANDOFF_PRIVATE, HANDOFF_PUBLIC = key_pair()
 
 
-# Ten sample-tab accounts and two made-up shop staff; four memberships (each set's staff, and the two shop
+# Ten sample-tab accounts and three made-up shop staff; five memberships (each set's staff, and the three shop
 # staff); a verified sample contact for each set's buyer and rival.
 FIRST_RUN = {
-    "L01.accounts": {"created": 12, "kept": 0, "foreign": 0},
+    "L01.accounts": {"created": 13, "kept": 0, "foreign": 0},
     "L01.private-seller": seller_counts(created=2),
     "L02.businesses": {"created": 14, "kept": 0, "foreign": 0},
     "L02.contacts": contact_counts(created=4),
-    "L02.membership": membership_counts(created=4, handoff_sent=4),
+    "L02.membership": membership_counts(created=5, handoff_sent=4),
 }
 # A healthy rerun writes nothing but four fresh handoffs.
 LATER_RUN = {
-    "L01.accounts": {"created": 0, "kept": 12, "foreign": 0},
+    "L01.accounts": {"created": 0, "kept": 13, "foreign": 0},
     "L01.private-seller": seller_counts(kept=2),
     "L02.businesses": {"created": 0, "kept": 14, "foreign": 0},
     "L02.contacts": contact_counts(kept=4),
-    "L02.membership": membership_counts(kept=4, handoff_sent=4),
+    "L02.membership": membership_counts(kept=5, handoff_sent=4),
 }
 HANDOFF_KEYS = {demo_seed.handoff_key(sample_set, holder) for sample_set in demo_seed.SETS
                 for holder in demo_seed.HOLDERS.values()}
@@ -401,15 +401,18 @@ async def test_every_row_it_inserts_is_recorded_and_a_rerun_only_renews_the_hand
         # The only grants anywhere are each set's sample staff's, scoped to that set's own sample business, and
         # each made-up shop staff member's, scoped to their one shop.
         grants = await conn.fetch("SELECT * FROM identity_access_grants")
-        staff = {item.id: (demo_seed.business(item.sample_set).id, STAFF_PERMISSIONS)
+        # Each grant's role is its business's kind, and only stock brings the publish permission, as in the app.
+        staff = {item.id: (demo_seed.business(item.sample_set).id, "dealer", STAFF_PERMISSIONS)
                  for item in demo_seed.accounts("staff")}
-        staff |= {item.account.id: (item.business.id, [*item.capabilities, "identity.listings.publish"])
+        staff |= {item.account.id: (item.business.id, item.business.kind, [
+            *item.capabilities, *(["identity.listings.publish"] if "business.stock.write" in item.capabilities else [])])
                   for item in demo_seed.shop_staff()}
         assert sorted(row["subject_id"] for row in grants) == sorted(staff)
         for row in grants:
-            business, permissions = staff[row["subject_id"]]
-            assert (row["organization_id"], row["role"], row["revoked_at"]) == (business, "dealer", None)
+            business, role, permissions = staff[row["subject_id"]]
+            assert (row["organization_id"], row["role"], row["revoked_at"]) == (business, role, None)
             assert row["permissions"] == permissions
+        assert {item.business.kind for item in demo_seed.shop_staff()} == {"dealer", "brand"}
         for item in demo_seed.shop_staff():
             member = await conn.fetchrow("SELECT * FROM l02_memberships WHERE id=$1", item.membership_id)
             assert (member["business_id"], member["subject_id"], member["state"], member["capabilities"]) == (
@@ -444,14 +447,14 @@ async def test_every_row_it_inserts_is_recorded_and_a_rerun_only_renews_the_hand
             assert await conn.fetchval(
                 "SELECT count(*) FROM identity_access_grants WHERE organization_id=$1", business.id) == staffed
         # The made-up customization brand: an active brand that takes personal orders, under the legal name its
-        # data file gives it, with no member and no grant.
+        # data file gives it, whose one member and grant are its made-up staff member's.
         brand = demo_seed.customization_brand()
         company = await conn.fetchrow("SELECT * FROM l02_businesses WHERE id=$1", brand.id)
         assert (company["public_name"], company["legal_name"], company["kind"], company["capabilities"]) == (
             "Atelier Arz", "Atelier Arz demonstration brand", "brand", ["customization"])
         assert (company["sample"], company["state"], company["created_by"]) == (True, "active", demo_seed.ACTOR)
-        assert await conn.fetchval("SELECT count(*) FROM l02_memberships WHERE business_id=$1", brand.id) == 0
-        assert await conn.fetchval("SELECT count(*) FROM identity_access_grants WHERE organization_id=$1", brand.id) == 0
+        assert await conn.fetchval("SELECT count(*) FROM l02_memberships WHERE business_id=$1", brand.id) == 1
+        assert await conn.fetchval("SELECT count(*) FROM identity_access_grants WHERE organization_id=$1", brand.id) == 1
     # Visible text carries made-up names, never a seed label; the record marks seed rows.
     visible = [*loaded("L01.private-seller", "deploy_seed.py:EVIDENCE").values(),
                loaded("L02.businesses", "deploy_seed.py:REASON"),
@@ -482,11 +485,11 @@ async def test_pinned_ids_and_addresses_it_did_not_create_are_skipped(database_o
     before = await contents(database_owner_url)
     # The shop staff, whose rows are all free, are seeded; so is every contact but the foreign demo buyer's.
     first = {
-        "L01.accounts": {"created": 8, "kept": 0, "foreign": 4},
+        "L01.accounts": {"created": 9, "kept": 0, "foreign": 4},
         "L01.private-seller": seller_counts(no_account=2),
         "L02.businesses": {"created": 13, "kept": 0, "foreign": 1},
         "L02.contacts": contact_counts(created=3, no_account=1),
-        "L02.membership": membership_counts(created=2, foreign=1, no_account=1, handoff_waiting=4),
+        "L02.membership": membership_counts(created=3, foreign=1, no_account=1, handoff_waiting=4),
     }
     assert await demo_seed.apply(seed_settings(database_owner_url)) == first
     after = await contents(database_owner_url)
@@ -509,10 +512,10 @@ async def test_pinned_ids_and_addresses_it_did_not_create_are_skipped(database_o
     assert finished(log) == set(first)
     later = {
         **first,
-        "L01.accounts": {"created": 0, "kept": 8, "foreign": 4},
+        "L01.accounts": {"created": 0, "kept": 9, "foreign": 4},
         "L02.businesses": {"created": 0, "kept": 13, "foreign": 1},
         "L02.contacts": contact_counts(kept=3, no_account=1),
-        "L02.membership": membership_counts(kept=2, foreign=1, no_account=1, handoff_waiting=4),
+        "L02.membership": membership_counts(kept=3, foreign=1, no_account=1, handoff_waiting=4),
     }
     assert await demo_seed.apply(seed_settings(database_owner_url)) == later
     assert await contents(database_owner_url) == after
@@ -554,11 +557,11 @@ async def test_replay_never_revokes_a_session_or_grant_it_did_not_create(
     before = await contents(database_owner_url)
     # The shop staff, with no sessions or grants, still join their shops.
     expected = {
-        "L01.accounts": {"created": 0, "kept": 12, "foreign": 0},
+        "L01.accounts": {"created": 0, "kept": 13, "foreign": 0},
         "L01.private-seller": seller_counts(created=1, foreign=1),
         "L02.businesses": {"created": 0, "kept": 14, "foreign": 0},
         "L02.contacts": contact_counts(created=4),
-        "L02.membership": membership_counts(created=2, in_use=2, handoff_sent=2, handoff_waiting=2),
+        "L02.membership": membership_counts(created=3, in_use=2, handoff_sent=2, handoff_waiting=2),
     }
     assert await demo_seed.apply(seed_settings(database_owner_url)) == expected
     after = await contents(database_owner_url)
@@ -583,7 +586,7 @@ async def test_replay_never_revokes_a_session_or_grant_it_did_not_create(
     assert vouched(await handoffs(database_owner_url)) == sellers
     later = {**expected, "L01.private-seller": seller_counts(kept=1, foreign=1),
              "L02.contacts": contact_counts(kept=4),
-             "L02.membership": membership_counts(kept=2, in_use=2, handoff_sent=2, handoff_waiting=2)}
+             "L02.membership": membership_counts(kept=3, in_use=2, handoff_sent=2, handoff_waiting=2)}
     # The rerun renews only the sellers' handoffs; the staff's still wait.
     assert await demo_seed.apply(seed_settings(database_owner_url)) == later
     renewed(after, await contents(database_owner_url), 2)
@@ -609,7 +612,7 @@ async def test_the_demo_staff_keeps_an_earlier_membership_and_gains_a_second_at_
         await insert_grant(conn, staff.id, earlier)
         before = (await conn.fetchval(member_row, earlier_member), await conn.fetchval(grant_row, staff.id, earlier))
     result = await demo_seed.apply(seed_settings(database_owner_url))
-    assert result["L02.membership"] == membership_counts(created=4, handoff_sent=4)
+    assert result["L02.membership"] == membership_counts(created=5, handoff_sent=4)
     async with owner_connection(database_owner_url) as conn:
         # The earlier membership and its grant are exactly as they were.
         assert (await conn.fetchval(member_row, earlier_member),
@@ -784,7 +787,7 @@ async def test_removal_deletes_exactly_its_own_rows_after_the_live_revoke(
     # A later deploy never grants a revoked sample business's staff back: their handoffs stay withdrawn, and the
     # sellers', vouched for again, say ready.
     assert await demo_seed.apply(settings) == {
-        **LATER_RUN, "L02.membership": membership_counts(kept=4, handoff_sent=2, handoff_withdrawn=2)}
+        **LATER_RUN, "L02.membership": membership_counts(kept=5, handoff_sent=2, handoff_withdrawn=2)}
     reseeded = await contents(database_owner_url)
     renewed(revoked, reseeded, 4)
     assert vouched((await handoffs(database_owner_url))[-4:]) == sorted(
@@ -799,7 +802,7 @@ async def test_removal_deletes_exactly_its_own_rows_after_the_live_revoke(
     withdrawals = {key: value for key, value in remaining.items() if key not in record}
     left = {key: value for key, value in remaining.items() if key in record}
     assert {table for table, _ in withdrawals} == {"outbox"} and len(withdrawals) == 2
-    assert result == removal(removed=len(record) - len(left), kept=6, withdrawn=2)
+    assert result == removal(removed=len(record) - len(left), kept=7, withdrawn=2)
     # Kept whole and still recorded: the businesses the operator's revoke history refers to, and the two
     # accounts with sessions, which stay password-free.
     kept = {demo_seed.business("demo").key, demo_seed.business("click-test").key, seller.key, staff.key,
@@ -876,11 +879,11 @@ async def test_a_locked_table_never_holds_up_the_pre_deploy_step(database_owner_
     )
     assert step.returncode == 0, step.stderr
     for line in (
-        "DEMO SEED L01.accounts: created=12 foreign=0 kept=0",
+        "DEMO SEED L01.accounts: created=13 foreign=0 kept=0",
         "DEMO SEED L01.private-seller: busy=0 created=2 foreign=0 kept=0 no_account=0",
         "DEMO SEED L02.businesses: created=0 foreign=0 kept=14",
         "DEMO SEED L02.contacts: busy=0 created=4 foreign=0 kept=0 no_account=0",
-        "DEMO SEED L02.membership: busy=0 created=4 foreign=0 handoff_busy=0 handoff_sent=4 handoff_unsigned=0"
+        "DEMO SEED L02.membership: busy=0 created=5 foreign=0 handoff_busy=0 handoff_sent=4 handoff_unsigned=0"
         " handoff_waiting=0 handoff_withdrawn=0 in_use=0 kept=0 no_account=0 no_business=0",
         "DEMO SEED seed: complete",
     ):
@@ -999,8 +1002,8 @@ async def test_a_holder_suspended_revoked_made_again_or_busy_in_identity_has_its
     before = len(await handoffs(database_owner_url))
     result = await demo_seed.apply(settings)
     # Withdrawn for the three, still ready for the click-test staff, whose rows are untouched.
-    assert result["L02.membership"] == membership_counts(kept=4, handoff_sent=1, handoff_withdrawn=3)
-    assert result["L01.accounts"] == {"created": 0, "kept": 11, "foreign": 1}
+    assert result["L02.membership"] == membership_counts(kept=5, handoff_sent=1, handoff_withdrawn=3)
+    assert result["L01.accounts"] == {"created": 0, "kept": 12, "foreign": 1}
     assert vouched((await handoffs(database_owner_url))[before:]) == sorted(
         each("withdrawn", [("demo", "seller"), ("click-test", "seller"), ("demo", "staff")])
         + each("ready", [("click-test", "staff")]))
@@ -1016,7 +1019,7 @@ async def test_a_holder_suspended_revoked_made_again_or_busy_in_identity_has_its
             result = await demo_seed.apply(settings)
     finally:
         await writer.close()
-    assert result["L02.membership"] == membership_counts(kept=4, handoff_sent=1, handoff_withdrawn=2,
+    assert result["L02.membership"] == membership_counts(kept=5, handoff_sent=1, handoff_withdrawn=2,
                                                          handoff_busy=1)
     assert vouched((await handoffs(database_owner_url))[before:]) == sorted(
         each("withdrawn", [("click-test", "seller"), ("demo", "staff"), ("click-test", "staff")])
@@ -1047,7 +1050,7 @@ async def test_without_its_key_identity_sends_no_handoff_and_a_key_paired_with_a
     capsys.readouterr()
     # Without the key every row is still seeded, but nothing is sent, and the seed says it is partial.
     assert await demo_seed.apply(settings) == {
-        **FIRST_RUN, "L02.membership": membership_counts(created=4, handoff_unsigned=4)}
+        **FIRST_RUN, "L02.membership": membership_counts(created=5, handoff_unsigned=4)}
     assert await handoffs(database_owner_url) == []
     log = capsys.readouterr().err
     assert f"DEMO SEED identity-handoff: unsigned: {demo_seed.HANDOFF_PRIVATE_KEY} is not set; nothing sent\n" in log
@@ -1159,7 +1162,7 @@ async def test_a_row_replaced_or_changed_right_before_its_lock_is_caught_on_the_
     result = await demo_seed.apply(settings)
     assert sorted(changed) == ["identity_access_grants", "identity_accounts"]
     # The grant made again and the seller suspended are each caught on the row the handoff then holds.
-    assert result["L02.membership"] == membership_counts(kept=4, handoff_sent=2, handoff_withdrawn=2)
+    assert result["L02.membership"] == membership_counts(kept=5, handoff_sent=2, handoff_withdrawn=2)
     assert vouched((await handoffs(database_owner_url))[count:]) == sorted(
         each("withdrawn", [("demo", "staff"), ("click-test", "seller")])
         + each("ready", [("demo", "seller"), ("click-test", "staff")]))
@@ -1189,7 +1192,7 @@ async def test_a_live_writer_on_a_seller_or_staff_account_skips_that_holder_with
     assert await held(seller.id, "L01.private-seller") == seller_counts(created=1, busy=1)
     # The staff's membership is skipped, and its handoff, with none sent before, waits for a later run.
     assert await held(staff.id, "L02.membership") == membership_counts(
-        created=3, busy=1, handoff_sent=3, handoff_busy=1)
+        created=4, busy=1, handoff_sent=3, handoff_busy=1)
     log = capsys.readouterr().err
     case = demo_seed.demo_key("demo", "application", "seller")
     assert f"DEMO SEED identity-private-seller: busy {case}: the seller account is being changed\n" in log
@@ -1204,7 +1207,7 @@ async def test_a_live_writer_on_a_seller_or_staff_account_skips_that_holder_with
     # Released, the next run completes both.
     assert await demo_seed.entry(modules["L01.private-seller"], settings) == seller_counts(created=1, kept=1)
     assert await demo_seed.entry(modules["L02.membership"], settings) == membership_counts(
-        created=1, kept=3, handoff_sent=4)
+        created=1, kept=4, handoff_sent=4)
 
 
 async def test_a_live_writer_on_the_staff_grant_withdraws_that_handoff_rather_than_waiting(
@@ -1222,7 +1225,7 @@ async def test_a_live_writer_on_the_staff_grant_withdraws_that_handoff_rather_th
             result = await demo_seed.apply(settings)
     finally:
         await writer.close()
-    assert result == {**LATER_RUN, "L02.membership": membership_counts(kept=4, handoff_sent=3, handoff_busy=1)}
+    assert result == {**LATER_RUN, "L02.membership": membership_counts(kept=5, handoff_sent=3, handoff_busy=1)}
     assert vouched((await handoffs(database_owner_url))[count:]) == sorted(
         each("withdrawn", [("demo", "staff")])
         + each("ready", [("demo", "seller"), ("click-test", "seller"), ("click-test", "staff")]))
@@ -1246,7 +1249,7 @@ async def test_the_sign_in_owner_check_tells_owned_foreign_stale_and_missing(dat
         await insert_account(conn, buyer.id, "someone.else@example.test")
         await insert_account(conn, uuid4(), rival.email)
     assert (await demo_seed.apply(seed_settings(database_owner_url)))["L01.accounts"] == {
-        "created": 10, "kept": 0, "foreign": 2}
+        "created": 11, "kept": 0, "foreign": 2}
     found = await owners()
     assert {key for key, value in found.items() if value == "foreign"} == {("demo", "buyer"), ("click-test", "rival")}
     assert {value for key, value in found.items() if key not in {("demo", "buyer"), ("click-test", "rival")}} == {
@@ -1406,7 +1409,7 @@ async def test_a_seed_stalled_after_its_steps_is_stopped_and_the_server_ends_its
     assert stalled == 1
     assert spent < hard + demo_seed_deadline.REAP_SECONDS + demo_seed_deadline.RELAY_SECONDS + 15
     # Every real step's line came through, and then the deadline's own.
-    assert "DEMO SEED L01.accounts: created=12 foreign=0 kept=0\n" in step.stderr
+    assert "DEMO SEED L01.accounts: created=13 foreign=0 kept=0\n" in step.stderr
     assert step.stderr.index("DEMO SEED L02.membership: ") < step.stderr.index(demo_seed_deadline.STOPPED.decode())
     assert gone(int(mark.read_text()))
     # The server ends the killed seed's session on its own: at once when idle, at its next check of the client
