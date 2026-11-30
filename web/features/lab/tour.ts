@@ -124,7 +124,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'personalize-options',
     title: { en: 'Personalize a watch', ar: 'خصّص ساعة' },
-    line: { en: 'Choose a case and a dial. You should see the price change with each choice, then save it privately.', ar: 'اختر العلبة والميناء. سترى السعر يتغير مع كل اختيار، ثم احفظ اختيارك بشكل خاص.' },
+    line: { en: 'Choose a case and a dial. You should see the total change with each choice you make, then save it privately.', ar: 'اختر العلبة والميناء. سترى المجموع يتغير مع كل اختيار تقوم به، ثم احفظ اختيارك بشكل خاص.' },
     sample: buyer,
     path: '/customize',
     done: { kind: 'route', path: '/customize' },

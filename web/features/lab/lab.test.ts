@@ -106,11 +106,12 @@ describe('tour content', () => {
 
 describe('the demo link', () => {
   const read = async (path: string) => (await import('node:fs')).readFileSync(new URL(path, import.meta.url), 'utf8');
-  it('hands the kit key to the Lab and strips the fragment from the address bar at once', async () => {
+  it('hands the kit key to the Lab from the kit link and from a role link, and strips the fragment from the address bar at once', async () => {
     const kit = await read('../identity/sample-tabs.tsx');
     const effect = kit.slice(kit.indexOf('useLayoutEffect(() => {'), kit.indexOf('}, []);', kit.indexOf('useLayoutEffect(() => {')));
     expect(effect).toContain("window.history.replaceState(null, '', window.location.pathname)");
-    expect(effect).toMatch(/if \(set && role\) holdSampleTab\(set, role, key\);\s*(\/\/.*\s*)?else if \(key\) keepLabKey\(key\);/);
+    expect(effect).toMatch(/if \(set && role\) holdSampleTab\(set, role, key\);\s*(\/\/.*\s*)*if \(key\) keepLabKey\(key\);/);
+    expect(effect).not.toContain('else if (key) keepLabKey');
     expect(effect.indexOf('replaceState')).toBeLessThan(effect.indexOf('keepLabKey'));
   });
   it('renders no key input: the key arrives with the link, nothing is typed or pasted', async () => {
