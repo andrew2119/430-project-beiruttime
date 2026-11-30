@@ -55,7 +55,7 @@ async function serve(page: Page) {
 
 for (const locale of ['en', 'ar'] as const) {
   const t = locale === 'ar' ? ar : en;
-  test(`the demo Personalize keeps the watch first and the part tabs on screen in ${locale} at 390`, async ({ page }) => {
+  test(`the demo Personalize keeps the watch first and the part tabs on screen in ${locale} at 390`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await serve(page);
     await page.goto(`/${locale}/customize`);
@@ -109,5 +109,7 @@ for (const locale of ['en', 'ar'] as const) {
     await expect(page.locator('.bo-engraving textarea')).toBeVisible();
     await option.locator('.bo-option-head').click();
     await expect(page.locator('.bo-showcase .bo-total')).toContainText(t.priceChange);
+    await page.screenshot({ path: info.outputPath(`demo-personalize-phone-${locale}-390.png`), animations: 'disabled' });
+    await page.screenshot({ path: info.outputPath(`demo-personalize-phone-${locale}-390-full.png`), animations: 'disabled', fullPage: true });
   });
 }
