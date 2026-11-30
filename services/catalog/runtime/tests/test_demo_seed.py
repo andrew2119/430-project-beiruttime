@@ -1179,8 +1179,8 @@ async def test_a_hung_photo_step_never_holds_up_the_pre_deploy_step(database_own
     )
     assert step.returncode == 0, step.stderr
     assert (
-        "DEMO SEED L03.media: attached=6 busy=0 invalid=0 mismatched=0 stale=0 unchanged=0 unkeyed=0 waiting=0 "
-        "withdrawn=0\n"
+        "DEMO SEED L03.media: attached=6 busy=0 invalid=0 mismatched=0 orders_waiting=0 photos_waiting=0 published=0 "
+        "stale=0 unchanged=0 unkeyed=0 waiting=0 withdrawn=0\n"
     ) in step.stderr
     assert "DEMO SEED seed: complete\n" in step.stderr
 

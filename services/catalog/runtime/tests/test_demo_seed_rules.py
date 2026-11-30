@@ -292,7 +292,8 @@ def test_the_handoff_contract_admits_only_the_seed_s_sets_holders_states_and_ord
     seller = {**demo_seed.handoff_data("demo", "seller", "withdrawn"), "seq": 3, "assertion": "signed"}
     assert Handoff.model_validate(seller).state == "withdrawn"
     assert Handoff.model_validate({**seller, "state": "ready"}).business_id is None
-    for wrong in ({**staff, "sample_set": "live"}, {**staff, "holder": "operator"}, {**staff, "subject_id": "x"},
+    for wrong in ({**staff, "sample_set": "live"}, {**staff, "holder": "Staff"}, {**staff, "holder": "staff-"},
+                  {**staff, "holder": "a" * 41}, {**staff, "subject_id": "x"},
                   {**staff, "state": "revoked"}, {**staff, "extra": True},
                   {**staff, "seq": 0}, {**staff, "seq": -1}, {**staff, "seq": "1"}, {**staff, "seq": 1.0},
                   {**staff, "seq": True}, {**staff, "seq": 2**63}, {**staff, "seq": None},
@@ -304,6 +305,9 @@ def test_the_handoff_contract_admits_only_the_seed_s_sets_holders_states_and_ord
             Handoff.model_validate(wrong)
     with pytest.raises(ValueError):
         demo_seed.handoff_data("demo", "seller", "revoked")
+    # A well-formed role that is not one of the set's own holders passes the contract; receive() refuses it.
+    assert Handoff.model_validate({**staff, "holder": "operator"}).holder == "operator"
+    assert "operator" not in demo_seed.handoff_holders("click-test")
 
 
 class Receiving:
