@@ -179,15 +179,13 @@ export async function follows(ctx, mode) {
 
 export async function questions(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer'), item = await watch(ctx);
-  await start(ctx, '/questions');
-  await fill(ctx, language(ctx, 'Listing reference', 'مرجع الإعلان'), item.id);
-  await click(ctx, language(ctx, 'Open questions', 'فتح الأسئلة'));
+  await start(ctx, `/questions?listing=${encodeURIComponent(item.id)}`);
   const question = `${ctx.uniq('test-question')} Which items are included with this watch?`;
-  await fill(ctx, language(ctx, 'Your public question', 'سؤالك العلني'), question);
-  await click(ctx, language(ctx, 'Find matching answers', 'البحث عن إجابات مطابقة'));
-  await visible(ctx, language(ctx, 'Matching previous answers', 'إجابات سابقة مطابقة'));
+  await fill(ctx, language(ctx, 'Your question', 'سؤالك'), question);
+  await click(ctx, language(ctx, 'See if it was already answered', 'هل أُجيب عنه من قبل؟'));
+  await visible(ctx, language(ctx, 'Earlier answers', 'الإجابات السابقة'));
   await arm(ctx, '/communications/v1/listing-questions/[^/]+/commands$', mode);
-  await click(ctx, language(ctx, 'Send question anyway', 'إرسال السؤال على أي حال'));
+  await click(ctx, language(ctx, 'Send my question', 'إرسال سؤالي'));
   return finish(ctx, actor, mode, ['published'], question);
 }
 
