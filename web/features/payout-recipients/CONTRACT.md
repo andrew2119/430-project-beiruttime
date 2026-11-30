@@ -1,8 +1,12 @@
 # Recipient page connection
 
 The page uses the shared page composition (`PageFrame`, `PageHeader`, `PageBody`) and the shared foundation controls.
-It serves only the signed-in private seller's own personal recipient.
-A dealer or brand session, a business scope or a denied read shows the denied state; business recipients are not open.
+It serves two pages with one form.
+`/seller/payout-recipient` serves only the signed-in private seller's own personal recipient; it asks with no business, and a denied read shows the denied state.
+`/business/payout-account` (`business.tsx`), under the business tabs, serves the selected business's payout account, the one its shop sales are released to.
+The business is the one in `?organization_id=` when the person works for it, else their linked business, else their first; with several, a business picker changes the address.
+Only an owner of that business (the `business.staff.manage` permission) may read or change it; anyone else, and a person with no business, sees "Only the shop owner can manage the payout account" without any read.
+A business account is paid by Whish Money or OMT Pay only, never a bank.
 No recipient, code, password, proof or operation is written to browser storage.
 Locale changes keep the mounted form; access fingerprint changes remount it, and an access change clears every private value at once.
 
@@ -10,6 +14,7 @@ Locale changes keep the mounted form; access fingerprint changes remount it, and
 
 The read is defined once in `read.ts` as `recipientRead` and mounted with the shared `usePageRead`.
 Its key is `['payout-recipients-v1', access fingerprint, subject, selected organization]`; language is intentionally absent.
+A business's read, change and lookup carry `?organization_id=` so identity selects that business for the request; a private seller's carry none.
 It is `open-only`: hovering or focusing a link never asks for it, and it is read only when this page opens.
 Its freshness is zero, so a kept answer is shown while the page asks again and is replaced by the current one.
 Answers are checked against the schema, the subject and the organization before they are kept.
@@ -23,7 +28,8 @@ A change takes two steps.
    Continuing creates one operation reference, computes the change's record value in `change.ts` and reads the current second-factor status.
    If the second factor is not enabled, the page says so and links to account security; no change is sent.
 2. Verify: the shared `SensitiveProofForm` asks for the current password and a fresh authenticator or recovery code.
-   Identity issues a single-use proof bound to the seller, the session, the `seller_payout` action, the record value and the recipient revision being replaced.
+   Identity issues a single-use proof bound to the person, the session, the action (`seller_payout`, or `business_payout` with the business for an owner), the record value and the recipient revision being replaced.
+   The record value names the business, or `-` for a private seller.
    The page then sends the change with that proof once.
 
 Orders checks the revision before spending the proof, so a stale page keeps its code.
