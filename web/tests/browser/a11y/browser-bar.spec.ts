@@ -31,7 +31,8 @@ async function browserBar(page: Page) {
 
 for (const theme of THEMES) test(`the browser bar is the ${theme} page colour from the first paint`, async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: 'bt-theme', value: theme, url: baseURL! }]);
-  await page.goto('/en');
+  // The bare locale address redirects here, so the page is opened directly and read once.
+  await page.goto('/en/watches');
   const { metas, canvas } = await browserBar(page);
   expect(metas).toHaveLength(1);
   expect(metas[0].media).toBeNull();
@@ -58,12 +59,12 @@ test('changing the theme repaints the browser bar with the new page colour', asy
  * manifest at all.
  */
 test('the install manifest and icon links stay the same nodes across page changes inside the site', async ({ page }) => {
-  await page.goto('/en');
+  await page.goto('/en/watches');
   await page.evaluate(() => {
     const marked = document.head.querySelectorAll('link[rel="manifest"], link[rel="icon"], link[rel="apple-touch-icon"], meta[name="theme-color"]');
     (window as unknown as { __siteHead: Element[] }).__siteHead = Array.from(marked);
   });
-  for (const [href, url] of [['/en/watches', /\/en\/watches$/], ['/en', /\/en$/]] as const) {
+  for (const [href, url] of [['/en/services', /\/en\/services$/], ['/en/watches', /\/en\/watches$/]] as const) {
     await page.locator(`a[href="${href}"]:visible`).first().click();
     await expect(page).toHaveURL(url);
     await expect(page.locator('main')).toBeVisible();
