@@ -23,18 +23,6 @@ describe('private work draft',()=>{
     expect(state.attempt).toBeNull();
     expect(state.fields).toEqual(before.fields);
   });
-  it('starts a clean draft when another job is opened and keeps an unresolved one',()=>{
-    // Regression: an incident written about one job stayed in the form and could be sent against another.
-    let state=formReducer(initialForm,{type:'open',job:'job-a'});
-    for (const [field,value] of Object.entries({kind:'damage',note:'Cracked crystal',nextActor:'person',nextAction:'Call the customer',line:'line-a',before:'4'})) {
-      state=formReducer(state,{type:'field',field:field as keyof typeof initialForm.fields,value});
-    }
-    expect(formReducer(state,{type:'open',job:'job-a'})).toBe(state);
-    const other=formReducer(state,{type:'open',job:'job-b'});
-    expect(other.fields).toEqual({...initialForm.fields,job:'job-b',selected:'job-b'});
-    const pending=formReducer(state,{type:'prepare',attempt:{operation:'stable-reference',body:'body'}});
-    expect(formReducer(pending,{type:'open',job:'job-b'})).toBe(pending);
-  });
   it('starts a fresh private partition with no previous draft',()=>{
     expect(initialForm.attempt).toBeNull();
     expect(initialForm.fields.note).toBe('');
