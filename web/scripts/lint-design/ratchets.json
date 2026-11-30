@@ -142,9 +142,6 @@
         "flat-action": 1,
         "root-import": 1
       },
-      "web/features/buy-now/winner-slot.tsx": {
-        "root-import": 1
-      },
       "web/features/care-progress/view.tsx": {
         "flat-action": 5
       },
