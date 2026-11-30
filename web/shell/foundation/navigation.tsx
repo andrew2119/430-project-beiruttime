@@ -112,16 +112,18 @@ export function ShellNavigation({entries,locale,path}: {entries:NavEntry[];local
   return <nav className="bt-shell-navigation" aria-label={t.navigation} data-bt-glance="">{groups.map(group=><section key={group.key} className="bt-navigation-group" aria-label={group.label} data-group={group.key}><h2 className="bt-navigation-heading">{group.key === 'business' ? <bdi>{group.label}</bdi> : group.label}</h2><div className="bt-navigation-rows">{group.rows.map(row=><DestinationLink key={row.key} href={`/${locale}${row.href}`} label={row.label} icon={row.icon} active={current === row} path={path}/>)}</div></section>)}</nav>;
 }
 /** The phone's collapsed navigation: the first permitted dock destinations and
- * one control that opens the full rail in the drawer. */
+ * one control that opens the full rail in the drawer. The bare address only
+ * waits for the person's landing page, so there the dock marks nothing, and no
+ * mark appears on Menu only to move when the landing opens. */
 export function ShellDock({entries,locale,path,open,onMenu}: {entries:NavEntry[];locale:Locale;path:string;open:boolean;onMenu:(button:HTMLButtonElement)=>void}) {
   const access = useAccessContext(), t = SHELL_COPY[locale], allowed = permitted(entries,access.roles), here = currentRow(allowed,path);
-  const shown = allowed.filter(entry=>entry.bottom).slice(0,DOCK_SIZE);
+  const shown = allowed.filter(entry=>entry.bottom).slice(0,DOCK_SIZE), landing = shellPath(path) === '/';
   // One shortcut at most, found by address: the page's row may be one that only the full list draws.
-  const tab = open ? undefined : shown.find(entry=>entry.href === here?.href);
+  const tab = open ? undefined : shown.find(entry=>entry.href === here?.href), menu = !tab && !landing;
   return <nav className="bt-shell-dock" aria-label={t.shortcuts}>
     {shown.map(entry=><DestinationLink key={entry.id} href={`/${locale}${entry.href}`} label={entry.label[locale]} icon={iconFor(entry)} active={tab === entry} path={path} appearance="dock"/>)}
-    <Button variant="ghost" className={tab ? 'bt-destination bt-destination-dock bt-shell-dock-menu' : 'bt-destination bt-destination-dock bt-shell-dock-menu bt-shell-dock-menu-current'} aria-haspopup="dialog" aria-expanded={open} onClick={event=>onMenu(event.currentTarget)}>
-      <span className="bt-nav-icon" aria-hidden="true" data-active={tab ? undefined : ''}><Menu className="bt-nav-glyph" aria-hidden="true"/></span><span className="bt-destination-label">{t.more}</span>
+    <Button variant="ghost" className={menu ? 'bt-destination bt-destination-dock bt-shell-dock-menu bt-shell-dock-menu-current' : 'bt-destination bt-destination-dock bt-shell-dock-menu'} aria-haspopup="dialog" aria-expanded={open} onClick={event=>onMenu(event.currentTarget)}>
+      <span className="bt-nav-icon" aria-hidden="true" data-active={menu ? '' : undefined}><Menu className="bt-nav-glyph" aria-hidden="true"/></span><span className="bt-destination-label">{t.more}</span>
     </Button>
   </nav>;
 }
