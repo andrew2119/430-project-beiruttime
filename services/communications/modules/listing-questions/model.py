@@ -10,6 +10,9 @@ import asyncpg
 # A listing's commands and an operation reference each serialize on one transaction lock.
 LISTING_LOCK = 'l18.listing-questions.listing:'
 OPERATION_LOCK = 'l18.listing-questions.operation:'
+# The questions on listing $1 and watch $2 that $3 may review: never their own, their listing's or one they reported.
+REVIEWABLE = ('q.listing=$1 AND q.watch=$2 AND $3 NOT IN (q.author, q.seller) '
+              'AND NOT EXISTS (SELECT 1 FROM l18_question_reports r WHERE r.question=q.id AND r.reporter=$3) ')
 
 
 def normalized(text):
@@ -156,17 +159,39 @@ class Questions:
         moderator = bool(actor) and scope.get('assigned_moderator') is True
         listing_wide = moderator and scope.get('moderates_listing') is True
         assigned = scope.get('assigned_question_ids', []) if moderator else []
+        can_moderate = moderator and (listing_wide or bool(assigned))
         async with self.pool.acquire(timeout=.5) as conn:
-            total = await conn.fetchval('SELECT count(*) FROM l18_questions WHERE ' + where, *args)
-            rows = await conn.fetch('SELECT * FROM l18_questions WHERE ' + where + f' ORDER BY id LIMIT 20 OFFSET ${len(args) + 1}', *args, page * 20)
-            if listing_wide:
-                # Every question on the listing this moderator may review: never their own, their listing's or one they reported.
-                assigned = [r['id'] for r in await conn.fetch(
-                    'SELECT q.id FROM l18_questions q WHERE q.listing=$1 AND q.watch=$2 AND $3 NOT IN (q.author, q.seller) '
-                    'AND NOT EXISTS (SELECT 1 FROM l18_question_reports r WHERE r.question=q.id AND r.reporter=$3) '
-                    "ORDER BY (q.state IN ('held', 'reported')) DESC, q.created_at DESC, q.id LIMIT 1000",
-                    listing, scope['watch_id'], actor)]
-        return {'items': [self.public(r) for r in rows], 'total': total, 'page': page, 'watch_id': scope['watch_id'], 'source_revision': scope['revision'], 'can_answer': actor == scope['seller_id'] and scope.get('can_answer') is True, 'can_moderate': moderator and (listing_wide or bool(assigned)), 'assigned_question_ids': assigned}
+            # One snapshot, so a question reported meanwhile never appears both as published and as unlisted.
+            async with conn.transaction(isolation='repeatable_read', readonly=True):
+                total = await conn.fetchval('SELECT count(*) FROM l18_questions WHERE ' + where, *args)
+                rows = await conn.fetch('SELECT * FROM l18_questions WHERE ' + where + f' ORDER BY id LIMIT 20 OFFSET ${len(args) + 1}', *args, page * 20)
+                if listing_wide:
+                    # Every question on the listing this moderator may review: never their own, their listing's or one they
+                    # reported. Held and reported ones come first, newest first. On the list itself the shown page is also
+                    # guaranteed a place within the limit; a check of earlier answers shows no review list.
+                    order, first = '', []
+                    if match is None:
+                        order, first = 'q.id=ANY($4::text[]) DESC, ', [[r['id'] for r in rows]]
+                    assigned = [r['id'] for r in await conn.fetch(
+                        f'SELECT picked.id FROM (SELECT q.id, q.state, q.created_at FROM l18_questions q WHERE {REVIEWABLE}'
+                        f"ORDER BY {order}(q.state IN ('held', 'reported')) DESC, q.created_at DESC, q.id LIMIT 1000) AS picked "
+                        "ORDER BY (picked.state IN ('held', 'reported')) DESC, picked.created_at DESC, picked.id",
+                        listing, scope['watch_id'], actor, *first)]
+                elif assigned:
+                    # The same rule for an assigned moderator: only a question on this listing that the service opens for
+                    # them.
+                    assigned = [r['id'] for r in await conn.fetch(
+                        f'SELECT q.id FROM l18_questions q WHERE {REVIEWABLE}AND q.id=ANY($4::text[]) ORDER BY q.id',
+                        listing, scope['watch_id'], actor, assigned)]
+                # Questions nobody else is shown, such as held ones: a moderator opens them from here, never by a typed
+                # reference. Their text goes only to someone who may review them, and only with the list itself.
+                unlisted = [{'id': r['id'], 'question': r['question']} for r in await conn.fetch(
+                    'SELECT q.id, CASE WHEN char_length(q.question)>200 THEN left(q.question,199)||\'…\' ELSE q.question END AS question '
+                    "FROM l18_questions q WHERE q.listing=$1 AND q.watch=$2 AND q.state<>'published' "
+                    'AND q.id=ANY($3::text[]) '
+                    "ORDER BY q.state='hidden', q.created_at DESC, q.id",
+                    listing, scope['watch_id'], assigned)] if assigned and match is None else []
+        return {'items': [self.public(r) for r in rows], 'total': total, 'page': page, 'watch_id': scope['watch_id'], 'source_revision': scope['revision'], 'can_ask': scope.get('can_ask') is True, 'can_answer': actor == scope['seller_id'] and scope.get('can_answer') is True, 'can_moderate': can_moderate, 'assigned_question_ids': assigned, 'unlisted': unlisted}
 
     async def review(self, actor, organization, listing, question, reports_page=0, appeals_page=0):
         scope = await self.access(actor, organization, listing)
@@ -269,11 +294,17 @@ class Questions:
             state = 'held' if not publish else 'published'
             await conn.execute('INSERT INTO l18_questions(id,listing,watch,author,seller,question,normalized,answer,state,revision) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,$8,1)',
                                key, listing, body['watch_id'], actor, scope['seller_id'], text, normalized(text), state)
-            revision = 1
+            # An appeal needs the same permission its command is admitted with.
+            revision, appealable = 1, state != 'published' and scope.get('can_report') is True
         else:
-            if not row or row['watch'] != scope['watch_id'] or row['revision'] != body['expected_revision']:
+            if not row or row['watch'] != scope['watch_id']:
+                raise Rejected('stale')
+            # An appeal only adds a request for review, so a report or hide made after the party's receipt keeps it possible.
+            expected = body['expected_revision']
+            if not (1 <= expected <= row['revision'] if kind == 'appeal' else expected == row['revision']):
                 raise Rejected('stale')
             revision, state = row['revision'] + 1, row['state']
+            party = actor in (row['author'], row['seller'])
             if kind == 'answer':
                 if actor != scope['seller_id'] or actor != row['seller'] or scope.get('can_answer') is not True:
                     raise Rejected('denied')
@@ -287,7 +318,7 @@ class Questions:
                 await conn.execute('INSERT INTO l18_question_reports(operation,question,reporter,reason,created_at) VALUES ($1,$2,$3,$4,$5)', body['operation_id'], key, actor, text, now)
                 state = 'reported'
             elif kind == 'appeal':
-                if actor not in (row['author'], row['seller']) or row['state'] == 'published':
+                if not party or row['state'] == 'published':
                     raise Rejected('denied')
                 await conn.execute('INSERT INTO l18_question_appeals(operation,question,actor,reason,created_at) VALUES ($1,$2,$3,$4,$5)', body['operation_id'], key, actor, text, now)
             else:
@@ -298,7 +329,9 @@ class Questions:
                 state = 'hidden'
             if kind != 'answer':
                 await conn.execute('UPDATE l18_questions SET state=$1,revision=$2 WHERE id=$3', state, revision, key)
-        return {'schema_version': 'listing-questions.v1', 'operation_id': body['operation_id'], 'question_id': key, 'state': state, 'revision': revision}
+            appealable = party and state != 'published' and scope.get('can_report') is True
+        return {'schema_version': 'listing-questions.v1', 'operation_id': body['operation_id'], 'question_id': key, 'state': state, 'revision': revision,
+                'appealable': appealable}
 
 
 UNAVAILABLE = (TimeoutError, OSError, asyncpg.PostgresError, asyncpg.InterfaceError)

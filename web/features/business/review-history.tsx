@@ -27,10 +27,6 @@ function History({ id }: { id: string }) {
   return (
     <Card>
       <h2>{t[query.data.state]}</h2>
-      <p>
-        {t.application}:{" "}
-        <bdi dir="ltr">{query.data.application_id}</bdi>
-      </p>
       <DecisionHistory
         key={`${id}:${query.data.revision}`}
         reviewId={id}

@@ -36,6 +36,7 @@ const answers:Record<string,unknown>={
  [`${api}/identity/v1/listing-reviews`]:paged(rows(6,index=>({listing_id:uuid(5,index),watch_id:uuid(6,index),listing_revision:1,revision:1,seller_id:uuid(7,index),seller_name:'Test Seller',reviewer_id:null,reviewer_name:null,waiting_since:'2026-11-01T09:00:00Z'}))),
  [`${api}/catalog/v1/operator/possession-listings`]:{items:rows(6,index=>({id:uuid(5,index),revision:1,status:'submitted',watch_id:uuid(6,index),brand:'Test Brand',model:`Field ${index}`,reference:`TB-${index}`}))},
  [`${api}/identity/v2/private-reviews`]:paged([]),
+ [`${api}/identity/v2/private-review-choices`]:{assigned:[],waiting:[],reviews:[],reviewers:[]},
  [`${api}/communications/v1/operator-workspace/queues`]:{queues:['verification','moderation','inspection','disputes','quality'].map(queue)},
  [`${api}/communications/v1/operator-workspace/queues/verification`]:queue('verification'),
  [`${api}/trust/v1/moderation/cases`]:{items:rows(8,index=>({id:uuid(8,index),target_kind:'listing',status:'open',revision:1,can_claim:true,assigned_to:null})),next_offset:null},
