@@ -14,6 +14,7 @@ import { replacePageQuery } from '@/lib/page-speed/address';
 import { TEXT } from '@/tests/fixtures/worst-case';
 import { demoRead, demoRequest } from './reads';
 import { PAGE_COPY } from './copy';
+import { DATA_MODE_ICONS } from '../components/mode-icons';
 export function StartingPage({locale: initialLocale}: {locale:Locale}) {
   const locale = useLocale(initialLocale);
   const path = usePathname(), search = useSearchParams(), request = demoRequest(search.get('data'),search.get('page'));
@@ -25,7 +26,7 @@ export function StartingPage({locale: initialLocale}: {locale:Locale}) {
     tabs={<Segmented label={t.title} locale={locale} value="start" options={[{value:'start',label:t.start,icon:<Info/>,href:`/${locale}/internal/page`},{value:'components',label:t.components,icon:<Settings/>,href:`/${locale}/internal/components`}]}/>}
     notice={<p className="bt-caption">{t.demo}</p>}/><PageBody>
     <Input id="page-note" label={t.draft} hint={t.draftHint} value={draft} onValueChange={setDraft}/>
-    <Segmented label={t.data} locale={locale} value={request.mode} onValueChange={value=>replacePageQuery({data:reviewMode(value),page:'0'})} options={DATA_MODES.map(mode=>({value:mode,label:t.modes[mode]}))}/>
+    <Segmented label={t.data} locale={locale} value={request.mode} onValueChange={value=>replacePageQuery({data:reviewMode(value),page:'0'})} options={DATA_MODES.map(mode=>({value:mode,label:t.modes[mode],icon:DATA_MODE_ICONS[mode]}))}/>
     {answer !== undefined ? <AnswerArrival view="page-start"><div className="bt-page-example-stack">
       <p role={query.isError ? 'alert' : 'status'} className="bt-page-feedback bt-caption">{query.isError ? t.refreshError : query.isFetching ? t.refreshing : ''}</p>
       <div className="bt-page-tools" data-bt-glance=""><p className="bt-number" role="status">{t.page} {formatNumber(answer.page+1,locale)} {t.of} {formatNumber(answer.pages,locale)}</p><DestinationLink href={href(Math.max(0,answer.page-1))} label={t.previous} icon="watches" path={path} disabled={answer.page === 0 || query.isPlaceholderData}/><DestinationLink href={href(Math.min(answer.pages-1,answer.page+1))} label={t.next} icon="watches" path={path} disabled={answer.page+1 === answer.pages || query.isPlaceholderData}/></div>
