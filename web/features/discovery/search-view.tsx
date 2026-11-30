@@ -188,7 +188,7 @@ export default function SearchView() {
         <div className="discovery-refine-actions"><Button type="submit" form={formId}>{t.showResults}</Button><Link className="discovery-text-link" href={pathname} onClick={()=>{clearDraft();setRefine(false);}}>{t.reset}</Link></div></div>
     </SheetContent></Sheet>
     {guest&&<GuestIntro locale={locale}/>}
-    <section aria-labelledby="discovery-results" data-bt-glance="">
+    <section aria-labelledby="discovery-results" data-bt-glance="first">
       <div className="discovery-results-head"><h2 id="discovery-results">{t.results}</h2>
         <p className="discovery-help" role="status">{!invalid&&query.data?.total!=null?`${t.total}: ${new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(query.data.total)}`:null}</p>
         <Button variant="outline" size="sm" onClick={()=>void copySearch()}>{t.copy}</Button>
