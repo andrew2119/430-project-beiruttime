@@ -74,20 +74,28 @@ describe('sample accounts', () => {
     expect(entries.filter(entry => entry.role === 'operator' || entry.email.startsWith('operator.'))).toEqual([]);
   });
   it('reads only a known set, a known role and a well-formed key from the fragment', () => {
-    expect(sampleFragment(`#set=demo&role=operator&k=${key}`)).toEqual({ set: 'demo', role: 'operator', key });
-    expect(sampleFragment('#set=click-test&role=seller')).toEqual({ set: 'click-test', role: 'seller', key: null });
-    expect(sampleFragment(`#set=click-test&k=${key}`)).toEqual({ set: 'click-test', role: null, key });
-    expect(sampleFragment(`#role=buyer&k=${key}`)).toEqual({ set: null, role: 'buyer', key });
+    expect(sampleFragment(`#set=demo&role=operator&k=${key}`)).toEqual({ set: 'demo', role: 'operator', key, next: null });
+    expect(sampleFragment('#set=click-test&role=seller')).toEqual({ set: 'click-test', role: 'seller', key: null, next: null });
+    expect(sampleFragment(`#set=click-test&k=${key}`)).toEqual({ set: 'click-test', role: null, key, next: null });
+    expect(sampleFragment(`#role=buyer&k=${key}`)).toEqual({ set: null, role: 'buyer', key, next: null });
     for (const set of ['sunday', 'Demo', 'toString', '__proto__', '']) expect(sampleFragment(`#set=${set}&role=buyer`).set).toBeNull();
     for (const role of ['admin', 'toString', '__proto__', 'Buyer', '']) expect(sampleFragment(`#set=demo&role=${role}`).role).toBeNull();
     for (const bad of ['short', 'k'.repeat(31), 'k'.repeat(201), `${'k'.repeat(32)}.`, `${'k'.repeat(32)}+`]) expect(sampleFragment(`#set=demo&role=buyer&k=${encodeURIComponent(bad)}`).key).toBeNull();
-    expect(sampleFragment('')).toEqual({ set: null, role: null, key: null });
+    expect(sampleFragment('')).toEqual({ set: null, role: null, key: null, next: null });
   });
   it('keeps the key in the fragment of each tab link, never in the path or query', () => {
     expect(sampleTabHref('ar', 'demo', 'seller', null)).toBe('/ar/sample-tabs#set=demo&role=seller');
     const href = new URL(sampleTabHref('en', 'click-test', 'buyer', key), 'https://beirut.test');
     expect(href.pathname + href.search).toBe('/en/sample-tabs');
-    expect(sampleFragment(href.hash)).toEqual({ set: 'click-test', role: 'buyer', key });
+    expect(sampleFragment(href.hash)).toEqual({ set: 'click-test', role: 'buyer', key, next: null });
+  });
+  it('carries a same-site page to open after sign-in, and refuses one that could leave the site', () => {
+    const href = new URL(sampleTabHref('en', 'demo', 'buyer', key, '/offers/42?view=all'), 'https://beirut.test');
+    expect(href.pathname + href.search).toBe('/en/sample-tabs');
+    expect(sampleFragment(href.hash)).toEqual({ set: 'demo', role: 'buyer', key, next: '/offers/42?view=all' });
+    for (const bad of ['//evil.test', '/\\evil.test', 'https://evil.test', 'javascript:alert(1)', 'offers', '/offers#top', '/a b', ''])
+      expect(sampleFragment(`#set=demo&role=buyer&next=${encodeURIComponent(bad)}`).next).toBeNull();
+    expect(sampleTabHref('en', 'demo', 'buyer', null, '//evil.test')).toBe('/en/sample-tabs#set=demo&role=buyer');
   });
 });
 

@@ -10,10 +10,11 @@ import { ErrorNotice, useIdentityCopy } from './shared';
 import './rebuilt.css';
 
 type Entry = { mode: 'kit'; set: SampleSet | null; key: string | null }
-  | { mode: 'tab'; set: SampleSet; role: SampleRole; key: string | null; slot: Promise<string> };
+  | { mode: 'tab'; set: SampleSet; role: SampleRole; key: string | null; next: string | null; slot: Promise<string> };
 
 /** The demo kit page (`/sample-tabs#set=<set>`, optionally with `&k=<key>`) and each sample
- * tab it opens (`/sample-tabs#set=<set>&role=<role>`). Ordinary tabs and other pages never
+ * tab it opens (`/sample-tabs#set=<set>&role=<role>`, optionally with `&next=<path>`, the page
+ * it opens after signing in in place of its role's start page). Ordinary tabs and other pages never
  * get a slot. The kit names no set by default, so it never opens an account by accident.
  * A reloaded sample tab that has not signed in yet tries again with what it holds. */
 export default function SampleTabsView() {
@@ -25,20 +26,20 @@ export default function SampleTabsView() {
   useLayoutEffect(() => {
     if (read.current) return;
     read.current = true;
-    const { set, role, key } = sampleFragment(window.location.hash);
+    const { set, role, key, next } = sampleFragment(window.location.hash);
     const bare = !window.location.hash;
     if (!bare) window.history.replaceState(null, '', window.location.pathname);
     if (set && role) holdSampleTab(set, role, key);
     // A reload finds no fragment: a tab still holding its key has not signed in, so it tries again.
     const held = bare ? heldSampleTab() : null;
-    const tab = set && role ? { set, role, key } : held?.key ? held : null;
+    const tab = set && role ? { set, role, key, next } : held?.key ? { ...held, next: null } : null;
     setEntry(tab ? { mode: 'tab', ...tab, slot: openSessionSlot() } : { mode: 'kit', set, key });
   }, []);
   const title = entry?.mode === 'tab' ? t[`sample_${entry.role}`] : t.sampleTitle;
   return <PageFrame><PageHeader lead={t.sampleEyebrow} title={title} count={t.sampleOnly}/>
     <PageBody>{entry === null ? <State kind="loading" title={t.sampleTitle} body={t.working}/>
       : entry.mode === 'kit' ? <SampleKit set={entry.set} demoKey={entry.key}/>
-      : <SampleTab set={entry.set} role={entry.role} demoKey={entry.key} slot={entry.slot}/>}</PageBody>
+      : <SampleTab set={entry.set} role={entry.role} demoKey={entry.key} next={entry.next} slot={entry.slot}/>}</PageBody>
   </PageFrame>;
 }
 
@@ -67,7 +68,7 @@ function SampleKit({ set, demoKey }: { set: SampleSet | null; demoKey: string | 
   </div>;
 }
 
-function SampleTab({ set, role, demoKey, slot }: { set: SampleSet; role: SampleRole; demoKey: string | null; slot: Promise<string> }) {
+function SampleTab({ set, role, demoKey, next, slot }: { set: SampleSet; role: SampleRole; demoKey: string | null; next: string | null; slot: Promise<string> }) {
   const { locale, t } = useIdentityCopy();
   const router = useRouter();
   const { email, site, start: page } = sampleTab(set, role);
@@ -77,7 +78,7 @@ function SampleTab({ set, role, demoKey, slot }: { set: SampleSet; role: SampleR
   const [error, setError] = useState<unknown>(null);
   const [reload, setReload] = useState(false);
   const started = useRef(false);
-  const start = `/${locale}${page}`;
+  const start = `/${locale}${next ?? page}`;
   useEffect(() => {
     if (started.current) return;
     started.current = true;
