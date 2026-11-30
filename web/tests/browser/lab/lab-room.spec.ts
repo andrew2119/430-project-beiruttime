@@ -1,0 +1,102 @@
+import {expect,test,type Page} from '@playwright/test';
+
+/*
+ * The demo Lab never sits on the page. With the Lab on (the demo copy, BT_DEMO_LAB=on), neither
+ * the how to try it panel nor the Lab's launch row may cover a menu item, a card, a link or button
+ * of the page, or the footer line, at the top of a page or scrolled to its end, at 1440 and 390,
+ * in English and Arabic. The pages are the two the class starts on: the watches list and the
+ * kit page the professor's link opens.
+ * Runs only where the Lab is drawn: the Demo Lab look workflow serves the build with the Lab on.
+ */
+
+test.skip(process.env.BT_DEMO_LAB!=='on','the Lab is drawn only on the demo copy');
+
+const api='/api/web/v1';
+const NOW='2026-11-28T10:00:00Z';
+const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==','base64');
+const watches=Array.from({length:9},(_,index)=>({id:`7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c${String(index).padStart(2,'0')}`,revision:1,title:`Sample watch ${index+1}`,brand:'Omega',model:'Speedmaster',location:'Beirut',price:{amount:`${1000+index*100}.00`,currency:'USD'},sale_mode:'fixed',sale_state:'available',thumbnail:null,published_at:'2026-11-01T00:00:00Z',ends_at:null,demo:true}));
+
+/** A signed-out visitor: the watches list answers, anything else is an outage the page must ride out. */
+async function serve(page:Page){
+ await page.route('**/api/**',async route=>{
+  const request=route.request(),path=new URL(request.url()).pathname,key=`${request.method()} ${path}`;
+  const json=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
+  if(request.resourceType()==='image')return route.fulfill({contentType:'image/png',body:PNG});
+  if(key===`POST ${api}/identity/v1/accounts/refresh`)return json({error:{code:'unauthenticated',request_id:'lab-room'}},401);
+  if(key===`GET ${api}/catalog/v1/discovery/watches`)return json({items:watches,next_cursor:null,server_time:NOW});
+  return json({error:{code:'unavailable',request_id:'lab-room'}},503);
+ });
+}
+
+type Box={left:number;top:number;right:number;bottom:number};
+type Cover={lab:string;target:string;text:string};
+
+/** Every place where a part of the Lab lies over something of the page a visitor may need. */
+function covers(page:Page){
+ return page.evaluate(()=>{
+  const lab=[...document.querySelectorAll<HTMLElement>('.lab-panel, .lab-launcher, .lab-reopen, .lab-bar')];
+  const content=document.querySelector('.bt-shell-content');
+  const view={left:0,top:0,right:innerWidth,bottom:innerHeight};
+  const cut=(a:Box,b:Box):Box=>({left:Math.max(a.left,b.left),top:Math.max(a.top,b.top),right:Math.min(a.right,b.right),bottom:Math.min(a.bottom,b.bottom)});
+  const some=(box:Box)=>box.right-box.left>0.5&&box.bottom-box.top>0.5;
+  const targets=[...document.querySelectorAll<HTMLElement>([
+   '.bt-shell-rail :is(a, button)','.bt-shell-topbar :is(a, button)','.bt-shell-dock :is(a, button)',
+   '.bt-shell-content .bt-card','.bt-shell-content :is(a, button)','.bt-demo-footer',
+  ].join(', '))].filter(node=>!node.closest('.lab')&&node.getClientRects().length>0);
+  const found:Cover[]=[];
+  for(const target of targets){
+   // What of the target shows: inside the screen and, for page content, inside the frame that scrolls it.
+   let seen=cut(target.getBoundingClientRect(),view);
+   if(content?.contains(target))seen=cut(seen,content.getBoundingClientRect());
+   if(!some(seen))continue;
+   for(const part of lab)if(some(cut(seen,part.getBoundingClientRect())))found.push({lab:part.className,target:target.className||target.tagName,text:(target.textContent??'').trim().slice(0,60)});
+  }
+  return found;
+ });
+}
+
+/** The page at its top and scrolled to its end, where the footer line and the last content are. */
+async function checkBothEnds(page:Page){
+ await expect(page.locator('.lab-panel'),'the how to try it panel shows').toBeVisible();
+ await expect(page.locator('.lab-launcher'),'the Lab button shows').toBeVisible();
+ expect(await covers(page),'nothing at the top of the page sits under the Lab').toEqual([]);
+ await page.locator('.bt-shell-content').evaluate(node=>{node.scrollTop=node.scrollHeight;});
+ await expect(page.locator('.bt-demo-footer')).toBeInViewport({ratio:1});
+ expect(await covers(page),'nothing at the end of the page sits under the Lab').toEqual([]);
+}
+
+const WIDTHS=[1440,390] as const;
+for(const locale of ['en','ar'] as const)for(const width of WIDTHS){
+ const size={width,height:width===390?844:900};
+
+ test(`the Lab covers nothing on the watches list in ${locale} at ${width}`,async({page},info)=>{
+  await page.setViewportSize(size);
+  await serve(page);
+  await page.goto(`/${locale}/watches`);
+  await expect(page.locator('.discovery-listing').first()).toBeVisible();
+  await checkBothEnds(page);
+  await page.screenshot({path:info.outputPath(`lab-room-watches-${locale}-${width}.png`),animations:'disabled'});
+ });
+
+ test(`the Lab covers nothing on the kit page in ${locale} at ${width}`,async({page},info)=>{
+  await page.setViewportSize(size);
+  await serve(page);
+  await page.goto(`/${locale}/sample-tabs#set=demo`);
+  await expect(page.locator('[data-sample-kit="demo"] .bt-card').first()).toBeVisible();
+  await checkBothEnds(page);
+  await page.screenshot({path:info.outputPath(`lab-room-kit-${locale}-${width}.png`),animations:'disabled'});
+ });
+
+ test(`the how to try it panel shrinks and opens again in one click in ${locale} at ${width}`,async({page})=>{
+  await page.setViewportSize(size);
+  await serve(page);
+  await page.goto(`/${locale}/watches`);
+  const panel=page.locator('.lab-panel');
+  await expect(panel).toBeVisible();
+  await panel.locator('.lab-panel-head .lab-close').click();
+  await expect(panel).toHaveCount(0);
+  expect(await covers(page),'the launch row alone covers nothing').toEqual([]);
+  await page.locator('.lab-reopen').click();
+  await expect(panel).toBeVisible();
+ });
+}
