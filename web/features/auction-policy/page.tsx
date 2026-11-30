@@ -34,7 +34,7 @@ function PolicyList({locale,t}:{locale:Locale;t:Copy}){
 export function HowAuctionsWork({t}:{t:Copy}){
   const rules=[[t.howBidTitle,t.howBid],[t.howReserveTitle,t.howReserve],[t.howEndTitle,t.howEnd],[t.howWinTitle,t.howWin]];
   return <Card className="auction-policy-panel auction-policy-how"><h2 className="bt-heading">{t.howTitle}</h2>
-    <dl className="bt-row-grid">{rules.map(([title,body])=><div key={title}><dt className="bt-card-title">{title}</dt><dd className="bt-text">{body}</dd></div>)}</dl>
+    <dl>{rules.map(([title,body])=><div key={title}><dt>{title}</dt><dd className="bt-text">{body}</dd></div>)}</dl>
     <p className="bt-description">{t.excluded}</p>
   </Card>;
 }

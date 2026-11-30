@@ -10,7 +10,9 @@
 .auction-policy-panel dl>div { display:flex; flex-wrap:wrap; gap:var(--ds-space-2); justify-content:space-between; }
 .auction-policy-panel dd { margin:0; }
 /* The shared rules sit side by side where there is room, each title above its text. */
-.auction-policy-how dl { margin:0; gap:var(--bt-space-4); }
+.auction-policy-how dl { margin:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--bt-window-read) / 2)),1fr)); gap:var(--bt-space-4); }
+.auction-policy-how dt { color:var(--bt-foreground); font-size:var(--bt-text-card-title); font-weight:var(--bt-weight-heavy); letter-spacing:var(--bt-tracking-card-title); line-height:var(--bt-leading-heading); overflow-wrap:anywhere; }
+[lang="ar"] .auction-policy-how dt { letter-spacing:0; }
 .auction-policy-how dl>div { display:grid; gap:var(--bt-space-1); align-content:start; }
 /* Cards in one row share a height, so their actions line up along the bottom. */
 .auction-policy-panel.auction-policy-card { display:flex; flex-direction:column; block-size:100%; }

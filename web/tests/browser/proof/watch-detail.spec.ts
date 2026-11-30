@@ -11,6 +11,7 @@ import ar from '../../../features/discovery/ar.json';
 
 const API = '/api/web/v1';
 const WATCHES = `${API}/catalog/v1/discovery/watches`;
+const AUCTIONS = `${API}/auction/v2/auctions`;
 const SELLER = '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e';
 const CREDIT = 'Joe Haupt · https://www.flickr.com/photos/51764518@N02/ · CC BY-SA 2.0 · https://creativecommons.org/licenses/by-sa/2.0/ · Cropped and resized';
 const SIZES = [
@@ -46,13 +47,14 @@ const detail = (item: Case) => ({
   media_state: 'available', seller: item.seller, assurance: item.assurance,
 });
 
-/** Answers the watch, an empty similar list and a signed-out session; anything else is missing. */
+/** Answers the watch, an empty similar list, no auction for a fixed-price sale and a signed-out session; anything else is missing. */
 async function serve(page: Page, item: Case) {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const reply = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (path === `${WATCHES}/${item.id}`) return reply(detail(item));
     if (path === WATCHES) return reply({ items: [], next_cursor: null, server_time: '2026-11-29T10:00:00Z' });
+    if (path === AUCTIONS) return reply({ items: [] });
     return reply({ error: { code: 'unavailable', request_id: 'watch-detail' } }, path.endsWith('/accounts/refresh') ? 401 : 404);
   });
 }

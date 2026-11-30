@@ -203,9 +203,6 @@
       "web/features/discovery/history.tsx": {
         "flat-action": 3
       },
-      "web/features/discovery/photo.tsx": {
-        "flat-action": 1
-      },
       "web/features/discovery/search-view.tsx": {
         "flat-action": 6
       },
@@ -217,9 +214,6 @@
       },
       "web/features/discovery/styles.css": {
         "family-redraw": 4
-      },
-      "web/features/discovery/watch-view.tsx": {
-        "flat-action": 2
       },
       "web/features/disputes/fields.tsx": {
         "flat-action": 1
@@ -250,12 +244,6 @@
       },
       "web/features/identity/account-view.tsx": {
         "flat-action": 8
-      },
-      "web/features/identity/possession-view.tsx": {
-        "flat-action": 4
-      },
-      "web/features/identity/seller-view.tsx": {
-        "flat-action": 3
       },
       "web/features/identity/shared.tsx": {
         "flat-action": 2

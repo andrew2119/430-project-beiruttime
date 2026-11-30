@@ -65,7 +65,7 @@ export function Gallery({photos,title,unavailable=false}:{photos:Photo[];title:s
     options={photos.map((item,index)=>({value:item.id,label:<bdi>{digits(index+1,locale)}</bdi>,'aria-label':fill(t.photoNumber,{index:digits(index+1,locale),count:digits(photos.length,locale)})}))}/>:null;
   return <section className="discovery-gallery" aria-label={t.photo}>
     <div className="discovery-hero-frame"><Frame photo={photo} fallback={fallback} priority/></div>
-    {(photo||picker)&&<div className="discovery-gallery-tools">{picker}{photo&&<Button variant="ghost" size="sm" className="discovery-hero-photo" onClick={()=>setOpen(true)}>{t.zoom}</Button>}</div>}
+    {(photo||picker)&&<div className="discovery-gallery-tools">{picker}{photo&&<Button variant="outline" size="sm" raised className="discovery-hero-photo" onClick={()=>setOpen(true)}>{t.zoom}</Button>}</div>}
     {credit&&<p className="discovery-help discovery-credit"><span>{creditLine}</span> <Link className="discovery-text-link" href={`/${locale}/image-credits`}>{t.imageCreditsLink}</Link></p>}
     <Dialog open={open&&!!photo} onOpenChange={setOpen}>
       <DialogContent size="wide" className="discovery-zoom" title={title} description={credit?creditLine:undefined} closeLabel={t.close}>

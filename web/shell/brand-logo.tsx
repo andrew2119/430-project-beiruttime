@@ -18,7 +18,7 @@ const subscribe = (change: () => void) => { addEventListener('popstate', change)
 
 /** The logo option in force: the address's `?logo=` choice after hydration, otherwise the configured one. */
 export function useLogoVariant(): LogoVariant {
-  return useSyncExternalStore(subscribe, () => known(new URLSearchParams(location.search).get('logo')) ?? configured, () => configured);
+  return useSyncExternalStore(subscribe, () => known(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('logo')) ?? configured, () => configured);
 }
 
 function CurrentMark() {
