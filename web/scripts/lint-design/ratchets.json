@@ -18,7 +18,6 @@
       "packages/ui/src/foundation/layout.tsx",
       "packages/ui/src/foundation/numbers.ts",
       "packages/ui/src/foundation/popover.tsx",
-      "packages/ui/src/foundation/segmented.tsx",
       "packages/ui/src/foundation/select.tsx",
       "packages/ui/src/foundation/sheet.tsx",
       "packages/ui/src/foundation/state.tsx",
@@ -92,9 +91,6 @@
       "web/features/auction-policy/prebid-slot.tsx": {
         "root-import": 1
       },
-      "web/features/audit-references/screen.tsx": {
-        "flat-action": 7
-      },
       "web/features/brand-assessment/view.tsx": {
         "flat-action": 6
       },
@@ -109,7 +105,8 @@
         "clickable-box": 1,
         "flat-action": 8,
         "hand-built-card": 1,
-        "root-import": 1
+        "root-import": 1,
+        "second-tab-row": 1
       },
       "web/features/brand-quotes/page.tsx": {
         "flat-action": 11
@@ -124,7 +121,7 @@
         "flat-action": 6
       },
       "web/features/business/components.tsx": {
-        "flat-action": 3
+        "flat-action": 2
       },
       "web/features/business/contacts.tsx": {
         "flat-action": 4
@@ -377,7 +374,8 @@
       },
       "web/features/request-drafts/request-drafts.tsx": {
         "flat-action": 17,
-        "root-import": 1
+        "root-import": 1,
+        "second-tab-row": 1
       },
       "web/features/request-drafts/submission.tsx": {
         "flat-action": 7,
