@@ -5,7 +5,8 @@
 //
 // Usage: node .github/ci/row_walk.mjs <desktop|phone> <en|ar> <out-dir>   (SITE_ORIGIN is the site)
 import {createRequire} from 'node:module';
-import {mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 const require = createRequire(new URL('../../web/package.json', import.meta.url));
@@ -109,7 +110,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F2', 'F12', 'F16', 'F26', 'F33', 'F34', 'F58', 'F59'];
+const focus = ['F63'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -571,6 +572,51 @@ await journey('F63', 'install-offline', async (page, facts, context) => {
     await page.waitForTimeout(1500);
     facts.newPageOffline = clip(await page.locator('body').innerText(), 500);
     await picture(page, 'F63', '3-new-page-offline', {screen: true});
+});
+
+// Whether the browser would offer to install the demo site, as the browser itself judges it. A
+// lasting profile is used because a throwaway one is never installable.
+await journey('F63', 'installability', async (_page, facts) => {
+    const demo = 'https://web-production-fbffc537.up.railway.app';
+    const profile = await mkdtemp(join(tmpdir(), 'profile-'));
+    const lasting = await chromium.launchPersistentContext(profile, {...visitor, channel: 'chromium'});
+    try {
+        await lasting.route('**/*', (route) => {
+            const request = route.request();
+            const target = new URL(request.url());
+            const renewal = request.method() === 'POST' && target.pathname === RENEWAL;
+            if (target.origin === demo && !renewal && !['GET', 'HEAD'].includes(request.method())) {
+                blocked.push(`${request.method()} ${target.pathname}`);
+                return route.abort();
+            }
+            return route.continue();
+        });
+        const page = lasting.pages()[0] || await lasting.newPage();
+        const session = await lasting.newCDPSession(page);
+        await session.send('Page.enable');
+        const response = await page.goto(`${demo}/${language}`, {waitUntil: 'load', timeout: 30000});
+        await settle(page);
+        facts.worker = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => ({
+            script: r.active?.scriptURL, state: r.active?.state, scope: r.scope})),
+        new Promise((done) => setTimeout(() => done(null), 20000))]));
+        await page.reload({waitUntil: 'load'});
+        await settle(page);
+        facts.controlled = await page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+        const manifest = await session.send('Page.getAppManifest');
+        facts.manifest = {url: manifest.url, errors: manifest.errors, data: clip(manifest.data, 900)};
+        facts.installabilityErrors = (await session.send('Page.getInstallabilityErrors')).installabilityErrors;
+        facts.home = {status: response?.status(), final: page.url().replace(demo, ''),
+            overflow: await overflow(page), browser: lasting.browser()?.version(), at: new Date().toISOString()};
+        await picture(page, 'F63', 'demo-home', {screen: true});
+        // A page with no install details must be reported by the same call, or an empty list means nothing.
+        await page.route(`${demo}/no-install-details`, (route) => route.fulfill({contentType: 'text/html',
+            body: '<!doctype html><title>plain</title><p>plain page</p>'}));
+        await page.goto(`${demo}/no-install-details`, {waitUntil: 'load'});
+        await page.waitForTimeout(1500);
+        facts.controlErrors = (await session.send('Page.getInstallabilityErrors')).installabilityErrors;
+    } finally {
+        await lasting.close();
+    }
 });
 
 await browser.close();
