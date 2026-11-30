@@ -153,7 +153,8 @@ test.describe('on a computer', () => {
   });
 
   test('opening and closing a window keeps the page where it was', async ({ page }) => {
-    const open = trigger(page, 'dialog');
+    // Held by element: an open window hides the page behind it from role queries.
+    const open = (await trigger(page, 'dialog').elementHandle())!;
     await open.evaluate(node => node.scrollIntoView({ block: 'center' }));
     const before = (await open.boundingBox())!;
     const scrolled = await page.evaluate(() => window.scrollY + (document.querySelector('main')?.scrollTop ?? 0));
@@ -279,7 +280,10 @@ test.describe('on a phone', () => {
     expect((await offset(nested)).y).toBeCloseTo(60, 0);
     expect(await offset(sheet)).toEqual({ x: 0, y: 0 });
     expect(await sheet.getAttribute('data-bt-dragging')).toBeNull();
+    // Held still before letting go, so the release is not a flick and the window comes back.
+    await page.waitForTimeout(200);
     await touch(cdp, 'touchEnd');
+    await expect.poll(() => offset(nested)).toEqual({ x: 0, y: 0 });
     const size = (await nested.boundingBox())!.height;
     await drag(page, cdp, from, 0, size * 0.4, { steps: 14, hold: 200 });
     await expect(nested).toHaveCount(0);
