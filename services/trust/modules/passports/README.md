@@ -1,17 +1,11 @@
 # Inspection summary module
 
-`api.py` is registered (`module.json`) and serves public reads only: one passport,
-its signature check, and the newest passport of up to 50 watches. It needs
-`BT_PASSPORT_PRIVATE_KEY` (Ed25519, PKCS#8 PEM) on the trust service; without it
-these routes answer 503 and the rest of trust runs. Each stored passport keeps the
-public key that signed it, so it still checks after the key changes.
-
-No route issues a passport. The issuing factory in `routes.py` and `core.py` stays
-unregistered until composition supplies current identity and a real provider
-implementing the serialized guard in CURRENT_V1.md. No permissive provider or
-accepted inspection is shipped. `fixtures.py` writes one sample passport under the
-sample issuer, run by hand on the demo only and never on live:
-`BT_SAMPLE_LISTING_ID=<id> python -m bt_runtime.fixtures L20.passports demo`.
+The route factory is additive and deliberately unregistered. Composition must
+supply current identity and a real provider implementing the serialized guard
+in CURRENT_V1.md. No permissive provider or accepted inspection is shipped.
+The local durable store is a module boundary for focused tests; deployment
+storage, module-local migration and relay composition remain with the steward.
+No second money journal is created.
 
 Use a durable database filename, injected signing key, pinned issuer key map
 and authoritative UTC clock. Never generate a replacement signing key on restart.

@@ -113,13 +113,6 @@ spec:
               value: "http://communications:8000"
             - name: BT_IDENTITY_URL
               value: "http://identity:8000"
-            # Optional: a cluster whose keys predate passports still starts; only passport reads wait for it.
-            - name: BT_PASSPORT_PRIVATE_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: signing-keys
-                  key: passport-private-key
-                  optional: true
             - name: BT_SERVICE_AUTH_PUBLIC_KEY
               valueFrom:
                 secretKeyRef:
