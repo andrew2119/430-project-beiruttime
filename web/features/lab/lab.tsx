@@ -11,7 +11,7 @@ import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/pop
 import { LAB_COPY } from './copy';
 import { readLabKey, useLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
-import { actionDoes, barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick, useProgress } from './progress';
+import { actionDoes, barePath, currentStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
 import { hearLabSignals } from './signal';
 import { reviewItems, tourSteps } from './tour';
 import type { LabStep, ReviewItem, SampleSeat } from './types';
@@ -46,7 +46,8 @@ export function Lab() {
   useEffect(() => {
     if (!pathname) return;
     const step = currentStep(tourSteps, readProgress());
-    if (step && seatFits(step, seat.current) && routeDoes(step, barePath(pathname))) tick(tourSteps, step.id);
+    const path = barePath(pathname);
+    if (step && seatFits(step, seat.current) && routeDoes(step, path)) tick(tourSteps, step.id, orderOf(step, path));
   }, [pathname]);
   useEffect(() => {
     const hear = (event: Event) => {
@@ -158,13 +159,14 @@ function stateOf(step: LabStep, current: LabStep | null, done: readonly string[]
 }
 
 function TourStep({ t, locale, step, number, state }: { t: Copy; locale: Locale; step: LabStep; number: number; state: StepState }) {
+  const progress = useProgress();
   return <li className="lab-step" data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
     <span className="lab-step-number" aria-hidden="true">{state === 'done' ? <Check/> : number}</span>
     <div className="lab-step-body">
       <h3>{step.title[locale]}{state === 'done' && <span className="lab-visually-hidden"> ({t.done})</span>}</h3>
       {state === 'now' && <>
         <p className="lab-line">{step.line[locale]}</p>
-        <OpenAs t={t} locale={locale} sample={step.sample} path={step.path} label={step.title[locale]}/>
+        <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]}/>
       </>}
     </div>
   </li>;
@@ -193,10 +195,11 @@ function LabBar({ id, t, locale, onClose }: { id: string; t: Copy; locale: Local
 }
 
 function ReviewEntry({ t, locale, item }: { t: Copy; locale: Locale; item: ReviewItem }) {
+  const progress = useProgress();
   return <li><Card className="lab-review-entry">
     <h3>{item.title[locale]}</h3>
     <p className="lab-line">{item.line[locale]}</p>
-    <OpenAs t={t} locale={locale} sample={item.sample} path={item.path} label={item.title[locale]}/>
+    <OpenAs t={t} locale={locale} sample={item.sample} path={stepPath(item, progress)} label={item.title[locale]}/>
   </Card></li>;
 }
 
