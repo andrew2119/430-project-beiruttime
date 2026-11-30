@@ -138,7 +138,7 @@ function DirectoryContent() {
           <BusinessName name={listed.display_name}/>{listed.sample&&!hasBusinessNote(listed.display_name)&&<p className="directory-demo">{t.sample}</p>}
           <p className="directory-muted">{locale==='ar'?listed.scope_ar:listed.scope_en}</p>
           <ul className="directory-capabilities">{listed.capabilities.map(item=><li key={item}><StatusBadge tone="neutral">{t[item]}</StatusBadge></li>)}</ul>
-          <Button variant="outline" aria-label={`${t.details}: ${listed.display_name}`} aria-pressed={selected?.organization_id===listed.organization_id} disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>chooseBusiness(listed.organization_id)}>{t.details}<ArrowRight aria-hidden="true" className="direction-arrow"/></Button>
+          <Button variant="outline" aria-label={`${t.details}: ${listed.display_name}`} aria-pressed={selected?.organization_id===listed.organization_id} disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>chooseBusiness(listed.organization_id)}>{t.details}<ArrowRight aria-hidden="true" className="bt-directional"/></Button>
         </Card>:<Card className="directory-business">
           <div className="directory-business-type"><span className="directory-seal" aria-hidden="true"><Building2/></span><p className="eyebrow">{t[named.kind]}</p></div>
           <BusinessName name={named.public_name}/>{named.sample&&!hasBusinessNote(named.public_name)&&<p className="directory-demo">{t.sample}</p>}

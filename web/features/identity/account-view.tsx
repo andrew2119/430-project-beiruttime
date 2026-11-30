@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Button, ButtonLink, Card, Fold, Input, Segmented, StatusBadge } from '@beirut-time/ui/foundation';
 import { KeyRound, LogIn, UserPlus } from 'lucide-react';
 
-const MODE_ICONS={signin:<LogIn/>,register:<UserPlus/>,recovery:<KeyRound/>};
+const MODE_ICONS={signin:<LogIn className="bt-directional"/>,register:<UserPlus/>,recovery:<KeyRound/>};
 import { request, ApiError } from '@/lib/api/client';
 import { discoveryApi } from '@/features/discovery/api';
 import { ContactDetailsPanel } from '@/features/business/contacts';

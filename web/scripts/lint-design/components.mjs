@@ -83,6 +83,7 @@ export const DECLARED_CLASSES = new Set(webStylesheets().flatMap(file => [...dec
  * @type {Record<string, string>}
  */
 export const RECIPES_WITHOUT_A_COMPONENT = {
+  'bt-directional': 'the direction icon: an arrow or sign in, sign out or send icon that turns to face the reading direction, written on the icon itself',
   'bt-sr-only': 'the hidden label: words only a screen reader reads, written on the element that holds them',
   'ui-chip-input': 'the chip field of the older styles: ui.css gives it a recipe, and no foundation component draws it',
   'ui-kbd': 'the keyboard key of the older styles: ui.css gives it a recipe, and no foundation component draws it',
