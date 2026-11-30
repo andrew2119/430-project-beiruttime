@@ -1,0 +1,4 @@
+.cleaning-column,.cleaning-form{display:grid;gap:var(--ds-space-4);min-inline-size:0}
+.cleaning-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(22rem,100%),1fr));gap:var(--ds-space-4);align-items:start}
+.cleaning-card{display:grid;gap:var(--ds-space-3);align-content:start;min-inline-size:0;overflow-wrap:anywhere}
+.cleaning-business{min-inline-size:14rem}
