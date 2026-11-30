@@ -1,4 +1,4 @@
-"""Pure auction.proxy.v1 arithmetic, invoked in the owning Auction transaction.
+"""Pure proxy arithmetic for the owning Auction transaction.
 
 No IO, clocks, randomness, connection or commit. The return value is
 private transaction state, NEVER a public DTO, diagnostic, event or receipt.
@@ -111,7 +111,7 @@ def calculate_v2(state: dict, command: dict) -> dict:
     opening = _integer(state['opening_minor'], minimum=1)
     current = _integer(state['current_minor'], minimum=opening)
     sequence = _integer(state['sequence'])
-    receipt = _integer(command['sequence'], minimum=sequence + 1)
+    receipt = _integer(command['sequence'], minimum=sequence + 1, maximum=sequence + 1)
     bidder = _identity(command['bidder_id'])
     amount = _integer(command['amount_minor'], minimum=opening)
     kind = command['kind']
@@ -154,8 +154,10 @@ def calculate_v2(state: dict, command: dict) -> dict:
     if leader is None:
         if maxima or sequence != 0 or current != opening:
             raise ValueError('invalid_bid_state')
-    elif not any(row['bidder_id'] == leader and row['amount_minor'] >= current for row in maxima):
-        raise ValueError('invalid_bid_state')
+    else:
+        _identity(leader)
+        if sequence == 0:
+            raise ValueError('invalid_bid_state')
     prior = next((row for row in maxima if row['bidder_id'] == bidder), None)
     if kind == 'maximum' and prior and amount <= prior['amount_minor']:
         raise ValueError('maximum_must_increase')
@@ -163,20 +165,23 @@ def calculate_v2(state: dict, command: dict) -> dict:
     ceiling_only = kind == 'maximum' and bidder == leader
     if not ceiling_only and amount < minimum:
         raise ValueError('below_next_bid')
-    may_activate = prior is None or prior['active'] or amount > prior['amount_minor']
-    if prior is None:
-        if len(maxima) == 10000:
-            raise ValueError('proxy_capacity')
-        prior = dict(bidder_id=bidder, amount_minor=amount, sequence=receipt, active=False)
-        maxima.append(prior)
-    elif amount > prior['amount_minor']:
-        prior.update(amount_minor=amount, sequence=receipt)
-    if ceiling_only:
-        prior['active'] = True
-        return dict(leader_id=leader, current_minor=current, maxima=maxima, bids=[])
     challenge = amount
     if kind == 'maximum':
-        challenge = opening if leader is None else (max(minimum, min(amount, active['amount_minor'])) if active is not None else minimum)
+        if ceiling_only and amount < current:
+            raise ValueError('below_current_bid')
+        if prior is None:
+            if len(maxima) == 10000:
+                raise ValueError('proxy_capacity')
+            prior = dict(bidder_id=bidder, amount_minor=amount, sequence=receipt, active=False)
+            maxima.append(prior)
+        else:
+            prior.update(amount_minor=amount, sequence=receipt)
+        if ceiling_only:
+            prior['active'] = True
+            return dict(leader_id=leader, current_minor=current, maxima=maxima, bids=[])
+        challenge = opening if leader is None else minimum
+        if active is not None:
+            challenge = max(minimum, min(amount, active['amount_minor']))
     bids = [dict(bidder_id=bidder, amount_minor=challenge, automatic=kind == 'maximum')]
     price, winner = challenge, bidder
     if active is not None and leader != bidder:
@@ -185,16 +190,27 @@ def calculate_v2(state: dict, command: dict) -> dict:
             winner, price = leader, response
             bids.append(dict(bidder_id=leader, amount_minor=response, automatic=True))
     for row in maxima:
-        row['active'] = row['bidder_id'] == winner and (winner != bidder or may_activate)
+        row['active'] = row['bidder_id'] == winner and row['amount_minor'] >= price and (
+            row['active'] or (kind == 'maximum' and winner == bidder))
     return dict(leader_id=winner, current_minor=price, maxima=maxima, bids=bids)
 
 
-def outbid_recipients_v2(state: dict, command: dict, result: dict) -> list[str]:
-    """Canonical admission persists these required recipients in its outbox."""
-    recipients = []
-    old_leader = state['leader_id']
-    if old_leader is not None and old_leader != result['leader_id']:
-        recipients.append(old_leader)
-    if command['bidder_id'] != result['leader_id']:
-        recipients.append(command['bidder_id'])
-    return list(dict.fromkeys(recipients))
+def validate_v2_result(state: dict, command: dict, result: dict) -> None:
+    """Verify the hook result against the exact transition before persistence."""
+    expected = calculate_v2(state, command)
+
+    def matches(actual, required):
+        if type(actual) is not type(required):
+            return False
+        if isinstance(required, dict):
+            return actual.keys() == required.keys() and all(
+                matches(actual[key], value) for key, value in required.items()
+            )
+        if isinstance(required, list):
+            return len(actual) == len(required) and all(
+                matches(row, expected_row) for row, expected_row in zip(actual, required)
+            )
+        return actual == required
+
+    if not matches(result, expected):
+        raise ValueError('invalid_proxy_result')

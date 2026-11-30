@@ -12,6 +12,10 @@
       "title": "Auction Id",
       "type": "string"
     },
+    "watch_id": {
+      "format": "uuid",
+      "type": "string"
+    },
     "actor_id": {
       "format": "uuid",
       "title": "Actor Id",
@@ -33,21 +37,47 @@
           "type": "null"
         }
       ],
-      "default": null,
       "title": "Amount Minor"
     },
     "active": {
       "title": "Active",
       "type": "boolean"
+    },
+    "standing": {
+      "enum": [
+        "leading",
+        "outbid",
+        null
+      ]
     }
   },
   "required": [
     "schema_version",
     "auction_id",
     "actor_id",
+    "watch_id",
+    "amount_minor",
     "revision",
-    "active"
+    "active",
+    "standing"
   ],
   "title": "OwnMaximum",
-  "type": "object"
+  "type": "object",
+  "if": {
+    "properties": {
+      "active": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "amount_minor": {
+        "type": "integer"
+      },
+      "standing": {
+        "const": "leading"
+      }
+    }
+  }
 }

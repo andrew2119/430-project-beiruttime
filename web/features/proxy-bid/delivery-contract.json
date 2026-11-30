@@ -18,5 +18,15 @@
     "content": ".bt-page",
     "read": "listing-auction",
     "proof": "owed"
+  },
+  {
+    "route": "/buyer/auctions/[listingId]/support",
+    "file": "web/app/(buyer)/buyer/auctions/[listingId]/support/page.tsx",
+    "view": "web/features/proxy-bid/buyer-support.tsx",
+    "kind": "reads",
+    "reason": "Read the current buyer's support conversation only on the selected auction.",
+    "content": ".bt-page",
+    "read": "auction-support",
+    "proof": "owed"
   }
 ]

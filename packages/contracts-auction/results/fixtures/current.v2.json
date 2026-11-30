@@ -42,7 +42,8 @@
           "order_id": "00000000-0000-4000-8000-000000000005",
           "completed_sale": false,
           "next_action": "review_order",
-          "listing_id": "00000000-0000-4000-8000-000000000006"
+          "listing_id": "00000000-0000-4000-8000-000000000006",
+          "financial_state": "pending"
         }
       ],
       "total": 1,

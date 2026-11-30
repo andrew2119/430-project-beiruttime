@@ -33,9 +33,7 @@
           "enum": [
             "won",
             "lost",
-            "no_sale",
-            "unpaid",
-            "released"
+            "no_sale"
           ],
           "title": "State",
           "type": "string"
@@ -91,6 +89,18 @@
         "listing_id": {
           "type": "string",
           "format": "uuid"
+        },
+        "allocation_state": {"const": "denied"},
+        "financial_state": {
+          "enum": [
+            "pending",
+            "unknown",
+            "unpaid",
+            "unpaid_released",
+            "paid_held",
+            "released",
+            null
+          ]
         }
       },
       "required": [
@@ -106,8 +116,16 @@
         "order_id",
         "completed_sale",
         "next_action",
-        "listing_id"
+        "listing_id",
+        "financial_state"
       ],
+      "if": {"required": ["allocation_state"]},
+      "then": {"properties": {
+        "state": {"enum": ["won", "lost"]},
+        "order_id": {"const": null},
+        "financial_state": {"const": null},
+        "completed_sale": {"const": false}
+      }},
       "title": "CurrentResult",
       "type": "object"
     }

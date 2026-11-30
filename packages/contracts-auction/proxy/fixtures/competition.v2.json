@@ -44,9 +44,9 @@
       },
       {
         "bidder_id": "buyer-b",
-        "amount_minor": 445000,
-        "sequence": 3,
-        "active": true
+        "amount_minor": 420000,
+        "sequence": 2,
+        "active": false
       }
     ],
     "bids": [

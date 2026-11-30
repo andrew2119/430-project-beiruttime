@@ -1,7 +1,8 @@
 import {getLocale} from '@/shell/locale';
 import BuyerWorkspace from '@/features/proxy-bid/buyer-workspace';
-export default function BuyerPage() {
-  return <BuyerWorkspace />;
+export default async function BuyerPage({searchParams}:{searchParams:Promise<{view?:string|string[]}>}) {
+  const {view}=await searchParams;
+  return <BuyerWorkspace resultView={view==='won'?'won':undefined} />;
 }
 
 export async function generateMetadata() {

@@ -19,7 +19,8 @@
           "order_id": "00000000-0000-4000-8000-000000000005",
           "completed_sale": false,
           "next_action": "review_order",
-          "listing_id": "00000000-0000-4000-8000-000000000006"
+          "listing_id": "00000000-0000-4000-8000-000000000006",
+          "financial_state": "pending"
         }
       ],
       "total": 1,
@@ -41,7 +42,8 @@
           "order_id": "00000000-0000-4000-8000-000000000005",
           "completed_sale": false,
           "next_action": "review_order",
-          "listing_id": "00000000-0000-4000-8000-000000000006"
+          "listing_id": "00000000-0000-4000-8000-000000000006",
+          "financial_state": "pending"
         }
       ],
       "total": 1,
@@ -54,17 +56,29 @@
   },
   {
     "case": "stale",
-    "http_status": 409
+    "http_status": 409,
+    "error_code": "stale_cursor"
   },
   {
     "case": "lost_response",
-    "http_status": 503,
     "response": {
       "schema_version": 2,
       "state": "unavailable",
       "items": [],
       "total": null,
       "next_cursor": null
-    }
+    },
+    "http_status": 200
+  },
+  {
+    "case": "producer_absent",
+    "response": {
+      "schema_version": 2,
+      "state": "unavailable",
+      "items": [],
+      "total": null,
+      "next_cursor": null
+    },
+    "http_status": 200
   }
 ]

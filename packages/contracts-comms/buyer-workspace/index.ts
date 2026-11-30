@@ -15,10 +15,6 @@ export type BuyerWorkspace = {
 };
 
 export type ActivityView = 'leading'|'outbid'|'calendar'|'won'|'lost'|'no_sale'|'unpaid'|'released';
-export type CurrentBid = Omit<BuyerBid,'next_action'|'is_demo'|'currency'> & {is_demo:boolean;currency:'USD';lifecycle:'scheduled'|'live';starts_at:string};
-export type CurrentResult = {
-  is_demo:boolean;auction_id:string;watch_id:string;listing_id:string;revision:number;state:'won'|'lost'|'no_sale'|'unpaid'|'released';
-  currency:'USD';final_minor:number|null;ended_at:string;order_id:string|null;
-  completed_sale:boolean;next_action:'view_auction'|'review_order'|'contact_support';
-};
+export type CurrentBid = Omit<BuyerBid,'next_action'|'is_demo'|'currency'|'status'> & {status:BuyerBid['status']|null;is_demo:boolean;currency:'USD';lifecycle:'scheduled'|'live';starts_at:string;listing_title?:string|null};
+export type CurrentResult = Omit<import('../../contracts-auction/results').BuyerResult,'buyer_id'>;
 export type CurrentActivity = {schema_version:2;state:'available'|'unavailable';items:(CurrentBid|CurrentResult)[];total:number|null;next_cursor:string|null};

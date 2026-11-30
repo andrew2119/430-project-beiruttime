@@ -58,7 +58,7 @@
       "type": "string"
     },
     "state": {
-      "pattern": "^(accepted|denied|stale|pending)$",
+      "enum": ["accepted", "denied", "stale", "pending"],
       "title": "State",
       "type": "string"
     },
