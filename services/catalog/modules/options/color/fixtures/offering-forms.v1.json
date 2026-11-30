@@ -896,6 +896,171 @@
           "ar": "أعد محاولة العملية نفسها عند توفر الخدمة."
         }
       }
+    },
+    {
+      "schema_version": "catalog.offering-form.v1",
+      "dimension": "engraving",
+      "label": {
+        "en": "Engraving",
+        "ar": "نقش"
+      },
+      "write_schema": {
+        "$defs": {
+          "Localized": {
+            "additionalProperties": false,
+            "properties": {
+              "en": {
+                "maxLength": 300,
+                "minLength": 1,
+                "title": "En",
+                "type": "string"
+              },
+              "ar": {
+                "maxLength": 300,
+                "minLength": 1,
+                "title": "Ar",
+                "type": "string"
+              }
+            },
+            "required": [
+              "en",
+              "ar"
+            ],
+            "title": "Localized",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "maximum": 2147483646,
+            "minimum": 0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "component": {
+            "enum": [
+              "case",
+              "bezel",
+              "crystal",
+              "dial",
+              "hands",
+              "markers",
+              "crown",
+              "strap",
+              "bracelet",
+              "package"
+            ],
+            "title": "Component",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/$defs/Localized"
+          },
+          "base_models": {
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Base Models",
+            "type": "array"
+          },
+          "calibers": {
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Calibers",
+            "type": "array"
+          },
+          "available": {
+            "default": true,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "details": {
+            "additionalProperties": true,
+            "maxProperties": 16,
+            "title": "Details",
+            "type": "object"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "component",
+          "label",
+          "base_models",
+          "calibers",
+          "details"
+        ],
+        "title": "OptionWrite",
+        "type": "object"
+      },
+      "details_schema": {
+        "additionalProperties": false,
+        "description": "Buyer-typed text on the case back. The brand prices it in its quote, so no price is listed here.",
+        "properties": {
+          "position": {
+            "const": "case_back",
+            "default": "case_back",
+            "title": "Position",
+            "type": "string"
+          },
+          "max_lines": {
+            "default": 3,
+            "maximum": 3,
+            "minimum": 1,
+            "title": "Max Lines",
+            "type": "integer"
+          },
+          "max_line_length": {
+            "default": 24,
+            "maximum": 40,
+            "minimum": 1,
+            "title": "Max Line Length",
+            "type": "integer"
+          }
+        },
+        "title": "EngravingDetails",
+        "type": "object"
+      },
+      "currency": "USD",
+      "money_input": "dollars",
+      "money_storage": "integer_cents",
+      "operation_header": "Idempotency-Key",
+      "write_method": "PUT",
+      "write_path": "/v1/brand-options/brands/{brand_id}/{kind}/{option_id}",
+      "lookup_path": "/v1/brand-options/brands/{brand_id}/operations/{operation_id}",
+      "states": {
+        "draft": {
+          "en": "Review the offering before saving.",
+          "ar": "راجع العرض قبل الحفظ."
+        },
+        "pending": {
+          "en": "Check the same operation before retrying.",
+          "ar": "تحقق من العملية نفسها قبل إعادة المحاولة."
+        },
+        "saved": {
+          "en": "Offering revision saved.",
+          "ar": "تم حفظ إصدار العرض."
+        },
+        "stale": {
+          "en": "Reload and review the current revision.",
+          "ar": "أعد التحميل وراجع الإصدار الحالي."
+        },
+        "denied": {
+          "en": "Ask your business administrator for access.",
+          "ar": "اطلب صلاحية الوصول من مسؤول المنشأة."
+        },
+        "unavailable": {
+          "en": "Retry the same operation when available.",
+          "ar": "أعد محاولة العملية نفسها عند توفر الخدمة."
+        }
+      }
     }
   ]
 }

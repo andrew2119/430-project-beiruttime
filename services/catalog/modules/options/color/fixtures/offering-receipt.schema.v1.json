@@ -144,7 +144,8 @@
         "color",
         "material",
         "dial",
-        "sophistication"
+        "sophistication",
+        "engraving"
       ],
       "title": "Kind",
       "type": "string"
