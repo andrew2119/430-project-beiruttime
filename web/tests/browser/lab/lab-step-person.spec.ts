@@ -47,10 +47,13 @@ async function noteTabs(page:Page,key:string|null){
 }
 
 /** Shows the panel with the tour standing at one step and returns that step. The panel is read
- * on the kit page, which no step's page is, so arriving never ticks the step. */
+ * on the kit page, which no step's page is, so arriving never ticks the step. A tab noted by an
+ * earlier click never really opens, so its "on its way" mark is cleared: otherwise the next click
+ * for the same person rightly waits for that tab instead of asking for a new one. */
 async function standAt(page:Page,locale:'en'|'ar',id:string){
  await page.evaluate(done=>{
   localStorage.setItem('bt-lab-progress',JSON.stringify({done,hidden:false}));
+  localStorage.removeItem('bt-lab-seat-waiting');
   sessionStorage.removeItem('lab-opened');
  },before(id));
  await page.goto(`/${locale}/sample-tabs`);
