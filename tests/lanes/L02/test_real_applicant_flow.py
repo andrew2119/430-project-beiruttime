@@ -69,6 +69,13 @@ async def test_real_registration_application_review_and_revocation(api):
         f"/v1/private-reviews/{review}/verdict", json=verdict, headers=key()
     )
     assert approved.status_code == 200, approved.text
+    # The approval changed the buyer's access, so their older token is asked to refresh.
+    stale = await client.get("/internal/v1/principal", headers=buyer_headers)
+    assert (stale.status_code, stale.json()["error"]["code"]) == (401, "access_changed")
+    refreshed = await client.post("/v1/accounts/refresh")
+    assert refreshed.status_code == 200, refreshed.text
+    assert set(refreshed.json()["principal"]["roles"]) == {"buyer", "private_seller"}
+    buyer_headers = {"Authorization": "Bearer " + refreshed.json()["access_token"]}
     own = await client.get("/v1/private-seller/applications/me", headers=buyer_headers)
     assert own.status_code == 200
     assert own.json()["application"]["status"] == "approved"

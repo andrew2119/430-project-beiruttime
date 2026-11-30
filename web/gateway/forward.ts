@@ -46,6 +46,12 @@ export async function forward(request: Request, context: { params: Promise<{ ser
     const cookies=(request.headers.get('Cookie')??'').split(';').filter(c=>allowed.includes(c.trim().split('=')[0]));
     if(cookies.length) headers.set('Cookie',cookies.join(';'));
   }
+  // Identity counts attempts per caller. Only Railway's edge is believed about who that is: it overwrites X-Real-IP.
+  // These headers are built from nothing, so a caller's own X-BT-Caller-Address is never passed on.
+  if(service==='identity' && process.env.RAILWAY_ENVIRONMENT_ID) {
+    const caller=request.headers.get('X-Real-IP')?.trim();
+    if(caller && /^[0-9A-Fa-f.:]{2,45}$/.test(caller)) headers.set('X-BT-Caller-Address',caller);
+  }
   let body:Uint8Array|undefined;
   try { if(!['GET','HEAD'].includes(request.method)) body=await readBody(request,endpoint.maxBodyBytes??1024*1024); } catch { return error(413,'body_too_large',id); }
   const query=new URL(request.url).search;
