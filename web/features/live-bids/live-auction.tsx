@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Card, formatNumber, GrowingList, StatusChip, StatusWord } from '@beirut-time/ui/foundation';
+import { Card, dateFormatter, formatNumber, GrowingList, StatusChip, StatusWord } from '@beirut-time/ui/foundation';
 import { OwnStanding, useOwnBidderLabel } from '../auction-management/bid-slot';
 import { beirutTime } from '../auction-management/api';
 import bidEn from '../auction-management/en.json';
@@ -74,9 +74,9 @@ export default function LiveAuction({listingId}:{listingId:string}) {
     <div className="live-auction-heading"><h2 id="live-auction-title">{closed?t.auctionTitle:t.live}</h2><p role="status" className="discovery-help">{status}</p></div>
     {!fresh&&connection!=='not_started'&&<p className="notice">{t.auctionUnavailable}</p>}
     {snapshot&&<>
-      <div className="live-auction-stats"><div><p>{price?.opening?t.openingPrice:snapshot.status==='ended'?t.finalPrice:t.currentPrice}{!fresh?' · —':''}</p><strong>{fresh&&price?exactMoney(price.money.amount,price.money.currency,locale):'—'}</strong></div><div><p>{t.remaining}</p><strong><bdi dir="ltr">{fresh&&remaining!==null?countdown(remaining):'—'}</bdi></strong></div><StatusWord hue={snapshot.status==='open'?'green':snapshot.status==='scheduled'?'blue':'neutral'}>{t[snapshot.status]}</StatusWord></div>
-      {fresh&&<p className="discovery-help">{t.endsAt}: <time dateTime={snapshot.ends_at}>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.ends_at))}</time></p>}
-      {fresh&&snapshot.status==='scheduled'&&snapshot.starts_at&&<p className="discovery-help">{t.startsAt}: <time dateTime={snapshot.starts_at}>{new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.starts_at))}</time></p>}
+      <div className="live-auction-stats"><div><p>{price?.opening?t.openingPrice:snapshot.status==='ended'?t.finalPrice:t.currentPrice}{!fresh?' · —':''}</p><strong>{fresh&&price?exactMoney(price.money.amount,price.money.currency,locale):'—'}</strong></div><div><p>{t.remaining}</p><strong><bdi dir="ltr">{fresh&&remaining!==null?countdown(remaining,locale):'—'}</bdi></strong></div><StatusWord hue={snapshot.status==='open'?'green':snapshot.status==='scheduled'?'blue':'neutral'}>{t[snapshot.status]}</StatusWord></div>
+      {fresh&&<p className="discovery-help">{t.endsAt}: <time dateTime={snapshot.ends_at}>{dateFormatter(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.ends_at))}</time></p>}
+      {fresh&&snapshot.status==='scheduled'&&snapshot.starts_at&&<p className="discovery-help">{t.startsAt}: <time dateTime={snapshot.starts_at}>{dateFormatter(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(snapshot.starts_at))}</time></p>}
       {fresh&&remaining===0&&snapshot.status==='open'&&<p role="status">{copy.endPassed}</p>}
       <OwnStanding listingId={listingId} auctionId={snapshot.auction_id} version={`${snapshot.revision}:${snapshot.last_sequence}`} open={fresh&&snapshot.status==='open'&&remaining!==0} locale={locale}/>
       <NewBidStatus top={snapshot.bids.reduce<Bid|undefined>((top,bid)=>top&&top.sequence>bid.sequence?top:bid,undefined)} locale={locale}/>

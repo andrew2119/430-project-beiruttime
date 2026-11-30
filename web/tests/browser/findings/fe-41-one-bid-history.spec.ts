@@ -49,7 +49,7 @@ const PRICE:Record<'en'|'ar',Record<string,string>>={
  ar:{'200.00':'٢٠٠٫٠٠ USD','210.00':'٢١٠٫٠٠ USD','220.00':'٢٢٠٫٠٠ USD','220':'٢٢٠٫٠٠ USD','4300.5':'٤٬٣٠٠٫٥٠ USD'},
 };
 /** A moment on the Beirut clock, to the second, as the browser writes it. */
-const beirut=(page:Page,locale:string,value:string)=>page.evaluate(({locale,value})=>new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(new Date(value)),{locale,value});
+const beirut=(page:Page,locale:string,value:string)=>page.evaluate(({locale,value})=>new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',calendar:'gregory',numberingSystem:locale==='ar'?'arab':'latn',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(new Date(value)),{locale,value});
 const fits=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
 
 for(const {locale,theme} of PREFERENCES){
