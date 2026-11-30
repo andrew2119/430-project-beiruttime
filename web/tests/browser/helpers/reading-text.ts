@@ -9,14 +9,16 @@ import { expect, type Page } from '@playwright/test';
  * the board and in unit tests, not here. The home address only leads to Watches.
  */
 export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
-  { route: '/about' }, { route: '/account' }, { route: '/account/security' },
+  { route: '/about' }, { route: '/account' }, { route: '/account/security' }, { route: '/appointments' },
   { route: '/auction-policy', pending: true }, { route: '/brand-quotes', pending: true }, { route: '/business' },
+  { route: '/business/appointments' },
   { route: '/business-intake', pending: true }, { route: '/business/contacts' }, { route: '/business/customizations' },
-  { route: '/business/job-changes' }, { route: '/business/membership' }, { route: '/business/review-history', pending: true },
+  { route: '/business/cleaning' }, { route: '/business/job-changes' }, { route: '/business/membership' }, { route: '/business/review-history', pending: true },
   { route: '/business/work' }, { route: '/buyer', pending: true }, { route: '/buying', pending: true },
   { route: '/cancellations', pending: true }, { route: '/care/cleaning' }, { route: '/care/fit' }, { route: '/care/reduction' },
   { route: '/checkout' }, { route: '/consent', pending: true }, { route: '/custom-requests', pending: true },
   { route: '/customize', pending: true }, { route: '/help' }, { route: '/image-credits' }, { route: '/inbox' }, { route: '/messages' },
+  { route: '/notification-devices' },
   { route: '/offers', pending: true }, { route: '/operations/auction-exceptions' }, { route: '/operations/audit' },
   { route: '/operations/dashboard', pending: true }, { route: '/operations/inspections' }, { route: '/operations/moderation', pending: true },
   { route: '/operations/verification', pending: true }, { route: '/prices', pending: true }, { route: '/questions' },
