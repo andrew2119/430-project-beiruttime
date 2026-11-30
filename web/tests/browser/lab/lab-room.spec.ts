@@ -60,8 +60,16 @@ async function checkBothEnds(page:Page){
  await expect(page.locator('.lab-panel'),'the how to try it panel shows').toBeVisible();
  await expect(page.locator('.lab-launcher'),'the Lab button shows').toBeVisible();
  expect(await covers(page),'nothing at the top of the page sits under the Lab').toEqual([]);
- await page.locator('.bt-shell-content').evaluate(node=>{node.scrollTop=node.scrollHeight;});
- await expect(page.locator('.bt-demo-footer')).toBeInViewport({ratio:1});
+ // Scrolled to its end, the footer line shows whole inside the frame and the screen. The page may
+ // still settle (a list arriving or a header folding moves the end), so scroll again until it holds;
+ // a pixel's give allows for the frame scrolling in whole pixels.
+ await expect.poll(()=>page.evaluate(()=>{
+  const frame=document.querySelector('.bt-shell-content'),footer=document.querySelector('.bt-demo-footer');
+  if(!frame||!footer)return 'no frame or footer';
+  frame.scrollTop=frame.scrollHeight;
+  const box=footer.getBoundingClientRect(),edge=frame.getBoundingClientRect();
+  return box.top>=Math.max(edge.top,0)-1&&box.bottom<=Math.min(edge.bottom,innerHeight)+1?'whole':`cut: footer ${Math.round(box.top)} to ${Math.round(box.bottom)}, frame ${Math.round(edge.top)} to ${Math.round(edge.bottom)}`;
+ }),{message:'the footer line shows whole at the end of the page'}).toBe('whole');
  expect(await covers(page),'nothing at the end of the page sits under the Lab').toEqual([]);
 }
 
