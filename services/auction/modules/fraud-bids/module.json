@@ -1,0 +1,1 @@
+{"version":1,"id":"L19.fraud-bids","dependencies":["fastapi","asyncpg"],"routes":["routes.py:router"],"migrations":[]}
