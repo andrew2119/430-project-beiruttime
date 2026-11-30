@@ -180,10 +180,11 @@ async def business_choices(organization_id: UUID, request: Request, limit: int =
             boundary = await tx.fetchrow('SELECT updated_at,id FROM directory_choices WHERE id=$1 AND organization_id=$2', after, organization_id)
             if boundary is None:
                 raise PublicError('invalid_cursor', 'Reload the list of customer choices.', status=422)
-        rows = await tx.fetch('''SELECT id,purpose,updated_at FROM directory_choices WHERE organization_id=$1
+        rows = await tx.fetch('''SELECT id,purpose,revision,updated_at FROM directory_choices WHERE organization_id=$1
             AND ($2::timestamptz IS NULL OR (updated_at,id) < ($2,$3::uuid)) ORDER BY updated_at DESC,id DESC LIMIT $4''',
             organization_id, boundary['updated_at'] if boundary else None, boundary['id'] if boundary else None, limit + 1)
-    items = [{'id': str(row['id']), 'purpose': row['purpose'], 'chosen_at': row['updated_at'].isoformat()} for row in rows[:limit]]
+    items = [{'id': str(row['id']), 'purpose': row['purpose'], 'revision': row['revision'],
+              'chosen_at': row['updated_at'].isoformat()} for row in rows[:limit]]
     return {'items': items, 'next_after': items[-1]['id'] if len(rows) > limit else None}
 
 
@@ -237,7 +238,9 @@ async def choose(body: Choice, request: Request, actor=Depends(principal), idemp
         if (row['revision'] if row else 0) != body.expected_revision:
             raise PublicError('stale_revision', 'Reload your saved choice.', status=409)
         if row:
-            if await tx.fetchval('SELECT held_until > clock_timestamp() FROM service_case_diagnoses WHERE case_id=$1 FOR UPDATE', row['id']):
+            # Every business's diagnosis of the request is locked, so a hold being placed is waited for and seen.
+            holds = await tx.fetch('SELECT held_until > clock_timestamp() AS held FROM service_case_diagnoses WHERE case_id=$1 FOR UPDATE', row['id'])
+            if any(hold['held'] for hold in holds):
                 raise PublicError('choice_held', 'A price for this request is being agreed. Try again in a minute.', status=409)
             if all(row[name] == getattr(body, name) for name in ('organization_id', 'capability', 'purpose')):
                 # The same choice saved again is not told twice and leaves any diagnosis of it standing.
