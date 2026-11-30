@@ -43,7 +43,6 @@
   "legacy":"This older reservation cannot be paid here. Contact support with your reservation reference.",
   "uncertain":"We could not confirm the payment yet. Do not pay again; check Reservations or contact support with the reference.",
   "support":"Contact support",
-  "reference":"Payment reference",
   "paid":"Payment received. We hold it until the sale is complete.",
   "orders":"Reservations",
   "financialUnavailable":"Your payment status could not load. Reload to see it.",
