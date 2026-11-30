@@ -117,7 +117,7 @@ async def built_in_check(text, kind):
 
 
 def store_for(request):
-    # What the built-in check holds stays unpublished and hidden; no review queue is connected.
+    # What the built-in check holds stays unpublished; a platform moderator sees it first in their review list.
     return Questions(request.app.state.pool, authority_for(request), assessment=built_in_check)
 
 

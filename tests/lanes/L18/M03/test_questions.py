@@ -101,6 +101,11 @@ async def test_stale_report_independence_and_audit(store):
         await command(store, kind='hide', operation_id='hide', expected_revision=2, text='Abusive')
     await command(store, 'moderator', kind='hide', operation_id='hide', expected_revision=2, text='Abusive')
     assert await count(store, 'l18_question_audit') == 1
+    with pytest.raises(m.Rejected, match='denied'):
+        await command(store, kind='report', operation_id='report-again', expected_revision=3, text='Again')
+    async with store.pool.acquire() as conn:
+        assert await conn.fetchval("SELECT state FROM l18_questions") == 'hidden'
+    assert await count(store, 'l18_question_reports') == 1
 
 
 @pytest.mark.asyncio
