@@ -25,7 +25,9 @@ vi.mock("@/shell/page-header", () => ({
   PageLayout: ({children}: {children: ReactNode}) => children,
   PageHeader: ({nav}: {nav: ReactNode}) => nav,
 }));
-vi.mock("@beirut-time/ui/foundation", () => ({
+vi.mock("@beirut-time/ui/foundation", async importOriginal => ({
+  ...await importOriginal<typeof import("@beirut-time/ui/foundation")>(),
+  Segmented: (props: NonNullable<typeof state.tabs>) => {state.tabs = props; return null;},
   Button: (props: ComponentProps<"button"> & {raised?: boolean}) => { const shown = {...props}; delete shown.raised; return createElement("button", shown); },
   ButtonLink: ({children, href}: {children: ReactNode; href: string}) => createElement("a", {href}, children),
   Card: ({children}: {children: ReactNode}) => createElement("section", null, children),
@@ -38,10 +40,6 @@ vi.mock("@beirut-time/ui", () => ({
   Checkbox: ({children, ...props}: ComponentProps<"input">) => createElement("label", null, createElement("input", {...props, type: "checkbox"}), children),
   BidiReference: ({children}: {children: ReactNode}) => children,
   Skeleton: () => null, Select: () => null,
-}));
-vi.mock("@beirut-time/ui/foundation", async importOriginal => ({
-  ...await importOriginal<typeof import("@beirut-time/ui/foundation")>(),
-  Segmented: (props: NonNullable<typeof state.tabs>) => {state.tabs = props; return null;},
 }));
 import Editor from "./editor";
 
