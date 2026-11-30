@@ -29,6 +29,8 @@ for (const row of ROWS) {
       await expect(header.locator('.hx-lead')).toHaveCount(0);
       const description = header.locator('.hx-count');
       if (await description.count()) {
+        // The header can still be arriving: measure the description once it is on screen.
+        await expect(description.first()).toBeVisible();
         const [title, under] = await Promise.all([header.locator('h1').boundingBox(), description.first().boundingBox()]);
         expect(under!.y).toBeGreaterThanOrEqual(title!.y + title!.height - 1);
       }
