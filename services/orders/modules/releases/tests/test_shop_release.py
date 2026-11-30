@@ -7,6 +7,8 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 # The paid, handed-over shop order comes from the custody tests, which own that setup.
 _spec = importlib.util.spec_from_file_location(
@@ -200,6 +202,51 @@ async def test_a_received_shop_sale_releases_once_to_the_business_account(shop, 
     second = await client.post("/v1/releases", json=command(later, operator_id), headers=operator)
     assert second.status_code == 200 and second.json()["state"] == "denied", second.text
     assert "release_exists" in second.json()["missing"]
+    assert await releases(database_url, order_id) == [("release", "confirmed")]
+
+
+async def owner_saves_the_account(client, person, selected, monkeypatch):
+    """The business owner saves its payout account through the payout account route, with a spent sign-in code."""
+    signing = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setenv("BT_SERVICE_AUTH_PRIVATE_KEY", signing.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode())
+    identity = client._transport.app.state.allocation_clients["identity"]
+    original = identity.request
+    spent = []
+
+    async def request(method, path, **options):
+        if path == "/internal/v1/two-factor/consume":
+            spent.append(options["json"])
+            return httpx.Response(200, json={"schema_version": 1, "state": "consumed", "revision": 1})
+        return await original(method, path, **options)
+
+    monkeypatch.setattr(identity, "request", request)
+    owner_id, owner = person(["business.staff.manage"], UUID(selected["organization_id"]))
+    change = {"schema_version": 1, "operation_id": str(uuid4()), "subject_id": owner_id,
+              "organization_id": selected["organization_id"], "expected_revision": 0, "method": "whish",
+              "reference": "synthetic_owner_saved", "proof_id": "proof_" + uuid4().hex}
+    saved = await client.post("/v1/payout-recipients", params=selected, json=change, headers=owner)
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["state"], saved.json()["revision"]) == ("succeeded", 1), saved.text
+    assert [answer["organization_id"] for answer in spent] == [selected["organization_id"]]
+    read = (await client.get("/v1/payout-recipients", params=selected, headers=owner)).json()
+    assert (read["revision"], read["method"], read["reference"]) == (1, "whish", "synthetic_owner_saved"), read
+
+
+@pytest.mark.asyncio
+async def test_a_release_reads_the_account_the_owner_saved(shop, database_url, monkeypatch):
+    client, person, order_id, _, _, selected, operator_id, operator = await received(
+        shop, database_url, monkeypatch, account=False)
+    await window_closed(database_url, order_id)
+    before = (await client.get(f"/v1/releases/{order_id}", headers=operator)).json()
+    assert before["missing"] == ["recipient_unverified"], before
+    await owner_saves_the_account(client, person, selected, monkeypatch)
+    preview = await client.get(f"/v1/releases/{order_id}", headers=operator)
+    assert preview.status_code == 200 and preview.json()["missing"] == [], preview.text
+    source = preview.json()["snapshot"]
+    assert (source["recipient_owner_id"], source["recipient_revision"]) == (selected["organization_id"], 1)
+    done = await client.post("/v1/releases", json=command(preview.json(), operator_id), headers=operator)
+    assert done.status_code == 200 and done.json()["state"] == "paid_out", done.text
     assert await releases(database_url, order_id) == [("release", "confirmed")]
 
 
