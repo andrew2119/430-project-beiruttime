@@ -812,8 +812,12 @@ await journey('C1', 'search', async (page, facts) => {
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
 const LANDING = 'L405';
-for (const [name, path] of [['watches', '/watches'], ['watch', null], ['inspections', '/operations/inspections'], ['devices', '/notification-devices'], ['help', '/help'], ['customize', '/customize']]) {
-    await journey('L', name, async (page, facts) => {
+const LPAGES = [['home', ''], ['credits', '/image-credits'], ['customize', '/customize'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null], ['saved', '/saved'],
+    ['appointments', '/appointments'], ['offers', '/offers'], ['orders', '/orders'], ['services', '/services'], ['payout', '/seller/payout-recipient'],
+    ['records', '/seller/records'], ['custom', '/custom-requests'], ['moderation', '/operations/moderation']];
+for (const [name, path] of LPAGES) {
+    await journey('L', name, async (page, all) => {
+        const facts = all[name] = {};
         const errors = [], bad = [];
         page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
         page.on('console', (message) => { if (message.type() === 'error') errors.push(clip(message.text(), 160)); });
@@ -821,7 +825,7 @@ for (const [name, path] of [['watches', '/watches'], ['watch', null], ['inspecti
             const url = response.url();
             if (response.status() >= 400 && url.startsWith(origin)) bad.push(`${response.status()} ${url.replace(origin, '').split('?')[0].slice(0, 90)}`);
         });
-        let target = path ? `/${language}${path}` : null;
+        let target = path !== null ? `/${language}${path}` : null;
         if (!target) {
             await go(page, `/${language}/watches`);
             const href = await page.locator('.discovery-listing a[href*="/watches/"]').first().getAttribute('href').catch(() => null);
