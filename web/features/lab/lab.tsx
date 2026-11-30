@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Check, FlaskConical, X } from 'lucide-react';
 import { Button, Card, Segmented } from '@beirut-time/ui/foundation';
@@ -28,10 +28,11 @@ export function Lab() {
   const progress = useProgress();
   const held = useHeldSampleTab();
   const pathname = usePathname();
-  // The kit page is where the presenter starts: there the panel opens by itself. The Lab tools
-  // stay shut until asked for, since they float over the page. A sample tab that is still
-  // signing in is on the same page but is no kit.
+  // The kit page is where the presenter starts: arriving there opens the panel, and its X still
+  // closes it. The Lab tools stay shut until asked for, since they float over the page. A sample
+  // tab that is still signing in is on the same page but is no kit.
   const onKit = held === null && barePath(pathname ?? '') === '/sample-tabs';
+  useLayoutEffect(() => { if (onKit) setHidden(false); }, [onKit]);
   const [bar, setBar] = useState(false);
   const barId = useId();
   useSeatAnswer(held, pathname, locale);
@@ -63,7 +64,7 @@ export function Lab() {
   }), []);
 
   // The panel shrinks with its X and opens again with one click beside the launcher.
-  const panel = !progress.hidden || onKit;
+  const panel = !progress.hidden;
   return <div className="lab" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} data-lab="">
     {panel && <TourPanel t={t} locale={locale}/>}
     {bar && <LabBar id={barId} t={t} locale={locale} onClose={() => setBar(false)}/>}
