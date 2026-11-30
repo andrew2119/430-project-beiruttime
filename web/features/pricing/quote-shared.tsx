@@ -32,7 +32,7 @@ export function QuoteDesk({kind,children}:{kind:'offers'|'brand-quotes'|'repair-
 /** Reads the current records again. Pages show it only beside records, so an empty page keeps its one action. */
 export function QuoteRefresh({busy,onRefresh}:{busy:boolean;onRefresh:()=>void}){
  const {t}=useQuoteCopy();
- return <Button raised variant="outline" size="sm" busy={busy} onClick={onRefresh}>{t.refresh}</Button>;
+ return <Button variant="outline" busy={busy} onClick={onRefresh}>{t.refresh}</Button>;
 }
 /** The chosen business lives in the URL; every scope change rewrites it there. */
 function organizationInUrl(){
@@ -44,7 +44,7 @@ export function returnPath(path:string,query:string){
  const search=new URLSearchParams(query),organization=organizationInUrl();if(organization)search.set('organization_id',organization);
  return search.size?`${path}?${search}`:path;
 }
-function Retry({onRetry}:{onRetry:()=>void}){const {t}=useQuoteCopy();return <Button raised variant="outline" size="sm" onClick={onRetry}>{t.retry}</Button>;}
+function Retry({onRetry}:{onRetry:()=>void}){const {t}=useQuoteCopy();return <Button variant="outline" onClick={onRetry}>{t.retry}</Button>;}
 export function QuoteGate({children,next,purpose='quotes',listing}:{children:ReactNode;next:string;purpose?:WallPurpose;listing?:string}){
  const session=useSession(),state=useSessionState(),{t}=useQuoteCopy();
  if(session)return children;

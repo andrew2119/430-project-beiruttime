@@ -9,11 +9,10 @@ const served = (base: string, path: string) => (base + path).split('/').slice(5)
 
 // Each business-only call the Official care maintenance pages make, with the caller and who may make it.
 const calls = [
-  ['GET', directoryPath, `/maintenance/${id}`, 'features/service-directory/maintenance.tsx:15', ['brand', 'dealer']],
-  ['PUT', directoryPath, `/businesses/${id}`, 'features/service-directory/maintenance.tsx:43', ['brand', 'dealer']],
-  ['GET', directoryPath, `/maintenance/${id}/choices`, 'features/authorized-work/requests.tsx', ['brand', 'dealer']],
+  ['GET', directoryPath, `/maintenance/${id}`, 'features/service-directory/maintenance.tsx:17', ['brand', 'dealer']],
+  ['PUT', directoryPath, `/businesses/${id}`, 'features/service-directory/maintenance.tsx:49', ['brand', 'dealer']],
   ['GET', movementPath, `/maintenance/${id}`, 'features/movement-option/offering.tsx:17', ['brand']],
-  ['PUT', movementPath, `/${id}`, 'features/movement-option/offering.tsx:62', ['brand']],
+  ['PUT', movementPath, `/${id}`, 'features/movement-option/offering.tsx:64', ['brand']],
 ] as const;
 
 it('lets a business read and save its own Official care entry and movement options through the gateway', () => {

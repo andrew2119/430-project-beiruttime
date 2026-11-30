@@ -1,6 +1,6 @@
 {
   "title": "Buy now",
-  "eyebrow": "Buy now",
+  "eyebrow": "Buy Now",
   "loading": "Checking current state…",
   "unavailable": "A required service is unavailable. No reservation is confirmed.",
   "available": "Reserve it now and pay within the stated deadline",
@@ -58,6 +58,7 @@
   "intakeEntry": "Watch received for checks",
   "otherEntry": "Updated",
   "yourOrders": "Reservations",
+  "progressReceipt": "Progress and receipt",
   "hold": "Keep reserved while payment is checked",
   "holdHelp": "Support can keep the watch reserved while an unclear payment result is checked. This does not record a payment or release the watch.",
   "holdSaved": "Paused for a payment check.",

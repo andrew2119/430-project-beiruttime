@@ -6,7 +6,7 @@ from bt_contracts.orders.allocation import RegisterWatch, ReserveWatch, FenceWat
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import require_scope
 from bt_runtime.app.db import unit_of_work
-from .dependencies import principal, service, quote, organization_principal, require_order_read, demo_buyer_names
+from .dependencies import principal, service, quote, organization_principal, require_order_read
 from .repository import command, audit, event, denied, order_view, watch_view
 from .communications import reservation_notice, payment_notice
 
@@ -284,11 +284,7 @@ async def orders(request: Request, actor=Depends(principal)):
         actor.actor.subject_id,
         selected,
     )
-    answer = {"items": [order_view(row) for row in rows]}
-    if selected is not None:
-        # A shop sees who reserved. Names travel beside the order records, never inside them.
-        answer["buyer_names"] = await demo_buyer_names(request, rows)
-    return answer
+    return {"items": [order_view(row) for row in rows]}
 
 
 @router.get("/v1/orders/{order_id}")

@@ -1,10 +1,9 @@
 'use client';
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Watch, Wrench } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authenticatedRequest, useSession } from '@/features/identity/session';
-import { Badge, Button, Card, CardHead, Facts, Input, Radio, State, formatDateTime, formatNumber } from '@beirut-time/ui/foundation';
+import { Badge, Button, Card, Input, Radio, State, formatDateTime, formatNumber } from '@beirut-time/ui/foundation';
 import type { Locale } from '@beirut-time/i18n';
 import type { Quote, QuoteInput, QuotePage } from '@contracts/contracts-pricing/quotes';
 import { command, Desk, Failure, Loading, PrivateGate, useCopy } from './shared';
@@ -24,33 +23,10 @@ export function QuoteFees({quote,seller=true}:{quote:Quote;seller?:boolean}) {
     <p className="l14-copy">{t.expires}: <time dateTime={quote.expires_at}>{when(quote.expires_at,locale)}</time></p>
   </div>;
 }
-/* The worked examples in cents; Help's fee and job articles publish the same figures. */
-const WATCH={price:500000,buyerFee:15000,buyerPays:515000,commission:25000,sellerReceives:475000} as const;
-const JOB={price:500000,customerPays:500000,platformFee:25000,businessReceives:475000} as const;
-/** One kind of deal: who pays what, in dollars, and the terms that stay after acceptance. */
-function FeeCard({id,icon,title,rules,amounts,terms,help,anchor}:{id:string;icon:typeof Watch;title:string;rules:string[];amounts:[string,number,boolean?][];terms:string;help:string;anchor:string}) {
+/** The public rule every visitor sees before the sign-in wall. */
+function FeeRule() {
   const {locale,t}=useCopy();
-  return <Card as="article" className="l14-fee-card" aria-labelledby={id}>
-    <CardHead id={id} icon={icon} title={title}/>
-    <div className="l14-fee-rules">{rules.map(rule=><p key={rule} className="bt-text">{rule}</p>)}</div>
-    <div className="l14-fee-example">
-      <p className="bt-description">{t.feeExampleTitle}</p>
-      <Facts aria-label={`${title}: ${t.feeExampleTitle}`} items={amounts.map(([label,minor,total])=>({label,value:<bdi dir="ltr" className={total?'l14-fee-total':undefined}>{money(minor,'USD',locale)}</bdi>}))}/>
-    </div>
-    <p className="bt-text">{terms}</p>
-    <p className="bt-text">{t.feeFixed}</p>
-    <p className="bt-text"><Link className="l14-help" href={`/${locale}/help#${anchor}`}>{help}</Link></p>
-  </Card>;
-}
-/** The public rules every visitor sees before the sign-in wall: a watch sale and a job. */
-function FeeRules() {
-  const {t}=useCopy();
-  return <div className="l14-fee-rule">
-    <FeeCard id="fee-rule-watch" icon={Watch} title={t.feeRuleTitle} rules={[t.feeRule,t.feeSellerRule]} terms={t.feeKept} help={t.feeHelp} anchor="help-fees"
-      amounts={[[t.feeWatchPrice,WATCH.price],[t.feeBuyerFee,WATCH.buyerFee],[t.feeBuyerPays,WATCH.buyerPays,true],[t.feeSellerFee,WATCH.commission],[t.feeSellerReceives,WATCH.sellerReceives,true]]}/>
-    <FeeCard id="fee-rule-job" icon={Wrench} title={t.feeJobTitle} rules={[t.feeJobCustomerRule,t.feeJobRule]} terms={t.feeJobKept} help={t.feeJobHelp} anchor="help-jobs"
-      amounts={[[t.feeJobPrice,JOB.price],[t.feeCustomerPays,JOB.customerPays,true],[t.feePlatformFee,JOB.platformFee],[t.feeBusinessReceives,JOB.businessReceives,true]]}/>
-  </div>;
+  return <Card className="l14-stack"><h2 className="bt-heading">{t.feeRuleTitle}</h2><p className="bt-text">{t.feeRule}</p><p className="bt-text">{t.feeExample}</p><p className="bt-text"><Link className="l14-help" href={`/${locale}/help#help-fees`}>{t.feeHelp}</Link></p></Card>;
 }
 function Choice<T extends string>({name,legend,value,options,onChange}:{name:string;legend:string;value:T;options:{value:T;label:string}[];onChange:(value:T)=>void}) {
   return <fieldset className="l14-scope"><legend className="bt-text">{legend}</legend>{options.map(option=><Radio key={option.value} name={name} value={option.value} label={option.label} checked={value===option.value} onCheckedChange={checked=>{if(checked)onChange(option.value);}}/>)}</fieldset>;
@@ -110,5 +86,5 @@ function Prices({initialId}:{initialId?:string}) {
 export default function PricingPage({initialId}:{initialId?:string}) {
   const {t}=useCopy(),session=useSession();
   const next=initialId?`/prices?${new URLSearchParams({quote_id:initialId})}`:'/prices';
-  return <Desk title={t.pricesTitle} intro={t.pricesIntro} current="prices" before={<FeeRules/>}><PrivateGate purpose="prices" next={next}>{session&&<Prices key={session.access_fingerprint} initialId={initialId}/>}</PrivateGate></Desk>;
+  return <Desk title={t.pricesTitle} intro={t.pricesIntro} current="prices" before={<FeeRule/>}><PrivateGate purpose="prices" next={next}>{session&&<Prices key={session.access_fingerprint} initialId={initialId}/>}</PrivateGate></Desk>;
 }

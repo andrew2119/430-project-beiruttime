@@ -11,7 +11,7 @@ export const navigationIcons = {
   'official-businesses': {icon:Building2, motion:'reveal'}, 'seller-listings': {icon:Watch, motion:'adjust'}, 'seller-dashboard': {icon:LayoutDashboard, motion:'balance'},
   'image-credits': {icon:Image, motion:'lift'}, watches: {icon:Watch, motion:'hands'},
   'seller-auctions': {icon:Gavel, motion:'strike'}, 'buyer-workspace': {icon:ShoppingBag, motion:'balance'}, 'exact-prices': {icon:CircleDollarSign, motion:'balance'},
-  'private-inbox': {icon:Inbox, motion:'arrive'}, 'buying-readiness': {icon:CheckCheck, motion:'confirm'}, 'l08-checkout': {icon:ShoppingBag, motion:'reveal'},
+  'private-inbox': {icon:Inbox, motion:'arrive'}, 'buying-readiness': {icon:CheckCheck, motion:'confirm'}, 'l08-orders': {icon:ShoppingBag, motion:'reveal'}, 'l08-checkout': {icon:ShoppingBag, motion:'reveal'},
   'l08-requests': {icon:ClipboardList, motion:'arrive'}, 'operator-desk': {icon:LayoutDashboard, motion:'notice'}, moderation: {icon:ShieldCheck, motion:'confirm'},
   'business-intake': {icon:Building2, motion:'reveal'}, 'brand-options': {icon:SlidersHorizontal, motion:'adjust'}, 'official-services': {icon:Wrench, motion:'wind'},
   'l13-withdrawals': {icon:ClipboardList, motion:'notice'},
@@ -21,8 +21,6 @@ export const navigationIcons = {
   'brand-customizations': {icon:Wrench, motion:'adjust'},
   'operations-verification': {icon:CheckCheck, motion:'confirm'}, 'operations-inspections': {icon:Watch, motion:'adjust'},
   'operations-auction-exceptions': {icon:Gavel, motion:'strike'}, 'operations-audit': {icon:ClipboardList, motion:'notice'},
-  'business-work': {icon:ClipboardList, motion:'notice'},
-  'my-care-jobs': {icon:Wrench, motion:'adjust'},
 } as const satisfies Record<string, {icon:LucideIcon; motion:NavigationMotion}>;
 export type NavigationDestination = keyof typeof navigationIcons;
 

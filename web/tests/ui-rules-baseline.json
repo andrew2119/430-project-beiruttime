@@ -192,6 +192,12 @@
       "bt-title-format": 2
     }
   },
+  "web/app/(image-credits)/image-credits/page.tsx": {
+    "sha256": "7a60d5ba1591214a26b86142c4f04ff5fd3c8d76d2d6ca4ae513e2230ffc7c68",
+    "counts": {
+      "bt-title-absent": 1
+    }
+  },
   "web/app/(intake)/business-intake/page.tsx": {
     "sha256": "a94367297cc6c4f4c965fc23fd8561b9151e7d809c93ae8d2329a2a1be2d35ca",
     "counts": {
@@ -286,12 +292,6 @@
     "sha256": "fb3d5b4ee70bff28ee29a42069e3b17bc560b9018ef105e8d0ce72e61cbe75bf",
     "counts": {
       "bt-title-absent": 1
-    }
-  },
-  "web/features/auction-management/notices-slot.tsx": {
-    "sha256": "3d3caa70d663049f2ace694da51b00190255aae0aaeb1e1b12283f4194eb5ae9",
-    "counts": {
-      "bt-style-opaque": 1
     }
   },
   "web/features/brand-options/styles.css": {

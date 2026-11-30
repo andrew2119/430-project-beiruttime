@@ -1,31 +1,21 @@
-import type { Component, Kind, Option } from '@contracts/contracts-catalog/options';
-
-export type PreviewPart = 'case'|'bezel'|'crystal'|'dial'|'indices'|'hands'|'crown'|'strap';
-export type PreviewFinish = {color?:string;metalness?:number;roughness?:number};
-export type PreviewAppearance = Partial<Record<PreviewPart,PreviewFinish>>;
-export type PreviewChoice = {kind:Kind;component:Component;details:Option['details']};
-
-const PARTS: Partial<Record<Component,PreviewPart>> = {case:'case',bezel:'bezel',crystal:'crystal',dial:'dial',
-  markers:'indices',hands:'hands',crown:'crown',strap:'strap',bracelet:'strap'};
-const SURFACES = {metal:{metalness:1,roughness:0.22},brushed:{metalness:0.95,roughness:0.45},
-  matte:{metalness:0,roughness:0.8},gloss:{metalness:0.1,roughness:0.12}} as const;
-
-// Only a plain six-digit colour reaches the renderer; anything else leaves the model's own finish.
-const colour = (value:unknown) => typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?value:undefined;
-
-// A part with no choice keeps the model's own look. A colour choice wins over the material's colour.
-export function previewAppearance(choices:PreviewChoice[]):PreviewAppearance {
-  const appearance:PreviewAppearance={};
-  for(const kind of ['material','color'] as const) {
-    for(const choice of choices) {
-      const part=PARTS[choice.component];
-      if(choice.kind!==kind||!part)continue;
-      const details=choice.details as {swatch?:unknown;surface?:unknown};
-      const swatch=colour(details.swatch);
-      const surface=typeof details.surface==='string'&&Object.hasOwn(SURFACES,details.surface)
-        ?SURFACES[details.surface as keyof typeof SURFACES]:undefined;
-      if(swatch||surface)appearance[part]={...appearance[part],...surface,...(swatch?{color:swatch}:{})};
+import type { Component, Configuration, Option } from '@contracts/contracts-catalog/options';
+export type PreviewPalette = {case:string;bezel:string;dial:string;hands:string;markers:string;strap:string};
+export function previewPalette(config:Configuration|null, selected?:Option):PreviewPalette {
+  const palette:PreviewPalette={case:'var(--surface)',bezel:'var(--accent)',dial:'#243c54',hands:'#e5d9bb',markers:'#e5d9bb',strap:'var(--accent-soft)'};
+  const apply=(component:Component,swatch:unknown)=>{
+    if(typeof swatch!=='string'||!/^#[\da-f]{6}$/i.test(swatch))return;
+    switch(component) {
+      case 'case':palette.case=swatch;break;
+      case 'bezel':palette.bezel=swatch;break;
+      case 'dial':palette.dial=swatch;break;
+      case 'hands':palette.hands=swatch;break;
+      case 'markers':palette.markers=swatch;break;
+      case 'strap':case 'bracelet':palette.strap=swatch;break;
     }
+  };
+  for(const choice of config?.selections??[]) {
+    if(choice.kind==='color'&&'swatch' in choice.definition.details)apply(choice.component,choice.definition.details.swatch);
   }
-  return appearance;
+  if(selected?.kind==='color')apply(selected.component,selected.details.swatch);
+  return palette;
 }

@@ -106,7 +106,6 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
     {!data&&!detail.error&&<div className="checkout-wait" role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>}
     {detail.error&&<State kind="error" headingLevel={3} title={t.loadFailed} body={detail.error instanceof ApiError&&detail.error.status===403?t.deniedRead:t.unavailable}><Button raised onClick={()=>void detail.refetch()}>{t.retry}</Button></State>}
     {data&&!quote&&<div className="checkout-outcome"><p className="bt-text">{t.legacy}</p><div className="checkout-actions"><ButtonLink raised variant="outline" href={supportHref(locale,orderId)}>{t.support}</ButtonLink></div></div>}
-    {data?.pricing_commit_state==='pending'&&<p className="bt-text" role="status">{t.sourceSync}</p>}
     {data?.pricing_commit_state==='reconciliation'&&<p className="bt-text">{t.sourceHold}</p>}
     {quote&&<p className="bt-caption">{isJob?t.jobFeeTerms:t.feeTerms} <Link className="checkout-link" href={feesHref(locale)}>{t.feesLink}</Link></p>}
     {live&&<p className="bt-caption">{t.clockTerms}</p>}

@@ -19,7 +19,7 @@ for (const locale of ['en', 'ar'] as const) {
     await openWatches(page, `/${locale}/watches`);
     const held = page.locator('.discovery-listing').nth(1).locator('.discovery-listing-foot a');
     await expect(held).toHaveAttribute('href', `/${locale}/checkout/hold%201`);
-    await expect(held).toContainText(locale === 'en' ? 'Reserved by you · pay by' : 'محجوزة لك');
+    await expect(held).toContainText(locale === 'en' ? 'Reserved by you · held until' : 'محجوزة لك');
     await expect(held).toContainText(locale === 'en' ? '(Beirut)' : 'بتوقيت بيروت');
     await expect(page.locator('.discovery-listing').nth(0).locator('.discovery-listing-foot a')).toHaveCount(0);
   });
