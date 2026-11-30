@@ -26,7 +26,8 @@ async def snapshot(tx, lot, *, private=False):
     if private:
         value.update(reserve_met=reserve_met(current_minor=lot['current_minor'],
             reserve_minor=lot['reserve_minor'], accepted_sequence=lot['accepted_sequence']),
-            cancellation_eligible=lot['accepted_sequence'] == 0 and lot['mode'] == 'bidding' and now < end)
+            cancellation_eligible=lot['accepted_sequence'] == 0 and lot['mode'] == 'bidding' and now < end,
+            bid_placed=lot['accepted_sequence'] > 0)
     return value
 
 
