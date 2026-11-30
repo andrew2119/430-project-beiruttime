@@ -53,12 +53,13 @@ function privateReadImport(file,specifier) {
   const name = target.slice('/web/lib/page-speed/'.length).replace(/\.[jt]sx?$/,'').replace(/\/index$/,'');
   if (['definition','read','arrival','address'].includes(name)) return false;
   const owners = {
-    scope:['web/lib/page-speed/memory.ts','web/lib/page-speed/provider.tsx','web/lib/page-speed/definition.ts','web/lib/page-speed/engine.ts','web/lib/page-speed/pages.ts','web/lib/page-speed/read.ts'],
+    scope:['web/lib/page-speed/memory.ts','web/lib/page-speed/provider.tsx','web/lib/page-speed/definition.ts','web/lib/page-speed/engine.ts','web/lib/page-speed/pages.ts','web/lib/page-speed/read.ts','web/lib/page-speed/settle.ts'],
     memory:['web/lib/page-speed/provider.tsx','web/shell/shell-boundary.tsx'],
     provider:['web/lib/page-speed/read.ts','web/lib/page-speed/arrival.tsx','web/lib/page-speed/mount.tsx','web/shell/foundation/shell.tsx'],
     engine:['web/lib/page-speed/mount.tsx'],mount:['web/lib/page-speed/loader.tsx'],running:['web/lib/page-speed/mount.tsx','web/shell/foundation/destination.tsx'],
-    delay:['web/shell/foundation/destination.tsx'],pages:['web/lib/page-speed/engine.ts','web/shell/foundation/destination.tsx'],'pages.json':['web/lib/page-speed/pages.ts','web/shell/foundation/page-registry.ts'],loader:['web/shell/foundation/shell.tsx'],
-    policy:['web/lib/page-speed/scope.ts','web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts','web/lib/page-speed/engine.ts'],
+    delay:['web/shell/foundation/destination.tsx'],pages:['web/lib/page-speed/engine.ts','web/shell/foundation/destination.tsx'],'pages.json':['web/shell/foundation/page-registry.ts'],
+    table:['web/lib/page-speed/pages.ts'],settle:['web/lib/page-speed/engine.ts'],areas:['web/lib/page-speed/engine.ts'],shown:['web/lib/page-speed/mount.tsx','web/lib/page-speed/arrival.tsx'],loader:['web/shell/foundation/shell.tsx'],
+    policy:['web/lib/page-speed/scope.ts','web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts','web/lib/page-speed/engine.ts','web/lib/page-speed/settle.ts'],
   };
   return !owners[name]?.includes(file);
 }

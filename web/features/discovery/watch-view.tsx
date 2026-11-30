@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { usePageRead } from '@/lib/page-speed/read';
 import { Badge, Button, Card, Skeleton, State } from '@beirut-time/ui/foundation';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
-import { discoveryApi } from './api';
+import { watchRead } from './reads';
 import { exactMoney, saleStateLabel } from './url-state';
 import { WatchHistory } from './history';
 import { SimilarWatches } from './similar';
@@ -18,7 +18,7 @@ import en from './en.json';
 import ar from './ar.json';
 export default function WatchView({id}:{id:string}) {
   const locale=useLocale(),t=locale==='ar'?ar:en;
-  const query=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),retry:false,refetchInterval:15000,refetchOnWindowFocus:true,staleTime:0});
+  const query=usePageRead(watchRead(id),{follow:'live'});
   if(query.isPending)return <PageLayout className="discovery-page"><div role="status"><span className="sr-only">{t.loading}</span><Skeleton size="title"/></div><div className="discovery-detail-grid" aria-hidden="true"><Skeleton size="card"/><Skeleton size="card"/></div></PageLayout>;
   const denied=query.error instanceof ApiError&&query.error.status===403;
   const watch=query.data,notFound=query.error instanceof ApiError&&query.error.status===404;

@@ -1,11 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { usePageRead } from '@/lib/page-speed/read';
 import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
 import { Button } from '@beirut-time/ui';
 import { State } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
-import { discoveryApi } from './api';
+import { historyRead } from './reads';
 import en from './en.json';
 import ar from './ar.json';
 import bidEn from '../auction-management/en.json';
@@ -15,11 +15,7 @@ export function WatchHistory({watch}:{watch:WatchDetail}) {
   const locale=useLocale(),t=locale==='ar'?ar:en,copy=locale==='ar'?bidAr:bidEn;
   const [cursor,setCursor]=useState('');
   const revision=watch.history_revision;
-  const query=useQuery({
-    queryKey:['discovery','public','history',watch.id,watch.revision,revision,cursor],
-    queryFn:({signal})=>discoveryApi.history(watch.id,cursor,watch.revision,revision!,signal),
-    enabled:!!cursor&&revision!=null,retry:false,staleTime:0,
-  });
+  const query=usePageRead(cursor&&revision!=null?historyRead(watch.id,watch.revision,revision,cursor):null);
   const history=cursor?query.data?.history:watch.history;
   const next=cursor?query.data?.next_cursor:watch.history_next_cursor;
   // This is the watch's own record, named apart from the bid history an auction shows.

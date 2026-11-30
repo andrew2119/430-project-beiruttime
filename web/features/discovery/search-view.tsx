@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePageRead } from '@/lib/page-speed/read';
 import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, Select, Sheet, SheetContent, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
@@ -10,10 +10,10 @@ import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { hasRoute } from '@/registry-loader';
-import { authenticatedRequest, useBuyerSession } from '@/features/proxy-bid/session';
+import { useBuyerSession } from '@/features/proxy-bid/session';
 import { formatMinor } from '@/features/proxy-bid/money';
 import { BusinessNote } from '@/shell/business-name';
-import { discoveryApi } from './api';
+import { auctionRead, buyerWorkspaceRead, searchRead, watchRead } from './reads';
 import { auctionLine, beirutTime, boundedValue, cleanedSearch, defaults, exactMoney, fill, readSearch, saleModes, saleStateLabel, searchRangeError, sellerLine, sorts, writeSearch, type SearchState } from './url-state';
 import { Comparison, toggleComparison } from './compare';
 import { PublicPhoto } from './photo';
@@ -59,7 +59,7 @@ export function selectMessages(t:Copy):SelectMessages {
     Where the live bidding sits on the same page (`bidHref`), an open auction points there instead of quoting a second price and clock. */
 export function AuctionSummary({id,className,bidHref}:{id:string;className?:string;bidHref?:string}) {
   const locale=useLocale(),t=locale==='ar'?ar:en,tick=useClock();
-  const auction=useQuery({queryKey:['discovery','public','auction',id],queryFn:({signal})=>discoveryApi.auction(id,signal),retry:false,staleTime:15000,refetchInterval:30000});
+  const auction=usePageRead(auctionRead(id),{follow:'steady'});
   const read=auction.data;
   const skew=read?.state==='available'?Date.parse(read.snapshot.server_time)-auction.dataUpdatedAt:0;
   // A failed refresh withdraws the last figure rather than letting it stand as current.
@@ -70,7 +70,7 @@ export function AuctionSummary({id,className,bidHref}:{id:string;className?:stri
 
 /** Who is selling, read from the watch's own record until the list carries it. */
 function SellerSummary({id,t}:{id:string;t:Copy}) {
-  const detail=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),retry:false,staleTime:60000});
+  const detail=usePageRead(watchRead(id));
   return <p className="discovery-listing-seller" aria-busy={detail.isPending||undefined}>{detail.data?<>{sellerLine(detail.data.seller,t)}{detail.data.seller.kind!=='private'&&<BusinessNote name={detail.data.seller.display_name}/>}</>:detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>;
 }
 
@@ -79,8 +79,7 @@ type Reservation = BuyerWorkspace['reservations']['items'][number];
 function useReservations():Reservation[] {
   const session=useBuyerSession();
   const permitted=Boolean(session.state==='authenticated'&&session.signedIn&&session.fingerprint&&!session.organizationId&&session.roles.includes('buyer'));
-  const workspace=useQuery({queryKey:['L06','buyer-workspace',session.fingerprint],enabled:permitted,
-    queryFn:({signal})=>authenticatedRequest<BuyerWorkspace>('/api/web/v1/communications/v1/buyer-workspace',{signal,accessFingerprint:session.fingerprint!}),refetchInterval:15000});
+  const workspace=usePageRead(permitted&&session.fingerprint?buyerWorkspaceRead(session.fingerprint):null,{follow:'live'});
   const section=permitted?workspace.data?.reservations:undefined;
   return section?.state==='available'?section.items:[];
 }
@@ -91,7 +90,7 @@ function ReservedLink({reservation,locale,t}:{reservation:Reservation;locale:Loc
 /** A held watch the results do not show, named from its own record. */
 function HeldWatch({reservation,locale,t}:{reservation:Reservation;locale:Locale;t:Copy}) {
   const id=reservation.listing_id;
-  const detail=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),retry:false,staleTime:60000});
+  const detail=usePageRead(watchRead(id));
   return <div className="discovery-held">
     <p>{detail.data?<Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(id)}`}>{detail.data.title}</Link>:t.heldWatch} · <bdi dir="ltr">{formatMinor(reservation.total_minor,reservation.currency,locale)}</bdi></p>
     <ReservedLink reservation={reservation} locale={locale} t={t}/>
@@ -102,10 +101,10 @@ export function GridSkeleton({label}:{label:string}) {
   return <div className="discovery-grid" role="status" aria-label={label}>{Array.from({length:8},(_,i)=><Card className="discovery-listing" key={i}><div className="discovery-listing-media"><Skeleton size="card"/></div><div className="discovery-listing-copy"><Skeleton size="title"/><Skeleton size="text"/><Skeleton size="text"/></div></Card>)}<span className="sr-only">{label}</span></div>;
 }
 
-function WatchCard({watch,eager,locale,t,warm,compared,full,toggle,reservation}:{watch:WatchSummary;eager:boolean;locale:Locale;t:Copy;warm:(id:string)=>void;compared:boolean;full:boolean;toggle:()=>void;reservation?:Reservation}) {
+function WatchCard({watch,eager,locale,t,compared,full,toggle,reservation}:{watch:WatchSummary;eager:boolean;locale:Locale;t:Copy;compared:boolean;full:boolean;toggle:()=>void;reservation?:Reservation}) {
   const mode=watch.sale_mode==='auction'?t.auction:watch.sale_mode==='offer'?t.offer:t.fixed;
   return <Card className="discovery-listing">
-    <Link className="discovery-listing-link" onPointerEnter={()=>warm(watch.id)} onFocus={()=>warm(watch.id)} href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>
+    <Link className="discovery-listing-link" href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>
       <div className="discovery-listing-media"><PublicPhoto key={watch.thumbnail?.id??'missing'} photo={watch.thumbnail} fallback={t.noPhoto} eager={eager}/></div>
       <div className="discovery-listing-copy">
         <div className="discovery-listing-meta"><span>{watch.brand}</span><Badge>{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</div>
@@ -139,8 +138,6 @@ function SaleFields({draft,edit,t}:{draft:SearchState;edit:(field:keyof SearchSt
 }
 
 export default function SearchView() {
-  const cache=useQueryClient();
-  const warm=(id:string)=>{void cache.prefetchQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),staleTime:10000});};
   const locale=useLocale(),t=locale==='ar'?ar:en;
   const guest=useSessionState()==='signed-out';
   const params=useSearchParams(),router=useRouter(),pathname=usePathname();
@@ -156,7 +153,7 @@ export default function SearchView() {
   const refineButton=useRef<HTMLButtonElement>(null);
   const [comparison,setComparison]=useState<string[]>([]);
   const reservations=useReservations();
-  const query=useQuery({queryKey:['discovery','public',key],queryFn:({signal})=>discoveryApi.search(state,signal),enabled:!invalid,retry:false,staleTime:0,refetchOnWindowFocus:true,refetchOnReconnect:true});
+  const query=usePageRead(invalid?null:searchRead(state),{back:true});
   const href=(next:SearchState)=>{const search=writeSearch(next);return search?`${pathname}?${search}`:pathname;};
   // A filter the list cannot use is dropped from the address and named once, instead of failing the page.
   const failure=query.error instanceof ApiError?query.error:null;
@@ -191,7 +188,7 @@ export default function SearchView() {
         <div className="discovery-refine-actions"><Button type="submit" form={formId}>{t.showResults}</Button><Link className="discovery-text-link" href={pathname} onClick={()=>{clearDraft();setRefine(false);}}>{t.reset}</Link></div></div>
     </SheetContent></Sheet>
     {guest&&<GuestIntro locale={locale}/>}
-    <section aria-labelledby="discovery-results">
+    <section aria-labelledby="discovery-results" data-bt-glance="first">
       <div className="discovery-results-head"><h2 id="discovery-results">{t.results}</h2>
         <p className="discovery-help" role="status">{!invalid&&query.data?.total!=null?`${t.total}: ${new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(query.data.total)}`:null}</p>
         <Button variant="outline" size="sm" onClick={()=>void copySearch()}>{t.copy}</Button>
@@ -203,7 +200,7 @@ export default function SearchView() {
         :query.isError?<div role="alert"><State kind="error" title={query.error instanceof ApiError&&query.error.status===403?t.denied:t.unavailable} body={query.error instanceof ApiError&&query.error.status===403?t.deniedBody:query.error instanceof ApiError&&query.error.code==='invalid_cursor'?t.invalidCursor:t.unavailableBody}><Button onClick={()=>void query.refetch()}>{t.retry}</Button>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}</State></div>
         :!results.length?<State title={t.empty} body={t.emptyBody}><Link className="discovery-text-link" href={pathname} onClick={clearDraft}>{t.reset}</Link></State>
         :<>
-          <AnimatedList scopeKey={key} grid items={results} getKey={watch=>watch.id} className="discovery-grid">{(watch,index)=><WatchCard eager={index<4} watch={watch} locale={locale} t={t} warm={warm} compared={comparison.includes(watch.id)} full={comparison.length>=3} toggle={()=>setComparison(ids=>toggleComparison(ids,watch.id))} reservation={held.get(watch.id)}/>}</AnimatedList>
+          <AnimatedList scopeKey={key} grid items={results} getKey={watch=>watch.id} className="discovery-grid">{(watch,index)=><WatchCard eager={index<4} watch={watch} locale={locale} t={t} compared={comparison.includes(watch.id)} full={comparison.length>=3} toggle={()=>setComparison(ids=>toggleComparison(ids,watch.id))} reservation={held.get(watch.id)}/>}</AnimatedList>
           <nav className="discovery-pagination" aria-label={t.results}>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}{query.data?.next_cursor&&<ButtonLink href={href({...state,cursor:query.data.next_cursor})} variant="outline" size="sm">{t.next}</ButtonLink>}</nav>
         </>}
     </section>

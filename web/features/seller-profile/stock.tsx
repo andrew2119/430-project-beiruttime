@@ -1,10 +1,10 @@
 'use client';
 import { useRef } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { usePageRead } from '@/lib/page-speed/read';
 import { Badge, Button, Card, Skeleton, State } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
-import { discoveryApi } from '@/features/discovery/api';
+import { sellerListingsRead } from '@/features/discovery/reads';
 import { PublicPhoto } from '@/features/discovery/photo';
 import { AuctionSummary } from '@/features/discovery/search-view';
 import { exactMoney, saleStateLabel } from '@/features/discovery/url-state';
@@ -15,7 +15,7 @@ import { copy } from './copy';
 /** What this seller has on sale, read from the same public search the Watches page uses. */
 export function SellerStock({id,cursor,onCursor}:{id:string;cursor:string;onCursor:(next:string)=>void}) {
  const locale=useLocale(), t=copy[locale], d=locale==='ar'?discoveryAr:discoveryEn;
- const stock=useQuery({queryKey:['discovery','public','seller',id,cursor],queryFn:({signal})=>discoveryApi.sellerListings(id,cursor,signal),retry:false,staleTime:0});
+ const stock=usePageRead(sellerListingsRead(id,cursor));
  // A remembered answer may name a watch that has since gone: wait for the current one.
  const waiting=stock.isPending||!stock.isError&&!stock.isFetchedAfterMount;
  const items=stock.isError||waiting?undefined:stock.data?.items;

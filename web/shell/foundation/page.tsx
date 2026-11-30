@@ -16,7 +16,7 @@ export function PageHeader({title,lead,count,actions,tools,tabs,notice}: {title:
         <div className="hx-actions">{actions}</div>
       </div>
       {tools && <div className="hx-row hx-tools-row">{tools}</div>}
-      {tabs && <div className="hx-navrow" data-bt-glance="">{tabs}</div>}
+      {tabs && <div className="hx-navrow" data-bt-glance="first">{tabs}</div>}
     </header>{notice}
   </div></div>;
 }
