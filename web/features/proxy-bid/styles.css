@@ -17,6 +17,7 @@
 .proxy-panel > p { color:var(--muted-foreground); font-size:.8125rem; }
 .proxy-panel form { display:grid; gap:var(--ds-space-3); }
 .proxy-actions { display:flex; gap:var(--ds-space-2); flex-wrap:wrap; }
+.proxy-actions-after-note { margin-block-start:var(--ds-space-3); }
 .proxy-quote { padding:var(--ds-space-3) var(--ds-space-4); background:var(--muted); border-radius:var(--radius-lg); font-size:.75rem; }
 .proxy-quote > p { color:var(--muted-foreground); }
 .proxy-quote dl { display:grid; gap:var(--ds-space-2); margin-block:var(--ds-space-3) 0; }

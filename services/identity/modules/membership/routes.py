@@ -403,9 +403,13 @@ async def members_v2(business_id: UUID, request: Request,
             raise AccessDenied("Current business permission required / يلزم إذن حالي للنشاط التجاري")
         total = await tx.fetchval("SELECT count(*) FROM l02_memberships WHERE business_id=$1", business_id)
         rows = await tx.fetch(
-            "SELECT * FROM l02_memberships WHERE business_id=$1 ORDER BY id LIMIT $2 OFFSET $3",
+            """SELECT *,(SELECT a.display_name FROM identity_accounts a
+            WHERE a.id=l02_memberships.subject_id) AS display_name
+            FROM l02_memberships WHERE business_id=$1 ORDER BY id LIMIT $2 OFFSET $3""",
             business_id, page_size, (page - 1) * page_size)
-    return {"items": [dto(row) for row in rows], "total": total, "page": page, "page_size": page_size}
+    # The reader holds the right to manage these memberships, so each person is shown by name.
+    items = [{**dto(row), "display_name": row["display_name"]} for row in rows]
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 class EligibilityPrivilege(Contract):

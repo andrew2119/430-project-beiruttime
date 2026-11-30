@@ -216,6 +216,12 @@
       "bt-title-absent": 1
     }
   },
+  "web/app/(listing-lifecycle)/seller/lifecycle/page.tsx": {
+    "sha256": "56b9b3150fed4ef5ab984152a7b44011dbe546732167d1c056697d77951bb34f",
+    "counts": {
+      "bt-title-absent": 1
+    }
+  },
   "web/app/(moderation)/operations/moderation/page.tsx": {
     "sha256": "9d866a598fe26fa500e7f0b1dbf670cf6a1ba357257bd34a71e07d4a4a994d47",
     "counts": {
@@ -325,6 +331,12 @@
       "bt-stack-escape": 2,
       "bt-motion-literal": 1,
       "bt-touch-hover": 1
+    }
+  },
+  "web/features/moderation/evidence-panel.tsx": {
+    "sha256": "3227388b06c6d5408800be23ffa7c758a7357f55efec196a504e5fe9081917e6",
+    "counts": {
+      "bt-style-opaque": 1
     }
   },
   "web/features/moderation/moderation-screen.tsx": {

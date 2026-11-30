@@ -1,11 +1,15 @@
-import en from '../features/care-history/en.json';
-import ar from '../features/care-history/ar.json';
-import '../features/care-history/view.css';
+const roles=['buyer','private_seller','dealer','brand','operator'] as const;
+// The device capability is an HttpOnly cookie that only these routes receive and set.
+const device={service:'communications',roles:[...roles],forwardCookies:['bt_push_device']} satisfies Partial<NonNullable<import('../registry-types').Registration['gateway']>[number]>;
 export default {
-  lane:'L20',namespace:'care-history',
-  routes:[{path:'/care/history',roles:['buyer'],area:'account'}],
-  navigation:[{id:'my-service-history',href:'/care/history',label:{en:'Service history',ar:'سجل الصيانة'},order:48,area:'account',roles:['buyer']}],
-  dictionaries:{en,ar},
-  // Service Operations asks Orders whether the job is this customer's before it answers.
-  gateway:[{service:'service-operations',path:'/v1/history/mine/:id',methods:['GET'],roles:['buyer']}],slots:[]
+  lane:'L20',namespace:'device-notices',
+  routes:[{path:'/notification-devices',roles:['buyer'],area:'account'}],
+  navigation:[],
+  dictionaries:{en:{},ar:{}},
+  gateway:[
+    {...device,path:'/v1/browser-push/config',methods:['GET']},
+    {...device,path:'/v1/browser-push/devices',methods:['POST'],maxBodyBytes:4096},
+    {...device,path:'/v1/browser-push/devices/:id',methods:['GET']},
+    {...device,path:'/v1/browser-push/operations/:id',methods:['GET']}
+  ],slots:[]
 } satisfies import('../registry-types').Registration;
