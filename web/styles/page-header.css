@@ -623,16 +623,16 @@
      other action is an icon alone (its name shows on a long press, hover or
      focus), drawn 36 inside its 44 square. */
   :is(.hx-act:not(.hx-act-primary), .hx-filters) :is(.hx-act-label, .hx-act-badge) { display: none; }
-  .hx-sys .pg-chonk.hx-act:not(.hx-act-primary) {
+  .hx-sys .bt-raised.hx-act:not(.hx-act-primary) {
     inline-size: var(--ds-control-target);
     min-inline-size: var(--ds-control-target);
     margin-inline: calc(-1 * var(--hx-slop));
     padding-inline: 0;
   }
-  .hx-sys .pg-chonk.hx-act:not(.hx-act-primary)::after,
-  .hx-sys .pg-chonk.hx-act:not(.hx-act-primary)::before { inset-inline: var(--hx-slop); }
-  .hx-sys .pg-chonk.hx-act-primary { flex: none; padding-inline: 12px; }
-  .hx-sys .pg-chonk.hx-act-primary svg { flex: none; }
+  .hx-sys .bt-raised.hx-act:not(.hx-act-primary)::after,
+  .hx-sys .bt-raised.hx-act:not(.hx-act-primary)::before { inset-inline: var(--hx-slop); }
+  .hx-sys .bt-raised.hx-act-primary { flex: none; padding-inline: 12px; }
+  .hx-sys .bt-raised.hx-act-primary svg { flex: none; }
   /* Views: one sideways-scrolling line reaching the card edge, where it stops on
      a clean hard edge (no fade; the half-shown last pill says there is more). */
   .hx-scroll {
@@ -1064,7 +1064,7 @@ a.hx-tab { text-decoration: none; }
    site's popover look, above the button (below it near the top of the screen).
    A long press only names the button; the tap still acts.
    ------------------------------------------------------------------------- */
-.hx-sys [data-hx-tip],
+.hx-sys .hx-act,
 .hx-sys .hx-ownfilter > button {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -1116,7 +1116,7 @@ a.hx-tab { text-decoration: none; }
     grid-template-columns: max-content minmax(0, 1fr);
   }
   .hx-titlerow[data-fit="squeeze"] .hx-actions { min-inline-size: 0; }
-  .hx-titlerow[data-fit="squeeze"] .pg-chonk.hx-act-primary { flex: 0 1 auto; min-inline-size: 0; }
+  .hx-titlerow[data-fit="squeeze"] .bt-raised.hx-act-primary { flex: 0 1 auto; min-inline-size: 0; }
   .hx-titlerow[data-fit="squeeze"] .hx-act-primary > span { min-inline-size: 0; }
   .hx-titlerow[data-fit="squeeze"] .hx-act-primary .hx-act-label {
     min-inline-size: 0;

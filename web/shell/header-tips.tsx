@@ -2,7 +2,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 type Tip = { label: string; x: number; y: number; below: boolean };
-const TIP_SELECTOR = "[data-hx-tip], .hx-ownfilter > button";
+const TIP_SELECTOR = ".hx-act, .hx-ownfilter > button";
 /** A button does not show its whole name: its icon alone (its words hidden at this
  *  size), a short phone label, or words cut short (a squeezed primary label). */
 function iconOnly(el: HTMLElement) {
@@ -11,7 +11,7 @@ function iconOnly(el: HTMLElement) {
   return [...el.querySelectorAll<HTMLElement>(".hx-act-label")].some((l) => l.offsetParent !== null && l.scrollWidth > l.clientWidth + 1);
 }
 function tipLabel(el: HTMLElement) {
-  return el.dataset.hxTip || el.getAttribute("aria-label") || el.textContent?.trim() || "";
+  return el.getAttribute("aria-label") || el.textContent?.trim() || "";
 }
 
 /** Names the header's icon-only buttons: a long press on a touch screen (the

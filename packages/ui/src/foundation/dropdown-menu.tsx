@@ -11,8 +11,11 @@ import { usePopupFrame } from './use-popup-frame';
 
 function Root({children}: {children:ReactNode}) {const state = useSurface(), direction = useDirection(); return <Primitive.Root modal={false} dir={direction.dir} open={state.open} onOpenChange={state.change}>{children}</Primitive.Root>;}
 export function DropdownMenu({open,onOpenChange,children}: {open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode}) {return <SurfaceProvider open={open} onOpenChange={onOpenChange}><Root>{children}</Root></SurfaceProvider>;}
-export function DropdownMenuTrigger({children,label,disabled}: {children:ReactNode; label?:string; disabled?:boolean}) {
+export function DropdownMenuTrigger({children,label,disabled,asChild = false}: {children:ReactNode; label?:string; disabled?:boolean; asChild?:boolean}) {
   const state = useSurface();
+  if (asChild) return <Primitive.Trigger asChild
+    onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');}}
+    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Trigger>;
   return <Primitive.Trigger type="button" disabled={disabled} aria-label={label} className="bt-button bt-pressable" data-variant="outline"
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');}}
     onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Trigger>;
