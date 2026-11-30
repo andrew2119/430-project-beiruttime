@@ -48,9 +48,15 @@ DESTINATIONS = {
 }
 
 
+def address(name):
+    """A deployment names a peer BT_<NAME>_URL or <NAME>_API_URL; unset means the local network name."""
+    key = name.upper().replace('-', '_')
+    return os.getenv(f'BT_{key}_URL') or os.getenv(f'{key}_API_URL') or f'http://{name}:8000'
+
+
 def identity_for(app):
     if not hasattr(app.state, 'l11_identity'):
-        app.state.l11_identity = DependencyClient('identity', os.getenv('IDENTITY_API_URL', 'http://identity:8000'), timeout=0.5, concurrency=4)
+        app.state.l11_identity = DependencyClient('identity', address('identity'), timeout=0.5, concurrency=4)
     return app.state.l11_identity
 
 
@@ -102,7 +108,7 @@ async def official(request: Request, organization_id: UUID, *, brand_only=False,
 
 async def run(app, stop):
     identity = identity_for(app)
-    communications = DependencyClient('communications', os.getenv('COMMUNICATIONS_API_URL', 'http://communications:8000'), timeout=1.2, concurrency=2)
+    communications = DependencyClient('communications', address('communications'), timeout=1.2, concurrency=2)
     def headers(destination):
         key = os.getenv('BT_SERVICE_AUTH_PRIVATE_KEY', '')
         if not key:

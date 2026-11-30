@@ -33,6 +33,7 @@ import MyCareJobs, { jobSteps, nextStep } from '../../../../web/features/authori
 import en from '../../../../web/features/authorized-work/en.json';
 import ar from '../../../../web/features/authorized-work/ar.json';
 import registration from '../../../../web/registrations/L19';
+import { areaForPath, permittedEntries } from '../../../../web/shell/navigation';
 import type { WorkJob } from '../../../../packages/contracts-service/authorized-work/v1';
 
 const job = (id: string, change: Partial<WorkJob> = {}): WorkJob => ({ id, watch_id: 'watch-' + id, order_kind: 'service', payment_state: 'paid_held',
@@ -312,10 +313,14 @@ describe('My care jobs', () => {
 });
 
 describe('Authorized work registration', () => {
-  it('mounts both pages, their menu entries and each gateway route for its own readers', () => {
-    expect(registration.routes).toEqual([{ path: '/business/work', roles: ['brand', 'dealer'], area: 'seller' },
-      { path: '/care/jobs', roles: ['buyer'], area: 'account' }, { path: '/care/progress', roles: ['buyer'], area: 'account' }]);
-    expect(registration.navigation?.map(entry => entry.href)).toEqual(['/business/work', '/care/jobs']);
+  it('mounts its pages, their menu entries and each gateway route for its own readers', () => {
+    for (const [path, area] of [['/business/work', 'seller'], ['/business/quality', 'seller'], ['/care/jobs', 'account'], ['/care/progress', 'account']]) {
+      expect(areaForPath(`/en${path}`, [...registration.routes])).toBe(area);
+    }
+    const menu = (role: 'brand' | 'dealer' | 'buyer') => permittedEntries([...registration.navigation], [role]).map(entry => entry.href);
+    expect(menu('brand')).toEqual(['/business/work', '/business/quality']);
+    expect(menu('dealer')).toEqual(['/business/work', '/business/quality']);
+    expect(menu('buyer')).toEqual(['/care/jobs']);
     expect(registration.gateway.map(entry => `${entry.methods.join()} ${entry.path}`).sort()).toEqual([
       'GET /v1/authorized-work/jobs', 'GET /v1/authorized-work/mine/:id', 'GET /v1/authorized-work/operations/:operation',
       'GET /v1/authorized-work/subjects/:id', 'GET /v1/authorized-work/subjects/:id/observations',
