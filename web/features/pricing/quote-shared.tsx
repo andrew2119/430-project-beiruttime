@@ -2,13 +2,14 @@
 import { useState, type ReactNode } from 'react';
 import { useLocale } from '@/shell/locale-context';
 import { businessLabel } from '@/shell/business-name';
-import { PageBody, PageFrame, PageHeader, HeaderTabs } from '@/shell/foundation/page';
+import { Gem, Tag, Wrench } from 'lucide-react';
+import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useSession, useSessionState, refreshSession } from '@/features/identity/session';
 import { SignInWall, type WallPurpose } from './shared';
 import { ApiError, request } from '@/lib/api/client';
 import { definePageRead } from '@/lib/page-speed/definition';
 import { usePageRead } from '@/lib/page-speed/read';
-import { Button, Radio, RowSkeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, Radio, RowSkeleton, Segmented, State, formatDateTime } from '@beirut-time/ui/foundation';
 import type { Locale } from '@beirut-time/i18n';
 import { validReference } from './money';
 import { unconfirmedWrite } from './quote-commands';
@@ -22,12 +23,14 @@ export function QuoteLoading(){
  const {t}=useQuoteCopy();
  return <div className="l14-wait" role="status" aria-label={t.loading} aria-busy="true"><RowSkeleton/><RowSkeleton/></div>;
 }
+const deskIcons={'offers':Tag,'brand-quotes':Gem,'repair-quotes':Wrench};
 export function QuoteDesk({kind,children}:{kind:'offers'|'brand-quotes'|'repair-quotes';children:ReactNode}){
  const {locale,t}=useQuoteCopy();
  const titles={'offers':t.offers,'brand-quotes':t.brandQuotes,'repair-quotes':t.repairQuotes};
  // Each tab says who it is for, what they do there and how to start.
  const leads={'offers':t.offersLead,'brand-quotes':t.brandLead,'repair-quotes':t.repairLead};
- return <PageFrame><PageHeader title={titles[kind]} lead={leads[kind]} tabs={<HeaderTabs nav label={t.sections} value={kind} onChange={()=>{}} items={Object.entries(titles).map(([id,label])=>({id,label,href:`/${locale}/${id}`}))}/>}/><PageBody><div className="l14-desk">{children}</div></PageBody></PageFrame>;
+ const tabs=<Segmented label={t.sections} value={kind} locale={locale} options={(['offers','brand-quotes','repair-quotes'] as const).map(id=>{const Icon=deskIcons[id];return {value:id,label:titles[id],icon:<Icon/>,href:`/${locale}/${id}`};})}/>;
+ return <PageFrame><PageHeader title={titles[kind]} lead={leads[kind]} tabs={tabs}/><PageBody><div className="l14-desk">{children}</div></PageBody></PageFrame>;
 }
 /** Reads the current records again. Pages show it only beside records, so an empty page keeps its one action. */
 export function QuoteRefresh({busy,onRefresh}:{busy:boolean;onRefresh:()=>void}){

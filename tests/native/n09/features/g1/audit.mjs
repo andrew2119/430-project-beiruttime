@@ -80,7 +80,7 @@ export async function retryTrust(ctx) {
       await new Promise(resolve => setTimeout(resolve, 40));
     }
     throw new Error('No available retry for review records');
-  }, ctx.cell.locale === 'ar' ? {panel:'سجلات المراجعة', retry:'أعد المحاولة'} : {panel:'Review records', retry:'Retry'});
+  }, ctx.cell.locale === 'ar' ? {panel:'سجلات المراجعة', retry:'حدّث'} : {panel:'Review records', retry:'Refresh'});
 }
 
 async function audit(ctx,mode) {
@@ -88,26 +88,23 @@ async function audit(ctx,mode) {
   const change = await auditedChange(ctx);
   const actor=await open(ctx,'/operations/audit','operator');
   const ar=ctx.cell.locale==='ar';
-  const after=ar?'من توقيت UTC (شامل)':'From UTC (inclusive)';
-  const before=ar?'حتى توقيت UTC (غير شامل)':'Until UTC (exclusive)';
-  const operation=ar?'مرجع عملية الاستعلام':'Query operation reference';
+  const operation=ar?'مرجع البحث (اختياري)':'Search reference (optional)';
   await ctx.page.waitFor('form',{timeout:10000});
-  const end=new Date(Date.now() + 1000);
-  await field(ctx,after,started.toISOString().replace(/\.\d{3}Z$/,'Z'));
-  await field(ctx,before,end.toISOString().replace(/\.\d{3}Z$/,'Z'));
-  await field(ctx,ar?'مرجع السجل (اختياري)':'Resource reference (optional)',change.subject);
+  // The default period is the last seven days, which holds the change made above.
+  await button(ctx,ar?'تضييق البحث بمرجع':'Narrow by reference');
+  await field(ctx,ar?'مرجع السجل (اختياري)':'Record reference (optional)',change.subject);
   await observe(ctx); await submit(ctx);
   const receipt=await trustResponse(ctx, change);
   const id=reference(receipt);
   const item = changeReference(receipt, change);
-  const organization=await ctx.page.evaluate(()=>document.querySelector('input[readonly]').value);
+  const organization=item.organization_id;
   if(mode==='negative') {
     const other=await ctx.actor('buyer');
     await ctx.signIn('buyer'); await ctx.page.goto('/operations/audit');
-    await visible(ctx,ar?'رُفض الوصول الخاص':'Private access denied');
+    await visible(ctx,ar?'لا توجد صلاحية تدقيق لهذا الحساب':'This account has no audit access');
     const denied=await ctx.api('communications','GET',`/v1/audit-references?${new URLSearchParams({
       schema_version:'audit-references.v1',source:'trust',operation_id:id,organization_id:organization,
-      after:started.toISOString(),before:end.toISOString(),offset:'0',limit:'20',
+      after:started.toISOString(),before:new Date().toISOString(),offset:'0',limit:'20',
     })}`,undefined,{as:'buyer'});
     assert.equal(denied.status,403);
     return result(other,id);
@@ -121,11 +118,10 @@ async function audit(ctx,mode) {
     assert.deepEqual(changeReference(repeated, change), item);
     await visible(ctx,ar?'سجلات المراجعة':'Review records');
   }
-  await visible(ctx, change.operation_id);
+  await ctx.page.waitFor(`li[data-record="${change.operation_id}"]`,{timeout:10000});
   await observe(ctx);
   await ctx.page.evaluate(operation => {
-    const row = [...document.querySelectorAll('li')].find(node =>
-      [...node.querySelectorAll('bdi')].some(value => value.textContent.trim() === operation));
+    const row = document.querySelector(`li[data-record="${operation}"]`);
     const control = row?.querySelector('button');
     if (!control || control.disabled) throw new Error('Missing inspection for the new change');
     control.click();

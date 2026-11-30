@@ -12,14 +12,15 @@ import { ComponentCase } from './case';
 import { COPY } from './copy';
 import { boardBoundary } from './boundary';
 import { DATA_MODES, persistBoard, reviewLocale, reviewMode, type BoardLocale } from './model';
+import { DATA_MODE_ICONS } from './mode-icons';
 export function ComponentBoard({initialMode,initialLocale}: {initialMode:ReviewDataMode;initialLocale:BoardLocale}) {
   const [mode,setMode] = useState(initialMode), [locale,setLocale] = useState(initialLocale), [narrow,setNarrow] = useState(false);
   const [arrival,setArrival] = useState<{revision:number;input:'pointer'|'keyboard'}>({revision:0,input:'keyboard'});
   const contentRef = useRef<HTMLDivElement|null>(null), heading = useId(), copy = COPY[locale], example = boardBoundary(mode,locale);
   return <DirectionProvider dir={locale === 'ar' ? 'rtl' : 'ltr'}><section ref={contentRef} className="bt-board" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} aria-labelledby={heading}>
     <header className="bt-board-header"><h1 id={heading} className="bt-heading">{copy.title}</h1><p className="bt-text">{copy.intro}</p><p className="bt-caption">{copy.demo}</p>
-      <Segmented label={copy.language} locale={locale} value={locale} onValueChange={value=>{const next = reviewLocale(value);setLocale(next);persistBoard(mode,next);}} options={[{value:'en',label:'English'},{value:'ar',label:'العربية'}]}/>
-      <Segmented label={copy.data} locale={locale} value={mode} onValueChange={value=>{const next = reviewMode(value);setMode(next);persistBoard(next,locale);}} options={DATA_MODES.map(value=>({value,label:copy.modes[value]}))}/>
+      <Segmented label={copy.language} locale={locale} value={locale} onValueChange={value=>{const next = reviewLocale(value);setLocale(next);persistBoard(mode,next);}} options={[{value:'en',label:'English',icon:<span lang="en">A</span>},{value:'ar',label:'العربية',icon:<span lang="ar">ع</span>}]}/>
+      <Segmented label={copy.data} locale={locale} value={mode} onValueChange={value=>{const next = reviewMode(value);setMode(next);persistBoard(next,locale);}} options={DATA_MODES.map(value=>({value,label:copy.modes[value],icon:DATA_MODE_ICONS[value]}))}/>
       <Checkbox label={copy.narrow} checked={narrow} onCheckedChange={setNarrow} hint={copy.narrowHint}/>
     </header>
     <div className="bt-board-examples" data-narrow={narrow ? '' : undefined}>

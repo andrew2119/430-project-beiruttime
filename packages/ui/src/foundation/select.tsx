@@ -23,7 +23,9 @@ export function Select({id:supplied,label,hint,error,disabled,required,className
     window.addEventListener('pointerdown',leave,true);window.addEventListener('focusin',leave,true);
     return ()=>{window.removeEventListener('pointerdown',leave,true);window.removeEventListener('focusin',leave,true);};
   },[engagement,runtime.component]);
-  if (runtime.component && engagement) return <runtime.component id={id} label={label} hint={hint} error={error} disabled={disabled} required={required} className={className} value={value} onValueChange={onValueChange} options={options} messages={messages} name={name} searchable={searchable} engagement={engagement}/>;
+  // A focused closed trigger keeps its own node when the options arrive: replacing
+  // it drops the focus ring. It hands over once an opening is asked for.
+  if (runtime.component && engagement?.open) return <runtime.component id={id} label={label} hint={hint} error={error} disabled={disabled} required={required} className={className} value={value} onValueChange={onValueChange} options={options} messages={messages} name={name} searchable={searchable} engagement={engagement}/>;
   const text = options.find(option=>option.value === value)?.label ?? value ?? messages.placeholder;
   const engage = (open:boolean,input:'pointer'|'keyboard',edge:'first'|'last' = 'first') => {if (disabled) return;setEngagement({open,focus:true,input,edge});void delivery.load();};
   const waiting = !!engagement && runtime.status === 'loading';
@@ -35,7 +37,7 @@ export function Select({id:supplied,label,hint,error,disabled,required,className
       onPointerDown={event=>{if (event.button === 0 && !event.ctrlKey) {event.preventDefault();engage(true,'pointer');}}}
       onClick={event=>engage(true,event.detail === 0 ? 'keyboard' : 'pointer')}
       onKeyDown={event=>{
-        if (event.key === 'Escape' && engagement) {event.preventDefault();setEngagement({...engagement,open:false});}
+        if (event.key === 'Escape' && engagement && (engagement.open || waiting)) {event.preventDefault();setEngagement({...engagement,open:false});}
         if (['Enter',' ','ArrowDown','ArrowUp'].includes(event.key)) {event.preventDefault();engage(true,'keyboard',event.key === 'ArrowUp' ? 'last' : 'first');}
       }}><SelectCaption text={text}/></Button>
     {waiting && <span className="bt-sr-only" role="status">{messages.loading}</span>}

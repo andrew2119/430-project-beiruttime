@@ -64,7 +64,7 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         expect(html).toContain('bt-page-header hx-wrap hx-sys hx-onpage');expect(html).toContain('hx-head');expect(html).toContain('hx-titlerow');expect(html).toContain(title);
         expect(html).not.toContain(`href="/${locale === 'en' ? 'ar' : 'en'}/account"`);
         if (path === '/about') expect(html).toContain(`href="/${locale}"`);
-        if (path === '/settings') {expect(html).toContain('id="settings-language"');expect(html).toContain('bt-segmented');expect(html).not.toContain('proto-set-');expect(html).toContain('bt-settings-index');expect(html).toContain('bt-settings-tabs');expect(html).toContain('hx-tabs');expect(html).toContain('data-look="pane"');expect(html).toContain('hx-tabs-ruler');expect(html).toContain('bt-settings-shot');}
+        if (path === '/settings') {expect(html).toContain('id="settings-language"');expect(html).toContain('bt-segmented');expect(html).not.toContain('proto-set-');expect(html).toContain('bt-settings-index');expect(html).toContain('bt-settings-tabs');expect(html).toContain(`role="radiogroup" aria-label="${locale === 'ar' ? 'أقسام الإعدادات' : 'Settings sections'}"`);expect(html).toMatch(new RegExp(`aria-checked="true"[^>]*>(?:(?!</button>).)*>${locale === 'ar' ? 'الملف الشخصي' : 'Profile'}<`));expect(html).toContain('bt-settings-shot');}
       }
     }
   });
@@ -79,7 +79,7 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
   it('the real page uses every data mode and either language, with native single-choice filtering and complete totals',()=>{
     for (const locale of ['en','ar'] as const) for (const mode of ['demo','worst','empty','one','thousand'] as const) {state.locale=locale;state.path=`/${locale}/internal/page?data=${mode}`;state.answer=demoAnswer({mode,page:0},1);const html=show('/internal/page',<StartingPage locale={locale}/>);expect(html).toContain(locale === 'ar' ? 'dir="rtl" lang="ar"' : 'dir="ltr" lang="en"');expect(html).toContain('role="radiogroup"');expect(html.match(/<h1\b/g)).toHaveLength(1);expect(html).not.toContain('aria-label="Loading review records"');if (mode === 'thousand') expect(html).toContain(locale === 'ar' ? '١٬٠٠٠' : '1,000');if (mode === 'one') expect(html).toContain(locale === 'ar' ? 'مثال واحد' : '1 example');if (mode === 'empty') expect(html).toContain(locale === 'ar' ? 'لا توجد سجلات للمراجعة' : 'No review records');}
   });
-  it('navigation, header tabs and both paging states use the same native destination recipe',()=>{
+  it('navigation and both paging states use the destination recipe, and header tabs use the shared tab row',()=>{
     for (const locale of ['en','ar'] as const) {
       state.locale=locale;state.path=`/${locale}/internal/page?data=worst`;
       for (const page of [0,1]) {
@@ -92,7 +92,7 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         expect(navigation).toBeDefined();expect(header).toBeDefined();expect(paging).toBeDefined();
         for (const [source,count] of [[navigation,1],[header,2],[paging,2]] as const) {
           const links=anchors(source ?? '');expect(links).toHaveLength(count);
-          for (const link of links) {expect(link).toMatch(/class="bt-destination (?:bt-destination-tab )?bt-pressable"/);expect(link).not.toContain('style=');expect(link).toContain('href=');}
+          for (const link of links) {expect(link).toMatch(source === header ? /class="bt-segment-item"/ : /class="bt-destination bt-pressable"/);expect(link).not.toContain('style=');expect(link).toContain('href=');}
         }
         expect(anchors(paging ?? '').filter(link=>link.includes('aria-disabled="true"'))).toHaveLength(1);
       }
@@ -122,7 +122,6 @@ it('canonical headers retain the shared sticky and measured responsive recipes',
   expect(header).toContain('useTitleFit(row)');
   expect(header).toContain('useHeaderTips(wrap)');
   for(const row of ['hx-zone','hx-head','hx-titlerow','hx-ident','hx-tblock','hx-titleline','hx-actions','hx-navrow']) expect(header).toContain(row);
-  expect(read('../shell/settings.tsx')).toContain('<HeaderTabs items={sections}');
   expect(read('../styles/page-header.css')).toContain('@container hx (max-width: 30rem)');
   expect(read('../styles/sticky.css')).toContain('position: sticky');
 });
