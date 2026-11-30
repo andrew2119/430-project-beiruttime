@@ -12,7 +12,7 @@ export const copy = {
     denied: 'Change denied. Review current possession, terms and commitments before making a new request.',
     succeeded: 'Change confirmed. Historic sales and auction winners remain unchanged.',
     unavailable: 'Confirmation is unavailable. Retry the same request; no change is confirmed.',
-    loading: 'Checking the current request…', signIn: 'Sign in with current listing permission to continue.',
+    loading: 'Checking the current request…', signIn: 'Sign in with the account that manages this listing to continue.',
     invalid: 'Enter valid references and positive whole-number revisions.', operation: 'Request reference', new: 'Review a new request',
   },
   ar: {
@@ -28,7 +28,7 @@ export const copy = {
     denied: 'رُفض التغيير. راجع الحيازة والشروط والالتزامات الحالية قبل إنشاء طلب جديد.',
     succeeded: 'تأكد التغيير. تبقى المبيعات السابقة والفائزون بالمزادات دون تغيير.',
     unavailable: 'التأكيد غير متاح. أعد محاولة الطلب نفسه؛ لم يتأكد أي تغيير.',
-    loading: 'جارٍ التحقق من الطلب الحالي…', signIn: 'سجّل الدخول بصلاحية الإعلان الحالية للمتابعة.',
+    loading: 'جارٍ التحقق من الطلب الحالي…', signIn: 'سجّل الدخول بالحساب الذي يدير هذا الإعلان للمتابعة.',
     invalid: 'أدخل مراجع صالحة وأرقام إصدار صحيحة موجبة.', operation: 'مرجع الطلب', new: 'مراجعة طلب جديد',
   },
 } as const;
