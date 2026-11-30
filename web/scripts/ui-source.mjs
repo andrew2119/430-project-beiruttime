@@ -30,7 +30,8 @@ export const RATCHET_CHECKS = Object.freeze(['bt-palette-step']);
 export const TOKEN_OWNER = 'web/styles/tokens.css';
 export const MOTION_OWNER = 'web/styles/bt-motion.css';
 export const LEGACY_MOTION_OWNER = 'web/styles/motion.css';
-export const LEGACY_MOTION_HASH = '2ab68a120b043689fa40c5707dd4f3e0d8c522242a2f9a90f48fd6429b6bec52';
+// Re-frozen without its reduced-motion block, which the one block in bt-motion.css replaced; it names no class outside the set below.
+export const LEGACY_MOTION_HASH = 'af784d90cc6f819f1d29dd6770b6ea9cf7a2604e4f633c8a14f98f25fd2e90f4';
 const legacyMotionClasses = new Set(['pg-boot-shimmer', 'pg-card', 'pg-chonk', 'pg-dept-card', 'pg-dept-card-go', 'pg-dept-link', 'pg-detail-arrive', 'pg-iconbtn', 'pg-list-grid', 'pg-list-item', 'pg-modal', 'pg-nav-icon', 'pg-nav-icon-glyph', 'pg-nav-item', 'pg-overlay', 'pg-popover', 'pg-row', 'pg-seg-thumb', 'pg-skeleton', 'pg-skeleton-copy', 'pg-skeleton-row-composed', 'ui-image-frame-glyph', 'ui-image-frame-img', 'ui-image-frame-placeholder']);
 const legacyMotionFrames = new Set([
   'pg-slideUpAndFade', 'pg-fadeOut', 'pg-overlayIn', 'pg-overlayOut', 'pg-modalIn', 'pg-modalOut',

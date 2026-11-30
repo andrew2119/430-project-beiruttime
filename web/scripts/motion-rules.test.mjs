@@ -259,4 +259,21 @@ test('reduced motion is decided in one block: the old motion sheet keeps no redu
   const reduced=entries.filter(entry=>entry.context.some(part=>/prefers-reduced-motion/.test(part)));
   assert.ok(reduced.some(entry=>/::view-transition-new\(\*\)/.test(entry.context.at(-1)) && /^animation(?:-name)?$/.test(entry.prop) && /^none\b/.test(entry.value.trim())),'the theme and language cross-fades stop under reduced motion');
   assert.equal(reducedBlocks('@media (prefers-reduced-motion: reduce) { a { x: 1 } } @media(prefers-reduced-motion:reduce){b{y:2}}'),2);
+  // The one block names no older class: it offers a switch the older sheet reads, and gives no old name an allowance.
+  assert.equal(inspectSource(MOTION_OWNER,css)['bt-motion-legacy']??0,0);
+  const named=css.replace('@media (prefers-reduced-motion: reduce) {','@media (prefers-reduced-motion: reduce) {\n  .pg-modal { opacity: 1; }');
+  assert.notEqual(named,css);
+  assert.ok(inspectSource(MOTION_OWNER,named)['bt-motion-legacy'],'an old name inside the one block still fails');
+  // The re-frozen older sheet names no class it did not name before.
+  const oldClasses=source=>new Set([...source.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/\.((?:pg|ui)-[\w-]+)/g)].map(match=>match[1]));
+  const before=oldClasses(execFileSync('git',['show',`main:${LEGACY_MOTION_OWNER}`],{cwd:ROOT,encoding:'utf8'}));
+  assert.deepEqual([...oldClasses(readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8'))].filter(name=>!before.has(name)),[]);
+  // No old name has an allowance anywhere: each one the checker knows still fails inside the one block, after it, and in another sheet.
+  const flagged=(file,source)=>(inspectSource(file,source)['bt-motion-legacy']??0)>0;
+  const known=[...before].filter(name=>flagged('web/styles/probe.css',`.${name} { opacity: 1; }`));
+  assert.ok(known.length>=20,`the checker knows the old names (${known.length})`);
+  for (const name of known) {
+    assert.ok(flagged(MOTION_OWNER,css.replace('@media (prefers-reduced-motion: reduce) {',`@media (prefers-reduced-motion: reduce) {\n  .${name} { opacity: 1; }`)),`${name} inside the one block`);
+    assert.ok(flagged(MOTION_OWNER,`${css}\n.${name} { opacity: 1; }\n`),`${name} outside the one block`);
+  }
 });

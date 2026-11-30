@@ -248,8 +248,12 @@
    the named parts below keep a short fade or their colour change on the fast
    step, and nothing slides, rises, pops or scales. A named part sets its own
    keep length; each is registered without inheritance, so its children still
-   take the instant step. The compatibility sheet names its own older parts
-   the same way.
+   take the instant step. The compatibility sheet sets the keep lengths of
+   its own older parts the same way, and holds no block of its own.
+   `--bt-motion-if-reduced` is the switch for a part that moves: it is empty
+   here and unset everywhere else, so a part writes its reduced look next to
+   its move, `--_reduced: var(--bt-motion-if-reduced) none; transform:
+   var(--_reduced, <its move>);`, and gets the move unless motion is reduced.
    ========================================================================== */
 @property --bt-motion-kept-animation { syntax: "*"; inherits: false; }
 @property --bt-motion-kept-transition { syntax: "*"; inherits: false; }
@@ -260,14 +264,19 @@
     animation-delay: var(--bt-motion-none);
     animation-iteration-count: var(--bt-motion-kept-iterations, 1);
     transition-duration: var(--bt-motion-kept-transition, var(--bt-motion-reduced));
+    --bt-motion-if-reduced: ;
     transition-delay: var(--bt-motion-none);
     scroll-behavior: auto;
   }
   /* Pictures, placeholders, the press, the fold, the halo and the thumb land
-     at once; document snapshots stop in styles/motion.css. The raised button
+     at once, and document snapshots stop. The raised button
      keeps its resting lift on hover, so the hover rise lands at once, and a
      press still sinks it. */
   :where(.bt-image-pixels, .bt-image-placeholder, .bt-segment-thumb, .bt-fold) { transition: none; }
+  /* The theme and language cross-fades stop: the new look lands at once. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none; }
   :where(.bt-placeholder) { animation: none; }
   :where(.bt-pressable, .bt-icon-press:active svg) { transform: none; }
   :where(.bt-nav-icon:not([data-motion="wind"][data-pending]) .bt-nav-glyph) { animation: none; transform: none; opacity: 1; }
