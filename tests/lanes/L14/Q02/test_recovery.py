@@ -33,6 +33,29 @@ def orders_success(command, *, order_id=UUID(int=99), **order_changes):
             'resource_id': str(order_id), 'order': {**command, 'id': str(order_id), **order_changes}}
 
 
+@pytest.mark.parametrize('kept,accepted', [
+    ({}, True), ({'quote_revision': 2}, False), ({'quote_revision': None}, False),
+    ({'quote_id': str(UUID(int=100))}, False), ({'order_id': str(UUID(int=100))}, False),
+])
+def test_recorded_orders_result_proves_its_revision_through_the_commitment(monkeypatch, kept, accepted):
+    command = {'operation_key': 'offer:one', 'watch_id': str(base.WATCH),
+               'listing_id': str(base.LISTING), 'buyer_id': str(base.BUYER),
+               'quote_id': str(base.QUOTE), 'quote_revision': 1, 'currency': 'USD', 'total_minor': 515000}
+    recorded = orders_success(command)
+    del recorded['order']['quote_revision']
+    order_id = recorded['order']['id']
+
+    async def call(request, name, method, path, **kwargs):
+        assert (name, method, path, kwargs['internal']) == (
+            'orders', 'GET', f'/internal/v3/orders/{order_id}/commitment', True)
+        return {'order_id': order_id, 'quote_id': command['quote_id'], 'quote_revision': 1, **kept}
+
+    monkeypatch.setattr(base.peers, 'call', call)
+    proven = asyncio.run(routes.with_retained_revision(None, recorded))
+    assert routes.matches_order_success(proven, command) is accepted
+    assert 'quote_revision' not in recorded['order']
+
+
 def test_physical_commitment_closes_other_listing_references():
     fact = {'watch_id': str(base.WATCH), 'listing_id': str(UUID(int=99)),
             'listing_revision': 1, 'status': 'reserved'}

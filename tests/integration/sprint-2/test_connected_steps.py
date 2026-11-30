@@ -57,7 +57,7 @@ class ProducerExecutionTests(unittest.TestCase):
             writes = [call for call in runner.call.call_args_list if call.args[1] == 'POST']
             self.assertEqual(len(writes), 1)
             self.assertEqual(writes[0].kwargs['key'], result['operation_id'])
-            self.assertEqual(writes[0].args[2], '/internal/v1/authorized-work/commands?organization_id=test-business')
+            self.assertEqual(writes[0].args[2], '/v1/authorized-work/commands?organization_id=test-business')
             self.assertIn(result['operation_id'], runner.call.call_args_list[2].args[2])
             self.assertEqual(runner.walk.state['e06_jobs']['service']['work'], result)
 

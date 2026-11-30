@@ -18,6 +18,7 @@ Every successful create, replay and lookup returns the same persisted envelope: 
 
 Current authority is rechecked after upload, after serial admission locks and before receipt completion. Any lost permission or changed actor/business aborts the transaction, including its drafts and events. A serialized cross-service revocation fence remains a connected prerequisite; these checks do not claim distributed atomicity with membership changes.
 
-## Deferred activation
+## Activation
 
-`module.pending.json` describes the intended L20 composition but is not a discoverable registration. The current loader accepts only L01–L11 module and migration prefixes. The service registration owner must extend that contract before activating this manifest and its migration. The import endpoints remain inactive until that composition lands; local command checks do not assert connected availability.
+`module.json` registers the import route and its migration with the Catalog service.
+The route is reachable once that migration has run; local command checks do not assert connected availability.

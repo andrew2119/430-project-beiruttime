@@ -1,0 +1,1 @@
+{"version":1,"id":"L18.disputes","dependencies":["fastapi","asyncpg","httpx"],"routes":["routes.py:router"],"migrations":["migrations/L18_0001_disputes.sql"]}

@@ -22,7 +22,8 @@ export default function OperationsBoundary({screen,initialCase,queueId}:{screen:
   if(session) {
     const scope=session.access_fingerprint;
     if(screen==='moderation')return <ModerationScreen key={scope} token={scope} initialCase={initialCase}/>;
-    if(screen==='intake')return <IntakeScreen key={scope} token={scope} organizations={session.principal.organizations}/>;
+    if(screen==='intake')return <IntakeScreen key={scope} token={scope} organizations={session.principal.organizations}
+      writers={session.principal.organization_grants?.filter(grant=>grant.permissions.some(permission=>permission==='business.jobs.write'||permission==='intake.write')).map(grant=>grant.organization_id)}/>;
     return <DashboardScreen key={scope} token={scope} queueId={queueId}/>;
   }
   const next=screen==='intake'?'/business-intake':`/operations/${screen}`;
