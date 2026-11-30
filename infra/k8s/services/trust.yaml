@@ -107,8 +107,6 @@ spec:
               value: "beirut-time"
             - name: BT_AUTH_ISSUER
               value: "beirut-time-identity"
-            - name: BT_AUCTION_URL
-              value: "http://auction:8000"
             - name: BT_CATALOG_URL
               value: "http://catalog:8000"
             - name: BT_COMMUNICATIONS_URL

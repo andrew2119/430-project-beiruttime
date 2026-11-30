@@ -1,15 +1,9 @@
-# Fraud signals page
+# Private signal view
 
-`/operations/fraud-signals` is an operator page.
-It lists the listing reports the signed-in reviewer has claimed on Trust & safety, and shows the checks recorded for the chosen one.
-Holding a report is what permits a check: the trust service refuses a missing, unassigned or non-listing report with one answer.
+The shared mounted read uses fraud-signals.v1, current access fingerprint and page as its read key. It is open-only: no private intent warming. The shared cache owns retained answers and clears its access partition; denied data is never rendered. Refresh retains the current answer, with loading placeholders only before an answer. The canonical root owns theme, first-frame fonts, navigation feedback, shell and motion; this view creates no provider or independent arrival animation.
 
-Run check sends one POST that names the exact record last read.
-Repeating it while that record is unchanged reuses the same operation id, so a lost answer cannot record two checks.
-A changed record is read again before another attempt.
-A warning asks for manual review; the page offers no ban, hold or other consequence.
+Language changes retain the same form identity, page and in-memory filter. Access fingerprint changes remount the private view. The operation reference is rendered unchanged. The filter searches the loaded page; server pagination and total remain authoritative. There is no mutation or upload surface.
 
-Both reads are shared page reads, keyed by access fingerprint, and open-only: private data is never warmed on intent.
-Refused access renders no private record, and an access change remounts the page.
+Shared route registration, ready-before-press, route data-on-intent and size measurements are deferred to the shared registry steward. The current registry accepts only internal routes and cannot be extended inside this module lease. No measured speed or first-frame pass is claimed. Browser geometry, both themes/languages, keyboard, 390×844 viewport assertion and physical-phone review remain required.
 
-Speed, size and browser proof are owed; the delivery contract records this.
+The operations page entry is withheld until the shared owner registers the exact operations route and private read in the delivery table and enables the canonical shell for that route. The current validator accepts only internal routes and one demonstration read. The view retains its shell guard so an unsupported host cannot mount a private read. No operations route or completed authorized journey is claimed by this module. Runtime registration remains a connected composition prerequisite; reintroduce the page entry only with those shared changes and rerun the delivery check and route tests.

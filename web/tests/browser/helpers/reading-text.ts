@@ -18,7 +18,7 @@ export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
   { route: '/checkout' }, { route: '/consent', pending: true }, { route: '/custom-requests', pending: true },
   { route: '/customize', pending: true }, { route: '/help' }, { route: '/image-credits' }, { route: '/inbox' },
   { route: '/offers', pending: true }, { route: '/operations/auction-exceptions' }, { route: '/operations/audit' },
-  { route: '/operations/dashboard', pending: true }, { route: '/operations/fraud-signals' }, { route: '/operations/inspections' }, { route: '/operations/moderation', pending: true },
+  { route: '/operations/dashboard', pending: true }, { route: '/operations/inspections' }, { route: '/operations/moderation', pending: true },
   { route: '/operations/verification', pending: true }, { route: '/prices', pending: true }, { route: '/questions' },
   { route: '/repair-quotes', pending: true }, { route: '/search', pending: true }, { route: '/seller/auctions' },
   { route: '/seller/dashboard', pending: true }, { route: '/seller/lifecycle' }, { route: '/seller/listings', pending: true },
