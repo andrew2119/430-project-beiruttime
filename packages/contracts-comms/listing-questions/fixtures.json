@@ -15,6 +15,7 @@
     "question_id": "sample-question",
     "state": "published",
     "revision": 1,
+    "appealable": false,
     "subject_id": "sample-listing",
     "watch_id": "sample-watch",
     "actor_id": "sample-buyer",
