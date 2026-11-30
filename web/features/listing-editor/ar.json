@@ -159,13 +159,5 @@
   "checkAgain": "تحقّق مرة أخرى",
   "sellerScopeTitle": "اختر النشاط التجاري الذي تبيع باسمه",
   "sellerScopeRequired": "أنت عضو في أكثر من نشاط تجاري يمكنه البيع. اختر النشاط الذي تخصه هذه الإعلانات.",
-  "sellForBusiness": "البيع باسم النشاط التجاري",
-  "manageShop": "{business} - أدر متجرك",
-  "manageShopBody": "مخزونك وعروض الشراء وزملاؤك وعملك وعروض أسعارك في مكان واحد.",
-  "shopOffers": "العروض",
-  "yourBusiness": "نشاطك التجاري",
-  "shopStock": "المخزون",
-  "shopColleagues": "الزملاء",
-  "shopWork": "العمل",
-  "shopQuotes": "عروض الأسعار"
+  "sellForBusiness": "البيع باسم النشاط التجاري"
 }
