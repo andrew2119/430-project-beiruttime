@@ -370,26 +370,6 @@
       "bt-stack-escape": 1
     }
   },
-  "web/styles/page-header.css": {
-    "sha256": "52eec6b10f486a6cc3ac5eaea6b481230fec50fcc4d3b5565105019f332e2217",
-    "counts": {
-      "bt-force-priority": 4,
-      "bt-reflow-motion": 1,
-      "bt-stack-escape": 3
-    }
-  },
-  "web/styles/settings.css": {
-    "sha256": "89c24f8cb704f4431bf175effb25beb4ec5722609ec8cadbe676de765156a624",
-    "counts": {
-      "bt-force-priority": 2,
-      "bt-motion-owner": 1,
-      "bt-motion-literal": 1,
-      "bt-stack-escape": 1,
-      "bt-reflow-motion": 2,
-      "bt-touch-hover": 1,
-      "bt-focus-lost": 2
-    }
-  },
   "web/styles/shell.css": {
     "sha256": "cc97b1da92035948b207248ead51c512fa4374ff9b71a3ac8eec24f539f4df3b",
     "counts": {

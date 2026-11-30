@@ -1,8 +1,7 @@
 {
   "checks": {
     "bt-palette-step": {
-      "web/styles/foundation.css": 2,
-      "web/styles/settings.css": 1
+      "web/styles/foundation.css": 2
     }
   },
   "componentDocs": {
