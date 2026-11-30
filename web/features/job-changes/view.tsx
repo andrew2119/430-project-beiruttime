@@ -8,6 +8,7 @@ import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
 import { authenticatedRequest, signInHref, useSessionState } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
+import { shortReference } from '@/lib/short-reference';
 import type { ChangeReview, ChangeOperation, ChangeCommand } from '@contracts/contracts-catalog/job-changes/v1';
 import en from './en.json';
 import ar from './ar.json';
@@ -78,7 +79,7 @@ function Current({operation,organization}:{operation:string;organization:string}
  if(accessDenied)return <State kind="error" title={t.title} body={t.denied}/>;
  return <Card className="jc-card">
  {query.isPending?<State kind="loading" title={t.title} body={t.loading}/>:!valid?<State kind="error" title={t.title} body={denied?t.denied:t.unavailable}/>:<>
- <p role="status">{t[value.state]}</p>{(value.state==='pending_hold'||value.state==='pending_resume')&&<div className="jc-actions"><Button raised disabled={busy} onClick={()=>void reconcile()}>{t.retry}</Button></div>}<dl className="jc-facts"><dt>{t.reference}</dt><dd><bdi dir="ltr">{operation}</bdi></dd>
+ <p role="status">{t[value.state]}</p>{(value.state==='pending_hold'||value.state==='pending_resume')&&<div className="jc-actions"><Button raised disabled={busy} onClick={()=>void reconcile()}>{t.retry}</Button></div>}<dl className="jc-facts"><dt>{t.reference}</dt><dd><bdi dir="ltr">{shortReference(operation)}</bdi></dd>
  <dt>{t.revision}</dt><dd>{formatNumber(value.revision,locale)}</dd>
  <dt>{t.next}</dt><dd>{formatDateTime(value.next_review_at,locale,'-')}</dd></dl><p>{t.private}</p>{value.state==='awaiting_reapproval'&&<Review subject={value.subject_id} organization={organization} operation={operation} onDone={()=>void query.refetch()}/>}
  </>}
@@ -120,7 +121,7 @@ export function Review({subject,organization,operation,onDone}:{subject:string;o
   setAccessDenied(true);setReason('');setResult(null);setUncertain(false);
  }
  if(accessDenied||readDenied)return <State kind="error" title={t.title} body={t.denied}/>;
- if(result)return <State title={t.title} body={t[result.state]}><bdi dir="ltr">{result.operation_id}</bdi><ButtonLink raised href={`/${locale}/business/job-changes?organization_id=${encodeURIComponent(organization)}&operation_id=${encodeURIComponent(result.operation_id)}`}>{t.retry}</ButtonLink></State>;
+ if(result)return <State title={t.title} body={t[result.state]}><bdi dir="ltr">{shortReference(result.operation_id)}</bdi><ButtonLink raised href={`/${locale}/business/job-changes?organization_id=${encodeURIComponent(organization)}&operation_id=${encodeURIComponent(result.operation_id)}`}>{t.retry}</ButtonLink></State>;
  return <section className="jc-review">
  {query.isPending?<State kind="loading" title={t.title} body={t.loading}/>:!valid?<State kind="error" title={t.title} body={query.error instanceof ApiError&&[401,403,404].includes(query.error.status)?t.denied:t.unavailable}/>:<>
  <p>{review.scope[locale]}</p><p>{review.terms[locale]}</p>

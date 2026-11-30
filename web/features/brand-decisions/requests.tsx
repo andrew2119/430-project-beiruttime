@@ -1,6 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { AnimatedList, Button, Card, State, StatusBadge, Textarea, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
+import { shortReference } from '@/lib/short-reference';
 import { authenticatedRequest } from '@/features/identity/session';
 import { useAccessContext } from '@/shell/access-context';
 import { useLocale } from '@/shell/locale-context';
@@ -60,7 +61,7 @@ function DecisionCard({request,organization}:{request:BrandRequest;organization:
  async function resume(){if(!current.data?.id)return;setBusy(true);setError(null);try{await authenticatedRequest(scoped(`/brand-decision-operations/${current.data.id}/resume`,organization),{method:'POST',accessFingerprint:fingerprint??undefined});operation.current=null;setUncertain(false);}catch(e){setError(e);}finally{setBusy(false);void current.refetch();}}
  if(current.error instanceof ApiError&&current.error.status===403)return <Card className="bd-card"><h2 className="bt-heading">{t.request}</h2><p className="bt-text" role="alert">{t.denied}</p><div className="bd-actions"><Button raised variant="outline" onClick={()=>void current.refetch()}>{t.reload}</Button></div></Card>;
  const undecidable=busy||frozen||uncertain||reason.trim().length<3||!readyBindings;
- return <Card className="bd-card"><h2 className="bt-heading">{t.request} <bdi>{request.id.slice(0,8)}</bdi> · {t.revision} {formatNumber(request.revision,locale)}</h2>
+ return <Card className="bd-card"><h2 className="bt-heading">{t.request} <bdi>{shortReference(request.id)}</bdi> · {t.revision} {formatNumber(request.revision,locale)}</h2>
   <StatusBadge tone={status==='approved'?'success':status==='pending'?'warning':'neutral'}>{status==='denied'?t.deniedStatus:status==='loading'?t.loading:status==='unavailable'?t.error:t[status]}</StatusBadge>
   <dl className="bd-scope" aria-label={t.scope}>{dimensions.map(dimension=><div key={dimension}><dt>{t[dimension]}</dt><dd>{label(request.configuration.selections[dimension].definition.label??request.configuration.selections[dimension].definition['label_'+locale],locale)} · <bdi>{request.configuration.selections[dimension].option_revision}</bdi></dd></div>)}</dl>
   <p className="bt-text">{request.scope_intent}</p><p className="bt-text">{request.notes}</p>

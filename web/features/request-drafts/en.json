@@ -19,6 +19,8 @@
   "customization": "Brand customization",
   "service": "Brand or dealer servicing",
   "brand": "Official business",
+  "draftNumber": "Draft number",
+  "chosenBusiness": "The business you chose",
   "chooseBrand": "Choose an onboarded business",
   "brandUnavailable": "The official directory is unavailable. You may still save neutral notes; no business capability is confirmed.",
   "watchContext": "Watch context",

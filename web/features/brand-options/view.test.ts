@@ -15,6 +15,7 @@ vi.mock('@/features/identity/session',()=>({
 }));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=> 'en'}));
 vi.mock('@/registry-loader',()=>({hasRoute:()=>false}));
+vi.mock('./watch-stage',()=>({default:({appearance}:{appearance:object})=>createElement('div',{'data-stage':JSON.stringify(appearance)})}));
 vi.mock('@/features/movement-option/view',()=>({default:({brandId}:{brandId:string})=>createElement('section',{'data-movement-brand':brandId})}));
 vi.mock('./configuration-review',()=>({default:({id,revision}:{id:string;revision:number})=>createElement('section',{'data-configuration':id,'data-configuration-revision':revision})}));
 vi.mock('@tanstack/react-query',()=>({
@@ -28,6 +29,7 @@ vi.mock('@tanstack/react-query',()=>({
 import BrandOptions, { OptionDetails } from './view';
 import ar from './ar.json';
 import en from './en.json';
+import { LISTS } from './lists';
 
 const definition={component:'case' as const,label:{en:'Sample midnight',ar:'نموذج ليلي'},
   base_models:['atelier-38'],calibers:['manual-01'],available:true,
@@ -54,24 +56,47 @@ describe('canonical option view state without effect mirrors',()=>{
   });
   it('derives restoration directly from the SDK without another restoration flight',()=>{
     state.status='restoring';
-    const html=render();
+    const html=render({initialBrand:saved.brand_id});
     expect(html).toContain(en.loadingSaved);expect(html).not.toContain(en.signInBody);
     expect(state.refresh).not.toHaveBeenCalled();
   });
   it('derives unavailable and retry state without rendering a false signed-out result',()=>{
     state.status='unavailable';
-    const html=render();
+    const html=render({initialBrand:saved.brand_id});
     expect(html).toContain(en.identityUnavailable);expect(html).toContain(en.retry);
     expect(html).not.toContain(en.signInBody);
   });
   it('shows the sign-in link only after the SDK acknowledges signed-out state',()=>{
-    expect(render()).toContain('/en/account?next=%2Fcustomize');
-    expect(render()).toContain(en.signInBody);
+    const html=render({initialBrand:saved.brand_id});
+    expect(html).toContain('/en/account?next=%2Fcustomize');
+    expect(html).toContain(en.signInBody);
+  });
+  it('explains personalizing with a preview and no disabled controls when no brand offers it',()=>{
+    const html=render();
+    expect(html).toContain(en.emptyTitle);expect(html).toContain(LISTS.en.parts.crystal);expect(html).toContain(LISTS.en.parts.crown);
+    expect(html).toContain('/en/watches');expect(html).toContain('data-stage="{}"');
+    expect(html).not.toContain('disabled');expect(html).not.toContain(en.save);
+  });
+  it('shows the listed price change of a saved choice and paints that part of the preview',()=>{
+    signIn();
+    state.data.configuration={...saved,selections:[{...saved.selections[0],
+      definition:{...definition,details:{...definition.details,price_change_usd_minor:25000}}}]};
+    const html=render({initialConfiguration:saved.id});
+    expect(html).toContain(en.priceChange);expect(html).toContain('+250.00 USD');
+    expect(html).toContain('#204060');
+  });
+  it('offers no private request review for two saved choices of one kind',()=>{
+    signIn();
+    state.data.configuration={...saved,selections:[saved.selections[0],{...saved.selections[0],component:'crown',
+      definition:{...definition,component:'crown'}}]};
+    const html=render({initialConfiguration:saved.id});
+    expect(html).toContain(`data-movement-brand="${saved.brand_id}"`);
+    expect(html).not.toContain('data-configuration=');
   });
   it('renders an acknowledged private snapshot immediately without waiting for an effect',()=>{
     signIn();state.data.configuration=saved;
     const html=render({initialConfiguration:saved.id});
-    expect(html).toContain(en.savedRevision);expect(html).toContain('Sample midnight');
+    expect(html).toContain(en.savedNote);expect(html).toContain('Sample midnight');
     expect(html).not.toContain(en.summaryEmpty);
     expect(html).toContain('atelier-38');expect(html).toContain('manual-01');
     expect(html).toContain(`data-movement-brand="${saved.brand_id}"`);
@@ -87,7 +112,7 @@ describe('canonical option view state without effect mirrors',()=>{
   it('does not expose a cached snapshot when the SDK has no current private owner',()=>{
     state.data.configuration=saved;
     const html=render({initialConfiguration:saved.id});
-    expect(html).toContain(en.summaryEmpty);expect(html).not.toContain(en.savedRevision);
+    expect(html).toContain(en.summaryEmpty);expect(html).not.toContain(en.savedNote);
   });
   it('retains unsaved URL bindings when no canonical snapshot exists',()=>{
     signIn();
