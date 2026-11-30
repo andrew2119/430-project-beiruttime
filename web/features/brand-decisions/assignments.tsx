@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button, Select, StatusBadge } from '@beirut-time/ui/foundation';
 import { authenticatedRequest } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
@@ -31,7 +31,7 @@ const refusals=['people_not_distinct','buyer_assigned','not_current_staff','watc
 export default function Assignments({requestId,organization}:{requestId:string;organization:string}){
  const locale=useLocale(),t=words[locale==='ar'?'ar':'en'],access=useAccessContext(),fingerprint=access.fingerprint;
  const[chosen,setChosen]=useState<Partial<Record<Role,string>>>({}),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState<unknown>(null);
- const operation=useRef<{key:string;body:Body}|null>(null);
+ const[operation,setOperation]=useState<{key:string;body:Body}|null>(null);
  const read=usePageRead(fingerprint?assignmentRead(fingerprint,organization,requestId):null);
  const data=read.data&&read.data.request_id===requestId?read.data:null;
  const reload=<Button raised variant="outline" disabled={busy} onClick={()=>void read.refetch()}>{t.reload}</Button>;
@@ -41,22 +41,23 @@ export default function Assignments({requestId,organization}:{requestId:string;o
  const picked=Object.fromEntries(roles.map(role=>[role,chosen[role]??data[role]??null])) as Record<Role,string|null>;
  const reviewers=new Set([picked.assessor_id,picked.approver_id,picked.quality_reviewer_id].filter(Boolean));
  const complete=roles.every(role=>!!picked[role])&&reviewers.size===3;
- const waiting=data.assignment?.state==='pending'&&!operation.current;
+ const waiting=data.assignment?.state==='pending'&&!operation;
  const code=error instanceof ApiError?refusals.find(value=>value===error.code):undefined;
  const closed=!data.watch_id?(data.watch_context==='seller_base'?t.sellerBase:t.noWatch):people.length<3?t.noStaff:null;
  async function save(){
-  if(!operation.current){
+  let op=operation;
+  if(!op){
    if(!data||!complete)return;
-   operation.current={key:crypto.randomUUID(),body:{request_revision:data.request_revision,expected_binding_revision:data.binding_revision,...picked} as Body};
+   op={key:crypto.randomUUID(),body:{request_revision:data.request_revision,expected_binding_revision:data.binding_revision,...picked} as Body};
+   setOperation(op);
   }
   setBusy(true);setError(null);setUncertain(true);
   try{
-   const op=operation.current;
    await authenticatedRequest<Assignment>(path(requestId,organization),{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':op.key},body:JSON.stringify(op.body),accessFingerprint:fingerprint??undefined});
-   operation.current=null;setUncertain(false);setChosen({});
+   setOperation(null);setUncertain(false);setChosen({});
   }catch(e){
    setError(e);
-   if(e instanceof ApiError&&e.status<500){operation.current=null;setUncertain(false);}
+   if(e instanceof ApiError&&e.status<500){setOperation(null);setUncertain(false);}
   }finally{setBusy(false);void read.refetch();}
  }
  return <section className="bd-form" aria-label={t.title}><h3 className="bt-heading">{t.title}</h3><p className="bt-text">{t.body}</p>

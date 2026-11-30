@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Button, Select, State, StatusBadge, formatDate } from '@beirut-time/ui/foundation';
 import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
@@ -26,7 +26,7 @@ const signedOut=(error:unknown)=>error instanceof ApiError&&error.status===401;
 export default function LinkWatch({requestId,onDenied}:{requestId:string;onDenied:()=>void}){
  const locale=useLocale(),t=words[locale==='ar'?'ar':'en'],access=useAccessContext(),fingerprint=access.fingerprint;
  const[chosen,setChosen]=useState<string|null>(null),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState<unknown>(null);
- const operation=useRef<{key:string;body:{order_id:string;request_revision:number;expected_binding_revision:number}}|null>(null);
+ const[operation,setOperation]=useState<{key:string;body:{order_id:string;request_revision:number;expected_binding_revision:number}}|null>(null);
  const choices=useQuery({queryKey:['customization-watch-link',fingerprint,requestId],enabled:!!fingerprint,retry:false,
   queryFn:({signal})=>authenticatedRequest<Choices>(`${root}/${encodeURIComponent(requestId)}`,{signal,accessFingerprint:fingerprint??undefined})});
  const watches=choices.data?.watches??[];
@@ -36,27 +36,28 @@ export default function LinkWatch({requestId,onDenied}:{requestId:string;onDenie
  const ended=signedOut(choices.error);
  useEffect(()=>{if(ended)onDenied();},[ended,onDenied]);
  async function link(){
-  if(!operation.current){
+  let op=operation;
+  if(!op){
    const current=choices.data,order=watches.find(item=>item.order_id===chosen);
    if(!current||!order)return;
-   operation.current={key:crypto.randomUUID(),body:{order_id:order.order_id,request_revision:current.request_revision,expected_binding_revision:current.binding_revision}};
+   op={key:crypto.randomUUID(),body:{order_id:order.order_id,request_revision:current.request_revision,expected_binding_revision:current.binding_revision}};
+   setOperation(op);
   }
   setBusy(true);setError(null);setUncertain(true);
   try{
-   const op=operation.current;
    await authenticatedRequest<Link>(`${root}/${encodeURIComponent(requestId)}`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':op.key},body:JSON.stringify(op.body),accessFingerprint:fingerprint??undefined});
-   operation.current=null;setUncertain(false);setChosen(null);
+   setOperation(null);setUncertain(false);setChosen(null);
   }catch(e){
    if(signedOut(e)){onDenied();return;}
    setError(e);
-   if(e instanceof ApiError&&e.status<500){operation.current=null;setUncertain(false);}
+   if(e instanceof ApiError&&e.status<500){setOperation(null);setUncertain(false);}
   }finally{setBusy(false);void choices.refetch();}
  }
  if(ended||(choices.data&&choices.data.watch_context!=='owned_watch'))return null;
  if(choices.isPending)return <State kind="loading" title={t.title} body={t.loading}/>;
  if(!choices.data)return <State kind="error" title={t.title} body={t.unavailable}><Button raised variant="outline" onClick={()=>void choices.refetch()}>{t.reload}</Button></State>;
  const data=choices.data,linkedIndex=watches.findIndex(item=>item.watch_id===data.watch_id);
- const waiting=data.link?.state==='pending'&&!operation.current;
+ const waiting=data.link?.state==='pending'&&!operation;
  const code=error instanceof ApiError?refusals.find(name=>name===error.code):undefined;
  return <section aria-label={t.title} className="request-form"><h3 className="bt-heading">{t.title}</h3><p className="bt-text">{t.body}</p>
   {data.watch_id&&<p className="bt-text" role="status"><StatusBadge tone="success">{t.linked}</StatusBadge> {t.linkedBody} <bdi>{linkedIndex>=0?label(watches[linkedIndex],linkedIndex):t.watch}</bdi></p>}
