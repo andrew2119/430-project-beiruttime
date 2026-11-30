@@ -74,21 +74,6 @@
       "web/app/internal/error.tsx": {
         "flat-action": 1
       },
-      "web/features/auction-management/bid-slot.tsx": {
-        "root-import": 1
-      },
-      "web/features/auction-management/notices-slot.tsx": {
-        "flat-action": 3,
-        "root-import": 1
-      },
-      "web/features/auction-management/studio.tsx": {
-        "flat-action": 8,
-        "root-import": 1
-      },
-      "web/features/auction-policy/panel.tsx": {
-        "flat-action": 1,
-        "root-import": 1
-      },
       "web/features/auction-policy/prebid-slot.tsx": {
         "root-import": 1
       },
@@ -352,13 +337,6 @@
       },
       "web/features/private-inspection/view.tsx": {
         "flat-action": 11
-      },
-      "web/features/proxy-bid/buyer-workspace.tsx": {
-        "flat-action": 6,
-        "root-import": 1
-      },
-      "web/features/proxy-bid/proxy-bid.tsx": {
-        "root-import": 1
       },
       "web/features/quality/view.tsx": {
         "flat-action": 7
