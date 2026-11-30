@@ -31,7 +31,7 @@ def create_app(settings=None):
     @asynccontextmanager
     async def lifespan(app):
         clients = {name: DependencyClient(name, os.environ.get(name.upper() + '_API_URL', 'http://' + name + ':8000'), timeout=1.2, concurrency=4)
-                   for name in ('identity', 'pricing', 'orders', 'auction', 'trust')}
+                   for name in ('identity', 'pricing', 'orders', 'auction', 'trust', 'catalog')}
         for name, client in clients.items():
             setattr(app.state, name, client)
         try:
