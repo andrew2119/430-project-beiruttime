@@ -3,13 +3,16 @@ import { expect, it, vi } from 'vitest';
 import { DecisionHistory, type Decision } from './history';
 const state = vi.hoisted(() => ({ slots: [] as unknown[], index: 0, request: vi.fn(), file: vi.fn(),
   evidence: { data: { items: [] as { id: string; kind: 'identity' | 'possession'; size: number }[] }, isError: false, error: null as Error | null, isPending: false, refetch: vi.fn() },
+  choices: { data: { assigned: [], waiting: [{ application_id: 'test-application', applicant_name: 'Test applicant', submitted_at: '2026-11-17T10:00:00Z' }],
+    reviews: [{ review_id: 'test-review', revision: 3, state: 'pending', reviewer_id: 'test-reviewer', applicant_name: 'Test applicant', reviewer_name: 'Test reviewer' }],
+    reviewers: [{ reviewer_id: 'test-reviewer', name: 'Test reviewer' }] }, isError: false, error: null as Error | null, isPending: false, refetch: vi.fn() },
   detail: { data: { application_id: 'private-application', revision: 3, application_revision: 2, history: [] as Decision[], history_total: 0 }, isError: false, error: null as Error | null, isPending: false, refetch: vi.fn() } }));
 vi.mock('react', async original => ({ ...await original<typeof import('react')>(), useEffect: () => {},
   useState: (initial: unknown) => { const i = state.index++; if (!(i in state.slots)) state.slots[i] = initial;
     return [state.slots[i], (next: unknown) => { state.slots[i] = typeof next === 'function' ? next(state.slots[i]) : next; }]; },
 }));
 vi.mock('./reads', () => ({ reviewQueueRead: vi.fn(), useBusinessRead: ({queryKey}: {queryKey: string[]}) =>
-  queryKey[1] === 'review' ? state.detail : queryKey[1] === 'evidence' ? state.evidence : {data: {items: [{id:'test-review',state:'pending'}], total:1, page:1, page_size:25}, refetch:vi.fn()} }));
+  queryKey[1] === 'review-choices' ? state.choices : queryKey[1] === 'review' ? state.detail : queryKey[1] === 'evidence' ? state.evidence : {data: {items: [{id:'test-review',state:'pending'}], total:1, page:1, page_size:25}, refetch:vi.fn()} }));
 vi.mock('./transport', () => ({ businessRequest: state.request, businessFile: state.file }));
 vi.mock('@/shell/access-context', () => ({useAccessContext: () => ({fingerprint:'test-access'})}));
 vi.mock('@/features/identity/session', () => ({useSession: () => ({principal:{permissions:['identity.private-seller.assign']}})}));
@@ -106,7 +109,7 @@ it.each([new TypeError('Unavailable'), new ApiError(403, 'denied', '')])('shows 
   (open.props.onClick as () => void)();
   const nodes = render();
   expect(nodes.some(node => node.props.error === error)).toBe(true);
-  expect(nodes.some(node => node.type === CommandForm && node.key === 'test-review:4')).toBe(false);
+  expect(nodes.some(node => node.type === CommandForm && String(node.key).startsWith('test-review'))).toBe(false);
   const retry = nodes.find(node => node.props.children === 'Try again' && typeof node.props.onClick === 'function')!;
   (retry.props.onClick as () => void)();
   await Promise.resolve();
@@ -130,7 +133,8 @@ it.each([
   const initial = render();
   const editor = initial.find(node => node.type === CommandForm)!;
   expect(initial.some(node => node.type === DecisionHistory)).toBe(true);
-  expect(initial.some(node => node.props.children === 'private-application')).toBe(true);
+  expect(initial.some(node => node.props.children === 'Test applicant')).toBe(true);
+  expect(initial.some(node => node.props.children === 'private-application')).toBe(false);
   const operation = new BusinessOperation();
   if (pending) {
     const data = new FormData(); data.set('application_revision', '2'); data.set('state', 'approved'); data.set('reason', 'Private proof checked');
@@ -147,7 +151,7 @@ it.each([
   const denied = render();
   expect(denied.some(node => node.type === CommandForm && node.key === editor.key)).toBe(false);
   expect(denied.some(node => node.type === DecisionHistory)).toBe(false);
-  expect(denied.some(node => node.props.children === 'private-application')).toBe(false);
+  expect(denied.some(node => node.props.children === 'Test applicant')).toBe(false);
   expect(denied.some(node => node.props.children === 'Identity evidence')).toBe(false);
   expect(denied.some(node => node.props.children === 'Download private evidence')).toBe(false);
   expect(denied.some(node => node.type === PendingRecovery)).toBe(pending);
@@ -159,4 +163,32 @@ it.each([
     await expect(operation.recover()).resolves.toMatchObject({ operation_state: 'committed', operation_id: operation.id });
     expect(state.request.mock.calls[1]).toEqual(original);
   }
+});
+
+it('sends the revision the coordinator saw, not one a reload brought in', async () => {
+  state.slots = []; state.request.mockReset(); state.request.mockResolvedValue({ revision: 4, state: 'pending' });
+  const render = () => { state.index = 0; return elements(VerificationDesk()); };
+  const first = render().filter(node => node.type === CommandForm)[1]!;
+  (first.props.onChange as (event: unknown) => void)({ target: { name: 'review' } });
+  const before = state.choices.data;
+  state.choices.data = { ...before, reviews: before.reviews.map(review => ({ ...review, revision: 4 })) };
+  const form = render().filter(node => node.type === CommandForm)[1]!;
+  const data = new FormData(); data.set('review', 'test-review'); data.set('reviewer', 'test-reviewer'); data.set('reason', 'Independent review assignment');
+  await (form.props.submit as Parameters<typeof CommandForm>[0]['submit'])(data, new BusinessOperation());
+  const sent = state.request.mock.calls[0]![1] as { body: string };
+  expect(JSON.parse(sent.body)).toMatchObject({ revision: 3, reviewer_id: 'test-reviewer' });
+  state.choices.data = before;
+});
+
+it('closes the open record when the names are refused', () => {
+  state.slots = []; state.detail.isError = false; state.detail.error = null; state.evidence.isError = false; state.evidence.error = null;
+  const render = () => { state.index = 0; return elements(VerificationDesk()); };
+  (render().find(node => node.props.variant === 'outline')!.props.onClick as () => void)();
+  expect(render().some(node => node.type === DecisionHistory)).toBe(true);
+  const error = new ApiError(403, 'denied', '');
+  state.choices.isError = true; state.choices.error = error;
+  const denied = render();
+  expect(denied.some(node => node.type === DecisionHistory)).toBe(false);
+  expect(denied.some(node => node.props.error === error)).toBe(true);
+  state.choices.isError = false; state.choices.error = null;
 });

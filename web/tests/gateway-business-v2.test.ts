@@ -9,6 +9,7 @@ const calls = [
   ['GET', '/v2/businesses', 'features/business/directory.tsx:41', ['public']],
   ['GET', '/v2/businesses/manage/records', 'features/business/directory.tsx:46', ['operator']],
   ['GET', `/v2/businesses/${id}/memberships`, 'features/business/platform-membership.tsx:35', ['dealer', 'brand', 'operator']],
+  ['GET', '/v2/private-review-choices', 'features/business/choices.ts:30', ['operator']],
   ['GET', '/v2/private-reviews', 'features/business/reads.ts:25', ['operator']],
   ['GET', '/v2/private-reviews/mine', 'features/business/reads.ts:30', ['buyer', 'private_seller', 'operator']],
   ['GET', `/v2/private-reviews/${id}`, 'features/business/review-history.tsx:19', ['buyer', 'private_seller', 'operator']],
