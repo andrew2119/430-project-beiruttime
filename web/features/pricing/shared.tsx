@@ -23,7 +23,7 @@ export function PrivateGate({children,next}:{children:ReactNode;next:string}) {
   if(session) return children;
   if(state==='restoring') return <Loading/>;
   if(state==='unavailable') return <State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button raised variant="outline" onClick={()=>void refreshSession().catch(()=>null)}>{t.retry}</Button></State>;
-  return <State title={t.signIn} body={t.signInBody}><ButtonLink raised href={signInHref(next,locale)}>{t.signIn}</ButtonLink></State>;
+  return <State title={t.signIn} body={t.signInBody}><ButtonLink raised href={signInHref(next,locale)}>{t.signIn}</ButtonLink><ButtonLink raised variant="outline" href={`/${locale}/help#help-buyer`}>{t.buyingHelp}</ButtonLink></State>;
 }
 /** One plain refusal: what happened, who can help, and Try again only when it can work. */
 export function Failure({error,retry,next='/prices'}:{error:unknown;retry?:()=>void;next?:string}) {
