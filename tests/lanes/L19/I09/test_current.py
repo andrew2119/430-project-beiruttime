@@ -241,3 +241,68 @@ async def test_without_its_key_the_module_is_unavailable(identity, monkeypatch):
     for response in (await identity.client.get('/v1/two-factor', headers=seller),
                      await identity.command(seller, 'enroll', 0, current_password=PASSWORD)):
         assert response.status_code == 503 and response.json() == {'error': {'code': 'unavailable'}}
+
+
+async def business_person(identity, email, organization, permissions):
+    """A signed-in person who works for one business with the given permissions there."""
+    subject, headers = await identity.account(email, role=None)
+    await identity.app.state.pool.execute(
+        'INSERT INTO identity_access_grants (id, subject_id, organization_id, role, permissions) '
+        "VALUES ($1, $2, $3, 'business_staff', $4)", uuid4(), subject, organization, permissions)
+    return subject, headers
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('database_access', ['core-only'], indirect=True)
+async def test_only_the_business_owner_gets_and_spends_a_business_payout_proof(identity):
+    business, other = uuid4(), uuid4()
+    _, owner = await business_person(identity, 'owner@example.test', business, ['business.staff.manage'])
+    secret, factor = await identity.enabled(owner)
+    code = totp(secret, identity.now[0] // 30)
+    # The owner's proof is for their own business only, and only for its payout account.
+    for scope in ({'action': 'business_payout', 'organization_id': str(other)},
+                  {'action': 'seller_payout', 'organization_id': str(business)},
+                  {'action': 'seller_payout'}, {'action': 'business_payout'}):
+        refused = await identity.command(owner, 'prove', factor, proof=code, current_password=PASSWORD,
+                                         record_id='business-recipient', record_revision=0, **scope)
+        assert refused.status_code == 403 and refused.json() == {'error': {'code': 'denied'}}, scope
+    proof = await identity.command(owner, 'prove', factor, proof=code, current_password=PASSWORD,
+                                   action='business_payout', organization_id=str(business),
+                                   record_id='business-recipient', record_revision=0)
+    assert proof.status_code == 200 and proof.json()['state'] == 'proved', proof.text
+    body = {'operation_id': 'recipient-' + uuid4().hex, 'record_id': 'business-recipient', 'record_revision': 0,
+            'proof_id': proof.json()['proof_id']}
+    signed = {**owner, **identity.signed()}
+    # Spent only for the business it was issued for: not as a private payout, not for another business.
+    for wrong in ({}, {'organization_id': str(other)}):
+        refused = await identity.client.post('/internal/v1/two-factor/consume', headers=signed,
+                                             json={**body, 'operation_id': 'recipient-' + uuid4().hex, **wrong})
+        assert refused.status_code == 403, wrong
+    spent = await identity.client.post('/internal/v1/two-factor/consume', headers=signed,
+                                       json={**body, 'organization_id': str(business)})
+    assert spent.status_code == 200 and spent.json()['state'] == 'consumed', spent.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('database_access', ['core-only'], indirect=True)
+async def test_business_staff_without_the_owner_permission_get_no_payout_proof(identity):
+    business = uuid4()
+    _, staff = await business_person(identity, 'staff@example.test', business,
+                                     ['business.stock.write', 'business.records.read'])
+    secret, factor = await identity.enabled(staff)
+    refused = await identity.command(staff, 'prove', factor, proof=totp(secret, identity.now[0] // 30),
+                                     current_password=PASSWORD, action='business_payout',
+                                     organization_id=str(business), record_id='business-recipient',
+                                     record_revision=0)
+    assert refused.status_code == 403 and refused.json() == {'error': {'code': 'denied'}}
+    # A revoked owner grant is no longer the owner.
+    _, former = await business_person(identity, 'former@example.test', business, ['business.staff.manage'])
+    await identity.app.state.pool.execute(
+        "UPDATE identity_access_grants SET revoked_at=now() WHERE organization_id=$1 AND 'business.staff.manage'=ANY(permissions)",
+        business)
+    secret, factor = await identity.enabled(former)
+    refused = await identity.command(former, 'prove', factor, proof=totp(secret, identity.now[0] // 30),
+                                     current_password=PASSWORD, action='business_payout',
+                                     organization_id=str(business), record_id='business-recipient',
+                                     record_revision=0)
+    assert refused.status_code == 403
