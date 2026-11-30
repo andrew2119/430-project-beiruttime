@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { finishTimedMotion, settleHeaderFold } from './header-fold';
-import { PHONE_WIDTH } from '../visual/at-rest';
+import { PAGE_HEADING, PHONE_WIDTH } from '../visual/at-rest';
 
 /**
  * Opening a page on a slow runner.
@@ -18,8 +18,7 @@ import { PHONE_WIDTH } from '../visual/at-rest';
 /** How long opening a route waits for each sign that the page has arrived. */
 export const ROUTE_OPEN_WAIT_MS = 15_000;
 
-/** The page heading inside the main region, which every page draws once it has arrived. */
-export const PAGE_HEADING = '#main-content .bt-page h1';
+export { PAGE_HEADING };
 
 /** Opens a route, proves it answered, and waits, long enough to outlast a held main thread, for it to arrive and rest. */
 export async function openRoute(page: Page, path: string) {
