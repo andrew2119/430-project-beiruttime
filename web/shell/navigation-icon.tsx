@@ -15,6 +15,7 @@ export const navigationIcons = {
   'l08-requests': {icon:ClipboardList, motion:'arrive'}, 'operator-desk': {icon:LayoutDashboard, motion:'notice'}, moderation: {icon:ShieldCheck, motion:'confirm'},
   'business-intake': {icon:Building2, motion:'reveal'}, 'brand-options': {icon:SlidersHorizontal, motion:'adjust'}, 'official-services': {icon:Wrench, motion:'wind'},
   'l13-withdrawals': {icon:ClipboardList, motion:'notice'},
+  'l20-passports': {icon:ShieldCheck, motion:'confirm'},
   'brand-quotes': {icon:CircleDollarSign, motion:'balance'},
   offers: {icon:ShoppingBag, motion:'balance'},
   'repair-quotes': {icon:Wrench, motion:'adjust'},
