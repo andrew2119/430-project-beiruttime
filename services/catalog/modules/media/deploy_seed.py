@@ -99,7 +99,10 @@ async def needs_photo(tx, listing, lock=False) -> str | None:
 async def apply(settings):
     if not demo_seed.enabled():
         return {"skipped": "switch"}
-    counts, pending = {"attached": 0, "unchanged": 0, **dict.fromkeys(REASONS, 0)}, []
+    # Every run reports the same counts, so a rerun is comparable with the run before it.
+    counts = {"attached": 0, "unchanged": 0, "photos_waiting": 0, "published": 0, "orders_waiting": 0,
+              **dict.fromkeys(REASONS, 0)}
+    pending = []
     async with demo_seed.transaction(settings.database_url, "catalog-media") as tx:
         for listing in demo_seed.listings():
             need = await needs_photo(tx, listing)
