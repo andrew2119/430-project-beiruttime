@@ -122,6 +122,17 @@ for(const locale of ['en','ar'] as const)for(const width of WIDTHS){
   await expect(panel,'the panel stays closed').toHaveCount(0);
   await expect(page.locator('.lab-reopen'),'the reopen button shows').toBeVisible();
   expect(await covers(page),'the launch row alone covers nothing').toEqual([]);
+  // Opening a sample tab, as the kit does, is no arrival on the kit: the closed panel stays closed
+  // in the kit tab and in the new tab, which share it.
+  const tab=await page.context().newPage();
+  await tab.setViewportSize(size);
+  await serve(tab);
+  await tab.goto(`/${locale}/sample-tabs#set=demo&role=buyer`);
+  await expect(tab.locator('.lab-launcher'),'the Lab shows in the sample tab').toBeVisible();
+  await tab.waitForTimeout(1500);
+  await expect(tab.locator('.lab-panel'),'the panel stays closed in the sample tab').toHaveCount(0);
+  await expect(panel,'the panel stays closed on the kit page').toHaveCount(0);
+  await tab.close();
   await page.locator('.lab-reopen').click();
   await expect(panel,'the panel opens again in one click').toBeVisible();
  });
