@@ -10,13 +10,13 @@ const COPY = {
   en: {
     menu: 'Open navigation',
     drawer: 'Navigation',
-    about: 'Your next chapter, carefully considered.',
+    about: 'Our perspective',
     account: 'A place for your next chapter.',
   },
   ar: {
     menu: 'افتح قائمة التنقل',
     drawer: 'التنقل',
-    about: 'فصلك القادم، باختيار مدروس.',
+    about: 'رؤيتنا',
     account: 'مساحة لفصلك القادم.',
   },
 } as const;
