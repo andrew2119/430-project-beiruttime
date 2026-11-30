@@ -13,12 +13,12 @@ const BUYER = '4d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d', SELLER = '9a1b2c3d-4e5f-4a
 const session = { access_token: 'test-token', token_type: 'Bearer', expires_in: 900, account: { id: BUYER, email: 'buyer@example.test', display_name: 'Test Buyer' }, principal: { actor: { subject_id: BUYER, session_id: 'session-1', organization_id: null }, roles: ['buyer', 'private_seller'], permissions: [], organizations: [], organization_grants: [] }, access_fingerprint: 'fingerprint-1' };
 const thread = { id: 'l-watch-1-buyer', kind: 'listing', subject_id: 'watch-1', watch_id: 'watch-1', organization_id: null, revision: 3, source_revision: 1, quote_revision: null, policy_revision: 1, original_work_id: null, active_support: false, paid_held: false, context: { role: 'buyer', watch_title: 'Steel diver 1', counterpart: 'Hamra Time House' } };
 // A small solid picture standing in for a member's watch photo.
-const PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGPIa5qGFTEMpAQAZrFJIYyqYIwAAAAASUVORK5CYII=', 'base64');
+const PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAUAAAADwCAIAAAD+Tyo8AAACHUlEQVR42u3TQQ0AIAwAMZShCD3omYF9pwcR7LOkSRVccqsygKGWBGBgwMCAgcHAgIEBAwMGBgMDBgYMDAYGDAwYGDAwGBgwMGBgwMBgYMDAgIHBwICBAQMDBgYDAwYGDAwYGAwMGBgwMBgYMDBgYMDAYGDAwEDLwPdsYCgDg4EBAwMGBgMDBgYMDBgYDAwYGDAwGBgwMGBgwMBgYMDAgIEBA4OBAQMDBgYDAwYGDAwYGAwMGBgwMGBgMDBgYMDAYGDAwICBAQODgQEDAwYGA6sABgYMDBgYDAwYGDAwYGAwMGBgwMBgYMDAgIEBA4OBAQMDBgYMDAYGDAwYGAwMGBgwMGBgMDBgYMDAgIHBwICBAQODgQEDAwYGDAwGBgwMGBgMDBgYMDBgYDAwYGDAwICBwcCAgQEDg4EBAwMGBgwMBgYMDBgYMDAYGDAwYGAwMGBgwMCAgcHAgIEBAwMGBgMDBgYMDAYGDAwYGDAwGBgwMGBgMDBgYMDAgIHBwICBAQMDBgYDAwYGDAwGBgwMGBgwMBgYMDBgYMDAYGDAwICBwcCAgQEDAwYGAwMGBgwMBpYADAwYGDAwGBgwMGBgwMBgYMDAwO/AlQEMZWAwMGBgwMBgYMDAgIEBA4OBAQMDBgYDAwYGDAwYGAwMGBgwMGBgMDBgYMDAYGDAwICBAQODgQEDAwYGDAwGBgwMGBgMDBgYMDBgYDAwYGCgxQPIssiZCjlzHgAAAABJRU5ErkJggg==', 'base64');
 const message = (sequence: number, mine: boolean, body: string, photo: object | null = null) => ({ sequence, actor_id: mine ? BUYER : SELLER, mine, body, sent_at: '2026-11-28T09:0' + sequence + ':00Z', preview: body, correction_required: false, photo });
 
 async function serve(page: Page, signedIn = true) {
   const sent: Record<string, unknown>[] = [];
-  const items = [message(1, true, 'Is the original box included?'), message(2, false, 'Yes, the box and papers come with it.', { id: 'photo-1', width: 8, height: 6 })];
+  const items = [message(1, true, 'Is the original box included?'), message(2, false, 'Yes, the box and papers come with it.', { id: 'photo-1', width: 320, height: 240 })];
   await page.route((url) => url.pathname.startsWith(`${api}/identity/`) || url.pathname.startsWith(messages), async (route) => {
     const request = route.request(), path = new URL(request.url()).pathname, method = request.method();
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });

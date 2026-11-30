@@ -8,8 +8,8 @@ import { shot } from '../visual/shot';
  * Two watches now sit side by side at 390, every label keeps whole words, and price and sale type lead the table.
  */
 const COPY = {
-  en: { open: 'Compare', table: 'Watches side by side', price: 'Price', mode: 'Sale type', fixed: 'Fixed price', auction: 'Auction', bidding: 'Auction: bidding details are on the watch page', amount: '4,200.00 USD' },
-  ar: { open: 'قارن', table: 'الساعات جنباً إلى جنب', price: 'السعر', mode: 'نوع البيع', fixed: 'سعر ثابت', auction: 'مزاد', bidding: 'مزاد: تفاصيل المزايدة في صفحة الساعة', amount: '' },
+  en: { open: 'Compare', table: 'Watches side by side', price: 'Price', mode: 'Sale type', fixed: 'Fixed price', auction: 'Auction', bidding: 'Auction: bidding details are on the watch page', amount: '4,200.00 USD', remove: 'Remove' },
+  ar: { open: 'قارن', table: 'الساعات جنباً إلى جنب', price: 'السعر', mode: 'نوع البيع', fixed: 'سعر ثابت', auction: 'مزاد', bidding: 'مزاد: تفاصيل المزايدة في صفحة الساعة', amount: '', remove: 'إزالة' },
 } as const;
 
 for (const locale of ['en', 'ar'] as const) for (const screen of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) test(`two compared watches show price and sale type side by side (${locale}, ${screen.width} wide)`, async ({ page }) => {
@@ -46,5 +46,9 @@ for (const locale of ['en', 'ar'] as const) for (const screen of [{ width: 1440,
   // A label that keeps whole words never needs more room than its column gives it.
   const overflowing = await dialog.locator('tbody th[scope="row"]').evaluateAll((cells) => cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent));
   expect(overflowing).toEqual([]);
+  // The narrow watch columns once cut the remove label short; the visible word now fits its button.
+  const removers = dialog.locator('tfoot button');
+  await expect(removers).toHaveText([t.remove, t.remove]);
+  expect(await removers.evaluateAll((buttons) => buttons.filter((button) => button.scrollWidth > button.clientWidth + 1).length)).toBe(0);
   await shot(page, `census-f13-compare-phone-${locale}-${screen.width}`);
 });

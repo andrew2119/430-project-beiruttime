@@ -132,6 +132,7 @@
   "compare": "Compare watches",
   "compareHelp": "Choose up to three public watches. Availability is checked again while comparing.",
   "removeComparison": "Remove from comparison",
+  "removeShort": "Remove",
   "similar": "Similar watches",
   "similarBasis": "Matching uses the same brand among the first available search results.",
   "noSimilar": "No matching watches in the current results.",
