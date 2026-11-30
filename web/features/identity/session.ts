@@ -34,6 +34,11 @@ let signInFlight: Promise<Session> | null = null;
 let restoreState: 'restoring' | 'signed-out' | 'unavailable' | 'authenticated' = 'restoring';
 const listeners = new Set<() => void>();
 let channel: BroadcastChannel | null = null;
+let watchingReturn = false;
+/** A restore that failed for want of a connection tries again by itself when the connection returns. */
+function retryWhenBackOnline() {
+  if (restoreState === 'unavailable' && !leaving) void refreshSession({ quiet: true }).catch(() => null);
+}
 function publish(session: Session | null) {
   current = session;
   restoreState = session ? 'authenticated' : 'signed-out';
@@ -42,6 +47,7 @@ function publish(session: Session | null) {
 }
 function broadcast() { channel?.postMessage('signed-out'); }
 function setup() {
+  if (!watchingReturn && typeof window !== 'undefined' && typeof window.addEventListener === 'function') { watchingReturn = true; window.addEventListener('online', retryWhenBackOnline); }
   const name = scoped('bt-identity-v1');
   if (channel?.name !== name && typeof BroadcastChannel !== 'undefined') {
     channel?.close();

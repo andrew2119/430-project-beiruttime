@@ -6,8 +6,8 @@ import { writeSearch, type SearchState } from './url-state';
 
 /**
  * One read definition per kind of public watch answer. The watch page, a card's seller line, the
- * comparison tray and a warm from a link all ask the same question under the same key, so whichever
- * asks first answers the others. Each kind has one freshness clock.
+ * comparison tray, the auction pages, the buyer's activity and a warm from a link all ask the same
+ * question under the same key, so whichever asks first answers the others. Each kind has one freshness clock.
  */
 export const watchRead = definePageRead({
   key:(id:string)=>['discovery.watch.v1',id], warm:'safe', fresh:'moment',
