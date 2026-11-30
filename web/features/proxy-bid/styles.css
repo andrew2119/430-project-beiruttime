@@ -5,7 +5,7 @@
 .buyer-activity { display:grid; gap:var(--ds-space-3); }
 .buyer-activity-row { display:grid; gap:var(--ds-space-3); padding-block:var(--ds-space-4); min-inline-size:0; border-block-start:1px solid var(--border); }
 .buyer-item-head { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-space-2); flex-wrap:wrap; }
-.buyer-item-name { font-weight:var(--ds-weight-strong); overflow-wrap:anywhere; }
+.buyer-reference { color:var(--muted-foreground); font-size:.6875rem; overflow-wrap:anywhere; }
 .buyer-activity bdi { overflow-wrap:anywhere; }
 .buyer-activity dl { margin:0; display:grid; gap:var(--ds-space-2); font-size:.8125rem; }
 .buyer-activity dl > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--ds-space-1) var(--ds-space-4); }

@@ -1,15 +1,40 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import './rebuilt.css';
 import { useRouter } from 'next/navigation';
-import { Button, ButtonLink, Card, Input, Segmented } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Fold, Input, Segmented, StatusBadge } from '@beirut-time/ui/foundation';
 import { request, ApiError } from '@/lib/api/client';
-import { beginSession, accountApi, landingPath, refreshSession, safeReturnPath, signOut, useSession, useSessionState } from './session';
-import type { Session } from '@contracts/contracts-identity/accounts';
+import { discoveryApi } from '@/features/discovery/api';
+import { ContactDetailsPanel } from '@/features/business/contacts';
+import { sellerApplicationRead } from './reads';
+import { usePageRead } from '@/lib/page-speed/read';
+import { beginSession, accountApi, refreshSession, safeReturnPath, signOut, useSession, useSessionState } from './session';
 import { ErrorNotice, useIdentityCopy } from './shared';
 
 type Mode = 'signin' | 'register' | 'recovery' | 'reset';
+/** A watch or checkout return address: `listing` names the public listing when the address carries one. */
+export type Reserve = { listing?: string };
+const textLink = 'font-semibold text-primary-ink underline underline-offset-4';
+const submitLabel = { signin:'signinSubmit', register:'registerSubmit', recovery:'recoverySubmit', reset:'resetSubmit' } as const;
+const listingId = /^[A-Za-z0-9_-]{1,64}$/;
+/** The address that has just registered here. Publishing a new session remounts the whole page, so the
+ * first-visit greeting cannot live in component state. It is dropped once the greeted page is left. */
+let signedUp: string | null = null;
+let welcomed = 0;
+const sameAddress = (value: string) => value.trim().toLowerCase();
+/** Reads a watch or checkout return address so the sign-in page can name what the person is reserving. */
+export function reserveFrom(next: string | null): Reserve | undefined {
+  // Only an address that signing in will really return to is named.
+  const address = new URL(safeReturnPath(next), 'https://return.invalid');
+  const path = address.pathname;
+  const watch = /^\/watches\/([^/]+)$/.exec(path)?.[1];
+  if (watch) return listingId.test(watch) ? { listing: watch } : {};
+  if (path !== '/checkout') return undefined;
+  const id = address.searchParams.get('listing_id');
+  return id && listingId.test(id) ? { listing: id } : {};
+}
 export default function AccountView({ initialMode = 'signin' }: { initialMode?: Mode }) {
   const session = useSession();
   const sessionState = useSessionState();
@@ -17,23 +42,40 @@ export default function AccountView({ initialMode = 'signin' }: { initialMode?: 
   const router = useRouter();
   const [revokeFailed,setRevokeFailed] = useState(false);
   const [revoking,setRevoking] = useState(false);
+  const [watch,setWatch] = useState<string|null>(null);
+  const [entry,setEntry] = useState<{mode:Mode|null; reserve?:Reserve}>({mode:null});
+  useEffect(()=>{
+    let alive = true;
+    queueMicrotask(()=>{
+      if(!alive) return;
+      const address = new URL(window.location.href).searchParams;
+      setEntry({mode: address.get('mode') === 'register' ? 'register' : null, reserve: reserveFrom(address.get('next'))});
+    });
+    return ()=>{alive = false;};
+  },[]);
+  const reserve = entry.reserve, listing = reserve?.listing;
+  useEffect(()=>{
+    if(!listing) return;
+    const abort = new AbortController();
+    discoveryApi.detail(listing, abort.signal).then(detail=>setWatch(detail.title || `${detail.brand} ${detail.model}`), ()=>undefined);
+    return ()=>abort.abort();
+  },[listing]);
   async function revoke() {
-    setRevoking(true);
+    setRevoking(true); signedUp = null;
     try {await signOut();setRevokeFailed(false);}
     catch {setRevokeFailed(true);}
     finally {setRevoking(false);}
   }
-  function authenticated(signed: Session) {
-    // A named next page wins; otherwise each person opens on their own start page.
-    const asked = new URL(window.location.href).searchParams.get('next');
-    const next = asked ? safeReturnPath(asked) : landingPath(signed);
+  function authenticated() {
+    const next = safeReturnPath(new URL(window.location.href).searchParams.get('next'));
     if(next !== '/account') router.push(`/${locale}${next}`);
   }
-  const access = JSON.stringify([session?.account.id, session?.access_fingerprint, sessionState]);
-  return <AccountContent key={access} initialMode={initialMode} session={session} sessionState={sessionState} revokeFailed={revokeFailed} revoking={revoking} revoke={revoke} authenticated={authenticated}/>;
+  // Nobody signed in is one standing: the sign-in check settling keeps what a visitor chose and typed.
+  const access = JSON.stringify([session?.account.id, session?.access_fingerprint, session ? sessionState : 'visitor', entry.mode]);
+  return <AccountContent key={access} initialMode={entry.mode ?? initialMode} session={session} sessionState={sessionState} revokeFailed={revokeFailed} revoking={revoking} revoke={revoke} authenticated={authenticated} reserve={reserve ? {watch} : undefined}/>;
 }
 
-function AccountContent({initialMode, session, sessionState, revokeFailed, revoking, revoke, authenticated}: {initialMode:Mode; session:ReturnType<typeof useSession>; sessionState:ReturnType<typeof useSessionState>; revokeFailed:boolean; revoking:boolean; revoke:()=>Promise<void>; authenticated:(signed:Session)=>void}) {
+function AccountContent({initialMode, session, sessionState, revokeFailed, revoking, revoke, authenticated, reserve}: {initialMode:Mode; session:ReturnType<typeof useSession>; sessionState:ReturnType<typeof useSessionState>; revokeFailed:boolean; revoking:boolean; revoke:()=>Promise<void>; authenticated:()=>void; reserve?:{watch:string|null}}) {
   const { locale, t } = useIdentityCopy();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [pending, setPending] = useState(false);
@@ -43,6 +85,14 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
   const heading = useRef<HTMLHeadingElement>(null);
   const [unresolved, setUnresolved] = useState(false);
   useEffect(()=>()=>{ operation.current=null; },[]);
+  const firstVisit = !!session && !!signedUp && signedUp === sameAddress(session.account.email);
+  useEffect(()=>{
+    // While the visitor is on the way back to another page, the greeting is kept for the account page.
+    if(!firstVisit || safeReturnPath(new URL(window.location.href).searchParams.get('next')) !== '/account') return;
+    welcomed++;
+    // A remount greets again within the same turn; only leaving the page drops the greeting.
+    return ()=>{ welcomed--; setTimeout(()=>{ if(!welcomed) signedUp=null; },0); };
+  },[firstVisit]);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (pending || unresolved) return;
     const form = event.currentTarget;
@@ -62,7 +112,9 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
     const {body,key,endpoint,authorization} = saved;
     setPending(true); setError(null); setMessage('');
     try {
-      if (endpoint === 'login' || endpoint === 'register') {authenticated(await beginSession(endpoint, body, key));}
+      if (endpoint === 'login' || endpoint === 'register') {
+        signedUp = endpoint === 'register' ? sameAddress(String(JSON.parse(body).email ?? '')) : null;
+        await beginSession(endpoint, body, key);authenticated();}
       else if(endpoint==='password' && unresolved) {
         try {await request(`${accountApi}/password`, {method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key,Authorization:authorization!},body});}
         catch (failure) {
@@ -78,6 +130,7 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
         requestAnimationFrame(()=>heading.current?.focus());
       }
     } catch (failure) {
+      if(endpoint === 'login' || endpoint === 'register') signedUp = null;
       if(operation.current !== saved) return;
       if(failure instanceof ApiError && failure.status>=400 && failure.status<500 && ![408,429].includes(failure.status)
           && (endpoint!=='password' || failure.code==='invalid_credentials' || !unresolved && failure.status!==401)) {operation.current=null;setUnresolved(false);} else setUnresolved(true);
@@ -104,26 +157,62 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
       body:JSON.stringify({current_password:data.get('current_password'),new_password:data.get('new_password')})};
     await send(form);
   }
+  const reserving = !session && reserve;
+  const title = session ? (firstVisit ? t.welcomeNew : t.welcome)
+    : reserving ? (reserve.watch ? t.reserveTitle.replace('{watch}', reserve.watch) : t.reserveGeneric) : t.title;
+  const creating = mode === 'register' || mode === 'reset';
 
-  return <PageFrame><noscript><p className="identity-demo">{t.javascriptRequired}</p></noscript><PageHeader title={session ? t.welcome : t.title} count={t.intro}/>
+  return <PageFrame><noscript><p className="identity-demo">{t.javascriptRequired}</p></noscript><PageHeader lead={t.eyebrow} title={title} count={reserving ? t.reserveIntro : t.intro}/>
     <PageBody><div className="account-grid"><div className="account-stack">
       <Card><h2 ref={heading} tabIndex={-1}>{session ? t.profile : t[mode]}</h2><div className="account-stack">
         {sessionState === 'restoring' && <p role="status">{t.loading}</p>}
-        {sessionState === 'unavailable' && <div className="account-feedback" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>void refreshSession().catch(setError)}>{t.retry}</Button></div>}
-        {session ? <div className="account-stack"><p>{session.account.display_name}</p><p><bdi>{session.account.email}</bdi></p><div className="account-actions"><ButtonLink href={`/${locale}/seller/verification`}>{t.apply}</ButtonLink><ButtonLink variant="outline" href={`/${locale}/consent`}>{t.consent}</ButtonLink></div><Button variant="outline" disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div> : <>
+        {sessionState === 'unavailable' && <div className="account-feedback" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>{setError(null);void refreshSession().catch(setError);}}>{t.retry}</Button></div>}
+        {session ? <div className="account-stack"><p>{session.account.display_name}</p><p><bdi>{session.account.email}</bdi></p><div className="account-actions"><SellerOffer key={session.access_fingerprint} fingerprint={session.access_fingerprint}/></div><p><Link className={textLink} href={`/${locale}/consent`}>{t.consentLink}</Link></p><Button variant="outline" disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div> : <>
           <div className="identity-tabs" inert={pending}><Segmented locale={locale} disabled={pending} value={mode} label={t.profile} options={(['signin','register','recovery'] as const).map(value=>({value,label:t[value]}))} onValueChange={value=>{setMode(value as Mode);setError(null);setMessage('');}}/></div>
+          {mode==='recovery' && <p className="identity-muted">{t.recoveryIntro}</p>}
           <form key={mode} method="post" onSubmit={submit} className="account-form" aria-busy={pending}>
             {mode==='register' && <Input label={t.name} name="display_name" autoComplete="name" required/>}
             {mode!=='reset' && <Input label={t.email} name="email" type="email" autoComplete="email" required/>}
             {mode==='reset' && <Input label={t.token} name="token" type="password" autoComplete="off"/>}
-            {mode!=='recovery' && <Input label={mode==='reset'?t.newPassword:t.password} name="password" type="password" autoComplete={mode==='signin'?'current-password':'new-password'} hint={t.passwordHint} required/>}
-            <Button type="submit" disabled={pending}>{pending?t.working:t.submit}</Button>
+            {mode!=='recovery' && <Input label={mode==='reset'?t.newPassword:t.password} name="password" type="password" autoComplete={mode==='signin'?'current-password':'new-password'} hint={creating ? t.passwordHint : undefined} required/>}
+            <Button type="submit" disabled={pending}>{pending?t.working:t[submitLabel[mode]]}</Button>
+            {mode==='register' && <p className="identity-muted">{t.termsLead} <Link className={textLink} href={`/${locale}/help#help-terms`}>{t.termsLink}</Link></p>}
           </form>
         </>}
         <ErrorNotice error={error}/>{unresolved&&<Button disabled={pending} onClick={()=>void send()}>{t.retry}</Button>}{message&&<p className="account-feedback" role="status">{t[message]}</p>}
         {revokeFailed&&<div className="account-feedback" role="alert"><p>{t.logoutFailed}</p><Button disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div>}
       </div></Card>
-      {session&&<Card><h2>{t.security}</h2><form method="post" onSubmit={password} className="account-form"><input type="hidden" autoComplete="username" value={session.account.email} readOnly/><Input label={t.currentPassword} type="password" name="current_password" autoComplete="current-password" required/><Input label={t.newPassword} type="password" name="new_password" autoComplete="new-password" hint={t.passwordHint} required/><Button type="submit" disabled={pending}>{pending?t.working:t.changePassword}</Button></form></Card>}
-    </div><aside className="account-stack"><Card><p className="eyebrow">{t.privacy}</p><h2>{t.privateSelling}</h2><p>{t.privateIntro}</p><p>{t.privacyBody}</p></Card><div className="identity-demo">{t.demo}</div></aside></div>
+      {session&&<SecurityCard><form method="post" onSubmit={password} className="account-form"><input type="hidden" autoComplete="username" value={session.account.email} readOnly/><Input label={t.currentPassword} type="password" name="current_password" autoComplete="current-password" required/><Input label={t.newPassword} type="password" name="new_password" autoComplete="new-password" hint={t.passwordHint} required/><Button type="submit" disabled={pending}>{pending?t.working:t.resetSubmit}</Button></form></SecurityCard>}
+      {session&&<section id="contact-details" aria-labelledby="contact-details-title" className="account-stack"><h2 id="contact-details-title">{t.contactsTitle}</h2><p className="identity-muted">{t.contactsIntro}</p><ContactDetailsPanel/></section>}
+    </div><aside className="account-stack">{session&&<Card><p className="eyebrow">{t.privacy}</p><h2>{t.privateSelling}</h2><p>{t.privateIntro}</p><p>{t.privacyBody}</p></Card>}<div className="identity-demo">{t.demo}</div></aside></div>
   </PageBody></PageFrame>;
+}
+
+/** Offers the private seller application, or the seller workspace once the application is approved.
+ * Neither is offered before the application has been read; a failed read leaves a plain way to private selling. */
+function SellerOffer({ fingerprint }: { fingerprint: string }) {
+  const { locale, t } = useIdentityCopy();
+  const { data, error } = usePageRead(sellerApplicationRead(fingerprint));
+  if (!data && !error) return null;
+  const approved = data?.application?.status === 'approved';
+  return <>{approved && <StatusBadge tone="success">{t.approved}</StatusBadge>}<ButtonLink variant={data ? 'default' : 'outline'} href={`/${locale}${approved ? '/seller/dashboard' : '/seller/verification'}`}>{approved ? t.openWorkspace : data ? t.apply : t.privateSelling}</ButtonLink></>;
+}
+
+/** Security: the two-factor page link and the change-password form behind its own button. */
+function SecurityCard({ children }: { children: ReactNode }) {
+  const { locale, t } = useIdentityCopy();
+  const [open, setOpen] = useState(false);
+  useEffect(()=>{
+    if(window.location.hash !== '#change-password') return;
+    let alive = true;
+    // The form is drawn after the session is restored, later than the browser's own jump to the address.
+    queueMicrotask(()=>{
+      if(!alive) return;
+      setOpen(true); document.getElementById('change-password')?.scrollIntoView?.();
+    });
+    return ()=>{alive = false;};
+  },[]);
+  return <section id="security" aria-labelledby="security-title"><Card><h2 id="security-title">{t.security}</h2>
+    <p><Link className={textLink} href={`/${locale}/account/security`}>{t.twoFactor}</Link></p>
+    <div id="change-password"><Fold label={t.changePassword} open={open} onOpenChange={setOpen}>{children}</Fold></div></Card></section>;
 }

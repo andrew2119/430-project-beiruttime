@@ -117,4 +117,4 @@ function Offers({initialListing}:{initialListing?:string}){
 }
 export default function OffersPage({initialListing:linked}:{initialListing?:string}){
  // Only a whole watch reference opens the offer form; any other link shows the person's offers.
- const session=useSession(),initialListing=linked&&validReference(linked)?linked:undefined;return <QuoteDesk kind="offers"><QuoteGate next={returnPath('/offers',initialListing?`listing=${encodeURIComponent(initialListing)}`:'')}>{session&&<Offers key={session.access_fingerprint} initialListing={initialListing}/>}</QuoteGate></QuoteDesk>;}
+ const session=useSession(),initialListing=linked&&validReference(linked)?linked:undefined;return <QuoteDesk kind="offers"><QuoteGate purpose="offers" listing={initialListing} next={returnPath('/offers',initialListing?`listing=${encodeURIComponent(initialListing)}`:'')}>{session&&<Offers key={session.access_fingerprint} initialListing={initialListing}/>}</QuoteGate></QuoteDesk>;}
