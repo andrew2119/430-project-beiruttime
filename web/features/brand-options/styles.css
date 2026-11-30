@@ -51,5 +51,7 @@
 .bo-private-images{display:flex;gap:var(--ds-space-3);flex-wrap:wrap}
 .bo-private-images img,.bo-private-images>.ui-skeleton{inline-size:7.5rem;block-size:7.5rem;object-fit:contain;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border)}
 @media(hover:hover) and (pointer:fine){.bo-option:hover{transform:translateY(-0.0625rem)}.bo-option:not([data-selected=true]):hover{box-shadow:var(--ds-shadow-medium)}}
+/* Press feedback starts on press-down and lets go on the settle curve. */
+.bo-option:active{transform:scale(.98);transition-duration:var(--bt-motion-none)}
 @container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-summary{position:static}.bo-binding{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.bo-option{transition-property:box-shadow;--bt-motion-kept-transition:var(--bt-motion-fast)}@media(hover:hover) and (pointer:fine){.bo-option:hover{transform:none}}}
+@media(prefers-reduced-motion:reduce){.bo-option{transition-property:box-shadow;--bt-motion-kept-transition:var(--bt-motion-fast)}@media(hover:hover) and (pointer:fine){.bo-option:hover{transform:none}}.bo-option:active{transform:none}}

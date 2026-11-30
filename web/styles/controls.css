@@ -128,11 +128,17 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: background-color var(--ds-motion-fast) var(--ease-standard);
+  transition: background-color var(--ds-motion-fast) var(--ease-standard), transform var(--ds-motion-fast) var(--ease-settle);
 }
 .ui-filter-chip-x svg { inline-size: 0.8125rem; block-size: 0.8125rem; }
 .ui-filter-chip-x:hover { background: color-mix(in oklab, var(--primary) 16%, transparent); }
 .ui-filter-chip-x:focus-visible { outline: 0.125rem solid var(--ring); outline-offset: 0; }
+.ui-filter-chip-x:active {
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  transform: scale(0.96);
+  transition-duration: var(--bt-motion-none);
+}
+@media (prefers-reduced-motion: reduce) { .ui-filter-chip-x:active { transform: none; } }
 .ui-filter-clear {
   flex: 0 0 auto;
   margin-inline-start: auto;

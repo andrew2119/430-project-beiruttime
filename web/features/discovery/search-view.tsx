@@ -13,6 +13,7 @@ import { hasRoute } from '@/registry-loader';
 import { authenticatedRequest, useBuyerSession } from '@/features/proxy-bid/session';
 import { formatMinor } from '@/features/proxy-bid/money';
 import { BusinessNote } from '@/shell/business-name';
+import { pressLook } from '@/lib/press-look';
 import { discoveryApi } from './api';
 import { auctionLine, beirutTime, boundedValue, cleanedSearch, defaults, exactMoney, fill, readSearch, saleModes, saleStateLabel, searchRangeError, sellerLine, sorts, writeSearch, type SearchState } from './url-state';
 import { Comparison, toggleComparison } from './compare';
@@ -105,7 +106,7 @@ export function GridSkeleton({label}:{label:string}) {
 function WatchCard({watch,eager,locale,t,warm,compared,full,toggle,reservation}:{watch:WatchSummary;eager:boolean;locale:Locale;t:Copy;warm:(id:string)=>void;compared:boolean;full:boolean;toggle:()=>void;reservation?:Reservation}) {
   const mode=watch.sale_mode==='auction'?t.auction:watch.sale_mode==='offer'?t.offer:t.fixed;
   return <Card className="discovery-listing">
-    <Link className="discovery-listing-link" onPointerEnter={()=>warm(watch.id)} onFocus={()=>warm(watch.id)} href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>
+    <Link className="discovery-listing-link" {...pressLook} onPointerEnter={()=>warm(watch.id)} onFocus={()=>warm(watch.id)} href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>
       <div className="discovery-listing-media"><PublicPhoto key={watch.thumbnail?.id??'missing'} photo={watch.thumbnail} fallback={t.noPhoto} eager={eager}/></div>
       <div className="discovery-listing-copy">
         <div className="discovery-listing-meta"><span>{watch.brand}</span><Badge>{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</div>
