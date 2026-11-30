@@ -190,6 +190,20 @@ async def test_choice_is_revision_bound_intent_and_unpublished_staff_read_is_pri
 
 
 @pytest.mark.asyncio
+async def test_saving_the_same_choice_again_tells_the_business_once(context):
+    store, request, authority = context
+    await directory.publish(BUSINESS, profile(), request, 'profile-0001')
+    body = directory.Choice(organization_id=BUSINESS, capability='maintenance',expected_revision=0,profile_revision=1)
+    first = await directory.choose(body, request, authority.actor, 'choice-00001')
+    told = [event.type for event in store.events]
+    assert told.count('service.directory-choice-saved.v2') == 1
+    repeat = body.model_copy(update={'expected_revision':1})
+    assert await directory.choose(repeat, request, authority.actor, 'choice-00002') == first
+    assert await directory.choose(repeat, request, authority.actor, 'choice-00002') == first
+    assert [event.type for event in store.events] == told
+
+
+@pytest.mark.asyncio
 async def test_movement_ownership_revision_replay_and_current_authority(context):
     store, request, authority = context
     first = await movement.publish(OPTION, option(), request, 'movement-0001')
