@@ -29,18 +29,9 @@ async function browserBar(page: Page) {
   return { metas, canvas };
 }
 
-/** Chooses dark on Settings. The choice is retried until the page takes it,
- *  because a click that lands before the page is interactive does nothing. */
-async function chooseDark(page: Page) {
-  await expect(async () => {
-    await page.locator('.bt-settings-themes button').nth(1).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 1000 });
-  }).toPass();
-}
-
 for (const theme of THEMES) test(`the browser bar is the ${theme} page colour from the first paint`, async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: 'bt-theme', value: theme, url: baseURL! }]);
-  await page.goto('/en/watches');
+  await page.goto('/en');
   const { metas, canvas } = await browserBar(page);
   expect(metas).toHaveLength(1);
   expect(metas[0].media).toBeNull();
@@ -51,7 +42,8 @@ test('changing the theme repaints the browser bar with the new page colour', asy
   await page.context().addCookies([{ name: 'bt-theme', value: 'light', url: baseURL! }]);
   await page.goto('/en/settings');
   const before = await browserBar(page);
-  await chooseDark(page);
+  await page.locator('.bt-settings-themes button').nth(1).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const after = await browserBar(page);
   expect(after.metas).toHaveLength(1);
   expect(await resolved(page, after.metas[0].content)).toBe(await resolved(page, after.canvas));
@@ -66,12 +58,12 @@ test('changing the theme repaints the browser bar with the new page colour', asy
  * manifest at all.
  */
 test('the install manifest and icon links stay the same nodes across page changes inside the site', async ({ page }) => {
-  await page.goto('/en/watches');
+  await page.goto('/en');
   await page.evaluate(() => {
     const marked = document.head.querySelectorAll('link[rel="manifest"], link[rel="icon"], link[rel="apple-touch-icon"], meta[name="theme-color"]');
     (window as unknown as { __siteHead: Element[] }).__siteHead = Array.from(marked);
   });
-  for (const [href, url] of [['/en/services', /\/en\/services$/], ['/en/watches', /\/en\/watches$/]] as const) {
+  for (const [href, url] of [['/en/watches', /\/en\/watches$/], ['/en', /\/en$/]] as const) {
     await page.locator(`a[href="${href}"]:visible`).first().click();
     await expect(page).toHaveURL(url);
     await expect(page.locator('main')).toBeVisible();
@@ -91,7 +83,8 @@ test('the install manifest and icon links stay the same nodes across page change
 test('a chosen theme keeps its browser bar colour after a page change inside the site', async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: 'bt-theme', value: 'light', url: baseURL! }]);
   await page.goto('/en/settings');
-  await chooseDark(page);
+  await page.locator('.bt-settings-themes button').nth(1).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.locator('a[href="/en/watches"]:visible').first().click();
   await expect(page).toHaveURL(/\/en\/watches$/);
   const { metas, canvas } = await browserBar(page);

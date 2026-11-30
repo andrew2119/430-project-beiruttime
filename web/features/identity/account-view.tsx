@@ -10,8 +10,7 @@ import { discoveryApi } from '@/features/discovery/api';
 import { ContactDetailsPanel } from '@/features/business/contacts';
 import { sellerApplicationRead } from './reads';
 import { usePageRead } from '@/lib/page-speed/read';
-import { beginSession, accountApi, landingPath, refreshSession, safeReturnPath, signOut, useSession, useSessionState } from './session';
-import type { Session } from '@contracts/contracts-identity/accounts';
+import { beginSession, accountApi, refreshSession, safeReturnPath, signOut, useSession, useSessionState } from './session';
 import { ErrorNotice, useIdentityCopy } from './shared';
 
 type Mode = 'signin' | 'register' | 'recovery' | 'reset';
@@ -67,10 +66,8 @@ export default function AccountView({ initialMode = 'signin' }: { initialMode?: 
     catch {setRevokeFailed(true);}
     finally {setRevoking(false);}
   }
-  function authenticated(signed: Session | null) {
-    // A named next page wins; otherwise a returning person opens on their own start page.
-    const asked = new URL(window.location.href).searchParams.get('next');
-    const next = asked ? safeReturnPath(asked) : signed ? landingPath(signed) : '/account';
+  function authenticated() {
+    const next = safeReturnPath(new URL(window.location.href).searchParams.get('next'));
     if(next !== '/account') router.push(`/${locale}${next}`);
   }
   // Nobody signed in is one standing: the sign-in check settling keeps what a visitor chose and typed.
@@ -78,7 +75,7 @@ export default function AccountView({ initialMode = 'signin' }: { initialMode?: 
   return <AccountContent key={access} initialMode={entry.mode ?? initialMode} session={session} sessionState={sessionState} revokeFailed={revokeFailed} revoking={revoking} revoke={revoke} authenticated={authenticated} reserve={reserve ? {watch} : undefined}/>;
 }
 
-function AccountContent({initialMode, session, sessionState, revokeFailed, revoking, revoke, authenticated, reserve}: {initialMode:Mode; session:ReturnType<typeof useSession>; sessionState:ReturnType<typeof useSessionState>; revokeFailed:boolean; revoking:boolean; revoke:()=>Promise<void>; authenticated:(signed:Session|null)=>void; reserve?:{watch:string|null}}) {
+function AccountContent({initialMode, session, sessionState, revokeFailed, revoking, revoke, authenticated, reserve}: {initialMode:Mode; session:ReturnType<typeof useSession>; sessionState:ReturnType<typeof useSessionState>; revokeFailed:boolean; revoking:boolean; revoke:()=>Promise<void>; authenticated:()=>void; reserve?:{watch:string|null}}) {
   const { locale, t } = useIdentityCopy();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [pending, setPending] = useState(false);
@@ -117,9 +114,7 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
     try {
       if (endpoint === 'login' || endpoint === 'register') {
         signedUp = endpoint === 'register' ? sameAddress(String(JSON.parse(body).email ?? '')) : null;
-        const signed = await beginSession(endpoint, body, key);
-        // A new account stays here for its first greeting; a returning person opens on their own start page.
-        authenticated(endpoint === 'login' ? signed : null);}
+        await beginSession(endpoint, body, key);authenticated();}
       else if(endpoint==='password' && unresolved) {
         try {await request(`${accountApi}/password`, {method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key,Authorization:authorization!},body});}
         catch (failure) {
@@ -167,7 +162,7 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
     : reserving ? (reserve.watch ? t.reserveTitle.replace('{watch}', reserve.watch) : t.reserveGeneric) : t.title;
   const creating = mode === 'register' || mode === 'reset';
 
-  return <PageFrame><noscript><p className="identity-demo">{t.javascriptRequired}</p></noscript><PageHeader title={title} count={reserving ? t.reserveIntro : t.intro}/>
+  return <PageFrame><noscript><p className="identity-demo">{t.javascriptRequired}</p></noscript><PageHeader lead={t.eyebrow} title={title} count={reserving ? t.reserveIntro : t.intro}/>
     <PageBody><div className="account-grid"><div className="account-stack">
       <Card><h2 ref={heading} tabIndex={-1}>{session ? t.profile : t[mode]}</h2><div className="account-stack">
         {sessionState === 'restoring' && <p role="status">{t.loading}</p>}
