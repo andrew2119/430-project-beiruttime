@@ -473,6 +473,7 @@ export const routeBudgets: readonly RouteBudget[] = [
   // moderation/dependencies allows 1.2 s each for principal, report subject and
   // coverage. moderation/routes report uses seven transaction commands: two
   // advisory locks, replay, rate count, operator selection, case and receipt.
+  ['trust', 'GET', '/v1/passports/watches', pooledReadMs + localWorkMs],
   ['trust', 'POST', '/v1/moderation/reports', 3 * standardCallMs + transactionMs(7) + localWorkMs],
   // moderation/routes queue and detail use the 1.2 s principal lookup in
   // moderation/dependencies. Queue reads page and count on one connection.
