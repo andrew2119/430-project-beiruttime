@@ -11,8 +11,8 @@ import { expect, type Page } from '@playwright/test';
 export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
   { route: '/about' }, { route: '/account' }, { route: '/account/security' },
   { route: '/auction-policy', pending: true }, { route: '/brand-quotes', pending: true }, { route: '/business' },
-  { route: '/business-intake', pending: true }, { route: '/business/contacts' }, { route: '/business/customizations', pending: true },
-  { route: '/business/job-changes', pending: true }, { route: '/business/membership' }, { route: '/business/review-history', pending: true },
+  { route: '/business-intake', pending: true }, { route: '/business/contacts' }, { route: '/business/customizations' },
+  { route: '/business/job-changes' }, { route: '/business/membership' }, { route: '/business/review-history', pending: true },
   { route: '/business/work' }, { route: '/buyer', pending: true }, { route: '/buying', pending: true },
   { route: '/cancellations', pending: true }, { route: '/care/cleaning' }, { route: '/care/fit' }, { route: '/care/reduction' },
   { route: '/checkout' }, { route: '/consent', pending: true }, { route: '/custom-requests', pending: true },
@@ -33,7 +33,7 @@ export async function openForReading(page: Page, path: string) {
   const response = await page.goto(path);
   expect(response?.ok(), `${path} answers`).toBe(true);
   await expect(page.locator('#main-content')).toBeVisible();
-  await expect(page.locator('.bt-page-wait, .bt-skeleton:visible, .ui-skeleton:visible')).toHaveCount(0);
+  await expect(page.locator('.bt-page-wait, .bt-placeholder:visible, .ui-skeleton:visible')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 

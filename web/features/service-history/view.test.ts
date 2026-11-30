@@ -5,7 +5,7 @@ const state=vi.hoisted(()=>({locale:'en',fingerprint:'current',result:{isPending
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:state.fingerprint})}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>null,authenticatedRequest:vi.fn()}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>state.result}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>state.result}));
 vi.mock('@/shell/foundation/page',()=>({PageHeader:({title}:{title:string})=>createElement('h1',null,title),PageFrame:({children}:{children:unknown})=>createElement('div',null,children as never)}));
 import History from './view';
 import en from './en.json';

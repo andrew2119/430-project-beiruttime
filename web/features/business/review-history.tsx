@@ -9,6 +9,7 @@ import { useAccessContext } from "@/shell/access-context";
 import { businessRequest } from "./transport";
 import { DecisionHistory, type ReviewDetail } from "./history";
 import { BusinessEmpty, BusinessLoading, Feedback, useCopy, Workspace } from "./components";
+import { useIdentityCopy } from "@/features/identity/shared";
 
 function History({ id }: { id: string }) {
   const t = useCopy(),
@@ -19,15 +20,10 @@ function History({ id }: { id: string }) {
     queryFn: () => businessRequest<ReviewDetail>(`/v2/private-reviews/${id}`),
     retry: false,
   });
-  if (historyDenial) return <><Feedback error={historyDenial} /><Button onClick={() => void query.refetch().then(answer => { if (!answer.isError) setHistoryDenial(null); })}>{t.retry}</Button></>;
-  if (query.isPending) return <BusinessLoading />;
-  if (query.isError)
-    return (
-      <>
-        <Feedback error={query.error} />
-        <Button onClick={() => query.refetch()}>{t.retry}</Button>
-      </>
-    );
+  const failure = historyDenial ?? (query.isError ? query.error : null);
+  if (!historyDenial && query.isPending) return <BusinessLoading />;
+  if (failure) return <><Feedback error={failure} /><Button onClick={() => void query.refetch().then(answer => { if (!answer.isError) setHistoryDenial(null); })}>{t.retry}</Button></>;
+  if (!query.data) return <BusinessLoading />;
   return (
     <Card>
       <h2>{t[query.data.state]}</h2>
@@ -48,6 +44,7 @@ function History({ id }: { id: string }) {
 }
 export default function MyReviewHistory() {
   const t = useCopy(),
+    { t: own } = useIdentityCopy(),
     access = useAccessContext();
   const [page,setPage]=useState(1);
   const query = useBusinessRead({
@@ -58,7 +55,7 @@ export default function MyReviewHistory() {
     retry: false,
   });
   return (
-    <Workspace title={t.myReviewHistory} intro={t.reviewIntro}>
+    <Workspace title={own.requestsTitle} intro={own.requestsIntro}>
       <SellerPossession />
       {query.isPending ? (
         <BusinessLoading />
@@ -68,7 +65,7 @@ export default function MyReviewHistory() {
           <Button onClick={() => query.refetch()}>{t.retry}</Button>
         </>
       ) : !query.data.items.length ? (
-        <BusinessEmpty text={t.noReviews} />
+        <BusinessEmpty text={own.requestsEmpty} />
       ) : (
         query.data.items.map((review) => (
           <History key={review.id} id={review.id} />

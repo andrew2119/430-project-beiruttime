@@ -13,5 +13,3 @@ export function usePageRead<T>(read:PageRead<T>|null,{keep=false}:{keep?:boolean
     placeholderData:keep ? (answer,previous)=>keptPageAnswer(scope,answer,previous) : undefined});
 }
 export function refreshPageReads(scope:ReadScope) {if (scope.valid()) void scope.client.refetchQueries({type:'active',stale:true},{cancelRefetch:false});}
-
-export { BACKGROUND_LOAD, isLoadRetrying, isPageLoad, pageLoadRetrying, useLoadRetrying } from './retrying';

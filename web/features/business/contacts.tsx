@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useBusinessRead, contactsRead } from "./reads";
-import { Button, Card, StatusBadge } from "@beirut-time/ui/foundation";
+import { Button, ButtonLink, Card, State, StatusBadge, formatDateTime } from "@beirut-time/ui/foundation";
 import { normalizeDigits } from "@beirut-time/i18n";
 import type {
   Contacts,
@@ -21,8 +21,31 @@ import {
   useCopy,
   Workspace,
 } from "./components";
+import { useIdentityCopy } from "@/features/identity/shared";
 
+/** Contact verification now lives on the person's own account page. */
 export default function ContactDetails() {
+  const t = useCopy(),
+    { locale, t: own } = useIdentityCopy();
+  return (
+    <Workspace title={t.contacts} intro={t.contactIntro}>
+      <State title={own.contactsMoved} body={own.contactsMovedBody}>
+        <ButtonLink href={`/${locale}/account#contact-details`}>{own.openContacts}</ButtonLink>
+      </State>
+    </Workspace>
+  );
+}
+
+/** The challenge deadline, in the one Beirut date and time form every page uses. */
+function ExpiresAt({ dateTime: value }: { dateTime: string }) {
+  const { locale, t } = useIdentityCopy();
+  if (Number.isNaN(Date.parse(value))) return <bdi dir="ltr">{value}</bdi>;
+  const [before, after] = t.expiresAt.split("{time}");
+  return <>{before}<time dateTime={value}>{formatDateTime(value, locale)}</time>{after}</>;
+}
+
+/** The person's own email and phone verification, shown on the account page. */
+export function ContactDetailsPanel() {
   const t = useCopy(),
     access = useAccessContext(),
     action = useAction();
@@ -82,18 +105,13 @@ export default function ContactDetails() {
       throw error;
     }
   };
-  return (
-    <Workspace title={t.contacts} intro={t.contactIntro}>
-      {!contacts && query.isPending && !creating ? (
+  const unreadable = !contacts && !verifying && !creating;
+  return !contacts && query.isPending && !creating ? (
         <BusinessLoading />
-      ) : !contacts && !verifying && !creating ? (
-        <>
-          <Feedback error={verificationDenial ?? query.error} />
-          <Button onClick={() => void reloadContacts()}>{t.retry}</Button>
-        </>
       ) : (
         <>
-          {(query.isError || verificationDenial) && <><Feedback error={verificationDenial ?? query.error} /><Button onClick={() => void reloadContacts()}>{t.retry}</Button></>}
+          {(unreadable || query.isError || !!verificationDenial) && <><Feedback error={verificationDenial ?? query.error} /><Button onClick={() => void reloadContacts()}>{t.retry}</Button></>}
+          {!unreadable && <>
           {contacts && <div className="business-grid">
             {(["email", "phone"] as const).map((channel) => (
               <Card key={channel}>
@@ -189,10 +207,7 @@ export default function ContactDetails() {
             {challenge && (
               <div className="business-proof">
                 <p>
-                  {t.codeExpiry}:{" "}
-                  <time dateTime={challenge.expires_at}>
-                    <bdi dir="ltr">{challenge.expires_at}</bdi>
-                  </time>
+                  <ExpiresAt dateTime={challenge.expires_at} />
                 </p>
                 {challenge.delivery_mode === "sample_simulator" ? (
                   <>
@@ -276,8 +291,7 @@ export default function ContactDetails() {
             )}
             <Feedback error={action.error} success={action.success} />
           </Card>
+          </>}
         </>
-      )}
-    </Workspace>
-  );
+      );
 }

@@ -8,7 +8,6 @@ import type { Locale } from '@/lib/i18n';
 import type { NavEntry } from '@/registry-types';
 import { PageReadProvider } from '@/lib/page-speed/provider';
 import { PageWarmingLoader } from '@/lib/page-speed/loader';
-import { ReturnMemoryLoader } from './return-memory-loader';
 import { ShellDock, ShellNavigation } from './navigation';
 import { ShellUpdates } from './updates';
 import { ShellProfile } from './profile';
@@ -78,7 +77,7 @@ export function FoundationShell({locale,entries,path,children,accessRevision=0}:
         {/* Close in the bubble phase, after the link's own handler has started the in-app navigation: closing earlier unmounts the link first, and the browser then does a full page load. */}
         {phone && <div className="bt-shell-drawer-content" role="presentation" onClick={event=>{const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;if (anchor && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {navigating.current = true;setDrawer(null);}}}><BrandLink locale={locale}/><ShellNavigation entries={entries} locale={locale} path={path}/><ShellProfile locale={locale} path={path}/></div>}
       </SheetContent></Sheet><BrandLink locale={locale}/></header>
-    <PageReadProvider key={accessRevision}><main ref={content} id="main-content" className="pg-tray bt-shell-content" tabIndex={-1}>{!online && <p role="status" className="bt-shell-connectivity">{t.offline}</p>}<ShellUpdates locale={locale}/>{children}<DemoSiteNotice locale={locale}/></main><PageWarmingLoader/><ReturnMemoryLoader/></PageReadProvider>
+    <PageReadProvider key={accessRevision}><main ref={content} id="main-content" className="pg-tray bt-shell-content" tabIndex={-1}>{!online && <p role="status" className="bt-shell-connectivity">{t.offline}</p>}<ShellUpdates locale={locale}/>{children}<DemoSiteNotice locale={locale}/></main><PageWarmingLoader/></PageReadProvider>
     <ShellDock entries={entries} locale={locale} path={path} open={open} onMenu={openFrom}/>
   </div>{!pageOwnsToasts(path) && <Toaster label={t.toasts} dismissLabel={t.dismiss} contentRef={content}/>}<LiveDealsGate locale={locale} path={path}/></DirectionProvider>;
 }

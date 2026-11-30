@@ -12,7 +12,7 @@ vi.mock('@/features/identity/session',()=>({useSession:()=>null}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>'en'}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({roles:['buyer'],fingerprint:'synthetic'})}));
 vi.mock('./api',()=>({directoryPath:'/api/directory',movementPath:'/api/movement',privateRequest:vi.fn(),useJsonCommand:()=>state.send,useCommandMutation:({mutationFn}:{mutationFn:()=>Promise<unknown>})=>({mutate:mutationFn,reset:vi.fn(),isPending:false,isError:false,needsRecovery:false})}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:(read:{key:unknown[]}|null)=>{
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:{key:unknown[]}|null)=>{
   const option=(id:string)=>({id,brand_id:'brand',revision:state.revision,label_en:id,label_ar:id,caliber:id,cases:['case'],dials:['dial'],hands:['hands'],functions:[],quote_minor:25000,currency:'USD'});
   const key=read?.key[0];
   return {data:key==='movement-options'?{items:[option(read?.key[2]?'second':'first')],total:2,next_after:read?.key[2]?null:'cursor'}:key==='movement-option'?(state.withdrawn?undefined:{item:option(String(read?.key[1]))}):key==='movement-selection'?{selection:state.withdrawn?{id:'saved',option_id:'withdrawn',revision:4,option_revision:1,configuration:{case:'historic',dial:'dial',hands:'hands',functions:[]},status:'manual_review',quote_impact:{minor:25000,currency:'USD'}}:null,archived:state.archived,selection_revision:state.archived||state.withdrawn?4:0}:undefined,error:key==='movement-selection'?state.error:null,isPending:false,isError:key==='movement-selection'&&Boolean(state.error),isFetching:false,isSuccess:!state.error,refetch:vi.fn()};

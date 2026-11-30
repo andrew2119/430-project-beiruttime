@@ -2,16 +2,16 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 type Tip = { label: string; x: number; y: number; below: boolean };
-const TIP_SELECTOR = ".bt-header-act, [data-bt-tip]";
+const TIP_SELECTOR = "[data-hx-tip], .hx-ownfilter > button";
 /** A button does not show its whole name: its icon alone (its words hidden at this
  *  size), a short phone label, or words cut short (a squeezed primary label). */
 function iconOnly(el: HTMLElement) {
   if (el.innerText.trim() === "" || parseFloat(getComputedStyle(el).fontSize) === 0) return true;
-  if (el.querySelector<HTMLElement>(".bt-header-act-label-phone")?.offsetParent) return true;
-  return [...el.querySelectorAll<HTMLElement>(".bt-header-act-label")].some((l) => l.offsetParent !== null && l.scrollWidth > l.clientWidth + 1);
+  if (el.querySelector<HTMLElement>(".hx-act-label-phone")?.offsetParent) return true;
+  return [...el.querySelectorAll<HTMLElement>(".hx-act-label")].some((l) => l.offsetParent !== null && l.scrollWidth > l.clientWidth + 1);
 }
 function tipLabel(el: HTMLElement) {
-  return el.dataset.btTip || el.getAttribute("aria-label") || el.textContent?.trim() || "";
+  return el.dataset.hxTip || el.getAttribute("aria-label") || el.textContent?.trim() || "";
 }
 
 /** Names the header's icon-only buttons: a long press on a touch screen (the
@@ -140,9 +140,9 @@ export function TipBubble({ tip }: { tip: Tip | null }) {
     <div
       ref={ref}
       role="tooltip"
-      className="bt-header-tip"
+      className="hx-tip"
       data-below={tip.below || undefined}
-      style={{ left: tip.x + shift, top: tip.y }}
+      style={{ left: tip.x + shift, insetBlockStart: tip.y }}
     >
       {tip.label}
     </div>,
@@ -150,17 +150,16 @@ export function TipBubble({ tip }: { tip: Tip | null }) {
   );
 }
 
-/** How the title row fits a phone-width header: as it is, a size smaller, or with the
- *  primary action's words cut short. */
+
 export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
   const [fit, setFit] = React.useState<"" | "tight" | "squeeze">("");
   const check = React.useCallback(() => {
     const el = row.current;
-    const wrap = el?.closest<HTMLElement>(".bt-header");
+    const wrap = el?.closest<HTMLElement>(".hx-wrap");
     if (!el || !wrap || wrap.clientWidth === 0) return; // not on screen: keep the last answer
     if (wrap.clientWidth > 480 || el.hasAttribute("data-media")) return setFit("");
-    const title = el.querySelector<HTMLElement>(".bt-header-title");
-    const actions = el.querySelector<HTMLElement>(".bt-header-actions");
+    const title = el.querySelector<HTMLElement>(".hx-title");
+    const actions = el.querySelector<HTMLElement>(".hx-actions");
     if (!title || !actions) return setFit("");
     const em = title.scrollWidth / (parseFloat(getComputedStyle(title).fontSize) || 20);
     const kids = [...actions.children].filter((k) => getComputedStyle(k).display !== "none") as HTMLElement[];
@@ -168,21 +167,21 @@ export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
     for (const k of kids) {
       const cs = getComputedStyle(k);
       need += k.getBoundingClientRect().width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
-      k.querySelectorAll<HTMLElement>(".bt-header-act-label").forEach((l) => {
+      k.querySelectorAll<HTMLElement>(".hx-act-label").forEach((l) => {
         if (l.offsetParent !== null) need += l.scrollWidth - l.clientWidth;
       });
     }
     const room = el.clientWidth;
     setFit(em * 20 + 12 + need <= room ? "" : em * 18 + 8 + need <= room ? "tight" : "squeeze");
   }, [row]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- measures the title row after layout, then picks how the title fits (a measure-then-draw step)
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- measures the title row after layout, then picks how the title fits (the lab's own measure-then-draw step)
   React.useLayoutEffect(check);
   React.useEffect(() => {
     const el = row.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(check);
     ro.observe(el);
-    const actions = el.querySelector(".bt-header-actions");
+    const actions = el.querySelector(".hx-actions");
     if (actions) ro.observe(actions);
     // A font switch changes every width without resizing the row.
     const fonts = typeof document !== "undefined" ? document.fonts : undefined;

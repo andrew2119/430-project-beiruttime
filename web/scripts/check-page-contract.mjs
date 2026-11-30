@@ -51,7 +51,7 @@ function privateReadImport(file,specifier) {
   const target = specifier.startsWith('@/') ? resolve('/web',specifier.slice(2)) : specifier.startsWith('.') ? resolve(dirname('/'+file),specifier) : '';
   if (!target.startsWith('/web/lib/page-speed/')) return false;
   const name = target.slice('/web/lib/page-speed/'.length).replace(/\.[jt]sx?$/,'').replace(/\/index$/,'');
-  if (['definition','read','retrying','arrival','address'].includes(name)) return false;
+  if (['definition','read','arrival','address'].includes(name)) return false;
   const owners = {
     scope:['web/lib/page-speed/memory.ts','web/lib/page-speed/provider.tsx','web/lib/page-speed/definition.ts','web/lib/page-speed/engine.ts','web/lib/page-speed/pages.ts','web/lib/page-speed/read.ts'],
     memory:['web/lib/page-speed/provider.tsx','web/shell/shell-boundary.tsx'],
@@ -63,7 +63,7 @@ function privateReadImport(file,specifier) {
   return !owners[name]?.includes(file);
 }
 export function directReadIssues(file,source) {
-  const importOwners = ['web/lib/page-speed/scope.ts','web/lib/page-speed/provider.tsx','web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts','web/lib/page-speed/retrying.tsx'];
+  const importOwners = ['web/lib/page-speed/scope.ts','web/lib/page-speed/provider.tsx','web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts'];
   const queryOwners = ['web/lib/page-speed/definition.ts','web/lib/page-speed/read.ts'];
   const tree = ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true), errors = [];
   const specifier = value=>{if (/^@tanstack\/react-query(?:\/|$)/.test(value) && !importOwners.includes(file)) errors.push(`${file}: use shared page reads instead of a direct query import`);if (privateReadImport(file,value)) errors.push(`${file}: private page cache/warming parts have one integration owner`);};

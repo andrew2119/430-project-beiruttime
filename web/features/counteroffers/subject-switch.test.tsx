@@ -6,7 +6,7 @@ import type { Command, Counter, Operation } from '@contracts/contracts-pricing/c
 import fixture from '../../../packages/contracts-pricing/counteroffers/fixtures/success.v1.json';
 
 const state=vi.hoisted(()=>({counter:null as Counter|null}));
-vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:state.counter,isSuccess:true,refetch:vi.fn()})}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:state.counter,isSuccess:true,refetch:vi.fn()})}));
 vi.mock('@beirut-time/ui/foundation',()=>({
   Button:({children,...props}:{children:ReactNode})=><button {...props}>{children}</button>,
   Card:({children}:{children:ReactNode})=><div>{children}</div>,

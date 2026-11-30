@@ -1,32 +1,20 @@
 {
-  "packages/ui/src/animated-list.tsx": {
-    "sha256": "2c40b1f8b31bf5aa8203b903906779966b6ed7b753398fe360c5318731f262bd",
-    "counts": {
-      "bt-style-opaque": 5
-    }
-  },
   "packages/ui/src/auto-height.tsx": {
     "sha256": "acc9627c97b332ac6ac9a57af2431aeb78b86af0c8de5b89c8dc82e8a895f9f5",
     "counts": {
       "bt-style-opaque": 4
     }
   },
-  "packages/ui/src/badge.tsx": {
-    "sha256": "7407a8c3baf97ffb00068106e0ca2d7cfe6db451769ec1e3d3f75d2777009d2c",
-    "counts": {
-      "bt-style-opaque": 4
-    }
-  },
-  "packages/ui/src/card.tsx": {
-    "sha256": "1ace2dd0fa6a886d38bf96599a54b29fd59ba43470907c873cf5612a175c8b13",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "packages/ui/src/checkbox.tsx": {
     "sha256": "a72abe8acc61f06e067c250056d6938a4ccdc28103700a964d5c939b2da8d63b",
     "counts": {
       "bt-style-opaque": 1
+    }
+  },
+  "packages/ui/src/header-tabs.tsx": {
+    "sha256": "49979506dc7bcaf790d0799e1639fc47b6f0cfc5adbbc5eddac9138439f4cc19",
+    "counts": {
+      "bt-style-opaque": 2
     }
   },
   "packages/ui/src/index.tsx": {
@@ -64,12 +52,6 @@
     "sha256": "8b1e844f6dbd5dd1272c1ad19dea96f13488c680080b3f45ea7f472886174977",
     "counts": {
       "bt-style-opaque": 1
-    }
-  },
-  "packages/ui/src/scroll-box.tsx": {
-    "sha256": "f039f91bafa3b21ddab980402b85e2d7d23072206b199b4f7e0c0d6ea9b7f06c",
-    "counts": {
-      "bt-style-opaque": 2
     }
   },
   "packages/ui/src/segmented-thumb.tsx": {
@@ -120,12 +102,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(brand-decisions)/business/customizations/page.tsx": {
-    "sha256": "7afe14a8dafdc94c8e13816a228c82c141206d44157a6e1f5898d0c0a849adc8",
-    "counts": {
-      "bt-title-format": 1
-    }
-  },
   "web/app/(brand-options)/customize/page.tsx": {
     "sha256": "7d3870135843a4edfc99178c05fd0aa4ceca3e430325802df703e87d51adc6a7",
     "counts": {
@@ -164,12 +140,6 @@
   },
   "web/app/(business)/business/membership/page.tsx": {
     "sha256": "d6d7a9c72b206b37ebc27fd59bdef905102caf80fe184d51d9d8ef480bbb71a6",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
-  "web/app/(business)/business/page.tsx": {
-    "sha256": "5fdab66ddb313b28a58ad856a80a565dad023637053ef01d8344cad7c48ae839",
     "counts": {
       "bt-title-absent": 1
     }
@@ -232,12 +202,6 @@
     "sha256": "a94367297cc6c4f4c965fc23fd8561b9151e7d809c93ae8d2329a2a1be2d35ca",
     "counts": {
       "bt-title-absent": 1
-    }
-  },
-  "web/app/(job-changes)/business/job-changes/page.tsx": {
-    "sha256": "4f268c82e0bcef18baa7ce09e78935608755f39b6c5f1942af86c31a7a71fa52",
-    "counts": {
-      "bt-title-format": 1
     }
   },
   "web/app/(listing-editor)/seller/listings/[id]/page.tsx": {
@@ -399,10 +363,24 @@
       "bt-style-opaque": 1
     }
   },
+  "web/shell/page-header.tsx": {
+    "sha256": "ef8464183b18e485e3af4f53d20b06dd2ea6a3462841e1fbb99a54356c8fffc5",
+    "counts": {
+      "bt-loop-detour": 1,
+      "bt-style-opaque": 1
+    }
+  },
   "web/shell/route-icon.tsx": {
     "sha256": "b4506cd05af9d05776355e9282568730f9a99edb1db0603fe5af97300bdd98c6",
     "counts": {
       "bt-style-opaque": 1
+    }
+  },
+  "web/shell/sticky-header.tsx": {
+    "sha256": "2969ef32534ae35a8c72f8fd1cdeb71eb2c8a097d392358af43b3cbf9a9bfc62",
+    "counts": {
+      "bt-force-priority": 1,
+      "bt-style-opaque": 23
     }
   },
   "web/styles/ar.css": {
@@ -446,6 +424,14 @@
       "bt-stack-escape": 1
     }
   },
+  "web/styles/page-header.css": {
+    "sha256": "52eec6b10f486a6cc3ac5eaea6b481230fec50fcc4d3b5565105019f332e2217",
+    "counts": {
+      "bt-force-priority": 4,
+      "bt-reflow-motion": 1,
+      "bt-stack-escape": 3
+    }
+  },
   "web/styles/settings.css": {
     "sha256": "89c24f8cb704f4431bf175effb25beb4ec5722609ec8cadbe676de765156a624",
     "counts": {
@@ -474,6 +460,24 @@
       "bt-force-priority": 2,
       "bt-motion-owner": 4,
       "bt-slow-start": 1
+    }
+  },
+  "web/styles/sticky.css": {
+    "sha256": "0457f5bfd52f36db287ff72384281c50381bc3b1dee8efc7fef2b60fc6b7b1a3",
+    "counts": {
+      "bt-force-priority": 3,
+      "bt-motion-owner": 6,
+      "bt-stack-escape": 9,
+      "bt-motion-literal": 13
+    }
+  },
+  "web/styles/tabs.css": {
+    "sha256": "62e06595476928f357102ea23716cf4ed484ab3a64bce2d951dcf4c1953e6fdf",
+    "counts": {
+      "bt-force-priority": 1,
+      "bt-stack-escape": 7,
+      "bt-reflow-motion": 20,
+      "bt-motion-literal": 21
     }
   },
   "web/styles/ui.css": {
