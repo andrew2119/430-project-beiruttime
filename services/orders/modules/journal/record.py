@@ -14,9 +14,31 @@ MILESTONES = {
     "expiry-release": "reservation_ended",
 }
 MOVEMENTS = {"refund": "refunded", "release": "seller_paid"}
+HANDOVERS = {
+    "to_expert": "handed_to_expert",
+    "expert_receipt": "expert_received",
+    "to_buyer": "handed_to_buyer",
+    "buyer_receipt": "buyer_received",
+    "problem": "handover_problem",
+}
+DELIVERY = {
+    "awaiting_handover": (None, "delivery_open"),
+    "handed_to_expert": (None, "delivery_open"),
+    "with_expert": (None, "delivery_open"),
+    "handed_to_buyer": ("buyer", "confirm_receipt"),
+    "received": (None, "delivery_done"),
+    "held": (None, "delivery_held"),
+    "returned": (None, "return_done"),
+}
+# A declined or received return leaves the next step to the custody record.
+RETURNS = {
+    "requested": ("seller", "return_waiting"),
+    "permitted": (None, "return_open"),
+    "unresolved": (None, "return_disputed"),
+}
 
 
-def turn(order, movement, declined, open_to_pay, elapsed, priced=True):
+def turn(order, movement, declined, open_to_pay, elapsed, priced=True, custody=None, returning=None):
     """Who acts next and on what, from recorded facts only."""
     state = order["state"]
     if movement == "reconciliation":
@@ -44,8 +66,33 @@ def turn(order, movement, declined, open_to_pay, elapsed, priced=True):
         return "beirut_time", "check_expiry"
     if state == "expired_released":
         return None, "ended"
-    # Work, handover and delivery after payment are not read here, so no step is claimed.
+    if state == "paid_held":
+        if returning in RETURNS:
+            return RETURNS[returning]
+        if custody in DELIVERY:
+            return DELIVERY[custody]
+    # Work after payment is not read here, and without a delivery record no step is claimed.
     return None, "not_recorded"
+
+
+async def delivery_record(tx, order_id):
+    """Recorded handover and return steps: the kind and the time only, the same for both sides."""
+    handovers = await tx.fetch(
+        "SELECT kind,occurred_at FROM l24_handovers WHERE order_id=$1 ORDER BY revision", order_id)
+    custody = await tx.fetchval("SELECT state FROM l24_custody WHERE order_id=$1", order_id)
+    returned = await tx.fetchrow(
+        "SELECT state,requested_at,decided_at FROM l19_returns WHERE order_id=$1", order_id)
+    receipts = await tx.fetch(
+        "SELECT problem,occurred_at FROM l19_return_receipts WHERE order_id=$1 ORDER BY revision", order_id)
+    steps = [{"kind": HANDOVERS[row["kind"]], "at": row["occurred_at"]} for row in handovers]
+    if returned:
+        steps.append({"kind": "return_requested", "at": returned["requested_at"]})
+        if returned["decided_at"]:
+            decision = "return_declined" if returned["state"] == "declined" else "return_allowed"
+            steps.append({"kind": decision, "at": returned["decided_at"]})
+    steps += [{"kind": "return_problem" if row["problem"] else "return_received", "at": row["occurred_at"]}
+              for row in receipts]
+    return steps, custody, returned["state"] if returned else None
 
 
 async def order_record(tx, order_id, buyer):
@@ -79,6 +126,8 @@ async def order_record(tx, order_id, buyer):
     if not review:
         milestones += [{"kind": MOVEMENTS[row["kind"]], "at": row["posted_at"]}
                        for row in movements if row["kind"] in MOVEMENTS]
+    delivered, custody, returning = await delivery_record(tx, order_id)
+    milestones += delivered
     milestones.sort(key=lambda item: item["at"])
     now = await tx.fetchval("SELECT clock_timestamp()")
     commitment = await tx.fetchval("SELECT state FROM l13_quote_commitments WHERE order_id=$1", order_id)
@@ -86,7 +135,8 @@ async def order_record(tx, order_id, buyer):
     priced = retained is not None and order["currency"] == "USD"
     open_to_pay = (priced and order["deadline"] is not None and not elapsed
                    and commitment != "reconciliation" and not unsettled)
-    actor, step = turn(order, readiness["movement_status"], latest == "declined", open_to_pay, elapsed, priced)
+    actor, step = turn(order, readiness["movement_status"], latest == "declined", open_to_pay, elapsed, priced,
+                       custody, returning)
 
     receipt = None
     if paid_at and retained and not review:

@@ -30,7 +30,7 @@ function Detail({scope,id,organization}:{scope:string;id:string;organization:str
     <h2 className="bt-heading">{name}</h2>
     <Card className="orders-panel"><h2 className="bt-heading">{t.next}</h2>
       <p className="bt-text">{t[record.next_step]}</p>
-      {record.next_step!=='not_recorded'&&<p className="bt-caption">{t.waiting}: {record.waiting_on===null?t.noOne:record.waiting_on===record.role?t.you:t[record.waiting_on]}</p>}
+      {(record.waiting_on!==null||record.next_step==='ended'||record.next_step==='payout_recorded')&&<p className="bt-caption">{t.waiting}: {record.waiting_on===null?t.noOne:record.waiting_on===record.role?t.you:t[record.waiting_on]}</p>}
       {record.role==='buyer'&&record.next_step==='pay'&&<ButtonLink raised href={`/${locale}/checkout/${encodeURIComponent(id)}`}>{t.payment}</ButtonLink>}
     </Card>
     <Card className="orders-panel"><h2 className="bt-heading">{t.progress}</h2>
