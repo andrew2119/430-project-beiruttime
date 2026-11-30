@@ -811,8 +811,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L399';
-const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LANDING = 'L408';
+const LPAGES = [['watch', null], ['watches', '/watches']];
 for (const [name, path] of LPAGES) {
     await journey('L', name, async (page, all) => {
         const facts = all[name] = {};
@@ -850,6 +850,25 @@ for (const [name, path] of LPAGES) {
                 inHtml: document.documentElement.outerHTML.includes('lab-launcher')};
         });
         await picture(page, 'L', `${LANDING.toLowerCase()}-${name}`);
+        if (name === 'watch' && LANDING === 'L408') {
+            facts.profileReads = bad.filter((line) => line.includes('public-profiles'));
+            const link = page.locator('a').filter({hasText: /view seller|seller page|صفحة البائع/i}).first();
+            facts.sellerLink = await link.getAttribute('href').catch(() => null);
+            facts.sellerLinkText = facts.sellerLink ? clip(await link.innerText(), 60) : null;
+            if (facts.sellerLink) {
+                const before = bad.length;
+                await link.scrollIntoViewIfNeeded().catch(() => {});
+                await link.click();
+                await page.waitForLoadState('domcontentloaded').catch(() => {});
+                await page.waitForTimeout(4000);
+                facts.seller = {final: page.url().replace(origin, ''), overflow: await overflow(page), dir: await page.evaluate(() => document.documentElement.dir),
+                    heading: clip(await page.locator('main h1').first().innerText().catch(() => ''), 80), start: clip(await text(page), 300),
+                    bad: bad.slice(before), dialogs: await page.evaluate(() => [...document.querySelectorAll('[role=dialog], [role=alertdialog], dialog[open]')].filter((node) => node.getBoundingClientRect().height > 0).length)};
+                await picture(page, 'L', `${LANDING.toLowerCase()}-seller`);
+            }
+            facts.errors = [...new Set(errors)].slice(0, 8);
+            facts.bad = [...new Set(bad)].slice(0, 12);
+        }
         if (name === 'customize' && LANDING === 'L380') {
             const ask = page.locator('.bt-watch3d-turn button').first();
             facts.askShown = await ask.isVisible().catch(() => false);
@@ -889,7 +908,7 @@ for (const [name, path] of LPAGES) {
 }
 
 // The Lab (pull 399) must answer nowhere on live: no route of its own and nothing that names it.
-await journey('L', 'lab-routes', async (page, all) => {
+if (LANDING === 'L399') await journey('L', 'lab-routes', async (page, all) => {
     const facts = all['lab-routes'] = {};
     for (const path of ['/lab', `/${language}/lab`, `/${language}/demo-lab`, '/api/lab', '/api/web/v1/lab', `/${language}/sample-tabs`]) {
         const response = await page.request.get(origin + path, {maxRedirects: 0, failOnStatusCode: false}).catch(() => null);
@@ -899,11 +918,11 @@ await journey('L', 'lab-routes', async (page, all) => {
 });
 
 // The Lab on the demo as a guest without the professor link (the kit key is never used here).
-if (size === 'desktop' && language === 'en') await journey('L', 'demo-lab', async (page, all) => {
+if (LANDING === 'L399') await journey('L', 'demo-lab', async (page, all) => {
     const facts = all['demo-lab'] = {};
     const errors = [];
     page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
-    for (const [name, path] of [['kit', '/en/sample-tabs'], ['watches', '/en/watches']]) {
+    for (const [name, path] of [['kit', `/${language}/sample-tabs`], ['watches', `/${language}/watches`]]) {
         const one = facts[name] = {};
         one.status = await demoGo(page, path);
         await page.waitForTimeout(3000);
@@ -919,7 +938,19 @@ if (size === 'desktop' && language === 'en') await journey('L', 'demo-lab', asyn
                 panelText: (all('.lab-panel')[0]?.innerText || '').replace(/\s+/g, ' ').slice(0, 300),
                 barText: (all('.lab-bar')[0]?.innerText || '').replace(/\s+/g, ' ').slice(0, 300),
                 openButtons: all('.lab-panel button, .lab-bar button').map((node) => node.innerText.trim()).filter((label) => /open this page/i.test(label)).length,
-                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth};
+                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                covers: (() => {
+                    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+                    const lab = all('.lab-panel, .lab-bar, .lab-launcher').map((node) => [node.className.split(' ').find((name) => name.startsWith('lab-')), node.getBoundingClientRect()]);
+                    const marks = [];
+                    for (const [name, box] of lab) {
+                        for (const node of all('nav a, aside a, footer, .discovery-listing, main h1, main h2')) {
+                            if (node.closest('.lab-panel, .lab-bar')) continue;
+                            if (hit(box, node.getBoundingClientRect())) marks.push(`${name}>${node.tagName.toLowerCase()}:${(node.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30)}`);
+                        }
+                    }
+                    return [...new Set(marks)].slice(0, 10);
+                })()};
         });
         one.first = await look();
         await picture(page, 'L', `l399-demo-${name}`);
