@@ -22,6 +22,7 @@ export const LISTS: Record<'en' | 'ar', BrandOptionLists> = {
       color: "Color and finish",
       dial: "Dial design",
       sophistication: "Finishing package",
+      engraving: "Engraving",
     },
     emptySteps: [
       "Choose a brand and a base watch.",
@@ -47,6 +48,7 @@ export const LISTS: Record<'en' | 'ar', BrandOptionLists> = {
       color: "اللون والتشطيب",
       dial: "تصميم الميناء",
       sophistication: "باقة التشطيب",
+      engraving: "النقش",
     },
     emptySteps: [
       "اختر العلامة والساعة الأساسية.",

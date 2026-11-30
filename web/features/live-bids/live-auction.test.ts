@@ -1,6 +1,6 @@
 import { createElement } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuctionSnapshot } from '@contracts/contracts-catalog/discovery';
 import { LocaleContext } from '@/shell/locale-context';
@@ -8,6 +8,8 @@ import LiveAuction from './live-auction';
 import type { CloseResult } from './outcome';
 import en from '../discovery/en.json';
 import ar from '../discovery/ar.json';
+import bidEn from '../auction-management/en.json';
+import bidAr from '../auction-management/ar.json';
 
 // The panel's state in render order: snapshot, connection, server clock, now.
 const harness=vi.hoisted(()=>({values:[] as unknown[],position:0}));
@@ -26,10 +28,10 @@ function render(locale:'en'|'ar',value:AuctionSnapshot,result?:CloseResult) {
 describe('live auction panel',()=>{
   for(const locale of ['en','ar'] as const) {
     it(`says an ended auction has ended and shows its final bid in ${locale}`,()=>{
-      const t=locale==='ar'?ar:en;
+      const t=locale==='ar'?ar:en,copy=locale==='ar'?bidAr:bidEn;
       const html=render(locale,snapshot);
       expect(html).toContain(`role="status" class="discovery-help">${t.ended}</p>`);
-      expect(html).not.toContain(t.liveNow);
+      expect(html).not.toContain(copy.liveStatus);
       expect(html).toContain(t.finalPrice);
       expect(html).not.toContain(t.currentPrice);
     });
@@ -45,9 +47,9 @@ describe('live auction panel',()=>{
       expect(render(locale,{...snapshot,status:'open',ends_at:'2026-01-01T00:05:00Z'},{status:'closed',...figure})).not.toContain(t.outcomeSold);
     });
     it(`keeps the live line and the current bid on an open auction in ${locale}`,()=>{
-      const t=locale==='ar'?ar:en;
+      const t=locale==='ar'?ar:en,copy=locale==='ar'?bidAr:bidEn;
       const html=render(locale,{...snapshot,status:'open',ends_at:'2026-01-01T00:05:00Z'});
-      expect(html).toContain(`role="status" class="discovery-help">${t.liveNow}</p>`);
+      expect(html).toContain(`role="status" class="discovery-help">${copy.liveStatus}</p>`);
       expect(html).toContain(t.currentPrice);
     });
   }

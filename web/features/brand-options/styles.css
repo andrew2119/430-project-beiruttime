@@ -1,5 +1,4 @@
 /* Personalize: the watch stays in view beside the parts; one column on narrow screens. Layout only, shared tokens. */
-.bo-intro{max-inline-size:68ch;margin:0;color:var(--muted-foreground);line-height:1.5}
 .bo-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--ds-space-4);align-items:start;margin-block-start:var(--ds-gap-content)}
 .bo-showcase{position:sticky;inset-block-start:var(--ds-space-4);display:grid;gap:var(--ds-space-3);min-inline-size:0}
 /* The preview stays below the pinned page header, by the same offset the other side panes use. */
@@ -16,8 +15,7 @@
 .bo-binding>div{display:grid;gap:var(--ds-space-2);min-inline-size:0}
 .bo-binding>div:first-child{grid-column:1/-1}
 .bo-categories{min-inline-size:0}
-/* The part tabs wrap into rows of even length (the view sets --bo-columns), so no tab is left alone on a row. */
-.bo-categories .pg-toggle{display:grid;grid-template-columns:repeat(var(--bo-columns,4),minmax(0,1fr));max-inline-size:100%}
+.bo-categories .pg-toggle{display:flex;flex-wrap:wrap;max-inline-size:100%}
 .bo-options{border:0;margin:0;padding:0;min-inline-size:0}
 .bo-options legend{padding:0;margin-block-end:var(--ds-space-3);font-size:0.75rem;font-weight:var(--ds-weight-strong);color:var(--muted-foreground)}
 .bo-options .pg-list{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-3)}
@@ -49,6 +47,13 @@
 .bo-saved>div{padding-block:var(--ds-space-3);border-block-start:0.0625rem solid var(--border)}
 .bo-saved dt{font-size:0.6875rem;color:var(--muted-foreground)}
 .bo-saved dd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--ds-space-1) var(--ds-space-3);margin:var(--ds-space-1) 0 0;font-size:0.8125rem;overflow-wrap:anywhere}
+.bo-saved .bo-engraved{grid-column:1/-1;white-space:pre-line;font-family:var(--font-mono,ui-monospace,monospace);font-size:0.75rem}
+.bo-engraving{display:grid;gap:var(--ds-space-2)}
+.bo-engraving textarea{resize:vertical;font-family:var(--font-mono,ui-monospace,monospace)}
+.bo-engraving [aria-invalid=true]+.bo-option-meta{color:var(--destructive)}
+.bo-brand-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ds-space-3);padding-block:var(--ds-space-3);border-block-start:0.0625rem solid var(--border);font-size:0.8125rem}
+.bo-brand-line>div{display:grid;gap:var(--ds-space-1);min-inline-size:0}
+.bo-brand-line p{margin:0;overflow-wrap:anywhere}
 .bo-saved small,.bo-saved .notice{grid-column:1/-1;color:var(--muted-foreground);font-size:0.6875rem}
 .bo-explain h2,.bo-explain h3,.bo-explain p{margin:0}
 .bo-explain>p:not(.eyebrow){font-size:0.875rem;line-height:1.6;color:var(--muted-foreground)}

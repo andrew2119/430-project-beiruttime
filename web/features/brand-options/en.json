@@ -82,5 +82,9 @@
   "noSelection": "Choose a brand, a base watch and a movement to see its parts.",
   "savedNote": "Your saved choices. Nothing has been sent to the brand yet.",
   "savedChoice": "Saved",
-  "design": "Design"
+  "design": "Design",
+  "engravingLine": "Engraving can be added to an order.",
+  "engravingOpen": "Add an engraving",
+  "engravingLimits": "Up to {lines} lines of {length} characters, engraved on the case back.",
+  "engravingInvalid": "Check the engraving: too many lines, a line too long, or an empty line between lines."
 }
