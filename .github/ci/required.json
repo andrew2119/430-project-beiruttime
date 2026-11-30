@@ -42,6 +42,6 @@
   ],
   "jobs": {
     "full": ["target", "services", "lanes", "web", "vitest", "build", "images", "stages", "n01"],
-    "light": ["plan", "services", "lanes", "web", "vitest"]
+    "light": ["plan", "services", "lanes", "web", "build", "vitest"]
   }
 }
