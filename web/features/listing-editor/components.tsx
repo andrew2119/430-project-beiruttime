@@ -180,7 +180,7 @@ export function OwnerPhoto({
         </Button>
       )}
       {url && (
-        <ImageFrame src={url} alt={alt} className="ui-image-frame-fill" placeholder={<Watch aria-hidden="true" />} />
+        <ImageFrame localPreview src={url} alt={alt} className="ui-image-frame-fill" placeholder={<Watch aria-hidden="true" />} />
       )}
     </div>
   );
