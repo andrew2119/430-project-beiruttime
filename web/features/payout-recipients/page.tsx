@@ -91,7 +91,7 @@ function RecipientForm({owner,subject,organization,sessionState}:{owner?:string;
  <fieldset disabled={busy||!current}>
  <legend>{t.method}</legend>
  {methods.map(value=><Radio key={value} name="recipient-method" value={value} label={t[value]} checked={method===value} onCheckedChange={checked=>{if(checked)setMethod(value);}}/>)}
- <Input id="recipient-reference" label={t.reference} hint={t.referenceHint} value={reference} required autoComplete="off" onValueChange={setReference}/>
+ <Input identifier id="recipient-reference" label={t.reference} hint={t.referenceHint} value={reference} required autoComplete="off" onValueChange={setReference}/>
  </fieldset><Button raised type="submit" busy={busy} disabled={!current||!/^synthetic_[a-zA-Z0-9_-]{1,64}$/.test(reference)}>{t.save}</Button>
  </form>:<section aria-label={t.verify}>
  <p>{t.verifyLead} <bdi dir="ltr">{t[change.draft.method]} · {change.draft.reference}</bdi></p>

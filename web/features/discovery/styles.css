@@ -21,7 +21,9 @@
 .discovery-card-copy { display:grid; gap:var(--ds-space-3); padding:0.875rem; }
 .discovery-card-copy h3 { font-size:0.8125rem; line-height:1.5; font-weight:var(--ds-weight-strong); overflow-wrap:anywhere; }
 .discovery-card-copy p { font-size:var(--ds-control-text); color:var(--muted-foreground); }
-.discovery-listing { display:flex; flex-direction:column; gap:var(--ds-gap-group); min-inline-size:0; }
+.discovery-listing { display:flex; flex-direction:column; gap:var(--ds-gap-group); min-inline-size:0; transition:transform var(--ds-motion-fast) var(--ease-settle); }
+/* Press feedback starts on press-down: a touch marks the link at once (web/lib/press-look.ts), a mouse uses :active. */
+.discovery-listing:has(> .discovery-listing-link:active, > .discovery-listing-link[data-pressed]) { transform:scale(.98); transition-duration:var(--bt-motion-none); }
 .discovery-listing-link { display:grid; gap:var(--ds-gap-group); flex:1; min-inline-size:0; border-radius:var(--radius-xl); }
 .discovery-listing-media { min-inline-size:0; border-radius:var(--radius-xl); overflow:hidden; }
 .discovery-listing-copy { display:grid; gap:var(--ds-gap-title); min-inline-size:0; }
@@ -138,6 +140,6 @@
  .live-auction-history-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-gap-group); }
  .live-auction-history time { grid-column:1/-1; }
 }
-@media (prefers-reduced-motion:reduce) { .discovery-photo img { transition:none; } }
+@media (prefers-reduced-motion:reduce) { .discovery-photo img { transition:none; } .discovery-listing:has(> .discovery-listing-link:active, > .discovery-listing-link[data-pressed]) { transform:none; } }
 
 .discovery-watch-card:has(>.discovery-card-copy) { display:flex; flex-direction:column; }

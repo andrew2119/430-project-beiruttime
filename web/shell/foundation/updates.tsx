@@ -29,7 +29,7 @@ export function ShellUpdates({locale}: {locale: Locale}) {
   const ar = locale === 'ar';
   return <State kind="empty" headingLevel={2} title={ar ? 'يتوفر تحديث' : 'An update is available'}
     body={ar ? 'أكمل عملك قبل إعادة التحميل. لن تُحفظ المدخلات غير المرسلة تلقائيًا.' : 'Finish your work before reloading. Unsent inputs will not be saved automatically.'}>
-    <Button variant="outline" onClick={() => {
+    <Button raised variant="outline" onClick={() => {
       navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), {once:true});
       waiting.postMessage('SKIP_WAITING');
     }}>{ar ? 'تحديث وإعادة تحميل' : 'Update and reload'}</Button>

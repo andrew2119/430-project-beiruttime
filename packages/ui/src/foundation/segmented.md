@@ -45,6 +45,7 @@ export function GuidanceFilter({ value, onChange }: { value: string; onChange: (
 | `onValueChange` | `(value: string) => void` |  |  |
 | `options` (required) | `readonly SegmentedOption[]` |  |  |
 | `semantics` | `"choice" \| "tabs"` | `'choice'` | `tabs` for a row that swaps the content under it; `choice` for picking a value. Ignored when options have addresses. |
+| `orientation` | `"horizontal" \| "vertical"` | `'horizontal'` | `vertical` stacks the options in a column, such as a section index beside the page; the thumb then slides up and down. |
 | `locale` | `"en" \| "ar"` | `'en'` |  |
 | `disabled` | `boolean` | `false` |  |
 | `className` | `string` |  |  |

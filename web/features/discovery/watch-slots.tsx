@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { usePageRead } from '@/lib/page-speed/read';
 import Link from 'next/link';
 import { slotsFor } from '@/registry-loader';
 import { useAccessContext } from '@/shell/access-context';
@@ -9,7 +9,7 @@ import { SlotBoundary } from './slot-boundary';
 import en from './en.json';
 import ar from './ar.json';
 import { loadWatchSlots, slotMountKey, type LoadedSlot } from './slot-loader';
-import { discoveryApi } from './api';
+import { watchRead } from './reads';
 const entries=slotsFor('watch.detail');
 // The auction result has its own place beside the live panel, and stays there after the sale has closed.
 const RESULT='l13-auction-winner';
@@ -24,7 +24,7 @@ const merged=(held:LoadedSlot[],arrived:LoadedSlot[])=>entries.flatMap((entry):L
 export function WatchSlots({id,locale,outcome=false,sellable=false}:{id:string;locale:Locale;outcome?:boolean;sellable?:boolean}) {
   const t=locale==='ar'?ar:en,access=useAccessContext();
   // Reads the watch page's own cached answer: an auction never offers Buy Now, so its block is left out.
-  const watch=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),enabled:false});
+  const watch=usePageRead(watchRead(id),{held:true});
   const wanted=entries.filter(entry=>outcome?entry.id===RESULT:entry.id!==RESULT&&(sellable||entry.id===ALWAYS));
   const [loaded,setLoaded]=useState<LoadedSlot[]>([]);
   useEffect(()=>{

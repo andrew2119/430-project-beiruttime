@@ -32,7 +32,7 @@ export default function HelpPolicies() {
   const articles = helpMatches(query).filter(article=>section === 'all' || commercialSections.has(article.id));
   return <PageFrame>
     <PageHeader title={t.title} count={t.intro}
-      tools={<div className="l20-help-search"><Input className="l20-help-field" label={t.search} id="help-search" type="search" placeholder={t.searchHint} value={query} onValueChange={value=>setQuery(value.slice(0,200))}/>
+      tools={<div role="search" aria-label={t.search} className="l20-help-search"><Input className="l20-help-field" label={t.search} id="help-search" enterKeyHint="search" placeholder={t.searchHint} value={query} onValueChange={value=>setQuery(value.slice(0,200))}/>
         {query !== '' && <Button raised variant="outline" onClick={()=>setQuery('')}>{t.clear}</Button>}</div>}
       tabs={<Segmented label={t.mode} value={section} onValueChange={setSection} locale={locale} options={[{value:'all',label:t.all,icon:<BookOpen/>},{value:'commercial',label:t.commercial,icon:<ReceiptText/>}]}/>}/>
     <PageBody>
