@@ -883,7 +883,7 @@ async def test_a_locked_table_never_holds_up_the_pre_deploy_step(database_owner_
         "DEMO SEED L01.private-seller: busy=0 created=2 foreign=0 kept=0 no_account=0",
         "DEMO SEED L02.businesses: created=0 foreign=0 kept=14",
         "DEMO SEED L02.contacts: busy=0 created=4 foreign=0 kept=0 no_account=0",
-        "DEMO SEED L02.membership: busy=0 created=4 foreign=0 handoff_busy=0 handoff_sent=4 handoff_unsigned=0"
+        "DEMO SEED L02.membership: busy=0 created=5 foreign=0 handoff_busy=0 handoff_sent=4 handoff_unsigned=0"
         " handoff_waiting=0 handoff_withdrawn=0 in_use=0 kept=0 no_account=0 no_business=0",
         "DEMO SEED seed: complete",
     ):
