@@ -67,6 +67,9 @@
   :where(.bt-shell-connectivity) { position: sticky; inset-block-start: var(--bt-space-3); z-index: var(--bt-layer-pinned); display: flex; flex-wrap: wrap; align-items: center; gap: var(--bt-space-3); margin: var(--bt-space-3) var(--bt-space-3) 0; padding: var(--bt-space-3) var(--bt-space-4); box-shadow: var(--bt-shadow-raised); }
   :where(.bt-shell-connectivity-glyph) { flex: none; inline-size: 1.25rem; block-size: 1.25rem; color: var(--bt-muted-foreground); }
   :where(.bt-shell-connectivity-text) { flex: 1 1 12rem; min-inline-size: 0; margin: 0; overflow-wrap: anywhere; }
+  /* The shared back control: its arrow points toward the reading start, so the hover nudge mirrors with it. A back control with nowhere to go yet reads as quiet text. */
+  :where(.bt-back-control:dir(rtl)) :where(.bt-back-arrow) { scale: -1 1; }
+  :where(.bt-back-control[aria-disabled="true"]) { --primary-ink: var(--bt-muted-foreground); pointer-events: none; }
   :where(.bt-shell-skip) { position: fixed; inset-block-start: max(var(--bt-space-4), env(safe-area-inset-top)); inset-inline-start: max(var(--bt-space-4), env(safe-area-inset-left), env(safe-area-inset-right)); z-index: var(--bt-layer-skip); transform: translateY(-250%); padding: var(--bt-space-3) var(--bt-space-4); border-radius: var(--bt-radius-lg); background: var(--bt-background); color: var(--bt-foreground); }
   :where(.bt-shell-skip:focus) { transform: none; }
   /* The page inset: the pinned header's own top air on top (sticky.css --sx-gap, so it
