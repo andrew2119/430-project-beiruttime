@@ -811,8 +811,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L426';
-const LPAGES = LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LANDING = 'D098';
+const LPAGES = LANDING === 'D098' ? [] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -1066,6 +1066,89 @@ for (const [name, path] of LPAGES) {
         }
     });
 }
+
+// Demo Personalize with the Lab on (guest, no key): the turnable watch with the chosen parts and
+// engraving, the parts, engraving and prices, and what the Lab's Personalize step says.
+if (LANDING === 'D098') await journey('L', 'demo-personalize', async (page, all) => {
+    const facts = all['demo-personalize'] = {};
+    const errors = [], bad = [];
+    page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 200)));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(clip(message.text(), 200)); });
+    page.on('response', (response) => { if (response.status() >= 400) bad.push(`${response.status()} ${response.url().replace(DEMO, '').split('?')[0].slice(0, 90)}`); });
+    facts.status = await demoGo(page, `/${language}/customize`);
+    await page.waitForTimeout(2500);
+    facts.final = page.url().replace(DEMO, '');
+    const state = () => page.evaluate(() => {
+        const seen = (n) => n && n.getClientRects().length > 0;
+        const main = document.querySelector('main') || document.body;
+        const body = main.innerText;
+        const tabs = [...document.querySelectorAll('.bo-categories [role=tab], .bo-categories button, .bo-categories [role=radio]')].filter(seen);
+        const binding = document.querySelector('.bo-binding');
+        const choices = binding ? [...binding.querySelectorAll('button,[role=radio],input[type=radio],label')].filter(seen).map((n) => ({label: (n.innerText || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim(), on: n.getAttribute('aria-checked') === 'true' || n.getAttribute('aria-pressed') === 'true' || n.checked === true})).filter((c) => c.label) : [];
+        const engrave = [...document.querySelectorAll('input,textarea')].filter(seen).filter((n) => /engrav|نقش|حفر/i.test(`${n.getAttribute('aria-label') || ''} ${n.placeholder || ''} ${n.name || ''} ${n.id ? (document.querySelector(`label[for="${n.id}"]`)?.innerText || '') : ''}`));
+        const w3 = document.querySelector('.bt-watch3d');
+        const lab = document.querySelector('.lab-panel');
+        return {h1: document.querySelector('h1')?.innerText || null, tabs: tabs.map((n) => n.innerText.replace(/\s+/g, ' ').trim()), choices: choices.slice(0, 16), choiceCount: choices.length,
+            engraveFields: engrave.length, engraveValue: engrave[0]?.value ?? null, engraveWord: /engrav|نقش|حفر/i.test(body),
+            prices: (body.match(/(USD|\$)\s?[0-9\u0660-\u0669][0-9\u0660-\u0669.,\u066B\u066C]*|[0-9\u0660-\u0669][0-9\u0660-\u0669.,\u066B\u066C]*\s?(USD|\$|دولار)/g) || []).slice(0, 10),
+            watch3d: w3 ? {ready: w3.getAttribute('data-ready'), attrs: [...w3.attributes].map((a) => `${a.name}=${a.value}`.slice(0, 60)).filter((a) => a.startsWith('data-')), label: w3.querySelector('.bt-watch3d-view')?.getAttribute('aria-label') || null, canvas: !!w3.querySelector('canvas')} : null,
+            notices: [...main.querySelectorAll('[role=status], [role=alert], .bo-note')].filter(seen).map((n) => n.innerText.replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, 5),
+            lab: {launcher: !!document.querySelector('.lab-launcher'), panel: seen(lab), panelText: lab ? lab.innerText.replace(/\s+/g, ' ').slice(0, 600) : null},
+            start: body.replace(/\s+/g, ' ').slice(0, 500), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth};
+    });
+    facts.first = await state();
+    await picture(page, 'L', 'd098-customize-first');
+    // Choose a part in each tab (the first not chosen) and write an engraving.
+    const picked = [];
+    const tabs = page.locator('.bo-categories [role=tab], .bo-categories button, .bo-categories [role=radio]');
+    for (let i = 0; i < Math.min(4, await tabs.count()); i++) {
+        await tabs.nth(i).click({timeout: 4000}).catch(() => {});
+        await page.waitForTimeout(600);
+        const option = page.locator('.bo-binding button:not([aria-pressed=true]):not([aria-checked=true]):not([disabled]), .bo-binding [role=radio]:not([aria-checked=true])').first();
+        if (await option.count()) { const label = clip((await option.innerText().catch(() => '')).replace(/\s+/g, ' '), 60); await option.click({timeout: 4000}).then(() => picked.push(label), (e) => picked.push(`fail ${clip(e.message, 60)}`)); await page.waitForTimeout(700); }
+    }
+    facts.picked = picked;
+    const field = page.locator('input[aria-label*="ngrav"], input[placeholder*="ngrav"], textarea[aria-label*="ngrav"], input[aria-label*="نقش"], input[placeholder*="نقش"], input[aria-label*="حفر"], input[placeholder*="حفر"]').first();
+    if (await field.count()) { await field.fill('BT 2026').catch((e) => { facts.engraveFail = clip(e.message, 100); }); await page.waitForTimeout(900); }
+    facts.chosen = await state();
+    // The 3D watch: ask for it if it waits behind a button, then turn it by drag and keys.
+    const ask = page.locator('.bt-watch3d-turn button').first();
+    facts.askShown = await ask.isVisible().catch(() => false);
+    if (facts.askShown) { await ask.scrollIntoViewIfNeeded().catch(() => {}); await ask.click().catch(() => {}); }
+    const view = page.locator('.bt-watch3d-view').first();
+    facts.ready = await page.locator('.bt-watch3d[data-ready=true]').first().waitFor({timeout: 30000}).then(() => true, () => false);
+    await view.scrollIntoViewIfNeeded().catch(() => {});
+    await page.waitForTimeout(1500);
+    const shot = () => view.screenshot({timeout: 8000}).catch(() => null);
+    const before = await shot();
+    await picture(page, 'L', 'd098-customize-before', {screen: true});
+    const box = await view.boundingBox().catch(() => null);
+    if (box) {
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + Math.min(160, box.width / 3), y, {steps: 12}); await page.mouse.up();
+        await page.waitForTimeout(1500);
+        const after = await shot();
+        facts.turnedByDrag = !!(before && after && !before.equals(after));
+        await picture(page, 'L', 'd098-customize-turned', {screen: true});
+        await view.focus().catch(() => {});
+        for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft');
+        await page.waitForTimeout(1200);
+        const keyed = await shot();
+        facts.turnedByKeys = !!(after && keyed && !after.equals(keyed));
+    }
+    facts.after3d = await state();
+    // The Lab's Personalize step.
+    if (!facts.after3d.lab.panel && facts.after3d.lab.launcher) { await page.locator('.lab-launcher').first().click().catch(() => {}); await page.waitForTimeout(900); }
+    const step = page.locator('.lab-panel').getByText(/Personalize a watch|خصّص ساعة|تخصيص ساعة|خصص ساعة/).first();
+    facts.labStepFound = await step.count() > 0;
+    if (facts.labStepFound) { await step.click().catch(() => {}); await page.waitForTimeout(900); }
+    facts.labStep = await page.evaluate(() => { const lab = document.querySelector('.lab-panel'); const current = lab?.querySelector('[aria-current], [aria-expanded=true], .is-current, [data-current]'); return {current: current ? current.innerText.replace(/\s+/g, ' ').trim().slice(0, 500) : null, panel: lab ? lab.innerText.replace(/\s+/g, ' ').slice(0, 1200) : null}; });
+    facts.labUrl = page.url().replace(DEMO, '');
+    await picture(page, 'L', 'd098-customize-lab', {screen: true});
+    await picture(page, 'L', 'd098-customize-full');
+    facts.errors = [...new Set(errors)].slice(0, 8);
+    facts.bad = [...new Set(bad)].slice(0, 12);
+});
 
 // Pull 426: dropping and restoring the connection on watches and help.
 if (LANDING === 'L426') for (const [name, path] of [['watches', '/watches'], ['help', '/help']]) await journey('L', `reconnect-${name}`, async (page, all, context) => {
