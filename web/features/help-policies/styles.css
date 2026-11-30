@@ -8,3 +8,4 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+@media (max-width: 640px) { .l20-help-search { flex: 1 1 auto; } }
