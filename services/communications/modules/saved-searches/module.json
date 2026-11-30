@@ -1,1 +1,1 @@
-{"version":1,"id":"L22.saved-searches","dependencies":["fastapi","asyncpg","httpx","pydantic"],"routes":["composition.py:router"],"migrations":["migrations/L22_0001_saved_searches.sql"],"workers":["composition.py:search_matches"]}
+{"version":1,"id":"L22.saved-searches","dependencies":["fastapi","asyncpg","httpx","pydantic"],"routes":["composition.py:router"],"migrations":["migrations/L22_0001_saved_searches.sql","migrations/L22_0002_saved_searches_present.sql"],"workers":["composition.py:search_matches"]}
