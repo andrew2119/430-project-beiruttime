@@ -1,6 +1,9 @@
 'use client';
 import { useRef, useState } from 'react';
 import { Button, ButtonLink, Checkbox, formatNumber, Input, Segmented, State, Textarea } from '@beirut-time/ui/foundation';
+import { CircleAlert, CircleCheck, CircleX } from 'lucide-react';
+
+const VERDICT_ICONS={passed:<CircleCheck/>,failed:<CircleX/>,inconclusive:<CircleAlert/>};
 import { PageBody, PageFrame, PageHeader, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { OperationsTabs } from '@/shell/foundation/operations-tabs';
@@ -83,7 +86,7 @@ export function InspectionForm({access,workspace,available,refresh,exit,deny}:{a
     {workspace.current_state && <p role="status">{t.current}: {t[workspace.current_state]}</p>}
     {changed && !operation && <State title={t.stale} body={t.reviewChanged}><Button type="button" disabled={!available} onClick={()=>{setReviewed(workspace);setChecks(items.map(()=>'inconclusive'));setReason('');setEvidence(false);}}>{t.reviewAgain}</Button></State>}
     {items.map((item,index)=><div key={item}><p>{t[item]}</p><Segmented locale={locale} label={t[item]} value={checks[index]} disabled={!!operation || changed}
-      options={(['passed','failed','inconclusive'] as const).map(value=>({value,label:t[value]}))}
+      options={(['passed','failed','inconclusive'] as const).map(value=>({value,label:t[value],icon:VERDICT_ICONS[value]}))}
       onValueChange={value=>setChecks(previous=>previous.map((entry,i)=>i===index?value as Verdict:entry))}/></div>)}
     <Textarea label={t.reason} value={reason} onValueChange={value=>setReason(value.slice(0,2000))} required disabled={!!operation || changed}/>
     <p>{t.evidenceCount}: {formatNumber(reviewed.evidence_refs.length,locale)}</p>
