@@ -1,0 +1,14 @@
+/* Dispute lists, one order's record, and its form. Paint comes from the foundation. */
+.disputes-stack { display:grid; gap:var(--bt-gap-block); align-content:start; max-inline-size:var(--bt-window-read); min-inline-size:0; }
+.disputes-stack > * { min-inline-size:0; }
+.disputes-card,.disputes-form { display:grid; gap:var(--bt-gap-content); min-inline-size:0; }
+.disputes-card :is(p, dd, dt, h3) { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
+.disputes-back { justify-self:start; }
+.disputes-tabs,.disputes-choice { margin:0; padding:0; border:0; min-inline-size:0; }
+.disputes-tabs:disabled,.disputes-choice:disabled { opacity:.6; }
+.disputes-choice legend { padding:0; margin-block-end:var(--bt-gap-group); font-weight:var(--bt-weight-strong); }
+.disputes-notes { display:grid; gap:var(--bt-gap-group); min-inline-size:0; }
+.disputes-notes h3 { font-size:inherit; font-weight:var(--bt-weight-strong); }
+.disputes-file { display:grid; gap:var(--bt-gap-group); justify-items:start; min-inline-size:0; }
+.disputes-file input { max-inline-size:100%; min-block-size:var(--bt-control-target); font-size:inherit; }
+.disputes-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--bt-gap-group); }
