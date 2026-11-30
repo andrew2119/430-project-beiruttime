@@ -111,9 +111,6 @@
       "web/features/business/components.tsx": {
         "flat-action": 3
       },
-      "web/features/business/contacts.tsx": {
-        "flat-action": 4
-      },
       "web/features/business/form-select.tsx": {
         "root-import": 1
       },
@@ -151,9 +148,6 @@
       "web/features/comparison/view.tsx": {
         "flat-action": 5,
         "hand-built-card": 1
-      },
-      "web/features/consent/consent-view.tsx": {
-        "flat-action": 2
       },
       "web/features/counteroffers/view.tsx": {
         "flat-action": 8
@@ -214,21 +208,6 @@
       "web/features/fraud-signals/view.tsx": {
         "flat-action": 4
       },
-      "web/features/help-policies/view.tsx": {
-        "flat-action": 2
-      },
-      "web/features/identity/account-view.tsx": {
-        "flat-action": 7
-      },
-      "web/features/identity/possession-view.tsx": {
-        "flat-action": 4
-      },
-      "web/features/identity/seller-view.tsx": {
-        "flat-action": 3
-      },
-      "web/features/identity/shared.tsx": {
-        "flat-action": 2
-      },
       "web/features/inbox/canonical.tsx": {
         "flat-action": 2
       },
@@ -259,10 +238,6 @@
       },
       "web/features/listing-editor/styles.css": {
         "dashed-button": 1
-      },
-      "web/features/listing-lifecycle/view.tsx": {
-        "flat-action": 5,
-        "root-import": 1
       },
       "web/features/listing-questions/view.tsx": {
         "flat-action": 18
@@ -391,12 +366,6 @@
       "web/features/transaction-reviews/screen.tsx": {
         "flat-action": 2
       },
-      "web/features/two-factor/step-up.tsx": {
-        "flat-action": 1
-      },
-      "web/features/two-factor/view.tsx": {
-        "flat-action": 6
-      },
       "web/features/withdrawal/page.tsx": {
         "flat-action": 12,
         "root-import": 1
@@ -443,7 +412,7 @@
         "root-import": 1
       },
       "web/shell/settings.tsx": {
-        "flat-action": 3,
+        "flat-action": 1,
         "hand-built-card": 1
       },
       "web/shell/theme-switch.tsx": {
