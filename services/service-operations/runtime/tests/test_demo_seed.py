@@ -1,7 +1,8 @@
 """Deploy-applied demo seed against a real, migrated Service Operations database (hosted CI).
 
-Covers the made-up customization brand's directory profile: what it writes and records, a rerun, a profile it did
-not create, a profile write in progress, removal, and the real pre-deploy step.
+Covers the directory profiles of the made-up customization brand and of the demo businesses that service watches:
+what the seed writes and records, a rerun, a profile it did not create, a profile write in progress, removal, and
+the real pre-deploy step.
 """
 import asyncio
 import json
@@ -19,7 +20,13 @@ from bt_runtime.app.settings import Settings
 RUNTIME = Path(__file__).resolve().parents[1]
 DEMO = Path(__file__).resolve().parents[4] / "demo"
 STEP = "L11.directory"
+# The made-up brand and the four demo businesses that service watches.
+ENTRIES = 5
 FIELDS = ("contact", "visit_en", "visit_ar", "scope_en", "scope_ar")
+
+
+def shops():
+    return [item for item in demo_seed.profiles() if "servicing" in item.capabilities]
 
 
 def counts(**changes):
@@ -74,21 +81,38 @@ async def test_the_made_up_brands_profile_is_published_once_and_recorded(databas
     data, brand = json.loads((DEMO / demo_seed.CUSTOMIZATION_FILE).read_text()), demo_seed.customization_brand()
     key, settings = demo_seed.customization_key("directory"), seed_settings(database_owner_url)
     before = await everything(database_owner_url)
-    assert await demo_seed.apply(settings) == {STEP: counts(created=1)}
+    assert await demo_seed.apply(settings) == {STEP: counts(created=ENTRIES)}
     rows = await fetch(database_owner_url, "SELECT * FROM directory_profiles")
-    assert len(rows) == 1
-    row = rows[0]
+    assert len(rows) == ENTRIES
+    row = next(item for item in rows if item["organization_id"] == brand.id)
     assert (row["organization_id"], row["revision"], row["capabilities"], row["published"]) == (
         brand.id, 1, ["customization"], True)
     assert {name: row[name] for name in FIELDS} == {name: data["brand"][name] for name in FIELDS}
     # Only the profile and its record entry: no command receipt, no event, no buyer choice.
     seeded = await everything(database_owner_url)
     assert {name for name in seeded if seeded[name] != before[name]} == {"directory_profiles", demo_seed.LEDGER}
-    assert await ledger(database_owner_url) == {
-        ("directory_profiles", demo_seed.row_key({"organization_id": brand.id})): key}
+    recorded = await ledger(database_owner_url)
+    assert len(recorded) == ENTRIES
+    assert recorded[("directory_profiles", demo_seed.row_key({"organization_id": brand.id}))] == key
     # A rerun writes nothing.
-    assert await demo_seed.apply(settings) == {STEP: counts(kept=1)}
+    assert await demo_seed.apply(settings) == {STEP: counts(kept=ENTRIES)}
     assert await everything(database_owner_url) == seeded
+
+
+async def test_watch_servicing_lists_every_demo_business_that_services_watches(database_owner_url, seeding):
+    assert await demo_seed.apply(seed_settings(database_owner_url)) == {STEP: counts(created=ENTRIES)}
+    # What the directory's servicing list selects: published profiles offering anything besides customization.
+    rows = await fetch(database_owner_url, """SELECT * FROM directory_profiles WHERE published AND EXISTS(
+        SELECT 1 FROM unnest(capabilities) capability WHERE capability!='customization')""")
+    assert len(shops()) == ENTRIES - 1
+    assert {row["organization_id"] for row in rows} == {item.id for item in shops()}
+    for row in rows:
+        # Only what the public facts support, worded in both languages, with a public page to reach the business.
+        assert row["capabilities"] == ["maintenance"] and row["revision"] == 1
+        assert row["contact"].startswith("https://")
+        assert "not an offer from the business" in row["scope_en"]
+        assert all(any("\u0600" <= letter <= "\u06ff" for letter in row[name])
+                   for name in ("visit_ar", "scope_ar"))
 
 
 async def test_a_profile_it_did_not_create_is_never_touched(database_owner_url, seeding, capsys):
@@ -99,10 +123,11 @@ async def test_a_profile_it_did_not_create_is_never_touched(database_owner_url, 
             visit_ar,scope_en,scope_ar,published) VALUES($1,3,'{repair}','x','x','x','x','x',false)""", brand.id)
     finally:
         await conn.close()
-    before = await everything(database_owner_url)
-    for _ in range(2):
-        assert await demo_seed.apply(seed_settings(database_owner_url)) == {STEP: counts(foreign=1)}
-    assert await everything(database_owner_url) == before
+    select = "SELECT t::text AS text FROM directory_profiles t WHERE organization_id=$1"
+    before = await fetch(database_owner_url, select, brand.id)
+    for changes in ({"created": ENTRIES - 1}, {"kept": ENTRIES - 1}):
+        assert await demo_seed.apply(seed_settings(database_owner_url)) == {STEP: counts(foreign=1, **changes)}
+    assert await fetch(database_owner_url, select, brand.id) == before
     key = demo_seed.customization_key("directory")
     log = capsys.readouterr().err
     assert f"DEMO SEED service-operations-directory: foreign {key}: the profile id is already in use\n" in log
@@ -121,13 +146,13 @@ async def test_the_step_never_waits_for_a_profile_write_in_progress(database_own
         await conn.close()
     assert result == {STEP: {"skipped": "busy"}}
     assert await ledger(database_owner_url) == {}
-    assert await demo_seed.apply(seed_settings(database_owner_url)) == {STEP: counts(created=1)}
+    assert await demo_seed.apply(seed_settings(database_owner_url)) == {STEP: counts(created=ENTRIES)}
 
 
 async def test_removal_keeps_the_profile_while_a_buyer_has_chosen_it(database_owner_url, seeding, monkeypatch):
     brand, settings = demo_seed.customization_brand(), seed_settings(database_owner_url)
     before = await everything(database_owner_url)
-    assert await demo_seed.apply(settings) == {STEP: counts(created=1)}
+    assert await demo_seed.apply(settings) == {STEP: counts(created=ENTRIES)}
     buyer = uuid4()
     conn = await asyncpg.connect(database_owner_url)
     try:
@@ -136,7 +161,7 @@ async def test_removal_keeps_the_profile_while_a_buyer_has_chosen_it(database_ow
     finally:
         await conn.close()
     monkeypatch.setenv(demo_seed.SWITCH, demo_seed.REMOVE_VALUE)
-    assert await demo_seed.apply(settings) == {"remove": {"removed": 0, "kept": 1}}
+    assert await demo_seed.apply(settings) == {"remove": {"removed": ENTRIES - 1, "kept": 1}}
     assert len(await ledger(database_owner_url)) == 1
     await fetch(database_owner_url, "DELETE FROM directory_choices WHERE actor_id=$1", buyer)
     assert await demo_seed.apply(settings) == {"remove": {"removed": 1, "kept": 0}}
@@ -147,7 +172,7 @@ async def test_the_pre_deploy_step_runs_the_seed_after_its_migrations(database_o
     environment = {**os.environ, "BT_DATABASE_URL": database_owner_url, demo_seed.SWITCH: demo_seed.SWITCH_VALUE,
                    "BT_SERVICE_NAME": "service-operations", "BT_DEMO_ROOT": str(DEMO)}
     command = [sys.executable, "-m", "service_app.migrate"]
-    for created, kept in ((1, 0), (0, 1)):
+    for created, kept in ((ENTRIES, 0), (0, ENTRIES)):
         step = await asyncio.to_thread(
             subprocess.run, command, cwd=RUNTIME, env=environment, capture_output=True, text=True, timeout=90
         )
@@ -160,4 +185,4 @@ async def test_the_pre_deploy_step_runs_the_seed_after_its_migrations(database_o
         subprocess.run, command, cwd=RUNTIME, env=environment, capture_output=True, text=True, timeout=90
     )
     assert step.returncode == 0 and "DEMO SEED" not in step.stderr
-    assert len(await fetch(database_owner_url, "SELECT 1 FROM directory_profiles")) == 1
+    assert len(await fetch(database_owner_url, "SELECT 1 FROM directory_profiles")) == ENTRIES
