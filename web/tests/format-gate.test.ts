@@ -126,6 +126,11 @@ describe('raw date, number and locale string calls', () => {
     expect(usesOf(PARSER.file, 'const formatter = make(); formatter.formatToParts(0); formatter.format(0); show(formatter);', 'formatter')).toEqual(['formatToParts', 'format', 'passed on']);
   });
 
+  it('are gone from every part of the watch page, so its numbers share one digit shape', () => {
+    const page = ['web/features/discovery/watch-view.tsx', 'web/features/discovery/seller-view.tsx', 'web/features/discovery/history.tsx', 'web/features/discovery/url-state.ts', 'web/features/live-bids/live-auction.tsx', 'web/features/live-bids/projection.ts', 'web/features/auction-management/api.ts'];
+    expect(page.flatMap((file) => rawFormatCalls(file, readFileSync(join(ROOT, file), 'utf8')).map((call) => `${file}: ${call}`))).toEqual([]);
+  });
+
   it('stay inside the foundation formatter across web product source', () => {
     const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'web'], { cwd: ROOT, encoding: 'utf8' });
     const files = listed.split('\n').filter((file) => file && existsSync(join(ROOT, file)) && productSource(file));
