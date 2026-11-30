@@ -290,12 +290,15 @@ def test_only_identitys_membership_module_has_a_removal_step():
 def test_a_seed_is_complete_only_when_every_step_put_its_rows_in_place():
     assert demo_seed.complete({"created": 2, "kept": 8, "handoff_sent": 4, "foreign": 0, "handoff_waiting": 0})
     assert demo_seed.complete({"attached": 3, "unchanged": 3, "waiting": 0})
+    # A photo replaced in place because its credited file or credit changed is a row put in place too.
+    assert demo_seed.complete({"attached": 1, "refreshed": 2, "unchanged": 3, "waiting": 0})
     for result in ({"created": 9, "foreign": 1}, {"handoff_sent": 3, "handoff_withdrawn": 1},
                    {"handoff_busy": 1}, {"handoff_unsigned": 4}, {"created": 2, "handoff_unsigned": 4},
                    {"waiting": 2}, {"skipped": "busy"}, {"failed": "timeout"},
                    {"skipped": "switch"}, None, "done"):
         assert not demo_seed.complete(result)
-    assert demo_seed.COMPLETE_COUNTS == ("created", "kept", "attached", "published", "unchanged", "handoff_sent")
+    assert demo_seed.COMPLETE_COUNTS == ("created", "kept", "attached", "refreshed", "published", "unchanged",
+                                         "handoff_sent")
 
 
 def test_the_hard_deadline_bounds_the_whole_optional_seed():
