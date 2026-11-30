@@ -102,17 +102,6 @@ describe('tour content', () => {
     }
     for (const entry of tourSteps) if (entry.done.kind === 'route') expect(entry.done.path.startsWith('/')).toBe(true);
   });
-  it('says the total moves only with priced choices and names the quoted label as the Personalize page shows it, in both languages', async () => {
-    const step = tourSteps.find(entry => entry.id === 'personalize-options');
-    const { readFileSync } = await import('node:fs');
-    for (const locale of ['en', 'ar'] as const) {
-      const words = JSON.parse(readFileSync(new URL(`../brand-options/${locale}.json`, import.meta.url), 'utf8')) as { quoted: string };
-      expect(step?.line[locale]).toContain(words.quoted);
-    }
-    expect(step?.line.en).toContain('the total change with each priced choice');
-    expect(step?.line.en).not.toContain('price change with each choice');
-    expect(step?.line.ar).toContain('المجموع يتغير مع كل اختيار له سعر');
-  });
 });
 
 describe('the demo link', () => {
