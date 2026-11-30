@@ -49,8 +49,13 @@ export function Dialog({open,onOpenChange,address,children}:RootProps) {
   },[open,href,change]);
   return <SurfaceProvider open={open} onOpenChange={change}><DialogRoot>{children}</DialogRoot></SurfaceProvider>;
 }
-export function DialogTrigger({children, label}: {children:ReactNode; label?:string}) {
+/** The window's trigger. With asChild it hands its open wiring to the caller's own Button,
+ * so a caller can raise it or size it like any other action. */
+export function DialogTrigger({children, label, asChild = false}: {children:ReactNode; label?:string; asChild?:boolean}) {
   const state = useSurface();
+  if (asChild) return <Primitive.Trigger asChild
+    onPointerDown={event=>{state.mark('pointer'); markMotionInput(event.currentTarget,'pointer');}}
+    onKeyDown={event=>{state.mark('keyboard'); markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Trigger>;
   return <Primitive.Trigger type="button" aria-label={label} className="bt-button bt-pressable" data-variant="outline"
     onPointerDown={event=>{state.mark('pointer'); markMotionInput(event.currentTarget,'pointer');}}
     onKeyDown={event=>{state.mark('keyboard'); markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Trigger>;

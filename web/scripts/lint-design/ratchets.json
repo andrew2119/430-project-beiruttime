@@ -336,8 +336,7 @@
         "flat-action": 1
       },
       "web/shell/foundation/shell.tsx": {
-        "clickable-box": 1,
-        "flat-action": 1
+        "clickable-box": 1
       },
       "web/shell/foundation/updates.tsx": {
         "flat-action": 1

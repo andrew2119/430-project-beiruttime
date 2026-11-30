@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Menu } from 'lucide-react';
-import { DirectionProvider, ScrollRegion, Sheet, SheetCloseX, SheetContent, SheetTitle, SheetTrigger, Toaster } from '@beirut-time/ui/foundation';
+import { Button, DirectionProvider, ScrollRegion, Sheet, SheetCloseX, SheetContent, SheetTitle, SheetTrigger, Toaster } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import type { NavEntry } from '@/registry-types';
 import { PageReadProvider } from '@/lib/page-speed/provider';
@@ -123,7 +123,7 @@ export function FoundationShell({locale,entries,path,children,accessRevision=0}:
   return <DirectionProvider dir={locale === 'ar' ? 'rtl' : 'ltr'}><div ref={attachFrame} className="bt-shell" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale}>
     <a href="#main-content" className="bt-shell-skip">{t.skip}</a>
     {!phone && <aside className="bt-shell-rail"><ScopedBrand locale={locale} accessRevision={accessRevision}/><ShellNavigation entries={entries} locale={locale} path={path}/><ShellProfile locale={locale} path={path}/></aside>}
-    <header ref={topbar} className="bt-shell-topbar"><Sheet open={open} onOpenChange={value=>{if (value) {menuTrigger.current = topbar.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]') ?? null;escaped.current = false;}navigating.current = false;setDrawer(value ? path : null);}}><SheetTrigger label={t.menu}><Menu aria-hidden="true"/></SheetTrigger>
+    <header ref={topbar} className="bt-shell-topbar"><Sheet open={open} onOpenChange={value=>{if (value) {menuTrigger.current = topbar.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]') ?? null;escaped.current = false;}navigating.current = false;setDrawer(value ? path : null);}}><SheetTrigger asChild><Button raised variant="outline" size="icon" aria-label={t.menu}><Menu aria-hidden="true"/></Button></SheetTrigger>
       <SheetContent form="end" className="bt-navigation-sheet" onEscapeKeyDown={()=>{escaped.current = true;}} onCloseAutoFocus={event=>{if (navigating.current || drawer != null && drawer !== path) {event.preventDefault();return;}if ((escaped.current || menuTrigger.current?.closest('.bt-shell-dock')) && menuTrigger.current?.isConnected) {event.preventDefault();menuTrigger.current.focus({preventScroll:true});}escaped.current = false;}}>
         <header className="bt-surface-header"><div className="bt-surface-heading"><SheetTitle>{t.navigation}</SheetTitle></div><SheetCloseX label={t.close}/></header>
         <ScrollRegion label={t.navigation} className="bt-surface-body">
