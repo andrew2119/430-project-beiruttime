@@ -42,6 +42,7 @@
 .bo-feedback{color:var(--green-ink);font-size:0.75rem}
 .bo-feedback:empty{display:none}
 .bo-empty{padding:var(--ds-space-8) var(--ds-space-4);color:var(--muted-foreground);font-size:0.8125rem;text-align:center;background:var(--muted);border-radius:var(--radius-xl)}
+.bo-awaiting{display:grid;gap:var(--ds-space-2);justify-items:start}
 .bo-signin p{font-size:0.75rem;color:var(--muted-foreground);margin-block-start:var(--ds-space-2)}
 .bo-reference{padding-block-start:var(--ds-space-4);border-block-start:0.0625rem solid var(--border)}
 .bo-reference p{font-size:0.75rem;color:var(--muted-foreground);margin-block:var(--ds-space-2)}
