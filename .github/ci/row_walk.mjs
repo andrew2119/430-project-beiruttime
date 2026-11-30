@@ -811,7 +811,7 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L385';
+const LANDING = 'L399';
 const LPAGES = LANDING === 'L385' ? [['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
