@@ -65,7 +65,7 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
             // One note spans the column: facts that are no longer for sale, or could not be checked, are not compared.
             return rowIndex===0?<td key={chosen[index]} rowSpan={rows.length} className="discovery-compare-gone"><p className="notice">{state==='unchecked'?t.compareUncheckedNote:t.compareGone}</p></td>:null;
           })}</tr>)}</tbody>
-          <tfoot><tr><td/>{chosen.map(id=><td key={id}><Button variant="outline" size="sm" onClick={()=>{remove(id);if(chosen.length<=2)setOpen(false);}}>{t.removeComparison}</Button></td>)}</tr></tfoot>
+          <tfoot><tr><td/>{chosen.map(id=><td key={id}><Button variant="outline" size="sm" aria-label={t.removeComparison} onClick={()=>{remove(id);if(chosen.length<=2)setOpen(false);}}>{t.removeShort}</Button></td>)}</tr></tfoot>
         </table>
       </ScrollRegion>
     </DialogContent></Dialog>

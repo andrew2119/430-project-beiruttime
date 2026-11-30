@@ -8,6 +8,10 @@
 .messages-body {
   overflow-wrap: anywhere;
 }
+/* A link back stays the size of its words instead of stretching across the column. */
+.messages-stack > a {
+  justify-self: start;
+}
 .messages-actions {
   display: flex;
   flex-wrap: wrap;

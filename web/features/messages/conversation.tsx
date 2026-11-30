@@ -39,7 +39,8 @@ export function ConversationView({id,scope}:{id:string;scope:string}) {
   const pending = useRef<{command:PendingCommand;transport:Transport}|null>(null), file = useRef<HTMLInputElement>(null);
 
   const total = read.data?.total;
-  useEffect(() => { if (total !== undefined) setNewest(Math.max(0, total - MESSAGE_PAGE)); }, [total]);
+  // Adjusted while rendering: a longer conversation moves the newest page before anything is painted.
+  if (total !== undefined && newest !== Math.max(0, total - MESSAGE_PAGE)) setNewest(Math.max(0, total - MESSAGE_PAGE));
   const {refetch:refetchRead} = read, {refetch:refetchStatus} = status;
   // Delivery contacts are read below; each refresh asks them again too.
   const refresh = useCallback(() => { setChecked(value => value + 1); return Promise.all([refetchStatus(), refetchRead()]); }, [refetchRead, refetchStatus]);
@@ -96,7 +97,7 @@ export function ConversationView({id,scope}:{id:string;scope:string}) {
     await attempt();
   };
 
-  const back = <ButtonLink raised href={`/${locale}/messages`}>{t.back}</ButtonLink>;
+  const back = <ButtonLink raised variant="outline" href={`/${locale}/messages`}>{t.back}</ButtonLink>;
   const error = status.error ?? read.error;
   const blocked = [status.error, read.error].some(cause => cause instanceof ApiError && cause.code === 'blocked');
   const denied = !blocked && [status.error, read.error].some(cause => cause instanceof ApiError && [401,403,404].includes(cause.status));
@@ -117,20 +118,20 @@ export function ConversationView({id,scope}:{id:string;scope:string}) {
     {back}
     {error && <State kind="error" title={t.unavailable} body={t.recovery}><Button raised onClick={() => void refresh()}>{t.retry}</Button></State>}
     {thread && <Card><CardHead title={<bdi>{threadTitle(thread, t)}</bdi>} description={threadLine(thread, t)}
-      actions={<><Button raised size="sm" busy={read.isFetching} onClick={() => void refresh()}>{t.refresh}</Button>
-        {mineBlocks.length > 0 ? <Button raised size="sm" disabled={locked} onClick={() => void submit('unblock', {target:mineBlocks[0]})}>{t.unblock}</Button>
-          : other && !thread.active_support && <Button raised size="sm" disabled={locked} onClick={() => setBlocking(true)}>{t.block}</Button>}</>}/>
+      actions={<><Button raised variant="outline" size="sm" busy={read.isFetching} onClick={() => void refresh()}>{t.refresh}</Button>
+        {mineBlocks.length > 0 ? <Button raised variant="outline" size="sm" disabled={locked} onClick={() => void submit('unblock', {target:mineBlocks[0]})}>{t.unblock}</Button>
+          : other && !thread.active_support && <Button raised variant="outline" size="sm" disabled={locked} onClick={() => setBlocking(true)}>{t.block}</Button>}</>}/>
       {thread.active_support && <div className="notice"><p><strong>{t.support}</strong></p><p>{t.supportBody}</p></div>}
     </Card>}
     {read.isPending && <Loading label={t.loading}/>}
     {read.data && <AnswerArrival view="messages"><Card aria-label={t.conversation} as="section">
       {(cursor > 0 || read.data.next_cursor !== null) && <div className="messages-actions">
-        {cursor > 0 && <Button raised size="sm" onClick={() => setFrom(Math.max(0, cursor - MESSAGE_PAGE))}>{t.earlier}</Button>}
-        {from !== null && <Button raised size="sm" onClick={() => setFrom(null)}>{t.latest}</Button>}
+        {cursor > 0 && <Button raised variant="outline" size="sm" onClick={() => setFrom(Math.max(0, cursor - MESSAGE_PAGE))}>{t.earlier}</Button>}
+        {from !== null && <Button raised variant="outline" size="sm" onClick={() => setFrom(null)}>{t.latest}</Button>}
       </div>}
       {read.data.items.length === 0 && <State title={t.noMessages} body={t.noMessagesBody}/>}
       <ol className="messages-list">{read.data.items.map(message => <Bubble key={message.sequence} thread={id} message={message} author={message.mine ? t.you : them} t={t} locale={locale} locked={locked} ask={kind => { setReason(''); setAsking({kind, sequence:message.sequence}); }}/>)}</ol>
-      {read.data.unread > 0 && <div className="messages-actions"><span className="bt-text">{t.unread.replace('{count}', formatNumber(read.data.unread, locale))}</span><Button raised size="sm" disabled={locked} onClick={() => void submit('read', {sequence:read.data!.items[read.data!.items.length - 1]?.sequence ?? 0})}>{t.markRead}</Button></div>}
+      {read.data.unread > 0 && <div className="messages-actions"><span className="bt-text">{t.unread.replace('{count}', formatNumber(read.data.unread, locale))}</span><Button raised variant="outline" size="sm" disabled={locked} onClick={() => void submit('read', {sequence:read.data!.items[read.data!.items.length - 1]?.sequence ?? 0})}>{t.markRead}</Button></div>}
     </Card></AnswerArrival>}
     {uncertain && <Unconfirmed t={t} busy={busy} retry={() => void attempt()}/>}
     {notice && <p role="status" className="notice">{t[notice]}</p>}
@@ -139,7 +140,7 @@ export function ConversationView({id,scope}:{id:string;scope:string}) {
       <label className="messages-file"><span className="bt-text">{t.addPhoto}</span>
         <input ref={file} className="messages-picker" type="file" accept="image/jpeg,image/png,image/webp" disabled={locked} onChange={event => { const chosen = event.currentTarget.files?.[0]; setPhoto(chosen ? {name:chosen.name, file:chosen} : null); setNotice(null); }}/>
       </label>
-      {photo && <div className="messages-actions"><span className="bt-text">{t.photoChosen.replace('{name}', photo.name)}</span><Button raised size="sm" disabled={locked} onClick={() => { setPhoto(null); if (file.current) file.current.value = ''; }}>{t.removePhoto}</Button></div>}
+      {photo && <div className="messages-actions"><span className="bt-text">{t.photoChosen.replace('{name}', photo.name)}</span><Button raised variant="outline" size="sm" disabled={locked} onClick={() => { setPhoto(null); if (file.current) file.current.value = ''; }}>{t.removePhoto}</Button></div>}
       {photo && draft.trim() && <p className="bt-text">{t.photoAlone}</p>}
       <div className="messages-actions"><Button raised type="submit" busy={busy} disabled={locked || (!photo && (!draft.trim() || draft.length > 4000))}>{t.send}</Button></div>
     </form></Card>}
@@ -150,10 +151,10 @@ export function ConversationView({id,scope}:{id:string;scope:string}) {
     </Card>}
     <Dialog open={asking !== null} onOpenChange={open => { if (!open) setAsking(null); }}><DialogContent title={asking?.kind === 'appeal' ? t.appealTitle : t.reportTitle} closeLabel={t.close}>
       <Textarea label={t.reason} value={reason} onValueChange={setReason}/>
-      <div className="messages-actions"><Button raised disabled={locked || !reason.trim() || reason.length > 1000} onClick={() => { const asked = asking!; setAsking(null); void submit(asked.kind, {sequence:asked.sequence, body:reason}); }}>{t.submitReason}</Button><Button raised onClick={() => setAsking(null)}>{t.cancel}</Button></div>
+      <div className="messages-actions"><Button raised disabled={locked || !reason.trim() || reason.length > 1000} onClick={() => { const asked = asking!; setAsking(null); void submit(asked.kind, {sequence:asked.sequence, body:reason}); }}>{t.submitReason}</Button><Button raised variant="outline" onClick={() => setAsking(null)}>{t.cancel}</Button></div>
     </DialogContent></Dialog>
     <Dialog open={blocking} onOpenChange={setBlocking}><DialogContent title={t.blockTitle} description={t.blockBody} closeLabel={t.close}>
-      <div className="messages-actions"><Button raised disabled={locked || !other} onClick={() => { setBlocking(false); void submit('block', {target:other}); }}>{t.block}</Button><Button raised onClick={() => setBlocking(false)}>{t.cancel}</Button></div>
+      <div className="messages-actions"><Button raised disabled={locked || !other} onClick={() => { setBlocking(false); void submit('block', {target:other}); }}>{t.block}</Button><Button raised variant="outline" onClick={() => setBlocking(false)}>{t.cancel}</Button></div>
     </DialogContent></Dialog>
   </div>;
 }
