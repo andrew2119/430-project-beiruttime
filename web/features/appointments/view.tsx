@@ -1,9 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import type { Binding, Purpose, VisitSummary } from '@contracts/contracts-service/appointments';
-import { Button, Card, CardHead, Input, Select, State, formatNumber } from '@beirut-time/ui/foundation';
-import { useConfirm } from '../../../packages/ui/src/foundation/confirm';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
+import { Button, Card, CardHead, Input, Select, State, formatNumber, useConfirm, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';

@@ -1,6 +1,6 @@
 'use client';
 import {useId,useRef,useState} from 'react';
-import {Badge,Button,ButtonLink,Card,Fold,Input,Radio,RowSkeleton,State,Textarea} from '@beirut-time/ui/foundation';
+import {Badge,Button,ButtonLink,Card,Fold,Input,Radio,RowSkeleton,State,Textarea,formatBeirutDateTime} from '@beirut-time/ui/foundation';
 import type {Order} from '@contracts/contracts-orders/allocation';
 import {PageBody,PageFrame,PageHeader} from '@/shell/foundation/page';
 import {useLocale} from '@/shell/locale-context';
@@ -13,7 +13,6 @@ import {watchSummary} from '@/features/buy-now/api';
 import {canonicalReference,copy as orderCopy,supportHref} from '@/features/buy-now/copy';
 import {fill} from '@/features/buy-now/connected-copy';
 import {formatMinor} from '@/features/buy-now/money';
-import {formatBeirutDateTime} from '../../../packages/ui/src/foundation/numbers';
 import {cancellationRead,cancellationWatchRead,operationLookup} from './composition';
 import {failureRecovery} from './recovery';
 import en from './en.json';

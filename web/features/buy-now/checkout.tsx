@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import {useInfiniteQuery,useQuery} from '@tanstack/react-query';
-import {AnimatedList,Badge,Button,ButtonLink,Card,Checkbox,ImageFrame,RowSkeleton,Skeleton,State,WatchImage} from '@beirut-time/ui/foundation';
+import {AnimatedList,Badge,Button,ButtonLink,Card,Checkbox,ImageFrame,RowSkeleton,Skeleton,State,WatchImage,formatBeirutDateTime} from '@beirut-time/ui/foundation';
 import {Watch} from 'lucide-react';
 import {PageBody,PageFrame,PageHeader} from '@/shell/foundation/page';
 import {useLocale} from '@/shell/locale-context';
@@ -11,7 +11,6 @@ import {ApiError} from '@/lib/api/client';
 import {readNonSecretDraft,saveNonSecretDraft} from '@/shell/private-state';
 import type {AllocationOperation,BuyerReservation,Order} from '@contracts/contracts-orders/allocation';
 import type {ExactQuote} from '@contracts/contracts-orders/payments';
-import {formatBeirutDateTime} from '../../../packages/ui/src/foundation/numbers';
 import {buyNowApi,watchSummary,type ReservationPage} from './api';
 import {copy,errorText,feesHref,ownReservation,useNow} from './copy';
 import {formatDollarText,formatMinor} from './money';

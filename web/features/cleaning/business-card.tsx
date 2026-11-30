@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Button, Card, CardActions, CardHead, Facts, Input, StatusBadge, Textarea, formatUsd } from '@beirut-time/ui/foundation';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
+import { Button, Card, CardActions, CardHead, Facts, Input, StatusBadge, Textarea, formatUsd, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { businessCopy } from './business-copy';
 import { LIMITS, emptyDraft, priceOf, quoteCommand, stageOf, type BusinessRequest, type BusinessSend, type Draft } from './business-quote';
