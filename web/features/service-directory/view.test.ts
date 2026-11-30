@@ -5,13 +5,14 @@ import en from './en.json';
 import ar from './ar.json';
 import { usdCents } from '../movement-option/offering';
 import { formatMinor } from '../movement-option/money';
+import { formatNumber } from '@beirut-time/ui/foundation';
 import { DirectoryAvailability } from './availability';
 import type { DraftPage } from '@contracts/contracts-catalog/request-drafts';
 import type { draftApi } from '../request-drafts/api';
 import movementEn from '../movement-option/en.json';
 import requestEn from '../request-drafts/en.json';
 import requestAr from '../request-drafts/ar.json';
-const state = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ar', pending: false, error: false, commandPending:false, pinned:false, listOnly:false, privateError:null as unknown }));
+const state = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ar', pending: false, error: false, commandPending:false, pinned:false, listOnly:false, privateError:null as unknown, list:null as {items:never[];total:number;next_after:string|null}|null }));
 const brand = '00000000-0011-4000-8000-000000000001';
 vi.mock('next/link', () => ({ default: 'a' }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams('business='+brand) }));
@@ -24,7 +25,7 @@ vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:{key:unknown[]}|null)=>{
   const key=read?.key[0];
   const business={ organization_id: brand, revision: 1, display_name: 'Synthetic official brand · ساعة ⌚', kind: 'brand', sample: true, capabilities: ['maintenance', 'customization'], contact: 'sample@example.invalid', visit_en: 'By arrangement', visit_ar: 'بموعد مسبق', scope_en: 'Indicative scope', scope_ar: 'نطاق إرشادي' };
   const movement={ id: 'movement', brand_id: brand, revision: 1, label_en: 'Synthetic movement', label_ar: 'حركة نموذجية', caliber: 'manual-01', cases: ['case'], dials: ['dial'], hands: ['hands'], functions: [], quote_minor: 15000, currency: 'USD' };
-  return {error:key==='directory-choice'||key==='movement-selection'?state.privateError:null,data:!read||((state.pending||state.error)&&(!state.listOnly||key==='official-directory'))?undefined:key==='official-directory'?{items:[business],total:1000,next_after:'next'}:key==='movement-options'?{items:[movement],total:1000,next_after:null}:key==='official-business'?business:key==='movement-option'?{item:{...movement,id:'pinned-movement',caliber:'PINNED-CALIBER'}}:{choice:state.pinned?{organization_id:brand,capability:'maintenance',purpose:'servicing',revision:1}:null,selection:state.pinned?{id:'selection',brand_id:brand,option_id:'pinned-movement',option_revision:1,revision:1,configuration:{case:'PRIVATE-CASE',dial:'PRIVATE-DIAL',hands:'PRIVATE-HANDS',functions:[]},status:'manual_review',quote_impact:{minor:15000,currency:'USD'}}:null},isPending:state.pending&&(!state.listOnly||key==='official-directory'),isError:state.error&&(!state.listOnly||key==='official-directory'),isSuccess:!state.pending&&!state.error,isFetching:false,refetch:vi.fn()};
+  return {error:key==='directory-choice'||key==='movement-selection'?state.privateError:null,data:!read||((state.pending||state.error)&&(!state.listOnly||key==='official-directory'))?undefined:key==='official-directory'?state.list??{items:[business],total:1000,next_after:'next'}:key==='movement-options'?{items:[movement],total:1000,next_after:null}:key==='official-business'?business:key==='movement-option'?{item:{...movement,id:'pinned-movement',caliber:'PINNED-CALIBER'}}:{choice:state.pinned?{organization_id:brand,capability:'maintenance',purpose:'servicing',revision:1}:null,selection:state.pinned?{id:'selection',brand_id:brand,option_id:'pinned-movement',option_revision:1,revision:1,configuration:{case:'PRIVATE-CASE',dial:'PRIVATE-DIAL',hands:'PRIVATE-HANDS',functions:[]},status:'manual_review',quote_impact:{minor:15000,currency:'USD'}}:null},isPending:state.pending&&(!state.listOnly||key==='official-directory'),isError:state.error&&(!state.listOnly||key==='official-directory'),isSuccess:!state.pending&&!state.error,isFetching:false,refetch:vi.fn()};
 }}));
 vi.mock('@tanstack/react-query',()=>({useQueryClient:()=>({setQueryData:vi.fn()}),useMutation:()=>({mutate:vi.fn(),reset:vi.fn()}),useQuery:({queryKey}:{queryKey:string[]})=>({data:queryKey[0]==='l08-drafts'?{items:[]}:undefined,isPending:false,isError:false}),useInfiniteQuery:({queryKey}:{queryKey:readonly unknown[]})=>{
   const page = queryKey[0]==='l08-drafts'
@@ -36,7 +37,7 @@ vi.mock('@/shell/foundation/path',()=>({usesFoundationShell:()=>true}));
 import { ApiError } from '@/lib/api/client';
 import Directory from './view';
 import RequestDrafts from '../request-drafts/request-drafts';
-beforeEach(() => { state.locale = 'en'; state.pending = false; state.error = false; state.commandPending=false;state.pinned=false;state.listOnly=false;state.privateError=null; });
+beforeEach(() => { state.locale = 'en'; state.pending = false; state.error = false; state.commandPending=false;state.pinned=false;state.listOnly=false;state.privateError=null;state.list=null; });
 it.each(['en', 'ar'] as const)('composes the directory and movement form inside one shared header in %s', locale => {
   state.locale = locale;
   const html = renderToStaticMarkup(createElement(Directory));
@@ -129,4 +130,22 @@ it.each([401,403,404])('suppresses retained buyer answers after denial %s',statu
   expect(html).not.toContain('directory-restored');
   expect(html).not.toContain('movement-snapshot');
   expect(html).not.toContain(en.saved);
+});
+
+it.each(['en','ar'] as const)('says nobody offers it yet and links to the business directory in %s',locale=>{
+  state.locale=locale;state.list={items:[],total:1,next_after:null};
+  const t=locale==='ar'?ar:en;
+  const html=renderToStaticMarkup(createElement(Directory));
+  expect(html).toContain(t.noneServicing);
+  expect(html).toContain(`href="/${locale}/business"`);
+  expect(html).toContain(`${t.businesses} · ${formatNumber(0,locale)}`);
+  expect(html).not.toContain(t.more);
+});
+it('mentions loading more only while there is more to load',()=>{
+  state.list={items:[],total:30,next_after:'next'};
+  const html=renderToStaticMarkup(createElement(Directory));
+  expect(html).toContain(en.emptyMore);
+  // The sentence quotes the button's label, so look for the button outside it.
+  expect(html.replace(en.emptyMore,'')).toContain(en.more);
+  expect(html).not.toContain(en.noneServicing);
 });
