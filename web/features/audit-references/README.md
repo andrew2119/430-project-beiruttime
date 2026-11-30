@@ -1,18 +1,29 @@
 # Audit references
 
 The private `/operations/audit` view renders inside the canonical root shell, whose shared read scope covers every route.
-The view uses the canonical page, field, select, dialog, state and placeholder components.
+The view uses the canonical page, field, select, toggle, fold, facts, badge, dialog, state and placeholder components.
+An operator sees the shared operations tab row above it.
 Locale changes leave form and query state mounted.
 Only an access fingerprint change replaces the form.
-The query operation reference stays visible and editable for recovery after restart; unsent inputs stay in memory.
+
+## What the reader chooses and sees
+
+The form asks for a business, a period and an outcome.
+The periods are the last 24 hours, 7 days or 30 days up to the press of Show history, or two Beirut dates with both days included.
+A date range holds at most 30 days, which stays inside the owners' 31 day limit when the clocks go back.
+The dates become the UTC range the owners read, from the start of the first Beirut day to the start of the day after the last.
+The person, record and search references sit under one fold.
+The search reference is filled in on the first search and stays visible and editable for recovery after restart; unsent inputs stay in memory.
+A row shows the reason, the outcome and the Beirut time, with a Details button.
+References appear only in the fold and in the change details.
 
 ## Who reads and which business
 
 The page applies the same reader rule as every owner: an operator holding `audit.references.read` at platform level reads any business, and an operator holding it in a grant for a business it belongs to reads that business, the selected one when a business is selected.
 A platform reader chooses the business by its public name from the Identity business directory, read 25 a page and four pages at a time until the last page, once per opening.
 While the directory is read the choice waits with its own message; when it cannot be read the choice says so and offers a retry, and no query is sent without a business.
-A reader granted one business sees that business fixed; a reader granted several chooses among them, by name when the directory answers and by reference when it does not.
-Anyone else sees the private access message and no form.
+A reader granted one business sees that business fixed, by its public name when the directory gives one and otherwise as a name that is not available; a reader granted several chooses among them the same way, with unnamed ones told apart by number.
+Anyone else sees that the account has no audit access and no form; an operator also gets a way to the operations desk.
 The business always comes from current identity or the directory, never from a translated label.
 
 The shared page read keys are `audit-references.v1` plus access fingerprint, source and complete query, and `audit-operation.v1` plus access fingerprint, source, organization, exact operation and revision. Reads use the root provider, a zero freshness window and open-only warming. There is no background polling or automatic retry. Answers are held only by the shared access-partitioned memory cache; each opening rechecks the owner. Failed reads suppress held private answers. Each source pages independently with its own source revision and server total.
