@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useState, type MouseEvent, type ReactNode } from 'react';
 import { Button } from './button';
 import { cn } from '../utils';
 import { scrollRegionKey } from './scroll-keys';
@@ -32,10 +32,12 @@ export function ScrollRegion({label,children,className,id,axis = 'vertical'}: {l
   return <div ref={attach} id={id} role="region" aria-label={label} data-axis={axis} onKeyDown={scrollRegionKey} className={cn('bt-scroll-region', className)}><div className="bt-scroll-content">{children}</div></div>;
 }
 
-export function Fold({label, open, onOpenChange, children}: {label:string; open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode}) {
+export function Fold({label, open, onOpenChange, children, raised = false}: {label:string; open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode; raised?:boolean}) {
   const id = useId(), [input, setInput] = useState<'pointer'|'keyboard'|'none'>('none');
+  const toggle = (event: MouseEvent<HTMLButtonElement>) => {setInput(event.detail === 0 ? 'keyboard' : 'pointer'); onOpenChange(!open);};
   return <section className="bt-fold-group">
-    <Button id={`${id}-trigger`} variant="ghost" aria-controls={id} aria-expanded={open} onClick={event => {setInput(event.detail === 0 ? 'keyboard' : 'pointer'); onOpenChange(!open);}}>{label}</Button>
+    {raised ? <Button raised id={`${id}-trigger`} variant="ghost" aria-controls={id} aria-expanded={open} onClick={toggle}>{label}</Button> :
+      <Button id={`${id}-trigger`} variant="ghost" aria-controls={id} aria-expanded={open} onClick={toggle}>{label}</Button>}
     <div id={id} className="bt-fold" data-state={open ? 'open' : 'closed'} data-bt-motion-input={input} role="region" aria-labelledby={`${id}-trigger`} aria-hidden={open ? undefined : true} inert={open ? undefined : true}>
       <div className="bt-fold-content"><div className="bt-fold-body">{children}</div></div>
     </div>

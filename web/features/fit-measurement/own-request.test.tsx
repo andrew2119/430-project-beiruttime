@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import FitMeasurement from './view';
-import { copy } from './copy';
+import { copy, pageCopy } from './copy';
 import { copy as start } from '@/features/care-start/copy';
 
 const world=vi.hoisted(()=>({locale:'en' as 'en'|'ar',own:undefined as unknown,failed:false,asked:[] as unknown[]}));
@@ -40,6 +40,13 @@ it.each(['en','ar'] as const)('says when the saved business does not offer fit i
   const html=renderToStaticMarkup(<FitMeasurement/>);
   expect(html).toContain(start[locale].notOffered.fit.title);
   expect(html).toContain(`href="/${locale}/services?purpose=servicing"`);
+  expect(html).not.toContain('<input');
+});
+it.each(['en','ar'] as const)('asks for extra links in its own words in %s',locale=>{
+  world.locale=locale;world.own={case:null};
+  const html=renderToStaticMarkup(<FitMeasurement addLinks/>);
+  expect(html).toContain(pageCopy(locale,true).title);
+  expect(html).toContain(start[locale].enlargement.startBody);
   expect(html).not.toContain('<input');
 });
 it('offers a retry when the saved business cannot be read',()=>{
