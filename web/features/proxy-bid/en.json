@@ -105,5 +105,9 @@
   "notice_outbid": "Another buyer has outbid you",
   "notice_reservation_ready": "Your reservation needs review",
   "notice_payment_required": "Review your payment readiness",
-  "notice_case_update": "Your case has an update"
+  "notice_case_update": "Your case has an update",
+  "notice_offer_received": "A buyer made an offer on your watch",
+  "notice_offer_accepted": "The seller accepted your offer",
+  "notice_offer_declined": "The seller declined your offer",
+  "notice_offer_countered": "The seller sent a counter price"
 }

@@ -107,6 +107,11 @@
       "committed-quotes-v3": {
         "enabled": false,
         "reason": "receiver_subscription_required"
+      },
+      "offer-notices-v1": {
+        "enabled": true,
+        "receiver": "communications:/internal/v1/inbox/events",
+        "events": ["pricing.offer-notice.v1"]
       }
     },
     "fixtures": [

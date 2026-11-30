@@ -105,5 +105,9 @@
   "notice_outbid": "قدّم مشترٍ آخر مزايدة أعلى",
   "notice_reservation_ready": "حجزك يحتاج إلى مراجعة",
   "notice_payment_required": "راجع جاهزية الدفع",
-  "notice_case_update": "تحديث في قضيتك"
+  "notice_case_update": "تحديث في قضيتك",
+  "notice_offer_received": "قدّم مشترٍ عرضًا على ساعتك",
+  "notice_offer_accepted": "قبل البائع عرضك",
+  "notice_offer_declined": "رفض البائع عرضك",
+  "notice_offer_countered": "أرسل البائع سعرًا مقابلًا"
 }

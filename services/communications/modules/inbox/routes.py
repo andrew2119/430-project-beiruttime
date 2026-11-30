@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Query
 from bt_bulkheads import Unavailable
 from bt_contracts.comms.inbox.models import NoticeMutation, Preferences
+from bt_contracts.comms.inbox.v2 import OFFER_NOTICE_KINDS as OFFER_KINDS
 from bt_contracts_core.errors import PublicError
 from bt_contracts_core.models import EventEnvelope
 from bt_events import enqueue
@@ -114,7 +115,8 @@ async def destination(notice_id: UUID, request: Request, owner=Depends(actor)):
         'bid_accepted': ('auction', '/v1/auctions/' + resource, '/watches/' + resource),
         'reservation_ready': ('orders', '/v1/orders/' + resource, '/buying?reservation_id=' + resource),
         'payment_required': ('orders', '/v1/orders/' + resource, '/buying?reservation_id=' + resource),
-        'case_update': ('trust', '/v1/cases/' + resource, '/buyer')
+        'case_update': ('trust', '/v1/cases/' + resource, '/buyer'),
+        **{kind: ('pricing', '/v1/offers/' + resource, '/offers') for kind in OFFER_KINDS}
     }[row['kind']]
     review_notice = row['source'] == 'identity' and row['kind'] == 'case_update'
     if review_notice:
@@ -129,6 +131,15 @@ async def destination(notice_id: UUID, request: Request, owner=Depends(actor)):
         except (ValueError, TypeError, KeyError):
             raise PublicError('destination_unavailable', 'This destination is not currently available.', status=503) from None
         url = '/watches/' + str(listing_id)
+    if row['kind'] in OFFER_KINDS:
+        # Pricing rechecks that this person is still a party; a shop's seller opens the shop's offers.
+        try:
+            offer = response.json()
+            shop = UUID(offer['organization_id']) if offer['party'] == 'seller' and offer['organization_id'] else None
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise PublicError('destination_unavailable', 'This destination is not currently available.', status=503) from None
+        if shop:
+            url = '/offers?organization_id=' + str(shop)
     if review_notice:
         try:
             url = '/seller/verification' if UUID(response.json()['applicant_id']) == owner else '/operations/verification'

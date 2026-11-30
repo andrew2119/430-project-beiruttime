@@ -8,6 +8,7 @@ from bt_contracts.pricing.offers.current import is_current, require_current
 from bt_contracts.pricing.offers.models import (MakeOffer, LegacyMakeOffer, AnswerOffer, CounterOffer,
     AcceptCounter, DeclineCounter, PrivateMinimum)
 from bt_contracts.pricing.offers.events import OfferFact
+from bt_contracts.comms.inbox.v2 import OfferNoticeV1
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_contracts_core.models import EventEnvelope
 from bt_events import enqueue
@@ -101,6 +102,30 @@ async def notice(tx, request, row, kind):
         data=OfferFact(offer_id=row['id'], listing_id=row['listing_id'], buyer_id=row['buyer_id'],
             seller_id=row['seller_id'], seller_organization_id=row['seller_organization_id'],
             revision=row['revision'], state=row['state']).model_dump(mode='json')), ['pricing-notices-v2'])
+    await offer_news(tx, request, row, kind)
+
+
+# The inbox notice each offer change gives, and to whom: the seller hears a new offer, the buyer its answer.
+OFFER_NEWS = {'made': 'offer_received', 'accepted': 'offer_accepted', 'rejected': 'offer_declined',
+              'countered': 'offer_countered'}
+
+
+async def offer_news(tx, request, row, change):
+    kind = OFFER_NEWS.get(change)
+    if kind is None:
+        return
+    # The offer a buyer made by agreeing to a counter price is their own answer, not news for them.
+    if kind == 'offer_accepted' and await tx.fetchval(
+            'SELECT EXISTS(SELECT 1 FROM l14_offer_counters WHERE accepted_offer_id=$1)', row['id']):
+        return
+    # A shop's offer goes to the listing's own seller; the shop's staff also see it on the shop's offer list.
+    recipient = row['seller_id'] if kind == 'offer_received' else row['buyer_id']
+    notice = OfferNoticeV1(occurrence_id=f"offer:{row['id']}:{kind}:{row['revision']}", recipient_id=recipient,
+        kind=kind, resource_id=row['id'], resource_revision=row['revision'], resource_owner_id=recipient,
+        event_time=await tx.fetchval('SELECT clock_timestamp()'), sample=decoded(row['snapshot']).get('sample') is True)
+    # Its own destination, so the quote events still waiting on the older one stay where they are.
+    await enqueue(tx, EventEnvelope(type='pricing.offer-notice.v1', source='pricing', subject=str(row['id']),
+        request_id=request.state.request_id, data=notice.model_dump(mode='json')), ['offer-notices-v1'])
 
 
 async def recover_legacy_make(request, principal, key, body, fingerprint):
@@ -417,6 +442,7 @@ async def counter(offer_id: UUID, body: CounterOffer, request: Request, p=Depend
         saved = await tx.fetchrow('''INSERT INTO l14_offer_counters(offer_id,amount_minor,countered_by)
             VALUES($1,$2,$3) RETURNING offer_id,amount_minor,expires_at''', offer_id, body.amount_minor, p.actor.subject_id)
         row = await tx.fetchrow('UPDATE l14_offers SET revision=revision+1 WHERE id=$1 RETURNING *', offer_id)
+        await offer_news(tx, request, row, 'countered')
         return await remember(tx, p, key, fingerprint, {'status': 'succeeded', 'offer': project(row, saved)})
 
 
