@@ -5,7 +5,8 @@ refuse password sign-in, password recovery and password reset for it (`security.
 password-free sample link is the only way in. Its stored hash is a fixed value no password can match.
 Every account is created plain, the Operator sample included: nothing here grants a role, operator
 power, a business membership or a review decision. The Business staff sample's only access comes later
-from the membership seed, scoped to its own sample business.
+from the membership seed, scoped to its own sample business, and so does each made-up shop staff member's,
+scoped to their one shop.
 A pinned id or address that already exists without the seed's ownership record is someone else's: it is
 logged as foreign and never read further, updated or reused by any later seed step.
 """
@@ -21,7 +22,7 @@ async def apply(settings):
         return {'skipped': 'switch'}
     counts = {'created': 0, 'kept': 0, 'foreign': 0}
     async with demo_seed.transaction(settings.database_url, 'identity-accounts') as tx:
-        for account in demo_seed.accounts():
+        for account in [*demo_seed.accounts(), *(item.account for item in demo_seed.shop_staff())]:
             if await demo_seed.owned(tx, 'identity_accounts', {'id': account.id}, account.key):
                 counts['kept'] += 1
                 continue

@@ -9,7 +9,7 @@
   "unknown": "We cannot tell whether this watch is available",
   "auction": "This watch is not sold at a fixed price, so Buy Now is not offered.",
   "signIn": "Sign in to continue",
-  "signInBody": "Sign in to see this reservation.",
+  "signInBody": "Create a free account or sign in to see this reservation.",
   "noPermission": "You do not have access to this reservation.",
   "stale": "This reservation changed. Reload to see it now.",
   "invalid": "Check the details you entered.",

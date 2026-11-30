@@ -279,10 +279,16 @@ def test_no_seed_account_is_ever_the_operator_links_account(monkeypatch, sample_
 
 def test_the_seed_accounts_are_exactly_the_deploy_seeds_own():
     found = session_slots.seed_accounts()
-    assert len(found) == len(set(found)) == len(session_slots.SETS) * len(session_slots.ROLES) == 10
-    if getattr(demo_seed, 'accounts', None) is None:
+    shop = len(session_slots.SHOP_STAFF)
+    assert len(found) == len(set(found)) == len(session_slots.SETS) * len(session_slots.ROLES) + shop == 12
+    if getattr(demo_seed, 'shop_staff', None) is None:
         pytest.skip("needs the deploy seed's account list")
-    assert sorted(found) == sorted((item.id, item.email) for item in demo_seed.accounts())
+    made = [*demo_seed.accounts(), *(item.account for item in demo_seed.shop_staff())]
+    assert sorted(found) == sorted((item.id, item.email) for item in made)
+    # The shop staff are seed accounts, so the Operator link never opens one, and no sample tab names one.
+    for item in demo_seed.shop_staff():
+        assert session_slots.is_seed_account({'id': item.account.id, 'email': item.account.email})
+        assert item.account.role not in session_slots.LISTED_ROLES
     if hasattr(demo_seed, 'SIGN_IN_ROLES'):
         assert set(demo_seed.SIGN_IN_ROLES) == set(session_slots.LISTED_ROLES)
 
