@@ -1,18 +1,19 @@
-"""Composition supplies the current-facts reader; no fixture fallback."""
+"""The public seller page reads current identity facts; no fixture fallback."""
+from functools import partial
 from uuid import uuid4
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
-from .facts import provider_for
+from .facts import current_facts
 from .profile import read_profile
 
 
 def create_router(provider=None):
-    """Without a provider, each request reads the service's own current facts."""
+    """`provider` replaces the identity records in tests."""
     router = APIRouter(prefix="/v1/public-profiles")
 
     @router.get("/{subject_id}")
     async def view(request: Request, subject_id: str, page: int = Query(default=1, ge=1, le=100000), operation_id: str | None = Query(default=None, pattern=r"^[a-zA-Z0-9-]{1,80}$")):
-        source = provider or provider_for(request.app, request.headers.get("accept-language"))
+        source = provider or partial(current_facts, request.app.state.pool)
         try:
             result = await read_profile(source, subject_id, operation_id or str(uuid4()), page)
         except ValueError:

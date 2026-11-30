@@ -43,7 +43,7 @@ def setup(tmp_path):
     service=Service(store,authority,lambda:NOW)
     subject=uuid4()
     change=Change(operation_id=uuid4(),subject_id=subject,expected_revision=0,
-                  method='bank',reference='synthetic_one',proof_id='proof_'+uuid4().hex)
+                  method='bank',reference='synthetic_one',proof_id=uuid4())
     return store,authority,service,subject,change
 
 def test_restart_duplicate_and_immutable_transfer(setup):

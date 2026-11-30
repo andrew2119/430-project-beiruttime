@@ -54,11 +54,6 @@ const listingEditResumeMs = 10 * catalogCallMs + 2 * (pooledReadMs + dbCommandMs
 const brandDecisionResumeMs = pooledReadMs + 2 * dbCommandMs + 9 * catalogCallMs
   + transactionMs(2) + transactionMs(6) + localWorkMs;
 const pricingReadMs = standardCallMs + pooledReadMs + localWorkMs;
-// two-factor/adapter caps every status read, command and consume at 2 s,
-// including the password check.
-const twoFactorMs = 2000;
-// payout-recipients/routes caps each of its pool steps at 2 s.
-const recipientStepMs = 2000;
 const brandSourceMs = 4000;
 const brandDecisionMs = standardCallMs + 2 * brandSourceMs + transactionMs(3) + transactionMs(11) + localWorkMs;
 const id = '[A-Za-z0-9_-]{1,200}';
@@ -90,9 +85,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // accounts/routes logout uses one transaction to read the refresh owner,
   // lock the account, revoke the session and insert the audit record.
   ['identity', 'POST', '/v1/accounts/logout', transactionMs(4) + localWorkMs],
-  // two-factor/adapter runs the status read and each command within its 2 s cap.
-  ['identity', 'GET', '/v1/two-factor', twoFactorMs + localWorkMs],
-  ['identity', 'POST', '/v1/two-factor', twoFactorMs + localWorkMs],
   // businesses/routes onboarding takes the operation and account locks,
   // rechecks authority (three commands), checks replay, then writes the
   // business, history, result and two outbox rows.
@@ -431,12 +423,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // Intake adds a clock read and custody insert.
   ['orders', 'POST', '/v1/orders/:id/transitions', standardCallMs + pooledReadMs + transactionMs(8) + localWorkMs],
   ['orders', 'POST', '/v1/orders/:id/intake', standardCallMs + pooledReadMs + transactionMs(10) + localWorkMs],
-  // payout-recipients/routes change resolves the principal (1.2 s), reads the
-  // operation and revision, spends the proof at Identity (1.2 s) and saves the
-  // version; a lost race reads again and records the decision.
-  ['orders', 'POST', '/v1/payout-recipients', 2 * standardCallMs + 4 * recipientStepMs + localWorkMs],
-  // Its operation lookup reads the operation, then records the lookup.
-  ['orders', 'GET', '/v1/payout-recipients/operations/:id', standardCallMs + 2 * recipientStepMs + localWorkMs],
 
   // Communications seller-workspace uses 1.5 s for principal and one parallel
   // wave. Operator-workspace uses 1.2 s for principal and up to two queue reads.

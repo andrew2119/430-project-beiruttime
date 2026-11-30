@@ -18,7 +18,6 @@ export default {
     {service:'identity',path:'/v1/accounts/me',methods:['GET'],roles:['buyer']},
     {service:'identity',path:'/v1/accounts/password',methods:['POST'],roles:['buyer']},
     {service:'identity',path:'/v1/accounts/reauthenticate',methods:['POST'],roles:['buyer']},
-    {service:'identity',path:'/v1/two-factor',methods:['GET','POST'],roles:['buyer']},
     {service:'identity',path:'/v1/private-seller/applications',methods:['POST'],roles:['buyer'],maxBodyBytes:900000},
     {service:'identity',path:'/v1/private-seller/applications/me',methods:['GET'],roles:['buyer']},
     {service:'identity',path:'/v1/private-seller/applications/:id/evidence/:evidenceId',methods:['GET'],roles:['buyer','operator']},

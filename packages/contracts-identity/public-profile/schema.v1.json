@@ -10,6 +10,8 @@
     "revision",
     "state",
     "identity",
+    "sales",
+    "reviews",
     "listings"
   ],
   "properties": {
@@ -49,9 +51,12 @@
           "additionalProperties": false,
           "required": [
             "name",
+            "city",
             "kind",
             "member_since",
-            "verification"
+            "verification",
+            "logo",
+            "banner"
           ],
           "properties": {
             "name": {
@@ -69,7 +74,8 @@
             "kind": {
               "enum": [
                 "private",
-                "dealer"
+                "dealer",
+                "brand"
               ]
             },
             "member_since": {
@@ -79,7 +85,8 @@
             "verification": {
               "enum": [
                 "private_seller_approved",
-                "dealer_business_verified"
+                "dealer_business_verified",
+                "brand_business_verified"
               ]
             },
             "logo": {

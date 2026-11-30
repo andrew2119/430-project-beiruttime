@@ -3,22 +3,20 @@
 The feature-local `delivery-contract.json` declares the public route. The view
 uses shared PageFrame and PageHeader composition and its read uses usePageRead.
 The shared scope owns cancellation, access-bound answers and retry behavior.
-The read key contains subject, page, stable operation reference and page language.
-The read sends the page language, so a private seller's public name follows the page, not the browser.
-A language change asks again with the same reference; retries retain it; changed access or page replaces it.
-The public profile_read query criterion preserves it on document reload and grants no access.
-Pagination preserves other query criteria and the fragment.
+The read key contains subject, page and stable operation reference. Locale changes
+and retries retain that reference; changed access replaces it. The public
+profile_read query criterion preserves it on document reload and grants no access.
+
+Identity comes from the identity service. The watches on sale come from the public
+discovery search for the same seller, with its own cursor, and carry no count.
 
 Current permission is checked on every request. Identity is hidden during refresh
 and failures. Private evidence and contacts never enter the public projection.
 Missing history stays unavailable rather than becoming zero.
-Sales, reviews, city, logo and banner the response leaves out are hidden, never shown as placeholders.
-When listings cannot be read, the seller card still shows and only the listings card says so.
 
-The shared shell does not yet supply this declared public route's read scope.
-That foundation connection and discovery support remain owed. No local provider
-or registry bypass is introduced. Connected identity, business, released sales,
-reviews and listing reads remain owed; fixtures do not prove those connections.
+No released source supplies completed sales or buyer reviews yet,
+so the page says they are not shown.
+Fixtures do not prove a connection on a running site.
 
 Ready-before-press and data-on-intent remain deferred. Answers are retained only
 within the shared access scope; refresh hides identity pending current permission.

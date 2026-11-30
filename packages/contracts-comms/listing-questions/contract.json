@@ -44,7 +44,6 @@
     "stale",
     "invalid",
     "conflict",
-    "answer_refused",
     "unavailable"
   ],
   "retry": "Retain the exact command and operation reference after uncertain delivery. Recheck current authority before lookup or replay.",

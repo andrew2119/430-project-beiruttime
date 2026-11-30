@@ -141,20 +141,6 @@ class SearchPage(PublicModel):
     next_cursor: str | None
     server_time: AwareDatetime
 
-class SellerListing(PublicModel):
-    id: str = Field(pattern=r'^[a-zA-Z0-9-]{1,80}$')
-    title: str = Field(min_length=1, max_length=300)
-
-class SellerListings(PublicModel):
-    """One seller's currently available listings: exact total, 20-row pages."""
-    seller_kind: Literal['private', 'dealer']
-    seller_id: str
-    page: StrictInt = Field(ge=1, le=100000)
-    page_size: Literal[20] = 20
-    total: StrictInt = Field(ge=0)
-    items: list[SellerListing] = Field(max_length=20)
-    server_time: AwareDatetime
-
 class PublicBid(PublicModel):
     sequence: StrictInt = Field(ge=1, le=MAX_MINOR)
     bidder_label: str = Field(min_length=1, max_length=100)

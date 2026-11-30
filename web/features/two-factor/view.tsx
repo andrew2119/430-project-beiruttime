@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, ButtonLink, Card, Input, State } from '@beirut-time/ui/foundation';
-import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
+import { PageBody, PageFrame as PageLayout, PageHeader } from '@/shell/foundation/page';
 import { useRouter } from 'next/navigation';
 import { useLocale } from '@/shell/locale-context';
 import { signInHref, useSession } from '@/features/identity/session';
@@ -13,10 +13,10 @@ import { statusRead, submitFactor, type FactorCommand } from './transport';
 
 export default function SecurityView({connected = false}: {connected?: boolean} = {}) {
   const session = useSession(), locale = useLocale(), t = COPY[locale], router = useRouter();
-  return <PageFrame><PageHeader title={t.title} lead={t.lead}/><PageBody>
+  return <PageLayout><PageHeader title={t.title} lead={t.lead}/><PageBody>
     {!connected ? <State kind="error" title={t.title} body={t.unavailable}><Button onClick={()=>router.refresh()}>{t.retry}</Button></State> : session ? <SecurityForm key={session.access_fingerprint} fingerprint={session.access_fingerprint}/> :
       <State title={t.title} body={t.signin}><ButtonLink href={signInHref('/account/security', locale)}>{t.signin}</ButtonLink></State>}
-  </PageBody></PageFrame>;
+  </PageBody></PageLayout>;
 }
 
 function SecurityForm({fingerprint}: {fingerprint: string}) {

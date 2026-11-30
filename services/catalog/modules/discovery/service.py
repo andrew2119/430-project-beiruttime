@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from bt_contracts_core.errors import PublicError
 from . import search as repository
 from .dependencies import Reads
-from .models import Assurance, HistoryPage, Photo, SearchPage, Seller, SellerListing, SellerListings, WatchDetail, WatchSummary
+from .models import Assurance, HistoryPage, Photo, SearchPage, Seller, WatchDetail, WatchSummary
 from .upstream import money
 
 
@@ -146,25 +146,6 @@ async def _ending_search(pool, reads, filters, cursor):
     next_cursor=repository.encode_cursor(filters,'0',identifier,window)if(len(found)>filters.limit or more)and identifier else None
     return SearchPage(items=items,next_cursor=next_cursor,server_time=now)
 
-
-SELLER_LISTING_BUDGET=100
-
-
-async def seller_listings(pool, reads, kind, seller_id, page):
-    """Exact count of what a shopper can act on now; any unknown authority fails the whole page."""
-    try:
-        async with asyncio.timeout(.95):
-            async with pool.acquire(timeout=.2)as conn:sources,now=await repository.seller_sources(conn,kind,seller_id,SELLER_LISTING_BUDGET)
-            if len(sources)>SELLER_LISTING_BUDGET:raise unavailable()
-            timings,missing=await reads.timing_batch([source.id for source in sources if source.facts.sale_mode=='auction'])
-            cache={};available=[]
-            for start in range(0,len(sources),8):
-                for result in await resolve(sources[start:start+8],reads,timings,missing,cache):
-                    if not result.authority_known:raise unavailable()
-                    if result.state=='available':available.append(result.source)
-    except(TimeoutError,OSError,*repository.UNAVAILABLE_SOURCE):raise unavailable()from None
-    rows=available[(page-1)*20:page*20]
-    return SellerListings(seller_kind=kind,seller_id=str(seller_id),page=page,total=len(available),items=[SellerListing(id=str(source.id),title=title(source))for source in rows],server_time=now)
 
 async def raw_detail(pool, identifier):
     try:
