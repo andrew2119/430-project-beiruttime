@@ -573,6 +573,32 @@ export const routeBudgets: readonly RouteBudget[] = [
   // reads the buyer's current choice under lock.
   ['service-operations', 'PUT', '/v1/directory/businesses/:id', 2 * directoryIdentityCallMs + transactionMs(6) + localWorkMs],
   ['service-operations', 'POST', '/v1/directory/choices', 2 * directoryIdentityCallMs + transactionMs(7) + localWorkMs],
+  // appointments/routes asks Identity for the person with a 500 ms deadline
+  // before every read. Context also checks the chosen business, and a lost
+  // answer is looked up with one more business principal. A change can ask for
+  // the person, the business principal and the official business, read the
+  // visit's owner, then lock, replay, read and write in one transaction.
+  // care-cases, cleaning and fit-measurement ask Identity for the person (and,
+  // for a business, its membership) with a 500 ms deadline before their pooled
+  // reads. The current care request also asks for the business name. A quote or
+  // approval writes in one transaction, then reads the business list again.
+  ['service-operations', 'GET', '/v1/care-cases/current', 2 * directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/cleaning/requests/:id', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/cleaning/requests/:id', directoryIdentityCallMs + transactionMs(8) + localWorkMs],
+  ['service-operations', 'GET', '/v1/cleaning/operations/:id', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/cleaning/business', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/cleaning/business/:id/quote',
+    directoryIdentityCallMs + transactionMs(6) + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/cleaning/business/:id/approval',
+    directoryIdentityCallMs + transactionMs(6) + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/fit-measurement/context', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/fit-measurement/records', directoryIdentityCallMs + transactionMs(8) + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments/context', 2 * directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments/business', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments/operations/:id', 2 * directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/appointments/commands',
+    3 * directoryIdentityCallMs + pooledReadMs + transactionMs(7) + localWorkMs],
 
   // Intake dependencies and access use 1.2 s each for principal, provider
   // and record scope. intake/routes reads page and count on one connection.
