@@ -1,0 +1,1 @@
+{"route":"/business/customizations","file":"web/app/(brand-decisions)/business/customizations/page.tsx","view":"web/features/brand-decisions/view.tsx","kind":"reads","reason":"A brand decides the customization requests sent to it and keeps its own compatibility rules and options.","content":".bt-page-body","read":"brand-requests","proof":"owed"}

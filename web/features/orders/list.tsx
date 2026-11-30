@@ -1,0 +1,56 @@
+'use client';
+import { useState } from 'react';
+import { Badge, ButtonLink, Card, RowSkeleton, Select, State } from '@beirut-time/ui/foundation';
+import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
+import { useLocale } from '@/shell/locale-context';
+import { AnswerArrival } from '@/lib/page-speed/arrival';
+import { usePageRead } from '@/lib/page-speed/read';
+import { businessesRead } from '@/features/audit-references/read';
+import { watchSummary } from '@/features/buy-now/api';
+import { formatMinor } from '@/features/buy-now/money';
+import type { Order } from '@contracts/contracts-orders/allocation';
+import { copy } from './copy';
+import { ReadFailed, SignedIn, type Session } from './gate';
+import { OrderLinks } from './links';
+import { orderWatchRead, ordersRead } from './read';
+import './styles.css';
+
+const READS=['orders.read','business.records.read'];
+export default function OrdersList() {
+  const locale=useLocale(),t=copy[locale];
+  return <PageFrame><PageHeader title={t.title} lead={t.lead}/><PageBody><SignedIn next="/orders">{session=><Orders key={session.access_fingerprint} session={session}/>}</SignedIn></PageBody></PageFrame>;
+}
+/** The list read returns the newest orders only. */
+const LISTED=100;
+function Orders({session}:{session:Session}) {
+  const locale=useLocale(),t=copy[locale],scope=session.access_fingerprint;
+  const businesses=[...new Set(session.principal.organization_grants.filter(grant=>grant.permissions.some(value=>READS.includes(value))).map(grant=>grant.organization_id))];
+  const [organization,setOrganization]=useState('');
+  const names=usePageRead(businesses.length?businessesRead(scope):null);
+  const read=usePageRead(ordersRead(scope,organization));
+  const messages={placeholder:t.select,filter:t.filter,emptyTitle:t.noOptions,emptyBody:t.noOptionsBody,close:t.close,loading:t.loading,errorTitle:t.unavailable,errorBody:t.unavailableBody,retry:t.retry};
+  const options=[{value:'',label:t.personal},...businesses.map(id=>({value:id,label:names.data?.find(item=>item.id===id)?.public_name??t.business}))];
+  return <div className="orders-stack">
+    <OrderLinks session={session}/>
+    {businesses.length>0&&<Select label={t.view} value={organization} onValueChange={setOrganization} options={options} messages={messages}/>}
+    {read.error?<ReadFailed error={read.error} retry={()=>void read.refetch()}/>
+      :!read.data?<div role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>
+      :<AnswerArrival view="orders">{read.data.items.length
+        ?<div className="orders-stack">{read.data.items.map(order=><OrderRow key={order.id} order={order} organization={organization} person={session.principal.actor.subject_id}/>)}
+          {read.data.items.length>=LISTED&&<p className="bt-caption">{t.recent}</p>}</div>
+        :<State title={t.empty} body={t.emptyBody}><ButtonLink raised variant="outline" href={`/${locale}/watches`}>{t.browse}</ButtonLink></State>}</AnswerArrival>}
+  </div>;
+}
+function OrderRow({order,organization,person}:{order:Order;organization:string;person:string}) {
+  const locale=useLocale(),t=copy[locale];
+  const watch=usePageRead(order.listing_id?orderWatchRead(order.listing_id):null);
+  const name=watch.data?watchSummary(watch.data,locale).name:t.watch;
+  const query=organization?`?organization_id=${encodeURIComponent(organization)}`:'';
+  return <Card className="orders-row">
+    <div className="orders-copy"><h2 className="bt-heading">{name}</h2>
+      <p className="orders-meta"><Badge>{t[`state_${order.state}`]}</Badge><span className="bt-caption">{!organization&&order.buyer_id===person?t.buying:t.selling}</span></p>
+      {!organization&&order.buyer_id===person&&<p className="bt-number">{formatMinor(order.total_minor,order.currency,locale)}</p>}
+    </div>
+    <ButtonLink raised variant="outline" href={`/${locale}/orders/${encodeURIComponent(order.id)}${query}`} aria-label={`${t.open}: ${name}`}>{t.open}</ButtonLink>
+  </Card>;
+}
