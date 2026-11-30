@@ -42,7 +42,6 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
   const[intakeError,setIntakeError]=useState<unknown>(null), [saved,setSaved]=useState(false), [busy,setBusy]=useState(false), [uncertain,setUncertain]=useState(false);
   const[receiptId,setReceiptId]=useState<string|null>(null), [route,setRoute]=useState<PaymentRoute|null>(null);
   const[historyOpen,setHistoryOpen]=useState(false), [detailsOpen,setDetailsOpen]=useState(false);
-  const[copied,setCopied]=useState<boolean|null>(null);
   const op=useRef<{body:string;key:string}|null>(null), alive=useRef(true);
   useEffect(()=>{alive.current=true;const revoke=()=>{alive.current=false;};window.addEventListener('bt:access-change',revoke);return()=>{alive.current=false;window.removeEventListener('bt:access-change',revoke);};},[]);
   const record=detail.data?.order, principal=session?.principal, buyer=!!record&&principal?.actor.subject_id===record.buyer_id;
@@ -101,11 +100,6 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
     } finally { if(alive.current)setBusy(false); }
   }
 
-  // Support asks for the reservation reference: the buyer copies it, and it is written out only if the browser refuses.
-  async function copyReference(reference:string) {
-    try{await navigator.clipboard.writeText(reference);setCopied(true);}catch{setCopied(false);}
-  }
-
   const name=summary?.name;
   const title=record&&name?fill(t.pageTitle,{watch:name}):t.pageTitlePlain;
   const history:Entry[]=detail.data?.history??[];
@@ -156,13 +150,12 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
             </li>)}</ol>
           </Fold>
           <Fold label={t.details} open={detailsOpen} onOpenChange={setDetailsOpen}>
-            {(staff||(!!record.notified_at&&!noticeInHistory))&&<dl className="checkout-lines">
+            <dl className="checkout-lines">
+              <div className="checkout-line"><dt className="bt-text">{t.orderReference}</dt><dd className="bt-caption"><bdi dir="ltr">{record.id}</bdi></dd></div>
+              {staff&&<div className="checkout-line"><dt className="bt-text">{t.watchReference}</dt><dd className="bt-caption"><bdi dir="ltr">{record.watch_id}</bdi></dd></div>}
               {staff&&<div className="checkout-line"><dt className="bt-text">{t.version}</dt><dd className="bt-number">{formatNumber(record.revision,locale)}</dd></div>}
               {record.notified_at&&!noticeInHistory&&<div className="checkout-line"><dt className="bt-text">{t.noticeSent}</dt><dd className="bt-caption">{time(record.notified_at)}</dd></div>}
-            </dl>}
-            <div className="checkout-actions"><Button raised variant="outline" onClick={()=>void copyReference(record.id)}>{t.copyReference}</Button></div>
-            {copied===true&&<p className="bt-caption" role="status">{t.referenceCopied}</p>}
-            {copied===false&&<p className="bt-caption" role="alert">{t.copyFailed} <bdi dir="ltr">{record.id}</bdi></p>}
+            </dl>
           </Fold>
         </Card>
       </div>}

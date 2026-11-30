@@ -81,10 +81,9 @@ class NativeWalkthroughTests(unittest.TestCase):
         return sign_ins, commands, call, run
 
     def test_publication_plan_and_real_result_checks(self):
-        fixtures = json.loads((module.ROOT / 'demo/listings.json').read_text())['listings']
-        private = {item['id'] for item in fixtures if item['seller_type'] == 'private'}
-        references = [*sorted(private), *sorted(item['id'] for item in fixtures if item['id'] not in private)]
-        self.assertEqual(len(private), 3)
+        private = {'DEMO-WATCH-01', 'DEMO-WATCH-03', 'DEMO-WATCH-05'}
+        references = [*sorted(private), 'DEMO-WATCH-02', 'DEMO-WATCH-04', 'DEMO-WATCH-06',
+                      'DEMO-WATCH-07', 'DEMO-WATCH-08']
         rows = [{'id': str(number), 'is_demo': True, 'status': 'published', 'revision': 3,
                  'physical_watch_id': f'watch-{number}', 'facts': {'reference': ref},
                  'seller_type': 'private' if ref in private else 'dealer'}

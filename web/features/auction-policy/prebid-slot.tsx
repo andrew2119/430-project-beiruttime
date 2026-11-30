@@ -1,7 +1,7 @@
 'use client';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Button as RootButton, Card as RootCard, State as RootState } from '@beirut-time/ui';
-import { Button, Card, CardHead, RowSkeleton, Skeleton, State } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, Skeleton, State } from '@beirut-time/ui/foundation';
 import type { SlotContext } from '@/registry-types';
 import { useSession, useSessionState } from '@/features/identity/session';
 import { readLots, type Auction } from '@/features/auction-management/api';
@@ -27,14 +27,22 @@ export function WatchName({listingId,t}:{listingId:string;t:Copy}){
 function Failed({title,body,retry,t,headingLevel=2}:{title:string;body:string;retry:()=>unknown;t:Copy;headingLevel?:2|3}){
   return <State kind="error" headingLevel={headingLevel} title={title} body={body}><Button raised onClick={()=>void retry()}>{t.retry}</Button></State>;
 }
-/** Which of these auctions the signed-in buyer made an earlier purchase on; nobody else is asked about. */
-export function useEarlierPurchases(lots:readonly Auction[]){
-  const owner=buyerOwner(useSession());const items=owner?lots:[];
+/** The signed-in buyer's own earlier auction purchases; nobody else sees the section or its link. */
+export function EarlierPurchases({lots,locale}:{lots:readonly Auction[];locale:'en'|'ar'}){
+  const t=locale==='ar'?ar:en;const owner=buyerOwner(useSession());const items=owner?lots:[];
   const records=useQueries({queries:items.map(lot=>({queryKey:['my-prebid',owner,lot.id],queryFn:({signal}:{signal:AbortSignal})=>readLegacyOperation(lot.id,owner!,signal),retry:false}))});
-  // A failed check could be hiding a purchase, so the page says so and checks those again.
+  const recorded=items.filter((_,index)=>!!records[index]?.data?.operation);
+  // A failed check could be hiding a purchase, so it says so and retries, and the purchases already found stay listed.
+  // Silence only when every check answered none.
   const failed=records.filter(record=>record.isError);
-  return {owner,bought:new Set(items.filter((_,index)=>!!records[index]?.data?.operation).map(lot=>lot.id)),
-    failed:failed.length>0,retry:()=>void Promise.all(failed.map(record=>record.refetch()))};
+  const retry=()=>Promise.all(failed.map(record=>record.refetch()));
+  if(!owner||!recorded.length&&!failed.length)return null;
+  if(!recorded.length)return <Failed title={t.earlierTitle} body={t.earlierUnavailable} retry={retry} t={t}/>;
+  return <Card className="auction-policy-panel"><CardHead title={t.earlierTitle}/><p className="bt-description">{t.earlierBody}</p>
+    <AnimatedList scopeKey={owner} items={recorded} getKey={lot=>lot.id}>{lot=><div className="auction-policy-item"><p className="bt-text"><WatchName listingId={lot.listing_id} t={t}/></p>
+      <div className="auction-policy-actions"><ButtonLink raised variant="outline" size="sm" href={`/${locale}/auction-policy?listing_id=${encodeURIComponent(lot.listing_id)}`}>{t.purchaseStatus}</ButtonLink></div></div>}</AnimatedList>
+    {failed.length>0&&<div className="auction-policy-actions"><p role="status" className="bt-description">{t.earlierPartial}</p><Button raised variant="outline" size="sm" onClick={()=>void retry()}>{t.retry}</Button></div>}
+  </Card>;
 }
 export default function PrebidSlot({resourceId,locale,standalone=false}:PrebidProps){
   const t=locale==='ar'?ar:en;const session=useSession();const state=useSessionState();const owner=buyerOwner(session);
