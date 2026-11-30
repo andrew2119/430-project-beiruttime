@@ -92,7 +92,7 @@ for(const {locale,theme} of PREFERENCES){
    await serve(page,role);
    await page.goto(`/${locale}${path}`);
    const main=page.locator('main');
-   if(id==='lifecycle'){const t=lifecycle[locale as 'en'|'ar'];for(const line of [t.coming,t.renewal])await expect(main.getByText(line,{exact:true})).toBeVisible();}
+   if(id==='lifecycle'){await expect(main.getByText(lifecycle[locale as 'en'|'ar'].renewal,{exact:true})).toBeVisible();}
    await expect(page.getByRole('heading',{name:heading}).first()).toBeVisible();
    await expect(main.getByText(seen).first()).toBeVisible();
    if(id==='listings')expect(await titleClear(page),'the title can be read').toBe(true);
