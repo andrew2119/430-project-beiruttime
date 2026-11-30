@@ -4,8 +4,10 @@ The feature-local `delivery-contract.json` declares the public route. The view
 uses shared PageFrame and PageHeader composition and its read uses usePageRead.
 The shared scope owns cancellation, access-bound answers and retry behavior.
 The read key contains subject, page and stable operation reference. Locale changes
-and retries retain that reference; changed access replaces it. The public
-profile_read query criterion preserves it on document reload and grants no access.
+and retries retain that reference; changed access replaces it. The reference is kept
+for the tab in session storage under the seller and page, so a document reload reuses it,
+and it never appears in the address, which stays /{lang}/sellers/{id}. It grants no access.
+An address still carrying an old profile_read value is read once and then cleaned.
 
 Identity comes from the identity service. The watches on sale come from the public
 discovery search for the same seller, with its own cursor, and carry no count.
