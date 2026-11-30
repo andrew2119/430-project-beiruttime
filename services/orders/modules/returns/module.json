@@ -1,0 +1,1 @@
+{"version":1,"id":"L19.returns","dependencies":["fastapi","asyncpg"],"routes":["routes.py:router"],"migrations":["migrations/L19_0001_return_records.sql"]}

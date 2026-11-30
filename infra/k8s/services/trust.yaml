@@ -113,8 +113,6 @@ spec:
               value: "http://communications:8000"
             - name: BT_IDENTITY_URL
               value: "http://identity:8000"
-            - name: BT_REQUEST_BODY_LIMIT
-              value: "5500000"
             - name: BT_SERVICE_AUTH_PUBLIC_KEY
               valueFrom:
                 secretKeyRef:

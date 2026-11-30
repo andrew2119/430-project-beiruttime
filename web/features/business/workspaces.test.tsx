@@ -16,13 +16,11 @@ const review:PossessionReview = {listing_id:'listing',watch_id:'watch',listing_r
   seller_id:'test-seller',seller_name:'Test Seller',reviewer_id:null,reviewer_name:null,can_assign:true,can_assign_self:true,can_decide:false,evidence_available:false};
 const workspace:StaffWorkspace = {organization_id:'selected-business',actor_id:'administrator',can_manage:true,ceiling_revision:2,ceiling:['business.records.read'],responsibilities_current:true,jobs:[{job_id:'active-job',responsible_id:'colleague',revision:5}],replacements:[{subject_id:'qualified-replacement',display_name:'Sample Replacement Nour',revision:2}],items:[],total:1000,page:1,page_size:25};
 describe.each(['en','ar'])('private business forms in %s', locale => {
-  it('offers assign to me first and then other reviewers by name', () => {
+  it('offers assign to me first and a reference for another reviewer', () => {
     state.locale=locale;const copy=locale==='ar'?ar:en;
-    const reviewers=[{reviewer_id:'seller',name:'Own Seat'},{reviewer_id:'test-seller',name:'Listing Owner'},{reviewer_id:'colleague',name:'Other Reviewer'}];
-    const html=renderToStaticMarkup(<PossessionReviewControls review={review} reviewers={reviewers} refresh={vi.fn()} />);
-    expect(html).toContain('name="assignee"');expect(html).not.toContain('name="reviewer"');
-    expect(html.indexOf(copy.assignToMe)).toBeGreaterThan(-1);expect(html.indexOf(copy.assignToMe)).toBeLessThan(html.indexOf('Other Reviewer'));
-    expect(html).not.toContain('Own Seat');expect(html).not.toContain('Listing Owner');
+    const html=renderToStaticMarkup(<PossessionReviewControls review={review} refresh={vi.fn()} />);
+    expect(html).toContain('name="assignee"');expect(html).toContain('name="reviewer"');
+    expect(html.indexOf(copy.assignToMe)).toBeGreaterThan(-1);expect(html.indexOf(copy.assignToMe)).toBeLessThan(html.indexOf(copy.assignOther));
     expect(html).toContain('Test Seller');expect(html).toContain(copy.notAssigned);
     expect(html).not.toContain('type="file"');expect(html).not.toContain('name="verdict"');
   });
@@ -33,11 +31,6 @@ describe.each(['en','ar'])('private business forms in %s', locale => {
     expect(html).toContain('name="verdict"');expect(html).toContain('name="reason"');
     expect(html).toContain(copy.approved);expect(html).not.toContain(`value="suspended"`);
     expect(html).toContain('Test Reviewer');expect(html).not.toContain('type="file"');
-  });
-  it('says so when there is nobody to assign', () => {
-    state.locale=locale;const copy=locale==='ar'?ar:en;
-    const html=renderToStaticMarkup(<PossessionReviewControls review={{...review,can_assign_self:false}} refresh={vi.fn()} />);
-    expect(html).toContain(copy.noReviewers);expect(html).not.toContain('name="assignee"');
   });
   it('denies all review controls when current permissions are absent', () => {
     state.locale=locale;const copy=locale==='ar'?ar:en;

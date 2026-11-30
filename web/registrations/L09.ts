@@ -3,9 +3,6 @@ import ar from '../features/moderation/ar.json';
 import '../features/moderation/styles.css';
 import type { Registration, Role } from '../registry-types';
 const accounts:Role[]=['buyer','private_seller','dealer','brand','operator'];
-// Inspections and disputes: trust checks the permission, the assignment and the party on every call.
-// An evidence file is at most 5 MB; a download returns it as base64 text.
-const evidenceBytes = 5_000_000, evidenceAnswerBytes = 7 * 1024 * 1024;
 export default {
   lane:'L09',namespace:'operations',
   routes:[
@@ -41,22 +38,6 @@ export default {
     {service:'service-operations',path:'/v1/intake/records',methods:['GET','POST'],roles:['dealer','brand'],maxBodyBytes:65536},
     {service:'service-operations',path:'/v1/intake/records/:id',methods:['GET','PUT'],roles:['dealer','brand'],maxBodyBytes:65536},
     {service:'service-operations',path:'/v1/intake/records/:id/evidence',methods:['GET','POST'],roles:['dealer','brand'],maxBodyBytes:524288},
-    {service:'service-operations',path:'/v1/intake/evidence/:id',methods:['GET'],roles:['dealer','brand'],maxResponseBytes:524288},
-    // An assigned expert's inspections.
-    { service: 'trust', path: '/v1/private-inspections/assigned', methods: ['GET'], roles: accounts },
-    { service: 'trust', path: '/v1/private-inspections/results', methods: ['POST'], roles: accounts, maxBodyBytes: 65536 },
-    { service: 'trust', path: '/v1/private-inspections/:subject/workspace', methods: ['GET'], roles: accounts },
-    { service: 'trust', path: '/v1/private-inspections/:subject/current', methods: ['GET'], roles: accounts },
-    { service: 'trust', path: '/v1/private-inspections/:subject/return-readiness', methods: ['GET'], roles: accounts },
-    { service: 'trust', path: '/v1/private-inspections/:subject/evidence', methods: ['POST'], roles: accounts, maxBodyBytes: evidenceBytes },
-    { service: 'trust', path: '/v1/private-inspections/:subject/evidence/:reference', methods: ['GET'], roles: accounts, maxResponseBytes: evidenceAnswerBytes },
-    // Disputes between the parties of one order and their reviewer.
-    { service: 'trust', path: '/v1/disputes/orders', methods: ['GET'], roles: accounts },
-    { service: 'trust', path: '/v1/disputes/queue', methods: ['GET'], roles: accounts },
-    { service: 'trust', path: '/v1/disputes/commands', methods: ['POST'], roles: accounts, maxBodyBytes: 65536 },
-    { service: 'trust', path: '/v1/disputes/:subject/context', methods: ['GET'], roles: accounts },
-    { service: 'trust', path: '/v1/disputes/:subject/claim', methods: ['POST'], roles: accounts },
-    { service: 'trust', path: '/v1/disputes/evidence/:subject', methods: ['POST'], roles: accounts, maxBodyBytes: evidenceBytes },
-    { service: 'trust', path: '/v1/disputes/evidence/:subject/:reference', methods: ['GET'], roles: accounts, maxResponseBytes: evidenceAnswerBytes }
+    {service:'service-operations',path:'/v1/intake/evidence/:id',methods:['GET'],roles:['dealer','brand'],maxResponseBytes:524288}
   ],slots:[]
 } satisfies Registration;

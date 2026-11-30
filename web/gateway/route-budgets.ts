@@ -18,6 +18,8 @@ const pooledReadMs = transactionAcquireMs + dbCommandMs;
 // and encodes three variants. It has no wall-clock cutoff. Allow 3 s for image
 // work, rounding up twice the slowest measured whole upload (1272 ms).
 const imageWorkMs = 3000;
+// messages/routes bounds the Identity read and the owning-record read at 2 s each.
+const messageSourceMs = 2000;
 const colorCallMs = 1500;
 const movementIdentityCallMs = 500;
 const directoryIdentityCallMs = 500;
@@ -60,13 +62,6 @@ const twoFactorMs = 2000;
 // payout-recipients/routes caps each of its pool steps at 2 s.
 const recipientStepMs = 2000;
 const brandSourceMs = 4000;
-// trust private-inspection and disputes cap each Orders call at 1.2 s.
-const inspectionSourceMs = standardCallMs + pooledReadMs;
-const disputeAuthorityMs = standardCallMs + pooledReadMs;
-// A kept money step reads the operation and case, calls Orders and saves the answer.
-const disputeDeliveryMs = pooledReadMs + dbCommandMs + standardCallMs + transactionMs(5);
-// The context checks authority, may deliver a waiting step, then reads the case and inspection.
-const disputeContextMs = disputeAuthorityMs + pooledReadMs + disputeDeliveryMs + pooledReadMs + 2 * dbCommandMs;
 const brandDecisionMs = standardCallMs + 2 * brandSourceMs + transactionMs(3) + transactionMs(11) + localWorkMs;
 const id = '[A-Za-z0-9_-]{1,200}';
 export const publicationPath = new RegExp(`^/v1/seller/listings/${id}/publish$`);
@@ -134,7 +129,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // private-review/routes queue and mine read one page after the principal transaction.
   ['identity', 'GET', '/v1/private-reviews', identityPrincipalMs + pooledReadMs + localWorkMs],
   ['identity', 'GET', '/v1/private-reviews/mine', identityPrincipalMs + pooledReadMs + localWorkMs],
-  ['identity', 'GET', '/v2/private-review-choices', identityPrincipalMs + transactionMs(10) + localWorkMs],
   ['identity', 'GET', '/v2/private-reviews', identityPrincipalMs + pooledReadMs + localWorkMs],
   ['identity', 'GET', '/v2/private-reviews/mine', identityPrincipalMs + pooledReadMs + localWorkMs],
   // Detail opens a second transaction for account and session, the review,
@@ -455,6 +449,11 @@ export const routeBudgets: readonly RouteBudget[] = [
   // wave, at 0.8 s per Identity call, and wait 0.9 s for the owners.
   ['communications', 'GET', '/v1/audit-references', 2 * 800 + 900 + localWorkMs],
   ['communications', 'GET', '/v1/audit-references/operations/:id', 2 * 800 + 900 + localWorkMs],
+  // Device notifications bound the principal call at 3 s, then read or write their own tables.
+  ['communications', 'GET', '/v1/browser-push/config', 3000 + localWorkMs],
+  ['communications', 'POST', '/v1/browser-push/devices', 3000 + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/browser-push/devices/:id', 3000 + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/browser-push/operations/:id', 3000 + pooledReadMs + localWorkMs],
   // Communications runtime main uses 1.2 s for each call. Readiness resolves
   // principal, reservation and quote, then purchase-readiness/routes reads
   // saved drafts in one pool query.
@@ -472,6 +471,31 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['communications', 'PUT', '/v1/inbox/preferences', standardCallMs + transactionMs(5) + localWorkMs],
   ['communications', 'POST', '/v1/inbox/:id/read', standardCallMs + transactionMs(6) + localWorkMs],
   ['communications', 'POST', '/v1/inbox/:id/clear', standardCallMs + transactionMs(6) + localWorkMs],
+
+  // Saved watches, saved searches and followed sellers each start with the runtime's
+  // 1.2 s Identity lookup. Lists count and read in one transaction; the saved watch
+  // list then allows one 2.5 s window for current listing facts, and saving or
+  // following reads up to three public records before its transaction.
+  ['communications', 'GET', '/v1/saved-watches', standardCallMs + transactionMs(2) + 2500 + localWorkMs],
+  ['communications', 'GET', '/v1/saved-watches/alerts', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-watches/alerts/:id', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-watches/operations/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'PUT', '/v1/saved-watches/:id', 4 * standardCallMs + transactionMs(8) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-watches/:id', 3 * standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'PUT', '/v1/seller-follows', 4 * standardCallMs + transactionMs(8) + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/sellers/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/operations/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/notices', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'PUT', '/v1/seller-follows/notices', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/seller-follows/notices/:id/destination', 2 * standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-searches/commands', 2 * standardCallMs + transactionMs(8) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches/operations/:id', standardCallMs + pooledReadMs + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches/notices', standardCallMs + transactionMs(2) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-searches/notices/:id/read', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'POST', '/v1/saved-searches/notices/:id/clear', standardCallMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/saved-searches/notices/:id/destination', 3 * standardCallMs + pooledReadMs + localWorkMs],
 
   // purchase-readiness/routes listing and read use the runtime's 1.2 s
   // Identity lookup and one pool read. Send and accept perform the same
@@ -595,6 +619,32 @@ export const routeBudgets: readonly RouteBudget[] = [
   // reads the buyer's current choice under lock.
   ['service-operations', 'PUT', '/v1/directory/businesses/:id', 2 * directoryIdentityCallMs + transactionMs(6) + localWorkMs],
   ['service-operations', 'POST', '/v1/directory/choices', 2 * directoryIdentityCallMs + transactionMs(7) + localWorkMs],
+  // appointments/routes asks Identity for the person with a 500 ms deadline
+  // before every read. Context also checks the chosen business, and a lost
+  // answer is looked up with one more business principal. A change can ask for
+  // the person, the business principal and the official business, read the
+  // visit's owner, then lock, replay, read and write in one transaction.
+  // care-cases, cleaning and fit-measurement ask Identity for the person (and,
+  // for a business, its membership) with a 500 ms deadline before their pooled
+  // reads. The current care request also asks for the business name. A quote or
+  // approval writes in one transaction, then reads the business list again.
+  ['service-operations', 'GET', '/v1/care-cases/current', 2 * directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/cleaning/requests/:id', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/cleaning/requests/:id', directoryIdentityCallMs + transactionMs(8) + localWorkMs],
+  ['service-operations', 'GET', '/v1/cleaning/operations/:id', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/cleaning/business', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/cleaning/business/:id/quote',
+    directoryIdentityCallMs + transactionMs(6) + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/cleaning/business/:id/approval',
+    directoryIdentityCallMs + transactionMs(6) + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/fit-measurement/context', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/fit-measurement/records', directoryIdentityCallMs + transactionMs(8) + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments/context', 2 * directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments/business', directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'GET', '/v1/appointments/operations/:id', 2 * directoryIdentityCallMs + pooledReadMs + localWorkMs],
+  ['service-operations', 'POST', '/v1/appointments/commands',
+    3 * directoryIdentityCallMs + pooledReadMs + transactionMs(7) + localWorkMs],
 
   // Intake dependencies and access use 1.2 s each for principal, provider
   // and record scope. intake/routes reads page and count on one connection.
@@ -619,37 +669,18 @@ export const routeBudgets: readonly RouteBudget[] = [
   // using separate pool acquisitions.
   ['service-operations', 'GET', '/v1/intake/evidence/:id', 3 * standardCallMs + 2 * pooledReadMs + localWorkMs],
 
-  // Trust resolves the principal (1.2 s) first on both modules below.
-  // private-inspection/service source asks Orders (1.2 s) and reads the
-  // evidence references. The list asks Orders and reads results and counts on
-  // one connection.
-  ['trust', 'GET', '/v1/private-inspections/assigned', 2 * standardCallMs + pooledReadMs + dbCommandMs + localWorkMs],
-  ['trust', 'GET', '/v1/private-inspections/:subject/workspace', standardCallMs + inspectionSourceMs + pooledReadMs + localWorkMs],
-  ['trust', 'GET', '/v1/private-inspections/:subject/current', standardCallMs + inspectionSourceMs + pooledReadMs + localWorkMs],
-  // Return readiness reads the current result before and after it asks Orders
-  // for the collection, and reads the source once more between them.
-  ['trust', 'GET', '/v1/private-inspections/:subject/return-readiness', 2 * standardCallMs + 3 * inspectionSourceMs + 2 * pooledReadMs + localWorkMs],
-  // A result takes the assignment lock, checks replay, locks the result and
-  // writes result, history, receipt and up to three outbox rows.
-  ['trust', 'POST', '/v1/private-inspections/results', standardCallMs + inspectionSourceMs + transactionMs(9) + localWorkMs],
-  // An upload takes the actor lock, checks replay and count and stores the file.
-  ['trust', 'POST', '/v1/private-inspections/:subject/evidence', standardCallMs + inspectionSourceMs + transactionMs(4) + localWorkMs],
-  // A download checks the assignment before and after it reads the file.
-  ['trust', 'GET', '/v1/private-inspections/:subject/evidence/:reference', standardCallMs + 2 * inspectionSourceMs + pooledReadMs + localWorkMs],
-
-  ['trust', 'GET', '/v1/disputes/orders', 2 * standardCallMs + pooledReadMs + localWorkMs],
-  ['trust', 'GET', '/v1/disputes/queue', standardCallMs + pooledReadMs + localWorkMs],
-  ['trust', 'GET', '/v1/disputes/:subject/context', standardCallMs + disputeContextMs + localWorkMs],
-  // A claim checks the order at Orders, takes the case lock, reads case and
-  // assignment, writes assignment, case and outbox, then answers the context.
-  ['trust', 'POST', '/v1/disputes/:subject/claim', 2 * standardCallMs + transactionMs(6) + disputeContextMs + localWorkMs],
-  // A command checks authority, replay and files, checks authority again, saves
-  // under the case lock, may deliver the money step to Orders, and reads the
-  // receipt after one more authority check.
-  ['trust', 'POST', '/v1/disputes/commands', standardCallMs + 3 * disputeAuthorityMs + 4 * pooledReadMs
-    + transactionMs(9) + disputeDeliveryMs + localWorkMs],
-  ['trust', 'POST', '/v1/disputes/evidence/:subject', standardCallMs + disputeAuthorityMs + transactionMs(4) + localWorkMs],
-  ['trust', 'GET', '/v1/disputes/evidence/:subject/:reference', standardCallMs + 2 * disputeAuthorityMs + pooledReadMs + dbCommandMs + localWorkMs],
+  // messages/routes allows 2 s for Identity and 2 s for the owning record before
+  // the live store answers from the shared pool, one transaction per step.
+  ['communications', 'GET', '/v1/messages/threads',
+    Math.min(2 * messageSourceMs + 20 * transactionMs(4) + localWorkMs, maxRouteBudgetMs)],
+  ['communications', 'POST', '/v1/messages/threads', 2 * messageSourceMs + 2 * transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id', 2 * messageSourceMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/status', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
+  ['communications', 'POST', '/v1/messages/threads/:id/commands', 2 * messageSourceMs + transactionMs(10) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/operations/:operation', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/delivery', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
+  ['communications', 'POST', '/v1/messages/threads/:id/photos', 2 * messageSourceMs + imageWorkMs + transactionMs(10) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/photos/:photo', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
 ];
 
 const matchers = routeBudgets.map(([service, method, path, milliseconds]) => ({

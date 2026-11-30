@@ -20,7 +20,7 @@
       "method": "GET",
       "path": "/v1/saved-watches/operations/{operation_id}"
     },
-    "alerts": {
+    "alert_list": {"method":"GET","path":"/v1/saved-watches/alerts","limit":50},"alert_mark": {"method":"POST","path":"/v1/saved-watches/alerts/{alert_id}","actions":["read","clear"]},"alerts": {
       "kinds": [
         "price",
         "bid",
