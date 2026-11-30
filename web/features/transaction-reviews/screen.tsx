@@ -2,13 +2,13 @@
 import './reviews.css';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Card, CardHead, RowSkeleton, State, formatDate } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, CardHead, RowSkeleton, State, formatDate, formatNumber } from '@beirut-time/ui/foundation';
 import { refreshSession, useSession, useSessionState, signInHref } from '@/features/identity/session';
 import { usePageRead } from '@/lib/page-speed/read';
 import { useLocale } from '@/shell/locale-context';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { localizePath } from '@/shell/paths';
-import { releasedPurchasesRead, releasedWatchRead, sellerReviewsRead, sendReview, type ReleasedPurchase } from './api';
+import { ownReviewsRead, releasedPurchasesRead, releasedWatchRead, sellerReviewsRead, sendReview, type OwnReview, type ReleasedPurchase } from './api';
 import { copy, type Copy } from './copy';
 import { ReviewForm, sellerOf } from './form';
 import { PublicReviews } from './public';
@@ -56,24 +56,42 @@ function Purchases({owner,actor,seller,locale,t}:{owner:string;actor:string;sell
   const [sent,setSent]=useState<ReleasedPurchase[]>([]);
   const offered=read.data?.items;
   const items=offered&&[...offered,...sent.filter(held=>!offered.some(item=>item.purchase_id===held.purchase_id))].filter(item=>!seller||sellerOf(item)===seller||item.seller_id===seller);
+  // One read answers for the whole list: a read for each purchase would crowd the service's sign-in check.
+  // The service takes 200 purchases. The listed ones come first, at most 100; any left out is a sent card that keeps its form.
+  const own=usePageRead(items?.length?ownReviewsRead(owner,items.slice(0,200).map(item=>item.purchase_id).sort()):null);
   if(!items)return <Card>{read.isError?<State kind="error" title={t.purchasesFailed} body={t.purchasesFailedBody}><Button raised onClick={()=>void read.refetch()}>{t.retry}</Button></State>
     :<div role="status" aria-label={t.purchasesLoading}><RowSkeleton media="none"/></div>}</Card>;
   if(!items.length)return <Card><State title={t.none} body={t.noneBody}/></Card>;
   const others=(list:ReleasedPurchase[],item:ReleasedPurchase)=>list.filter(held=>held.purchase_id!==item.purchase_id);
   return <>{items.map(item=><Purchase key={item.purchase_id} item={item} actor={actor} owner={owner} locale={locale} t={t}
+    held={sent.some(held=>held.purchase_id===item.purchase_id)}
+    review={own.data&&(own.data.items.find(saved=>saved.purchase_id===item.purchase_id)??null)}
+    checked={own.isFetchedAfterMount&&!own.isError} failed={own.isError&&!own.isFetching} onCheck={()=>void own.refetch()}
     onSend={()=>setSent(list=>[...others(list,item),item])}
     onSaved={()=>void cache.invalidateQueries({predicate:query=>query.queryKey[2]==='transaction-reviews.v1'&&query.queryKey[3]==='seller'})}
     onReload={async()=>{
-      // The form opens again only on a fresh answer, so it never repeats facts the service has just refused.
-      if((await read.refetch()).isError)return false;
+      // The form opens again only on fresh answers, so it never repeats facts the service has just refused.
+      // The reviews are read first, so a reviewed purchase never gets its form back.
+      // Another card's reload can replace a read under way; only a finished one counts.
+      const mine=await own.refetch();
+      if(mine.isError||mine.isFetching||(await read.refetch()).isError)return false;
       setSent(list=>others(list,item));return true;
     }}/>)}</>;
 }
 
-function Purchase({item,actor,owner,locale,t,onSend,onSaved,onReload}:{item:ReleasedPurchase;actor:string;owner:string;locale:Locale;t:Copy;onSend:()=>void;onSaved:()=>void;onReload:()=>Promise<boolean>}) {
+function Purchase({item,actor,owner,locale,t,held,review,checked,failed,onCheck,onSend,onSaved,onReload}:{item:ReleasedPurchase;actor:string;owner:string;locale:Locale;t:Copy;held:boolean;review:OwnReview|null|undefined;checked:boolean;failed:boolean;onCheck:()=>void;onSend:()=>void;onSaved:()=>void;onReload:()=>Promise<boolean>}) {
   const watch=usePageRead(item.listing_id?releasedWatchRead(item.listing_id):null);
+  // The form opens only once this visit has been told there is no review, and a later failed check never takes it away.
+  const [open,setOpen]=useState(false);
+  if(!open&&checked&&review===null)setOpen(true);
+  if(open&&review)setOpen(false);
   return <Card>
     <CardHead title={<bdi>{watch.data?.title??t.purchase}</bdi>} description={<>{t.completed} <time dateTime={item.released_at}>{formatDate(item.released_at,locale)}</time></>}/>
-    <ReviewForm purchase={item} actor={actor} transport={command=>sendReview(command,owner)} onSend={onSend} onSaved={onSaved} onReload={onReload}/>
+    {held||(open&&!review)?<ReviewForm purchase={item} actor={actor} transport={command=>sendReview(command,owner)} onSend={onSend} onSaved={onSaved} onReload={onReload}/>
+      :review?<div className="transaction-reviews-content">
+        <State headingLevel={3} title={t.reviewed} body={<>{t.rating}: {formatNumber(review.rating,locale)} {t.of}<br/><bdi>{review.text}</bdi></>}/>
+      </div>
+      :failed?<State kind="error" headingLevel={3} title={t.checkFailed} body={t.checkFailedBody}><Button raised onClick={onCheck}>{t.retry}</Button></State>
+      :<div role="status" aria-label={t.checking}><RowSkeleton media="none"/></div>}
   </Card>;
 }

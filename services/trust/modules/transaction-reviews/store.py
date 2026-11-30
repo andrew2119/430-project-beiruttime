@@ -45,6 +45,14 @@ async def create(pool, command, access, source):
     return result
 
 
+async def own(pool, purchases, buyer):
+    """The buyer's own saved reviews among these purchases. Nobody else learns whether one exists."""
+    async with pool.acquire(timeout=2) as db:
+        rows = await db.fetch('SELECT purchase_id,rating,text FROM l18_transaction_reviews '
+                              'WHERE purchase_id=ANY($1::text[]) AND buyer_id=$2', purchases, buyer)
+    return [dict(row) for row in rows]
+
+
 async def public(pool, seller, page=1):
     """One page of a seller's visible reviews, newest first, with the totals of all of them."""
     async with pool.acquire(timeout=2) as db:
