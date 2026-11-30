@@ -5,7 +5,7 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { usePageRead } from '@/lib/page-speed/read';
 import { optionsFor } from '@/lib/page-speed/definition';
 import { usePageReadScope } from '@/lib/page-speed/provider';
-import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, ScrollRegion, Select, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, Skeleton, State, copyText, toast, type SelectMessages } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, ScrollRegion, Select, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, Skeleton, State, copyText, toast, type SelectMessages, Figure, Verbatim, formatNumber } from '@beirut-time/ui/foundation';
 import type { AuctionRead, WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
@@ -98,7 +98,7 @@ function HeldWatch({reservation,locale,t}:{reservation:Reservation;locale:Locale
   const id=reservation.listing_id;
   const detail=usePageRead(watchRead(id));
   return <div className="discovery-held">
-    <p>{detail.data?<Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(id)}`}>{detail.data.title}</Link>:t.heldWatch} · <bdi dir="ltr">{formatMinor(reservation.total_minor,reservation.currency,locale)}</bdi></p>
+    <p>{detail.data?<Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(id)}`}>{detail.data.title}</Link>:t.heldWatch} · <Figure>{formatMinor(reservation.total_minor,reservation.currency,locale)}</Figure></p>
     <ReservedLink reservation={reservation} locale={locale} t={t}/>
   </div>;
 }
@@ -115,7 +115,7 @@ function WatchCard({watch,eager,locale,t,compared,full,toggle,reservation}:{watc
       <div className="discovery-listing-copy">
         <div className="discovery-listing-meta"><span>{watch.brand}</span><Badge>{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</div>
         <h3>{watch.title}</h3>
-        <p><bdi dir="ltr">{watch.model}</bdi> · {watch.location}</p>
+        <p><Verbatim>{watch.model}</Verbatim> · {watch.location}</p>
         <SellerSummary id={watch.id} t={t}/>
         {watch.sale_mode==='auction'?<AuctionSummary id={watch.id}/>:<div><small className="discovery-help">{t.listingPrice}</small><strong className="discovery-listing-price">{watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):t.listingPriceUnstated}</strong></div>}
       </div>
@@ -200,7 +200,7 @@ export default function SearchView() {
     {guest&&<GuestIntro locale={locale}/>}
     <section aria-labelledby="discovery-results" data-bt-glance="first">
       <div className="discovery-results-head"><h2 id="discovery-results">{t.results}</h2>
-        <p className="discovery-help" role="status">{!invalid&&query.data?.total!=null?`${t.total}: ${new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(query.data.total)}`:null}</p>
+        <p className="discovery-help" role="status">{!invalid&&query.data?.total!=null?`${t.total}: ${formatNumber(query.data.total,locale)}`:null}</p>
         <Button raised variant="outline" size="sm" onClick={()=>void copySearch()}>{t.copy}</Button>
       </div>
       {refused&&<p className="notice" role="status">{t.refused}</p>}

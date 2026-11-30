@@ -1,6 +1,6 @@
 'use client';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, State } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { readRecentLots, takesBids, type Auction } from '@/features/auction-management/api';
@@ -47,9 +47,8 @@ function OpenAuctions({lots,locale,t}:{lots:UseQueryResult<{items:Auction[];full
 }
 /** One open auction: the watch, when bidding ends and whether a reserve is set. */
 export function OpenAuction({lot,locale,t}:{lot:Auction;locale:Locale;t:Copy}){
-  const ends=new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date(lot.ends_at));
   return <Card className="auction-policy-panel"><CardHead headingLevel={3} title={<WatchName listingId={lot.listing_id} t={t}/>}/>
-    <dl><div><dt>{t.ends}</dt><dd><time dateTime={lot.ends_at}>{ends}</time></dd></div><div><dt>{t.reserveLabel}</dt><dd>{lot.reserve_set?t.reserveYes:t.reserveNo}</dd></div></dl>
+    <dl><div><dt>{t.ends}</dt><dd><time dateTime={lot.ends_at}>{formatDateTime(lot.ends_at,locale)}</time></dd></div><div><dt>{t.reserveLabel}</dt><dd>{lot.reserve_set?t.reserveYes:t.reserveNo}</dd></div></dl>
     <div className="auction-policy-actions"><ButtonLink raised variant="outline" href={`/${locale}/watches/${encodeURIComponent(lot.listing_id)}`}>{t.public}</ButtonLink></div>
   </Card>;
 }

@@ -2,7 +2,7 @@
 import { PageControls, pagedRequest } from "./pagination";
 import { useState } from "react";
 import { useBusinessRead, directoryRead } from "./reads";
-import { Card, StatusBadge } from "@beirut-time/ui/foundation";
+import { Card, StatusBadge, Verbatim } from "@beirut-time/ui/foundation";
 import { Checkbox } from "./checkbox";
 import type { Membership, OfficialBusiness } from "@contracts/contracts-identity/businesses";
 import { useAccessContext } from "@/shell/access-context";
@@ -85,7 +85,7 @@ export function PlatformMemberships() {
           <h2>
             <bdi>{member.display_name ?? t.unnamedColleague}</bdi>
           </h2>
-          {alike(member.display_name) && <p>{t.accountReference}: <bdi dir="ltr">{member.subject_id}</bdi></p>}
+          {alike(member.display_name) && <p>{t.accountReference}: <Verbatim>{member.subject_id}</Verbatim></p>}
           <p>
             <StatusBadge tone={member.state === "active" ? "success" : "warning"}>{t[member.state]}</StatusBadge> · {t.revision} {member.revision}
           </p>
