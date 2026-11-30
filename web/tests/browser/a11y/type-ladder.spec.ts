@@ -42,7 +42,7 @@ async function measure(page: Page, names: string[]) {
 for (const locale of ['en', 'ar'] as const) for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   test(`${locale} ${width}px: every text role reads its step of the ladder`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto(`/${locale}`);
+    await page.goto(`/${locale}/watches`);
     await page.evaluate(() => document.fonts.ready);
     const readings = await measure(page, [...Object.keys(LADDER), 'bt-page-title']);
     for (const [name, step] of Object.entries(LADDER)) {
@@ -61,10 +61,11 @@ for (const locale of ['en', 'ar'] as const) for (const [width, height] of [[1440
   });
 }
 
-test('no section or card heading on the home page is drawn larger than the page title', async ({ page }) => {
+test('no section or card heading on Watches, the page a guest lands on, is drawn larger than the page title', async ({ page }) => {
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
-    await page.goto('/en');
+    await page.goto('/en/watches');
+    await expect(page.locator('main h1')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const sizes = await page.evaluate(() => {
       const size = (node: Element) => parseFloat(getComputedStyle(node).fontSize);
