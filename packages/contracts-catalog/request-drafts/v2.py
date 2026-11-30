@@ -47,6 +47,10 @@ class OptionSnapshot(Selection):
     definition: dict
 
 
+class EngravingSnapshot(OptionSnapshot):
+    text: str = Field(min_length=1, max_length=200)
+
+
 class RequestSnapshot(Wire):
     brand_id: UUID
     base_model: str = Field(min_length=1, max_length=80)
@@ -58,6 +62,8 @@ class RequestSnapshot(Wire):
     movement_mounting: dict
     compatibility_rule: dict | None
     compatibility_status: Literal["valid", "manual_assessment"]
+    # The buyer's case-back text, when the brand offers engraving and the buyer chose it.
+    engraving: EngravingSnapshot | None = None
 
 
 class SubmittedRequest(Wire):
