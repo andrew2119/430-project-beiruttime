@@ -24,7 +24,7 @@ function Support({quote,suffix}:{quote:Pick<AssessedQuote,'id'|'revision'|'terms
  const {t}=useQuoteCopy(),operationKey=`brand-quote-support-${quote.id}-${quote.revision}`;
  const save=useMutation({mutationFn:()=>authenticatedRequest(`${quoteBase}/brand-quotes/${quote.id}/support${suffix}`,post({quote_revision:quote.revision,terms_digest:quote.terms_digest},operationKey))});
  return <section id={`quote-support-${quote.id}`} className="l14-stack"><h3 className="bt-heading">{t.contactSupport}</h3>
-  <div className="l14-actions"><Button variant="outline" busy={save.isPending} disabled={save.isSuccess} onClick={()=>save.mutate()}>{save.isPending?t.working:t.supportSend}</Button></div>
+  <div className="l14-actions"><Button raised variant="outline" busy={save.isPending} disabled={save.isSuccess} onClick={()=>save.mutate()}>{save.isPending?t.working:t.supportSend}</Button></div>
   {save.isSuccess&&<p className="bt-text" role="status">{t.supportPending}</p>}
   <QuoteFailure write error={save.error} retry={()=>save.mutate()}/>
  </section>;
@@ -58,12 +58,12 @@ function Review({quote,personal,suffix,onSaved,blocked,onPending,onResolved}:{qu
   <p className="bt-text">{t.days}: <bdi dir="ltr">{quote.lead_time_days}</bdi></p>
   {status==='accepted'?<p className="l14-copy">{t.frozenEconomics}</p>:<p className="l14-copy">{t.expires}: <bdi>{expiry(quote.expires_at,locale)}</bdi></p>}
   <p className="l14-copy">{quote.policy.revision===2?t.jobFeeTerms:t.legacyReadonly}</p>
-  {personal&&<div className="l14-actions"><ButtonLink variant="ghost" href={`#quote-support-${quote.id}`}>{t.contactSupport}</ButtonLink></div>}
+  {personal&&<div className="l14-actions"><ButtonLink raised variant="ghost" href={`#quote-support-${quote.id}`}>{t.contactSupport}</ButtonLink></div>}
   {canDecide&&<>
    {quote.assessment_fee_minor>0&&<Checkbox label={t.acceptAssessmentFee} disabled={locked} checked={assessmentAccepted} onCheckedChange={checked=>{setAssessmentAccepted(checked);setConsent(false);}}/>}
    {quote.return_fee_minor>0&&<Checkbox label={t.acceptReturnFee} disabled={locked} checked={returnAccepted} onCheckedChange={checked=>{setReturnAccepted(checked);setConsent(false);}}/>}
    <Checkbox label={t.termsConsent} disabled={locked} checked={consent} onCheckedChange={setConsent}/>
-   <div className="l14-actions"><Button busy={save.isPending&&save.variables==='accept'} disabled={!consent||!selected.length||(quote.assessment_fee_minor>0&&!assessmentAccepted)||locked} onClick={()=>save.mutate('accept')}>{t.accept}</Button><Button variant="outline" busy={save.isPending&&save.variables==='decline'} disabled={locked} onClick={()=>save.mutate('decline')}>{t.decline}</Button></div>
+   <div className="l14-actions"><Button raised busy={save.isPending&&save.variables==='accept'} disabled={!consent||!selected.length||(quote.assessment_fee_minor>0&&!assessmentAccepted)||locked} onClick={()=>save.mutate('accept')}>{t.accept}</Button><Button raised variant="outline" busy={save.isPending&&save.variables==='decline'} disabled={locked} onClick={()=>save.mutate('decline')}>{t.decline}</Button></div>
   </>}
   <QuoteFailure write error={save.error} retry={()=>{if(attempt.current)save.mutate(attempt.current.action);else onSaved();}}/>
   {personal&&<Support quote={quote} suffix={suffix}/>}
@@ -100,7 +100,7 @@ export function Issue({kind,contextQuery,suffix,onSaved}:{kind:Kind;contextQuery
    {context.data.lines.map(line=>amount(line.id,line.label))}
    <div className="l14-pair">{amount('assessment',t.assessment)}{amount('returnFee',t.returnFee)}{amount('min',`${t.indicative} · ${t.minimum}`)}{amount('max',`${t.indicative} · ${t.maximum}`)}<Input name="quote-lead" label={t.days} disabled={locked} required inputMode="numeric" autoComplete="off" value={fields.lead??''} onValueChange={set('lead')}/></div>
    {terms('warranty',t.warranty)}{terms('modifications',t.modifications)}{terms('basis',t.indicative)}
-   <div className="l14-actions"><Button type="submit" busy={save.isPending} disabled={locked}>{t.issue}</Button>{save.isSuccess&&<Button variant="outline" onClick={()=>{keys.current.clear();attempt.current=null;save.reset();}}>{t.freshPreview}</Button>}</div>
+   <div className="l14-actions"><Button raised type="submit" busy={save.isPending} disabled={locked}>{t.issue}</Button>{save.isSuccess&&<Button raised variant="outline" onClick={()=>{keys.current.clear();attempt.current=null;save.reset();}}>{t.freshPreview}</Button>}</div>
   </form>}
   {save.isSuccess&&<p className="bt-text" role="status">{t.quoteSaved}</p>}
   <QuoteFailure write={unsure||!context.error} error={unsure?save.error:context.error||save.error} retry={()=>{if(contextReady&&attempt.current)save.mutate();else void context.refetch();}}/>
@@ -121,17 +121,17 @@ function ScopedWorkspace({scope,organization,suffix,kind,contextQuery}:{scope:st
  const recover=useMutation({mutationFn:async(command:PendingDecision)=>authenticatedRequest(`${quoteBase}/brand-quotes/${command.quoteId}/${command.action}${suffix}`,post(command.body,command.key)),onSuccess:(_result,command)=>{resolve(command.key);refresh();},onError:(error,command)=>{if(!unconfirmedWrite(error)){resolve(command.key);refresh();}}});
  const pages=rows.data?Math.max(1,Math.ceil(rows.data.total/rows.data.page_size)):1;
  // A business view has its own section for customers who chose it, so it never shows the buyer's empty list.
- const empty=organization?null:<State title={t.empty} body={t.emptyBody}><ButtonLink href={`/${locale}/custom-requests`}>{t.emptyBrandAction}</ButtonLink></State>;
+ const empty=organization?null:<State title={t.empty} body={t.emptyBody}><ButtonLink raised href={`/${locale}/custom-requests`}>{t.emptyBrandAction}</ButtonLink></State>;
  return <>
   <SamplePolicy/>
-  {pending&&<Card className="l14-stack"><p className="bt-text" role="status">{pending.uncertain?t.resultPending:t.working}</p>{pending.uncertain&&<div className="l14-actions"><Button busy={recover.isPending} onClick={()=>recover.mutate(pending)}>{t.retry}</Button></div>}</Card>}
+  {pending&&<Card className="l14-stack"><p className="bt-text" role="status">{pending.uncertain?t.resultPending:t.working}</p>{pending.uncertain&&<div className="l14-actions"><Button raised busy={recover.isPending} onClick={()=>recover.mutate(pending)}>{t.retry}</Button></div>}</Card>}
   {organization&&contextQuery&&<Issue key={`${scope}:${contextQuery}`} kind={kind} contextQuery={contextQuery} suffix={suffix} onSaved={refresh}/>}
   <QuoteFailure error={rows.error} retry={refresh}/>
   {organization&&showContent&&<ChosenCustomers organization={organization}/>}
   {showContent&&!!rows.data?.items.length&&!rows.data.unavailable.length&&<div className="l14-actions"><QuoteRefresh busy={rows.isFetching} onRefresh={()=>void cache.invalidateQueries({queryKey:['l14']})}/></div>}
   {rows.isPending?<QuoteLoading/>:!showContent?null:rows.data?.total===0?empty:<div className="l14-grid">{rows.data?.items.map(quote=><Review key={`${scope}:${quote.id}:${quote.revision}:${quote.state}`} quote={quote} personal={!organization} suffix={suffix} onSaved={refresh} blocked={!!pending||rows.isError} onPending={setPending} onResolved={resolve}/>)}</div>}
-  {showContent&&!!rows.data?.unavailable.length&&<Card className="l14-stack"><State kind="error" title={t.conflictTitle} body={t.conflict}/>{!organization&&rows.data?.unavailable.map(row=>row.revision&&row.terms_digest?<Support key={row.quote_id} quote={{id:row.quote_id,revision:row.revision,terms_digest:row.terms_digest}} suffix={suffix}/>:null)}<div className="l14-actions"><Button variant="outline" busy={rows.isFetching} onClick={refresh}>{t.refresh}</Button></div></Card>}
-  {showContent&&rows.data&&rows.data.total>0&&<nav aria-label={fill(t.page,{page:String(page),pages:String(pages)})} className="l14-row"><Button variant="outline" disabled={!!pending||page<=1||rows.isFetching} onClick={()=>setPage(value=>value-1)}>{t.previous}</Button><span className="l14-copy" aria-live="polite">{fill(t.page,{page:String(page),pages:String(pages)})}</span><Button variant="outline" disabled={!!pending||page>=pages||rows.isFetching} onClick={()=>setPage(value=>value+1)}>{t.next}</Button></nav>}
+  {showContent&&!!rows.data?.unavailable.length&&<Card className="l14-stack"><State kind="error" title={t.conflictTitle} body={t.conflict}/>{!organization&&rows.data?.unavailable.map(row=>row.revision&&row.terms_digest?<Support key={row.quote_id} quote={{id:row.quote_id,revision:row.revision,terms_digest:row.terms_digest}} suffix={suffix}/>:null)}<div className="l14-actions"><Button raised variant="outline" busy={rows.isFetching} onClick={refresh}>{t.refresh}</Button></div></Card>}
+  {showContent&&rows.data&&rows.data.total>0&&<nav aria-label={fill(t.page,{page:String(page),pages:String(pages)})} className="l14-row"><Button raised variant="outline" disabled={!!pending||page<=1||rows.isFetching} onClick={()=>setPage(value=>value-1)}>{t.previous}</Button><span className="l14-copy" aria-live="polite">{fill(t.page,{page:String(page),pages:String(pages)})}</span><Button raised variant="outline" disabled={!!pending||page>=pages||rows.isFetching} onClick={()=>setPage(value=>value+1)}>{t.next}</Button></nav>}
  </>;
 }
 export default function AssessedPage({kind,contextQuery}:{kind:Kind;contextQuery?:string}){const session=useSession();return <QuoteDesk kind={`${kind}-quotes`}><QuoteGate next={returnPath(`/${kind}-quotes`,contextQuery??'')}>{session&&<Workspace key={session.access_fingerprint} kind={kind} contextQuery={contextQuery}/>}</QuoteGate></QuoteDesk>;}
