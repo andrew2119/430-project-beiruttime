@@ -6,6 +6,8 @@ import { answerSeat, goToSeat, labDrawn, type SeatPlace } from './seats';
 import { barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick } from './progress';
 import { reviewItems, tourSteps } from './tour';
 import type { LabStep } from './types';
+import auctionAr from '@/features/auction-management/ar.json';
+import auctionEn from '@/features/auction-management/en.json';
 
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
@@ -101,6 +103,15 @@ describe('tour content', () => {
       }
     }
     for (const entry of tourSteps) if (entry.done.kind === 'route') expect(entry.done.path.startsWith('/')).toBe(true);
+  });
+
+  it('sends the bidder to the whole bid history by the button\'s own label, in both languages', () => {
+    const step = tourSteps.find(entry => entry.id === 'auction-bid');
+    // The button reads "Show all bids (3)": the step names it as the page does, without the count,
+    // plain in English and in quotation marks in Arabic, like the tour's other buttons.
+    const label = (text: string) => text.replace(/\s*\(\{count\}\)$/, '');
+    expect(step?.line.en).toContain(`open ${label(auctionEn.showAllBids)}`);
+    expect(step?.line.ar).toContain(`«${label(auctionAr.showAllBids)}»`);
   });
 });
 
