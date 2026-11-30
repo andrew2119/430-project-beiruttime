@@ -27,7 +27,7 @@ def router_for(releases: Releases, current_context):
     async def recover(operation_id: UUID, context: Context = Depends(current_context)):
         return await call(releases.recover(context, operation_id))
 
-    @router.get("/v1/releases/{order_id}")
+    @router.get("/v1/releases/{order_id:uuid}")
     async def current(order_id: UUID, context: Context = Depends(current_context)):
         return await call(releases.current(context, order_id))
 

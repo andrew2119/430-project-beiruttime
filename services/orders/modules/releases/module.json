@@ -1,0 +1,1 @@
+{"version":1,"id":"L24.releases","dependencies":["fastapi","asyncpg"],"migration_dependencies":["L08.allocation","L13.journal","L13.payments"],"routes":["native_routes.py:router"],"migrations":["migrations/L24_0001_releases.sql"]}

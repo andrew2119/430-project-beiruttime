@@ -1,6 +1,6 @@
 """Use packaged domain contracts; allow the same source during local module tests."""
 try:
-    from bt_contracts.orders.releases.v1 import Command, Context, Snapshot, Operation, Preview
+    from bt_contracts.orders.releases.v1 import Command, Context, Snapshot, Operation, Preview, Receipt
 except ModuleNotFoundError as error:
     if error.name not in {
         "bt_contracts", "bt_contracts.orders", "bt_contracts.orders.releases", "bt_contracts.orders.releases.v1",
@@ -26,3 +26,4 @@ except ModuleNotFoundError as error:
     Snapshot = contract.Snapshot
     Operation = contract.Operation
     Preview = contract.Preview
+    Receipt = contract.Receipt
