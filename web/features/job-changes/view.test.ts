@@ -4,62 +4,83 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
 import en from './en.json';
 import ar from './ar.json';
-import fixture from '../../../packages/contracts-catalog/job-changes/fixtures.json';
-const state=vi.hoisted(()=>({session:'authenticated',locale:'en',fingerprint:'private-1' as string|null,params:'operation_id=change-1&organization_id=brand-1',query:{} as Record<string,unknown>}));
+
+const state=vi.hoisted(()=>({locale:'en' as 'en'|'ar',query:{} as Record<string,unknown>}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
-vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:state.fingerprint})}));
-vi.mock('@/features/identity/session',()=>({authenticatedRequest:vi.fn(),useSessionState:()=>state.session,signInHref:(next:string,locale:string)=>`/${locale}/account?next=${encodeURIComponent(next)}`}));
-vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams(state.params)}));
+vi.mock('@/features/identity/session',()=>({authenticatedRequest:vi.fn()}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({refetch:vi.fn(),...state.query})}));
-vi.mock('@/shell/foundation/page',()=>({
- PageFrame:({children}:{children:ReactNode})=>createElement('section',null,children),
- PageBody:({children}:{children:ReactNode})=>createElement('div',null,children),
- PageHeader:({title,count}:{title:string;count?:ReactNode})=>createElement('header',null,createElement('h1',null,title),createElement('p',null,count)),
-}));
-import JobChanges from './view';
-const operation=fixture.responses.lost_hold_response;
-const render=()=>renderToStaticMarkup(createElement(JobChanges));
-describe('private change recovery',()=>{
- beforeEach(()=>{state.session='authenticated';state.locale='en';state.fingerprint='private-1';state.params='operation_id=change-1&organization_id=brand-1';state.query={data:operation};});
- it('shows honest pending state and stable reference',()=>{expect(render()).toContain(en.pending_hold);expect(render()).toContain('change-1');});
- it('renders the same operation in Arabic',()=>{state.locale='ar';expect(render()).toContain(ar.pending_hold);expect(render()).toContain('change-1');});
- it('hides retained private details after denial',()=>{state.query={data:operation,error:new ApiError(403,'denied','')};expect(render()).toContain(en.denied);expect(render()).not.toContain('change-1');});
- it('hides a response for another organization',()=>{state.query={data:{...operation,organization_id:'brand-2'}};expect(render()).toContain(en.unavailable);expect(render()).not.toContain('change-1');});
- it('clears private content on identity loss',()=>{state.fingerprint=null;expect(render()).toContain(en.empty);expect(render()).not.toContain('change-1');});
- it('does not turn an unknown state into success',()=>{state.query={data:{...operation,state:'paid'}};expect(render()).toContain(en.unavailable);});
- it('shows first-load and unavailable recovery',()=>{state.query={isPending:true};expect(render()).toContain(en.loading);state.query={error:new ApiError(503,'unavailable','')};expect(render()).toContain(en.unavailable);});
- it('recovers from missing or malformed operation fields in both languages',()=>{
-  for(const locale of ['en','ar']){
-   state.locale=locale;
-   const text=locale==='ar'?ar:en;
-   for(const key of Object.keys(operation)){
-    const incomplete:Record<string,unknown>={...operation};delete incomplete[key];
-    if(['responsible_operator_id','escalation_at'].includes(key))continue;
-    state.query={data:incomplete};
-    expect(render()).toContain(text.unavailable);
-    expect(render()).not.toContain('change-1');
-   }
-   for(const update of [{revision:null},{revision:'1'},{revision:0},{revision:1.5},{revision:Infinity},{expected_revision:true},{next_review_at:'invalid'},{execution_authority:true},{invalidated:[]},{state:'title'},{state:'retry'},{state:'__proto__'}]){
-    state.query={data:{...operation,...update}};
-    expect(render()).toContain(text.unavailable);
-    expect(render()).not.toContain('change-1');
-   }
-  }
- });
- it('asks a guest once to sign in as staff and keeps the named change',()=>{
-  state.fingerprint=null;state.session='signed-out';
+vi.mock('@beirut-time/ui/foundation',()=>{
+ const box=(tag:string)=>({children}:{children?:ReactNode})=>createElement(tag,null,children);
+ return {
+  Badge:box('b'),Card:box('article'),
+  Button:({children,disabled}:{children?:ReactNode;disabled?:boolean})=>createElement('button',{disabled},children),
+  State:({title,children}:{title:string;children?:ReactNode})=>createElement('section',null,title,children),
+  Textarea:({label}:{label:string})=>createElement('label',null,label),
+ };
+});
+import OrderChanges, { problem } from './changes';
+
+const asked={change_id:'c1',order_id:'o1',state:'asked',request:'Use the blue strap.',reply:'',asked_at:'2026-11-30T03:00:00+00:00',answered_at:null};
+const render=()=>renderToStaticMarkup(createElement(OrderChanges,{scope:'s',order:'o1',organization:''}));
+
+describe('change requests on an order',()=>{
+ beforeEach(()=>{state.locale='en';state.query={};});
+
+ it('offers the buyer a request on an open order with none yet',()=>{
+  state.query={data:{role:'buyer',can_ask:true,can_answer:false,can_accept:true,items:[]}};
   const html=render();
-  expect(html).toContain(en.guest.replace(/'/g,'&#x27;'));
-  expect(html).toContain(encodeURIComponent('/business/job-changes?operation_id=change-1&organization_id=brand-1'));
-  expect(html).not.toContain(en.empty);
-  expect(html.split('Sign in as staff to see your business&#x27;s jobs')).toHaveLength(2);
+  for(const text of [en.panel,en.terms,en.askLabel,en.send])expect(html).toContain(text);
  });
- it('shows loading, not a refusal, while the sign-in is restored',()=>{
-  state.fingerprint=null;state.session='restoring';
+ it('says nothing on an order that has no request and cannot take one',()=>{
+  state.query={data:{role:'buyer',can_ask:false,can_answer:false,can_accept:false,items:[]}};
+  expect(render()).toBe('');
+ });
+ it('shows a waiting request to the buyer without answer buttons',()=>{
+  state.locale='ar';
+  state.query={data:{role:'buyer',can_ask:false,can_answer:false,can_accept:true,items:[asked]}};
   const html=render();
-  expect(html).toContain('role="status"');
-  expect(html).toContain(en.restoring);
-  expect(html).not.toContain(en.denied);
+  for(const text of [ar.asked,asked.request,ar.waiting])expect(html).toContain(text);
+  for(const text of [ar.accept,ar.decline,ar.send])expect(html).not.toContain(text);
  });
- it('keeps complete bilingual text keys' ,()=>{expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());});
+ it('lets staff who may answer accept or decline an open order, and only decline a closed one',()=>{
+  state.query={data:{role:'business',can_ask:false,can_answer:true,can_accept:true,items:[asked]}};
+  expect(render()).toContain(en.accept);
+  state.query={data:{role:'business',can_ask:false,can_answer:true,can_accept:false,items:[asked]}};
+  const closed=render();
+  expect(closed).not.toContain(en.accept);
+  for(const text of [en.decline,en.closed])expect(closed).toContain(text);
+ });
+ it('shows the answer once the business has given it',()=>{
+  state.query={data:{role:'buyer',can_ask:true,can_answer:false,can_accept:true,items:[{...asked,state:'accepted',reply:'Blue it is.',answered_at:'2026-11-30T04:00:00+00:00'}]}};
+  const html=render();
+  for(const text of [en.accepted,en.reply,'Blue it is.',en.answeredAt])expect(html).toContain(text);
+ });
+ it('offers a retry when the requests cannot load',()=>{
+  state.query={error:new ApiError(503,'unavailable','r')};
+  const html=render();
+  for(const text of [en.unavailable,en.retry])expect(html).toContain(text);
+ });
+ it('keeps requests it could not read again and says they may be out of date',()=>{
+  const data={role:'buyer',can_ask:false,can_answer:false,can_accept:true,items:[asked]};
+  state.query={data,error:new ApiError(503,'unavailable','r')};
+  const kept=render();
+  for(const text of [asked.request,en.stale,en.retry])expect(kept).toContain(text);
+  state.query={data,error:new ApiError(403,'forbidden','r')};
+  expect(render()).not.toContain(asked.request);
+ });
+ it('lets nothing be sent from requests it could not read again',()=>{
+  state.query={data:{role:'buyer',can_ask:true,can_answer:false,can_accept:true,items:[]}};
+  expect(render()).not.toContain('disabled=""');
+  state.query={...state.query,error:new ApiError(503,'unavailable','r')};
+  expect(render()).toContain('disabled=""');
+ });
+ it('explains a refused command in plain words',()=>{
+  expect(problem(new ApiError(409,'change_answered','r'),en)).toBe(en.errorAnswered);
+  expect(problem(new ApiError(409,'stale','r'),en)).toBe(en.errorMoved);
+  expect(problem(new ApiError(403,'forbidden','r'),en)).toBe(en.errorDenied);
+  expect(problem(new Error('offline'),en)).toBe(en.failed);
+ });
+ it('has the same words in both languages',()=>{
+  expect(Object.keys(ar)).toEqual(Object.keys(en));
+ });
 });
