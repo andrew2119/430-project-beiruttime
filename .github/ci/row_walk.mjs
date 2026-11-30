@@ -332,6 +332,20 @@ for (const [row, paths] of Object.entries(plain)) {
         });
     }
 }
+// Pages the next releases change, as a visitor with no sign-in reaches them.
+const changed = ['', '/sell', '/account', '/account/security', '/account/data', '/account/external', '/inbox', '/inbox/email',
+    '/seller/lifecycle', '/seller/payouts', '/seller/verification', '/seller/dashboard', '/business/contacts', '/consent',
+    '/repair-quotes', '/notification-devices', '/care/reduction'];
+for (const path of changed) {
+    const name = path.slice(1).replaceAll('/', '-') || 'home';
+    await journey('NEW', name, async (page, facts) => {
+        const status = await go(page, `/${language}${path}`);
+        const body = await text(page);
+        facts[name] = {status, final: page.url().replace(origin, ''), characters: body.length, start: clip(body, 500),
+            overflow: await overflow(page)};
+        await picture(page, 'NEW', name);
+    });
+}
 // The seller page reached the way a buyer reaches it.
 for (const card of pick.slice(0, 4)) {
     await journey('F16', `from-watch-${pick.indexOf(card) + 1}`, async (page, facts) => {
