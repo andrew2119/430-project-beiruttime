@@ -108,8 +108,11 @@ async function step(row, name, work) {
         taken: new Date().toISOString(), blocked: [...new Set(blocked)], rows}, null, 1));
 }
 
+// Rows to walk now; empty walks every row.
+const focus = ['F27'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
+    if (focus.length && !focus.includes(row)) return;
     const {context, page} = await open(options);
     await step(row, name, async (facts) => {
         try {
@@ -331,6 +334,31 @@ for (const [row, paths] of Object.entries(plain)) {
             await picture(page, row, name);
         });
     }
+}
+// Buy Now as a visitor: the watch page and where the button leads.
+await journey('F27', 'buy-now', async (page, facts) => {
+    await go(page, `/${language}/watches`);
+    const first = (await cards(page)).find((card) => card.href);
+    facts.watch = first.href;
+    await go(page, first.href);
+    const buy = page.locator('main button:visible, main a:visible').filter({hasText: /^\s*(Buy now|اشتر.{0,2} ?الآن)\s*$/i});
+    facts.buttons = await buy.count();
+    await buy.first().scrollIntoViewIfNeeded();
+    await picture(page, 'F27', '1-watch-buy-now', {screen: true});
+    await buy.first().click();
+    await settle(page);
+    facts.address = page.url().replace(origin, '');
+    facts.text = clip(await text(page), 900);
+    facts.dialog = (await page.getByRole('dialog').count()) ? clip(await page.getByRole('dialog').first().innerText(), 600) : null;
+    await picture(page, 'F27', '2-after-buy-now', {screen: true});
+});
+for (const path of ['/orders', '/checkout', '/buying']) {
+    const name = path.slice(1);
+    await journey('F27', name, async (page, facts) => {
+        const status = await go(page, `/${language}${path}`);
+        facts[name] = {status, final: page.url().replace(origin, ''), start: clip(await text(page), 500), overflow: await overflow(page)};
+        await picture(page, 'F27', name);
+    });
 }
 // Pages the next releases change, as a visitor with no sign-in reaches them.
 const changed = ['/orders', '/deliveries', '/returns', '/receipts', '/seller/payout-recipient', '', '/sell', '/account', '/account/security', '/account/data', '/account/external', '/inbox', '/inbox/email', '/seller/lifecycle', '/seller/payouts', '/seller/verification', '/seller/dashboard', '/business/contacts', '/consent', '/repair-quotes', '/notification-devices', '/care/reduction', '/settings', '/buyer', '/business/membership', '/prices', '/business', '/offers', '/operations/dashboard', '/buying', '/brand-quotes', '/business-intake', '/business/customizations', '/business/job-changes', '/business/work', '/cancellations', '/care/cleaning', '/care/fit', '/checkout', '/custom-requests', '/image-credits', '/operations/auction-exceptions', '/operations/inspections', '/operations/moderation', '/care/enlargement'];
