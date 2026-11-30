@@ -211,9 +211,6 @@
       "web/features/fit-measurement/view.tsx": {
         "flat-action": 3
       },
-      "web/features/fraud-signals/view.tsx": {
-        "flat-action": 4
-      },
       "web/features/help-policies/view.tsx": {
         "flat-action": 2
       },
