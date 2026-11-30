@@ -135,8 +135,8 @@ for (const locale of ['en', 'ar'] as const) {
       await serve(page, brands);
       await page.goto(`/${locale}/customize`);
       await page.locator('#bo-brand').click();
-      await expect(page.getByRole('menuitemradio', { name: `Chronaq (${t.business})`, exact: true })).toBeVisible();
-      await expect(page.getByRole('menuitemradio', { name: 'Sample Brand', exact: true })).toBeVisible();
+      await expect(page.getByRole('option', { name: `Chronaq (${t.business})`, exact: true })).toBeVisible();
+      await expect(page.getByRole('option', { name: 'Sample Brand', exact: true })).toBeVisible();
       await page.screenshot({ path: `test-results/shots/${testInfo.project.name}/demo-notice-brand-choice-${locale}-${size}.png`, animations: 'disabled' });
     });
   }
