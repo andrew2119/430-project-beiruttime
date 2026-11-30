@@ -23,6 +23,11 @@ export default {
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/receipts',methods:['GET'],roles:['buyer',...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/releases/reviewable',methods:['GET'],roles:['buyer']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/refunds',methods:['GET'],roles:['buyer']},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/payouts',methods:['GET'],roles:['buyer',...sellers]},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/order-handovers',methods:['GET'],roles:['buyer',...sellers]},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/order-handovers/:id',methods:['GET'],roles:['buyer',...sellers]},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/order-handovers/:id/handovers',methods:['POST'],roles:[...sellers]},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/order-handovers/:id/buyer-receipts',methods:['POST'],roles:['buyer']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'catalog',path:'/v1/me/withdrawals',methods:['GET'],roles:[...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'catalog',path:'/v1/listings/:id/withdrawals',methods:['POST'],roles:[...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'catalog',path:'/v1/listings/:id/withdrawals/current',methods:['GET'],roles:[...sellers]},
@@ -30,6 +35,8 @@ export default {
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'auction',path:'/v1/auctions/:id/my-result',methods:['GET'],roles:['buyer']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'auction',path:'/v1/auctions/:id/fixed-end-result',methods:['GET'],roles:['public']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'auction',path:'/v1/auctions/:id/my-fixed-end-result',methods:['GET'],roles:['buyer']},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/cancellations',methods:['POST'],roles:['buyer','operator']},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/cancellations/operations/:id',methods:['GET'],roles:['buyer','operator']},
   ],
   slots:[{id:'l13-auction-winner',target:'watch.detail',load:()=>import('../features/buy-now/winner-slot')}]
 } satisfies import('../registry-types').Registration;
