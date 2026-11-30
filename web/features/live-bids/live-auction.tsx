@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { BidiReference, Card, StatusBadge } from '@beirut-time/ui';
-import { GrowingList, StatusWord } from '@beirut-time/ui/foundation';
+import { formatNumber, GrowingList, StatusWord } from '@beirut-time/ui/foundation';
 import { OwnStanding, useOwnBidderLabel } from '../auction-management/bid-slot';
 import { beirutTime } from '../auction-management/api';
 import bidEn from '../auction-management/en.json';
@@ -29,7 +29,7 @@ function BidHistory({snapshot,version,locale}:{snapshot:AuctionSnapshot;version:
   const own=useOwnBidderLabel(snapshot.auction_id,version,snapshot.bids);
   const bids=[...snapshot.bids].sort((a,b)=>b.sequence-a.sequence);
   return <div className="live-auction-history"><h3>{copy.bidHistory}</h3><p className="discovery-help">{copy.historyOrder} {copy.historyNames}</p>
-    {!bids.length?<p>{snapshot.history_truncated?copy.historyNone:t.noBids}</p>:<GrowingList label={copy.earlierBids} showAll={copy.showAllBids.replace('{count}',new Intl.NumberFormat(locale).format(bids.length))} showLatest={copy.showLatestBids}
+    {!bids.length?<p>{snapshot.history_truncated?copy.historyNone:t.noBids}</p>:<GrowingList label={copy.earlierBids} showAll={copy.showAllBids.replace('{count}',formatNumber(bids.length,locale))} showLatest={copy.showLatestBids}
       entries={bids.map(bid=>({key:String(bid.sequence),content:<div className="live-auction-history-row" data-sequence={bid.sequence}><span><BidiReference>{bid.bidder_label}</BidiReference>{bid.bidder_label===own&&<> <StatusBadge hue="blue">{copy.you}</StatusBadge></>}</span><strong>{exactMoney(bid.amount.amount,bid.amount.currency,locale)}</strong><time dateTime={bid.accepted_at}>{beirutTime(bid.accepted_at,locale,true)}</time></div>}))}/>}
     {snapshot.history_truncated&&<p className="discovery-help">{copy.historyLatest}</p>}</div>;
 }

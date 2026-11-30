@@ -79,7 +79,7 @@ for(const {locale,theme} of PREFERENCES)for(const width of WIDTHS){
   for(const [index,sequence] of [12,11,10].entries())await expect(shown.nth(index)).toHaveAttribute('data-sequence',String(sequence));
   const fold=list.locator('.bt-growing-list-fold'),more=list.locator('.bt-growing-list-more');
   await expect(fold).toHaveAttribute('inert','');
-  const showAll=t.showAllBids.replace('{count}',new Intl.NumberFormat(locale).format(COUNT));
+  const showAll=t.showAllBids.replace('{count}',String(COUNT).replace(/[0-9]/g,digit=>locale==='ar'?'٠١٢٣٤٥٦٧٨٩'[Number(digit)]:digit));
   await expect(more).toHaveText(showAll);
   await expect(more).toHaveAttribute('aria-expanded','false');
   await picture(page,info,`d2-growing-status-closed-${tag}`);
