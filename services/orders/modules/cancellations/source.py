@@ -167,6 +167,13 @@ class OrdersSource:
         if result.state == 'pending' and facts.cancellation_state == 'declined':
             return result.model_copy(update=update | CLOSED | {
                 'state': 'declined', 'pending_reason': 'decision_recorded', 'effect': 'none'})
+        if (facts.payment == 'paid_held' and facts.cancellation_state == 'accepted'
+                and facts.confirmed_refund_minor >= facts.principal_minor):
+            # The price was refunded and no money record is under review. The reservation
+            # itself is not released here.
+            return result.model_copy(update=update | CLOSED | {
+                'state': 'accepted', 'pending_reason': 'refund_recorded', 'effect': 'pause_fulfilment',
+                'refundable_minor': 0, 'completed': False})
         now = await tx.fetchval('SELECT clock_timestamp()')
         if result.state == 'pending' and facts.cancellation_state == 'accepted':
             # Accepting moves no money, so this is never shown as completed.
