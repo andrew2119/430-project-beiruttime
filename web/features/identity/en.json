@@ -136,5 +136,7 @@
   "wallRequests": "Create a free account or sign in to save and follow your custom requests.",
   "wallSecurity": "Create a free account or sign in to set up an authenticator app for your account.",
   "wallData": "Create a free account or sign in to download your data or ask for your account to be deleted.",
-  "yourData": "Your data: download or delete"
+  "yourData": "Your data: download or delete",
+  "wallWatchUnread": "The watch details did not load.",
+  "wallQuestions": "Create a free account or sign in to ask the seller a question."
 }
