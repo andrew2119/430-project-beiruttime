@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from .service import Conflict, Denied, Pending, UnsupportedPushService
 
 
-def build_router(service, command_type, credential, device_capability, application_server_key=None):
+def build_router(service, command_type, credential, device_capability, application_server_key=None, delivery=False):
     router = APIRouter(prefix='/v1/browser-push')
 
     async def invoke(call):
@@ -27,7 +27,8 @@ def build_router(service, command_type, credential, device_capability, applicati
         await invoke(service.identity(await credential(request)))
         if not application_server_key:
             raise HTTPException(503, detail={'code': 'unavailable'})
-        return {'application_server_key': application_server_key}
+        # Whether alerts actually leave for devices, so the page never claims more than the host does.
+        return {'application_server_key': application_server_key, 'delivery': 'on' if delivery else 'off'}
 
     @router.post('/devices')
     async def command(request: Request):
