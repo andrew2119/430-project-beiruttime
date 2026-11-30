@@ -1,3 +1,4 @@
+// Check run of the front page specs against main; nothing else differs.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
