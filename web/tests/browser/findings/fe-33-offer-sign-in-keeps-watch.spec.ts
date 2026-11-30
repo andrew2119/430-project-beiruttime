@@ -6,9 +6,9 @@ import accountEn from '../../../features/identity/en.json';
 import accountAr from '../../../features/identity/ar.json';
 
 /*
- * A guest who follows a watch's "Make an offer" link meets one sign-in step,
- * and signing in returns them to the offer form for that same watch. A link
- * without a well-formed watch returns them to their offers instead.
+ * A guest who follows a watch's "Make an offer" link meets the one sign-in
+ * wall, and signing in returns them to the offer form for that same watch. A
+ * link without a well-formed watch returns them to their offers instead.
  */
 
 const NOW=new Date('2026-11-28T10:00:00Z');
@@ -42,29 +42,29 @@ const answers=(key:string)=>key===`GET ${api}/catalog/v1/listings/${LISTING}`?{b
  :undefined;
 
 for(const {locale,theme} of PREFERENCES){
- const t=locale==='ar'?ar:en;
+ const t=locale==='ar'?ar:en,account=locale==='ar'?accountAr:accountEn;
  test(`sign-in returns a guest to the offer form for the same watch in ${locale} ${theme}`,async({page,context,baseURL})=>{
   await chooseTheme(context,baseURL!,theme);
   await serve(page,false,()=>undefined);
   await page.goto(`/${locale}/offers?listing=${LISTING}`);
-  const gate=page.locator('.bt-state').filter({hasText:t.signInBody});
-  await expect(gate.getByRole('heading',{name:t.signIn})).toBeVisible();
-  const signIn=gate.getByRole('link',{name:t.signIn});
-  await expect(signIn,'one way forward').toHaveCount(1);
-  await expect(signIn).toHaveAttribute('href',`/${locale}/account?next=${encodeURIComponent(`/offers?listing=${LISTING}`)}`);
+  const wall=page.getByRole('region',{name:account.wallTitle});
+  await expect(wall.getByText(account.wallOffers,{exact:true})).toBeVisible();
+  const next=encodeURIComponent(`/offers?listing=${LISTING}`);
+  await expect(wall.getByRole('link'),'the two ways forward and nothing else').toHaveCount(2);
+  await expect(wall.getByRole('link',{name:account.signin,exact:true})).toHaveAttribute('href',`/${locale}/account?next=${next}`);
+  await expect(wall.getByRole('link',{name:account.register,exact:true})).toHaveAttribute('href',`/${locale}/account?mode=register&next=${next}`);
   await expect(page.locator('.l14-desk').getByRole('textbox'),'no form before sign-in').toHaveCount(0);
  });
 
  test(`signing in lands the guest on the offer form for that watch in ${locale} ${theme}`,async({page,context,baseURL})=>{
-  const account=locale==='ar'?accountAr:accountEn;
   await chooseTheme(context,baseURL!,theme);
   await serve(page,false,answers);
   await page.goto(`/${locale}/offers?listing=${LISTING}`);
-  await page.locator('.bt-state').getByRole('link',{name:t.signIn}).click();
+  await page.getByRole('region',{name:account.wallTitle}).getByRole('link',{name:account.signin,exact:true}).click();
   const form=page.locator('.account-form');
   await form.locator('input[name="email"]').fill('buyer@example.test');
   await form.locator('input[name="password"]').fill('correct horse battery staple');
-  await form.getByRole('button',{name:account.submit,exact:true}).click();
+  await form.getByRole('button',{name:account.signinSubmit,exact:true}).click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/offers\\?listing=${LISTING}$`));
   await expect(page.locator('[data-offer-compose]').getByText('Omega · Speedmaster Professional')).toBeVisible();
  });
@@ -74,7 +74,7 @@ for(const {locale,theme} of PREFERENCES){
    await chooseTheme(context,baseURL!,theme);
    await serve(page,false,()=>undefined);
    await page.goto(`/${locale}/${route}?organization_id=${ORG}`);
-   await expect(page.locator('.bt-state').getByRole('link',{name:t.signIn})).toHaveAttribute('href',`/${locale}/account?next=${encodeURIComponent(`/${route}?organization_id=${ORG}`)}`);
+   await expect(page.getByRole('region',{name:account.wallTitle}).getByRole('link',{name:account.signin,exact:true})).toHaveAttribute('href',`/${locale}/account?next=${encodeURIComponent(`/${route}?organization_id=${ORG}`)}`);
   });
  }
 
@@ -90,7 +90,6 @@ for(const {locale,theme} of PREFERENCES){
   await chooseTheme(context,baseURL!,theme);
   await serve(page,false,()=>undefined);
   await page.goto(`/${locale}/offers?listing=not-a-watch`);
-  const gate=page.locator('.bt-state').filter({hasText:t.signInBody});
-  await expect(gate.getByRole('link',{name:t.signIn})).toHaveAttribute('href',`/${locale}/account?next=${encodeURIComponent('/offers')}`);
+  await expect(page.getByRole('region',{name:account.wallTitle}).getByRole('link',{name:account.signin,exact:true})).toHaveAttribute('href',`/${locale}/account?next=${encodeURIComponent('/offers')}`);
  });
 }

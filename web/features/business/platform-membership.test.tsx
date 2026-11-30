@@ -5,6 +5,7 @@ import type { Page } from '@contracts/contracts-identity/businesses/workspace_v2
 const state = vi.hoisted(() => ({
   slots: [] as unknown[], index: 0, scope: 'test-access',
   query: { data: undefined as Page<Membership> | undefined, isError: false, isPending: false, isFetching: false, error: null as Error | null, refetch: vi.fn() },
+  list: { data: { items: [{ id: 'test-business', public_name: 'Test Watch House' }], total: 1, page: 1, page_size: 25 }, isError: false, isPending: false, error: null },
   request: vi.fn(),
 }));
 vi.mock('react', async original => ({
@@ -18,13 +19,15 @@ vi.mock('react', async original => ({
   },
 }));
 vi.mock('@/shell/locale-context', () => ({ useLocale: () => 'en' }));
-vi.mock('./reads', () => ({ useBusinessRead: () => state.query }));
+vi.mock('./reads', () => ({ directoryRead: vi.fn(),
+  useBusinessRead: ({ queryKey }: { queryKey: readonly unknown[] }) => queryKey[1] === 'businesses' ? state.list : state.query }));
 vi.mock('./transport', () => ({ businessRequest: state.request }));
 vi.mock('@/shell/access-context', () => ({ useAccessContext: () => ({ fingerprint: state.scope }) }));
 vi.mock('@/features/identity/session', () => ({ useSession: () => ({ principal: { permissions: ['identity.membership.manage'] } }) }));
 import { CommandForm } from './command-form';
 import { PlatformMemberships } from './platform-membership';
 import { BusinessOperation } from './operation-v2';
+import en from './en.json';
 
 function elements(node: ReactNode): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(node)) return node.flatMap(elements);
@@ -86,4 +89,35 @@ it.each([401, 403])('clears denied private records during an unresolved command 
   expect(render().some(node => node.key === 'test-member:3')).toBe(false);
   state.query.data = undefined; state.query.error = new TypeError('Unavailable');
   expect(render().some(node => node.key === 'test-member:3')).toBe(false);
+});
+
+it('picks the business once from the official list, and grants on that business', async () => {
+  const first = render();
+  expect(first.some(node => node.type === 'h2' && node.props.children === en.platformMembership)).toBe(true);
+  expect(first.find(node => node.props.name === 'business')?.props.options).toEqual([{ value: 'test-business', label: 'Test Watch House' }]);
+  // Until a business is open, only the member editors show; the grant form needs the chosen business.
+  expect(first.filter(node => node.type === CommandForm)).toHaveLength(1);
+  state.slots[0] = 'test-business';
+  const grant = render().filter(node => node.type === CommandForm).at(-1)!;
+  const fields = elements(grant.props.children as ReactNode);
+  expect(fields.some(node => node.props.name === 'business')).toBe(false);
+  expect(fields.find(node => node.props.name === 'scope')?.props.label).toBe(en.scopeNote);
+  const data = new FormData();
+  data.set('subject', 'test-colleague'); data.set('scope', 'Front desk only'); data.set('reason', 'New colleague access');
+  data.append('capabilities', 'business.records.read');
+  state.request.mockResolvedValue({ revision: 1, state: 'active' });
+  await (grant.props.submit as Parameters<typeof CommandForm>[0]['submit'])(data, new BusinessOperation());
+  expect(JSON.parse(state.request.mock.calls[0][1].body)).toMatchObject({ business_id: 'test-business', subject_id: 'test-colleague' });
+});
+
+it('never carries a grant draft or receipt into another business', () => {
+  const grant = () => render().find(node => String(node.key).startsWith('grant:'))!;
+  render();
+  state.slots[0] = 'test-business';
+  const first = grant();
+  state.slots[0] = 'second-business';
+  const second = grant();
+  // A new key remounts the card, so its form starts empty.
+  expect(second.key).not.toBe(first.key);
+  expect(elements(second).some(node => node.type === CommandForm)).toBe(true);
 });

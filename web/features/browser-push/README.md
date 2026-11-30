@@ -10,7 +10,4 @@ The host registers the notification-devices route with the canonical shell and p
 
 The single-device screen has no collection, total or pagination. No camera, file, password, currency or appointment input is introduced. Bilingual generic system notifications open the inbox; its current record action remains the access-check boundary. Delivery never changes inbox read/clear state or starts a payment clock.
 
-The page is routed at `/notification-devices` and linked from the inbox; `web/registrations/L20.ts` registers it and its gateway routes, and only those routes carry the device cookie.
-Installation access failure renders unavailable and the refresh action retries installation before starting the device read.
-It never replaces a retained pending command.
-No notification is sent to a device yet: the delivery worker, the current-notice read for it and the sign-out hook that revokes a device come together.
+The route entry is supplied as `entry.tsx` for host composition, rather than an unregistered routed page. Its owner must register the delivery contract and mount the entry together; the shared registry currently accepts internal demonstration routes only. No frozen-page exception is added. Installation access failure renders unavailable and the refresh action retries installation before starting the device read. It never replaces a retained pending command.

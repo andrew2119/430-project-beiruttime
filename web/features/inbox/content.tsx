@@ -1,7 +1,7 @@
 'use client';
 import type { Inbox, Notice } from '@contracts/contracts-comms/inbox';
 import type { Locale } from '@beirut-time/i18n';
-import { AnimatedList, Badge, Button, ButtonLink, Card, formatNumber, RowSkeleton, State, Switch, formatDateTime } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, Card, formatNumber, RowSkeleton, State, Switch, formatDateTime } from '@beirut-time/ui/foundation';
 import type { NoticePreferences } from './reads';
 import en from './en.json';
 import ar from './ar.json';
@@ -43,7 +43,6 @@ export function InboxContent({locale,scope,status,data,preferences,preferencesUn
   if(unavailable&&!data&&!hasPrevious) return unavailable;
   return <div className="l22-inbox">
     <Card><Switch label={copy.optionalNotices} hint={preferencesUnavailable?copy.preferencesUnavailable:copy.preferencesInfo} checked={preferences?.optional_enabled??false} disabled={!preferences||preferencesUnavailable||blocked} onCheckedChange={onPreference}/></Card>
-    <div className="l22-inbox-actions"><ButtonLink href={`/${locale}/notification-devices`} variant="outline">{copy.deviceNotices}</ButtonLink></div>
     {unavailable}
     {refused&&<State kind="error" title={copy.actionRefused} body={copy.actionRefusedBody}><Button onClick={onRefresh}>{copy.refreshInbox}</Button></State>}
     {failed&&<State kind="error" title={copy.actionUncertain} body={copy.actionUncertainBody}><Button disabled={pending} onClick={onRetry}>{copy.retrySameAction}</Button></State>}

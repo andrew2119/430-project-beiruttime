@@ -433,11 +433,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // wave, at 0.8 s per Identity call, and wait 0.9 s for the owners.
   ['communications', 'GET', '/v1/audit-references', 2 * 800 + 900 + localWorkMs],
   ['communications', 'GET', '/v1/audit-references/operations/:id', 2 * 800 + 900 + localWorkMs],
-  // Device notifications bound the principal call at 3 s, then read or write their own tables.
-  ['communications', 'GET', '/v1/browser-push/config', 3000 + localWorkMs],
-  ['communications', 'POST', '/v1/browser-push/devices', 3000 + transactionMs(6) + localWorkMs],
-  ['communications', 'GET', '/v1/browser-push/devices/:id', 3000 + pooledReadMs + localWorkMs],
-  ['communications', 'GET', '/v1/browser-push/operations/:id', 3000 + pooledReadMs + localWorkMs],
   // Communications runtime main uses 1.2 s for each call. Readiness resolves
   // principal, reservation and quote, then purchase-readiness/routes reads
   // saved drafts in one pool query.

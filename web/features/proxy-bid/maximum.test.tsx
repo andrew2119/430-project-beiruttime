@@ -61,6 +61,6 @@ describe('maximum form capability boundary',()=>{
   });
   it('uses Arabic copy and isolated currency without a second form implementation',()=>{
     const html=renderToStaticMarkup(<MaximumForm auctionId="auction-A" revision={1} currency="LBP" locale="ar" onRefresh={()=>{}} getQuote={vi.fn()}/>);
-    expect(html).toContain('مراجعة الحد الأقصى والرسوم');expect(html).toContain('<bdi dir="ltr">LBP</bdi>');
+    expect(html).toContain('مراجعة الحد الأقصى والرسوم');expect(html).toContain('(\u2066LBP\u2069)');
   });
 });
