@@ -9,7 +9,7 @@ import { useTheme } from './theme-provider';
 import { useLocale, useLocaleChange } from './locale-context';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { usePageTitle } from './foundation/page-title';
-import { backToLanding, GUEST_LANDING, landingHref, useLanding } from './foundation/landing';
+import { GUEST_LANDING, landingBack, landingHref, useLanding } from './foundation/landing';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 
 const noChange = () => () => {};
@@ -58,7 +58,7 @@ export function SettingsPage() {
         setSection(id);
         document.getElementById(`settings-${id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
       }}/></div>}
-      actions={<ButtonLink raised prefetch variant="outline" disabled={!landing} href={landingHref(locale, landing ?? GUEST_LANDING)}>{landing ? backToLanding(locale, landing) : ar ? 'العودة' : 'Back'}</ButtonLink>}/>
+      back={landing ? landingBack(locale, landing) : {href:landingHref(locale, GUEST_LANDING), disabled:true}}/>
     <PageBody><AnswerArrival view="settings"><div className="bt-settings-layout">
       <aside className="bt-settings-index"><Card><nav aria-label={sectionLabel}>{sectionLinks()}</nav></Card></aside>
       <div className="bt-page-example-stack">

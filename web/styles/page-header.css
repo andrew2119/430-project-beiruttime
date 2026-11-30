@@ -368,6 +368,12 @@
 @media (hover: hover) and (pointer: fine) {
   .hx-back:hover svg { transform: translateX(-2px); }
 }
+/* The back arrow points to the reading start in either direction and nudges that way. */
+.hx-back:dir(rtl) svg { scale: -1 1; }
+@media (hover: hover) and (pointer: fine) {
+  .hx-back:dir(rtl):hover svg { transform: translateX(2px); }
+}
+.hx-back[aria-disabled="true"] { color: var(--muted-foreground); cursor: default; }
 .hx-member { display: inline-flex; align-items: center; gap: 6px; }
 .hx-member-dot {
   display: inline-grid;
