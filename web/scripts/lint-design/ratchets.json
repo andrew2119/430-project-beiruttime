@@ -55,7 +55,6 @@
         "flat-action": 1
       },
       "web/app/(image-credits)/image-credits/page.tsx": {
-        "hand-built-card": 1,
         "root-import": 1
       },
       "web/app/(reduction)/care/reduction/error.tsx": {
@@ -86,7 +85,6 @@
       "web/features/brand-options/view.tsx": {
         "clickable-box": 1,
         "flat-action": 8,
-        "hand-built-card": 1,
         "root-import": 1
       },
       "web/features/brand-quotes/page.tsx": {
@@ -136,8 +134,7 @@
         "flat-action": 7
       },
       "web/features/comparison/view.tsx": {
-        "flat-action": 5,
-        "hand-built-card": 1
+        "flat-action": 5
       },
       "web/features/counteroffers/view.tsx": {
         "flat-action": 8
@@ -226,7 +223,7 @@
         "flat-action": 4
       },
       "web/features/movement-option/offering.tsx": {
-        "flat-action": 9
+        "flat-action": 7
       },
       "web/features/movement-option/view.tsx": {
         "flat-action": 10
@@ -237,19 +234,9 @@
       "web/features/passports/view.tsx": {
         "flat-action": 1
       },
-      "web/features/payout-recipients/page.tsx": {
-        "flat-action": 3,
-        "root-import": 1
-      },
       "web/features/pricing/assessed-page.tsx": {
         "flat-action": 5,
         "root-import": 1
-      },
-      "web/features/pricing/quote-shared.tsx": {
-        "flat-action": 2
-      },
-      "web/features/private-inspection/view.tsx": {
-        "flat-action": 11
       },
       "web/features/quality/view.tsx": {
         "flat-action": 7
@@ -287,10 +274,7 @@
         "flat-action": 1
       },
       "web/features/service-directory/maintenance.tsx": {
-        "flat-action": 4
-      },
-      "web/features/service-directory/view.tsx": {
-        "flat-action": 10
+        "flat-action": 3
       },
       "web/features/service-history/view.tsx": {
         "flat-action": 7
@@ -350,8 +334,7 @@
         "root-import": 1
       },
       "web/shell/settings.tsx": {
-        "flat-action": 1,
-        "hand-built-card": 1
+        "flat-action": 1
       },
       "web/shell/theme-switch.tsx": {
         "flat-action": 1

@@ -4,7 +4,8 @@ import type { Notice } from '@contracts/contracts-comms/inbox';
 /** One thing that happened to a record, which the person in this tab should hear about. */
 export type Deal =
   | { kind: 'offer-made'; offer: Offer }
-  | { kind: 'offer-answered'; offer: Offer; accepted: boolean }
+  /** `countered`: the seller kept the offer open and asked the buyer for a different price. */
+  | { kind: 'offer-answered'; offer: Offer; accepted: boolean; countered?: boolean }
   | { kind: 'watch-reserved'; listingId: string; order?: { id: string; buyerId: string } }
   | { kind: 'job'; businessId: string }
   | { kind: 'inspection'; listingId: string; result: 'passed' | 'failed' | 'inconclusive' }

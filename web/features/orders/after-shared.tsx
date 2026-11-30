@@ -1,12 +1,11 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { ButtonLink, Card, RowSkeleton, Select, State } from '@beirut-time/ui/foundation';
+import { ButtonLink, Card, RowSkeleton, Select, State, formatNumber } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
 import { businessesRead } from '@/features/audit-references/read';
 import { watchSummary } from '@/features/buy-now/api';
-import { formatNumber } from '../../../packages/ui/src/foundation/numbers';
 import { afterCopy } from './after-copy';
 import { copy } from './copy';
 import { SignedIn, type Session } from './gate';

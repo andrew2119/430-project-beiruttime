@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { usePageRead } from '@/lib/page-speed/read';
 import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
-import { Button, State } from '@beirut-time/ui';
+import { Button } from '@beirut-time/ui';
+import { State } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { historyRead } from './reads';
 import en from './en.json';

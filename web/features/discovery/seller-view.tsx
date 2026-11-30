@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { usePageRead } from '@/lib/page-speed/read';
-import { Button, ButtonLink, Card, State, Skeleton } from '@beirut-time/ui';
+import { Button, ButtonLink, Card, Skeleton } from '@beirut-time/ui';
+import { State } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { BusinessName } from '@/shell/business-name';
 import { sellerListingsRead, watchRead } from './reads';

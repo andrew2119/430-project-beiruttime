@@ -1,6 +1,7 @@
 'use client';
 import { usePageRead } from '@/lib/page-speed/read';
-import { Button, ButtonLink, State } from '@beirut-time/ui';
+import { Button, ButtonLink } from '@beirut-time/ui';
+import { State } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { searchRead } from './reads';
 import { defaults, exactMoney, writeSearch } from './url-state';
