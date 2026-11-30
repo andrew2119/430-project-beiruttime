@@ -205,9 +205,6 @@
       "web/features/fraud-signals/view.tsx": {
         "flat-action": 4
       },
-      "web/features/help-policies/view.tsx": {
-        "flat-action": 2
-      },
       "web/features/inbox/canonical.tsx": {
         "flat-action": 2
       },

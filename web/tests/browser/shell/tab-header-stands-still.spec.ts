@@ -20,7 +20,7 @@ for(const locale of ['en','ar']){
   await page.setViewportSize({width:900,height:900});
   await serveOperations(page,OPERATOR);
   await page.goto(`/${locale}/operations/audit`);
-  const description=page.locator('header.hx-head .hx-count');
+  const description=page.locator('header.hx-head .hx-count:visible').first();
   await expect(description).toBeVisible();
   await expect.poll(()=>description.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
  });
