@@ -78,6 +78,19 @@
       "const": false,
       "title": "Final Fit Pass",
       "type": "boolean"
+    },
+    "direction": {
+      "anyOf": [
+        {
+          "const": "add_links",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Direction"
     }
   },
   "required": [

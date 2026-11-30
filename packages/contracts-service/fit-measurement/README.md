@@ -9,3 +9,7 @@ Current authority is required on every read and write, including duplicate retri
 Operation identity is bound to actor, business, subject, watch, source revision and the complete immutable command. Same-reference retries return the retained result after current authorization. Changed payloads return 409. Records, receipts and a private-reference-only outbox entry commit atomically. A lost response is retried with the same body and operation reference. No automatic retry loop is specified. Timestamps are authoritative UTC; this operation has no civil appointment or money input.
 
 Fixtures are synthetic contract examples, not connected acceptance. Runtime route composition, current directory/identity/commitment proof, database execution and downstream outbox delivery remain required before connected acceptance.
+
+The optional `direction` field has one value, `add_links`: the buyer asks for extra bracelet links on the same record.
+It is stored and returned only when sent, so commands without it keep their earlier operation identity.
+It is a request, never a promise that links are available, and a later save replaces it with that save's choice.
