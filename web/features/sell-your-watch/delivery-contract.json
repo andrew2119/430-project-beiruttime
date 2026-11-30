@@ -1,0 +1,10 @@
+{
+  "route": "/sell",
+  "file": "web/app/(sell-your-watch)/sell/page.tsx",
+  "view": "web/features/sell-your-watch/view.tsx",
+  "kind": "static",
+  "reason": "Bundled bilingual selling steps; the one action follows the in-memory session and no page read.",
+  "content": ".sell-steps",
+  "read": "none",
+  "proof": "owed"
+}
