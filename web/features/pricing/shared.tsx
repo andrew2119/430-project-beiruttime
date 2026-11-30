@@ -61,18 +61,17 @@ export function GuestWall({children,next,purpose}:{children:ReactNode;next:strin
   return useSessionState()==='signed-out'?<SignInWall next={next} purpose={purpose}/>:children;
 }
 /** One plain refusal: what happened, who can help, and Try again only when it can work. */
-export function Failure({error,retry,next='/prices'}:{error:unknown;retry?:()=>void;next?:string}) {
+export function Failure({error,retry,next='/prices',fields}:{error:unknown;retry?:()=>void;next?:string;fields?:string}) {
   const {locale,t}=useCopy();
   if(!error) return null;
   const e=error instanceof ApiError?error:null;
   const local=error instanceof Error?error.message:'';
   const [title,body,canRetry]:[string,string,boolean]=local==='invalidMoney'?[t.checkTitle,t.invalidMoney,false]
-    :local==='invalidReference'?[t.checkTitle,t.invalidReference,false]
     :e?.code==='quote_expired'||e?.code==='quote_binding_mismatch'?[t.reviewTitle,t.reviewCurrent,false]
     :e?.status===401?[t.signIn,t.unauthorized,false]
     :e?.status===403?[t.deniedTitle,t.forbidden,false]
     :e?.status===409?[t.conflictTitle,t.conflict,true]
-    :e?.status===422||e?.status===400?[t.checkTitle,t.checkFields,false]
+    :e?.status===422||e?.status===400?[fields?t.checkTitle:t.checkEntryTitle,fields??t.checkFields,false]
     :[t.unavailableTitle,t.unavailable,true];
   return <State kind="error" headingLevel={3} title={title} body={body}>{e?.status===401?<ButtonLink raised href={signInHref(next,locale)}>{t.signIn}</ButtonLink>:canRetry&&retry&&<Button raised variant="outline" onClick={retry}>{t.retry}</Button>}</State>;
 }
