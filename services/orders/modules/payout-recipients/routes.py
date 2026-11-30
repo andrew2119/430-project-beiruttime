@@ -105,12 +105,13 @@ async def prior(pool, scope, operation_id):
     """The saved version for this operation, if any, and the current revision."""
     async with asyncio.timeout(BUDGET_SECONDS):
         async with pool.acquire() as connection:
-            row = await connection.fetchrow(
-                "SELECT revision, body FROM l13_payout_recipient_versions WHERE scope = $1 "
-                "AND body->>'operation_id' = $2", scope, str(operation_id))
-            revision = await connection.fetchval(
-                'SELECT coalesce(max(revision), 0) FROM l13_payout_recipient_versions WHERE scope = $1', scope)
-    return row, revision
+            # One statement, so a save that lands in between cannot show its revision without its version.
+            found = await connection.fetchrow(
+                'SELECT head.current, saved.revision, saved.body '
+                'FROM (SELECT coalesce(max(revision), 0) AS current FROM l13_payout_recipient_versions WHERE scope = $1) head '
+                'LEFT JOIN l13_payout_recipient_versions saved '
+                "ON saved.scope = $1 AND saved.body->>'operation_id' = $2", scope, str(operation_id))
+    return (found if found['revision'] is not None else None), found['current']
 
 
 async def consumed(request, change):

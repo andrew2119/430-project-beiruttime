@@ -361,6 +361,19 @@ async def test_the_private_path_is_not_served(service):
     assert await pool.fetchval('SELECT count(*) FROM l13_payout_recipient_versions') == 0
 
 
+@pytest.mark.asyncio
+async def test_running_the_migration_again_changes_nothing(service, database_owner_url):
+    _, _, pool = service
+    await pool.execute('INSERT INTO l13_payout_recipient_versions (scope, revision, body) VALUES ($1, 1, $2)',
+        f'{SELLER}:-', json.dumps({'method': 'bank', 'reference': 'synthetic_kept'}))
+    owner = await asyncpg.connect(database_owner_url)
+    try:
+        await owner.execute(MIGRATION.read_text())
+    finally:
+        await owner.close()
+    assert await versions(pool) == [(1, 'synthetic_kept')]
+
+
 def test_no_case_is_named_after_a_generated_id():
     generated = {SELLER, BUYER, DEALER}
     cases = [(test.__name__, mark) for test in list(globals().values()) if callable(test)
