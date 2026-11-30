@@ -114,9 +114,6 @@
       "web/features/business/contacts.tsx": {
         "flat-action": 4
       },
-      "web/features/business/form-select.tsx": {
-        "root-import": 1
-      },
       "web/features/business/history.tsx": {
         "flat-action": 1
       },
@@ -127,7 +124,7 @@
         "flat-action": 2
       },
       "web/features/business/possession.tsx": {
-        "flat-action": 5
+        "flat-action": 4
       },
       "web/features/business/review-history.tsx": {
         "flat-action": 2
@@ -278,30 +275,6 @@
       },
       "web/features/minimum-offers/view.tsx": {
         "flat-action": 4
-      },
-      "web/features/moderation/common.tsx": {
-        "flat-action": 1,
-        "root-import": 1
-      },
-      "web/features/moderation/dashboard-screen.tsx": {
-        "flat-action": 1,
-        "root-import": 1
-      },
-      "web/features/moderation/evidence-panel.tsx": {
-        "flat-action": 1,
-        "root-import": 1
-      },
-      "web/features/moderation/intake-screen.tsx": {
-        "flat-action": 6,
-        "root-import": 1
-      },
-      "web/features/moderation/moderation-screen.tsx": {
-        "flat-action": 9,
-        "root-import": 1
-      },
-      "web/features/moderation/session-boundary.tsx": {
-        "flat-action": 1,
-        "root-import": 1
       },
       "web/features/movement-option/offering.tsx": {
         "flat-action": 9

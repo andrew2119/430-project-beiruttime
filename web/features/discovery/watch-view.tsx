@@ -40,6 +40,6 @@ export default function WatchView({id}:{id:string}) {
     </div></div>
     {watch.sale_mode==='auction'&&<div id="discovery-live-auction"><WatchSlots key={`result:${watch.id}`} id={watch.id} locale={locale} outcome/><LiveAuction key={watch.id} listingId={watch.id}/></div>}
     <SimilarWatches id={watch.id} brand={watch.brand}/>
-    <section className="discovery-actions">{watch.sale_state==='available'?<WatchSlots key={watch.id} id={watch.id} locale={locale}/>:null}<p className="discovery-help">{t.actionsUnavailable}</p></section>
+    <section className="discovery-actions">{watch.sale_state==='available'?<WatchSlots key={watch.id} id={watch.id} locale={locale}/>:null}<p className="discovery-help">{t.actionsUnavailable}</p><p className="discovery-help"><Link href={`/${locale}/operations/moderation?target_kind=listing&target_id=${encodeURIComponent(watch.id)}`}>{locale==='ar'?'أبلغ عن هذا الإعلان':'Report this listing'}</Link></p></section>
   </PageLayout>;
 }
