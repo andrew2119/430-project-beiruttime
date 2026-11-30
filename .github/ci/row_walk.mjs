@@ -811,8 +811,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L380';
-const LPAGES = [['customize', '/customize']];
+const LANDING = 'L399';
+const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const [name, path] of LPAGES) {
     await journey('L', name, async (page, all) => {
         const facts = all[name] = {};
@@ -840,8 +840,17 @@ for (const [name, path] of LPAGES) {
         facts.bad = [...new Set(bad)].slice(0, 12);
         facts.dir = await page.evaluate(() => document.documentElement.dir);
         facts.start = clip(await text(page), 240);
+        facts.lab = await page.evaluate(() => {
+            const seen = (node) => { const box = node.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
+            const count = (selector) => [...document.querySelectorAll(selector)].filter(seen).length;
+            const words = [...document.querySelectorAll('button, a, [role=status]')].filter(seen)
+                .map((node) => (node.getAttribute('aria-label') || node.innerText || '').replace(/\s+/g, ' ').trim())
+                .filter((label) => /^lab$|lab tools|how to try it|demo link|review list|restart the tour|المختبر|كيف تجرّب/i.test(label));
+            return {launcher: count('.lab-launcher'), bar: count('.lab-bar'), panel: count('.lab-panel'), note: count('.lab-note'), words: words.slice(0, 6),
+                inHtml: document.documentElement.outerHTML.includes('lab-launcher')};
+        });
         await picture(page, 'L', `${LANDING.toLowerCase()}-${name}`);
-        if (name === 'customize') {
+        if (name === 'customize' && LANDING === 'L380') {
             const ask = page.locator('.bt-watch3d-turn button').first();
             facts.askShown = await ask.isVisible().catch(() => false);
             facts.askLabel = facts.askShown ? clip(await ask.innerText(), 60) : null;
@@ -878,6 +887,51 @@ for (const [name, path] of LPAGES) {
         }
     });
 }
+
+// The Lab (pull 399) must answer nowhere on live: no route of its own and nothing that names it.
+await journey('L', 'lab-routes', async (page, all) => {
+    const facts = all['lab-routes'] = {};
+    for (const path of ['/lab', `/${language}/lab`, `/${language}/demo-lab`, '/api/lab', '/api/web/v1/lab', `/${language}/sample-tabs`]) {
+        const response = await page.request.get(origin + path, {maxRedirects: 0, failOnStatusCode: false}).catch(() => null);
+        const body = response ? await response.text().catch(() => '') : '';
+        facts[path] = response ? `${response.status()}${body.includes('lab-launcher') ? ' names-lab' : ''}` : 'no answer';
+    }
+});
+
+// The Lab on the demo as a guest without the professor link (the kit key is never used here).
+if (size === 'desktop' && language === 'en') await journey('L', 'demo-lab', async (page, all) => {
+    const facts = all['demo-lab'] = {};
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
+    for (const [name, path] of [['kit', '/en/sample-tabs'], ['watches', '/en/watches']]) {
+        const one = facts[name] = {};
+        one.status = await demoGo(page, path);
+        await page.waitForTimeout(3000);
+        one.hashEmpty = new URL(page.url()).hash === '';
+        const look = () => page.evaluate(() => {
+            const seen = (node) => { const box = node.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
+            const all = (selector) => [...document.querySelectorAll(selector)].filter(seen);
+            const launcher = all('.lab-launcher')[0];
+            const box = launcher?.getBoundingClientRect();
+            return {launcher: all('.lab-launcher').length, launcherAt: box ? `${Math.round(box.x + box.width / 2)}/${innerWidth} y${Math.round(box.y)}/${innerHeight}` : null,
+                launcherLabel: launcher?.getAttribute('aria-label') || null, bar: all('.lab-bar').length, panel: all('.lab-panel').length,
+                notes: all('.lab-note').map((node) => node.innerText.trim()).slice(0, 4),
+                panelText: (all('.lab-panel')[0]?.innerText || '').replace(/\s+/g, ' ').slice(0, 300),
+                barText: (all('.lab-bar')[0]?.innerText || '').replace(/\s+/g, ' ').slice(0, 300),
+                openButtons: all('.lab-panel button, .lab-bar button').map((node) => node.innerText.trim()).filter((label) => /open this page/i.test(label)).length,
+                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth};
+        });
+        one.first = await look();
+        await picture(page, 'L', `l399-demo-${name}`);
+        if (one.first.launcher && !one.first.bar) {
+            await page.locator('.lab-launcher').first().click();
+            await page.waitForTimeout(800);
+            one.opened = await look();
+            await picture(page, 'L', `l399-demo-${name}-open`);
+        }
+    }
+    facts.errors = [...new Set(errors)].slice(0, 6);
+});
 
 // Catalogue follow-up: every watch page's own photo credit matched to the credits page, the unpriced
 // cards' own words, and every credits photo brought into view before it is counted.
