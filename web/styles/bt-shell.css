@@ -137,6 +137,11 @@
     :where(.bt-navigation-sheet) :where(.bt-profile-action, .bt-theme-switch) { inline-size: var(--bt-touch-target); min-inline-size: var(--bt-touch-target); }
   }
   @media (max-width: 340px) { :where(.bt-shell-dock) :where(.bt-destination-dock, .bt-shell-dock-menu) { font-size: var(--bt-text-label, 0.625rem); } }
+  /* A title too long for its phone row wraps; it is never cut off or pushed under the buttons. The buttons keep their width while the title has at least 7rem. */
+  @container hx (max-width: 30rem) {
+    .hx-wrap .hx-head[data-opt] > .hx-titlerow[data-fit="squeeze"]:not([data-media]) { grid-template-columns: minmax(7rem, 1fr) minmax(0, auto); }
+    .hx-wrap .hx-titlerow[data-fit="squeeze"]:not([data-media]) .hx-title { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+  }
 }
 
 /* Retained scroll selectors must not reserve room for an absent dock. These
