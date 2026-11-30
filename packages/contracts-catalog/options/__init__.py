@@ -86,10 +86,11 @@ class SophisticationDetails(Contract):
 
 
 class EngravingDetails(Contract):
-    """Buyer-typed text on the case back. The brand prices it in its quote, so no price is listed here."""
+    """Buyer-typed text on the case back. A brand may list its price; with none listed, it is priced in the quote."""
     position: Literal["case_back"] = "case_back"
     max_lines: StrictInt = Field(default=3, ge=1, le=3)
     max_line_length: StrictInt = Field(default=24, ge=1, le=40)
+    price_change_usd_minor: PriceChange | None = None
 
 
 # Control characters and direction overrides could hide or reorder what the brand engraves.

@@ -503,7 +503,7 @@ async def test_the_made_up_brands_options_are_stored_as_its_publish_stores_them(
     key, settings = demo_seed.customization_key("options"), seed_settings(database_owner_url)
     before = await contents(database_owner_url, options=True)
     first = await demo_seed.apply(settings)
-    assert first["L10.options-color"] == options_counts(created=OPTIONS) and OPTIONS == 44
+    assert first["L10.options-color"] == options_counts(created=OPTIONS) and OPTIONS == 48
     seeded = await contents(database_owner_url, options=True)
     record = options_only(await ledger(database_owner_url))
     assert set(seeded) - set(before) == set(record) and set(record.values()) == {key}

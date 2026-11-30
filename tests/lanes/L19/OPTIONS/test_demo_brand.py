@@ -57,6 +57,20 @@ def test_a_dial_design_without_a_swatch_keeps_its_stored_shape():
     assert seed.validator('dial')({**details, 'swatch': '#c4c7cc'}, 'dial')['swatch'] == '#c4c7cc'
 
 
+def test_the_finishing_tab_offers_a_priced_case_back_engraving():
+    _, rows = seed.plan(DATA)
+    engravings = [d for k, _, d in rows if k == 'engraving']
+    assert len(engravings) == 1 and engravings[0]['component'] == 'case'
+    details = engravings[0]['details']
+    assert details['position'] == 'case_back' and details['max_lines'] == 3 and details['max_line_length'] == 24
+    assert isinstance(details['price_change_usd_minor'], int) and details['price_change_usd_minor'] > 0
+
+
+def test_an_engraving_without_a_price_keeps_its_stored_shape():
+    details = {'position': 'case_back', 'max_lines': 3, 'max_line_length': 24}
+    assert seed.validator('engraving')(details, 'case') == details
+
+
 def test_no_visible_wording_reads_as_test_data():
     visible = ' '.join(texts(DATA)).lower()
     assert 'sample' not in visible and 'synthetic' not in visible and 'fixture' not in visible

@@ -153,6 +153,14 @@ describe('canonical option view state without effect mirrors',()=>{
     expect(html).toContain('For Rania\n1998');expect(html).toContain('data-engraving="For Rania\n1998"');expect(html).toContain('data-back="false"');
     expect(html).toContain(en.quoted);expect(html).not.toContain('+$0');
   });
+  it('prices a saved engraving the brand lists a price for in its line and the total',()=>{
+    signIn();
+    const option={kind:'engraving' as const,component:'case' as const,option_id:'60000000-0000-4000-8000-000000000009',option_revision:1,reference_ids:[],current:true,engraving_text:'For Rania',
+      definition:{component:'case' as const,label:{en:'Engraving',ar:'نقش'},base_models:['atelier-38'],calibers:['manual-01'],available:true,details:{position:'case_back' as const,max_lines:3,max_line_length:24,price_change_usd_minor:15000}}};
+    state.data.configuration={...saved,selections:[option]};
+    const html=render({initialConfiguration:saved.id});
+    expect(html).toContain(en.priceChange);expect(html.split('+150.00 USD').length-1).toBeGreaterThanOrEqual(2);expect(html).not.toContain(en.quoted);
+  });
   it('retains unsaved URL bindings when no canonical snapshot exists',()=>{
     signIn();
     const html=render({initialBrand:saved.brand_id,initialBase:saved.base_model,initialCaliber:saved.caliber});
