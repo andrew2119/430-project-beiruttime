@@ -22,7 +22,7 @@ export const LAB_COPY = {
     signedInAs: 'Opens signed in as',
     roles: { buyer: 'the buyer', seller: 'the seller', staff: 'the business staff', operator: 'the operator', rival: 'the rival buyer' },
     keyHeld: 'The demo link is open in this browser: every step button works.',
-    keyNeeded: 'Open the demo link you were given.',
+    keyNeeded: 'Open the demo kit link once in this browser to turn on the step buttons.',
   },
   ar: {
     lab: 'المختبر',
@@ -44,6 +44,6 @@ export const LAB_COPY = {
     signedInAs: 'تفتح بحساب',
     roles: { buyer: 'المشتري', seller: 'البائع', staff: 'موظف المتجر', operator: 'المشرف', rival: 'المشتري المنافس' },
     keyHeld: 'رابط العرض مفتوح في هذا المتصفح: كل أزرار الخطوات تعمل.',
-    keyNeeded: 'افتح رابط العرض الذي أُعطي لك.',
+    keyNeeded: 'افتح رابط العرض مرة واحدة في هذا المتصفح لتعمل أزرار الخطوات.',
   },
 } as const satisfies Record<Locale, unknown>;
