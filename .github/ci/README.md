@@ -13,6 +13,7 @@ It is a fast signal for the piece being changed, not the full suite, and is neve
    - `service (<name>)`: one job per reached service, each with its own PostgreSQL;
    - `integration lanes`: the sprint-1 integration lane tests;
    - `web lint and types`: lint, type check and the money format test;
+   - `web build`: the production web build, when the change reaches the web or a service;
    - `web tests (1/4)` to `(4/4)`: every web Vitest suite, split across four shards (see below).
 3. `every reached test ran` (`verify.py light`) checks each reached job's report.
 
@@ -76,7 +77,7 @@ Each stage part starts its own stack from the build artifact on its own PostgreS
 Nothing else passes between jobs, so rerunning only the failed jobs is always valid.
 Two jobs stay whole on purpose: the container smoke needs every image in the same Docker engine, and the native stack lifecycle is one start-to-stop run of the same stack.
 The container smoke stays short anyway: uploading the image layers is the slow part, and the four image cache jobs do it beside the smoke instead of before it.
-A Tests run has 33 jobs and a Light checks run at most 17, each within the account's 40 jobs at a time.
+A Tests run has 33 jobs and a Light checks run at most 18, each within the account's 40 jobs at a time.
 Tests runs are grouped by pull request, and each push to `main` by itself:
 
 - a new push to a pull request cancels its run still in progress;
