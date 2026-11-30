@@ -16,9 +16,11 @@ const within=(value:string,most:number)=>value.length>0&&value.length<=most;
 /** Server refusals that mean the page is behind the record. */
 const BEHIND=['stale_revision','binding_changed','handover_recorded','handover_required','return_not_expected'];
 
-type Current=Pick<Handover,'order_id'|'order_revision'|'hold'>;
+type Current=Pick<Handover,'order_id'|'order_revision'|'hold'|'assignment_id'>;
+type Kind='handover'|'receipt'|'return'|'expert_receipt'|'expert_handover';
+const TITLE={handover:'handoverTitle',receipt:'receiptTitle',return:'returnTitle',expert_receipt:'expertReceiptTitle',expert_handover:'expertHandoverTitle'} as const;
 /** listed is what left with the watch, offered back when it returns. */
-export function HandoverForm({scope,organization,current,kind,listed=[],refresh}:{scope:string;organization:string;current:Current;kind:'handover'|'receipt'|'return';listed?:string[];refresh:()=>void}) {
+export function HandoverForm({scope,organization,current,kind,listed=[],refresh}:{scope:string;organization:string;current:Current;kind:Kind;listed?:string[];refresh:()=>void}) {
   const locale=useLocale(),t=copy[locale],a=afterCopy[locale];
   // The prefilled time keeps the instant it was read at, so it stays exact in a repeated hour.
   const [opened]=useState(()=>{const instant=Date.now();return {...beirutClock(instant),instant:new Date(instant).toISOString()};});
@@ -27,6 +29,8 @@ export function HandoverForm({scope,organization,current,kind,listed=[],refresh}
   const [which,setWhich]=useState<string|null>(null),[edited,setEdited]=useState(false);
   const [saving,setSaving]=useState(false),[message,setMessage]=useState('');
   const sent=useRef({body:'',key:''});
+  // A handover states what left; the other records also say whether it matches.
+  const handing=kind==='handover'||kind==='expert_handover',expert=kind==='expert_receipt'||kind==='expert_handover';
   const blocked=current.hold!==null&&matches==='yes';
   const typedDate=normalizeDigits(date).trim(),typedTime=normalizeDigits(time).trim().padStart(5,'0');
   const instants=beirutInstants(typedDate,typedTime);
@@ -44,7 +48,7 @@ export function HandoverForm({scope,organization,current,kind,listed=[],refresh}
       setMessage(a.invalid);return;
     }
     const body=JSON.stringify({expected_revision:current.order_revision,actual_watch:watch.trim(),accessories:items,condition:condition.trim(),location:place.trim(),occurred_at:occurred,
-      ...(kind==='handover'?{}:{matches})});
+      ...(handing?{}:{matches}),...(expert?{assignment_id:current.assignment_id}:{})});
     // The same record keeps its key, so a retry after a lost answer is saved once.
     if(sent.current.body!==body)sent.current={body,key:crypto.randomUUID()};
     setSaving(true);setMessage('');
@@ -55,14 +59,14 @@ export function HandoverForm({scope,organization,current,kind,listed=[],refresh}
       const code=error instanceof ApiError?error.code:'';
       if(BEHIND.includes(code)){setMessage(a.stale);refresh();}
       else if(code==='cancellation_hold'||code==='payment_not_held'){setMessage(a[code]);refresh();}
-      else setMessage(code.startsWith('assurance_')?a.assurance:code==='invalid_handover'?a.future:code==='invalid_receipt'?a.receiptTime:code==='operator_required'?a.operator:a.failed);
+      else setMessage(code.startsWith('assurance_')?a.assurance:code==='invalid_handover'?a.future:code==='invalid_receipt'?a.receiptTime:code==='operator_required'?a.operator:code==='inspection_required'?a.inspection:a.failed);
     } finally {setSaving(false);}
   }
   const messages={placeholder:t.select,filter:t.filter,emptyTitle:t.noOptions,emptyBody:t.noOptionsBody,close:t.close,loading:t.loading,errorTitle:t.unavailable,errorBody:t.unavailableBody,retry:t.retry};
   const options=(['yes','wrong_watch','missing_accessories','condition'] as const).map(value=>({value,label:a[`match_${value}`]}));
-  return <Card className="orders-panel"><h2 className="bt-heading">{kind==='handover'?a.handoverTitle:kind==='receipt'?a.receiptTitle:a.returnTitle}</h2>
+  return <Card className="orders-panel"><h2 className="bt-heading">{a[TITLE[kind]]}</h2>
     <form className="orders-form" onSubmit={event=>void save(event)} noValidate>
-      {kind!=='handover'&&<Select label={kind==='return'?a.matchesReturn:a.matches} value={matches} onValueChange={value=>setMatches(value as Matches)} options={options} messages={messages}/>}
+      {!handing&&<Select label={kind==='return'?a.matchesReturn:kind==='expert_receipt'?a.expertMatches:a.matches} value={matches} onValueChange={value=>setMatches(value as Matches)} options={options} messages={messages}/>}
       <Input label={a.actualWatch} value={watch} onValueChange={setWatch} required/>
       <Textarea label={a.accessories} value={accessories} onValueChange={setAccessories} rows={3}/>
       {kind==='return'&&<p className="bt-caption">{a.sentList}</p>}
@@ -72,7 +76,7 @@ export function HandoverForm({scope,organization,current,kind,listed=[],refresh}
       <Input label={a.time} type="time" value={time} onValueChange={value=>{setTime(value);setWhich(null);setEdited(true);}} dir="ltr" required/>
       {repeated&&<Select label={a.which} value={which} onValueChange={setWhich} options={[{value:'0',label:a.before},{value:'1',label:a.after}]} messages={messages}/>}
       {message&&<p className="bt-text" role="alert">{message}</p>}
-      <Button raised type="submit" disabled={saving||blocked}>{saving?a.saving:kind==='handover'?a.saveHandover:kind==='receipt'?(matches==='yes'?a.saveReceipt:a.saveProblem):matches===null||matches==='yes'?a.saveReturn:a.saveIncomplete}</Button>
+      <Button raised type="submit" disabled={saving||blocked}>{saving?a.saving:kind==='handover'?a.saveHandover:kind==='expert_handover'?a.saveExpertHandover:kind==='receipt'||kind==='expert_receipt'?(matches==='yes'?a.saveReceipt:a.saveProblem):matches===null||matches==='yes'?a.saveReturn:a.saveIncomplete}</Button>
     </form>
   </Card>;
 }
