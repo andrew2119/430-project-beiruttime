@@ -811,8 +811,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L417';
-const LPAGES = LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LANDING = 'L412';
+const LPAGES = LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -945,7 +945,36 @@ for (const [name, path] of LPAGES) {
             facts.errors = [...new Set(errors)].slice(0, 8);
             facts.bad = [...new Set(bad)].slice(0, 12);
         }
-        if (name === 'customize' && LANDING === 'L380') {
+        if (name === 'customize' && LANDING === 'L412') {
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await page.waitForTimeout(800);
+            facts.first = await page.evaluate(() => {
+                const vh = window.innerHeight, vw = window.innerWidth;
+                const seen = (n) => n && n.getClientRects().length > 0;
+                const tabs = [...document.querySelectorAll('.bo-categories')].find(seen);
+                const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return {top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right)}; };
+                const items = tabs ? [...tabs.querySelectorAll('button,[role=radio],[role=tab]')].map((b) => {
+                    const r = b.getBoundingClientRect();
+                    const pts = [[r.left + 3, r.top + 3], [r.right - 3, r.top + 3], [r.left + 3, r.bottom - 3], [r.right - 3, r.bottom - 3]];
+                    const covered = pts.filter(([x, y]) => { const hit = document.elementFromPoint(x, y); return !hit || !b.contains(hit); }).length;
+                    return {label: b.innerText.replace(/\s+/g, ' ').trim(), top: Math.round(r.top), bottom: Math.round(r.bottom), inView: r.top >= 0 && r.bottom <= vh && r.left >= 0 && r.right <= vw, covered};
+                }) : [];
+                const binding = document.querySelector('.bo-binding');
+                return {vh, place: tabs ? tabs.className : null, tabs: box(tabs), watch: box(document.querySelector('.bt-watch3d')), note: box(document.querySelector('.bo-note')), pickers: box(binding), items,
+                    tabsBeforePickers: !!(tabs && binding && (tabs.compareDocumentPosition(binding) & Node.DOCUMENT_POSITION_FOLLOWING))};
+            });
+            await picture(page, 'L', `l412-${name}-first`);
+            facts.parts = await page.evaluate(() => {
+                const seen = (n) => n.getClientRects().length > 0;
+                const binding = document.querySelector('.bo-binding');
+                const choices = binding ? [...binding.querySelectorAll('button,[role=radio],input[type=radio],label')].filter(seen).map((n) => (n.innerText || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
+                const text = (document.querySelector('main') || document.body).innerText;
+                const engrave = [...document.querySelectorAll('input,textarea')].filter(seen).map((n) => (n.getAttribute('aria-label') || n.placeholder || n.name || '')).filter((l) => /engrav|نقش|حفر/i.test(l));
+                return {choices: choices.slice(0, 14), choiceCount: choices.length, engraveFields: engrave, engraveWord: /engrav|نقش|حفر/i.test(text),
+                    prices: (text.match(/(USD|\$)\s?[0-9\u0660-\u0669][0-9\u0660-\u0669.,\u066B\u066C]*|[0-9\u0660-\u0669][0-9\u0660-\u0669.,\u066B\u066C]*\s?(USD|\$)/g) || []).slice(0, 10)};
+            });
+        }
+        if (name === 'customize' && ['L380', 'L412'].includes(LANDING)) {
             const ask = page.locator('.bt-watch3d-turn button').first();
             facts.askShown = await ask.isVisible().catch(() => false);
             facts.askLabel = facts.askShown ? clip(await ask.innerText(), 60) : null;
