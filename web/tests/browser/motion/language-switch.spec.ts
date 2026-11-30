@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { PAGE_HEADING } from '../visual/at-rest';
 
 /**
  * Switching the language is one cross-fade over the whole document, on the
@@ -34,7 +35,7 @@ async function countSwitches(page: Page) {
 const supported = (page: Page) => page.evaluate(() => typeof document.startViewTransition === 'function');
 const reduced = (page: Page) => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
 const switches = (page: Page) => page.evaluate(() => window.__switches!);
-const heading = (page: Page) => page.locator('#main-content .bt-page h1').first();
+const heading = (page: Page) => page.locator(PAGE_HEADING).first();
 const place = (page: Page) => heading(page).evaluate(node => { const box = node.getBoundingClientRect(); return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width) }; });
 
 test.beforeEach(async ({ page }) => {
