@@ -2,3 +2,9 @@
   direction: ltr;
   unicode-bidi: isolate;
 }
+.fit-measurement-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3);
+  margin-block-start: var(--ds-space-4);
+}

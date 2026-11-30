@@ -161,6 +161,10 @@ export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
     const title = el.querySelector<HTMLElement>(".hx-title");
     const actions = el.querySelector<HTMLElement>(".hx-actions");
     if (!title || !actions) return setFit("");
+    // The answer changes the title size and gaps, so measure without it: reading the
+    // fitted row can flip the answer on every pass and never settle.
+    const applied = el.getAttribute("data-fit");
+    el.removeAttribute("data-fit");
     const em = title.scrollWidth / (parseFloat(getComputedStyle(title).fontSize) || 20);
     const kids = [...actions.children].filter((k) => getComputedStyle(k).display !== "none") as HTMLElement[];
     let need = Math.max(0, kids.length - 1) * (parseFloat(getComputedStyle(actions).columnGap) || 0);
@@ -172,6 +176,7 @@ export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
       });
     }
     const room = el.clientWidth;
+    if (applied !== null) el.setAttribute("data-fit", applied);
     setFit(em * 20 + 12 + need <= room ? "" : em * 18 + 8 + need <= room ? "tight" : "squeeze");
   }, [row]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- measures the title row after layout, then picks how the title fits (the lab's own measure-then-draw step)
