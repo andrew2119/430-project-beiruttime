@@ -1,6 +1,6 @@
 'use client';
 
-import type { ComponentProps, KeyboardEvent, KeyboardEventHandler, PointerEvent, ReactNode, Ref } from 'react';
+import type { ComponentProps, KeyboardEvent, KeyboardEventHandler, PointerEvent, PointerEventHandler, ReactNode, Ref } from 'react';
 import * as Primitive from '@radix-ui/react-popover';
 import { X } from 'lucide-react';
 import { cn } from '../utils';
@@ -22,16 +22,17 @@ export function popoverTriggerAttributes({label,disabled,ref,id,className,role,r
     onKeyDown:(event:KeyboardEvent<HTMLButtonElement>)=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}};
 }
 export function PopoverTrigger({children,...props}:PopoverTriggerProps) {
-  const state = useSurface();
-  return <Primitive.Trigger {...popoverTriggerAttributes(props,state)}>{children}</Primitive.Trigger>;
+  const a = popoverTriggerAttributes(props,useSurface());
+  return <Primitive.Trigger ref={a.ref} id={a.id} type={a.type} disabled={a.disabled} aria-label={a['aria-label']} role={a.role} aria-required={a['aria-required']} aria-invalid={a['aria-invalid']} aria-describedby={a['aria-describedby']} aria-controls={a['aria-controls']} className={a.className} data-variant={a['data-variant']} onPointerDown={a.onPointerDown} onKeyDown={a.onKeyDown}>{children}</Primitive.Trigger>;
 }
+type BareTriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
 /** A trigger with no look of its own, for a caller's own child: it only records
  * whether a pointer or a key opened the pop-up. */
-export function PopoverBareTrigger({onPointerDown,onKeyDown,...props}: ComponentProps<typeof Primitive.Trigger>) {
+export function PopoverBareTrigger({asChild,children,disabled,className,'aria-label':label,onPointerDown,onKeyDown}: BareTriggerProps) {
   const state = useSurface();
-  return <Primitive.Trigger {...props}
+  return <Primitive.Trigger asChild={asChild} disabled={disabled} className={className} aria-label={label}
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
-    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}/>;
+    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}>{children}</Primitive.Trigger>;
 }
 type Native = ComponentProps<typeof Primitive.Content>;
 export type PopoverContentProps = {id?:string; label:string; closeLabel:string; children:ReactNode; className?:string; align?:'start'|'center'|'end'; side?:'top'|'right'|'bottom'|'left'; onOpenAutoFocus?:Native['onOpenAutoFocus']; onCloseAutoFocus?:Native['onCloseAutoFocus']; onPointerDownOutside?:Native['onPointerDownOutside']; onInteractOutside?:Native['onInteractOutside']};

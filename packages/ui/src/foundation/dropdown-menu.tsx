@@ -1,6 +1,6 @@
 'use client';
 
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, KeyboardEventHandler, PointerEventHandler, ReactNode } from 'react';
 import * as Primitive from '@radix-ui/react-dropdown-menu';
 import { Check } from 'lucide-react';
 import { cn } from '../utils';
@@ -17,13 +17,14 @@ export function DropdownMenuTrigger({children,label,disabled}: {children:ReactNo
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');}}
     onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Trigger>;
 }
+type BareTriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
 /** A trigger with no look of its own, for a caller's own child: it only records
  * whether a pointer or a key opened the menu. */
-export function DropdownMenuBareTrigger({onPointerDown,onKeyDown,...props}: ComponentProps<typeof Primitive.Trigger>) {
+export function DropdownMenuBareTrigger({asChild,children,disabled,className,'aria-label':label,onPointerDown,onKeyDown}: BareTriggerProps) {
   const state = useSurface();
-  return <Primitive.Trigger {...props}
+  return <Primitive.Trigger asChild={asChild} disabled={disabled} className={className} aria-label={label}
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
-    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}/>;
+    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}>{children}</Primitive.Trigger>;
 }
 type Native = ComponentProps<typeof Primitive.Content>;
 export function DropdownMenuContent({label,children,className,align = 'end',onCloseAutoFocus,onPointerDownOutside,onInteractOutside}: {label:string; children:ReactNode; className?:string; align?:'start'|'center'|'end'; onCloseAutoFocus?:Native['onCloseAutoFocus']; onPointerDownOutside?:Native['onPointerDownOutside']; onInteractOutside?:Native['onInteractOutside']}) {

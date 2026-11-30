@@ -11,7 +11,7 @@ import { keepToastPress } from '../../packages/ui/src/foundation/surface-context
 import { clearToasts, mountToastOutlet, toast } from '../../packages/ui/src/foundation/toast-store';
 import { Button } from '../../packages/ui/src/foundation/button';
 import { DISMISS_DISTANCE, DISMISS_VELOCITY, inverseRubberBand, rubberBand, shouldDismiss } from '../../packages/ui/src/foundation/drag-math';
-import { closeWindowAddress, isWindowEntry, openWindowAddress, panelIdentity } from '../../packages/ui/src/foundation/dialog';
+import { closeWindowAddress, isWindowEntry, openWindowAddress } from '../../packages/ui/src/foundation/dialog';
 import { createConfirmQuestions } from '../../packages/ui/src/foundation/confirm';
 import { POPOVER_SHEET_PHONE } from '../../packages/ui/src/foundation/popover-sheet';
 import { toast as olderToast } from '../../packages/ui/src/toaster';
@@ -158,21 +158,21 @@ describe('a window has its own address',()=>{
 });
 
 describe('a window keeps its own role and id',()=>{
-  const panel = (identity:ReturnType<typeof panelIdentity>)=>renderToStaticMarkup(createElement(Primitive.Root,{open:true},createElement(Primitive.Content,{forceMount:true,'aria-describedby':undefined,...identity},createElement(Primitive.Title,null,'Edit name'))));
-  it('stays a dialog with the id its trigger points at when the caller names neither',()=>{
-    const markup = panel(panelIdentity());
-    expect(markup).toContain('role="dialog"');
-    expect(markup).toMatch(/ id="[^"]+"/);
-  });
-  it('takes a named role and id',()=>{
-    const markup = panel(panelIdentity('alertdialog','bt-question'));
+  const read = (path:string)=>readFileSync(new URL(`../../packages/ui/src/${path}`,import.meta.url),'utf8');
+  const panel = (role:'dialog'|'alertdialog',id:string)=>renderToStaticMarkup(createElement(Primitive.Root,{open:true},
+    createElement(Primitive.Trigger,{'aria-controls':id},'Open'),
+    createElement(Primitive.Content,{forceMount:true,'aria-describedby':undefined,role,id},createElement(Primitive.Title,null,'Edit name'))));
+  it('a named role and id replace the library defaults on the window and its trigger',()=>{
+    const markup = panel('alertdialog','bt-question');
     expect(markup).toContain('role="alertdialog"');
     expect(markup).toContain('id="bt-question"');
+    expect(markup).toContain('aria-controls="bt-question"');
   });
-  it('every window form passes its role and id through that rule',()=>{
-    const frame = readFileSync(new URL('../../packages/ui/src/foundation/dialog.tsx',import.meta.url),'utf8');
-    expect(frame).toContain('<Primitive.Content forceMount ref={attach} {...panelIdentity(role,id)} ');
+  it('every window form is a dialog unless named, with the id its own trigger points at',()=>{
+    const frame = read('foundation/dialog.tsx');
+    expect(frame).toContain("<Primitive.Content forceMount ref={attach} role={role ?? 'dialog'} id={id ?? state.contentId} ");
     expect(frame).not.toMatch(/role=\{role\}|id=\{id\}/);
+    for (const path of ['foundation/dialog.tsx','dialog.tsx']) expect(read(path)).toMatch(/<Primitive\.Trigger [^>]*aria-controls=\{state\.contentId\}/);
   });
 });
 describe('the confirm window answers every question once',()=>{

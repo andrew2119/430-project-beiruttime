@@ -51,7 +51,7 @@ export function Dialog({open,onOpenChange,address,children}:RootProps) {
 }
 export function DialogTrigger({children, label}: {children:ReactNode; label?:string}) {
   const state = useSurface();
-  return <Primitive.Trigger type="button" aria-label={label} className="bt-button bt-pressable" data-variant="outline"
+  return <Primitive.Trigger type="button" aria-label={label} aria-controls={state.contentId} className="bt-button bt-pressable" data-variant="outline"
     onPointerDown={event=>{state.mark('pointer'); markMotionInput(event.currentTarget,'pointer');}}
     onKeyDown={event=>{state.mark('keyboard'); markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Trigger>;
 }
@@ -74,11 +74,6 @@ export type SurfaceContentProps = Guards & {title:string; description?:string; c
 export type SheetForm = 'bottom'|'end'|'responsive'|'phone';
 type FrameProps = Guards & {children:ReactNode; form?:SheetForm; size?:WindowSize; className?:string; role?:'dialog'|'alertdialog'; describedBy:string|undefined; free?:boolean; id?:string};
 
-/** Only a given role or id is passed on: an empty one would erase the window's own
- * dialog role and the id its trigger points at. */
-export function panelIdentity(role?:'dialog'|'alertdialog',id?:string) {
-  return {...(role ? {role} : {}),...(id ? {id} : {})};
-}
 /** Every modal form shares presence, focus, outside guards and touch ownership. */
 export function SurfaceFrame({children,form,size = 'read',className,role,describedBy,free,id,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside,onEscapeKeyDown}:FrameProps) {
   const state = useSurface(), panel = useRef<HTMLDivElement|null>(null), shade = useRef<HTMLDivElement|null>(null);
@@ -91,7 +86,7 @@ export function SurfaceFrame({children,form,size = 'read',className,role,describ
   const motion = form === 'bottom' ? 'bt-sheet-bottom' : form === 'end' ? 'bt-sheet-end' : form === 'responsive' ? 'bt-sheet-responsive' : form === 'phone' ? 'bt-window bt-sheet-phone' : 'bt-window';
   return <Primitive.Portal forceMount><div className="bt-surface-stage" data-form={form} dir={direction.dir} lang={direction.lang}>
     <div ref={shade} aria-hidden="true" inert={state.open ? undefined : true} data-state={state.open ? 'open' : 'closed'} className="bt-shade bt-surface-shade" data-bt-motion-input={state.input}/>
-    <Primitive.Content forceMount ref={attach} {...panelIdentity(role,id)} className={cn('bt-surface-panel',motion,className)} data-form={form} data-size={size} data-free={free ? '' : undefined} data-dismiss-side={!form || form === 'bottom' || form === 'phone' ? 'down' : undefined}
+    <Primitive.Content forceMount ref={attach} role={role ?? 'dialog'} id={id ?? state.contentId} className={cn('bt-surface-panel',motion,className)} data-form={form} data-size={size} data-free={free ? '' : undefined} data-dismiss-side={!form || form === 'bottom' || form === 'phone' ? 'down' : undefined}
       data-bt-motion-input={state.input} aria-describedby={describedBy} inert={state.open ? undefined : true}
       onPointerDownCapture={()=>state.mark('pointer')} onKeyDownCapture={()=>state.mark('keyboard')}
       onOpenAutoFocus={focus.capture} onCloseAutoFocus={focus.restore} onFocusCapture={focus.reveal}

@@ -32,16 +32,15 @@ export function PopoverSheet({open,onOpenChange,children,initialInput}: {open:bo
 }
 
 export function PopoverSheetTrigger({children,...props}:PopoverTriggerProps) {
-  const phone = useContext(OnPhone), attributes = popoverTriggerAttributes(props,useSurface());
-  return phone ? <Sheet.Trigger {...attributes}>{children}</Sheet.Trigger> : <Primitive.Trigger {...attributes}>{children}</Primitive.Trigger>;
+  const phone = useContext(OnPhone), a = popoverTriggerAttributes(props,useSurface());
+  return phone ? <Sheet.Trigger ref={a.ref} id={a.id} type={a.type} disabled={a.disabled} aria-label={a['aria-label']} role={a.role} aria-required={a['aria-required']} aria-invalid={a['aria-invalid']} aria-describedby={a['aria-describedby']} aria-controls={a['aria-controls']} className={a.className} data-variant={a['data-variant']} onPointerDown={a.onPointerDown} onKeyDown={a.onKeyDown}>{children}</Sheet.Trigger> : <Primitive.Trigger ref={a.ref} id={a.id} type={a.type} disabled={a.disabled} aria-label={a['aria-label']} role={a.role} aria-required={a['aria-required']} aria-invalid={a['aria-invalid']} aria-describedby={a['aria-describedby']} aria-controls={a['aria-controls']} className={a.className} data-variant={a['data-variant']} onPointerDown={a.onPointerDown} onKeyDown={a.onKeyDown}>{children}</Primitive.Trigger>;
 }
 
 /** On a phone the same content rises as a floating sheet with its grip, its
  * title and its close X, and drags down to close. */
-export function PopoverSheetContent(props:PopoverContentProps) {
+export function PopoverSheetContent({id,label,closeLabel,children,className,align,side,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside}:PopoverContentProps) {
   const phone = useContext(OnPhone), state = useSurface();
-  if (!phone) return <PopoverContent {...props}/>;
-  const {id,label,closeLabel,children,className,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside} = props;
+  if (!phone) return <PopoverContent id={id} label={label} closeLabel={closeLabel} className={className} align={align} side={side} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside}>{children}</PopoverContent>;
   return <SurfaceFrame form="bottom" free id={id ?? state.contentId} describedBy={undefined} className={cn('bt-popover-sheet',className)}
     onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside}>
     <header className="bt-popup-header"><Sheet.Title className="bt-popup-title">{label}</Sheet.Title><SurfaceCloseX label={closeLabel}/></header>
