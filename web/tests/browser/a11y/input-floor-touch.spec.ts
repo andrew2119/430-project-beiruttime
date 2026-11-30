@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openAtRest } from '../visual/at-rest';
 
 /**
  * A text field under 16px makes a phone browser zoom the page when the field
@@ -11,9 +12,9 @@ import { expect, test, type Page } from '@playwright/test';
 const PAGES = ['/en/watches', '/ar/watches'] as const;
 const FIELDS = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=hidden]):visible, select:visible, textarea:visible';
 
+/** The watch list streams in after the page loads, so the fields are counted once it has come to rest. */
 async function fieldSizes(page: Page, path: string) {
-  await page.goto(path);
-  await page.evaluate(() => document.fonts.ready);
+  await openAtRest(page, path);
   const fields = await page.locator(FIELDS).all();
   return Promise.all(fields.map(field => field.evaluate(node => parseFloat(getComputedStyle(node).fontSize))));
 }

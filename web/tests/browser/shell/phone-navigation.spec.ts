@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { TOUCH_TARGET, TOUCH_EPSILON, undersizedTargets } from '../helpers/touch-targets';
 import { textBreaks, describeBreaks } from '../helpers/bounded-boxes';
+import { settleAtRest } from '../visual/at-rest';
 
 /**
  * On a phone the dock and the drawer are the rail's collapsed state.
@@ -125,6 +126,8 @@ for (const locale of ['en', 'ar'] as const) {
 
     test('the keyboard hides the dock only while text entry shrinks the visual viewport', async ({ page }) => {
       await phone(page, `/${locale}/watches`);
+      // The watch list streams in after the page loads; the probe field goes in once it has come to rest, so the reveal cannot take its focus.
+      await settleAtRest(page);
       const dock = page.getByRole('navigation', { name: t.dock, exact: true });
       await expect(dock).toBeVisible();
       await page.evaluate(() => {
