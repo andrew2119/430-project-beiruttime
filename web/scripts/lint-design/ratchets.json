@@ -119,9 +119,6 @@
       "web/features/business/review-history.tsx": {
         "flat-action": 2
       },
-      "web/features/business/styles.css": {
-        "family-redraw": 1
-      },
       "web/features/business/verification.tsx": {
         "flat-action": 5
       },
@@ -147,9 +144,6 @@
       },
       "web/features/discovery/compare.tsx": {
         "flat-action": 3
-      },
-      "web/features/discovery/history.tsx": {
-        "root-import": 1
       },
       "web/features/discovery/photo.tsx": {
         "flat-action": 1
@@ -196,9 +190,6 @@
         "flat-action": 4,
         "root-import": 1
       },
-      "web/features/listing-editor/credits.tsx": {
-        "root-import": 1
-      },
       "web/features/listing-editor/dashboard.tsx": {
         "flat-action": 1,
         "root-import": 1
@@ -210,14 +201,8 @@
         "flat-action": 1,
         "root-import": 1
       },
-      "web/features/listing-editor/row-skeleton.tsx": {
-        "root-import": 1
-      },
       "web/features/listing-editor/styles.css": {
         "dashed-button": 1
-      },
-      "web/features/live-bids/live-auction.tsx": {
-        "root-import": 1
       },
       "web/features/pricing/assessed-page.tsx": {
         "root-import": 1

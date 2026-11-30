@@ -22,7 +22,7 @@ for (const path of PAGES) for (const theme of THEMES) {
     // reads as low contrast. Endless pulses and scroll-linked effects never finish, so they
     // do not count as drawing in.
     await expect.poll(() => page.evaluate(async () => {
-      if (document.querySelector('[aria-busy="true"], .pg-skeleton, .bt-skeleton')) return -1;
+      if (document.querySelector('[aria-busy="true"], .pg-skeleton, .bt-skeleton, .bt-row-skeleton')) return -1;
       const drawing = () => document.getAnimations().filter(animation => animation.playState === 'running' && animation.timeline === document.timeline && animation.effect?.getTiming().iterations !== Infinity);
       const first = drawing();
       await Promise.all(first.map(animation => animation.finished.catch(() => undefined)));
