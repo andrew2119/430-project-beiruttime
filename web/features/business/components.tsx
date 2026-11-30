@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Button, ButtonLink, Input, RowSkeleton, State } from "@beirut-time/ui/foundation";
+import { useId, useState, type ReactNode } from "react";
+import { BadgeCheck, Building2, Contact, History, Users } from "lucide-react";
+import { Button, ButtonLink, Input, RowSkeleton, Segmented, State } from "@beirut-time/ui/foundation";
 import { usePathname } from "next/navigation";
 import { PageHeader, PageFrame, PageBody } from "@/shell/foundation/page";
 import { OperationsTabs } from "@/shell/foundation/operations-tabs";
@@ -40,25 +41,17 @@ export function Workspace({
   const pathname = usePathname().replace(/^\/(en|ar)(?=\/|$)/, "");
   const session = useSession();
   const entries = [
-    { id: "/business", label: t.tabDirectory, visible: true },
-    { id: "/business/contacts", label: t.tabContacts, visible: !!session },
-    { id: "/business/review-history", label: t.tabHistory, visible: !!session },
-    { id: "/business/membership", label: t.tabMembership, visible: !!session },
-    { id: "/operations/verification", label: t.tabVerification, visible: session?.principal.roles.includes("operator") || session?.principal.permissions.includes("identity.private-seller.review") },
+    { id: "/business", label: t.tabDirectory, icon: Building2, visible: true },
+    { id: "/business/contacts", label: t.tabContacts, icon: Contact, visible: !!session },
+    { id: "/business/review-history", label: t.tabHistory, icon: History, visible: !!session },
+    { id: "/business/membership", label: t.tabMembership, icon: Users, visible: !!session },
+    { id: "/operations/verification", label: t.tabVerification, icon: BadgeCheck, visible: session?.principal.roles.includes("operator") || session?.principal.permissions.includes("identity.private-seller.review") },
   ].filter(item => item.visible).map(item => ({ ...item, href: `/${locale}${item.id}` }));
   const operating = pathname.startsWith("/operations/") && !!session?.principal.roles.includes("operator");
-  // The tab row is swiped sideways on a phone, so the current page's tab starts in
-  // view. Only the row moves: the page stays where the reader left it.
-  const row = useRef<HTMLElement>(null), shown = entries.length;
-  useEffect(() => {
-    const nav = row.current, tab = nav?.querySelector('[aria-current="page"]')?.closest("a");
-    if (!nav || !tab) return;
-    const outer = nav.getBoundingClientRect(), own = tab.getBoundingClientRect();
-    nav.scrollBy({ left: own.left + own.width / 2 - outer.left - outer.width / 2, behavior: "instant" });
-  }, [pathname, shown]);
   return (
     <PageFrame>
-      <PageHeader title={title} lead={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <nav ref={row} className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
+      <PageHeader title={title} lead={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <Segmented className="business-tabs" label={t.private} locale={locale} value={pathname}
+        options={entries.map(({ id, label, icon: Icon, href }) => ({ value: id, label, icon: <Icon />, href }))} />} />
       <PageBody><div className="business-content">{children}</div></PageBody>
     </PageFrame>
   );

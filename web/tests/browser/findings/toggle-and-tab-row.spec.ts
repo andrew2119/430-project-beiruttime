@@ -26,6 +26,9 @@ const gap=(row:Locator)=>row.evaluate(node=>{
   return Math.max(Math.abs(thumb.left-current.left),Math.abs(thumb.width-current.width));
 });
 
+/** True when the option's picture sits wholly above its label. */
+const stacked=(option:Locator)=>option.evaluate(node=>node.querySelector('.bt-segment-icon')!.getBoundingClientRect().bottom<=node.querySelector('.bt-segment-label')!.getBoundingClientRect().top+0.5);
+
 for(const locale of ['en','ar'] as const) for(const screen of [{width:1440,height:900},{width:390,height:844}]){
   test.describe(`${locale} at ${screen.width}`,()=>{
     test.use({viewport:screen});
@@ -50,10 +53,13 @@ for(const locale of ['en','ar'] as const) for(const screen of [{width:1440,heigh
         expect(bar.width).toBeLessThan(slot.width*0.6);
         // Room a little short of one line stacks the row; the room coming back puts it on one line again.
         await expect(row).toHaveAttribute('data-fit','line');
+        expect(await stacked(all)).toBe(false);
         await row.evaluate((node,width)=>{node.parentElement!.style.maxInlineSize=`${width}px`;},Math.floor(bar.width)-10);
         await expect(row).toHaveAttribute('data-fit','stack');
+        expect(await stacked(all)).toBe(true);
         await row.evaluate(node=>{node.parentElement!.style.maxInlineSize='';});
         await expect(row).toHaveAttribute('data-fit','line');
+        expect(await stacked(all)).toBe(false);
         await expect.poll(()=>gap(row)).toBeLessThan(1.5);
       }
       for(const option of [all,fees]){

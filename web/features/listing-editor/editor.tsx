@@ -15,7 +15,7 @@ import {
   Textarea,
 } from "@beirut-time/ui";
 import { ArrowLeft, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
-import { HeaderTabs } from '@beirut-time/ui';
+import { Segmented } from '@beirut-time/ui/foundation';
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { Select } from '@beirut-time/ui';
 import { normalizeDigits } from "@beirut-time/i18n";
@@ -322,7 +322,8 @@ function DraftEditor({
         count={<span className="le-inline"><Status row={current} t={t} /><span>{t.revision} <BidiReference>{current.revision}</BidiReference></span>{current.is_demo && <span>{t.demo}</span>}</span>}
         actions={[{id:"save",label:busy ? t.working : current.status==='published'?t.saveRevision:t.save,phoneLabel:locale==='ar'?'حفظ':'Save',icon:Save,primary:true,busy,disabled:uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3),onSelect:() => void run(save)}]}
         status={<span role="status">{dirty ? t.unsaved : notice || (current.status==='published'?t.published:t.saved)}</span>}
-        nav={<HeaderTabs value={String(step)} onChange={value => setStep(Number(value))} items={labels.map((label, i) => ({id:String(i),label,icon:[ClipboardList,ShieldCheck,Images,Send][i]}))} label={t.newListing} />}
+        nav={<Segmented semantics="tabs" label={t.newListing} locale={locale === "ar" ? "ar" : "en"} value={String(step)} onValueChange={value => setStep(Number(value))}
+          options={labels.map((label, i) => {const Icon = [ClipboardList, ShieldCheck, Images, Send][i]; return {value: String(i), label, icon: <Icon />, id: `listing-step-tab-${i}`, controls: "listing-step-panel"};})} />}
       />
       {!organization &&
         session &&
@@ -367,7 +368,7 @@ function DraftEditor({
       )}
       {current.status==='published'&&<section className="le-panel"><label>{locale==='ar'?'سبب التعديل':'Revision reason'}<Input value={editReason} maxLength={200} disabled={busy||editUncertain||!!editHistory.data?.pending_operation_id} onChange={event=>setEditReason(event.target.value)}/></label><p>{locale==='ar'?'يجب تأكيد حواجز المزاد والطلب قبل تعديل الإعلان. لا تغيّر نافذة معلقة.':'Auction and order commitments must allow the revision. Pending edits retain their fence.'}</p>{editHistory.data?.pending_operation_id&&<Button disabled={busy} onClick={()=>void run(async()=>{const result=await listingApi.resumeEdit(editHistory.data!.pending_operation_id!);if(result.status==='succeeded'){setRow(result.listing);setFacts(result.listing.facts);setPrice(result.listing.facts.price_minor===null?'':String(result.listing.facts.price_minor/100));setDirty(false);setEditUncertain(false);setNotice(t.revisionSaved);}else if(result.status==='denied'){pendingSave.current=null;setEditUncertain(false);setError(new ApiError(409,'listing_frozen',''));}await editHistory.refetch();})}>{locale==='ar'?'تسوية التعديل المعلق':'Reconcile pending revision'}</Button>}{editUncertain&&<p role="status">{locale==='ar'?'التعديل قيد التسوية؛ لا يُعدّ نجاحاً حتى التأكيد.':'Revision outcome is pending, not confirmed success.'}</p>}</section>}
       <div className="le-editor-layout">
-        <div key={step} className="le-editor-main pg-detail-arrive">
+        <div key={step} id="listing-step-panel" role="tabpanel" aria-labelledby={`listing-step-tab-${step}`} className="le-editor-main pg-detail-arrive">
           {step === 0 && (
             <section className="le-panel">
               <h2>{t.facts}</h2>

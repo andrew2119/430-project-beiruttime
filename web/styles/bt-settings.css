@@ -5,12 +5,15 @@
   :where(.bt-settings-index) { display: none; }
   :where(.bt-settings-index nav) { display: grid; gap: var(--bt-space-1); }
   :where(.bt-settings-index .bt-button) { justify-content: start; }
-  :where(.bt-settings-index [aria-current="location"], .bt-settings-tabs [aria-current="location"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); }
+  :where(.bt-settings-index [aria-current="location"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); }
   :where(.bt-settings-layout section) { min-inline-size: 0; scroll-margin-block-start: var(--bt-space-4); }
   :where(.bt-settings-themes) { inline-size: 100%; }
-  :where(.bt-settings-themes .bt-segment-item) { flex-basis: 0; padding: 0; overflow: hidden; text-align: start; }
+  /* Each theme is a small picture of the page above its name. */
+  .bt-settings-themes .bt-segment-item { display: flex; flex-basis: 0; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; text-align: start; }
+  .bt-settings-themes .bt-segment-icon { display: block; }
   :where(.bt-settings-themes .bt-segment-label) { inline-size: 100%; }
-  :where(.bt-settings-theme-label) { display: block; padding: var(--bt-space-3) var(--bt-space-4); }
+  :where(.bt-settings-theme-label) { display: flex; align-items: center; gap: var(--bt-space-2); padding: var(--bt-space-3) var(--bt-space-4); }
+  :where(.bt-settings-theme-label svg) { inline-size: var(--bt-space-4); block-size: var(--bt-space-4); }
   :where(.bt-settings-shot) { display: flex; aspect-ratio: 16 / 9; gap: calc(var(--bt-space-3) / 2); padding: var(--bt-space-2); background: var(--bt-canvas); color: var(--bt-foreground); }
   :where(.bt-settings-shot-rail) { display: flex; inline-size: 26%; flex-direction: column; gap: calc(var(--bt-space-5) / 4); padding: calc(var(--bt-space-4) / 2); border-radius: var(--bt-radius-md); background: var(--bt-card); box-shadow: var(--bt-shadow-low); }
   :where(.bt-settings-shot i, .bt-settings-shot b, .bt-settings-shot em) { display: block; border-radius: var(--bt-radius-sm); }

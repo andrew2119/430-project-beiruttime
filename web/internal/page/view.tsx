@@ -1,6 +1,7 @@
 'use client';
 import { useLocale } from '@/shell/locale-context';
 import { useState } from 'react';
+import { Info, Settings } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Button, Card, Input, RowSkeleton, Segmented, Skeleton, State, formatCount, formatNumber } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
@@ -21,7 +22,7 @@ export function StartingPage({locale: initialLocale}: {locale:Locale}) {
   const href = (page:number,mode=request.mode)=>`/${locale}/internal/page?data=${mode}&page=${page}`;
   return <PageFrame><PageHeader title={request.mode === 'worst' ? TEXT.titleAtLimit : t.title} lead={t.lead} count={answer !== undefined ? formatCount(answer.total,locale,t.count,'—') : <Skeleton/>}
     actions={<Button variant="outline" busy={query.isFetching} onClick={()=>void query.refetch()}>{t.refresh}</Button>}
-    tabs={<><DestinationLink href={`/${locale}/internal/page`} label={t.start} icon="about" active path={path} appearance="tab"/><DestinationLink href={`/${locale}/internal/components`} label={t.components} icon="settings" path={path} appearance="tab"/></>}
+    tabs={<Segmented label={t.title} locale={locale} value="start" options={[{value:'start',label:t.start,icon:<Info/>,href:`/${locale}/internal/page`},{value:'components',label:t.components,icon:<Settings/>,href:`/${locale}/internal/components`}]}/>}
     notice={<p className="bt-caption">{t.demo}</p>}/><PageBody>
     <Input id="page-note" label={t.draft} hint={t.draftHint} value={draft} onValueChange={setDraft}/>
     <Segmented label={t.data} locale={locale} value={request.mode} onValueChange={value=>replacePageQuery({data:reviewMode(value),page:'0'})} options={DATA_MODES.map(mode=>({value:mode,label:t.modes[mode]}))}/>
