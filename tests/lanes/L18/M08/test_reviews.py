@@ -41,6 +41,24 @@ def test_restart_replay_and_public_privacy(setup):
         store.command(c)
 
 
+def test_public_reviews_answer_to_the_selling_person_and_the_selling_business(setup):
+    store, source, access, c = setup
+    store.command(c)
+    source.update(purchase_id='purchase-2', seller_id='seller-2')
+    access['subject_id'] = 'purchase-2'
+    store.command({**c, 'operation_id': 'operation-2', 'subject_id': 'purchase-2', 'rating': 5})
+    business = store.public('business-1')
+    assert (business['total'], business['distribution'], business['average']) == (2, [1, 0, 0, 0, 1], 3)
+    assert [item['rating'] for item in business['items']] == [1, 5]
+    assert set(business['items'][0]) == {'review_ref', 'rating', 'text', 'reply'}
+    assert [item['rating'] for item in store.public('seller-2')['items']] == [5]
+    assert store.public('buyer-1')['total'] == 0
+    assert store.public('business-2')['total'] == 0
+    store.db.execute("UPDATE l18_reviews SET visible=0 WHERE id='purchase-1'")
+    assert [item['rating'] for item in store.public('business-1')['items']] == [5]
+    assert store.public('seller-1')['total'] == 0
+
+
 @pytest.mark.parametrize('field,value', [('rating', 0), ('rating', 6), ('rating', True), ('actor_id', 'seller-1'), ('organization_id', 'other'), ('source_revision', 2), ('expected_revision', 1)])
 def test_negative(setup, field, value):
     store, _, _, c = setup

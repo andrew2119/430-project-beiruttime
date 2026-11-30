@@ -1,16 +1,6 @@
 import { definePageRead } from '@/lib/page-speed/definition';
-import { request } from '@/lib/api/client';
 import { authenticatedRequest } from '@/features/identity/session';
 import type { WorkContext } from '@contracts/contracts-service/authorized-work/v1';
-/** Each business's public name, from its public record. One that cannot be read is left out. */
-export const businessNamesRead=definePageRead({
-  key:(organizations:string)=>['authorized-work-business-names.v1',organizations],
-  ask:async(signal:AbortSignal,organizations:string)=>Object.fromEntries(await Promise.all(organizations.split(',').map(async id=>{
-    const record=await request<{public_name?:unknown}>(`/api/web/v1/identity/v1/businesses/${encodeURIComponent(id)}`,{signal}).catch(()=>null);
-    return [id,typeof record?.public_name==='string'?record.public_name.trim():''] as const;
-  }))),
-  warm:'open-only',
-});
 export const workRead = definePageRead({
   key:(fingerprint:string,subject:string)=>['authorized-work.v1',fingerprint,subject],
   ask:(signal:AbortSignal,fingerprint:string,subject:string)=>authenticatedRequest<WorkContext>(

@@ -351,12 +351,6 @@ function DraftEditor({
           {t.pendingBody}
         </div>
       )}
-      {(current.status === "paused" || current.status === "withdrawn") && (
-        <div className="le-notice" role="status">
-          <p>{current.status === "paused" ? t.pausedBody : t.withdrawnBody}</p>
-          <ButtonLink variant="outline" href={scopedHref(`/${locale}/seller/lifecycle`, organization)}>{t.listingAvailability}</ButtonLink>
-        </div>
-      )}
       {current.status === "published" && form.sale_mode === "auction" && <Card><p>{t.scheduleHint}</p><ButtonLink href={scopedHref(`/${locale}/seller/auctions`, organization)}>{t.scheduleAuction}</ButtonLink></Card>}
       {current.is_hidden && (
         <div className="le-notice" role="status">
@@ -427,7 +421,7 @@ function DraftEditor({
                   </label>
                   <label>
                     {t.saleMode}
-                    <Select value={form.sale_mode} aria-label={t.saleMode} disabled={!editable || current.published_at != null || busy || uploadUncertain} onValueChange={value => field("sale_mode", value as WatchFacts["sale_mode"])} options={(["fixed_price", "auction", "offer"] as const).map(mode => ({value:mode,label:t[mode]}))} />
+                    <Select value={form.sale_mode} aria-label={t.saleMode} disabled={!editable || busy || uploadUncertain} onValueChange={value => field("sale_mode", value as WatchFacts["sale_mode"])} options={(["fixed_price", "auction", "offer"] as const).map(mode => ({value:mode,label:t[mode]}))} />
                   </label>
                 </div>
                 <h3>{t.wear}</h3>
@@ -855,7 +849,7 @@ function DraftEditor({
               <div className="le-publish">
                 <Button
                   disabled={
-                    busy || uploadUncertain || dirty || !quote || !["draft", "publication_pending"].includes(current.status)
+                    busy || uploadUncertain || dirty || !quote || current.status === "published"
                   }
                   onClick={() => void run(publish)}
                 >

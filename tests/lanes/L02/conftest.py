@@ -259,6 +259,11 @@ async def api(database_url, monkeypatch):
                     )
                 state["case_state"] = (state["revision"], state["complete"])
         if "authorization" not in request.headers:
+            async with pool.acquire() as tx:
+                revision = await tx.fetchval(
+                    "SELECT access_revision FROM identity_accounts WHERE id=$1",
+                    state["actor"],
+                )
             now = datetime.now(timezone.utc)
             request.headers["authorization"] = "Bearer " + jwt.encode(
                 {
@@ -269,6 +274,7 @@ async def api(database_url, monkeypatch):
                     "iat": now,
                     "exp": now + timedelta(minutes=5),
                     "type": "access",
+                    "access_revision": revision,
                 },
                 private,
                 algorithm="RS256",

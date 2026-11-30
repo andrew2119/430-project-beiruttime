@@ -46,7 +46,7 @@ def test_contract_cases(case):
 
 
 @pytest.mark.parametrize('field,value', [('areas', ['movement']), ('areas', ['case', 'case']),
-    ('assessment_permission', 1), ('no_submersion_promise', False), ('no_movement_service', False),
+    ('assessment_permission', 1), ('no_submersion_promise', False), ('no_movement_service', False), ('no_polishing', False),
     ('expected_revision', True), ('expected_revision', -1), ('condition', ' '), ('condition', 'x'*2001)])
 def test_bounded_request(field, value):
     with pytest.raises(ValidationError):

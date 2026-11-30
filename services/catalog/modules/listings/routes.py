@@ -132,13 +132,6 @@ async def save(listing_id: UUID, body: SaveDraft, request: Request):
         check_revision(row, expected)
         if row["status"] != "draft":
             raise PublicError("listing_frozen", "Only a draft can be edited.", status=409)
-        # A draft that was listed before keeps how it was sold: Orders knows the watch that way.
-        if row["published_at"] is not None:
-            listed = row["facts"] if isinstance(row["facts"], dict) else json.loads(row["facts"])
-            if listed["sale_mode"] != body.facts.sale_mode:
-                raise PublicError(
-                    "sale_mode_fixed", "A relisted watch keeps its sale method.", status=409
-                )
         row = await tx.fetchrow(
             "UPDATE catalog_listings SET facts=$2::jsonb,revision=revision+1,updated_at=now() WHERE id=$1 RETURNING *",
             listing_id,

@@ -5,14 +5,13 @@ import { useLocale } from "@/shell/locale-context";
 import { signInHref, useSession } from "@/features/identity/session";
 import { ApiError } from "@/lib/api/client";
 import { AnimatedList, Button, ButtonLink, BidiReference, ImageFrame, State, StatusBadge } from "@beirut-time/ui";
-import { Watch, Wallet, RotateCcw } from "lucide-react";
+import { Watch, Wallet } from "lucide-react";
 import Link from "next/link";
 import { coverPressLook } from '@/lib/press-look';
 import type { Listing } from "@contracts/contracts-catalog/listings/v1";
 import { listingApiFor, scopedHref } from "./api";
 import { copy, type Copy } from "./copy";
 import { correctionFields } from "./validation";
-import "./row-cover.css";
 
 const WAITING: Record<string, keyof Copy> = {
   possession_proof_required: "waitingForSeller",
@@ -120,7 +119,7 @@ export function Failure({
 }
 export function Status({ row, t }: { row: Listing; t: Copy }) {
   return (
-    <StatusBadge hue={row.is_hidden ? "neutral" : row.status === "published" ? "green" : row.status === "publication_pending" || row.status === "paused" || row.status === "withdrawal_pending" ? "orange" : "neutral"}>
+    <StatusBadge hue={row.is_hidden ? "neutral" : row.status === "published" ? "green" : row.status === "publication_pending" ? "orange" : "neutral"}>
       {row.is_hidden ? t.hidden : t[row.status]}
     </StatusBadge>
   );
@@ -129,13 +128,10 @@ export function OwnerPhoto({
   listingId,
   assetId,
   alt,
-  compact = false,
 }: {
   listingId: string;
   assetId: string;
   alt: string;
-  /** A row thumbnail has no room for words: its retry is an icon carrying the same name. */
-  compact?: boolean;
 }) {
   const [url, setUrl] = useState<string | null>(null),
     [failed, setFailed] = useState(false),
@@ -174,13 +170,13 @@ export function OwnerPhoto({
       <Watch aria-hidden="true" />
       {failed && (
         <Button
-          variant="outline" className="le-photo-retry" aria-label={t.retry}
+          variant="outline" className="le-photo-retry"
           onClick={() => {
             setFailed(false);
             setAttempt(attempt + 1);
           }}
         >
-          {compact ? <RotateCcw aria-hidden="true" /> : t.retry}
+          {t.retry}
         </Button>
       )}
       {url && (
@@ -206,7 +202,7 @@ export function ListingCards({
         <Link className="le-row-open" href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization)} aria-label={`${row.status === "published" ? t.review : t.next} — ${row.facts.brand} ${row.facts.model}`} {...coverPressLook} />
         <div className="le-row-chevron-spacer" aria-hidden="true" />
         <div className="le-row-cover">
-          {row.cover_id ? <OwnerPhoto compact key={row.cover_id} listingId={row.id} assetId={row.cover_id} alt={`${row.facts.brand} ${row.facts.model}`} /> : <Watch aria-hidden="true" />}
+          {row.cover_id ? <OwnerPhoto key={row.cover_id} listingId={row.id} assetId={row.cover_id} alt={`${row.facts.brand} ${row.facts.model}`} /> : <Watch aria-hidden="true" />}
         </div>
         <div className="le-row-info">
           <h2>{row.facts.brand || "—"} {row.facts.model}</h2>
