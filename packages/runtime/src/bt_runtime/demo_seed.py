@@ -129,10 +129,9 @@ SHOP_STAFF = {
          ('business.stock.write', 'business.jobs.write', 'business.records.read')),
         ('sales-staff', 'Dana Khalil', 'boutique961', STAFF_CAPABILITIES),
         ('brand-staff', 'Nadim Azar', CUSTOMIZATION_ITEM, ('business.jobs.write', 'business.records.read')),
-        # The made-up staff who list the other selling profiles' catalogue watches (demo_catalogue), for each
-        # profile the catalogue has watches for.
-        *((role, name, item, STAFF_CAPABILITIES) for role, name, item in demo_catalogue.SELLING_STAFF['demo']
-          if item in demo_catalogue.listed('demo')),
+        # The made-up staff who list the other selling profiles' catalogue watches (demo_catalogue); shop_staff()
+        # has only those whose profile the catalogue has watches for.
+        *((role, name, item, STAFF_CAPABILITIES) for role, name, item in demo_catalogue.SELLING_STAFF['demo']),
     ),
     'click-test': (),
 }
@@ -322,7 +321,10 @@ def shop_staff() -> list[ShopStaff]:
     shops = {item.key: item for item in [*profiles(), customization_brand()]}
     found = []
     for sample_set in SETS:
+        listing_only = {role: item for role, _name, item in demo_catalogue.SELLING_STAFF[sample_set]}
         for role, name, item, capabilities in SHOP_STAFF[sample_set]:
+            if role in listing_only and item not in demo_catalogue.listed(sample_set):
+                continue
             key = demo_key(sample_set, 'account', role)
             shop = shops[demo_key(sample_set, 'business', item)]
             # The app's own membership grant accepts the jobs permission only for a business that services or
