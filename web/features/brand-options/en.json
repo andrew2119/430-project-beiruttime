@@ -47,10 +47,5 @@
   "referenceUnavailable": "The private image is temporarily unavailable. Try loading it again.",
   "references": "Private references", "needsReview": "A newer option revision exists. This saved snapshot is not an approval.",
   "resume": "Resume a saved configuration", "new": "Start a separate configuration", "next": "Continue to private request", "noSelection": "Choose a brand, base model and caliber to see supported options.",
-  "watchFace": "Illustrated watch", "savedRevision": "Saved configuration revision", "chooseCategory": "Component choices",
-  "outTitle": "Brand personalization is not available right now",
-  "outBody": "You can still open your private requests or Official care.",
-  "supportReference": "Support reference",
-  "privateRequests": "Private requests",
-  "officialCare": "Official care"
+  "watchFace": "Illustrated watch", "savedRevision": "Saved configuration revision", "chooseCategory": "Component choices"
 }

@@ -29,12 +29,11 @@ class Command(Binding):
     assessment_permission: Literal[True]
     no_submersion_promise: Literal[True]
     no_movement_service: Literal[True]
-    no_polishing: Literal[True]
     quote_id: UUID | None = None
     quote_revision: StrictInt | None = Field(default=None, ge=1)
     terms_revision: StrictInt | None = Field(default=None, ge=1)
 
-    @field_validator('assessment_permission', 'no_submersion_promise', 'no_movement_service', 'no_polishing', mode='before')
+    @field_validator('assessment_permission', 'no_submersion_promise', 'no_movement_service', mode='before')
     @classmethod
     def explicit_acknowledgement(cls, value):
         if value is not True:

@@ -6,7 +6,7 @@ import { refreshSession, signInHref, type useSessionState } from '@/features/ide
 import { copy } from './copy';
 
 type Props = {
-  page: 'cleaning' | 'fit' | 'reduction' | 'appointments';
+  page: 'cleaning' | 'fit' | 'reduction';
   signedIn: boolean;
   sessionState: ReturnType<typeof useSessionState>;
   /** The address to come back to after signing in, without the language prefix. */
@@ -22,12 +22,6 @@ function ChooseBusiness({quiet = false}: {quiet?: boolean}) {
 export function CareLinks() {
   const locale = useLocale();
   return <><ChooseBusiness/><ButtonLink raised variant="outline" href={`/${locale}/custom-requests`}>{copy[locale].requests}</ButtonLink></>;
-}
-
-/** The saved business does not list this service on its public profile. */
-export function CareNotOffered({page}: {page: 'cleaning' | 'fit'}) {
-  const t = copy[useLocale()].notOffered[page];
-  return <State title={t.title} body={t.body}><ChooseBusiness/></State>;
 }
 
 /** What a care page shows until it has both a signed-in customer and a request to open. */

@@ -245,20 +245,6 @@ it.each([
   ['GET', '/v1/directory/businesses/test-record', 6700],
   ['GET', '/v1/directory/providers/test-record', 6700],
   ['GET', '/v1/directory/choices/current', 6700],
-  ['GET', '/v1/care-cases/current', 7200],
-  ['GET', '/v1/cleaning/requests/test-record', 6700],
-  ['POST', '/v1/cleaning/requests/test-record', 33700],
-  ['GET', '/v1/cleaning/operations/test-record', 6700],
-  ['GET', '/v1/cleaning/business', 6700],
-  ['POST', '/v1/cleaning/business/test-record/quote', 32700],
-  ['POST', '/v1/cleaning/business/test-record/approval', 32700],
-  ['GET', '/v1/fit-measurement/context', 6700],
-  ['POST', '/v1/fit-measurement/records', 33700],
-  ['GET', '/v1/appointments', 6700],
-  ['GET', '/v1/appointments/context', 7200],
-  ['GET', '/v1/appointments/business', 6700],
-  ['GET', '/v1/appointments/operations/test-record', 7200],
-  ['POST', '/v1/appointments/commands', 36700],
 ] as const)('assigns service operations %s %s the expected override (%s)', (method, path, budget) => {
   expect(routeBudget('service-operations', method, path)).toBe(budget);
 });

@@ -21,7 +21,6 @@ it.each(['en','ar'] as const)('renders explicit limits, empty and recovery in %s
   expect(html).toContain(copy[locale].empty);
   expect(html).toContain(copy[locale].water);
   expect(html).toContain(copy[locale].movement);
-  expect(html).toContain(copy[locale].noPolish);
   for(const label of [copy[locale].condition,copy[locale].limits]) {
     expect(html).toContain(label);
   }
@@ -60,23 +59,6 @@ it.each(['en','ar'] as const)('starts from a business or the customer\u2019s own
   expect(html).toContain(start[locale].cleaning.startBody);
   expect(html).toContain(`href="/${locale}/services?purpose=servicing"`);
   expect(html).toContain(`href="/${locale}/custom-requests"`);
-  expect(html).not.toContain('<input');
-});
-
-it('opens the form for the customer\u2019s saved business when the address names no request',()=>{
-  state.query='';
-  state.data={case:{request_id:fixtures.request.subject_id,business_name:'Example business',capabilities:['cleaning']},record:null,quote:null,binding:fixtures.request};
-  const html=render();
-  expect(html).toContain(copy.en.noPolish);expect(html).toContain('Example business');
-  expect(html).not.toContain(start.en.cleaning.startBody);
-});
-
-it.each(['en','ar'] as const)('says so instead of showing a form when the saved business does not list cleaning in %s',locale=>{
-  state.locale=locale;state.query='';
-  state.data={case:{request_id:fixtures.request.subject_id,business_name:'Example business',capabilities:['bracelet_fit']},record:null,quote:null,binding:null};
-  const html=render();
-  expect(html).toContain(start[locale].notOffered.cleaning.title);
-  expect(html).toContain(`href="/${locale}/services?purpose=servicing"`);
   expect(html).not.toContain('<input');
 });
 

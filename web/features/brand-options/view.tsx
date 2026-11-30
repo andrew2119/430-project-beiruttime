@@ -3,7 +3,7 @@ import { PageHeader, PageLayout } from '@/shell/page-header';
 import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Segmented, Radio, Skeleton, AnimatedList, State } from '@beirut-time/ui';
+import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Segmented, Radio, Skeleton, AnimatedList } from '@beirut-time/ui';
 import type { Configuration, Kind, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
@@ -144,23 +144,8 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(base)returnQuery.set('base',base);
   if(caliber)returnQuery.set('caliber',caliber);
   if(configurationId)returnQuery.set('configuration',configurationId);
-  const header=<PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>;
-  const retry=()=>{void brandQuery.refetch();if(brand)void catalogQuery.refetch();};
-  const listFailed=brandQuery.isError&&!brandQuery.data;
-  const failedRead=listFailed?brandQuery:brand&&catalogQuery.isError&&!catalogQuery.data?catalogQuery:null;
-  const unread=failedRead?.error??null;
-  const reference=unread instanceof ApiError?unread.requestId:'';
-  // After a retry that fails again, say so, keep the retry and offer the pages that are open.
-  const outage=failedRead&&failedRead.errorUpdateCount>1?<div role="alert"><State kind="error" title={t.outTitle} body={t.outBody}>
-    {reference&&<p>{t.supportReference}: <BidiReference>{reference}</BidiReference></p>}
-    <Button variant="outline" onClick={retry}>{t.retry}</Button>
-    {hasRoute('/custom-requests')&&<ButtonLink variant="outline" href={`/${locale}/custom-requests`}>{t.privateRequests}</ButtonLink>}
-    <ButtonLink variant="outline" href={`/${locale}/services`}>{t.officialCare}</ButtonLink>
-  </State></div>:null;
-  // With no brand to choose and no saved design, the form below would have nothing to work with.
-  if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   return <PageLayout className="bo-page">
-    {header}
+    <PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>
     <div className="bo-layout">
       <Card className="bo-workbench">
         <section className="bo-binding" aria-label={t.brand}>
@@ -175,7 +160,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         {brandQuery.hasNextPage&&<Button variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
         {catalogQuery.data?.brand.sample&&<p className="notice">{t.sample}</p>}
         {(brandQuery.isLoading||catalogQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
-        {outage??((brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
+        {(brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>{void brandQuery.refetch();void catalogQuery.refetch();}}>{t.retry}</Button></div>}
         {brandQuery.isSuccess&&!listedBrands.length&&!brandQuery.hasNextPage&&<p className="notice">{t.noBrands}</p>}
         <div className="bo-categories" inert={busy}><Segmented aria-label={t.chooseCategory} value={kind} onChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[value]}))}/></div>
         {!base||!caliber?<p className="bo-empty">{t.noSelection}</p>:<fieldset className="bo-options" disabled={busy}><legend className="sr-only">{t[kind]}</legend>

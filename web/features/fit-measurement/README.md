@@ -1,6 +1,6 @@
 # Wrist target page
 
-A signed-in customer's saved service choice supplies the watch and business (`careCaseRead`), so nothing is typed; an address that names them still wins. Without a session the page offers sign-in back to the same address; without a saved business, or with an incomplete address, it starts from a business or from the customer's own requests (`features/care-start`).
+The watch, business and request come from the address. Without a session the page offers sign-in back to the same address; without a complete address it starts from a business or from the customer's own requests (`features/care-start`).
 
 The form is keyed by current access partition and record scope. Locale changes retain the mounted draft, choices and pending operation reference in memory. An uncertain save retries the exact command and reference. Stale responses require a current read and review. Access changes clear private content and fence late responses.
 

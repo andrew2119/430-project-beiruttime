@@ -32,19 +32,17 @@ export function MovementOffering({brandId,selected,onSaved,onLockChange}:{brandI
   const current=blocked?undefined:(offerings.data?.items.find(item=>item.id===(optionId||selected?.id))??offerings.data?.items[0]);
   useEffect(()=>{onLockChange?.(locked);return()=>onLockChange?.(false);},[locked,onLockChange]);
   if(!permitted)return null;
-  // The panel already has a heading, so a failed read is a plain notice with one action.
-  const notice=(message:string)=><div role="alert"><p className="bt-text">{message}</p><Button type="button" variant="outline" onClick={()=>void offerings.refetch()}>{t.retryEditing}</Button></div>;
-  if(blocked)return notice(t.editUnavailable);
+  if(blocked)return <State kind="error" title={t.maintain} body={t.authDenied}><Button onClick={()=>void offerings.refetch()}>{t.retry}</Button></State>;
   return <Fold open={open} onOpenChange={setOpen} label={t.maintain}>
     <p className="bt-text">{t.offeringNotice}</p>
-    {offerings.isError&&!offerings.data?notice(t.editUnavailable):offerings.isPending&&open?<State kind="loading" title={t.option} body={t.loading}/>:<>
+    {offerings.isError&&!offerings.data?<State kind="error" title={t.maintain} body={t.saveError}><Button onClick={()=>void offerings.refetch()}>{t.retry}</Button></State>:offerings.isPending&&open?<State kind="loading" title={t.maintain} body={t.loading}/>:<>
       <Select disabled={locked} label={t.option} value={current?.id??null} messages={selectMessages(locale)} onValueChange={setOptionId} options={(offerings.data?.items??[]).map(item=>({value:item.id,label:locale==='ar'?item.label_ar:item.label_en}))}/>
       {cursor&&<Button disabled={locked} type="button" onClick={()=>setCursor(null)}>{t.firstPage}</Button>}
       {offerings.data?.next_after&&<Button disabled={locked} type="button" onClick={()=>setCursor(offerings.data?.next_after??null)}>{t.more}</Button>}
       <Checkbox disabled={locked} label={t.newOption} checked={create} onCheckedChange={setCreate}/>
       <OfferingForm key={create?'new':current?.id??'first'} brandId={brandId} selected={create?undefined:current} onLock={setLocked} onSaved={()=>{void offerings.refetch();onSaved();}}/>
     </>}
-    {offerings.isError&&offerings.data&&notice(t.refreshFailed)}
+    {offerings.isError&&offerings.data&&<State kind="error" title={t.maintain} body={t.saveError}><Button onClick={()=>void offerings.refetch()}>{t.retry}</Button></State>}
   </Fold>;
 }
 type RuleDraft = Omit<CompatibilityRule,'functions'> & {functions:string};
