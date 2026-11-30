@@ -1,10 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatAmount, formatNumber, numberFormatter } from '@beirut-time/ui/foundation';
+import { dateFormatter, formatAmount, formatNumber, numberFormatter } from '@beirut-time/ui/foundation';
 import { VALUES, IDENTIFIERS } from './fixtures/worst-case';
 afterEach(()=>vi.restoreAllMocks());
 describe('explicit English and Arabic digit contract',()=>{
   it('fixes resolved numbering systems for decimal, currency, percent and compact formatters',()=>{
     for (const locale of ['en','ar'] as const) for (const options of [{},{style:'currency',currency:'USD'},{style:'percent'},{notation:'compact'}] satisfies Intl.NumberFormatOptions[]) expect(numberFormatter(locale,options).resolvedOptions().numberingSystem).toBe(locale === 'ar' ? 'arab' : 'latn');
+  });
+  it('writes Beirut dates and times in the same digits as numbers and money',()=>{
+    const moment = Date.parse('2026-01-01T00:01:00Z'), options = {dateStyle:'medium',timeStyle:'short'} as const;
+    for (const locale of ['en','ar'] as const) expect(dateFormatter(locale,options).resolvedOptions()).toMatchObject({numberingSystem:locale === 'ar' ? 'arab' : 'latn',timeZone:'Asia/Beirut',calendar:'gregory'});
+    expect(dateFormatter('en',options).format(moment)).toBe('Jan 1, 2026, 2:01 AM');
+    expect(dateFormatter('en',{dateStyle:'medium'}).format(moment)).toBe('Jan 1, 2026');
+    expect(dateFormatter('en',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(moment)).toBe('Jan 1, 2:01:00 AM');
+    for (const text of [dateFormatter('ar',options).format(moment),dateFormatter('ar',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(moment)]) {expect(text).not.toMatch(/[0-9]/);expect(text).toMatch(/[٠-٩]/);}
+    expect(dateFormatter('ar',{month:'long'}).format(moment)).toBe(new Intl.DateTimeFormat('ar-LB',{month:'long',timeZone:'Asia/Beirut'}).format(moment));
   });
   it('locks zero, one, large and decimal parts in both languages',()=>{
     for (const [locale,zero,one,integer,group,decimal,fraction] of [['en','0','1',['104','233','918'],',','.','01'],['ar','٠','١',['١٠٤','٢٣٣','٩١٨'],'٬','٫','٠١']] as const) {

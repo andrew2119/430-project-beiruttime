@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {recipientRead,type Result,type RecipientScope} from './read';
 import {changeBody,recordId,sendChange,type Draft,type Operation} from './change';
-import {Button,ButtonLink,Card,Input,Radio,State} from '@beirut-time/ui/foundation';
+import {Button,ButtonLink,Card,Input,Radio,State, Verbatim} from '@beirut-time/ui/foundation';
 import {PageBody,PageFrame,PageHeader} from '@/shell/foundation/page';
 import {usePageRead} from '@/lib/page-speed/read';
 import {useLocale} from '@/shell/locale-context';
@@ -91,28 +91,28 @@ function RecipientForm({owner,subject,business,organization,allowed,signInPath,s
  function reload(){setSaved(null);setMessage(null);void read.refetch();}
  if(!owner)return <Card>
  <State kind={sessionState==='restoring'?'loading':sessionState==='unavailable'?'error':'empty'} title={sessionState==='restoring'?t.loading:sessionState==='signed-out'?t.signIn:t.restore} body={sessionState==='unavailable'?t.restoreNext:''}>
- {sessionState==='signed-out'?<ButtonLink href={signInHref(signInPath,locale)}>{t.signIn}</ButtonLink>:sessionState==='unavailable'?<Button type="button" onClick={()=>void refreshSession().catch(()=>{})}>{t.restoreRetry}</Button>:null}
+ {sessionState==='signed-out'?<ButtonLink raised href={signInHref(signInPath,locale)}>{t.signIn}</ButtonLink>:sessionState==='unavailable'?<Button raised type="button" onClick={()=>void refreshSession().catch(()=>{})}>{t.restoreRetry}</Button>:null}
  </State></Card>;
  if(!allowed||denied||readDenied)return <Card><State kind="error" title={t.denied} body=""/></Card>;
  const title=pending?t.pending:current?(current.revision?t.saved:t.empty):read.isError||answer?.state==='pending'?t.unavailable:t.loading;
  const body=pending?t.pendingNext:current?.revision&&current.method&&current.reference?`${t.current}: ${t[current.method as Draft['method']]??current.method} · ${current.reference}`:title===t.unavailable?t.next:'';
  return <Card>
  <State kind={title===t.unavailable?'error':title===t.loading?'loading':'empty'} title={title} body={body}>
- <Button type="button" variant="outline" disabled={busy||!!sent} onClick={reload}>{t.load}</Button>
+ <Button raised type="button" variant="outline" disabled={busy||!!sent} onClick={reload}>{t.load}</Button>
  </State>
  {message&&<p role="alert">{t[message]}</p>}
- {message==='factorNeeded'&&<ButtonLink href={`/${locale}/account/security`}>{t.factorLink}</ButtonLink>}
+ {message==='factorNeeded'&&<ButtonLink raised href={`/${locale}/account/security`}>{t.factorLink}</ButtonLink>}
  {!change?<form onSubmit={event=>{event.preventDefault();void proceed();}}>
  <fieldset disabled={busy||!current}>
  <legend>{t.method}</legend>
  {methods.map(value=><Radio key={value} name="recipient-method" value={value} label={t[value]} checked={method===value} onCheckedChange={checked=>{if(checked)setMethod(value);}}/>)}
- <Input id="recipient-reference" label={t.reference} hint={t.referenceHint} value={reference} required autoComplete="off" onValueChange={setReference}/>
- </fieldset><Button type="submit" busy={busy} disabled={!current||!/^synthetic_[a-zA-Z0-9_-]{1,64}$/.test(reference)}>{t.save}</Button>
+ <Input identifier id="recipient-reference" label={t.reference} hint={t.referenceHint} value={reference} required autoComplete="off" onValueChange={setReference}/>
+ </fieldset><Button raised type="submit" busy={busy} disabled={!current||!/^synthetic_[a-zA-Z0-9_-]{1,64}$/.test(reference)}>{t.save}</Button>
  </form>:<section aria-label={t.verify}>
- <p>{t.verifyLead} <bdi dir="ltr">{t[change.draft.method]} · {change.draft.reference}</bdi></p>
- {sent?<Button type="button" busy={busy} onClick={()=>void submit()}>{t.retry}</Button>:
+ <p>{t.verifyLead} {t[change.draft.method]} · <Verbatim>{change.draft.reference}</Verbatim></p>
+ {sent?<Button raised type="button" busy={busy} onClick={()=>void submit()}>{t.retry}</Button>:
   <SensitiveProofForm scope={{action:organization?'business_payout':'seller_payout',record_id:change.record,record_revision:change.expected,organization_id:organization,factor_revision:change.factor}} onProof={proof=>void submit(proof.proof_id)}/>}
- <Button type="button" variant="outline" disabled={busy||!!sent} onClick={()=>reset(null)}>{t.back}</Button>
+ <Button raised type="button" variant="outline" disabled={busy||!!sent} onClick={()=>reset(null)}>{t.back}</Button>
  </section>}
  </Card>;
 }

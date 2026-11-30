@@ -141,16 +141,16 @@ export default function MovementOption({ brandId, sample, onLockChange }: { bran
     </div>}
     {!privateBlocked&&saved.data?.archived&&<p role="status">{t.archived}</p>}
     {!privateBlocked&&!selected&&pinnedId&&movements.length>0&&<Select label={t.replacement} value={null} onValueChange={chooseOption} disabled={staffLocked||restoring||mutation.isPending||mutation.needsRecovery} messages={selectMessages(locale)} options={movements.map(item=>({value:item.id,label:locale==='ar'?item.label_ar:item.label_en}))}/>}
-    {!selected&&options.data?.next_after&&<Button type="button" disabled={staffLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>setCursors(value=>[...value,options.data?.next_after??null])}>{t.more}</Button>}
-    {accessBlocked ? <div role="alert"><p>{t.authDenied}</p><Button variant="outline" onClick={()=>void saved.refetch()}>{t.retry}</Button></div> : options.isPending && !options.data ? <State kind="loading" title={t.option} body={t.loading}/> : options.isError && !options.data ? <div role="alert">
-      <p>{t.error}</p><Button variant="outline" onClick={reload}>{t.retry}</Button>
-    </div> : !selected ? (failure ? null : pinnedId ? <State title={t.option} body={t.stale}><Button onClick={reload}>{t.retry}</Button></State> : <>
-      <p className="bt-text">{t.empty}</p><Button type="button" variant="outline" onClick={reload}>{t.retry}</Button>
+    {!selected&&options.data?.next_after&&<Button raised type="button" disabled={staffLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>setCursors(value=>[...value,options.data?.next_after??null])}>{t.more}</Button>}
+    {accessBlocked ? <div role="alert"><p>{t.authDenied}</p><Button raised variant="outline" onClick={()=>void saved.refetch()}>{t.retry}</Button></div> : options.isPending && !options.data ? <State kind="loading" title={t.option} body={t.loading}/> : options.isError && !options.data ? <div role="alert">
+      <p>{t.error}</p><Button raised variant="outline" onClick={reload}>{t.retry}</Button>
+    </div> : !selected ? (failure ? null : pinnedId ? <State title={t.option} body={t.stale}><Button raised onClick={reload}>{t.retry}</Button></State> : <>
+      <p className="bt-text">{t.empty}</p><Button raised type="button" variant="outline" onClick={reload}>{t.retry}</Button>
     </>) : <form onSubmit={event => { event.preventDefault(); if (!draftStale || mutation.needsRecovery) mutation.mutate(); }}>
       <Select name="movement-option" label={t.option} value={selected.id} onValueChange={chooseOption} disabled={staffLocked||restoring||mutation.isPending||mutation.needsRecovery} messages={selectMessages(locale)} options={movements.map(item=>({value:item.id,label:locale==='ar'?item.label_ar:item.label_en}))}/>
       <p className="bt-text">{t.total} · {formatNumber(options.data?.total??0,locale)}</p>
-      {cursors.length>1&&<Button type="button" variant="outline" disabled={staffLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>{setOptionId(selected.id);setCursors(value=>value.slice(0,-1));}}>{t.previous}</Button>}
-      {options.data?.next_after&&<Button type="button" variant="outline" disabled={options.isFetching||staffLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>{setOptionId(selected.id);setCursors(value=>[...value,options.data?.next_after??null]);}}>{t.more}</Button>}
+      {cursors.length>1&&<Button raised type="button" variant="outline" disabled={staffLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>{setOptionId(selected.id);setCursors(value=>value.slice(0,-1));}}>{t.previous}</Button>}
+      {options.data?.next_after&&<Button raised type="button" variant="outline" disabled={options.isFetching||staffLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>{setOptionId(selected.id);setCursors(value=>[...value,options.data?.next_after??null]);}}>{t.more}</Button>}
       <div className="movement-facts">
         <span>{t.caliber}<br /><strong><bdi>{selected.caliber}</bdi></strong></span>
         <span>{t.impact}<br /><strong><bdi>{formatMinor(selected.quote_minor, selected.currency, locale, t.minorUnits)}</bdi></strong></span>
@@ -162,13 +162,13 @@ export default function MovementOption({ brandId, sample, onLockChange }: { bran
           }} />)}
       </div>
       <Input label={t.functions} value={functionsText ?? configuration.functions.join(', ')} disabled={staffLocked||restoring||mutation.isPending||mutation.needsRecovery} onValueChange={value => {setOptionId(selected.id);setDraftRevision(optionRevision ?? selected.revision);setFunctionsText(value);mutation.reset();}} />
-      {draftStale && <div role="alert"><p>{t.reviewChanged}</p><Button type="button" disabled={staffLocked||restoring||mutation.isPending||mutation.needsRecovery} onClick={()=>{setDraftRevision(selected.revision);mutation.reset();}}>{t.reviewCurrent}</Button></div>}
+      {draftStale && <div role="alert"><p>{t.reviewChanged}</p><Button raised type="button" disabled={staffLocked||restoring||mutation.isPending||mutation.needsRecovery} onClick={()=>{setDraftRevision(selected.revision);mutation.reset();}}>{t.reviewCurrent}</Button></div>}
       {result && <p className="notice" role="status">{outdated ? t.stale : t[result.status]}</p>}
       {mutation.isError && <p role="alert">{mutation.error instanceof ApiError && mutation.error.code === 'stale_revision' ? t.stale : t.saveError}</p>}
       {signedIn
-        ? <Button type="submit" aria-busy={mutation.isPending} disabled={staffLocked || mutation.isPending || restoring || saved.isError || (draftStale && !mutation.needsRecovery)}>{mutation.isPending ? t.saving : mutation.needsRecovery?t.retryOriginal:t.save}</Button>
+        ? <Button raised type="submit" aria-busy={mutation.isPending} disabled={staffLocked || mutation.isPending || restoring || saved.isError || (draftStale && !mutation.needsRecovery)}>{mutation.isPending ? t.saving : mutation.needsRecovery?t.retryOriginal:t.save}</Button>
         : <SignInAction next={`/services?purpose=customization&business=${brandId}`} label={t.signin}/>}
     </form>}
-    {failure&&<div role="alert"><p>{failure}</p><Button type="button" variant="outline" onClick={reload}>{t.retry}</Button></div>}
+    {failure&&<div role="alert"><p>{failure}</p><Button raised type="button" variant="outline" onClick={reload}>{t.retry}</Button></div>}
   </section></Card>;
 }

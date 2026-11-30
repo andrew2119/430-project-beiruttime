@@ -4,7 +4,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useLocale } from "@/shell/locale-context";
 import { signInHref, useSession } from "@/features/identity/session";
 import { ApiError } from "@/lib/api/client";
-import { AnimatedList, Button, ButtonLink, BidiReference, ImageFrame, State, StatusBadge } from "@beirut-time/ui";
+import { AnimatedList, ImageFrame, State, StatusBadge } from "@beirut-time/ui";
+import { Button, ButtonLink, Figure, Verbatim, formatDateTime, formatMoney } from "@beirut-time/ui/foundation";
 import { Watch, Wallet, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { coverPressLook } from '@/lib/press-look';
@@ -13,6 +14,7 @@ import { listingApiFor, scopedHref } from "./api";
 import { copy, type Copy } from "./copy";
 import { correctionFields } from "./validation";
 import "./row-cover.css";
+import type { Locale } from "@/lib/i18n";
 
 const WAITING: Record<string, keyof Copy> = {
   possession_proof_required: "waitingForSeller",
@@ -22,11 +24,10 @@ const WAITING: Record<string, keyof Copy> = {
 };
 /** A publication waiting for a person's review says who acts next and when, not that it failed. */
 export function ReviewWaiting({ error, t, locale, revision, retry }: {
-  error: ApiError; t: Copy; locale: string; revision: boolean; retry?: () => void;
+  error: ApiError; t: Copy; locale: Locale; revision: boolean; retry?: () => void;
 }) {
   const { pending_reason: reason, next_actor: actor, next_review_at: at, subject_id: listing } = error.details;
-  const due = typeof at === "string" && !Number.isNaN(Date.parse(at))
-    ? new Date(at).toLocaleString(locale, { timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short" }) : null;
+  const due = typeof at === "string" ? formatDateTime(at, locale, "") || null : null;
   const key = typeof reason === "string" ? WAITING[reason] : undefined;
   const step = key === "waitingForReviewer" && actor === "operator" ? "waitingForAssignment" : key ?? "waitingForReview";
   const body = [revision ? t.waitingRevisionVisible : t.waitingDraftPrivate, t[step], due && actor !== "seller" ? t.waitingExpected.replace("{time}", due) : ""]
@@ -35,9 +36,9 @@ export function ReviewWaiting({ error, t, locale, revision, retry }: {
     <div role="status">
       <State title={key === "waitingForStockReview" ? t.waitingStockTitle : key ? t.waitingTitle : t.waitingReviewTitle} body={body}>
         {actor === "seller" && typeof listing === "string" && (
-          <ButtonLink href={`/${locale}/seller/verification?listing=${encodeURIComponent(listing)}#possession`}>{t.startPossessionProof}</ButtonLink>
+          <ButtonLink raised href={`/${locale}/seller/verification?listing=${encodeURIComponent(listing)}#possession`}>{t.startPossessionProof}</ButtonLink>
         )}
-        {retry && <Button variant="outline" onClick={retry}>{t.checkAgain}</Button>}
+        {retry && <Button raised variant="outline" onClick={retry}>{t.checkAgain}</Button>}
       </State>
     </div>
   );
@@ -52,7 +53,7 @@ export function Failure({
   revision?: boolean;
   error: unknown;
   t: Copy;
-  locale: string;
+  locale: Locale;
   retry?: () => void;
 }) {
   const pathname = usePathname(),
@@ -93,12 +94,13 @@ export function Failure({
       {businesses.length > 0 && (
         <ul className="le-field-errors">
           {businesses.map((id) => (
-            <li key={id}><Link href={scopedHref(here, id)}>{t.sellForBusiness} <BidiReference>{id}</BidiReference></Link></li>
+            <li key={id}><Link href={scopedHref(here, id)}>{t.sellForBusiness} <Verbatim>{id}</Verbatim></Link></li>
           ))}
         </ul>
       )}
       {denied ? (
         <ButtonLink
+          raised
           href={signInHref(
             pathname + (search ? "?" + search : ""),
             locale === "ar" ? "ar" : "en",
@@ -107,11 +109,11 @@ export function Failure({
           {t.signIn}
         </ButtonLink>
       ) : (
-        retry && businesses.length === 0 && <Button onClick={retry}>{t.retry}</Button>
+        retry && businesses.length === 0 && <Button raised onClick={retry}>{t.retry}</Button>
       )}
       {error instanceof ApiError && error.requestId && (
         <small>
-          <BidiReference>{error.requestId}</BidiReference>
+          <Verbatim>{error.requestId}</Verbatim>
         </small>
       )}
       </State>
@@ -174,6 +176,7 @@ export function OwnerPhoto({
       <Watch aria-hidden="true" />
       {failed && (
         <Button
+          raised
           variant="outline" className="le-photo-retry" aria-label={t.retry}
           onClick={() => {
             setFailed(false);
@@ -197,7 +200,7 @@ export function ListingCards({
 }: {
   rows: Listing[];
   t: Copy;
-  locale: string;
+  locale: Locale;
   organization?: string | null;
 }) {
   return (
@@ -210,9 +213,9 @@ export function ListingCards({
         </div>
         <div className="le-row-info">
           <h2>{row.facts.brand || t.notSet} {row.facts.model}</h2>
-          <p><BidiReference>{row.facts.reference || t.notSet}</BidiReference> · {row.facts.location || t.notSet}{row.is_demo && <> · {t.demo}</>}</p>
+          <p><Verbatim>{row.facts.reference || t.notSet}</Verbatim> · {row.facts.location || t.notSet}{row.is_demo && <> · {t.demo}</>}</p>
         </div>
-        <div className="le-row-price"><span className="le-wallet"><Wallet aria-hidden="true" /></span><BidiReference>{row.facts.price_minor ? new Intl.NumberFormat(locale === "ar" ? "ar-LB" : "en-US", {style:"currency",currency:"USD"}).format(row.facts.price_minor / 100) : "—"}</BidiReference></div>
+        <div className="le-row-price"><span className="le-wallet"><Wallet aria-hidden="true" /></span><Figure>{formatMoney(row.facts.price_minor || null, "USD", locale)}</Figure></div>
         <div className="le-row-status"><Status row={row} t={t} /></div>
       </article>}
     </AnimatedList>
@@ -232,6 +235,7 @@ export class SlotBoundary extends Component<
       <div className="le-notice" role="status">
         <p>{this.props.unavailable}</p>
         <Button
+          raised
           variant="outline"
           onClick={() => window.location.reload()}
         >

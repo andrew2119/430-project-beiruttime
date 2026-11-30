@@ -17,6 +17,20 @@ def decoded(value):
     return json.loads(value) if isinstance(value, str) else value
 
 
+def quote_policy_revision(snapshot):
+    """The policy revision a retained quote snapshot was priced under.
+
+    An exact quote carries it at the top level; a buy-now quote keeps it inside its policy.
+    """
+    quote = decoded(snapshot) if snapshot is not None else None
+    if not isinstance(quote, dict):
+        return None
+    if "policy_revision" in quote:
+        return quote["policy_revision"]
+    policy = quote.get("policy")
+    return policy.get("revision") if isinstance(policy, dict) else None
+
+
 def watch_fact(row):
     return {
         k: str(row[k]) if isinstance(row[k], UUID) else row[k]

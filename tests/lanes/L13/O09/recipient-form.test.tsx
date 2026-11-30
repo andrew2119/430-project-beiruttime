@@ -14,7 +14,7 @@ vi.mock('@/shell/locale-context',()=>({useLocale:()=>hooks.locale}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>hooks.owner?{access_fingerprint:hooks.owner,principal:{actor:{subject_id:'subject',organization_id:null}}}:null,useSessionState:()=>hooks.sessionState,refreshSession:hooks.refresh,signInHref:(_next:string,locale:string)=>`/${locale}/account`,authenticatedRequest:hooks.request}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>hooks.read}));
 vi.mock('@/shell/foundation/page',()=>({PageBody:'main',PageFrame:'article',PageHeader:'header'}));
-vi.mock('@beirut-time/ui/foundation',()=>({Button:'button',ButtonLink:'a',Card:'section',Input:'input',Radio:'radio',State:'output'}));
+vi.mock('@beirut-time/ui/foundation',()=>({Button:'button',ButtonLink:'a',Card:'section',Input:'input',Radio:'radio',State:'output',Verbatim:'bdi'}));
 vi.mock('@/features/two-factor/step-up',()=>({SensitiveProofForm:'proof-form'}));
 vi.mock('@/features/two-factor/transport',()=>({factorStatus:hooks.factor}));
 import RecipientPage,{RecipientAccount} from '../../../../web/features/payout-recipients/page';

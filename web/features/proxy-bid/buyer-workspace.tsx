@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { Bell, Gavel, LockKeyhole, ShoppingBag, Trophy } from 'lucide-react';
-import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, Skeleton, State, StatusChip, formatDateTime, formatNumber, type ChipHue } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, CardHead, CopySquare, RowSkeleton, Skeleton, State, StatusChip, formatDateTime, formatNumber, type ChipHue, Figure, Verbatim } from '@beirut-time/ui/foundation';
 import type { BuyerWorkspace as Workspace } from '@contracts/contracts-comms/buyer-workspace';
 import type { AuctionMyBidV1, AuctionMyBidsV1 } from '@contracts/contracts-auction/core/my-bids';
 import type { Notice } from '@contracts/contracts-comms/inbox';
@@ -12,7 +12,7 @@ import type { Locale } from '@beirut-time/i18n';
 import { ApiError } from '@/lib/api/client';
 import { usePageRead } from '@/lib/page-speed/read';
 import { inboxBase, inboxRead } from '@/features/inbox/reads';
-import { discoveryApi } from '@/features/discovery/api';
+import { watchRead } from '@/features/discovery/reads';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest,refreshSession,signInHref,useBuyerSession } from './session';
@@ -61,7 +61,7 @@ export function resultState({won,status,order_id}:CloseResult):{text:keyof Copy;
 /** The watch's public name, linked to its page where the row has no other way there. */
 function WatchName({listingId,locale,linked=true}:{listingId:string;locale:'en'|'ar';linked?:boolean}) {
   const t=locale==='ar'?ar:en;
-  const watch=useQuery({queryKey:['discovery','public','watch',listingId],queryFn:({signal})=>discoveryApi.detail(listingId,signal),retry:false});
+  const watch=usePageRead(watchRead(listingId));
   const name=watch.data?<bdi>{watch.data.title}</bdi>:watch.isError?(linked?t.viewWatch:t.watchUnavailable):<><Skeleton size="title"/><span className="bt-sr-only">{t.watchLoading}</span></>;
   return <h3 className="buyer-watch">{linked?<Link href={`/${locale}/watches/${encodeURIComponent(listingId)}`}>{name}</Link>:name}</h3>;
 }
@@ -115,7 +115,7 @@ function Recovery({locale,reference,onRetry}:{locale:Locale;reference:string|nul
   const t=copyFor(locale);
   return <State kind="error" title={t.unavailable} body={t.keepGoing}>
     <Button raised onClick={onRetry}>{t.retry}</Button>
-    {reference&&<p className="buyer-note">{t.support}: <bdi>{reference}</bdi></p>}
+    {reference&&<p className="buyer-note buyer-reference">{t.support}: <Verbatim>{reference}</Verbatim><CopySquare value={reference} label={t.copySupport} copiedMessage={t.supportCopied} failedMessage={t.copyRefused} failedDescription={reference}/></p>}
     <p className="buyer-note"><Link href={`/${locale}/checkout`}>{t.reservations}</Link> · <Link href={`/${locale}/inbox`}>{t.inbox}</Link></p>
   </State>;
 }
@@ -131,7 +131,7 @@ export default function BuyerWorkspace() {
   const results=useQuery({queryKey:['L06','buyer-results',session.fingerprint],enabled:permitted,retry:false,
     queryFn:({signal})=>readResults(session.fingerprint!,signal),refetchInterval:30000});
   const date=(instant:string)=><time dateTime={instant}>{formatDateTime(instant,locale)}</time>;
-  const money=(minor:number,currency:'USD'|'LBP')=><bdi dir="ltr">{formatMinor(minor,currency,locale)}</bdi>;
+  const money=(minor:number,currency:'USD'|'LBP')=><Figure>{formatMinor(minor,currency,locale)}</Figure>;
   // Read only the current access partition; no prior-owner placeholderData.
   const data=permitted?query.data:undefined;
   const finished=permitted?results.data:undefined;

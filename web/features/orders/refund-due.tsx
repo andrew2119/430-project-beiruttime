@@ -1,13 +1,12 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Badge, Button, Card } from '@beirut-time/ui/foundation';
+import { Badge, Button, Card, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
 import { formatMinor } from '@/features/buy-now/money';
 import { watchSummary } from '@/features/buy-now/api';
 import { usePageRead } from '@/lib/page-speed/read';
 import type { RefundDue } from '@contracts/contracts-orders/journal/after-order';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
 import { afterCopy } from './after-copy';
 import { copy } from './copy';
 import { carryOutRefund, orderWatchRead } from './read';

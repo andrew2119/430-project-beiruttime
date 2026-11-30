@@ -91,3 +91,8 @@ it('asks again in full when a write ran while a read waited for its 304', async 
   await requestValidated(list('race'));
   expect(asked(4)).toBeNull();
 });
+
+it('answers null for a 204, so an answer with nothing to say is not an outage', async () => {
+  vi.stubGlobal('fetch', vi.fn<Fetch>(async () => new Response(null, { status: 204 })));
+  await expect(request('/api/web/v1/identity/v1/accounts/refresh', { method: 'POST' })).resolves.toBeNull();
+});
