@@ -216,12 +216,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(listing-lifecycle)/seller/lifecycle/page.tsx": {
-    "sha256": "56b9b3150fed4ef5ab984152a7b44011dbe546732167d1c056697d77951bb34f",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(moderation)/operations/moderation/page.tsx": {
     "sha256": "9d866a598fe26fa500e7f0b1dbf670cf6a1ba357257bd34a71e07d4a4a994d47",
     "counts": {
