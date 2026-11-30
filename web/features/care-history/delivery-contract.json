@@ -1,0 +1,12 @@
+[
+  {
+    "route": "/care/history",
+    "file": "web/app/(service-history)/care/history/page.tsx",
+    "view": "web/features/care-history/view.tsx",
+    "kind": "reads",
+    "reason": "The customer's own finished care jobs with the shop, parts and warranty.",
+    "content": ".bt-page-body",
+    "read": "care-history.v1",
+    "proof": "owed"
+  }
+]
