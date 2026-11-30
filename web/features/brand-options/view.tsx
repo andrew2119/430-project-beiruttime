@@ -25,6 +25,8 @@ import ar from './ar.json';
 
 const kinds: Kind[] = ['color','material','dial','sophistication'];
 const KIND_ICONS = {color:<Palette/>,material:<Layers/>,dial:<CircleDot/>,sophistication:<Gem/>};
+// Tabs carry a word each so the row fits a phone; the full part names stay on the legend and details.
+const TAB_LABELS = {color:'tabColor',material:'tabMaterial',dial:'tabDial',sophistication:'tabFinishing'} as const;
 type Copy = typeof en;
 function errorCopy(error: unknown, t: Copy) {
   if (!(error instanceof ApiError)) return t.genericError;
@@ -195,7 +197,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           {awaiting.map(item=><p key={item.id} className="notice">{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</p>)}
           <ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
         </div>}
-        <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[value],icon:KIND_ICONS[value]}))}/></div>
+        <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>
         {!base||!caliber?<p className="bo-empty">{t.noSelection}</p>:<fieldset className="bo-options" disabled={busy}><legend className="sr-only">{t[kind]}</legend>
           {supported.length?<AnimatedList items={supported} getKey={option=>option.id}>{option=><div className="bo-option" data-selected={chosen===option.id} onClick={event=>{if(!busy&&option.available){setChosen(option.id);setMessage('');event.currentTarget.querySelector('input')?.focus();}}}>
             <Radio className="bo-option-title" name="brand-option" value={option.id} checked={chosen===option.id} disabled={!option.available} onChange={()=>{setChosen(option.id);setMessage('');}}>{option.label[locale]}</Radio>
