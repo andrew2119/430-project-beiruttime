@@ -44,11 +44,13 @@ for (const { locale, theme } of PREFERENCES) {
 test('an empty field on an Arabic page starts on the right, then follows what is typed', async ({ page }) => {
   await page.goto(localePath('ar', '/help'), { waitUntil: 'networkidle' });
   const search = page.locator('#help-search');
-  // A search box also reads its own text line by line, which would start an empty one on the left.
-  const reading = () => search.evaluate((node) => { const style = getComputedStyle(node); return `${style.direction} ${style.unicodeBidi}`; });
-  await expect.poll(reading).toBe('rtl isolate');
+  // Empty, the field takes the page's side; typed, it takes the side of its own text.
+  const reading = () => search.evaluate((node) => getComputedStyle(node).direction);
+  await expect.poll(reading).toBe('rtl');
   await search.fill('Omega');
-  await expect.poll(reading).toBe('ltr plaintext');
+  await expect.poll(reading).toBe('ltr');
+  await search.fill('عمر');
+  await expect.poll(reading).toBe('rtl');
   await search.fill('');
-  await expect.poll(reading).toBe('rtl isolate');
+  await expect.poll(reading).toBe('rtl');
 });
