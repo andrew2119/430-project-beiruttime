@@ -13,6 +13,7 @@ from fastapi import HTTPException, Request
 from bt_contracts_core.models import Actor, EventEnvelope
 from bt_contracts_core.errors import PublicError
 from bt_events import enqueue
+from bt_runtime import demo_seed
 from service_app.identity import limit as limit, live_actor as live_actor
 from bt_runtime.principal import CurrentPrincipal, OrganizationGrant
 
@@ -104,6 +105,13 @@ async def give_back(tx, scope: str, resets_at):
     """Stops counting one admitted attempt, only in the window that counted it."""
     await tx.execute('''UPDATE identity_auth_limits SET attempts=attempts-1
         WHERE scope=$1 AND resets_at=$2 AND attempts>0''', digest(scope), resets_at)
+
+
+async def seed_only(tx, account_id) -> bool:
+    """Whether the deploy sample-data seed created this account: it has no password and no way to sign in, so
+    password sign-in, reauthentication, password change, recovery and reset are all refused for it. By key alone,
+    so it fails closed: an id the seed's record still holds never gets a password path."""
+    return await demo_seed.recorded(tx, 'identity_accounts', {'id': account_id})
 
 
 async def audit(tx, request, actor, resource, action, outcome):
