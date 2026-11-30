@@ -1,51 +1,78 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-const state=vi.hoisted(()=>({locale:'en',session:true,status:'authenticated',query:'',page:1,inputs:[] as {onValueChange:(value:string)=>void}[],reads:[] as unknown[],error:false}));
-vi.mock('react',async()=>{
-  const actual=await vi.importActual<typeof import('react')>('react');
-  return {...actual,useState:(initial:unknown)=>typeof initial==='number'?[state.page,(value:(old:number)=>number)=>{state.page=value(state.page);}]:[state.query,(value:string)=>{state.query=value;}]};
-});
+import type { ReactNode } from 'react';
+
+const state=vi.hoisted(()=>({locale:'en',cases:[] as unknown[],next:null as number|null,checks:[] as unknown[],failure:null as null|number,reads:[] as unknown[][]}));
+vi.mock('next/navigation',()=>({usePathname:()=>'/en/operations/fraud-signals',useRouter:()=>({push:vi.fn(),replace:vi.fn(),prefetch:vi.fn()}),useSearchParams:()=>new URLSearchParams()}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
-vi.mock('@/features/identity/session',()=>({useSession:()=>state.session?{access_fingerprint:'current-access'}:null,useSessionState:()=>state.status,refreshSession:vi.fn(),authenticatedRequest:vi.fn()}));
-vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:unknown)=>{
-  state.reads.push(read);
-  return {isPending:false,isError:state.error,isFetching:false,error:null,refetch:vi.fn(),data:state.error?undefined:{total:1000,page_size:20,items:[{operation_id:'operation-0001',state:'review_required',reasons:[{kind:'exact_photo_reuse',count:1}],next_review_at:'2026-11-18T00:00:00Z'}]}};
-}}));
-vi.mock('@beirut-time/ui/foundation',async()=>{
-  const actual=await vi.importActual<typeof import('@beirut-time/ui/foundation')>('@beirut-time/ui/foundation');
-  return {...actual,Input:(props:{id:string;value:string;onValueChange:(value:string)=>void})=>{state.inputs.push(props);return <input id={props.id} value={props.value} readOnly/>;}};
+vi.mock('@/features/identity/session',()=>({
+  useSession:()=>({access_fingerprint:'current-access',principal:{actor:{subject_id:'reviewer'}}}),
+  useSessionState:()=>'authenticated',refreshSession:vi.fn(),authenticatedRequest:vi.fn()
+}));
+vi.mock('@/lib/page-speed/arrival',()=>({AnswerArrival:({children}:{children:ReactNode})=><div data-page-answer="">{children}</div>}));
+vi.mock('@/lib/page-speed/read',async()=>{
+  const {ApiError}=await vi.importActual<typeof import('@/lib/api/client')>('@/lib/api/client');
+  return {usePageRead:(read:{key:unknown[]})=>{
+    state.reads.push([...read.key]);
+    const error=state.failure?new ApiError(state.failure,'failed',''):null;
+    const data=read.key[0]==='fraud-signals.cases.v1'?{items:state.cases,next_offset:state.next}
+      :{items:state.checks,total:state.checks.length,page:1,page_size:20,binding:{organization_id:'o',subject_id:'s',watch_id:'w',source_revision:1,record_revision:0}};
+    return {isPending:false,isError:!!error,isFetching:false,error,refetch:vi.fn(),data:error?undefined:data};
+  }};
 });
-vi.mock('next/navigation',()=>({usePathname:()=>'/internal/signals'}));
 import SignalsView from './view';
-beforeEach(()=>{state.locale='en';state.session=true;state.status='authenticated';state.query='';state.page=1;state.inputs=[];state.reads=[];state.error=false;});
-it('retains filter, page, read key and exact reference across locale render boundaries',()=>{
-  renderToStaticMarkup(<SignalsView/>);
-  state.inputs[0].onValueChange('operation-0001');
-  state.page=2;
-  const english=renderToStaticMarkup(<SignalsView/>);
-  const read=state.reads.at(-1) as {key:unknown[]};
+
+const held={id:'held-case',target_kind:'listing',target_id:'listing',category:'counterfeit',status:'assigned',revision:2,assigned_to:'reviewer',created_at:'2026-11-18T00:00:00Z'};
+const check={operation_id:'operation-0001',state:'review_required',reasons:[{kind:'exact_photo_reuse',count:2}],next_review_at:'2026-11-19T00:00:00Z'};
+const render=()=>renderToStaticMarkup(<SignalsView/>);
+beforeEach(()=>{state.locale='en';state.cases=[held];state.next=null;state.checks=[check];state.failure=null;state.reads=[];});
+
+it('shows the held listing report, its warnings and the way to run a check in both languages',()=>{
+  const english=render();
+  for(const text of ['held-case','Counterfeit','Run check','Manual review required','Same photograph used on another watch','operation-0001','never prove fraud'])expect(english).toContain(text);
+  expect(state.reads).toContainEqual(['fraud-signals.v1','current-access','held-case',1]);
   state.locale='ar';
-  const arabic=renderToStaticMarkup(<SignalsView/>);
-  expect(arabic).toContain('value="operation-0001"');
-  expect(arabic).toContain('operation-0001');
-  expect(arabic).toContain('مراجعة يدوية');
-  expect(english).toContain('Manual review required');
-  expect((state.reads.at(-1) as {key:unknown[]}).key).toEqual(read.key);
-  expect(state.page).toBe(2);
+  const arabic=render();
+  for(const text of ['held-case','تقليد','شغّل الفحص','مراجعة يدوية مطلوبة','operation-0001'])expect(arabic).toContain(text);
+});
+
+it('offers only listing reports this reviewer holds, and reads no checks without one',()=>{
+  state.cases=[{...held,id:'someone-else',assigned_to:'other'},{...held,id:'message-case',target_kind:'message'},{...held,id:'closed-case',status:'decided'}];
+  for(const [locale,title] of [['en','No listing reports are assigned to you'],['ar','لا توجد بلاغات إعلانات مسندة إليك']]) {
+    state.locale=locale;state.reads=[];
+    const html=render();
+    expect(html).toContain(title);
+    expect(html).toContain(`href="/${locale}/operations/moderation"`);
+    expect(html).not.toMatch(/someone-else|message-case|closed-case/);
+    expect(state.reads.map(key=>key[0])).toEqual(['fraud-signals.cases.v1']);
+  }
+});
+
+it('keeps later pages of reports reachable when this page holds none',()=>{
+  state.cases=[];state.next=25;
+  expect(render()).toContain('Next page');
+});
+
+it('says what a check without a match does and does not show',()=>{
+  state.checks=[{...check,state:'no_observable_signal',reasons:[]}];
+  const html=render();
+  expect(html).toContain('No observable signal');
+  expect(html).toContain('does not show the listing is genuine');
+});
+
+it('separates refused access from an outage and renders no private record for either',()=>{
+  for(const [status,title] of [[403,'Access denied'],[503,'Signals unavailable']] as const) {
+    state.failure=status;
+    const html=render();
+    expect(html).toContain(title);
+    expect(html).toContain('role="alert"');
+    expect(html).not.toMatch(/held-case|operation-0001/);
+  }
+});
+
+it('remounts private records when access changes and stores nothing in the browser',()=>{
   const source=readFileSync(new URL('./view.tsx',import.meta.url),'utf8');
   expect(source).toContain('key={session.access_fingerprint}');
   expect(source).not.toMatch(/key=\{locale\}|localStorage|sessionStorage/);
-});
-it('distinguishes restoring, denied, unavailable and empty states in both languages',()=>{
-  for(const locale of ['en','ar']) {
-    state.locale=locale;state.session=false;state.status='restoring';
-    expect(renderToStaticMarkup(<SignalsView/>)).toContain('aria-busy="true"');
-    state.status='unavailable';
-    expect(renderToStaticMarkup(<SignalsView/>)).toContain('role="alert"');
-    state.status='signed-out';
-    expect(renderToStaticMarkup(<SignalsView/>)).toContain(locale==='en'?'Access denied':'الوصول مرفوض');
-    state.session=true;state.query='missing';
-    expect(renderToStaticMarkup(<SignalsView/>)).toContain(locale==='en'?'No matching signals':'لا توجد إشارات مطابقة');
-  }
 });
