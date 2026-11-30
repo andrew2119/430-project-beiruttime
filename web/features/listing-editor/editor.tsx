@@ -320,7 +320,7 @@ function DraftEditor({
         actions={[{id:"save",label:busy ? t.working : current.status==='published'?t.saveRevision:t.save,phoneLabel:t.saveShort,icon:Save,primary:true,busy,disabled:uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3),onSelect:() => void run(save)}]}
         status={<span role="status">{dirty ? t.unsaved : notice || (current.status==='published'?t.published:t.saved)}</span>}
         nav={<Segmented semantics="tabs" label={t.newListing} locale={locale === "ar" ? "ar" : "en"} value={String(step)} onValueChange={value => setStep(Number(value))}
-          options={labels.map((label, i) => {const Icon = [ClipboardList, ShieldCheck, Images, Send][i]; return {value: String(i), label, icon: <Icon />, id: `listing-step-tab-${i}`, controls: "listing-step-panel"};})} />}
+          options={labels.map((label, i) => {const Icon = [ClipboardList, ShieldCheck, Images, Send][i]; return {value: String(i), label, icon: <Icon className={Icon === Send ? "bt-directional" : undefined} />, id: `listing-step-tab-${i}`, controls: "listing-step-panel"};})} />}
       />
       {!organization &&
         session &&
@@ -857,7 +857,7 @@ function DraftEditor({
                   }
                   onClick={() => void run(publish)}
                 >
-                  <Send aria-hidden="true" />{busy ? t.publishing : t.publish}
+                  <Send className="bt-directional" aria-hidden="true" />{busy ? t.publishing : t.publish}
                 </Button>
               </div>
             </section>
@@ -899,7 +899,7 @@ function DraftEditor({
           <p className="le-aside-note">{t.emptyBody}</p>
         </aside>
       </div>
-      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <BidiReference>{entry.revision}</BidiReference></strong><p>{entry.reason}</p><p>{t.actor} <BidiReference>{entry.actor_id}</BidiReference> · <time dateTime={entry.created_at}>{formatDateTime(entry.created_at,locale,t.notSet)}</time></p><p>{t.price}: <BidiReference>{entry.before_facts.price_minor===null?t.notSet:money(entry.before_facts.price_minor)}</BidiReference><ArrowRight className="le-directional" aria-hidden="true" /><BidiReference>{entry.after_facts.price_minor===null?t.notSet:money(entry.after_facts.price_minor)}</BidiReference></p></li>)}</ul></Card>}
+      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <BidiReference>{entry.revision}</BidiReference></strong><p>{entry.reason}</p><p>{t.actor} <BidiReference>{entry.actor_id}</BidiReference> · <time dateTime={entry.created_at}>{formatDateTime(entry.created_at,locale,t.notSet)}</time></p><p>{t.price}: <BidiReference>{entry.before_facts.price_minor===null?t.notSet:money(entry.before_facts.price_minor)}</BidiReference><ArrowRight className="bt-directional" size={16} aria-hidden="true" /><BidiReference>{entry.after_facts.price_minor===null?t.notSet:money(entry.after_facts.price_minor)}</BidiReference></p></li>)}</ul></Card>}
       <footer className="le-editor-footer">
         <Button raised
           variant="outline"
@@ -910,7 +910,7 @@ function DraftEditor({
               ?.scrollTo({ top: 0, behavior: "instant" });
           }}
         >
-          {labels[(step + 1) % 4]}<ArrowRight className="le-directional" aria-hidden="true" />
+          {labels[(step + 1) % 4]}<ArrowRight className="bt-directional" size={16} aria-hidden="true" />
         </Button>
         <Button raised
           disabled={busy || uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3)}

@@ -196,6 +196,10 @@
      stays at the start. */
   :where(.bt-number-flow) { display: inline-block; direction: ltr; white-space: nowrap; line-height: 1; }
   :where([lang="ar"] .bt-number-flow:not([dir="ltr"])) { direction: rtl; }
+  /* A direction icon (an arrow, sign in or out, send) points along the reading direction: mirrored right to left.
+     The individual scale keeps any transform the icon already has. */
+  :where(.bt-directional) { display: inline-block; }
+  :where([dir="rtl"] .bt-directional) { scale: -1 1; }
   :where(.bt-number-flow-run) { display: inline-block; font-kerning: none; padding-block: calc(round(nearest, calc(var(--number-flow-mask-height, 0.25em) / 2), 1px) * 2); }
   :where(.bt-scroll-content) { min-inline-size: 0; overflow-wrap: anywhere; }
   :where(.bt-fold-body) { min-inline-size: 0; padding-block: var(--bt-space-3); }

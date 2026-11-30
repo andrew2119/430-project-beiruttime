@@ -33,7 +33,7 @@ export function ShellProfile({locale,path}: {locale:Locale;path:string}) {
     <LocaleControl locale={locale}/>
     <ShellInstall locale={locale}/>
     {state === 'unavailable' && <State kind="error" headingLevel={3} title={t.unavailable} body={t.keepBrowsing}><Button variant="ghost" className="bt-destination bt-destination-foot" onClick={()=>void refreshSession().catch(()=>toast.error(t.unavailable))}><RotateCw className="bt-shell-foot-glyph" aria-hidden="true"/>{t.retry}</Button></State>}
-    {(session || revokeFailed || pending) && <Button variant="ghost" className="bt-destination bt-destination-foot" busy={pending} onClick={async()=>{setPending(true);try {await signOut();setRevokeFailed(false);} catch {setRevokeFailed(true);toast.error(t.signOutError);} finally {setPending(false);}}}><LogOut className="bt-shell-foot-glyph" aria-hidden="true"/>{t.signOut}</Button>}
+    {(session || revokeFailed || pending) && <Button variant="ghost" className="bt-destination bt-destination-foot" busy={pending} onClick={async()=>{setPending(true);try {await signOut();setRevokeFailed(false);} catch {setRevokeFailed(true);toast.error(t.signOutError);} finally {setPending(false);}}}><LogOut className="bt-shell-foot-glyph bt-directional" aria-hidden="true"/>{t.signOut}</Button>}
   </div>;
 }
 const TOPBAR_COPY = {en:{signIn:'Sign in'},ar:{signIn:'دخول'}} as const;
