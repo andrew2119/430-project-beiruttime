@@ -1,7 +1,7 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DocumentHost, Element } from '../../../tests/lanes/L16/L10/native-host';
+import { DocumentHost, Element } from '../../tests/native-host';
 import type { QualityStanding } from '@contracts/contracts-service/authorized-work/v1';
 import en from './en.json';
 import ar from './ar.json';
@@ -131,7 +131,7 @@ describe('recording a quality check', () => {
   });
 
   it('offers no further check of passed work', async () => {
-    await show(standing({ status: 'passed', blocked: 'already_passed' }));
+    const shown = await show(standing({ status: 'passed', blocked: 'already_passed' }));
     expect(state.buttons.has(en.qualitySave)).toBe(false);
     expect(read(shown.page)).toContain(en.quality_passed);
   });

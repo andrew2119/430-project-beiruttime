@@ -13,7 +13,8 @@ AUDIENCE = 'service-operations'
 def clients(app):
     if not hasattr(app.state, 'l19_case_clients'):
         app.state.l19_case_clients = {'identity': DependencyClient(
-            'identity', os.getenv('BT_IDENTITY_URL', 'http://identity:8000'), timeout=1.2, concurrency=4)}
+            'identity', os.getenv('BT_IDENTITY_URL') or os.getenv('IDENTITY_API_URL') or 'http://identity:8000',
+            timeout=1.2, concurrency=4)}
     return app.state.l19_case_clients
 
 

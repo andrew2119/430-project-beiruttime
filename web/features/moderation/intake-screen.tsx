@@ -5,7 +5,7 @@ import { FormSelect } from '../business/form-select';
 import businessEn from '../business/en.json';
 import businessAr from '../business/ar.json';
 import { normalizeDigits } from '@beirut-time/i18n';
-import { formatDateTime } from '@beirut-time/ui/foundation';
+import { formatDateTime, formatNumber } from '@beirut-time/ui/foundation';
 import { businessNamesRead } from '../authorized-work/read';
 import { usePageRead } from '@/lib/page-speed/read';
 import { ApiError } from '@/lib/api/client';
@@ -29,7 +29,7 @@ export default function IntakeScreen({token,organizations}:{token:string;organiz
   const names=usePageRead(organizations.length?businessNamesRead(organizations.join(',')):null).data;
   // Workshop intake belongs to the teams of onboarded brands and dealers; anyone else is told the site has no business sign-up.
   if(!organizations.length){const copy=businessCopy(locale);return <FeatureFrame title="intake" intro="intakeIntro"><State title={copy.intakeMembersOnly} body={copy.intakeMembersOnlyBody}><p>{copy.joinAsk}</p></State></FeatureFrame>;}
-  return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{organizations.map((id,index)=><option key={id} value={id}>{names?.[id]?businessLabel(names[id],locale):`${t('organization')} ${new Intl.NumberFormat(locale).format(index+1)}`}</option>)}</FormSelect></label></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
+  return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{organizations.map((id,index)=><option key={id} value={id}>{names?.[id]?businessLabel(names[id],locale):`${t('organization')} ${formatNumber(index+1,locale)}`}</option>)}</FormSelect></label></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
 }
 
 function OrganizationIntake({token,organizationId}:{token:string;organizationId:string}) {
@@ -84,7 +84,7 @@ function IntakeForm({token,id,data,query,jobs,onSave}:{token:string;id:string|nu
   const arrival=data?.custody_receipt_id??job?.custody_receipt_id??null;
   // A lapsed job takes no new intake.
   const open=jobs.items.filter(row=>row.payment_state!=='expired'&&row.payment_state!=='expired_review');
-  return <Card className="pg-detail-arrive"><h2>{t(id?'intake':'newIntake')}</h2>{data&&<><p className="ops-muted">{t('revision')} {new Intl.NumberFormat(locale).format(data.revision)}</p><StatusBadge>{t(data.state)}</StatusBadge><p>{t(data.diagnosis_allowed?'diagnosisAllowed':'diagnosisNotAllowed')}</p>{data.state==='received'&&data.custody_verification!=='current'&&<p className="ops-policy">{t('custodyNotCurrent')}</p>}</>}
+  return <Card className="pg-detail-arrive"><h2>{t(id?'intake':'newIntake')}</h2>{data&&<><p className="ops-muted">{t('revision')} {formatNumber(data.revision,locale)}</p><StatusBadge>{t(data.state)}</StatusBadge><p>{t(data.diagnosis_allowed?'diagnosisAllowed':'diagnosisNotAllowed')}</p>{data.state==='received'&&data.custody_verification!=='current'&&<p className="ops-policy">{t('custodyNotCurrent')}</p>}</>}
     <form className="ops-form" onSubmit={save} autoComplete="off" aria-busy={command.pending}><fieldset className="ops-form-fields" disabled={command.pending}>{id?<p>{t('order_id')}: <bdi>{job?jobLabel(job,locale,t):jobs.loading?'…':t('intakeJobOlder')}</bdi></p>
     :<><label>{t('order_id')}<FormSelect value={form.order_id} onChange={e=>setForm({...form,order_id:e.target.value,custody_receipt_id:jobs.items.find(row=>row.id===e.target.value)?.custody_receipt_id??null})}><option value="">{t('intakeChooseJob')}</option>{open.map(row=><option key={row.id} value={row.id}>{jobLabel(row,locale,t)}</option>)}</FormSelect></label>
       <LoadState loading={jobs.loading} error={jobs.error} refresh={jobs.refresh}/>{!jobs.loading&&!jobs.error&&!open.length&&<p className="ops-muted">{t('intakeNoJobs')}</p>}</>}
