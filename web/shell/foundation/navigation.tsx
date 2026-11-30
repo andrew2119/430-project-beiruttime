@@ -20,8 +20,10 @@ function permitted(entries:NavEntry[],roles:readonly Role[]) {
   return entries.filter(entry=>!FOOTER_IDS.includes(entry.id) && entry.roles.some(role=>role === 'public' || roles.includes(role)));
 }
 /** Pages with no row of their own, and the row each one is part of. Where a
- * page names several, the first row the person has wins. */
-const PART_OF: readonly (readonly [string,string])[] = [['/care','/services'],['/passports','/watches'],['/sellers','/watches'],['/questions','/watches'],['/reviews','/watches'],['/cancellations','/checkout'],['/seller/lifecycle','/seller/listings'],['/seller/payout-recipient','/seller/dashboard'],['/operations','/operations/dashboard'],['/help','/about'],['/sell','/operations/dashboard'],['/sell','/seller/listings'],['/sell','/seller/verification']];
+ * page names several, the first row the person has wins. A seller page has no
+ * entry: the menu cannot tell a business from a private seller without reading
+ * the profile, so it marks no row there. */
+const PART_OF: readonly (readonly [string,string])[] = [['/care','/services'],['/passports','/watches'],['/questions','/watches'],['/reviews','/watches'],['/cancellations','/checkout'],['/seller/lifecycle','/seller/listings'],['/seller/payout-recipient','/seller/dashboard'],['/operations','/operations/dashboard'],['/help','/about'],['/sell','/operations/dashboard'],['/sell','/seller/listings'],['/sell','/seller/verification']];
 const under = (path:string,address:string) => path === address || path.startsWith(`${address}/`);
 /** The one row a page belongs to: its own address, else the most specific row
  * whose address it sits under, else the row it is part of. It returns the row

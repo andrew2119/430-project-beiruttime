@@ -30,13 +30,13 @@ type Sent = { operation_id: string; device_id: string; action: 'opt_in' | 'revok
 
 /** Signs the buyer in, answers the inbox and keeps one device; `fail` turns saving into an outage. */
 async function serve(page: Page) {
-  const kept = { state: 'unbound', revision: 0, fail: false, refuse: '', sent: [] as Sent[] };
+  const kept = { state: 'unbound', revision: 0, fail: false, refuse: '', delivery: '' as '' | 'on' | 'off', sent: [] as Sent[] };
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url()), key = `${request.method()} ${url.pathname}`;
     let body: unknown = key === `POST ${api}/identity/v1/accounts/refresh` ? session
       : key === `GET ${inbox}` ? { items: [notice], unread_count: 1, total_count: 1, next_cursor: null }
       : key === `GET ${inbox}/preferences` ? { optional_enabled: true, revision: 1 }
-      : key === `GET ${push}/config` ? { application_server_key: 'BJ-synthetic-key' }
+      : key === `GET ${push}/config` ? { application_server_key: 'BJ-synthetic-key', ...(kept.delivery ? { delivery: kept.delivery } : {}) }
       : url.pathname.startsWith(`${push}/devices/`) ? { state: kept.state, revision: kept.revision }
       : null;
     if (key === `POST ${push}/devices`) {
@@ -90,6 +90,8 @@ for (const viewport of SCREENS) for (const { locale, theme } of PREFERENCES) tes
     const remove = main.getByRole('button', { name: device.revoke, exact: true });
     await expect(main.getByText(device.unbound, { exact: true })).toBeVisible();
     await expect(remove).toBeDisabled();
+    // This site has not switched sending on, so the page says so.
+    await expect(main.getByText(device.note, { exact: true })).toBeVisible();
     await picture(page, testInfo, `device-notices-unbound-${tag}`);
 
     await enable.click();
@@ -107,6 +109,26 @@ for (const viewport of SCREENS) for (const { locale, theme } of PREFERENCES) tes
     expect(kept.sent.map(sent => sent.action)).toEqual(['opt_in', 'revoke', 'rebind']);
     expect(new Set(kept.sent.map(sent => sent.device_id)).size).toBe(1);
     expect(kept.sent[1].subscription).toBeNull();
+  });
+
+  test(`says alerts are on and drops the permission hint once connected in ${locale} ${theme}`, async ({ page, context, baseURL }, testInfo) => {
+    await chooseTheme(context, baseURL!, theme);
+    await browserAnswers(page, 'granted');
+    const kept = await serve(page);
+    kept.delivery = 'on';
+    await page.goto(`/${locale}/notification-devices`);
+    const main = page.getByRole('main');
+    await expect(main.getByText(device.noteOn, { exact: true })).toBeVisible();
+    await expect(main.getByText(device.note, { exact: true })).toHaveCount(0);
+    await expect(main.getByText(device.ready, { exact: true })).toBeVisible();
+    await main.getByRole('button', { name: device.enable, exact: true }).click();
+    await expect(main.getByText(device.active, { exact: true })).toBeVisible();
+    // After a reload the connected device no longer says the browser will ask for permission.
+    await page.reload();
+    await expect(main.getByText(device.active, { exact: true })).toBeVisible();
+    await expect(main.getByText(device.noteOn, { exact: true })).toBeVisible();
+    await expect(main.getByText(device.ready, { exact: true })).toHaveCount(0);
+    await picture(page, testInfo, `device-notices-alerts-on-${tag}`);
   });
 
   test(`a refused permission leaves the notice in the inbox in ${locale} ${theme}`, async ({ page, context, baseURL }, testInfo) => {
