@@ -99,7 +99,7 @@ async function step(row, name, work) {
     let timer;
     try {
         await Promise.race([work(record.facts), new Promise((_, fail) => {
-            timer = setTimeout(() => fail(new Error('step took too long')), row === 'BC' ? 400000 : 100000);
+            timer = setTimeout(() => fail(new Error('step took too long')), ['BC', 'C1'].includes(row) ? 400000 : 100000);
         })]);
     } catch (error) {
         record.problems.push(`${name}: ${clip(error.message, 400)}`);
@@ -112,7 +112,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F42'];
+const focus = ['C1'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -690,6 +690,125 @@ for (const name of ['operations/inspections', 'deliveries', 'deliveries/00000000
         await picture(page, 'F30', shot);
     });
 }
+
+// Catalogue part 1 on the demo, signed out: every listed watch, four watch pages, a search, image credits.
+const fileOf = (src) => {
+    try {
+        const url = new URL(src, DEMO);
+        const inner = url.searchParams.get('url');
+        return decodeURIComponent((inner || url.pathname).split('?')[0]).split('/').pop();
+    } catch { return src; }
+};
+const demoGo = async (page, path) => {
+    const response = await page.goto(DEMO + path, {waitUntil: 'domcontentloaded', timeout: 30000});
+    await settle(page);
+    return response?.status();
+};
+const shared = (page) => page.evaluate(() => ({
+    dir: document.documentElement.getAttribute('dir'), lang: document.documentElement.getAttribute('lang'),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    footer: (document.querySelector('footer')?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200),
+    notes: [...new Set((document.body.innerText.match(/[^\n]*(not affiliated|بلا ارتباط|غير تابع)[^\n]*/gi) || []).map((line) => line.trim()))].slice(0, 6),
+}));
+const photos = (page, scope) => page.evaluate((selector) => [...document.querySelectorAll(`${selector} img`)].map((image) => ({
+    src: image.currentSrc || image.src, alt: image.alt, loaded: image.complete && image.naturalWidth > 0,
+    width: image.naturalWidth})), scope);
+const scrollAll = async (page) => {
+    for (let pass = 0; pass < 40; pass += 1) {
+        const more = await page.evaluate(() => {
+            const panes = [document.scrollingElement, ...[...document.querySelectorAll('body *')].filter((node) =>
+                node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY))];
+            let moved = false;
+            for (const pane of panes) {
+                const before = pane.scrollTop;
+                pane.scrollTop = before + innerHeight * 0.8;
+                if (pane.scrollTop > before) moved = true;
+            }
+            return moved;
+        });
+        await page.waitForTimeout(350);
+        if (!more) break;
+    }
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => { document.scrollingElement.scrollTop = 0; document.querySelectorAll('body *').forEach((node) => { if (node.scrollTop) node.scrollTop = 0; }); });
+};
+let listed = [];
+await journey('C1', 'list', async (page, facts) => {
+    facts.status = await demoGo(page, `/${language}/watches`);
+    const pages = facts.pages = [];
+    for (let number = 1; number <= 10; number += 1) {
+        await scrollAll(page);
+        const here = await page.locator('.discovery-listing').evaluateAll((nodes) => nodes.map((node) => ({
+            text: node.innerText.replace(/\s+/g, ' ').trim().slice(0, 240),
+            title: (node.querySelector('h2, h3')?.innerText || '').trim(),
+            href: node.querySelector('a[href*="/watches/"]')?.getAttribute('href') || null,
+            images: [...node.querySelectorAll('img')].map((image) => ({src: image.currentSrc || image.src, loaded: image.complete && image.naturalWidth > 0})),
+        })));
+        listed.push(...here);
+        pages.push({address: page.url().replace(DEMO, ''), cards: here.length, total: await lines(page, /(Total matching|إجمالي|watches|ساعة)/i, 3), ...(await shared(page))});
+        await picture(page, 'C1', `list-${number}`);
+        const forward = page.locator('.discovery-pagination a').filter({hasText: /Next|التالي/});
+        if (!(await forward.count())) break;
+        await forward.first().click();
+        await settle(page);
+    }
+    facts.cards = listed.length;
+    facts.noPhoto = listed.filter((card) => !card.images.some((image) => image.loaded)).map((card) => card.title || card.text.slice(0, 60));
+    facts.sampleTitles = listed.filter((card) => /sample|demo|تجريبي/i.test(card.title)).map((card) => card.title);
+    facts.noPrice = listed.filter((card) => !/(USD|\$|دولار)/.test(card.text)).map((card) => card.title || card.text.slice(0, 60));
+    facts.files = [...new Set(listed.flatMap((card) => card.images.map((image) => fileOf(image.src))))];
+    facts.titles = listed.map((card) => card.title);
+}, {serviceWorkers: 'block'});
+let creditFiles = [];
+await journey('C1', 'credits', async (page, facts) => {
+    facts.status = await demoGo(page, `/${language}/image-credits`);
+    await scrollAll(page);
+    const all = await photos(page, 'main');
+    creditFiles = [...new Set(all.map((image) => fileOf(image.src)))];
+    facts.photos = all.length;
+    facts.notLoaded = all.filter((image) => !image.loaded).map((image) => fileOf(image.src));
+    facts.start = clip(await text(page), 300);
+    Object.assign(facts, await shared(page));
+    await picture(page, 'C1', 'credits');
+});
+await journey('C1', 'coverage', async (page, facts) => {
+    const used = [...new Set(listed.flatMap((card) => card.images.map((image) => fileOf(image.src))))];
+    facts.used = used.length;
+    facts.credited = creditFiles.length;
+    facts.uncredited = used.filter((file) => !creditFiles.includes(file));
+});
+const spread = listed.filter((card) => card.href);
+const chosen = [...new Set([0, Math.floor(spread.length / 3), Math.floor(2 * spread.length / 3), spread.length - 1])]
+    .filter((index) => index >= 0 && index < spread.length).map((index) => spread[index]);
+for (const [index, card] of chosen.entries()) {
+    await journey('C1', `watch-${index + 1}`, async (page, facts) => {
+        const path = card.href.startsWith('http') ? new URL(card.href).pathname : card.href;
+        const key = `watch-${index + 1}`;
+        const status = await demoGo(page, path);
+        await scrollAll(page);
+        const all = await photos(page, 'main');
+        const title = (await page.locator('main h1').first().innerText().catch(() => '')).trim();
+        facts[key] = {path, status, title, photos: all.length, loaded: all.filter((image) => image.loaded).length,
+            files: [...new Set(all.map((image) => fileOf(image.src)))],
+            uncredited: [...new Set(all.map((image) => fileOf(image.src)))].filter((file) => creditFiles.length && !creditFiles.includes(file)),
+            sample: /sample|demo|تجريبي/i.test(title), price: await lines(page, /(USD|\$)/, 4), start: clip(await text(page), 300), ...(await shared(page))};
+        await picture(page, 'C1', key);
+    }, {serviceWorkers: 'block'});
+}
+await journey('C1', 'search', async (page, facts) => {
+    const word = (listed.find((card) => card.title)?.title || 'watch').split(/\s+/)[0];
+    facts.word = word;
+    facts.status = await demoGo(page, `/${language}/watches?q=${encodeURIComponent(word)}`);
+    await scrollAll(page);
+    const found = await page.locator('.discovery-listing').evaluateAll((nodes) => nodes.map((node) => ({
+        title: (node.querySelector('h2, h3')?.innerText || '').trim(),
+        photo: [...node.querySelectorAll('img')].some((image) => image.complete && image.naturalWidth > 0)})));
+    facts.found = found.length;
+    facts.titles = found.map((card) => card.title).slice(0, 30);
+    facts.total = await lines(page, /(Total matching|إجمالي)/i, 3);
+    Object.assign(facts, await shared(page));
+    await picture(page, 'C1', 'search');
+}, {serviceWorkers: 'block'});
 
 // Pull 377: the shared toggle and tab row on the pages a visitor reaches.
 for (const name of ['customize', 'business', 'prices', 'help', 'care/reduction', 'settings']) {
