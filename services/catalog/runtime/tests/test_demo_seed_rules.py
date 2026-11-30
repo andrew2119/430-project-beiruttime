@@ -509,9 +509,10 @@ def test_a_catalogue_watch_is_listed_by_its_profile_s_staff_with_its_public_fact
     private = catalogue_listing(monkeypatch, seller="private", way="buy-now", included=[])
     assert (private.holder, drafts.label(private)) == ("seller", "Demonstration private seller")
     assert drafts.facts(private).no_documents and drafts.facts(private).sale_mode == "fixed_price"
-    for wrong in ({"way": "auction"}, {"way": "swap"}):
-        with pytest.raises(ValueError):
-            catalogue_listing(monkeypatch, **wrong)
+    auction = catalogue_listing(monkeypatch, way="auction")
+    assert drafts.facts(auction).sale_mode == "auction" and incomplete(drafts.facts(auction), 1) == []
+    with pytest.raises(ValueError):
+        catalogue_listing(monkeypatch, way="swap")
     monkeypatch.setattr(demo_catalogue, "WATCHES", (CATALOGUE_WATCH, CATALOGUE_WATCH))
     with pytest.raises(ValueError):
         demo_seed.catalogue()
