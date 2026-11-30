@@ -4,7 +4,7 @@ import { Button, ButtonLink, Checkbox, Input, Radio, State, Textarea, formatNumb
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { sendDiagnosis, type Diagnosis, type DiagnosisLine } from './read';
-import { copyFor } from './words';
+import { copyFor, comma } from './words';
 
 const MAX_LINES = 40;
 const blank: DiagnosisLine = { label: '', kind: 'labor', mandatory: true };
@@ -19,21 +19,21 @@ export const priceHref = (locale: string, organization: string, saved: Diagnosis
 })}`;
 
 /** The shop writes what it found and the work it proposes, then sends its price for that work. */
-export default function RequestDiagnosis({ fingerprint, organization, request, saved, onSaved }:
-  { fingerprint: string; organization: string; request: string; saved?: Diagnosis; onSaved: () => void }) {
+export default function RequestDiagnosis({ fingerprint, organization, request, revision, saved, onSaved }:
+  { fingerprint: string; organization: string; request: string; revision: number; saved?: Diagnosis; onSaved: () => void }) {
   const locale = useLocale(); const t = copyFor(locale);
-  const [draft, setDraft] = useState<{ diagnosis: string; lines: DiagnosisLine[] } | null>(null);
+  const [draft, setDraft] = useState<{ base: number; asked: number; diagnosis: string; lines: DiagnosisLine[] } | null>(null);
   const [busy, setBusy] = useState(false); const [problem, setProblem] = useState('');
   const write = () => {
     setProblem('');
-    setDraft(saved ? { diagnosis: saved.diagnosis, lines: saved.lines.map(({ label, kind, mandatory }) => ({ label, kind, mandatory })) }
-      : { diagnosis: '', lines: [blank] });
+    setDraft(saved ? { base: saved.revision, asked: revision, diagnosis: saved.diagnosis, lines: saved.lines.map(({ label, kind, mandatory }) => ({ label, kind, mandatory })) }
+      : { base: 0, asked: revision, diagnosis: '', lines: [blank] });
   };
   if (!draft) return <div className="bt-work-arrival">
     <p className="bt-text"><strong>{!saved ? t.requestNext : saved.current ? t.diagnosisSaved : t.diagnosisOutdated}</strong></p>
     {saved && <>
-      <p className="bt-text">{saved.diagnosis}</p>
-      <ul>{saved.lines.map(line => <li key={line.id} className="bt-text">{line.label}, {line.kind === 'part' ? t.linePart : t.lineLabor}, {line.mandatory ? t.lineRequired : t.lineOptional}</li>)}</ul>
+      <p className="bt-text"><bdi>{saved.diagnosis}</bdi></p>
+      <ul className="bt-work-lines">{saved.lines.map(line => <li key={line.id} className="bt-text"><bdi>{line.label}</bdi>{comma(locale)}{line.kind === 'part' ? t.linePart : t.lineLabor}{comma(locale)}{line.mandatory ? t.lineRequired : t.lineOptional}</li>)}</ul>
     </>}
     <div className="bt-work-pages">
       {saved?.current && <ButtonLink raised href={priceHref(locale, organization, saved)}>{t.sendPrice}</ButtonLink>}
@@ -43,11 +43,15 @@ export default function RequestDiagnosis({ fingerprint, organization, request, s
   const change = (index: number, line: Partial<DiagnosisLine>) =>
     setDraft({ ...draft, lines: draft.lines.map((row, at) => at === index ? { ...row, ...line } : row) });
   const complete = draft.diagnosis.trim() !== '' && draft.lines.every(line => line.label.trim() !== '') && draft.lines.some(line => line.mandatory);
+  // Someone else saved since this entry was started: it is shown before anything can replace it.
+  const moved = saved !== undefined && saved.revision !== draft.base;
+  // So is a request the customer has changed: the writer says the entry still answers it.
+  const asked = draft.asked !== revision;
   const save = async () => {
     setBusy(true); setProblem('');
     try {
       await sendDiagnosis(fingerprint, organization, request, JSON.stringify({
-        expected_revision: saved?.revision ?? 0, diagnosis: draft.diagnosis.trim(),
+        expected_revision: draft.base, case_revision: draft.asked, diagnosis: draft.diagnosis.trim(),
         lines: draft.lines.map(line => ({ ...line, label: line.label.trim() })),
       }));
       setDraft(null); onSaved();
@@ -71,9 +75,15 @@ export default function RequestDiagnosis({ fingerprint, organization, request, s
       {draft.lines.length > 1 && <Button raised variant="outline" onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, at) => at !== index) })}>{t.removeLine}</Button>}
     </fieldset>)}
     {draft.lines.length < MAX_LINES && <Button raised variant="outline" onClick={() => setDraft({ ...draft, lines: [...draft.lines, blank] })}>{t.addLine}</Button>}
-    {problem && <State kind="error" title={String(t[problem as keyof typeof t])} body={t.diagnosisKept} headingLevel={3}/>}
+    {problem && !moved && !asked && <State kind="error" title={String(t[problem as keyof typeof t])} body={t.diagnosisKept} headingLevel={3}/>}
+    {moved && <State kind="error" title={t.diagnosisNewer} body={saved.diagnosis} headingLevel={3}>
+      <Button raised variant="outline" onClick={write}>{t.diagnosisUseNewer}</Button>
+    </State>}
+    {asked && <State kind="error" title={t.diagnosisRequestMoved} body={t.diagnosisKept} headingLevel={3}>
+      <Button raised variant="outline" onClick={() => { setProblem(''); setDraft({ ...draft, asked: revision }); }}>{t.diagnosisKeepWriting}</Button>
+    </State>}
     <div className="bt-work-pages">
-      <Button raised disabled={busy || !complete} onClick={() => void save()}>{t.saveDiagnosis}</Button>
+      <Button raised disabled={busy || !complete || moved || asked} onClick={() => void save()}>{t.saveDiagnosis}</Button>
       <Button raised variant="outline" onClick={() => setDraft(null)}>{t.cancel}</Button>
     </div>
   </fieldset>;

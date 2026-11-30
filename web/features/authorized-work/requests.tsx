@@ -1,19 +1,22 @@
 'use client';
 import { useState } from 'react';
-import { Button, Card, Skeleton, State } from '@beirut-time/ui/foundation';
+import { requestReference } from './reference';
+import { Button, Card, Skeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
 import { requestsRead, diagnosesRead } from './read';
 import RequestDiagnosis from './diagnosis';
-import { copyFor, dated, isAccessDenied } from './words';
+import { copyFor, isAccessDenied } from './words';
 
 /** Customers who chose this shop on the services page. The shop is not told who they are. */
 export default function CustomerRequests({ fingerprint, organization }: { fingerprint: string; organization: string }) {
   const locale = useLocale(); const t = copyFor(locale);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const page = usePageRead(requestsRead(fingerprint, organization, cursors.at(-1) ?? null));
-  const diagnoses = usePageRead(diagnosesRead(fingerprint, organization));
-  if (isAccessDenied(page.error)) return null;
+  const asked = (page.data?.items ?? []).filter(row => row.purpose !== 'customization').map(row => row.id).join(',');
+  const diagnoses = usePageRead(asked ? diagnosesRead(fingerprint, organization, asked) : null);
+  // Either refusal wins over whatever was loaded or being written.
+  if (isAccessDenied(page.error) || isAccessDenied(diagnoses.error)) return null;
   if (page.isPending && !page.data) return <State kind="loading" title={t.requests} body={t.requestsLoading}/>;
   if (page.isError || !page.data) return <State kind="error" title={t.requests} body={t.requestsUnavailable}><Button raised onClick={() => void page.refetch()}>{t.retry}</Button></State>;
   return <section aria-label={t.requests} className="bt-work-jobs">
@@ -21,10 +24,12 @@ export default function CustomerRequests({ fingerprint, organization }: { finger
     {page.data.items.length === 0 ? <State title={t.requestsEmpty} body={t.requestsEmptyBody} headingLevel={3}/> : <ul>
       {page.data.items.map(request => <li key={request.id}><Card>
         <h3 className="bt-heading">{request.purpose === 'customization' ? t.requestPersonal : t.requestService}</h3>
-        <p className="bt-text">{t.requestDate}: <time dateTime={request.chosen_at}>{dated(locale, request.chosen_at)}</time></p>
+        <p className="bt-text">{t.requestDate}: <time dateTime={request.chosen_at}>{formatDateTime(request.chosen_at, locale)}</time></p>
+        <p className="bt-text">{t.reference}: <bdi>{requestReference(request.id)}</bdi></p>
         {request.purpose === 'customization' ? <p className="bt-text">{t.requestPersonalNext}</p>
           : diagnoses.data ? <RequestDiagnosis fingerprint={fingerprint} organization={organization} request={request.id}
-              saved={diagnoses.data.items.find(row => row.case_id === request.id)} onSaved={() => void diagnoses.refetch()}/>
+              revision={request.revision} saved={diagnoses.data.items.find(row => row.case_id === request.id)}
+              onSaved={() => { void page.refetch(); void diagnoses.refetch(); }}/>
           : diagnoses.isError ? <State kind="error" title={t.diagnosisText} body={t.requestsUnavailable} headingLevel={3}><Button raised onClick={() => void diagnoses.refetch()}>{t.retry}</Button></State>
           : <Skeleton/>}
       </Card></li>)}
