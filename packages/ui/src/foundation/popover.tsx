@@ -21,9 +21,8 @@ export function popoverTriggerAttributes({label,disabled,ref,id,className,role,r
     onPointerDown:(event:PointerEvent<HTMLButtonElement>)=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');},
     onKeyDown:(event:KeyboardEvent<HTMLButtonElement>)=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}};
 }
-export function PopoverTrigger({children,asChild = false,...props}:PopoverTriggerProps & {asChild?:boolean}) {
+export function PopoverTrigger({children,...props}:PopoverTriggerProps) {
   const state = useSurface();
-  if (asChild) return <PopoverBareTrigger asChild id={props.id ?? state.triggerId} aria-controls={props.controls ?? state.contentId}>{children}</PopoverBareTrigger>;
   return <Primitive.Trigger {...popoverTriggerAttributes(props,state)}>{children}</Primitive.Trigger>;
 }
 /** A trigger with no look of its own, for a caller's own child: it only records
