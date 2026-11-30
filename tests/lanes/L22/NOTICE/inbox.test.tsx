@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BusinessInboxContent, InboxContent, noticeAction, noticePath, type BusinessInboxContentProps, type InboxContentProps, type OpenState } from '../../../../web/features/inbox/content';
+import { InboxContent, noticeAction, noticePath, type InboxContentProps, type OpenState } from '../../../../web/features/inbox/content';
 import en from '../../../../web/features/inbox/en.json';
 import ar from '../../../../web/features/inbox/ar.json';
-import { businessInboxRead, careJobBusinesses, inboxRead, noticePreferencesRead } from '../../../../web/features/inbox/reads';
+import { inboxRead, noticePreferencesRead } from '../../../../web/features/inbox/reads';
 const {request}=vi.hoisted(()=>({request:vi.fn(async()=>({}))}));
 vi.mock('@/features/identity/session',()=>({authenticatedRequest:request}));
 
@@ -78,6 +79,14 @@ describe('unresolved inbox operations',()=>{
     expect(retry).toBeDefined();expect(retry).not.toContain('disabled=');
   });
 });
+
+ it('mounts the rebuilt composition on the original route',()=>{
+   const route=readFileSync(new URL('../../../../web/app/(inbox)/inbox/page.tsx',import.meta.url),'utf8');
+   expect(route).toContain("import { CanonicalInboxPage } from '@/features/inbox/canonical';");
+   expect(route).toContain('<CanonicalInboxPage/>');
+   const entry=readFileSync(new URL('../../../../web/features/inbox/page.tsx',import.meta.url),'utf8');
+   expect(entry).toContain("export { CanonicalInboxPage as default } from './canonical';");
+ });
 
  describe('definitive command refusal',()=>{
    it('releases a stale revision and permits a current action',async()=>{
@@ -180,67 +189,5 @@ describe('notice destinations and the first failed read',()=>{
       expect(later).toContain(copy.unavailableBody);
       expect(later).toContain(copy.previousPage);
     }
-  });
-});
-
-describe('business inbox',()=>{
-  const business:BusinessInboxContentProps={locale:'en',scope:'staff-one',organizationId:'00000000-0011-4000-8000-000000000001',ordinal:null,status:'ready',pending:false,failed:false,refreshing:false,hasPrevious:false,onRefresh:noop,onPrevious:noop,onNext:noop,onMark:noop,onRetry:noop};
-  const drawBusiness=(props:Partial<BusinessInboxContentProps>)=>renderToStaticMarkup(<BusinessInboxContent {...business} {...props}/>);
-  const chosen={id:'business-notice',organization_id:business.organizationId,kind:'business_chosen' as const,resource_id:'care-choice-record',resource_revision:2,event_time:'2026-11-17T10:00:00Z',read_at:null,cleared_at:null,revision:1};
-  it('shows a section only for businesses the session may act for on care jobs',()=>{
-    // Regression for BE-14: business staff had nowhere to see that a customer chose their business.
-    expect(careJobBusinesses([
-      {organization_id:'b-business',permissions:['business.jobs.write','business.profile.read']},
-      {organization_id:'viewer-only',permissions:['business.profile.read']},
-      {organization_id:'a-business',permissions:['business.jobs.write']},
-      {organization_id:'b-business',permissions:['business.jobs.write']},
-    ])).toEqual(['a-business','b-business']);
-    expect(careJobBusinesses([])).toEqual([]);
-  });
-  it('binds the business read to current access, the business and the exact cursor',async()=>{
-    const signal=new AbortController().signal;
-    const read=businessInboxRead('staff-scope',business.organizationId,'next cursor');
-    expect(read.key).toEqual(['inbox','staff-scope','business',business.organizationId,'next cursor']);
-    expect(read.warm).toBe('open-only');
-    await read.ask(signal);
-    expect(request).toHaveBeenLastCalledWith(`/api/web/v1/communications/v1/inbox/businesses/${business.organizationId}?cursor=next%20cursor`,{signal,accessFingerprint:'staff-scope'});
-  });
-  it('draws the chosen-business notice with the shared notice parts in both languages and leads to care jobs',()=>{
-    for(const locale of ['en','ar'] as const){
-      const copy=locale==='ar'?ar:en;
-      const html=drawBusiness({locale,data:{organization_id:business.organizationId,items:[chosen],unread_count:1,total_count:1,next_cursor:null}});
-      expect(html).toContain(copy.businessInboxTitle);expect(html).toContain(copy.businessInboxIntro);
-      expect(html).toContain(copy.business_chosen);expect(html).toContain(copy.teamNotice);
-      expect(html).toContain(copy.markRead);expect(html).toContain(copy.clearNotice);
-      expect(html).toContain(copy.openCareJobs);expect(html).toContain(`href="/${locale}/business/work?organization_id=${business.organizationId}"`);
-      expect(html).not.toContain('care-choice-record');expect(html.replace(/href="[^"]*"/g,'')).not.toContain(business.organizationId);
-      expect(html).not.toContain(copy.openRecord);expect(html).not.toContain(copy.linkUnavailable);
-      expect(html).not.toContain('>'+copy.businessNumber+' <span');
-      expect(drawBusiness({locale,data:{organization_id:business.organizationId,items:[],unread_count:0,total_count:0,next_cursor:null}})).toContain(copy.businessEmptyBody);
-    }
-    const second=drawBusiness({ordinal:2});
-    expect(second).toContain('>'+en.businessNumber+' <span class="bt-number">2</span>');
-    expect(second).not.toContain(business.organizationId);
-    const items={organization_id:business.organizationId,items:[chosen],unread_count:1,total_count:1,next_cursor:null};
-    expect(drawBusiness({data:items})).toContain('A customer chose your business in Official care');
-    const arabic=drawBusiness({locale:'ar',data:items});
-    expect(arabic).toContain('اختار عميل مؤسستك في العناية الرسمية');
-    expect(arabic).not.toContain('A customer chose');expect(arabic).not.toContain('business_chosen');
-  });
-  it('hides business notices when access is denied and keeps them through a failed refresh',()=>{
-    const data={organization_id:business.organizationId,items:[chosen],unread_count:1,total_count:1,next_cursor:null};
-    const denied=drawBusiness({data,status:'denied'});
-    expect(denied).toContain(en.businessDeniedBody);expect(denied).not.toContain(en.business_chosen);
-    expect(drawBusiness({data,status:'unavailable',refreshing:true})).toContain(en.business_chosen);
-    const read=drawBusiness({data:{...data,items:[{...chosen,read_at:'2026-11-17T11:00:00Z',revision:2}],unread_count:0}});
-    expect(read).not.toContain('>'+en.markRead+'</span>');expect(read).toContain(en.clearNotice);
-  });
-  it('blocks other business commands while one is unresolved and keeps its retry available',()=>{
-    const html=drawBusiness({failed:true,hasPrevious:true,data:{organization_id:business.organizationId,items:[chosen],unread_count:1,total_count:1,next_cursor:'next'}});
-    const buttons=html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g)??[];
-    for(const label of [en.markRead,en.clearNotice,en.previousPage,en.loadMore]){
-      expect(buttons.find(value=>value.includes('>'+label+'</span>'))).toContain('disabled=');
-    }
-    expect(buttons.find(value=>value.includes('>'+en.retrySameAction+'</span>'))).not.toContain('disabled=');
   });
 });

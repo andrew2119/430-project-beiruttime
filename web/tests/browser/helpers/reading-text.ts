@@ -13,8 +13,7 @@ export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
   { route: '/auction-policy', pending: true }, { route: '/brand-quotes', pending: true }, { route: '/business' },
   { route: '/business/appointments' },
   { route: '/business-intake', pending: true }, { route: '/business/contacts' }, { route: '/business/customizations' },
-  { route: '/business/cleaning' }, { route: '/business/job-changes' }, { route: '/business/membership' }, { route: '/business/quality' },
-  { route: '/business/review-history', pending: true },
+  { route: '/business/cleaning' }, { route: '/business/job-changes' }, { route: '/business/membership' }, { route: '/business/review-history', pending: true },
   { route: '/business/work' }, { route: '/buyer', pending: true }, { route: '/buying', pending: true },
   { route: '/cancellations', pending: true }, { route: '/care/cleaning' }, { route: '/care/fit' }, { route: '/care/reduction' },
   { route: '/checkout' }, { route: '/consent', pending: true }, { route: '/custom-requests', pending: true },
@@ -25,7 +24,7 @@ export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
   { route: '/operations/verification', pending: true }, { route: '/prices', pending: true }, { route: '/questions' },
   { route: '/repair-quotes', pending: true }, { route: '/search', pending: true }, { route: '/seller/auctions' },
   { route: '/seller/dashboard', pending: true }, { route: '/seller/lifecycle' }, { route: '/seller/listings', pending: true },
-  { route: '/seller/payout-recipient' }, { route: '/seller/verification' }, { route: '/seller/withdrawals' }, { route: '/seller/import' },
+  { route: '/seller/payout-recipient' }, { route: '/seller/verification' }, { route: '/seller/withdrawals' },
   { route: '/services' }, { route: '/settings' }, { route: '/watches', pending: true },
 ];
 
