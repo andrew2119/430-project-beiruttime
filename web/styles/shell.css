@@ -198,7 +198,7 @@
   @media (hover: hover) and (pointer: fine) {
     .pg-chonk:hover::after,
     .pg-chonk:hover > span {
-      --_reduced: var(--bt-motion-if-reduced) translateY(-2px);
+      --_reduced: var(--bt-if-reduced-motion) translateY(-2px);
       transform: var(--_reduced, translateY(-3px));
     }
   }
@@ -399,7 +399,7 @@
     color: var(--muted-foreground);
     opacity: 0.55;
     /* Under reduced motion the arrow stays in place; only its tone changes. */
-    --_reduced: var(--bt-motion-if-reduced) none;
+    --_reduced: var(--bt-if-reduced-motion) none;
     transform: var(--_reduced, translateX(-0.25rem));
     transition: opacity var(--ds-motion-fast) var(--ease-standard),
       transform var(--ds-motion-fast) var(--ease-settle),
@@ -408,12 +408,12 @@
   .pg-dept-card-pending { opacity: 0.6; }
   /* Under reduced motion the door neither shrinks nor rises; the hover shadow stays. */
   .pg-dept-link:active .pg-dept-card {
-    --_reduced: var(--bt-motion-if-reduced) none;
+    --_reduced: var(--bt-if-reduced-motion) none;
     transform: var(--_reduced, translateY(0) scale(0.995));
   }
   @media (hover: hover) and (pointer: fine) {
     .pg-dept-link:hover .pg-dept-card {
-      --_reduced: var(--bt-motion-if-reduced) none;
+      --_reduced: var(--bt-if-reduced-motion) none;
       transform: var(--_reduced, translateY(-0.125rem));
       box-shadow: var(--ds-shadow-modal);
     }

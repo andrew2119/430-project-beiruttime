@@ -6,7 +6,7 @@
      utilities win at mixed call sites (the cascade footgun fix).
    - Reduced motion is decided in one block, in styles/bt-motion.css. This
      sheet keeps no block of its own: an older part that moves reads that
-     block's switch next to its own move (`--bt-motion-if-reduced`, empty
+     block's switch next to its own move (`--bt-if-reduced-motion`, empty
      under reduced motion and unset otherwise), and the parts that keep a
      short fade or their colour change name their keep lengths below.
    Every duration and curve comes from the token sheets; no literals here.
@@ -84,11 +84,11 @@
   .pg-popover { transform-origin: var(--radix-popper-transform-origin); }
   /* Under reduced motion both fade in place on the fast step. */
   .pg-popover[data-state="open"] {
-    --_reduced: var(--bt-motion-if-reduced) bt-fade-in var(--ds-motion-fast) var(--bt-ease-out) both;
+    --_reduced: var(--bt-if-reduced-motion) bt-fade-in var(--ds-motion-fast) var(--bt-ease-out) both;
     animation: var(--_reduced, pg-slideUpAndFade var(--ds-motion-popover) var(--ease-overshoot));
   }
   .pg-popover[data-state="closed"] {
-    --_reduced: var(--bt-motion-if-reduced) pg-fadeOut var(--ds-motion-fast) var(--bt-ease-out) both;
+    --_reduced: var(--bt-if-reduced-motion) pg-fadeOut var(--ds-motion-fast) var(--bt-ease-out) both;
     animation: var(--_reduced, pg-fadeOut var(--ds-motion-fast) var(--bt-ease-out));
   }
 
@@ -105,12 +105,12 @@
   .pg-overlay[data-state="open"] { animation: pg-overlayIn var(--ds-motion-overlay) var(--ease-out-soft) backwards; }
   /* Under reduced motion the window fades in and out in place, with no scale. */
   .pg-modal[data-state="open"] {
-    --_reduced: var(--bt-motion-if-reduced) bt-fade-in var(--ds-motion-fast) var(--bt-ease-out) both;
+    --_reduced: var(--bt-if-reduced-motion) bt-fade-in var(--ds-motion-fast) var(--bt-ease-out) both;
     animation: var(--_reduced, pg-modalIn var(--ds-motion-overlay) var(--ease-settle) both);
   }
   .pg-overlay[data-state="closed"] { animation: pg-overlayOut var(--ds-motion-fast) var(--bt-ease-out) both; }
   .pg-modal[data-state="closed"] {
-    --_reduced: var(--bt-motion-if-reduced) pg-fadeOut var(--ds-motion-fast) var(--bt-ease-out) both;
+    --_reduced: var(--bt-if-reduced-motion) pg-fadeOut var(--ds-motion-fast) var(--bt-ease-out) both;
     animation: var(--_reduced, pg-modalOut var(--ds-motion-fast) var(--bt-ease-out) both);
   }
   /* A backdrop a drag let go of finishes over the longer step. */
@@ -136,7 +136,7 @@
     transition: transform var(--ds-motion-fast) var(--ease-overshoot);
   }
   .pg-iconbtn:active svg {
-    --_reduced: var(--bt-motion-if-reduced) none;
+    --_reduced: var(--bt-if-reduced-motion) none;
     transform: var(--_reduced, translateY(0) scale(0.96));
   }
 
@@ -179,7 +179,7 @@
   }
   /* Under reduced motion a leaving row goes at once, with no held fade. */
   .pg-list-item[data-list-exit] {
-    --_reduced: var(--bt-motion-if-reduced) none;
+    --_reduced: var(--bt-if-reduced-motion) none;
     animation: var(--_reduced, pg-listOut var(--ds-motion-fast) var(--bt-ease-out) both);
     pointer-events: none;
   }
@@ -188,8 +188,8 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .pg-iconbtn:hover svg { --_reduced: var(--bt-motion-if-reduced) none; transform: var(--_reduced, translateY(-1px) scale(1.08)); }
-    .pg-nav-item:hover { --_reduced: var(--bt-motion-if-reduced) none; transform: var(--_reduced, translateX(2px)); }
+    .pg-iconbtn:hover svg { --_reduced: var(--bt-if-reduced-motion) none; transform: var(--_reduced, translateY(-1px) scale(1.08)); }
+    .pg-nav-item:hover { --_reduced: var(--bt-if-reduced-motion) none; transform: var(--_reduced, translateX(2px)); }
   }
 
   /* Theme cross-fade gate: while the View Transition snapshots run, the

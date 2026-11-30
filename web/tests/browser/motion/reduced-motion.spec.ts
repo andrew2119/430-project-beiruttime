@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * Reduced motion is decided in one block (web/styles/bt-motion.css). The older
  * parts hold no block of their own: they read that block's switch,
- * `--bt-motion-if-reduced`, next to their own move. This walks the built
+ * `--bt-if-reduced-motion`, next to their own move. This walks the built
  * site with and without reduced motion and checks that the switch reaches the
  * page, and that the older parts it serves keep their fade, keep their colour
  * change and drop their move.
@@ -38,7 +38,7 @@ async function probe<T>(page: Page, html: string, read: (element: HTMLElement) =
 for (const { reducedMotion, reduced } of states) {
   test(`the one switch reaches every part (${reducedMotion})`, async ({ page }) => {
     await open(page, reducedMotion);
-    const transform = await probe(page, '<div style="--_reduced: var(--bt-motion-if-reduced) none; transform: var(--_reduced, translateX(5px))"></div>', element => getComputedStyle(element).transform);
+    const transform = await probe(page, '<div style="--_reduced: var(--bt-if-reduced-motion) none; transform: var(--_reduced, translateX(5px))"></div>', element => getComputedStyle(element).transform);
     expect(transform).toBe(reduced ? 'none' : 'matrix(1, 0, 0, 1, 5, 0)');
   });
 

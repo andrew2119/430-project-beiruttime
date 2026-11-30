@@ -275,7 +275,7 @@ test('reduced motion is decided in one block: the old motion sheet keeps no redu
   const known=[...before].filter(name=>flagged('web/styles/probe.css',`.${name} { opacity: 1; }`));
   assert.ok(known.length>=20,`the checker knows the old names (${known.length})`);
   const legacy=readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8');
-  const OTHER='web/styles/patterns.css';
+  const OTHER='web/features/discovery/styles.css';
   const other=readFileSync(join(ROOT,OTHER),'utf8');
   assert.equal(flagged(LEGACY_MOTION_OWNER,legacy),false,'the frozen older sheet passes at its recorded content');
   assert.equal(flagged(OTHER,other),false,`${OTHER} names no old class before the plant`);
