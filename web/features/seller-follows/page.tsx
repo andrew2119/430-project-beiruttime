@@ -10,6 +10,7 @@ import { usePageRead } from '@/lib/page-speed/read';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { authenticatedRequest, signInHref, useSession, useSessionState } from '@/features/identity/session';
 import { SavedTabs } from '@/features/saved-watches/tabs';
+import { useFollowedSellerPage } from '@/features/discovery/seller-page';
 import { ApiError } from '@/lib/api/client';
 import type { Session } from '@contracts/contracts-identity/accounts';
 import type { Follow, FollowCommand, Receipt, NoticeCommand } from '@contracts/contracts-comms/seller-follows';
@@ -17,6 +18,11 @@ import { base, followingRead, noticesRead, type PublicationNotice } from './read
 import { copy } from './copy';
 
 const kinds = ['private','dealer','brand'] as const;
+
+function ViewSeller({seller,locale,label}:{seller:string;locale:string;label:string}) {
+  const profile=useFollowedSellerPage(seller);
+  return profile?<ButtonLink raised href={`/${locale}/sellers/${encodeURIComponent(profile)}`}>{label}</ButtonLink>:null;
+}
 
 export function Following({session}:{session:Session}) {
   const locale=useLocale(),t=copy[locale],scope=session.access_fingerprint,router=useRouter();
@@ -88,7 +94,7 @@ export function Following({session}:{session:Session}) {
           <div className="saved-line">{kind && <StatusChip>{t[kind]}</StatusChip>}<StatusChip hue="green">{t.following}</StatusChip></div>
           <Switch label={t.alerts} checked={row.alerts_enabled} disabled={locked} onCheckedChange={enabled=>change(row,true,enabled)}/>
           <div className="saved-actions">
-            {row.name && <ButtonLink raised href={`/${locale}/sellers/${encodeURIComponent(row.seller_id)}`}>{t.view}</ButtonLink>}
+            {row.name && <ViewSeller seller={row.seller_id} locale={locale} label={t.view}/>}
             <Button raised variant="outline" disabled={locked} onClick={()=>change(row,false,false)}>{t.unfollow}</Button>
           </div>
         </Card>;
