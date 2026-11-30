@@ -13,6 +13,11 @@ const key=['l07','public','pick-watches'];
 const unchanged=(a:WatchSummary,b:WatchSummary)=>a.id===b.id&&a.revision===b.revision&&a.sale_mode===b.sale_mode&&a.sale_state===b.sale_state&&a.price?.amount===b.price?.amount&&a.price?.currency===b.price?.currency;
 /** The search could not fill a page within its limit: only a narrower search helps. */
 const wide=(error:unknown)=>error instanceof ApiError&&error.code==='search_window_unavailable';
+/** What a failed read of the list offers; a search that was too wide has no retry. */
+function Trouble({error,retry}:{error:unknown;retry:()=>void}) {
+  const {t}=useCopy();
+  return wide(error)?<State title={t.narrowSearch} body={t.narrowSearchBody} headingLevel={3}/>:<Failure error={error} retry={retry}/>;
+}
 /** A published watch picked by name and price, so nobody types its reference.
  * The published list is read only while the picker is open. */
 export function WatchPick({value,onPick}:{value:WatchSummary|null;onPick:(watch:WatchSummary)=>void}) {
@@ -20,7 +25,7 @@ export function WatchPick({value,onPick}:{value:WatchSummary|null;onPick:(watch:
   const [open,setOpen]=useState(false),[typed,setTyped]=useState(''),[words,setWords]=useState('');
   const box=useRef<HTMLDivElement>(null),reading=useRef<string|null>(null);
   const list=useInfiniteQuery({queryKey:[...key,words],enabled:query=>open&&!(query.state.data===undefined&&wide(query.state.error)),staleTime:Infinity,gcTime:0,refetchOnReconnect:false,refetchOnWindowFocus:false,initialPageParam:'',
-    queryFn:({pageParam,signal})=>discoveryApi.search({...defaults,q:words,cursor:pageParam},signal),
+    queryFn:({pageParam,signal}:{pageParam:string;signal:AbortSignal})=>discoveryApi.search({...defaults,q:words,cursor:pageParam},signal),
     getNextPageParam:last=>last.next_cursor??undefined});
   // No retry is offered for a search that was too wide.
   const tooWide=wide(list.error);
@@ -44,7 +49,6 @@ export function WatchPick({value,onPick}:{value:WatchSummary|null;onPick:(watch:
     } finally {if(reading.current===words)reading.current=null;}
   };
   const items=list.data?.pages.flatMap(page=>page.items)??[];
-  const trouble=(retry:()=>void)=>tooWide?<State title={t.narrowSearch} body={t.narrowSearchBody} headingLevel={3}/>:<Failure error={list.error} retry={retry}/>;
   return <div className="l14-stack" ref={box}>
     {value&&<p className="bt-text" role="status">{t.chosenWatch}: <bdi>{label(value)}</bdi></p>}
     <Fold label={value?t.changeWatch:t.chooseWatch} open={open} onOpenChange={toggle}>
@@ -54,12 +58,12 @@ export function WatchPick({value,onPick}:{value:WatchSummary|null;onPick:(watch:
           <div className="l14-actions"><Button raised variant="outline" type="submit">{t.search}</Button></div>
         </form>
         {/* A shut list draws no loading bars: a hidden bar still counts as a page that has not come to rest. */}
-        {list.isPending?open&&<Loading/>:items.length===0&&list.error?trouble(()=>void list.refetch()):items.length===0?<State title={t.noWatches} body={t.noWatchesBody} headingLevel={3}/>:<fieldset className="l14-scope">
+        {list.isPending?open&&<Loading/>:items.length===0&&list.error?<Trouble error={list.error} retry={()=>void list.refetch()}/>:items.length===0?<State title={t.noWatches} body={t.noWatchesBody} headingLevel={3}/>:<fieldset className="l14-scope">
           <legend className="bt-sr-only">{t.chooseWatch}</legend>
           {/* An entry counts as picked only while it is as it was picked; a changed listing can be picked again.
               Arrow keys move the choice through the list, so choosing never closes it. */}
           {items.map(watch=><Radio key={watch.id} name="quote-watch" value={watch.id} label={label(watch)} checked={!!value&&unchanged(value,watch)} onCheckedChange={checked=>{if(checked)onPick(watch);}}/>)}
-          {list.error&&trouble(()=>void more())}
+          {list.error&&<Trouble error={list.error} retry={()=>void more()}/>}
           {list.hasNextPage&&!list.error&&<div className="l14-actions"><Button raised variant="outline" busy={list.isFetchingNextPage} onClick={()=>void more()}>{t.showMore}</Button></div>}
         </fieldset>}
         {value&&<div className="l14-actions"><Button raised variant="outline" onClick={close}>{t.useWatch}</Button></div>}

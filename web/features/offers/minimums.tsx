@@ -67,8 +67,7 @@ export function PrivateMinimums({scope,organization}:Scope){
  return <Card as="section" className="l14-stack">
   <CardHead icon={Lock} title={c.minTitle} description={c.minLead} actions={<Button raised variant="outline" size="sm" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?c.minClose:c.minOpen}</Button>}/>
   {open&&(listings.isPending?<QuoteLoading/>:listings.isError?<QuoteFailure error={listings.error} retry={()=>void listings.refetch()}/>
-   // The listings page opens on the personal listings, so only a personal seller is sent there.
-   :items.length===0?<><p className="bt-text">{c.minNone}</p>{!organization&&<div className="l14-actions"><ButtonLink raised variant="outline" size="sm" href={`/${locale}/seller/listings`}>{c.minListings}</ButtonLink></div>}</>
+   :items.length===0?<><p className="bt-text">{c.minNone}</p><div className="l14-actions"><ButtonLink raised variant="outline" size="sm" href={`/${locale}/seller/listings${query(organization,'?')}`}>{c.minListings}</ButtonLink></div></>
    :<ul className="l14-stack l14-minimums">{items.map(item=><Row key={item.id} listing={item} scope={scope} organization={organization}/>)}</ul>)}
  </Card>;
 }

@@ -77,15 +77,21 @@ function Make({listingId,onSaved}:{listingId:string;onSaved:()=>void}){
 function Offers({initialListing}:{initialListing?:string}){
  const {session,scope,organization,setOrganization,suffix}=useQuoteScope(),{locale,t}=useQuoteCopy(),c=useOfferCopy(locale),cache=useQueryClient(),keys=useRef(new Map<string,string>());
  const rows=useQuery({queryKey:['l14',scope,'offers'],queryFn:({signal})=>authenticatedRequest<{items:Offer[]}>(`${quoteBase}/offers${suffix}`,{signal})});
- const refresh=()=>{void cache.invalidateQueries({queryKey:['l14',scope,'offers']});if(initialListing){void cache.invalidateQueries({queryKey:['l14','offer-source',initialListing]});void cache.invalidateQueries({queryKey:['l14','offer-availability',initialListing]});}};
+ const reread=(at:string)=>{void cache.invalidateQueries({queryKey:['l14',at,'offers']});};
+ const refresh=()=>{reread(scope);if(initialListing){void cache.invalidateQueries({queryKey:['l14','offer-source',initialListing]});void cache.invalidateQueries({queryKey:['l14','offer-availability',initialListing]});}};
  // Blocking has no revision to tell one click from the next, so a confirmed outcome ends its saved keys:
  // the next click is a new decision, and only a lost answer is repeated with its own key.
  const settle=(kind:string)=>{if(kind!=='block'&&kind!=='unblock')return;for(const token of [...keys.current.keys()])if(/:(?:un)?block:/.test(token))keys.current.delete(token);};
- const action=useMutation({mutationFn:async({offer,kind,suffix}:{offer:Offer;suffix:string;kind:'accept'|'reject'|'reconcile'|'block'|'unblock'})=>{
+ const action=useMutation({mutationFn:async({offer,kind,suffix}:{offer:Offer;suffix:string;scope:string;kind:'accept'|'reject'|'reconcile'|'block'|'unblock'})=>{
   const token=`${offer.id}:${kind}:${offer.revision}`;if(!keys.current.has(token))keys.current.set(token,crypto.randomUUID());
   return authenticatedRequest<OfferOutcome>(`${quoteBase}/offers/${offer.id}/${kind==='accept'||kind==='reject'?'answer':kind}${suffix}`,post(kind==='accept'||kind==='reject'?{expected_revision:offer.revision,action:kind}:{},keys.current.get(token)!));
- },onSuccess:(_,{kind})=>{settle(kind);refresh();},onError:(error,{kind})=>{if(!unconfirmedWrite(error))settle(kind);refresh();}});
+ },
+ // A repeated answer can belong to a business that is no longer on screen: its list is read again too.
+ onSuccess:(_,{kind,scope:from})=>{settle(kind);refresh();if(from!==scope)reread(from);},onError:(error,{kind,scope:from})=>{if(!unconfirmedWrite(error))settle(kind);refresh();if(from!==scope)reread(from);}});
  const items=rows.data?.items??[];
+ // A lost answer that landed shows on the re-read row, which has moved on: nothing is left to repeat.
+ const sent=action.variables,landed=!!sent&&(sent.kind==='accept'||sent.kind==='reject'||sent.kind==='reconcile')&&unconfirmedWrite(action.error)&&items.some(row=>row.id===sent.offer.id&&row.revision!==sent.offer.revision);
+ const unanswered=landed?null:action.error;
  // The right to publish listings, for oneself or for the chosen business, makes this person a seller here.
  const sells=organization?!!session?.principal.organization_grants.some(grant=>grant.organization_id===organization&&grant.permissions.includes('identity.listings.publish')):!!session?.principal.permissions?.includes('identity.listings.publish');
  return <>
@@ -93,10 +99,11 @@ function Offers({initialListing}:{initialListing?:string}){
   <SamplePolicy/>
   {initialListing&&!organization&&<Make key={`${scope}:${initialListing}`} listingId={initialListing} onSaved={refresh}/>}
   {/* What happened to a sent answer comes first: a failed re-read must not say nothing changed. */}
-  <QuoteFailure write error={action.error} retry={()=>{if(action.variables&&unconfirmedWrite(action.error))action.mutate(action.variables);else refresh();}}/>
-  <QuoteFailure error={action.error?null:rows.error} retry={refresh}/>
+  <QuoteFailure write error={unanswered} retry={()=>{if(action.variables&&unconfirmedWrite(action.error))action.mutate(action.variables);else refresh();}}/>
+  <QuoteFailure error={unanswered?null:rows.error} retry={refresh}/>
   {sells&&<PrivateMinimums key={scope} scope={scope} organization={organization}/>}
-  {rows.isPending?<QuoteLoading/>:rows.isError?null:items.length===0?<State title={t.empty} body={t.emptyBody}><ButtonLink raised href={`/${locale}/watches`}>{t.emptyOffersAction}</ButtonLink></State>:<>
+  {/* A re-read lost on the way keeps the cards last read, so a lost counter answer keeps its Try again. */}
+  {rows.isPending?<QuoteLoading/>:rows.isError&&!(items.length&&unconfirmedWrite(rows.error))?null:items.length===0?<State title={t.empty} body={t.emptyBody}><ButtonLink raised href={`/${locale}/watches`}>{t.emptyOffersAction}</ButtonLink></State>:<>
    <div className="l14-actions"><Link className="l14-more" href={`/${locale}/watches`}>{t.browse}</Link><QuoteRefresh busy={rows.isFetching} onRefresh={()=>void cache.invalidateQueries({queryKey:['l14']})}/></div>
    <div className="l14-grid">{items.map(offer=>{
     const isBuyer=offer.buyer_id===session!.principal.actor.subject_id&&!organization;
@@ -109,14 +116,14 @@ function Offers({initialListing}:{initialListing?:string}){
      <Fees quote={offer.quote} seller={!isBuyer}/>
      {countered?<CounterNote offer={offer}/>:<p className="l14-copy">{t.expires}: <bdi>{expiry(offer.expires_at,locale)}</bdi></p>}
      {!isBuyer&&open&&countered&&<p className="bt-text" role="status">{c.counterWaiting}</p>}
-     {!isBuyer&&open&&!countered&&<div className="l14-actions"><Button raised disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,kind:'accept'})}>{t.acceptOffer}</Button><Button raised variant="outline" size="sm" disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,kind:'reject'})}>{t.rejectOffer}</Button></div>}
+     {!isBuyer&&open&&!countered&&<div className="l14-actions"><Button raised disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,scope,kind:'accept'})}>{t.acceptOffer}</Button><Button raised variant="outline" size="sm" disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,scope,kind:'reject'})}>{t.rejectOffer}</Button></div>}
      {!isBuyer&&open&&!countered&&<SellerCounter key={offer.revision} offer={offer} suffix={suffix} onDone={refresh}/>}
      {isBuyer&&open&&countered&&<BuyerCounter key={offer.revision} offer={offer} suffix={suffix} onDone={refresh}/>}
      {isBuyer&&offer.state==='rejected'&&<p className="bt-text">{c.declined}</p>}
      {offer.state==='acceptance_pending'&&<p className="bt-text" role="status">{t.pending}</p>}
-     {!isBuyer&&offer.state==='acceptance_pending'&&<div className="l14-actions"><Button raised variant="outline" size="sm" disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,kind:'reconcile'})}>{t.reconcile}</Button></div>}
+     {!isBuyer&&offer.state==='acceptance_pending'&&<div className="l14-actions"><Button raised variant="outline" size="sm" disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,scope,kind:'reconcile'})}>{t.reconcile}</Button></div>}
      {offer.order_id&&<div className="l14-actions"><ButtonLink raised href={orderReviewHref(locale,offer.order_id)}>{t.openOrder}</ButtonLink></div>}
-     <div className="l14-actions"><Button raised variant="outline" size="sm" disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,kind:'block'})}>{t.block}</Button><Button raised variant="outline" size="sm" disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,kind:'unblock'})}>{t.unblock}</Button></div>
+     <div className="l14-actions"><Button raised variant="outline" size="sm" disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,scope,kind:'block'})}>{t.block}</Button><Button raised variant="outline" size="sm" disabled={action.isPending} onClick={()=>action.mutate({offer,suffix,scope,kind:'unblock'})}>{t.unblock}</Button></div>
     </Card></article>;
    })}</div>
   </>}
