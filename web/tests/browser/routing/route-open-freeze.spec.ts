@@ -35,7 +35,7 @@ test('opening a route waits out a main thread held for six seconds once its firs
   }, HOLD_MS);
 
   const started = Date.now();
-  await openRoute(page, localePath('en', '/watches'));
+  await openRoute(page, localePath('en'));
   const elapsed = Date.now() - started;
 
   expect(await page.evaluate(() => (window as unknown as Held).__btHeldMs), 'the page read its data and its main thread was held').toBeGreaterThanOrEqual(HOLD_MS);

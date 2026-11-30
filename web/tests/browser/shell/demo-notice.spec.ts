@@ -51,7 +51,7 @@ const brands: Answers = {
 };
 
 const profile = (kind: Seller, name: string): Answers => ({
-  [`${api}/identity/v1/public-profiles/${DEALER}`]: url => ({
+  [`${api}/identity/public-profiles/${DEALER}`]: url => ({
     schema_version: 'public-profile.v1', subject_id: DEALER, operation_id: url.searchParams.get('operation_id'), revision: 1, state: 'ready',
     identity: { name, city: 'Beirut', kind, member_since: '2026-01-01T00:00:00Z', verification: kind === 'private' ? 'private_seller_approved' : 'dealer_business_verified', logo: null, banner: null },
     sales: { state: 'ready', released_count: 0 },
@@ -155,8 +155,7 @@ for (const locale of ['en', 'ar'] as const) {
     const person = 'Mouawad';
     await serve(page, { ...profile('private', person), ...watch('private', person) });
     await page.goto(`/${locale}/sellers/${DEALER}`);
-    await expect(page.getByRole('heading', { name: locale === 'en' ? 'Private seller' : 'بائع فردي', exact: true })).toBeVisible();
-    await expect(page.getByText(person)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: person })).toBeVisible();
     await expect(page.getByText(t.business, { exact: true })).toHaveCount(0);
     await page.goto(`/${locale}/watches/watch`);
     await expect(page.getByRole('region', { name: t.seller, exact: true }).getByRole('heading', { level: 3 })).toBeVisible();

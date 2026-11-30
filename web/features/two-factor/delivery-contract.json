@@ -2,9 +2,9 @@
   "route": "/account/security",
   "file": "web/app/(two-factor)/account/security/page.tsx",
   "view": "web/features/two-factor/view.tsx",
-  "kind": "static",
-  "reason": "The route renders an unavailable state until current identity and shared read composition are connected.",
-  "content": ".bt-page",
-  "read": "none",
+  "kind": "reads",
+  "reason": "The signed-in account's own second-factor status, read when the page opens and never warmed on intent.",
+  "content": "Second-factor setup, its recovery codes and bilingual pending, denied and unavailable states.",
+  "read": "web/features/two-factor/transport.ts#statusRead",
   "proof": "owed"
 }
