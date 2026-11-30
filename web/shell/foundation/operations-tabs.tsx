@@ -1,12 +1,9 @@
 'use client';
-import type { ComponentProps } from 'react';
 import { CheckCheck, ClipboardList, Gavel, LayoutDashboard, ShieldAlert, ShieldCheck, Watch } from 'lucide-react';
+import { Segmented } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { stripLocale } from '@/shell/paths';
 import { SHELL_COPY } from './copy';
-import { HeaderTabs } from './page';
-
-type HeaderTabItem = ComponentProps<typeof HeaderTabs>['items'][number];
 
 /** The one operations tab row, in the same order on every operations page. */
 const OPERATIONS = [
@@ -19,8 +16,8 @@ const OPERATIONS = [
   {href:'/operations/fraud-signals',icon:ShieldAlert,label:{en:'Fraud signals',ar:'إشارات الاحتيال'}},
 ] as const;
 
-export function operationsTabItems(locale: Locale): HeaderTabItem[] {
-  return OPERATIONS.map(item=>({id:item.href,label:item.label[locale],icon:item.icon,href:`/${locale}${item.href}`}));
+export function operationsTabItems(locale: Locale) {
+  return OPERATIONS.map(({href,icon:Icon,label})=>({value:href,label:label[locale],icon:<Icon/>,href:`/${locale}${href}`}));
 }
 
 /** The operations page a path belongs to; a queue page belongs to the desk. */
@@ -29,7 +26,6 @@ export function activeOperationsTab(path: string): string {
   return OPERATIONS.find(item=>current === item.href || current.startsWith(`${item.href}/`))?.href ?? '';
 }
 
-/** Every item is a link, so choosing one needs no change handler of its own. */
 export function OperationsTabs({locale,path}: {locale: Locale; path: string}) {
-  return <HeaderTabs nav label={SHELL_COPY[locale].operations} items={operationsTabItems(locale)} value={activeOperationsTab(path)} onChange={()=>{}}/>;
+  return <Segmented label={SHELL_COPY[locale].operations} value={activeOperationsTab(path)} locale={locale} options={operationsTabItems(locale)}/>;
 }

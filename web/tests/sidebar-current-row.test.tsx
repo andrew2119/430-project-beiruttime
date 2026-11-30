@@ -45,19 +45,13 @@ describe('the sidebar marks one row, the one for the page in view', () => {
     expect(dock).toContain('bt-shell-dock-menu-current');
   });
   it.each([
-    ['/en/watches','watches'], ['/en/watches/one','watches'], ['/en/passports/one','watches'], ['/en/questions/one','watches'],
+    ['/en/watches','watches'], ['/en/watches/one','watches'], ['/en/passports/one','watches'], ['/en/sellers/one','watches'], ['/en/questions/one','watches'],
     ['/en/care','services'], ['/en/care/one','services'], ['/en/help','about'], ['/en/cancellations','reservations'], ['/en/checkout/one','reservations'],
     ['/en/seller/lifecycle','listings'], ['/en/seller/listings/one','listings'], ['/en/seller/payout-recipient','dashboard'],
     ['/en/operations/verification','operations'], ['/en/operations/moderation','moderation'], ['/en/operations/dashboard/queues/one','operations'],
   ])('%s belongs to the %s row', (path,id) => {
     expect(currentRow(rows,path)?.id).toBe(id);
     expect(current(renderToStaticMarkup(<ShellNavigation entries={rows} locale="en" path={path}/>))).toBe(1);
-  });
-  it('a seller page marks no row, since the menu cannot tell a business from a private seller', () => {
-    for (const path of ['/en/sellers/one','/ar/sellers/one']) {
-      expect(currentRow(rows,path)).toBeUndefined();
-      expect(current(renderToStaticMarkup(<ShellNavigation entries={rows} locale="en" path={path}/>))).toBe(0);
-    }
   });
   it('a page that belongs to no permitted row marks none, and the phone bar marks More', () => {
     expect(current(renderToStaticMarkup(<ShellNavigation entries={rows} locale="en" path="/en/settings"/>))).toBe(0);
