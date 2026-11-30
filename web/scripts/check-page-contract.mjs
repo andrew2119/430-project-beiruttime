@@ -16,7 +16,6 @@ const PUBLIC_VIEWS = Object.freeze({
 const SHELL_REBUILDS = Object.freeze({
   'web/shell/profile-block.tsx':'web/shell/foundation/profile.tsx',
   'web/shell/providers.tsx':'web/shell/foundation/providers.tsx',
-  'web/shell/pwa.tsx':'web/shell/foundation/install.tsx',
 });
 export const MIGRATION = 'web/tests/page-migration.json';
 const hash = value=>createHash('sha256').update(value).digest('hex');

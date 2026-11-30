@@ -4,7 +4,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useLocale } from "@/shell/locale-context";
 import { signInHref, useSession } from "@/features/identity/session";
 import { ApiError } from "@/lib/api/client";
-import { AnimatedList, BidiReference, Button, ButtonLink, ImageFrame, State, StatusChip } from "@beirut-time/ui/foundation";
+import { AnimatedList, BidiReference, ImageFrame, State, StatusBadge } from "@beirut-time/ui";
+import { Button, ButtonLink } from "@beirut-time/ui/foundation";
 import { Watch, Wallet, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { coverPressLook } from '@/lib/press-look';
@@ -121,9 +122,9 @@ export function Failure({
 }
 export function Status({ row, t }: { row: Listing; t: Copy }) {
   return (
-    <StatusChip hue={row.is_hidden ? "neutral" : row.status === "published" ? "green" : row.status === "publication_pending" || row.status === "paused" || row.status === "withdrawal_pending" ? "orange" : "neutral"}>
+    <StatusBadge hue={row.is_hidden ? "neutral" : row.status === "published" ? "green" : row.status === "publication_pending" || row.status === "paused" || row.status === "withdrawal_pending" ? "orange" : "neutral"}>
       {row.is_hidden ? t.hidden : t[row.status]}
-    </StatusChip>
+    </StatusBadge>
   );
 }
 export function OwnerPhoto({
@@ -186,7 +187,7 @@ export function OwnerPhoto({
         </Button>
       )}
       {url && (
-        <ImageFrame localPreview fill src={url} alt={alt} className="ui-image-frame-fill" placeholder={<Watch aria-hidden="true" />} />
+        <ImageFrame localPreview src={url} alt={alt} className="ui-image-frame-fill" placeholder={<Watch aria-hidden="true" />} />
       )}
     </div>
   );
@@ -203,7 +204,7 @@ export function ListingCards({
   organization?: string | null;
 }) {
   return (
-    <AnimatedList scopeKey={organization ?? "individual"} semantics="none" items={rows} getKey={row => row.id} className="le-listing-rows">
+    <AnimatedList items={rows} getKey={row => row.id} className="le-listing-rows">
       {row => <article className="le-watch-row pg-row">
         <Link className="le-row-open" href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization)} aria-label={`${row.status === "published" ? t.review : t.next}: ${row.facts.brand} ${row.facts.model}`} {...coverPressLook} />
         <div className="le-row-chevron-spacer" aria-hidden="true" />

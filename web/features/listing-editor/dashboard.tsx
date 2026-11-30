@@ -1,10 +1,11 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
+import { BidiReference } from "@beirut-time/ui";
 import { Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { BidiReference, ButtonLink, Card, State } from "@beirut-time/ui/foundation";
+import { ButtonLink, Card, State } from "@beirut-time/ui/foundation";
 import { UnreadNotices } from "@/features/proxy-bid/buyer-workspace";
 import { memberGrant, useBusinessName } from "@/shell/foundation/navigation";
 import { signInHref, useSession, useSessionState } from "@/features/identity/session";

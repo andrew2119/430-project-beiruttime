@@ -20,13 +20,6 @@ function render(run:()=>unknown) {state.cursor=0;return run() as View;}
 const draw=(path='/internal/page')=>render(()=>FoundationShell({locale:'en',entries:[],path,children:'Content'}));
 function sheet(view:View) {return elements(view).find(node=>node.type === Sheet)!;}
 function closeFocus(view:View) {const event={preventDefault:vi.fn()};(elements(view).find(node=>node.type === SheetContent)!.props.onCloseAutoFocus as (event:unknown)=>void)(event);return event;}
-/** Mounts the drawer frame on a stand-in node and hands back the document click listener it attaches. */
-function attach(container:View,inside = true) {
-  const added:{type:string;listener:(event:unknown)=>void;options:unknown}[] = [];
-  const node = {contains:()=>inside,ownerDocument:{addEventListener:(type:string,listener:(event:unknown)=>void,options:unknown)=>added.push({type,listener,options}),removeEventListener:vi.fn()}};
-  (container.props.ref as (node:unknown)=>unknown)(node);
-  return {added,click:(event:unknown)=>added.filter(entry=>entry.type === 'click').forEach(entry=>entry.listener(event))};
-}
 function change(view:View,open:boolean) {(sheet(view).props.onOpenChange as (open:boolean)=>void)(open);}
 beforeEach(()=>{state.slots=[];state.cursor=0;state.session=null;state.phone=true;state.held=false;signOut.mockReset();vi.stubGlobal('window',{matchMedia:()=>({matches:state.phone})});vi.stubGlobal('navigator',{onLine:true});});
 afterEach(()=>vi.unstubAllGlobals());
@@ -38,26 +31,21 @@ it('a committed new route suppresses the old drawer trigger restoration',()=>{
 });
 it('unmodified navigation closes the real drawer and leaves destination focus to routing',()=>{
   class Anchor {classList={contains:()=>false};closest(){return this;}}vi.stubGlobal('Element',Anchor);change(draw(),true);const container=elements(draw()).find(node=>node.props.className === 'bt-shell-drawer-content')!;
-  attach(container).click({target:new Anchor(),button:0,metaKey:false,ctrlKey:false,shiftKey:false,altKey:false});expect(sheet(draw()).props.open).toBe(false);expect(closeFocus(draw()).preventDefault).toHaveBeenCalledOnce();
+  (container.props.onClick as (event:unknown)=>void)({target:new Anchor(),button:0,metaKey:false,ctrlKey:false,shiftKey:false,altKey:false});expect(sheet(draw()).props.open).toBe(false);expect(closeFocus(draw()).preventDefault).toHaveBeenCalledOnce();
 });
 it('a brand click held for the landing hands focus back, and a later drawer link during that wait still navigates',()=>{
   class Anchor {kind:string;constructor(kind:string){this.kind=kind;}classList={contains:(name:string)=>name === this.kind};closest(){return this;}}vi.stubGlobal('Element',Anchor);state.held=true;
-  const tap=(name:string)=>{change(draw(),true);const container=elements(draw()).find(node=>node.props.className === 'bt-shell-drawer-content')!;attach(container).click({target:new Anchor(name),button:0,metaKey:false,ctrlKey:false,shiftKey:false,altKey:false});expect(sheet(draw()).props.open).toBe(false);return closeFocus(draw());};
+  const tap=(name:string)=>{change(draw(),true);const container=elements(draw()).find(node=>node.props.className === 'bt-shell-drawer-content')!;(container.props.onClick as (event:unknown)=>void)({target:new Anchor(name),button:0,metaKey:false,ctrlKey:false,shiftKey:false,altKey:false});expect(sheet(draw()).props.open).toBe(false);return closeFocus(draw());};
   expect(tap('bt-shell-brand').preventDefault).not.toHaveBeenCalled();
   expect(tap('bt-destination').preventDefault).toHaveBeenCalledOnce();
 });
-it('phone menu links close the drawer from a document listener, after the link has handled the click',()=>{
+it('phone menu links close the drawer in the bubble phase, after the link has handled the click',()=>{
   change(draw(),true);const container=elements(draw()).find(node=>node.props.className === 'bt-shell-drawer-content')!;
-  expect(container.props.onClickCapture).toBeUndefined();expect(container.props.onClick).toBeUndefined();expect(container.props.role).toBeUndefined();
-  const {added}=attach(container);expect(added.map(entry=>[entry.type,entry.options])).toEqual([['click',undefined]]);
-});
-it('a click outside the drawer frame leaves the drawer open',()=>{
-  class Anchor {classList={contains:()=>false};closest(){return this;}}vi.stubGlobal('Element',Anchor);change(draw(),true);const container=elements(draw()).find(node=>node.props.className === 'bt-shell-drawer-content')!;
-  attach(container,false).click({target:new Anchor(),button:0,metaKey:false,ctrlKey:false,shiftKey:false,altKey:false});expect(sheet(draw()).props.open).toBe(true);
+  expect(container.props.onClickCapture).toBeUndefined();expect(container.props.onClick).toBeTypeOf('function');expect(container.props.role).toBe('presentation');
 });
 it('modified/new-tab navigation leaves the drawer open',()=>{
   class Anchor {classList={contains:()=>false};closest(){return this;}}vi.stubGlobal('Element',Anchor);change(draw(),true);const container=elements(draw()).find(node=>node.props.className === 'bt-shell-drawer-content')!;
-  attach(container).click({target:new Anchor(),button:0,metaKey:true});expect(sheet(draw()).props.open).toBe(true);
+  (container.props.onClick as (event:unknown)=>void)({target:new Anchor(),button:0,metaKey:true});expect(sheet(draw()).props.open).toBe(true);
 });
 it('identity-scoped page replacement never remounts profile revocation state or shell chrome',()=>{
   const view=draw(), scope=elements(view).find(node=>node.type === PageReadProvider)!;expect(scope).toBeDefined();expect(elements(scope).some(node=>node.type === ShellProfile)).toBe(false);expect(elements(scope).some(node=>node.type === 'main')).toBe(true);expect(elements(scope).some(node=>node.props.className === 'bt-shell')).toBe(false);

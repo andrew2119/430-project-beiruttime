@@ -6,7 +6,7 @@ import type { Option } from '@contracts/contracts-catalog/options';
 const state = vi.hoisted(() => ({
   slots: [] as unknown[], cursor: 0, items: [] as Option[],
   buttons: [] as {disabled?: boolean; onClick: () => void}[],
-  radios: [] as {value: string; onCheckedChange: (checked: boolean) => void}[],
+  radios: [] as {value: string; onChange: () => void}[],
   save: vi.fn(),
 }));
 vi.mock('react', async importOriginal => {
@@ -17,14 +17,18 @@ vi.mock('react', async importOriginal => {
     return [state.slots[index], (value: unknown) => {state.slots[index] = value;}];
   }};
 });
-vi.mock('@beirut-time/ui/foundation', () => ({
+vi.mock('@beirut-time/ui', () => ({
   BidiReference: ({children}: {children: React.ReactNode}) => children,
   Card: ({children}: {children: React.ReactNode}) => children,
-  Select: () => null, Skeleton: () => null,
-  Radio: (props: {value: string; onCheckedChange: (checked: boolean) => void}) => {state.radios.push(props); return null;},
+  Input: () => null, Select: () => null, Label: () => null,
+  Skeleton: () => null,
+  Radio: (props: {value: string; onChange: () => void}) => {state.radios.push(props); return null;},
   AnimatedList: ({items, children}: {items: Option[]; children: (item: Option) => React.ReactElement}) => items.map(item => cloneElement(children(item), {key: item.id})),
+}));
+vi.mock('@beirut-time/ui/foundation', () => ({
   Button: (props: {disabled?: boolean; onClick: () => void}) => {state.buttons.push(props); return null;},
   ButtonLink: () => null, Segmented: () => null, State: () => null,
+  Card: ({children}: {children: React.ReactNode}) => children,
 }));
 vi.mock('@/shell/page-header', () => ({PageLayout: ({children}: {children: React.ReactNode}) => children, PageHeader: () => null}));
 vi.mock('@/shell/locale-context', () => ({useLocale: () => 'en'}));
@@ -63,7 +67,7 @@ describe('active finishing package selection', () => {
     'excludes an invalid package and rejects a retained selection when saving: %j', change => {
       render();
       expect(state.radios.map(radio => radio.value)).toEqual(['package']);
-      state.radios[0].onCheckedChange(true);
+      state.radios[0].onChange();
       render();
       expect(state.buttons[0].disabled).toBe(false);
       state.items = [{...packageOption, details: {...packageOption.details, ...change}}];
@@ -77,7 +81,7 @@ describe('active finishing package selection', () => {
     },
   );
   it('rejects a package withdrawn after selection', () => {
-    render(); state.radios[0].onCheckedChange(true);
+    render(); state.radios[0].onChange();
     state.items = [{...packageOption, available: false}];
     render();
     expect(state.buttons[0].disabled).toBe(true);

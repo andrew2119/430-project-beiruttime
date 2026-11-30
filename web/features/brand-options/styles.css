@@ -14,12 +14,10 @@
 .bo-categories-stacked{display:none}
 .bo-options{border:0;margin:0;padding:0;min-inline-size:0}
 .bo-options [data-animated-list]{display:grid;gap:var(--ds-space-3)}
-.bo-option{position:relative;cursor:pointer;padding:var(--ds-space-4);margin-block-end:var(--ds-space-3);border-radius:var(--radius-xl);background:var(--card);box-shadow:var(--ds-shadow-border);transition:box-shadow var(--ds-motion-popover) var(--ease-standard),transform var(--ds-motion-fast) var(--ease-settle)}
+.bo-option{cursor:pointer;padding:var(--ds-space-4);margin-block-end:var(--ds-space-3);border-radius:var(--radius-xl);background:var(--card);box-shadow:var(--ds-shadow-border);transition:box-shadow var(--ds-motion-popover) var(--ease-standard),transform var(--ds-motion-fast) var(--ease-settle)}
 .bo-option[data-selected=true]{box-shadow:0 0 0 0.125rem var(--primary-ink),var(--ds-shadow-medium)}
 .bo-option:focus-within{outline:0.125rem solid var(--ring);outline-offset:0.1875rem}
 .bo-option-title{font-size:0.875rem;font-weight:var(--ds-weight-strong)}
-/* The option's own label reaches across the whole card, so a press anywhere on it chooses the option. */
-.bo-option-title .bt-field-label::after{content:"";position:absolute;inset:0}
 .bo-option-meta{font-size:0.6875rem;color:var(--muted-foreground);margin-block:var(--ds-space-2) var(--ds-space-4)}
 .bo-details{margin:0;display:grid;gap:var(--ds-space-2);font-size:0.8125rem}
 .bo-details>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:var(--ds-space-3)}
@@ -52,11 +50,9 @@
 .bo-reference p{font-size:0.75rem;color:var(--muted-foreground);margin-block:var(--ds-space-2)}
 .bo-reference input{margin-block:var(--ds-space-2);max-inline-size:100%}
 .bo-loading{font-size:0.75rem;color:var(--muted-foreground)}
-.bo-loading .bt-skeleton{block-size:10rem;margin-block-end:var(--ds-space-3)}
+.bo-loading .ui-skeleton{block-size:10rem;margin-block-end:var(--ds-space-3)}
 .bo-private-images{display:flex;gap:var(--ds-space-3);flex-wrap:wrap}
-.bo-private-images img,.bo-private-images>.bo-private-wait{inline-size:7.5rem;block-size:7.5rem;object-fit:contain;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border)}
-.bo-private-wait{overflow:hidden}
-.bo-private-wait>.bt-skeleton{display:block;inline-size:100%;block-size:100%}
+.bo-private-images img,.bo-private-images>.ui-skeleton{inline-size:7.5rem;block-size:7.5rem;object-fit:contain;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border)}
 @media(hover:hover) and (pointer:fine){.bo-option:hover{transform:translateY(-0.0625rem)}.bo-option:not([data-selected=true]):hover{box-shadow:var(--ds-shadow-medium)}}
 /* Press feedback starts on press-down and lets go on the settle curve. */
 .bo-option:active{transform:scale(.98);transition-duration:var(--bt-motion-none)}
