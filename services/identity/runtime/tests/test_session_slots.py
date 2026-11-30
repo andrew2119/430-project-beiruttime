@@ -365,9 +365,11 @@ async def test_entry_signs_one_slot_in_as_the_seed_account_with_session_cookie_c
     client.cookies.clear()
     assert refreshed.status_code == 200 and refreshed.json()['account']['id'] == str(account.account_id)
     assert issued(refreshed)[0] == 'bt_refresh_s_' + slot and 'max-age' not in issued(refreshed)[2]
-    # The slot cookie means nothing to an ordinary tab, nor to another slot.
-    assert (await client.post('/v1/accounts/refresh', headers={'Cookie': 'bt_refresh_s_' + slot + '=' + issued(refreshed)[1]})).status_code == 401
-    assert (await client.post('/v1/accounts/refresh', headers={'X-BT-Session-Slot': new_slot(), 'Cookie': 'bt_refresh_s_' + slot + '=' + issued(refreshed)[1]})).status_code == 401
+    # The slot cookie means nothing to an ordinary tab, nor to another slot: each reads as a
+    # visitor with no session, so it is answered 204 with no body and no cookie, never restored.
+    for headers in ({}, {'X-BT-Session-Slot': new_slot()}):
+        stranger = await client.post('/v1/accounts/refresh', headers={**headers, 'Cookie': 'bt_refresh_s_' + slot + '=' + issued(refreshed)[1]})
+        assert stranger.status_code == 204 and stranger.content == b'' and 'set-cookie' not in stranger.headers
 
 
 @pytest.mark.asyncio
