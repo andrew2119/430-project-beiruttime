@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Avatar, Badge, Button, ButtonLink, Card, Checkbox, Fold, ImageFrame, Input, Radio, RowSkeleton, Skeleton, State, Switch, Textarea, initialsOf } from '@beirut-time/ui/foundation';
 import { usableImageSource } from '../../packages/ui/src/foundation/initials';
 import { Button as OlderButton } from '../../packages/ui/src/button';
+import { ImageFrame as PageImageFrame } from '../../packages/ui/src/image-frame';
 import { NAMES, TEXT } from './fixtures/worst-case';
 
 const css = readFileSync(new URL('../styles/bt-components.css',import.meta.url),'utf8');
@@ -158,6 +159,18 @@ describe('whole-character initials and reserved decoded image frames', () => {
     expect(usableImageSource('/demo/watches/a.webp')).toBe('/demo/watches/a.webp');
     expect(usableImageSource('https://example.com/a.webp')).toBe('https://example.com/a.webp');
     expect(usableImageSource('http://127.0.0.1/a.webp')).toBe('http://127.0.0.1/a.webp');
+  });
+  it('a seller photo read into memory shows in its frame, and other data sources stay refused', () => {
+    const photo = 'data:image/jpeg;base64,AAAA';
+    expect(usableImageSource(photo)).toBeUndefined();
+    expect(usableImageSource(photo, true)).toBe(photo);
+    for (const source of ['data:image/svg+xml;base64,AAAA','data:text/html;base64,AAAA','data:image/png,AAAA','javascript:alert(1)']) expect(usableImageSource(source, true)).toBeUndefined();
+    // Pages import the shared wrapper, so both of its shapes must pass the option on.
+    for (const html of [
+      renderToStaticMarkup(<PageImageFrame localPreview src={photo} alt="Watch" placeholder={<span>Photo</span>} />),
+      renderToStaticMarkup(<PageImageFrame localPreview src={photo} alt="Watch" width={480} height={360} placeholder={<span>Photo</span>} />),
+    ]) { expect(html).toContain(`src="${photo}"`);expect(html).toContain('data-image-state="loading"'); }
+    expect(renderToStaticMarkup(<PageImageFrame src={photo} alt="Watch" placeholder={<span>Photo</span>} />)).not.toContain('<img');
   });
   it('reserves an aspect box and keeps pixels invisible until decode, with a visible named fallback', () => {
     const html = renderToStaticMarkup(<ImageFrame src="/demo/watches/a.webp" alt="Watch" width={480} height={360} placeholder={<span>Photo</span>} />);
