@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useQuery} from '@tanstack/react-query';
-import {Badge,Button,ButtonLink,Card,Checkbox,RowSkeleton,Segmented,State} from '@beirut-time/ui/foundation';
+import {Badge,Button,ButtonLink,Card,Checkbox,RowSkeleton,Segmented,State,formatTimeLeft} from '@beirut-time/ui/foundation';
 import { Banknote, CreditCard, Smartphone } from 'lucide-react';
 
 const ROUTE_ICONS={card:<CreditCard/>,whish:<Smartphone/>,omt:<Banknote/>};
@@ -14,7 +14,6 @@ import type {CheckoutContext,PaymentOperation,PaymentRoute} from '@contracts/con
 import {formatMinor} from '@/features/buy-now/money';
 import {feesHref,supportHref,useNow} from '@/features/buy-now/copy';
 import {fill} from '@/features/buy-now/connected-copy';
-import {formatTimeLeft} from '../../../packages/ui/src/foundation/numbers';
 import en from './en.json';
 import ar from './ar.json';
 

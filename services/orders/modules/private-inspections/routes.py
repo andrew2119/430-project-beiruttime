@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from bt_contracts_core.errors import PublicError
 from bt_runtime.app.db import unit_of_work
 from service_app.orders_dependencies import principal
-from service_app.orders_kernel import decoded, lock_order, paid_fact
+from service_app.orders_kernel import decoded, lock_order, paid_fact, quote_policy_revision
 
 PERFORM = 'private-inspection.perform'
 VALID = timedelta(minutes=2)
@@ -115,7 +115,7 @@ def money(fact):
     snapshot = fact.get('snapshot')
     if retained is None or retained.get('order_kind') != 'sale':
         raise Refused(409, 'retained_economics_required')
-    policy = decoded(snapshot).get('policy_revision') if snapshot is not None else None
+    policy = quote_policy_revision(snapshot)
     if type(policy) is not int or policy < 1:
         raise Refused(409, 'retained_economics_required')
     return retained, policy

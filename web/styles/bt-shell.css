@@ -89,6 +89,15 @@
   .bt-page .pg-list-page, .pg-list-page .bt-page { padding: 0; }
   :where(.bt-page-notice) { overflow-wrap: anywhere; }
   :where(.bt-page-wait) { pointer-events: none; }
+  :where(.bt-page-wait-grid) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: var(--bt-space-4); }
+  :where(.bt-page-wait-tile) { display: grid; gap: var(--bt-space-2); min-inline-size: 0; }
+  :where(.bt-page-wait .bt-skeleton.bt-page-wait-picture) { block-size: auto; aspect-ratio: 1; }
+  :where(.bt-page-wait-split) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: var(--bt-space-6); align-items: start; }
+  :where(.bt-page-wait-facts) { display: grid; gap: var(--bt-space-3); min-inline-size: 0; }
+  :where(.bt-page-wait-sheet) { max-inline-size: 40rem; }
+  :where(.bt-page-wait-row) { display: grid; gap: var(--bt-space-2); }
+  :where(.bt-page-wait .bt-skeleton.bt-page-wait-label) { inline-size: 30%; }
+  :where(.bt-page-wait .bt-skeleton.bt-page-wait-field) { block-size: var(--bt-space-10); border-radius: var(--bt-radius-lg); }
   /* Only the current page is filled. A pointed-at row takes a fainter tint and no icon halo, so it never reads as a second current page. */
   @media (hover: hover) and (pointer: fine) {
     :where(.bt-destination:not(:disabled):not([aria-disabled="true"]):not([aria-current="page"]):not(.bt-shell-dock-menu-current):hover, .bt-profile-identity .bt-button:not(:disabled):not([aria-current="page"]):hover) { background: color-mix(in oklab, var(--bt-accent) 45%, transparent); color: var(--bt-foreground); box-shadow: none; }

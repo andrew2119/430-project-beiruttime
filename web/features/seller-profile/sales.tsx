@@ -28,7 +28,7 @@ export function SellerSales({id}:{id:string}) {
  const [shown,setShown]=useState(STEP);
  const sales=useQuery({queryKey:['orders','completed-sales',id],queryFn:({signal})=>request<CompletedSales>(`/api/web/v1/orders/v1/sellers/${encodeURIComponent(id)}/completed-sales`,{signal}),retry:false,staleTime:0});
  if (sales.isPending) return <><Skeleton size="text"/><span className="bt-sr-only" role="status">{t.salesLoading}</span></>;
- if (sales.isError) return <p className="seller-sales-failed">{t.salesFailed} <Button onClick={()=>void sales.refetch()}>{t.retry}</Button></p>;
+ if (sales.isError) return <p className="seller-sales-failed">{t.salesFailed} <Button raised onClick={()=>void sales.refetch()}>{t.retry}</Button></p>;
  const items=sales.data.items;
  if (!items.length) return <p>{t.salesNone}</p>;
  return <div className="seller-sales">

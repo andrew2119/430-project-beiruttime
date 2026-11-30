@@ -64,7 +64,7 @@ export function SignInWall({next,purpose,listing}:{next:string;purpose:WallPurpo
     <ChosenWatch listing={listing}/>
     <h2 id="sign-in-wall-title" className="bt-heading">{t.wallTitle}</h2>
     <p className="bt-text">{t[wallBody[purpose]]}</p>{listing&&<p className="bt-text">{t.wallWatch}</p>}
-    <div className="flex flex-wrap gap-2">{choices.map(choice=><ButtonLink key={choice.variant} raised variant={choice.variant} href={choice.href}>{choice.label}</ButtonLink>)}{(purpose==='prices'||purpose==='buying')&&<ButtonLink variant="ghost" href={`/${locale}/help#help-buyer`}>{pricing.buyingHelp}</ButtonLink>}</div>
+    <div className="flex flex-wrap gap-2">{choices.map(choice=><ButtonLink key={choice.variant} raised variant={choice.variant} href={choice.href}>{choice.label}</ButtonLink>)}{(purpose==='prices'||purpose==='buying')&&<ButtonLink raised variant="ghost" href={`/${locale}/help#help-buyer`}>{pricing.buyingHelp}</ButtonLink>}</div>
   </section></Card>;
 }
 /** The wall once the visitor is known to be signed out. While the session is still being restored,

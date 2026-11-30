@@ -16,10 +16,10 @@ export function WatchPassportBlock({passport, failed, locale, retry}: {passport:
     {passport ? <>
       <p className="passport-quiet">{copy.inspectedOn} <time dateTime={passport.inspected_at}>{formatDateTime(passport.inspected_at, locale)}</time></p>
       <p className="passport-quiet">{passport.sample ? copy.sampleNote : copy.boundary}</p>
-      <ButtonLink variant="outline" href={`/${locale}/passports/${passport.passport_id}`}>{copy.open}</ButtonLink>
+      <ButtonLink raised variant="outline" href={`/${locale}/passports/${passport.passport_id}`}>{copy.open}</ButtonLink>
     </> : failed ? <>
       <p className="passport-quiet">{copy.statusUnknown}</p>
-      <Button type="button" variant="outline" onClick={retry}>{copy.retry}</Button>
+      <Button raised type="button" variant="outline" onClick={retry}>{copy.retry}</Button>
     </> : <p className="passport-quiet">{copy.noPassport}</p>}
   </Card>;
 }
