@@ -47,6 +47,10 @@ for(const {locale,theme} of PREFERENCES){
   await expect(main).not.toContainText(JOB.slice(0,8));
   expect(await page.evaluate(fits),'nothing runs off the side').toBe(true);
   await shot(page,`care-history-${locale}-${theme}`,{fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  await expect(jobs.nth(0).getByText('Hamra Watch House',{exact:true}).first()).toBeVisible();
+  expect(await page.evaluate(fits),'nothing runs off the side of a phone').toBe(true);
+  await shot(page,`care-history-phone-${locale}-${theme}`,{fullPage:true});
  });
 
  test(`a visitor is offered sign-in for the service history in ${locale} ${theme}`,async({page,context,baseURL})=>{

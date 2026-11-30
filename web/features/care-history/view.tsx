@@ -57,7 +57,7 @@ export function FinishedCard({ job, onRetry }: { job: FinishedJob; onRetry: () =
     <h3>{t.warranty}</h3>
     {agreement ? <>
       <p className="bt-text">{shop ? t.givenBy.replace('{shop}', () => shop) : t.givenByShop}</p>
-      <p className="bt-text bt-care-history-terms" dir="auto">{agreement.terms}</p>
+      <p className="bt-text bt-care-history-terms"><bdi>{agreement.terms}</bdi></p>
     </> : <State kind="error" title={t.agreementTitle} body={t.agreementUnavailable} headingLevel={3}><Button raised onClick={onRetry}>{t.retry}</Button></State>}
   </Card>;
 }
