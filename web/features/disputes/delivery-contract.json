@@ -1,0 +1,10 @@
+{
+  "route": "/disputes",
+  "file": "web/app/(disputes)/disputes/page.tsx",
+  "view": "web/features/disputes/screen.tsx",
+  "kind": "reads",
+  "reason": "Private dispute cases require current access and show only the records the caller takes part in or reviews.",
+  "content": "[data-page-answer]",
+  "read": "disputes.v1",
+  "proof": "owed"
+}

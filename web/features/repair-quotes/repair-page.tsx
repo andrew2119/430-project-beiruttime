@@ -15,12 +15,23 @@ import { quoteDecision, stableOperation, unconfirmedWrite } from '../pricing/quo
 import { ChosenCustomers, QuoteDesk, QuoteGate, QuoteLoading, QuoteRefresh, QuoteScope, QuoteFailure, SamplePolicy, fill, returnPath, useQuoteCopy, useQuoteScope, quoteBase, post, expiry } from '../pricing/quote-shared';
 
 type Kind='repair';
+const jobPath='/api/web/v1/orders/v1/work-authority/jobs/from-quote';
 type ReviewDraft={selected:string[];assessmentAccepted:boolean;returnAccepted:boolean;consent:boolean};
 type PendingIssue={body:unknown;key:string;error?:unknown};
 type PendingDecision={action:'accept'|'decline';body:ReturnType<typeof quoteDecision>;key:string;error?:unknown;resolved?:boolean};
 const tone=(state:string)=>state==='accepted'?'success':state==='issued'?'neutral':'warning';
 export function AmountReview({amounts,currency,policyRevision=2}:{amounts:Amounts;currency:'USD'|'LBP';policyRevision?:number}){
  const {locale,t}=useQuoteCopy();return <dl className="l14-fees">{([['parts_minor',t.parts],['labor_minor',t.labor],['assessment_fee_minor',t.assessment],['platform_fee_minor',policyRevision===2?t.businessFee:t.platformFee],['payable_minor',t.total],['seller_net_minor',policyRevision===2?t.businessNet:t.net]] as const).map(([field,label])=><div key={field} className={field==='payable_minor'?'l14-total':undefined}><dt>{label}</dt><dd><bdi dir="ltr">{money(amounts[field],currency,locale)}</bdi></dd></div>)}</dl>;
+}
+/** An accepted price opens its care job. Asking again answers the job that is already open. */
+export function AgreedJob({quoteId,cacheKey}:{quoteId:string;cacheKey:string}){
+ const {locale,t}=useQuoteCopy();
+ const job=useQuery({queryKey:['l14',cacheKey,'job'],staleTime:Infinity,refetchOnMount:'always',queryFn:({signal})=>authenticatedRequest<{order_id:string;state?:string}>(jobPath,{...post({quote_id:quoteId},`repair-job.${quoteId}`),signal})});
+ if(job.data)return <div className="l14-stack"><p className="bt-text" role="status">{job.data.state==='expired_released'?t.jobLapsed:job.data.state==='expired_fenced'?t.jobPaymentReview:t.jobOpen}</p><div className="l14-actions"><ButtonLink raised href={`/${locale}/care/jobs`}>{t.seeJobs}</ButtonLink></div></div>;
+ const refusal=job.error instanceof ApiError?job.error.code:undefined;
+ if(job.isError&&!job.isFetching&&refusal==='job_already_open')return <div className="l14-stack"><p className="bt-text" role="status">{t.jobAlreadyOpen}</p><div className="l14-actions"><ButtonLink raised href={`/${locale}/care/jobs`}>{t.seeJobs}</ButtonLink></div></div>;
+ if(job.isError&&!job.isFetching)return <div className="l14-stack"><p className="bt-text" role="alert">{refusal==='pricing_denied'?t.jobStale:t.jobFailed}</p><div className="l14-actions"><Button raised onClick={()=>void job.refetch()}>{t.retry}</Button></div></div>;
+ return <p className="bt-text" role="status">{t.jobOpening}</p>;
 }
 export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{quote:AssessedQuote;personal:boolean;suffix:string;onSaved:()=>void;pending:Map<string,PendingDecision>;drafts:Map<string,ReviewDraft>;draftId:string}){
  const retained=pending.get(quote.id);
@@ -53,7 +64,7 @@ export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{q
  const locked=save.isPending||uncertain;
  return <Card className="l14-stack">
   <div className="l14-row"><h2 className="bt-heading">{quote.kind==='brand'?t.brandQuotes:t.repairQuotes}</h2><Badge tone={tone(status)}>{status==='expired_return_held'?t.repairExpired:t[status]}</Badge></div>
-  <p className="bt-text l14-terms">{quote.diagnosis}</p>
+  <p className="bt-text l14-terms"><bdi>{quote.diagnosis}</bdi></p>
   <ul className="l14-lines">{quote.lines.map(line=><li className="l14-line" key={line.id}>
    <Checkbox label={`${line.label} · ${line.mandatory?t.mandatory:t.optional}`} checked={selected.includes(line.id)} disabled={!canDecide||line.mandatory||locked} onCheckedChange={checked=>{setConsent(false);setSelected(current=>checked?[...current,line.id]:current.filter(id=>id!==line.id));}}/>
    <div className="l14-row"><span className="l14-copy">{line.kind==='part'?t.parts:t.labor}</span><bdi dir="ltr">{money(line.amount_minor,quote.currency,locale)}</bdi></div>
@@ -66,13 +77,14 @@ export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{q
    <p className="l14-copy">{t.assessment}: <bdi dir="ltr">{money(quote.assessment_fee_minor,quote.currency,locale)}</bdi></p>
   </div>:<AmountReview amounts={quote.decision?.amounts&&status==='accepted'?quote.decision.amounts:totals} currency={quote.currency} policyRevision={quote.policy.revision}/>}
   <p className="bt-text">{t.disclosedReturn}: <bdi dir="ltr">{money(quote.return_fee_minor,quote.currency,locale)}</bdi></p>
-  <h3 className="bt-heading">{t.warranty}</h3><p className="bt-text l14-terms">{quote.warranty_terms}</p>
-  <h3 className="bt-heading">{t.modifications}</h3><p className="bt-text l14-terms">{quote.modification_terms}</p>
+  <h3 className="bt-heading">{t.warranty}</h3><p className="bt-text l14-terms"><bdi>{quote.warranty_terms}</bdi></p>
+  <h3 className="bt-heading">{t.modifications}</h3><p className="bt-text l14-terms"><bdi>{quote.modification_terms}</bdi></p>
   <p className="bt-text">{t.indicative}: <bdi dir="ltr">{money(quote.indicative_min_minor,quote.currency,locale)} - {money(quote.indicative_max_minor,quote.currency,locale)}</bdi></p>
-  <p className="bt-text l14-terms">{quote.indicative_basis}</p>
+  <p className="bt-text l14-terms"><bdi>{quote.indicative_basis}</bdi></p>
   <p className="bt-text">{t.days}: <bdi dir="ltr">{quote.lead_time_days}</bdi></p>
   {status==='accepted'?<p className="l14-copy">{t.frozenEconomics}</p>:<p className="l14-copy">{t.expires}: <bdi>{expiry(quote.expires_at,locale)}</bdi></p>}
   <p className="l14-copy">{quote.policy.revision===2?t.jobFeeTerms:t.legacyReadonly}</p>
+  {personal&&status==='accepted'&&quote.policy.revision===2&&<AgreedJob quoteId={quote.id} cacheKey={draftId}/>}
   <p className="l14-copy">{t.handback}</p>
   <div className="l14-actions"><ButtonLink variant="ghost" href={`/${locale}/inbox`}>{t.contactSupport}</ButtonLink></div>
   {canDecide&&<>
@@ -108,7 +120,7 @@ export function Issue({kind,contextQuery,suffix,onSaved,commands,commandId}:{kin
  if(context.error instanceof ApiError&&[401,403].includes(context.error.status))return <QuoteFailure error={context.error} retry={()=>void context.refetch()}/>;
  return <Card className="l14-stack"><h2 className="bt-heading">{t.issue}</h2>
   {context.isPending?<QuoteLoading/>:context.data&&<form className="l14-form" onSubmit={event=>{event.preventDefault();save.mutate();}}><fieldset disabled={save.isPending||uncertain} className="l14-fieldset">
-   <p className="bt-text l14-terms">{context.data.diagnosis}</p>
+   <p className="bt-text l14-terms"><bdi>{context.data.diagnosis}</bdi></p>
    <p className="l14-copy">{t.usdAmount} · {t.validFor}</p>
    {context.data.lines.map(line=>amount(line.id,line.label))}
    <div className="l14-pair">{amount('assessment',t.assessment)}{amount('returnFee',t.returnFee)}{amount('min',`${t.indicative} · ${t.minimum}`)}{amount('max',`${t.indicative} · ${t.maximum}`)}<Input name="quote-lead" label={t.days} required inputMode="numeric" autoComplete="off" value={fields.lead??''} onValueChange={set('lead')}/></div>
@@ -128,7 +140,8 @@ function Workspace({kind,contextQuery}:{kind:Kind;contextQuery?:string}){
  const rows=useQuery({queryKey:['l14',scope,kind,page],queryFn:({signal})=>authenticatedRequest<RepairQuotePage>(`${quoteBase}/${kind}-quotes${suffix}${suffix?'&':'?'}page=${page}`,{signal})});
  const refresh=()=>void cache.invalidateQueries({queryKey:['l14',scope,kind]});
  const decisionSaved=()=>{setDecisionVersion(value=>value+1);refresh();};
- if(rows.error instanceof ApiError&&[401,403].includes(rows.error.status))return <QuoteFailure error={rows.error} retry={refresh}/>;
+ if(rows.error instanceof ApiError&&(rows.error.status===401||(rows.error.status===403&&!(organization&&contextQuery))))return <QuoteFailure error={rows.error} retry={refresh}/>;
+ const denied=rows.error instanceof ApiError&&rows.error.status===403;
  const pages=rows.data?Math.max(1,Math.ceil(rows.data.total/rows.data.page_size)):1,label=fill(t.page,{page:String(page),pages:String(pages)});
  // A business view has its own section for customers who chose it, so it never shows the buyer's empty list.
  const empty=organization?null:<State title={t.empty} body={t.emptyBody}><ButtonLink href={`/${locale}/services`}>{t.emptyRepairAction}</ButtonLink></State>;
@@ -137,10 +150,10 @@ function Workspace({kind,contextQuery}:{kind:Kind;contextQuery?:string}){
   <SamplePolicy/>
   {organization&&contextQuery&&<Issue key={`${scope}:${contextQuery}`} commands={issues} commandId={`${scope}:${contextQuery}`} kind={kind} contextQuery={contextQuery} suffix={suffix} onSaved={refresh}/>}
   <QuoteFailure error={rows.error} retry={refresh}/>
-  {organization&&rows.data&&<ChosenCustomers organization={organization}/>}
-  {!!rows.data?.items.length&&<div className="l14-actions"><QuoteRefresh busy={rows.isFetching} onRefresh={()=>void cache.invalidateQueries({queryKey:['l14']})}/></div>}
-  {rows.isPending?<QuoteLoading/>:rows.isError&&!rows.data?null:rows.data?.items.length===0?empty:<div className="l14-grid">{rows.data?.items.map(quote=><Review key={`${scope}:${quote.id}:${quote.revision}`} pending={pending} drafts={drafts} draftId={`${scope}:${quote.id}:${quote.revision}`} quote={quote} personal={!organization} suffix={suffix} onSaved={decisionSaved}/>)}</div>}
-  {rows.data&&rows.data.total>0&&<nav aria-label={label} className="l14-row"><Button variant="outline" disabled={page<=1||rows.isFetching} onClick={()=>setPage(value=>value-1)}>{t.previous}</Button><span className="l14-copy" aria-live="polite">{label}</span><Button variant="outline" disabled={page>=pages||rows.isFetching} onClick={()=>setPage(value=>value+1)}>{t.next}</Button></nav>}
+  {organization&&rows.data&&!denied&&<ChosenCustomers organization={organization} jobs/>}
+  {!denied&&!!rows.data?.items.length&&<div className="l14-actions"><QuoteRefresh busy={rows.isFetching} onRefresh={()=>void cache.invalidateQueries({queryKey:['l14']})}/></div>}
+  {rows.isPending?<QuoteLoading/>:denied||rows.isError&&!rows.data?null:rows.data?.items.length===0?empty:<div className="l14-grid">{rows.data?.items.map(quote=><Review key={`${scope}:${quote.id}:${quote.revision}`} pending={pending} drafts={drafts} draftId={`${scope}:${quote.id}:${quote.revision}`} quote={quote} personal={!organization} suffix={suffix} onSaved={decisionSaved}/>)}</div>}
+  {!denied&&rows.data&&rows.data.total>0&&<nav aria-label={label} className="l14-row"><Button variant="outline" disabled={page<=1||rows.isFetching} onClick={()=>setPage(value=>value-1)}>{t.previous}</Button><span className="l14-copy" aria-live="polite">{label}</span><Button variant="outline" disabled={page>=pages||rows.isFetching} onClick={()=>setPage(value=>value+1)}>{t.next}</Button></nav>}
  </>;
 }
 export default function RepairPage({contextQuery}:{contextQuery?:string}){const kind='repair';const session=useSession();return <QuoteDesk kind={`${kind}-quotes`}><QuoteGate next={returnPath(`/${kind}-quotes`,contextQuery??'')}>{session&&<Workspace key={session.access_fingerprint} kind={kind} contextQuery={contextQuery}/>}</QuoteGate></QuoteDesk>;}
