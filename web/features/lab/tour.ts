@@ -79,7 +79,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'Press Buy Now on a dealer’s watch. You should see the watch reserved for you and the payment step.', ar: 'اضغط «اشترِ الآن» على ساعة لدى تاجر. سترى الساعة محجوزة لك وخطوة الدفع.' },
     sample: buyer,
     path: `/watches/${id.buyNowWatch}`,
-    done: { kind: 'route', path: '/orders/', prefix: true },
+    done: { kind: 'route', path: '/orders/', prefix: true, keepsOrder: true },
   },
   {
     id: 'simulated-payment',
@@ -92,10 +92,11 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'shop-sees-order',
     title: { en: 'The shop sees the order', ar: 'المتجر يرى الطلب' },
-    line: { en: 'As the shop staff, open the business page. You should see the paid order ready to hand over.', ar: 'بصفتك موظف المتجر، افتح صفحة النشاط التجاري. سترى الطلب المدفوع جاهزًا للتسليم.' },
+    line: { en: 'As the shop staff, open the paid order. You should see it paid and ready to hand over.', ar: 'بصفتك موظف المتجر، افتح الطلب المدفوع. سترى أنه مدفوع وجاهز للتسليم.' },
     sample: staff,
-    path: '/business',
-    done: { kind: 'route', path: '/business' },
+    path: '/orders',
+    tourOrder: { organization: id.staffBusiness },
+    done: { kind: 'route', path: '/orders/', prefix: true },
   },
   {
     id: 'make-offer',
@@ -232,7 +233,7 @@ export const reviewItems: readonly ReviewItem[] = [
   { id: 'order-reserved', title: { en: 'Watch reserved', ar: 'الساعة محجوزة' }, line: { en: 'Buy Now reserved the watch and the payment step is waiting.', ar: 'حجز «اشترِ الآن» الساعة، وخطوة الدفع بالانتظار.' }, sample: buyer, path: '/orders' },
   { id: 'order-paid', title: { en: 'Paid with receipt', ar: 'مدفوع مع الإيصال' }, line: { en: 'The practice payment went through and the receipt is shown.', ar: 'تم الدفع التجريبي ويظهر الإيصال.' }, sample: buyer, path: '/orders' },
   { id: 'order-refunded', title: { en: 'Returned and refunded', ar: 'مُرجعة ومُستردّة' }, line: { en: 'A return with its refund.', ar: 'إرجاع مع استرداد المبلغ.' }, sample: buyer, path: '/orders' },
-  { id: 'shop-handover', title: { en: 'Shop handover', ar: 'تسليم المتجر' }, line: { en: 'The shop sees the paid order and hands the watch over.', ar: 'يرى المتجر الطلب المدفوع ويسلّم الساعة.' }, sample: staff, path: '/business' },
+  { id: 'shop-handover', title: { en: 'Shop handover', ar: 'تسليم المتجر' }, line: { en: 'The shop sees the paid order and hands the watch over.', ar: 'يرى المتجر الطلب المدفوع ويسلّم الساعة.' }, sample: staff, path: '/orders', tourOrder: { organization: id.staffBusiness } },
   { id: 'offer-waiting', title: { en: 'Offer waiting', ar: 'عرض بالانتظار' }, line: { en: 'The buyer’s offer waits for the dealer.', ar: 'عرض المشتري بانتظار رد التاجر.' }, sample: buyer, path: '/offers' },
   { id: 'offer-accepted', title: { en: 'Offer accepted', ar: 'العرض مقبول' }, line: { en: 'The dealer accepted and the watch is reserved.', ar: 'قبل التاجر العرض وحُجزت الساعة.' }, sample: buyer, path: '/offers' },
   { id: 'offer-countered', title: { en: 'Counter offer', ar: 'عرض مقابل' }, line: { en: 'The dealer answered with another price.', ar: 'ردّ التاجر بسعر آخر.' }, sample: buyer, path: '/offers' },
