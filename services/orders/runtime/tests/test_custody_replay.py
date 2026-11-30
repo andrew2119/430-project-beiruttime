@@ -57,12 +57,12 @@ async def test_command_replay_checks_private_scope_before_comparing_payload(
         permitted_actions = {body['action']}
         if stored_action_allowed:
             permitted_actions.add(original['action'])
-        monkeypatch.setattr(custody, 'current', AsyncMock(return_value=SimpleNamespace(
-            order_id=order_id, permitted_actions=permitted_actions,
-        )))
+        current = AsyncMock(return_value=SimpleNamespace(order_id=order_id, permitted_actions=permitted_actions))
+        monkeypatch.setattr(custody, 'current', current)
 
         if code is None:
             assert await custody.execute(context, body) == result
+            assert current.await_args.kwargs == {'command': original, 'replay': True, 'operation_lookup': False}
         else:
             with pytest.raises(CustodyError, match=f'^{code}$'):
                 await custody.execute(context, body)

@@ -18,6 +18,7 @@ import type {CheckoutContext} from '@contracts/contracts-orders/payments';
 import paymentEn from '../payments/en.json';
 import paymentAr from '../payments/ar.json';
 import CheckoutPayment from '@/features/payments/checkout-payment';
+import DeliveryTerms from './delivery-terms';
 
 export default function OrderDetail({id}:{id:string}) {
   const locale=useLocale(), t=copy(locale), session=useSession();
@@ -105,7 +106,11 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
         <span>{t.revision} {entry.revision.toLocaleString(locale)}</span>
       </div>}</AnimatedList></Card>
     </div>}
-    {record&&principal?.actor.subject_id===record.buyer_id&&<CheckoutPayment orderId={record.id} onRefresh={()=>void detail.refetch()}/>}
+    {record&&principal?.actor.subject_id===record.buyer_id&&(record.order_kind==='sale'&&
+      ['awaiting_notification','awaiting_payment','payment_unknown'].includes(record.state)?
+      <DeliveryTerms key={record.id} orderId={record.id} fingerprint={fingerprint}>
+        <CheckoutPayment orderId={record.id} onRefresh={()=>void detail.refetch()}/>
+      </DeliveryTerms>:<CheckoutPayment orderId={record.id} onRefresh={()=>void detail.refetch()}/>)}
     {record&&canManage&&record.state==='awaiting_payment'&&<HoldControl record={record} onRefresh={()=>void detail.refetch()}/>}
     {record&&canIntake&&<Card><CardHead title={t.intake} icon={ClipboardCheck}/><p className="checkout-note">{t.intakeNote}</p>
       <form className="checkout-form" method="post" autoComplete="off" onSubmit={intake}>

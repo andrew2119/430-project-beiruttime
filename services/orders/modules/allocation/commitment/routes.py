@@ -8,7 +8,7 @@ from bt_contracts.orders.allocation.v2 import (
     EditOperationResolution,
 )
 from bt_contracts_core.errors import AccessDenied, PublicError
-from service_app.orders_dependencies import principal, service
+from service_app.orders_dependencies import principal, require_marketplace_activity, service
 from service_app.orders_kernel import (
     command,
     operation,
@@ -93,7 +93,7 @@ async def edit_resolution(
 
 @router.get("/internal/v2/watches/{watch_id}")
 async def read_watch(watch_id: UUID, request: Request):
-    service(request, {"catalog", "auction", "pricing"})
+    service(request, {"catalog", "auction", "pricing", "service-operations"})
     row = await request.app.state.pool.fetchrow(
         "SELECT * FROM l08_watches WHERE id=$1", watch_id
     )
@@ -297,6 +297,7 @@ async def reserve_exact(
     # command still checks digest on replay; no dependency needed for known outcomes.
     snapshot = listing = expires = None
     if prior is None:
+        require_marketplace_activity(actor)
         before = await request.app.state.pool.fetchrow(
             "SELECT * FROM l08_watches WHERE id=$1", body.watch_id
         )
@@ -338,6 +339,9 @@ async def reserve_exact(
         now = await tx.fetchval("SELECT clock_timestamp()")
         if now >= expires:
             return denied("quote_expired", row)
+        from service_app.marketplace_admission import require_admission
+
+        await require_admission(tx, request, actor)
         order = await tx.fetchrow(
             """INSERT INTO l08_orders(id,watch_id,listing_id,buyer_id,seller_id,organization_id,
             quote_id,state,currency,total_minor,deadline,is_demo) VALUES($1,$2,$3,$4,$5,$6,$7,'awaiting_notification',$8,$9,$10,$11) RETURNING *""",
@@ -561,11 +565,12 @@ async def allocate(
             },
         )
         await payment_notice(tx, request, order)
-        return {
-            "status": "succeeded",
-            "resource_id": str(order["id"]),
-            "order": order_fact(order),
-        }
+        result = {"status": "succeeded", "resource_id": str(order["id"]), "order": order_fact(order)}
+        if body.kind == 'winner':
+            initial_revision = order['revision'] + order['financial_revision']
+            await tx.execute('INSERT INTO l24_auction_support_allocations VALUES($1,$2)', order['id'], initial_revision)
+            result['auction_support_financial_revision'] = initial_revision
+        return result
 
     return await command(
         request.app.state.pool,

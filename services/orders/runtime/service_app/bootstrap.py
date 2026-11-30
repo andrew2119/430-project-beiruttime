@@ -19,12 +19,20 @@ class CurrentSources:
     """Authoritative providers supplied by the Orders host."""
 
     job_allocation_authority: object = None
+    catalog_job_authority: object = None
     brand_job_current_reader: object = None
     custody_current_reader: object = None
     refund_current_provider: object = None
     release_current_provider: object = None
+    payout_recipient_identity: object = None
+    service_job_authority: object = None
+    inspection_assignment: object = None
+    sale_custody_terms: object = None
+    intake_authority: object = None
+    outside_intake_authority: object = None
     money_policy_reader: object = None
     dispute_hold_authority: object = None
+    sale_remedy_authority: object = None
     operation_provenance_reader: object = None
 
 
@@ -46,6 +54,15 @@ def configure_orders(app, *, current_sources: CurrentSources | None = None):
     settings = app.state.settings
     if settings.service_name != "orders":
         raise ValueError("Orders requires its own service identity")
+    from asyncpg import LockNotAvailableError
+    from bt_contracts_core.errors import PublicError
+
+    async def retry_locked(request, error):
+        unavailable = PublicError('order_busy', 'Retry the original operation. أعد محاولة العملية نفسها.', status=503)
+        return await app.exception_handlers[PublicError](request, unavailable)
+
+    if PublicError in app.exception_handlers:
+        app.add_exception_handler(LockNotAvailableError, retry_locked)
     if current_sources is None:
         from service_app.authority_transport import AuthorityTransport
 
@@ -82,12 +99,17 @@ def deployed_sources(settings, *, transport=None):
     """Load the host's transaction-bound current authority implementations."""
     reference = os.environ.get("BT_ORDERS_CURRENT_SOURCES_FACTORY")
     if reference is None:
-        custody = next((module for module in modules.discover(settings.modules_path)
-                        if module.id == 'L24.custody'), None)
+        discovered = {module.id: module for module in modules.discover(settings.modules_path)}
+        custody = discovered.get('L24.custody')
         if custody is not None:
             from service_app.current_sources import compose
 
-            return compose(CurrentSources, custody.load('domain.py:Facts'), transport)
+            payout = discovered.get('L24.payout-recipients')
+            recipients = payout.load('native.py:JournalRecipients')() if payout is not None else None
+            owned = discovered.get('L24.owned-watch')
+            owned_watch_reader = owned.load('native.py:completed_base') if owned is not None else None
+            return compose(CurrentSources, custody.load('domain.py:Facts'), transport, recipients=recipients,
+                           owned_watch_reader=owned_watch_reader)
         return CurrentSources()
     module_name, separator, factory_name = reference.partition(":")
     if not separator or not module_name or not factory_name.isidentifier():

@@ -10,6 +10,8 @@ from bt_runtime.app.db import unit_of_work
 from service_app.orders_kernel import audit, command, decoded, lock_watch, operation, order_fact
 from service_app.exact_quote import retain
 from service_app.payment_notices import ensure_payment_notice
+from service_app.repair_continuity import record_transition
+from service_app.customization_return import acceptance_for, anchor_for, retain as retain_customization_return
 
 
 PROVIDER_TIMEOUT_SECONDS = 2
@@ -19,7 +21,7 @@ class WatchDenial(Exception):
     """Roll back execution authority before retaining the denied receipt."""
 
 
-async def allocate_job(pool, binding: JobBinding, *, request_id, authority):
+async def allocate_job(pool, binding: JobBinding, *, request_id, authority, admit_new=None):
     """Check fenced permission and commit grant redemption with the allocation."""
     async def authorize(tx, recovery=False):
         if authority is None:
@@ -29,6 +31,8 @@ async def allocate_job(pool, binding: JobBinding, *, request_id, authority):
                 proof = CurrentJobDecision.model_validate(await authority.decision(tx, binding, recovery=recovery))
         except PermissionError:
             raise PublicError("job_permission_denied", "Current job permission is required.", status=403) from None
+        except (ValueError, TypeError):
+            raise ConnectionError("job_authority_invalid") from None
         if proof.state != "authorized":
             raise PublicError("job_authority_unavailable", "Job authorization is pending or denied. إذن العمل قيد الانتظار أو مرفوض.", status=503 if proof.state == "pending" else 403)
         if proof.binding != binding:
@@ -38,13 +42,54 @@ async def allocate_job(pool, binding: JobBinding, *, request_id, authority):
     async def apply(tx):
         try:
             async with tx.transaction():
+                accepted_return, physical_anchor = None, None
+                owned_check = getattr(authority, 'owned_watch_base', None)
+                completed_purchase = await owned_check(tx, binding) if owned_check is not None else None
+                prior_assessment = getattr(authority, 'repair_predecessor', None)
+                assessed = await prior_assessment(tx, binding) if prior_assessment is not None else None
                 proof = await authorize(tx)
                 watch = await lock_watch(tx, binding.watch_id)
                 if watch["revision"] != binding.expected_revision:
                     raise WatchDenial("stale_revision", "Reload the current watch.", "أعد تحميل الساعة الحالية.")
-                if watch["status"] != "available":
+                paid_base = (completed_purchase is not None and watch['status'] == 'reserved'
+                             and watch['source_id'] == completed_purchase)
+                reserved_check = getattr(authority, 'reserved_base', None)
+                reserved_base = (watch['status'] == 'fenced' and reserved_check is not None
+                                 and await reserved_check(tx, binding, watch))
+                buyer_retained = watch['status'] == 'buyer_owned' and completed_purchase is not None
+                if watch["status"] != "available" and not (paid_base or reserved_base or buyer_retained or assessed is not None):
                     raise WatchDenial("watch_committed", "This watch already has an exclusive commitment.",
                                       "هذه الساعة مرتبطة بالتزام حصري بالفعل.")
+                if binding.order_kind=='customization_job':
+                    try:
+                        accepted_return = await acceptance_for(tx,binding,getattr(authority,'transport',None))
+                    except PermissionError:
+                        raise PublicError('customization_return_terms_changed','The accepted return terms changed.',status=409) from None
+                    if accepted_return is None:
+                        raise PublicError('customization_return_terms_required','Accept the return terms before creating the job.',status=409)
+                if admit_new is not None and assessed is None:
+                    await admit_new(tx)
+                carried = None
+                if assessed is not None:
+                    validate_carry = getattr(authority, 'carry_assessment', None)
+                    if validate_carry is None:
+                        raise ConnectionError('assessment_repair_unavailable')
+                    try:
+                        carried = await validate_carry(tx, binding, watch, assessed)
+                    except PermissionError:
+                        raise PublicError('assessment_repair_changed', 'The exact repair quote and custody are required.', status=409) from None
+                    if carried is None:
+                        raise ConnectionError('assessment_repair_unavailable')
+                authorize_watch = getattr(authority, 'authorize_watch', None)
+                if authorize_watch is not None:
+                    try:
+                        await authorize_watch(tx, binding, watch, completed_purchase)
+                    except PermissionError:
+                        raise PublicError('watch_authority_denied', 'The exact watch authority is required.', status=403) from None
+                if accepted_return is not None:
+                    physical_anchor = await anchor_for(tx,binding,watch,completed_purchase)
+                    if physical_anchor is None:
+                        raise ConnectionError('customization_custody_anchor_unavailable')
         except WatchDenial as denial:
             code, message_en, message_ar = denial.args
             return {"status": "denied", "code": code, "message_en": message_en,
@@ -57,15 +102,26 @@ async def allocate_job(pool, binding: JobBinding, *, request_id, authority):
                 await redeem(tx, binding)
             except PermissionError:
                 raise PublicError("job_permission_denied", "Current job permission is required.", status=403) from None
+        predecessor = (carried['assessment_order_id'] if carried is not None else completed_purchase if paid_base else None)
+        if predecessor is not None:
+            # Keep the original payment and custody history. Only exclusivity moves.
+            transferred = await tx.fetchval('''UPDATE l08_orders SET commitment_successor_id=$2
+                   WHERE id=$1 AND commitment_successor_id IS NULL RETURNING id''', predecessor, binding.order_id)
+            if transferred is None:
+                raise PublicError('allocation_binding_conflict', 'The prior commitment already has a successor.', status=409)
         # The source identity is a physical watch, not another listing allocation.
         order = await tx.fetchrow(
             """INSERT INTO l08_orders(id,watch_id,listing_id,buyer_id,seller_id,organization_id,
             quote_id,state,currency,total_minor,deadline,is_demo,order_kind)
-            VALUES($1,$2,$3,$4,$5,$6,$7,'awaiting_notification','USD',$8,NULL,$9,$10) RETURNING *""",
+            VALUES($1,$2,$3,$4,$5,$6,$7,'awaiting_notification','USD',$8,NULL,$9,$10)
+            ON CONFLICT(id) DO NOTHING RETURNING *""",
             binding.order_id, binding.watch_id, watch["listing_id"], binding.buyer_id,
             proof.seller_id, binding.organization_id, binding.quote_id, binding.total_minor,
             watch["is_demo"], binding.order_kind,
         )
+        if order is None:
+            # Roll back grant redemption with the command; never attach to another order.
+            raise PublicError("allocation_binding_conflict", "This job allocation could not be recorded.", status=409)
         snapshot = proof.money.model_dump(mode="json") | {
             "id": str(binding.quote_id), "owner_id": str(binding.buyer_id),
             "revision": binding.quote_revision, "policy_revision": binding.policy_revision, "request_id": str(binding.request_id),
@@ -74,7 +130,16 @@ async def allocate_job(pool, binding: JobBinding, *, request_id, authority):
             "accepted_terms_revision": binding.accepted_terms_revision,
             "accepted_line_ids": [str(value) for value in binding.accepted_line_ids],
         }
+        if carried is not None:
+            snapshot['assessment_fee_reference'] = {
+                key: str(carried[key]) if isinstance(carried[key], UUID) else carried[key]
+                for key in ('assessment_order_id','assessment_posting_id','assessment_offer_id',
+                            'assessment_offer_revision','assessment_policy_revision','assessment_fee_minor')
+            } | {'state': 'collected_on_assessment', 'included_in_payable_minor': False}
+            await record_transition(tx, binding, carried)
         await retain(tx, order, snapshot, watch["listing_revision"], proof.seller_type)
+        if binding.order_kind=='customization_job':
+            await retain_customization_return(tx,binding,accepted_return,physical_anchor)
         await tx.execute(
             "INSERT INTO l13_job_bindings(order_id,binding) VALUES($1,$2::jsonb)",
             binding.order_id, json.dumps(binding.model_dump(mode="json")),
@@ -90,7 +155,8 @@ async def allocate_job(pool, binding: JobBinding, *, request_id, authority):
         await ensure_payment_notice(tx, order, request_id)
         await audit(tx, binding.order_id, "user:" + str(binding.actor_id), "allocate-job",
                     "Exact accepted job scope and retained economics", order["revision"])
-        return {"status": "succeeded", "order": order_fact(order), "payment_authority": False}
+        return {"status": "succeeded", "order": order_fact(order) | {"quote_revision": binding.quote_revision},
+                "payment_authority": False}
 
     async def current_access(tx, outcome):
         await authorize(tx, recovery=True)

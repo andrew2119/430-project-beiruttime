@@ -170,13 +170,17 @@ async def operation(pool, actor_key, key):
     return decoded(row["result"]) if row else None
 
 
+def operation_digest(action, payload):
+    return hashlib.sha256(
+        json.dumps({'action': action, 'body': payload}, sort_keys=True, separators=(',', ':'), default=str).encode()
+    ).hexdigest()
+
+
 async def command(pool, actor_key, key, action, payload, handler, *, request_id,
                   retain_result=None, check_conflict_scope=None):
     if not key or len(key) > 100 or any(ord(c) < 33 or ord(c) > 126 for c in key):
         raise PublicError("idempotency_required", "Provide one stable Idempotency-Key.", status=422)
-    digest = hashlib.sha256(
-        json.dumps({"action": action, "body": payload}, sort_keys=True, separators=(",", ":"), default=str).encode()
-    ).hexdigest()
+    digest = operation_digest(action, payload)
     async with unit_of_work(pool, lock_key="l08-op:" + actor_key + ":" + key) as tx:
         prior = await tx.fetchrow(
             "SELECT * FROM l08_operations WHERE actor_key=$1 AND idempotency_key=$2", actor_key, key

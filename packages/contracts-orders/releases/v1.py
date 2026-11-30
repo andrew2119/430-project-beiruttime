@@ -80,9 +80,9 @@ class Snapshot(Model):
     held_principal_minor: Minor
     refund_reserved_minor: Minor
     refunded_minor: Minor
-    recipient_id: UUID
-    recipient_revision: Revision
-    recipient_owner_id: UUID
+    recipient_id: UUID | None
+    recipient_revision: Revision | None
+    recipient_owner_id: UUID | None
     recipient_verified: StrictBool
     dispute_window_hours: Annotated[int, Field(strict=True, ge=1, le=8760)]
     receipt: Receipt | None
@@ -108,6 +108,10 @@ class Snapshot(Model):
 
     @model_validator(mode="after")
     def exact_totals(self):
+        recipient = (self.recipient_id, self.recipient_revision, self.recipient_owner_id)
+        if (any(value is None for value in recipient)
+                and (self.recipient_verified or any(value is not None for value in recipient))):
+            raise ValueError("incomplete_recipient_binding")
         if self.total_minor != self.principal_minor + self.buyer_fee_minor + self.shipping_minor + self.tax_minor:
             raise ValueError("invalid_total")
         if self.business_fee_minor > self.principal_minor:

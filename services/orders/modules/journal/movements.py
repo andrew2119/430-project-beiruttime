@@ -136,6 +136,13 @@ def validate(order, request, current, now):
 async def buyer_receipt_ready(tx, request, order, current, now, snapshot, *, recover_original=False):
     if request.release_amounts.transfer_minor == 0:
         return True
+    if order.get('buyer_returned_at') is not None and order.get('order_kind') == 'service_job':
+        from service_app.assessment_return import assessment_release_receipt
+
+        try:
+            return await assessment_release_receipt(tx, request) is not None
+        except PermissionError:
+            return False
     record = decoded(await tx.fetchval(
         'SELECT body FROM l24_custody_records WHERE order_id=$1', str(request.order_id),
     ))
@@ -210,6 +217,9 @@ async def reserve(tx, request, reader=None, request_id='money-reserve', producer
     fee_key = f'job-fee:{request.order_id}:{request.quote_id}'
     receivable = money.seller_commission_minor if money.order_kind != 'sale' else 0
     if request.kind == 'refund':
+        if order.get('order_kind') == 'service_job' and await tx.fetchval(
+                'SELECT 1 FROM l24_maintenance_assessments WHERE order_id=$1',request.order_id):
+            deny('assessment_fee_nonrefundable')
         if refund_fee is not None and refund_fee != (fee_key, receivable):
             deny('retained_money_mismatch')
         payment = await tx.fetchrow(
@@ -412,6 +422,13 @@ async def release_outcome_conflicts(tx, row, outcome):
     )
 
 
+async def unrelated_refund_reconciliation(tx, movement):
+    return await tx.fetchval('''SELECT EXISTS(SELECT 1 FROM l13_money_reconciliations_active r
+        WHERE r.order_id=$1 AND NOT EXISTS (SELECT 1 FROM l24_refund_delivery d
+            WHERE d.operation_id=$2 AND r.operation_id=$2 AND d.review_event_id=r.event_id))''',
+        movement.order_id, movement.operation_id)
+
+
 async def settle(tx, raw, signature, request_id='money-result', *, reader=None, release_guard=None, recovery_actor=None):
     """Verify exact signed bytes before any lookup; no caller-supplied policy result."""
     callback = verify_payload(raw, signature, MovementCallback)
@@ -480,7 +497,29 @@ async def settle(tx, raw, signature, request_id='money-result', *, reader=None, 
                 raise
             blocked = True
     elif advances and not blocked:
-        row = await advance(tx, row, callback, request_id)
+        remedy_deadline = None
+        if request.kind == 'refund' and callback.outcome == 'confirmed':
+            basis = await tx.fetchval('''SELECT CASE
+                WHEN EXISTS(SELECT 1 FROM l24_sale_refund_bases WHERE movement_id=$1 AND order_id=$2) THEN 'dispute'
+                WHEN EXISTS(SELECT 1 FROM l24_d24_decisions WHERE movement_id=$1 AND order_id=$2) THEN 'cancellation' END''',
+                request.operation_id, request.order_id)
+            if basis is not None:
+                if (recovery_actor not in (None, request.actor_id)
+                        or review and await unrelated_refund_reconciliation(tx, request)):
+                    deny('money_policy_unavailable', 503)
+                if basis == 'dispute' and await tx.fetchval('''SELECT EXISTS (
+                    SELECT 1 FROM l13_dispute_hold_receipts h WHERE h.order_id=$1 AND h.resolves_operation_id IS NULL
+                    AND NOT EXISTS(SELECT 1 FROM l13_dispute_hold_receipts r WHERE r.resolves_operation_id=h.operation_id)
+                    AND NOT EXISTS(SELECT 1 FROM l13_dispute_refund_decisions d WHERE d.movement_id=$2
+                      AND d.order_id=h.order_id AND d.hold_operation_id=h.operation_id))''', request.order_id, request.operation_id):
+                    deny('money_policy_unavailable', 503)
+                producer = 'trust' if order['order_kind'] == 'sale' else 'service-operations'
+                current, _ = await authority(tx, request, reader, producer)
+                if (basis == 'dispute' and current.responsible_actor_id != request.actor_id
+                        or current.permitted_refund_minor < request.amount_minor):
+                    deny('money_policy_unavailable', 503)
+                remedy_deadline = current.valid_until
+        row = await advance(tx, row, callback, request_id, policy_deadline=remedy_deadline)
     if conflicting and not await tx.fetchval(
         """SELECT 1 FROM l13_money_reconciliations_active r
            WHERE r.operation_id=$1 AND NOT EXISTS (

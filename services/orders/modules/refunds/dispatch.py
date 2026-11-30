@@ -26,7 +26,7 @@ mark_reconciliation = money_journal.load('movements.py:mark_reconciliation')
 REVIEW_AFTER_ATTEMPTS = 3
 
 
-async def deliver(pool, movement, previous_sequence):
+async def deliver(pool, movement, previous_sequence, *, reader=None):
     event_key = f'orders/simulated-refund/{movement.operation_id}'
     if previous_sequence:
         event_key += f'/{previous_sequence + 1}'
@@ -53,7 +53,8 @@ async def deliver(pool, movement, previous_sequence):
                 callback = MovementCallback(event_id=event_id, request=movement, outcome='confirmed',
                                             sequence=previous_sequence + 1)
                 raw = callback.model_dump_json().encode()
-                await settle(tx, raw, sign(raw), str(movement.operation_id))
+                options = {'reader': reader} if reader is not None else {}
+                await settle(tx, raw, sign(raw), str(movement.operation_id), **options)
             return
         except (TimeoutError, ConnectionError, PublicError, ValidationError):
             # Roll back the attempted settlement before recording delivery progress.
@@ -72,28 +73,30 @@ async def deliver(pool, movement, previous_sequence):
         )
 
 
-async def dispatch(pool):
+async def dispatch(pool, *, reader=None):
     rows = await pool.fetch(
         """SELECT m.request,m.sequence FROM l13_money_operations m
            LEFT JOIN l24_refund_bindings b ON b.operation_id=m.id
            LEFT JOIN l13_dispute_refund_decisions h ON h.movement_id=m.id
+           LEFT JOIN l24_d24_decisions c ON c.movement_id=m.id
            LEFT JOIN l24_refund_delivery d ON d.operation_id=m.id
            WHERE m.kind='refund' AND m.state='pending'
-             AND (b.operation_id IS NOT NULL OR h.movement_id IS NOT NULL)
+             AND (b.operation_id IS NOT NULL OR h.movement_id IS NOT NULL OR c.movement_id IS NOT NULL)
              AND (d.operation_id IS NULL OR d.next_attempt_at<=clock_timestamp())
            ORDER BY COALESCE(d.next_attempt_at,m.created_at),m.id LIMIT 25""",
     )
     for row in rows:
         try:
             async with asyncio.timeout(4):
-                await deliver(pool, Movement.model_validate(decoded(row['request'])), row['sequence'])
+                options = {'reader': reader} if reader is not None else {}
+                await deliver(pool, Movement.model_validate(decoded(row['request'])), row['sequence'], **options)
         except TimeoutError:
             continue
 
 
 async def run(app, stop):
     while not stop.is_set():
-        await dispatch(app.state.pool)
+        await dispatch(app.state.pool, reader=getattr(app.state, 'money_policy_reader', None))
         try:
             await asyncio.wait_for(stop.wait(), timeout=1)
         except TimeoutError:

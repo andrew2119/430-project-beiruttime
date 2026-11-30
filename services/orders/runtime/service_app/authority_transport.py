@@ -13,6 +13,10 @@ from pydantic_core import to_jsonable_python
 from .orders_dependencies import delivery_headers
 
 
+class AssessmentDesignationPending(ConnectionError):
+    pass
+
+
 class Reply(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -51,7 +55,7 @@ class AuthorityTransport:
     def __init__(self):
         self.clients = {}
         self.paths = {}
-        for owner in ('catalog', 'service-operations', 'trust', 'payout-recipients'):
+        for owner in ('catalog', 'service-operations', 'trust', 'payout-recipients', 'identity'):
             prefix = 'BT_' + owner.upper().replace('-', '_')
             path = os.environ.get(prefix + '_ORDERS_AUTHORITY_PATH')
             if path is None:
@@ -68,6 +72,9 @@ class AuthorityTransport:
         path = self.paths.get(destination)
         if path is None:
             raise ConnectionError('authority_source_unconfigured')
+        return await self.request_fence(tx, destination, path, binding, method=method)
+
+    def client(self, destination):
         client = self.clients.get(destination)
         if client is None:
             setting = 'BT_' + destination.upper().replace('-', '_') + '_URL'
@@ -75,19 +82,44 @@ class AuthorityTransport:
                 destination, os.environ.get(setting, f'http://{destination}:8000'),
                 timeout=0.8, concurrency=4,
             )
+        return client
+
+    def headers(self, destination):
         try:
-            headers = delivery_headers(destination)
+            return delivery_headers(destination)
         except (ValueError, RuntimeError, PyJWTError):
             raise ConnectionError('authority_signing_unavailable') from None
+
+    async def request_json(self, destination, method, path, *, binding=None, params=None):
+        options = {'json': to_jsonable_python(binding)} if binding is not None else {}
+        response = await self.client(destination).request(
+            method, path, headers=self.headers(destination), params=params, **options,
+        )
+        if isinstance(response, Unavailable):
+            raise ConnectionError('authority_source_unavailable')
+        if response.status_code in (401, 403):
+            raise PermissionError('authority_source_denied')
+        if response.status_code != 200:
+            raise ConnectionError('authority_source_unavailable')
+        try:
+            return response.json()
+        except ValueError:
+            raise ConnectionError('authority_source_invalid') from None
+
+    async def request_fence(self, tx, destination, path, binding, *, method=None, receipt=False, required_through=None):
+        client = self.client(destination)
+        headers = self.headers(destination)
         deadline = await transaction_deadline(tx)
         # Keep the source fence through the database cutoff with a clock-skew margin.
-        held_until = deadline + timedelta(seconds=1)
+        # A caller with its own deferred commit cutoff can forward that exact instant.
+        held_until = required_through if required_through is not None else deadline + timedelta(seconds=1)
         body = {
             'schema_version': 1,
-            'method': method,
             'binding': to_jsonable_python(binding),
             'hold_until': held_until.isoformat(),
         }
+        if method is not None:
+            body['method'] = method
         encoded = json.dumps(body, sort_keys=True, separators=(',', ':')).encode()
         if len(encoded) > 32768:
             raise ConnectionError('authority_binding_too_large')
@@ -96,6 +128,15 @@ class AuthorityTransport:
             'POST', path, headers=headers | {'Content-Type': 'application/json'}, content=encoded,
         )
         if isinstance(response, Unavailable):
+            raise ConnectionError('authority_source_unavailable')
+        if destination=='service-operations' and method=='maintenance_assessment_reservation' and response.status_code!=200:
+            if response.status_code==409 and len(response.content)<=128:
+                try:
+                    reason = json.loads(response.content,object_pairs_hook=tuple)
+                except (UnicodeError,ValueError):
+                    reason = None
+                if reason==(('reason','maintenance_recovery_designation_pending'),):
+                    raise AssessmentDesignationPending('maintenance_recovery_designation_pending')
             raise ConnectionError('authority_source_unavailable')
         if response.status_code == 403:
             raise PermissionError('authority_source_denied')
@@ -107,9 +148,9 @@ class AuthorityTransport:
             raise ConnectionError('authority_source_invalid') from None
         if reply.binding_hash != digest or reply.held_until < held_until:
             raise ConnectionError('authority_fence_unconfirmed')
-        if await tx.fetchval('SELECT clock_timestamp()') >= deadline:
+        if await tx.fetchval('SELECT clock_timestamp()') >= min(deadline, held_until):
             raise ConnectionError('authority_transaction_expired')
-        return reply.result
+        return reply if receipt else reply.result
 
     async def close(self):
         for client in self.clients.values():

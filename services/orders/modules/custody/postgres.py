@@ -12,10 +12,13 @@ from bt_runtime.app.db import unit_of_work
 from bt_contracts_core.errors import PublicError
 from bt_contracts_core.models import EventEnvelope
 from bt_events import enqueue
+from service_app.cancellation_decisions import requested as cancellation_requested
+from service_app.carried_custody import initial_state
+from service_app.customization_return import closed_return, exact_history
 from service_app.custody_receipts import journal_source_id, operation, retained_policy_revision
 from service_app.orders_kernel import lock_order
 
-from .domain import CustodyError, JobAuthorization, check_facts, due_actions, transition, validate
+from .domain import CustodyError, JobAuthorization, check_facts, due_actions, proof_digest, transition, validate
 
 
 JOB_AUTHORIZATION_FIELDS = ('job_id', 'job_assignee_id', 'job_source_revision')
@@ -68,12 +71,28 @@ async def confirmed_failed_return_collection(tx, order_id, facts, retained):
     )
 
 
-async def current_scope(tx, provider, context, order_id, order):
+def handoff_binding(command):
+    """Bind the authority read to the exact receipt without sharing its private observations."""
+    proof = command.get('proof')
+    valid_proof = proof if isinstance(proof, dict) else {}
+    metadata = {key: value for key in ('watch_id','recipient','received_at','source','return_mode','return_address')
+                if isinstance(value := valid_proof.get(key), str) and len(value) <= 1000}
+    return {key: command[key] for key in (
+        'action', 'operation_id', 'expected_revision', 'source_revision',
+        'watch_revision', 'quote_id', 'quote_revision', 'policy_revision',
+    )} | {'proof_digest': proof_digest(proof) if isinstance(proof, dict) else None, 'receipt_claim': metadata}
+
+
+async def current_scope(tx, provider, context, order_id, order, *, handoff=None):
     if provider is None:
         raise CustodyError('unavailable')
     try:
         async with asyncio.timeout(2):
-            facts = await provider(tx, context, order_id)
+            command_current = getattr(provider, 'for_command', None) if handoff is not None else None
+            if command_current is None:
+                facts = await provider(tx, context, order_id)
+            else:
+                facts = await command_current(tx, context, order_id, handoff)
     except PermissionError:
         raise CustodyError('denied') from None
     if (facts is None or facts.order_id != order_id or facts.watch_id != str(order['watch_id'])
@@ -84,24 +103,42 @@ async def current_scope(tx, provider, context, order_id, order):
     return facts
 
 
+def canonical_order_id(order_id):
+    if not isinstance(order_id, str):
+        raise CustodyError('invalid')
+    try:
+        selected = UUID(order_id)
+    except ValueError:
+        raise CustodyError('invalid') from None
+    # The order lock uses a UUID, while custody rows are keyed by its text form.
+    if order_id != str(selected):
+        raise CustodyError('invalid')
+    return selected
+
+
 class PostgresCustody:
-    def __init__(self, pool, provider):
+    def __init__(self, pool, provider, *, current_buyer=False):
         self.pool = pool
         self.provider = provider
+        self.current_buyer = current_buyer
 
-    async def current(self, tx, context, order_id):
-        try:
-            selected = UUID(order_id)
-        except (ValueError, TypeError):
-            raise CustodyError('invalid') from None
-        # The order lock uses a UUID, while custody rows are keyed by its text form.
-        if order_id != str(selected):
-            raise CustodyError('invalid')
+    async def current(self, tx, context, order_id, *, command=None, replay=False, operation_lookup=False):
+        selected = canonical_order_id(order_id)
         if self.provider is None:
             raise CustodyError('unavailable')
         try:
             order = await lock_order(tx, selected)
-            facts = await current_scope(tx, self.provider, context, order_id, order)
+            # Only repair handback lookups need historical action authority.
+            # Sales use ordinary current scope for both ways of recovering an old receipt.
+            use_handoff = command is not None
+            if use_handoff and replay:
+                kind = order['order_kind']
+                repair_handback = kind == 'service_job' and command['action'] in {'buyer_receipt', 'return_receipt'}
+                use_handoff = kind != 'sale' and (not operation_lookup or repair_handback)
+            bound_handoff = handoff_binding(command) if use_handoff else None
+            if replay and bound_handoff is not None:
+                bound_handoff['handoff_replay'] = True
+            facts = await current_scope(tx, self.provider, context, order_id, order, handoff=bound_handoff)
         except PublicError as error:
             if error.code != 'order_unknown' and error.status != 403:
                 raise
@@ -148,34 +185,60 @@ class PostgresCustody:
                        seller_commission_minor=money['seller_commission_minor'],
                        return_trip_minor=money.get('return_fee_minor') or 0)
 
-    async def execute(self, context, command):
+    @staticmethod
+    async def scoped_operation(tx, context, order_id, operation_id):
+        row = await tx.fetchrow('''SELECT request,result FROM l24_custody_operations
+            WHERE operation_id=$1 AND order_id=$2 AND request::jsonb->>'actor_id'=$3
+              AND (request::jsonb->>'organization_id') IS NOT DISTINCT FROM $4::text''',
+            operation_id,order_id,context.actor_id,context.organization_id)
+        if row is None:
+            return None
+        original = decode(row['request'])
+        if ((original.get('operation_id'),original.get('subject_id'),original.get('actor_id'),original.get('organization_id'))
+                != (operation_id,order_id,context.actor_id,context.organization_id)):
+            raise CustodyError('not_found')
+        return original,decode(row['result'])
+
+    async def recover_original(self, tx, context, order_id, original, result, *, operation_lookup=False):
+        if original['action']=='return_receipt' and result.get('state')=='returned':
+            try:
+                historical = await closed_return(tx,UUID(order_id),original['operation_id'],context.actor_id)
+            except PermissionError:
+                raise CustodyError('not_found') from None
+            if historical is not None:
+                if (not self.current_buyer or context.organization_id is not None
+                        or not exact_history(*historical,original,result,context.actor_id)):
+                    raise CustodyError('not_found')
+                return
+        # Check today's scope for the stored action, never a substituted command.
+        facts = await self.current(tx,context,order_id,command=original,replay=True,operation_lookup=operation_lookup)
+        if original['action'] not in facts.permitted_actions:
+            raise CustodyError('not_found')
+
+    async def execute(self, context, command, *, technical_recipient=False):
         validate(command, context)
         encoded = json.dumps(command, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
         if len(encoded.encode()) > 16384:
             raise CustodyError('invalid')
+        order_id = command['subject_id']
+        canonical_order_id(order_id)
         async with unit_of_work(self.pool) as tx:
-            facts = await self.current(tx, context, command['subject_id'])
-            if command['action'] not in facts.permitted_actions:
-                raise CustodyError('denied')
             await tx.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
                              'custody:' + command['operation_id'])
-            prior = await tx.fetchrow(
-                """SELECT request,result FROM l24_custody_operations
-                   WHERE operation_id=$1 AND order_id=$2 AND request::jsonb->>'actor_id'=$3
-                     AND (request::jsonb->>'organization_id') IS NOT DISTINCT FROM $4::text""",
-                command['operation_id'], facts.order_id, context.actor_id, context.organization_id,
-            )
+            prior = await self.scoped_operation(tx,context,order_id,command['operation_id'])
             if prior:
-                original = decode(prior['request'])
-                if original['action'] not in facts.permitted_actions:
-                    raise CustodyError('not_found')
+                original,result = prior
+                await self.recover_original(tx,context,order_id,original,result)
                 if original != command:
                     raise CustodyError('conflict')
-                return with_source(decode(prior['result']), facts.order_id)
+                return with_source(result,order_id)
             # The key is globally unique. Check occupancy without reading another scope's payload.
             if await tx.fetchval('SELECT 1 FROM l24_custody_operations WHERE operation_id=$1',
                                  command['operation_id']):
                 raise CustodyError('not_found')
+            facts = await self.current(tx, context, order_id, command=command)
+            if command['action'] in {'prepare','dispatch','ready','job_intake'} and await cancellation_requested(tx, UUID(order_id)):
+                raise CustodyError('held')
             check_facts(command, facts)
             if command['action'] == 'job_intake':
                 # Authorization is immutable and is written under the same order lock.
@@ -191,6 +254,8 @@ class PostgresCustody:
                 facts = replace(facts, job_authorization=JobAuthorization(
                     str(job['id']), job['assignee_id'], job['source_revision'],
                 ))
+                if not technical_recipient and facts.carried_custody is not None:
+                    raise CustodyError('denied')
             if command['action'] in {'expert_receipt', 'job_intake', 'buyer_receipt', 'return_receipt'}:
                 order_id = UUID(facts.order_id)
                 retained = decode(await tx.fetchval(
@@ -211,7 +276,7 @@ class PostgresCustody:
                 raise CustodyError('unavailable')
             previous = await tx.fetchval('SELECT body FROM l24_custody_records WHERE order_id=$1 FOR UPDATE',
                                          facts.order_id)
-            previous = decode(previous)
+            previous = decode(previous) or initial_state(facts)
             if previous and previous['custodian'] != facts.custodian:
                 raise CustodyError('stale')
             now = await tx.fetchval('SELECT clock_timestamp()')
@@ -248,28 +313,38 @@ class PostgresCustody:
             await enqueue(tx, EventEnvelope(type='orders.custody-changed.v1', source='orders',
                           subject=facts.order_id, request_id=request_id, data=event),
                           ['communications-order-timeline'])
+            if (command['action'] == 'return_receipt' and result['state'] == 'returned'
+                    and facts.route == 'private' and facts.inspection == 'failed' and facts.inspection_current
+                    and facts.collection_confirmed and facts.return_instruction and facts.inspection_revision
+                    and result.get('expert_receipt_id') and result.get('receipt_id') == command['operation_id']
+                    and result.get('to_actor') == facts.seller_id):
+                await enqueue(tx, EventEnvelope(type='orders.failed-watch-returned.v1', source='orders',
+                    subject=facts.order_id, request_id=request_id, data={
+                        'subject_id': facts.order_id, 'watch_id': facts.watch_id, 'seller_id': facts.seller_id,
+                        'inspection_revision': facts.inspection_revision, 'expert_receipt_id': result['expert_receipt_id'],
+                        'return_receipt_id': result['receipt_id'], 'collection_operation_id': facts.collection_operation_id,
+                        'confirmed_collection': True, 'actual_return': True,
+                    }), ['trust-private-return'])
             return result
 
     async def lookup(self, context, order_id, operation_id):
+        canonical_order_id(order_id)
         async with unit_of_work(self.pool) as tx:
-            facts = await self.current(tx, context, order_id)
-            row = await tx.fetchrow('SELECT request,result FROM l24_custody_operations WHERE operation_id=$1 AND order_id=$2',
-                                    operation_id, order_id)
-            if row is None:
+            prior = await self.scoped_operation(tx,context,order_id,operation_id)
+            if prior is None:
                 raise CustodyError('not_found')
-            command = decode(row['request'])
-            if ((command['actor_id'], command['organization_id']) != (context.actor_id, context.organization_id)
-                    or command['action'] not in facts.permitted_actions):
-                raise CustodyError('not_found')
-            return with_source(decode(row['result']), order_id)
+            original,result = prior
+            await self.recover_original(tx,context,order_id,original,result,operation_lookup=True)
+            return with_source(result,order_id)
 
     async def read(self, context, order_id):
         async with unit_of_work(self.pool) as tx:
             facts = await self.current(tx, context, order_id)
             body = await tx.fetchval('SELECT body FROM l24_custody_records WHERE order_id=$1', order_id)
-            if body is None:
+            snapshot = decode(body) or initial_state(facts)
+            if snapshot is None:
                 return None
-            result = with_source(decode(body), order_id)
+            result = with_source(snapshot, order_id)
             binding = {key: getattr(facts, key) for key in (
                 'watch_id', 'watch_revision', 'source_revision', 'quote_id', 'quote_revision', 'policy_revision',
             )}

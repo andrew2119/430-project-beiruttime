@@ -138,7 +138,7 @@ acknowledgement. In particular:
 
 `GET /v3/orders/{order_id}/operation-evidence` accepts one to one hundred distinct `operation_id` query values and an exact `expected_revision` equal to the order revision plus financial revision. An optional `expected_custody_revision` checks the current custody record independently. It returns private, uncached, versioned `receipts`, `journal` and `custody` arrays only for actors with both journal and current custody access, and only for confirmed actual USD operations with one balanced journal posting and actual custody. The movement receipt identity and its immutable receipt revision are separate from the current custody revision. Releases use the movement source. Refunds retain an existing receipt separately from the approved refund basis. The journal command records the actual receipt and its revision at the original reservation, including when the current custody record retains that receipt during a hold. The selected operation must already bind an actual receipt to qualify for this evidence response. Pre-dispatch refunds without handover remain recoverable through their original refund receipt. The scoped `GET /v3/orders/{order_id}/refund-evidence/{operation_id}` read supplies principal and journal evidence at the exact `expected_revision` without requiring custody. Current custody reference and revision appear separately from the immutable receipt. Orders verifies its immutable checkout, movement and custody origin records for the exact selection before returning connected claims. A configured provenance source can impose an additional check. Simulated payment labels remain present.
 
-For private native payment tests only, `BT_NATIVE_CALLBACK_CAPTURE=1` retains the exact bytes and signature produced by the payment simulator in the same transaction as callback processing. Authenticated Orders callers list at most twenty captured event identifiers at `GET /internal/v1/payment-attempts/{attempt_id}/simulator-callbacks`, then retrieve the selected event at the same path followed by `/{event_id}`. The payload is base64 encoded. The capture routes are unavailable by default. Replay sends the decoded original bytes and signature directly to the Orders callback receiver; no gateway header change is required.
+For private native payment tests only, `BT_NATIVE_CALLBACK_CAPTURE=1` retains the exact bytes and signature produced by the payment simulator in the same transaction as callback processing. `GET /internal/v1/payment-attempts/{attempt_id}/simulator-callbacks/confirmed` requires an Orders service bearer. It returns the exact signed event linked to the posted payment; a later simulator result cannot replace it. The response includes `body_base64` and `signature`. The capture routes are unavailable by default. Replay sends the decoded original bytes and signature directly to the Orders callback receiver; no gateway header change is required.
 
 For both native job journeys, send the Orders calls listed below directly to
 the suite-owned Orders listener at `http://127.0.0.1:8105`. Use the route
@@ -270,6 +270,45 @@ checks the authenticated operator's current access and returns current job
 scope for the original command. The operator resumes that command with its
 original actor, operation, and grant binding.
 
+Across the fenced HTTP boundary, the source returns its own facts, not a
+second Orders snapshot. `locked_facts.py` defines the canonical Orders binding
+used for these requests. The job scope adapter composes payment and stock
+commitment locally. Sale policy returns inspection, vetted handoff or collection
+facts. Agreement terms, business assurance and current role qualification have
+separate verified sources. No source calls back into a locked Orders record.
+
+The native work and quality authority routes require a Service Operations
+service bearer. Work and quality derive the paid state, current watch commitment
+and exact immutable job receipt and intake from Orders records. Work receipt
+access and reviewer-only authority have separate purpose bindings so a payment
+or quality readiness outage does not grant or block unrelated permissions.
+The `service_job_actor_authority` source method supplies current assignment,
+qualifications and the exact accepted quote and test plan, as appropriate to
+each purpose. No Orders readiness read can supply its own assignment authority.
+
+An authenticated Service Operations incident command at
+`POST /internal/v1/service-work-holds` uses `Idempotency-Key` equal to
+`operation_id`. The same order lock fences handover and payout. The read at
+`GET /internal/v1/service-work-holds/operations/{operation_id}` returns the
+immutable receipt to Service Operations or reports `operation_unknown`.
+No activity implicitly clears a work hold. An exact, independently authorized
+resolution consumes one hold and retains its original signed-service delivery
+intent. Fulfilment remains blocked while that original receipt has not been
+acknowledged. The service-work fence retains the admitted local facts through
+the requested short deadline; it cannot authorize work on a declined scope.
+
+The native payout-recipient boundary stores immutable verified versions in
+Orders. Current reads and changes require a bearer and current scope; change
+also requires `Idempotency-Key` equal to the operation UUID and an unused proof
+of that exact destination. Identity attests `payout_recipient_access` and
+`verify_payout_recipient_change` through `BT_IDENTITY_ORDERS_AUTHORITY_PATH`.
+The former binds actor, subject, organization and purpose. The latter binds the
+same identity and the complete change. Orders redeems each proof UUID once in
+the version transaction. The journal binds the private destination in its own
+reservation transaction and recovers the bound version even if the payee changes
+its current destination. An explicit remote recipient provider still takes
+precedence when configured.
+
 The brand-jobs contract is registered as `orders.brand-jobs.v1` in
 `contracts/registrations/L21.json`. The bundle maps the hyphenated package
 directory to `bt_contracts.orders.brand_jobs` and includes all four
@@ -301,7 +340,7 @@ the selected fee operation retains the original intake reference and revision.
 
 A reviewed T02 refund uses the existing dispute hold receiver. The recipient
 port receives the exact `DisputeHoldBinding` and the original confirmed
-attempt ID. It must return the buyer's current simulated refund destination.
+attempt ID. It must return the simulated refund destination bound to that original buyer payment.
 Under the order lock, Orders verifies the original buyer handoff and the
 current approved return receipt. Recorded failure exceptions are handled
 through the O08 refund command. The current money policy must authorize the
@@ -311,3 +350,53 @@ financial reference, derives a stable journal operation ID and returns it as
 continues to fence payout until the signed simulator confirmation posts the
 refund and records resolution of the original hold in the same transaction.
 If a payout is already in flight, the refund remains pending for reconciliation.
+The exact refund's own delivery investigation does not bar recovery after the
+independent original remedy is reaffirmed. An unrelated review or hold still
+blocks settlement and is never cleared by that refund.
+
+A new sale checkout records the accepted listing, buyer recipient, delivery
+address and exact window before starting payment. Historical orders are not
+backfilled. A controlled return instruction from its decision owner identifies
+the operation, revision and recipient party; Orders resolves the address from
+the retained terms. Acceptance does not prove delivery. D24 cancellation
+separately blocks new payment, outward fulfilment and payout. It can use only
+an immutable D24 decision for a principal or job refund, with no refund of a
+collected fee. Without the original payment outcome, verified return or
+recognized incident, or the accepted job's independently verified unused
+work and parts, the decision remains pending.
+
+Assessment continuity starts from the immutable physical receipt and original
+custodian. A repair that continues in that custody does not create a second
+handoff; a later one identifies the actual prior custodian. Cancellation still
+recognizes that carried receipt as transferred custody and cannot treat it as
+pre-dispatch. The signed Service Operations finish-custody fence checks that
+same current custody without a payment or work readiness claim. A successful
+finished handback holds its own reviewed work and quality lease through the
+native custody commit. The receipt lookup scopes the original row by order,
+actor and organization before requesting authorization for that stored action.
+Reading or retrying an exact historical receipt does not arm a new lease.
+Actual enrolled return terms are compared to the
+immutable native receipt without adding private addresses to the shared
+locked-facts projection. Financial release requires a separate current lease;
+reading a prior receipt never grants either kind of release. A controlled unrepaired handback returns
+custody to the buyer, never to saleable stock. The already accepted assessment
+fee remains on its original order: settle confirmed collection against the
+handback, keep an unresolved payment under review, or retain the outstanding
+duty for the buyer's saved simulated route. None of these states authorizes a
+second assessment fee or holds back the buyer's watch.
+
+The assessment fee review stores the signed exact intake assignment and its
+source cutoff. The separate opening fence compares that scope, original
+receipt, current physical watch and accepted fee under native locks, without
+calling back into the opening writer. It holds the local facts durably through
+its cutoff and does not itself record consent, collect money, or authorize
+work. The acknowledgement writer still owns the current assignment and buyer
+preference and checks them under its own lock before recording the receipt.
+
+A new winner allocation retains its original support financial revision in
+the allocation receipt. Orders sends subsequent canonical uncertainty or
+resolution transitions to Communications in financial revision order. The
+relay obtains the hold clock from the acknowledged Auction allocation, sends
+UTC instants with `Z`, and retries the original event if that scope or the
+receiver acknowledgement is unavailable. Older allocations do not acquire
+new support history from a later payment read.

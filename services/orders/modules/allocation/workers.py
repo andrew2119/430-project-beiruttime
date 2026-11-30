@@ -7,7 +7,9 @@ from .dependencies import clients, delivery_headers
 from .repository import audit
 from .communications import InboxDestination
 from service_app.orders_kernel import lock_watch
+from service_app.customization_return import expiry_watch_status
 from service_app.payment_clock import expiry_decision
+from service_app.auction_support_events import record as record_auction_support
 from service_app.payment_notices import ensure_payment_notice
 from service_app.quote_commitments import relay_commitments
 from .commitment.recovery import recover_releases
@@ -20,6 +22,8 @@ async def recover_notices(pool):
             """SELECT o.* FROM l08_orders o WHERE state='awaiting_notification'
             AND currency='USD' AND notified_at IS NULL
             AND NOT EXISTS (SELECT 1 FROM l13_payment_notices n WHERE n.order_id=o.id)
+            AND (NOT EXISTS (SELECT 1 FROM l24_maintenance_assessments a WHERE a.order_id=o.id)
+                 OR EXISTS (SELECT 1 FROM l24_assessment_checkout_approvals a WHERE a.order_id=o.id))
             ORDER BY created_at,id LIMIT 25 FOR UPDATE OF o SKIP LOCKED"""
         )
         for row in rows:
@@ -32,6 +36,9 @@ async def expire(pool):
         # Start/callback/expiry all take the order lock before inspecting attempts.
         rows = await tx.fetch(
             """SELECT * FROM l08_orders WHERE currency='USD' AND state IN ('awaiting_payment','payment_unknown')
+            AND buyer_returned_at IS NULL
+            AND (NOT EXISTS(SELECT 1 FROM l24_d24_requests c WHERE c.order_id=l08_orders.id)
+                 OR EXISTS(SELECT 1 FROM l24_assessment_repair_transitions t WHERE t.repair_order_id=l08_orders.id))
             AND deadline<=clock_timestamp() ORDER BY deadline LIMIT 25 FOR UPDATE SKIP LOCKED"""
         )
         for row in rows:
@@ -41,9 +48,25 @@ async def expire(pool):
             watch = await lock_watch(tx, row["watch_id"])
             if watch["source_id"] != row["id"] or watch["status"] != "reserved":
                 decision = "hold"
+            retained_custody = False
+            release_stock = 'available'
+            if decision=='release' and row.get('order_kind')=='customization_job':
+                release_stock = await expiry_watch_status(tx,row['id'])
+                if release_stock is None:
+                    retained_custody,decision = True,'hold'
+            if decision == 'release' and row.get('order_kind') == 'service_job':
+                retained_custody = await tx.fetchval('''SELECT EXISTS(SELECT 1 FROM l24_maintenance_assessment_receipts r
+                    WHERE r.order_id=$1 AND NOT EXISTS(SELECT 1 FROM l24_assessment_handoffs h
+                        WHERE h.order_id=r.order_id AND h.receipt_id=r.receipt_id)) OR EXISTS (
+                    SELECT 1 FROM l24_assessment_repair_transitions t WHERE t.repair_order_id=$1)''', row['id'])
+                if retained_custody:
+                    decision = 'hold'
             state = "expired_released" if decision == "release" else "expired_fenced"
             revision = row["revision"] + 1
             await tx.execute("UPDATE l08_orders SET state=$2,revision=$3 WHERE id=$1", row["id"], state, revision)
+            if decision == 'hold' and row.get('order_kind') == 'service_job':
+                from service_app.assessment_return import initiate_expired_repair
+                await initiate_expired_repair(tx, row, revision)
             watch_revision = watch["revision"]
             if decision == "release":
                 await tx.execute(
@@ -54,11 +77,16 @@ async def expire(pool):
                 )
                 watch_revision += 1
                 await tx.execute(
-                    """UPDATE l08_watches SET status='available',source_id=NULL,source_kind=NULL,
-                    revision=revision+1 WHERE id=$1""", row["watch_id"],
+                    """UPDATE l08_watches SET status=$2,source_id=NULL,source_kind=NULL,
+                    revision=revision+1 WHERE id=$1""", row["watch_id"],release_stock,
                 )
+            await record_auction_support(tx, row)
             await audit(tx, row["id"], "service:orders", "expiry-release" if decision == "release" else "expiry-fence",
-                        "Conclusive unpaid expiry" if decision == "release" else "Unknown money retained; operator follow-up within 24 hours", revision)
+                        "Conclusive unpaid expiry" if decision == "release" else
+                        "Custody or title not released; controlled review required"
+                        if retained_custody and row.get('order_kind')=='customization_job' else
+                        "Physical custody retained for controlled handback" if retained_custody else
+                        "Unknown money retained; operator follow-up within 24 hours", revision)
             await enqueue(tx, EventEnvelope(
                 type="orders.commitment-expired.v3", source="orders", subject=str(row["id"]), request_id="expiry",
                 data={"order_id": str(row["id"]), "watch_id": str(row["watch_id"]), "listing_id": str(row["listing_id"]),

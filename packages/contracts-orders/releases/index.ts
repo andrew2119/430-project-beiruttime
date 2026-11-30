@@ -22,8 +22,10 @@ export type Operation = Command & {
 };
 export type Snapshot = {
   subject_id:string; watch_id:string; organization_id:string|null; revision:number;
-  quote_id:string; quote_revision:number; policy_revision:number; recipient_id:string; recipient_revision:number;
+  quote_id:string; quote_revision:number; policy_revision:number;
+  recipient_id:string|null; recipient_revision:number|null; recipient_owner_id:string|null; recipient_verified:boolean;
   active_release_operation_id:string|null;
-  currency:'USD'; principal_minor:number; buyer_fee_minor:number; business_fee_minor:number; total_minor:number;
+  currency:'USD'; principal_minor:number; buyer_fee_minor:number; business_fee_minor:number;
+  shipping_minor:number; tax_minor:number; total_minor:number;
 };
 export type Preview = {snapshot:Snapshot; missing:Condition[]; closes_at:string|null; simulated:true};

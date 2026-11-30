@@ -375,9 +375,10 @@ def test_verified_organization_recipient_owns_business_payout(journal):
 @pytest.mark.parametrize("receipt_watch_revision, payment_after_handoff", [(1, False), (2, False), (2, True)])
 @pytest.mark.parametrize("reconciliation", [False, True])
 @pytest.mark.parametrize("kind_mismatch", [False, True])
+@pytest.mark.parametrize('current_watch_revision', [2, 3])
 async def test_release_uses_immutable_handoff_watch_revision(
     monkeypatch, journal, context, receipt_watch_revision, reconciliation, delegate, payment_after_handoff, stale_policy,
-    kind_mismatch, missing_origin,
+    kind_mismatch, missing_origin, current_watch_revision,
 ):
     from contextlib import asynccontextmanager
 
@@ -434,6 +435,7 @@ async def test_release_uses_immutable_handoff_watch_revision(
 
     monkeypatch.setattr(native, "unit_of_work", transaction)
     monkeypatch.setattr(native, "lock_order", AsyncMock(return_value=order))
+    monkeypatch.setattr(native, "lock_watch", AsyncMock(return_value={'revision': current_watch_revision}))
     provider = SimpleNamespace(current=AsyncMock(return_value=source))
     def clock():
         return source.receipt.received_at + timedelta(hours=120)
@@ -453,7 +455,7 @@ async def test_release_uses_immutable_handoff_watch_revision(
     receipt_query = tx.fetchval.await_args_list[1]
     assert 'JOIN l24_custody_origins USING (operation_id)' in receipt_query.args[0]
     assert receipt_query.args[1:] == (str(source.subject_id), handoff['receipt_id'])
-    if receipt_watch_revision == 2 and not payment_after_handoff and not stale_policy and not missing_origin:
+    if receipt_watch_revision == current_watch_revision == 2 and not payment_after_handoff and not stale_policy and not missing_origin:
         assert result.receipt.recipient == recipient
         assert "receipt_required" not in preview.missing
         assert result.receipt.watch_revision == 2
@@ -680,6 +682,11 @@ async def test_native_submit_returns_signed_completion_and_replays_it(
     from base64 import b64decode
 
     signed = submitted.signed_completion
+    retained_completion = signed_completion
+    signed_completion = None
+    with pytest.raises(ConnectionError, match='release_completion_unavailable'):
+        await service.lookup(context, command.operation_id)
+    signed_completion = retained_completion
     raw = b64decode(signed.body_base64)
     assert raw == signed_completion['payload']
     assert verify_payload(raw, signed.signature, MovementCallback).request == money

@@ -9,7 +9,7 @@ import { usePageRead } from '@/lib/page-speed/read';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { ApiError } from '@/lib/api/client';
 import { COPY } from './copy';
-import { commandOf, dollars, pending, uuid, type Memory } from './model';
+import { actionableRecipient, commandOf, dollars, pending, uuid, type Memory } from './model';
 import { operationRead, releaseRead, submit, recover } from './api';
 
 /** Mounted by the canonical shell once its route/read registration is supplied. */
@@ -21,6 +21,7 @@ export function ReleaseDesk({actor,organization,fingerprint}: {actor:string;orga
   useEffect(()=>{alive.current = true;const revoke=()=>{alive.current=false;frozen.current=null;setMemory(null);setOrder('');setDraft('');};window.addEventListener('bt:access-change',revoke);return()=>{alive.current=false;window.removeEventListener('bt:access-change',revoke);};},[]);
   const query = usePageRead(order ? releaseRead(order,organization,fingerprint) : null);
   const answer = query.data;
+  const recipient = answer ? actionableRecipient(answer.snapshot) : null;
   const existingId = answer?.snapshot.active_release_operation_id;
   const restored = usePageRead(existingId ? operationRead(existingId,actor,organization,order,fingerprint) : null);
   const resumed:Memory|null = restored.data ? {command:commandOf(restored.data),result:restored.data} : null;
@@ -28,14 +29,14 @@ export function ReleaseDesk({actor,organization,fingerprint}: {actor:string;orga
   const money = (amount:number)=>formatAmount(dollars(amount),locale,t.currency,'—');
   const date = (value:string)=>new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut',numberingSystem:locale === 'ar' ? 'arab' : 'latn'}).format(new Date(value));
   async function act() {
-    if (!alive.current || flight.current || (existingId && !memory) || (!memory && (!answer || query.isFetching || query.isError || answer.missing.length))) return;
+    if (!alive.current || flight.current || (existingId && !memory) || (!memory && (!answer || !recipient || query.isFetching || query.isError || answer.missing.length))) return;
     flight.current = true;setBusy(true);setError(null);
     if (!frozen.current && resumed) frozen.current = resumed;
-    if (!frozen.current && answer) {
+    if (!frozen.current && answer && recipient) {
       const s = answer.snapshot;
       const command:Command = {schema_version:'orders.releases.v1',operation_id:crypto.randomUUID(),actor_id:actor,organization_id:organization,
         subject_id:s.subject_id,watch_id:s.watch_id,expected_revision:s.revision,quote_id:s.quote_id,quote_revision:s.quote_revision,
-        policy_revision:s.policy_revision,recipient_id:s.recipient_id,recipient_revision:s.recipient_revision};
+        policy_revision:s.policy_revision,...recipient};
       frozen.current = {command,result:null};setMemory(frozen.current);
     }
     const retained = frozen.current;
@@ -69,9 +70,9 @@ export function ReleaseDesk({actor,organization,fingerprint}: {actor:string;orga
       <dt>{t.net}</dt><dd>{money(answer.snapshot.principal_minor-answer.snapshot.business_fee_minor)}</dd>
       <dt>{t.closes}</dt><dd>{answer.closes_at ? <time dateTime={answer.closes_at}>{date(answer.closes_at)}</time> : t.noDate}</dd>
     </dl>
-      {answer.missing.length ? <ul>{answer.missing.map(reason=><li key={reason}>{t.reasons[reason]}</li>)}</ul> : <p>{t.ready}</p>}
+      {answer.missing.length ? <ul>{answer.missing.map(reason=><li key={reason}>{t.reasons[reason]}</li>)}</ul> : !recipient ? <p>{t.reasons.recipient_unverified}</p> : <p>{t.ready}</p>}
       <Button variant="outline" busy={query.isFetching} onClick={()=>void query.refetch()}>{t.refresh}</Button>
-      {!memory && !existingId && <Button busy={busy} disabled={query.isFetching || query.isError || answer.missing.length > 0} onClick={()=>void act()}>{t.release}</Button>}
+      {!memory && !existingId && <Button busy={busy} disabled={!recipient || query.isFetching || query.isError || answer.missing.length > 0} onClick={()=>void act()}>{t.release}</Button>}
     </Card></AnswerArrival>}
     {existingId && !memory && <State kind={restored.isError ? 'error' : 'loading'} title={restored.isError ? t.unavailable : t.loading} body={t.pendingBody}>
       <p className="bt-text"><bdi>{existingId}</bdi></p>
@@ -81,6 +82,7 @@ export function ReleaseDesk({actor,organization,fingerprint}: {actor:string;orga
       <State kind={state === 'denied' ? 'error' : state === 'paid_out' ? 'empty' : 'loading'}
         title={state === 'paid_out' ? t.paid_out : state === 'denied' ? t.denied : t.pending}
         body={state === 'paid_out' ? t.paidBody : state === 'denied' ? t.deniedBody : t.pendingBody}/>
+      {memory.result?.pending_reason === 'investigation' && <p role="status">{t.investigation}</p>}
       {memory.result?.missing.map(reason=><p key={reason}>{t.reasons[reason]}</p>)}
       {memory.result?.net_minor != null && <dl><dt>{t.gross}</dt><dd>{money(memory.result.gross_minor!)}</dd><dt>{t.fee}</dt><dd>{money(memory.result.fee_minor!)}</dd><dt>{t.net}</dt><dd>{money(memory.result.net_minor)}</dd></dl>}
       {memory.result?.responsible_operator_id && <p>{t.assigned}: <bdi>{memory.result.responsible_operator_id}</bdi></p>}
@@ -94,9 +96,13 @@ export function ReleaseDesk({actor,organization,fingerprint}: {actor:string;orga
   </PageBody></PageFrame>;
 }
 
-/** No duplicate provider or shell is installed while route composition is absent. */
-export default function PayoutsUnavailable() {
+export default function Payouts() {
   const locale = useLocale(), t = COPY[locale], session = useSession(), status = useSessionState();
+  if (session) {
+    const scope = session.principal.actor;
+    return <ReleaseDesk key={session.access_fingerprint} actor={scope.subject_id} organization={scope.organization_id}
+      fingerprint={session.access_fingerprint}/>;
+  }
   return <PageFrame><PageHeader title={t.title} lead={t.lead}/><PageBody>
     {status === 'restoring' ? <div role="status" aria-label={t.loading}><RowSkeleton/></div> :
       <State kind="error" title={t.unavailable} body={t.unavailableBody}>

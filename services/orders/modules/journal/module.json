@@ -1,1 +1,1 @@
-{"version":1,"id":"L13.journal","dependencies":["fastapi","asyncpg"],"routes":["routes.py:router","reads.py:router","dispute_routes.py:router"],"migrations":["migrations/L13_0001_journal.sql","migrations/L13_0002_dispute_holds.sql"]}
+{"version":1,"id":"L13.journal","dependencies":["fastapi","asyncpg"],"migration_dependencies":["L08.allocation"],"routes":["routes.py:router","reads.py:router","dispute_routes.py:router"],"migrations":["migrations/L13_0001_journal.sql","migrations/L13_0002_dispute_holds.sql"]}

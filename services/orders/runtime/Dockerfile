@@ -15,6 +15,7 @@ COPY contracts /tmp/repository/contracts
 COPY tests/lanes/L13/WIRE-L13/outcomes.v1.json /tmp/repository/tests/lanes/L13/WIRE-L13/outcomes.v1.json
 COPY infra/foundation/discover-contracts.py infra/foundation/package-contracts.py /tmp/repository/infra/foundation/
 RUN python /tmp/repository/infra/foundation/package-contracts.py /opt/domain-contracts
+COPY packages/contracts-service/authorized-work/v1.py /opt/domain-contracts/bt_contracts/service/authorized_work/v1.py
 RUN PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/domain-contracts python -c "from bt_contracts.orders.brand_jobs.contract import VERSION; assert VERSION == 'orders.brand-jobs.v1'"
 
 FROM python:3.11.14-slim AS base

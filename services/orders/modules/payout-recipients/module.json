@@ -1,0 +1,1 @@
+{"version":1,"id":"L24.payout-recipients","dependencies":["fastapi","asyncpg"],"migration_dependencies":["L13.payments"],"routes":["native.py:router","wallets.py:router"],"migrations":["migrations/L24_0001_payout_recipients.sql","migrations/L24_0002_simulated_wallets.sql"],"workers":["wallets.py:erase_expired"]}

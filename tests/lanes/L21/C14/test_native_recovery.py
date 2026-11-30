@@ -547,6 +547,7 @@ async def test_authorization_stale_or_recovers_original_timeout(monkeypatch, sce
     _, bound_command, bound_scope = boundary.await_args.args
     assert bound_command == selected
     assert bound_scope.paid_held is True
+    assert authorized['order_id'] == str(order_id)
     assert authorized['payment_operation_id'] == str(payment)
     assert authorized['payment_revision'] == 2
     assert authorized['binding'] == json.loads(committed['command']) == asdict(selected)

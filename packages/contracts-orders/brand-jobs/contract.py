@@ -91,6 +91,37 @@ class Scope:
     execution_grant_revision: StrictInt | None = None
 
 @dataclass(frozen=True)
+class SourceScope:
+    """Current accepted scope and assignment, not an Orders money or commitment decision."""
+
+    buyer_id: str
+    watch_id: str
+    organization_id: str
+    revision: StrictInt
+    quote_id: str
+    quote_revision: StrictInt
+    policy_revision: StrictInt
+    currency: Literal['USD']
+    total_minor: StrictInt
+    business_fee_minor: StrictInt
+    accepted: bool
+    authority_current: bool
+    approval_current: bool
+    grant_current: bool
+    consent_current: bool
+    assignee_id: str
+    assignee_qualified: bool
+    assessor_id: str
+    approver_id: str
+    quality_reviewer_id: str
+    eligibility_reviewer_id: str
+    source_revision: StrictInt
+    service_acceptance_id: str | None = None
+    execution_grant_id: str | None = None
+    execution_grant_revision: StrictInt | None = None
+
+
+@dataclass(frozen=True)
 class ServiceAcceptance:
     acceptance_id: str
     revision: int

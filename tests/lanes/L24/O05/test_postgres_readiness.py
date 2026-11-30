@@ -91,7 +91,7 @@ async def test_current_payment_after_original_posting(monkeypatch, kind, state, 
     assert current.incident_allowed_during_money_hold is (review or (kind == 'release' and state == 'pending'))
 
 @pytest.mark.asyncio
-async def test_operation_lookup_checks_current_access_before_reporting_absence(monkeypatch):
+async def test_operation_lookup_checks_the_exact_private_scope_before_reporting_absence(monkeypatch):
     order_id, operation_id = str(uuid4()), str(uuid4())
     context = Context('test-buyer', None)
     tx = SimpleNamespace(fetchrow=AsyncMock(return_value=None))
@@ -104,14 +104,13 @@ async def test_operation_lookup_checks_current_access_before_reporting_absence(m
     custody = postgres.PostgresCustody(None, None)
     current = AsyncMock(side_effect=CustodyError('denied'))
     monkeypatch.setattr(custody, 'current', current)
-    with pytest.raises(CustodyError, match='^denied$'):
-        await custody.lookup(context, order_id, operation_id)
-    tx.fetchrow.assert_not_awaited()
-
-    current.side_effect = None
     with pytest.raises(CustodyError, match='^not_found$'):
         await custody.lookup(context, order_id, operation_id)
-    assert tx.fetchrow.await_args.args[1:] == (operation_id, order_id)
+    sql, *scope = tx.fetchrow.await_args.args
+    assert "request::jsonb->>'actor_id'=$3" in sql
+    assert "request::jsonb->>'organization_id') IS NOT DISTINCT FROM $4" in sql
+    assert scope == [operation_id, order_id, context.actor_id, None]
+    current.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -298,7 +297,16 @@ async def test_private_order_absence_and_scope_denial_have_identical_responses(m
     from .test_custody import command
 
     order_id, stranger = str(uuid4()), uuid4()
-    tx = SimpleNamespace(fetchrow=AsyncMock(side_effect=[None, {'id': order_id}]))
+    operation_id = 'test-private-operation'
+    stored = {'operation_id': operation_id, 'subject_id': order_id, 'actor_id': str(stranger),
+              'organization_id': None, 'action': 'buyer_receipt'}
+    absent, denied = None, {'id': order_id, 'order_kind': 'sale'}
+    rows = [absent, denied]
+    if method == 'execute':
+        rows = [None, absent, None, denied]
+    elif method == 'lookup':
+        rows = [None, {'request': stored, 'result': {}}, denied]
+    tx = SimpleNamespace(fetchrow=AsyncMock(side_effect=rows), execute=AsyncMock(), fetchval=AsyncMock(return_value=None))
 
     @asynccontextmanager
     async def transaction(pool):
@@ -306,6 +314,7 @@ async def test_private_order_absence_and_scope_denial_have_identical_responses(m
 
     monkeypatch.setattr(postgres, 'unit_of_work', transaction)
     provider = AsyncMock(side_effect=PermissionError)
+    provider.for_command = AsyncMock(side_effect=PermissionError)
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(
         pool=None, custody_current_reader=provider,
     )))
@@ -314,13 +323,21 @@ async def test_private_order_absence_and_scope_denial_have_identical_responses(m
     if method == 'execute':
         parameters = {'command': command() | {'subject_id': order_id, 'actor_id': str(stranger)}}
     elif method == 'lookup':
-        parameters['operation_id'] = 'test-private-operation'
+        parameters['operation_id'] = operation_id
     absent = await invoke(request, actor, method, **parameters)
     denied = await invoke(request, actor, method, **parameters)
     assert absent.status_code == denied.status_code == 404
     assert absent.body == denied.body
     assert absent.headers['cache-control'] == denied.headers['cache-control'] == 'no-store'
-    provider.assert_awaited_once_with(tx, Context(str(stranger), None), order_id)
+    if method == 'execute':
+        provider.assert_not_awaited()
+        provider.for_command.assert_awaited_once()
+        scope = provider.for_command.await_args.args
+        assert scope[:3] == (tx, Context(str(stranger), None), order_id)
+        assert scope[3]['action'] == parameters['command']['action']
+    else:
+        provider.assert_awaited_once_with(tx, Context(str(stranger), None), order_id)
+        provider.for_command.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -328,10 +345,11 @@ async def test_private_order_absence_and_scope_denial_have_identical_responses(m
                                      'quote_id', 'quote_revision', 'policy_revision'])
 async def test_changed_binding_blocks_current_read_but_preserves_original_receipt(monkeypatch, changed):
     context = Context('test-buyer', None)
+    order_id = str(uuid4())
     original = dict(receipt_id='test-receipt', custodian='test-buyer', watch_id='test-watch',
                     watch_revision=1, source_revision=1, quote_id='test-quote', quote_revision=1, policy_revision=1)
     row = {'result': original, 'request': {'actor_id': context.actor_id, 'organization_id': None,
-                                           'action': 'buyer_receipt'}}
+                                          'action': 'buyer_receipt', 'subject_id': order_id, 'operation_id': 'test-receipt'}}
     tx = SimpleNamespace(fetchval=AsyncMock(return_value=original), fetchrow=AsyncMock(return_value=row))
 
     @asynccontextmanager
@@ -345,8 +363,8 @@ async def test_changed_binding_blocks_current_read_but_preserves_original_receip
         permitted_actions=('buyer_receipt',),
     )))
     with pytest.raises(CustodyError, match='^stale$'):
-        await custody.read(context, 'test-order')
-    assert (await custody.lookup(context, 'test-order', 'test-receipt'))['receipt_id'] == 'test-receipt'
+        await custody.read(context, order_id)
+    assert (await custody.lookup(context, order_id, 'test-receipt'))['receipt_id'] == 'test-receipt'
 
 
 @pytest.mark.asyncio
@@ -354,13 +372,15 @@ async def test_current_read_refreshes_source_binding_and_preserves_receipt(monke
     from .test_custody import NOW
 
     context = Context('test-buyer', None)
+    order_id = str(uuid4())
     binding = dict(watch_id='test-watch', watch_revision=1, source_revision=1,
                    quote_id='test-quote', quote_revision=1, policy_revision=1)
-    original = binding | dict(schema_version='custody.v1', subject_id='test-order', receipt_id='test-receipt', operation_id='test-receipt',
+    original = binding | dict(schema_version='custody.v1', subject_id=order_id, receipt_id='test-receipt', operation_id='test-receipt',
                               revision=3, custodian=context.actor_id, state='buyer_received',
                               held=False, buyer_received_at=NOW.isoformat())
     row = {'result': json.dumps(original), 'request': {
         'actor_id': context.actor_id, 'organization_id': None, 'action': 'buyer_receipt',
+        'subject_id': order_id, 'operation_id': 'test-receipt',
     }}
     tx = SimpleNamespace(fetchval=AsyncMock(side_effect=[row['result'], NOW]), fetchrow=AsyncMock(return_value=row))
 
@@ -373,11 +393,11 @@ async def test_current_read_refreshes_source_binding_and_preserves_receipt(monke
     monkeypatch.setattr(custody, 'current', AsyncMock(return_value=SimpleNamespace(
         **(binding | {'source_revision': 2}), custodian=context.actor_id, permitted_actions=('buyer_receipt',),
     )))
-    result = await custody.read(context, 'test-order')
+    result = await custody.read(context, order_id)
     assert result['schema_version'] == 'custody.v1'
     assert result['due_actions'] == []
     assert result['current'] == binding | dict(source_revision=2, actor_id=context.actor_id, organization_id=None)
-    receipt = await custody.lookup(context, 'test-order', 'test-receipt')
+    receipt = await custody.lookup(context, order_id, 'test-receipt')
     assert {key: result[key] for key in receipt} == receipt
     assert {key: receipt[key] for key in original} == original
 
@@ -487,7 +507,8 @@ async def test_private_operation_lookup_hides_actor_organization_and_action_deni
     from services.orders.modules.custody.native_routes import invoke
 
     order_id, actor_id, organization_id = uuid4(), uuid4(), uuid4()
-    command = dict(actor_id=str(actor_id), organization_id=str(organization_id), action='buyer_receipt')
+    command = dict(actor_id=str(actor_id), organization_id=str(organization_id), action='buyer_receipt',
+                   subject_id=str(order_id), operation_id='test-receipt')
     result = {'receipt_id': 'test-receipt'}
     tx = SimpleNamespace(fetchrow=AsyncMock(side_effect=[
         None,
@@ -558,8 +579,8 @@ async def test_job_intake_rejects_organization_outside_locked_order(monkeypatch,
                   job_organization_id=context.organization_id, intake_recipient='business-intake',
                   approved_proof_operation='intake', approved_proof_digest=proof_digest(handoff))
     tx = SimpleNamespace(
-        fetchrow=AsyncMock(return_value={'quote_revision': 1, 'seller_type': 'brand'}),
-        execute=AsyncMock(),
+        fetchrow=AsyncMock(side_effect=[None, {'quote_revision': 1, 'seller_type': 'brand'}]),
+        fetchval=AsyncMock(return_value=None), execute=AsyncMock(),
     )
 
     @asynccontextmanager
@@ -568,11 +589,13 @@ async def test_job_intake_rejects_organization_outside_locked_order(monkeypatch,
 
     monkeypatch.setattr(postgres, 'unit_of_work', transaction)
     monkeypatch.setattr(postgres, 'lock_order', AsyncMock(return_value=order))
-    custody = postgres.PostgresCustody(None, AsyncMock(return_value=facts))
+    custody = postgres.PostgresCustody(None, SimpleNamespace(for_command=AsyncMock(return_value=facts)))
     with pytest.raises(CustodyError, match='^stale$'):
         await custody.execute(context, body)
-    tx.fetchrow.assert_awaited_once()
-    tx.execute.assert_not_awaited()
+    assert tx.fetchrow.await_count == 2
+    assert 'l13_order_quotes' in tx.fetchrow.await_args.args[0]
+    tx.execute.assert_awaited_once()
+    assert 'pg_advisory_xact_lock' in tx.execute.await_args.args[0]
 
 
 @pytest.mark.asyncio
@@ -594,7 +617,7 @@ async def test_job_intake_requires_the_exact_authorized_assignment(monkeypatch, 
                   approved_proof_operation='test-intake', approved_proof_digest=proof_digest(handoff))
     job = {'id': job_id, 'assignee_id': assigned, 'source_revision': 3} if assigned else None
     tx = SimpleNamespace(execute=AsyncMock(), fetchrow=AsyncMock(side_effect=[None, job]),
-                         fetchval=AsyncMock(side_effect=[None, {'policy_revision': 1}, None, NOW]))
+                         fetchval=AsyncMock(side_effect=[None, None, {'policy_revision': 1}, None, NOW]))
 
     @asynccontextmanager
     async def transaction(pool):
@@ -644,8 +667,8 @@ async def test_business_assurance_cannot_bypass_canonical_handoff_prerequisites(
                   'agreed', 'agreed-address', 'operator', permitted_actions=('buyer_receipt',),
                   business_assurance_current=True)
     tx = SimpleNamespace(
-        fetchrow=AsyncMock(return_value={'quote_revision': 1, 'seller_type': seller_type}),
-        execute=AsyncMock(),
+        fetchrow=AsyncMock(side_effect=[None, {'quote_revision': 1, 'seller_type': seller_type}]),
+        fetchval=AsyncMock(return_value=None), execute=AsyncMock(),
     )
 
     @asynccontextmanager
@@ -654,8 +677,10 @@ async def test_business_assurance_cannot_bypass_canonical_handoff_prerequisites(
 
     monkeypatch.setattr(postgres, 'unit_of_work', transaction)
     monkeypatch.setattr(postgres, 'lock_order', AsyncMock(return_value=order))
-    custody = postgres.PostgresCustody(None, AsyncMock(return_value=facts))
+    custody = postgres.PostgresCustody(None, SimpleNamespace(for_command=AsyncMock(return_value=facts)))
     with pytest.raises(CustodyError, match='^stale$'):
         await custody.execute(CONTEXT, command('buyer_receipt', proof=proof()) | {'subject_id': order_id})
-    tx.fetchrow.assert_awaited_once()
-    tx.execute.assert_not_awaited()
+    assert tx.fetchrow.await_count == 2
+    assert 'l13_order_quotes' in tx.fetchrow.await_args.args[0]
+    tx.execute.assert_awaited_once()
+    assert 'pg_advisory_xact_lock' in tx.execute.await_args.args[0]

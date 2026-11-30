@@ -36,3 +36,21 @@ it('shows an existing transfer recovery reference after reopening',async()=>{
   expect(html).toContain(COPY[state.locale].recover);
   expect(html).not.toContain(COPY[state.locale].release);
 });
+
+it('displays every missing condition and disables release without a verified recipient', async () => {
+  const {readFileSync} = await import('node:fs');
+  const fixture = JSON.parse(readFileSync(new URL('../../../packages/contracts-orders/releases/fixtures.json', import.meta.url), 'utf8'));
+  const reads = await import('@/lib/page-speed/read');
+  let count = 0;
+  vi.mocked(reads.usePageRead).mockImplementation((() => ({
+    data: count++ === 0 ? {snapshot: {...fixture.source, recipient_id: null, recipient_revision: null,
+      recipient_owner_id: null, recipient_verified: false}, missing: ['recipient_unverified','window_open'],
+      closes_at: fixture.now, simulated: true} : undefined,
+    isError: false, isPending: false, isFetching: false, refetch: vi.fn(),
+  })) as unknown as typeof reads.usePageRead);
+  const html = renderToStaticMarkup(createElement(ReleaseDesk, {actor: fixture.command.actor_id, organization: null, fingerprint: 'current'}));
+  const copy = COPY[state.locale];
+  expect(html).toContain(copy.reasons.recipient_unverified);
+  expect(html).toContain(copy.reasons.window_open);
+  expect(html.match(/<button\b[^>]*\bdisabled=""[^>]*>[\s\S]*?<\/button>/g)?.some(button => button.includes(copy.release))).toBe(true);
+});

@@ -44,6 +44,8 @@
     "recipient_revision": 3,
     "recipient_owner_id": "00000000-0000-4000-8000-000000000007",
     "recipient_verified": true,
+    "shipping_minor": 0,
+    "tax_minor": 0,
     "dispute_window_hours": 72,
     "receipt": {
       "order_id": "00000000-0000-4000-8000-000000000002",

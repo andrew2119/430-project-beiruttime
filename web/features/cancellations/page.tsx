@@ -11,7 +11,16 @@ import {failureRecovery} from './recovery';
 import {localizePath} from '@/shell/paths';
 
 type Command={schema_version:1;operation_id:string;subject_id:string;watch_id:string;organization_id:string|null;expected_revision:number;action:'request';reason:string};
-type Outcome={operation_id:string;subject_id:string;watch_id:string;state:'accepted'|'declined'|'pending'|'denied';pending_reason:string|null;refundable_minor:number;completed:boolean;next_review_at:string|null};
+type Decision={decision_id:string;order_id:string;rule:'D24';phase:'unpaid'|'paid_before_dispatch'|'verified_return'|'resolved_incident'|'unrepaired_return';refund_principal_minor:number;refund_job_minor:number;fees_refunded_minor:0};
+type Outcome={operation_id:string;subject_id:string;watch_id:string;state:'accepted'|'declined'|'pending'|'denied';pending_reason:string|null;refundable_minor:number;completed:boolean;next_review_at:string|null;decision?:Decision};
+const phases=['unpaid','paid_before_dispatch','verified_return','resolved_incident','unrepaired_return'];
+function validDecision(result:Outcome){
+ const decision=result.decision;
+ if(!decision)return true;
+ return decision.rule==='D24'&&decision.decision_id===result.operation_id&&decision.order_id===result.subject_id&&
+   phases.includes(decision.phase)&&decision.fees_refunded_minor===0&&[decision.refund_principal_minor,decision.refund_job_minor]
+     .every(value=>Number.isSafeInteger(value)&&value>=0)&&decision.refund_principal_minor+decision.refund_job_minor===result.refundable_minor;
+}
 const endpoint='/api/web/v1/orders/v1/cancellations';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default function Cancellations(){
@@ -37,8 +46,8 @@ function Workspace({locale}:{locale:'en'|'ar'}){
   setOperation(command);setBusy(true);setError(null);active.current=true;
   const scope=command.organization_id?'&organization_id='+encodeURIComponent(command.organization_id):'';
   try{
-   const result=resolve?await read<Outcome>(`${endpoint}/operations/${command.operation_id}?subject_id=${command.subject_id}${scope}`):await authenticatedRequest<Outcome>(`${endpoint}${command.organization_id?'?organization_id='+encodeURIComponent(command.organization_id):''}`,{method:'POST',cache:'no-store',accessFingerprint:session.access_fingerprint,headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});
-   if(result.operation_id!==command.operation_id||result.subject_id!==command.subject_id||result.watch_id!==command.watch_id||!['accepted','declined','pending','denied'].includes(result.state)||!Number.isSafeInteger(result.refundable_minor)||result.refundable_minor<0)throw new Error('invalid_result');
+   const result=resolve?await read<Outcome>(`${endpoint}/operations/${command.operation_id}?subject_id=${command.subject_id}${scope}`):await authenticatedRequest<Outcome>(`${endpoint}${command.organization_id?'?organization_id='+encodeURIComponent(command.organization_id):''}`,{method:'POST',cache:'no-store',accessFingerprint:session.access_fingerprint,headers:{'Content-Type':'application/json','Idempotency-Key':command.operation_id},body:JSON.stringify(command)});
+   if(result.operation_id!==command.operation_id||result.subject_id!==command.subject_id||result.watch_id!==command.watch_id||!['accepted','declined','pending','denied'].includes(result.state)||!Number.isSafeInteger(result.refundable_minor)||result.refundable_minor<0||!validDecision(result))throw new Error('invalid_result');
    unresolved.current=false;
    setOutcome(result);
   }catch(e){
@@ -61,7 +70,8 @@ function Workspace({locale}:{locale:'en'|'ar'}){
  {previous&&<p>{t.previous}: <BidiReference>{previous}</BidiReference></p>}
  </Card>
  {error&&<Card><SectionState title={t[error]} kind="error"/></Card>}
- {operation&&<Card><p>{t.reference}: <BidiReference>{operation.operation_id}</BidiReference></p><Button disabled={busy} onClick={()=>void send(true)}>{t.reload}</Button></Card>}
- {outcome?<Card><StatusBadge>{t[outcome.state]}</StatusBadge><p>{outcome.pending_reason?(t[outcome.pending_reason as keyof typeof t]??t.unknown):t[outcome.completed?'completed':'held']}</p><p>{t.amount}: {new Intl.NumberFormat(locale,{style:'currency',currency:'USD'}).format(outcome.refundable_minor/100)}</p><p>{t[outcome.completed?'completed':'held']}</p>{outcome.next_review_at&&<p>{t.next}: <time dateTime={outcome.next_review_at}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut'}).format(new Date(outcome.next_review_at))}</time></p>}</Card>:!operation&&<Card><SectionState title={t.none}/></Card>}
+ {operation&&<Card><p>{t.reference}: <BidiReference>{operation.operation_id}</BidiReference></p><Button disabled={busy} onClick={()=>void send(true)}>{t.reload}</Button>
+  {!lookupOnly&&outcome?.state==='pending'&&<Button disabled={busy} onClick={()=>void send()}>{t.retry}</Button>}</Card>}
+ {outcome?<Card><StatusBadge>{t[outcome.state]}</StatusBadge>{outcome.decision&&<><p>{t[outcome.decision.phase]}</p><p>{t.feesRetained}</p></>}<p>{outcome.pending_reason?(t[outcome.pending_reason as keyof typeof t]??t.unknown):t[outcome.completed?'completed':'held']}</p><p>{t.amount}: {new Intl.NumberFormat(locale,{style:'currency',currency:'USD'}).format(outcome.refundable_minor/100)}</p><p>{t[outcome.completed?'completed':'held']}</p>{outcome.next_review_at&&<p>{t.next}: <time dateTime={outcome.next_review_at}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut'}).format(new Date(outcome.next_review_at))}</time></p>}</Card>:!operation&&<Card><SectionState title={t.none}/></Card>}
  </>;
 }

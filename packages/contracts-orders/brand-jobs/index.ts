@@ -21,6 +21,7 @@ export type BrandJobReceipt = {
     escalate_at: string;
   };
   job_id?: string;
+  order_id?: string;
   assignee_id?: string;
   payment_operation_id?: string;
   payment_revision?: number;

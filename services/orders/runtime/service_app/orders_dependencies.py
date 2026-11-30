@@ -38,6 +38,12 @@ def clients(app):
     return app.state.allocation_clients
 
 
+def require_marketplace_activity(actor):
+    # Suspension removes only permission to create a new marketplace obligation.
+    if 'marketplace.activity.suspended' in getattr(actor, 'permissions', ()):
+        raise AccessDenied('New marketplace activity is suspended.')
+
+
 async def principal(request: Request):
     scheme, _, token = request.headers.get("Authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not token or len(token) > 8192:

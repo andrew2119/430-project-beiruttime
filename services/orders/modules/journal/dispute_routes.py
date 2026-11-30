@@ -96,7 +96,7 @@ async def matching_receipt(tx, order, body, *, pending_transfer):
     return None
 
 
-async def acknowledge(tx, body, source, request_id, *, money_policy=None, refund_recipient=None):
+async def acknowledge(tx, body, source, request_id, *, money_policy=None, refund_recipient=None, remedy_source=None):
     def receipt(state):
         return {'binding_hash': body.binding_hash, 'state': state}
 
@@ -181,7 +181,8 @@ async def acknowledge(tx, body, source, request_id, *, money_policy=None, refund
             return receipt('pending')
         try:
             async with tx.transaction(), asyncio.timeout(2):
-                operation_id = await reserve_refund(tx, order, body, actual, money_policy, refund_recipient, request_id)
+                options = {'remedy_source': remedy_source} if remedy_source is not None else {}
+                operation_id = await reserve_refund(tx, order, body, actual, money_policy, refund_recipient, request_id, **options)
         except (TimeoutError, ConnectionError):
             return receipt('pending')
         except (PermissionError, ValidationError, ValueError):
@@ -249,5 +250,6 @@ async def dispute_hold(request: Request):
         return await acknowledge(
             tx, body, getattr(state, 'dispute_hold_authority', None), request.state.request_id,
             money_policy=getattr(state, 'money_policy_reader', None),
+            remedy_source=getattr(state, 'sale_remedy_authority', None),
             refund_recipient=getattr(provider, 'recipient', None),
         )

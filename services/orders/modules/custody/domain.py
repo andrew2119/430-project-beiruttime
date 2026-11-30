@@ -97,6 +97,11 @@ class Facts:
     approved_return: ApprovedReturn | None = None
     accepted_window_hours: int | None = None
     job_authorization: JobAuthorization | None = None
+    work_held: bool = False
+    carried_custody: dict | None = None
+    customization_custody: dict | None = None
+    unpaid_customization_return: bool = False
+    job_return_mode: str | None = None
 
 
 ACTIONS = frozenset({"prepare", "dispatch", "ready", "expert_receipt", "job_intake", "buyer_receipt",
@@ -196,6 +201,11 @@ def check_facts(command: dict, facts: Facts) -> None:
     if facts.currency != "USD" or any(type(n) is not int or not 0 <= n <= 2**53 - 1 for n in amounts):
         raise CustodyError("unavailable")
     action = command["action"]
+    if facts.work_held and action in {"prepare", "dispatch", "ready", "job_intake", "buyer_receipt"}:
+        raise CustodyError("held")
+    if (facts.job_return_mode == 'collect' and action == 'dispatch'
+            or facts.job_return_mode == 'deliver' and action in ('ready','miss_pickup')):
+        raise CustodyError('denied')
     incident_allowed = action in {"incident", "resolve_incident"} and (
         facts.incident_allowed_during_money_hold
         or (facts.refunded_return_allowed and (
@@ -203,7 +213,7 @@ def check_facts(command: dict, facts: Facts) -> None:
             or (facts.route == "private" and facts.inspection_current and facts.inspection == "failed")
         ))
     )
-    return_allowed = action == "return_receipt" and facts.refunded_return_allowed
+    return_allowed = action == "return_receipt" and (facts.refunded_return_allowed or facts.unpaid_customization_return)
     if not (facts.paid_held or incident_allowed or return_allowed):
         raise CustodyError("pending")
 
@@ -221,7 +231,7 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
         "route": facts.route,
         "job_intake_receipt_id": None,
     }
-    if not previous:
+    if not previous or (revision==0 and state.get('customization_custody') and state['state']=='awaiting_prerequisites'):
         if facts.paid_held_at is None:
             raise CustodyError("unavailable")
         paid = instant(facts.paid_held_at)
@@ -296,8 +306,13 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
     proof = command.get("proof")
     keys = {"watch_id", "recipient", "condition", "accessories", "location", "address",
             "received_at", "signed_handoff", "source"}
+    job_return = facts.route=='job' and facts.job_return_mode is not None and action in ('buyer_receipt','return_receipt')
+    if job_return:
+        keys |= {'return_mode','return_address'}
     if not isinstance(proof, dict) or set(proof) != keys:
         raise CustodyError("invalid")
+    if job_return and (proof['return_mode'],proof['return_address'])!=(facts.job_return_mode,facts.address):
+        raise CustodyError('denied')
     if any(not isinstance(proof[k], str) or not 1 <= len(proof[k]) <= 1000 for k in
            ("watch_id", "recipient", "condition", "location", "address", "received_at", "source")):
         raise CustodyError("invalid")
@@ -319,13 +334,20 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
           or facts.approved_proof_digest != proof_digest(proof)):
         raise CustodyError("denied")
     if facts.paid_held_at is None:
-        raise CustodyError("unavailable")
-    if received < instant(facts.paid_held_at):
-        raise CustodyError("stale")
+        if action!='return_receipt' or not facts.unpaid_customization_return:
+            raise CustodyError('unavailable')
+    elif received < instant(facts.paid_held_at):
+        raise CustodyError('stale')
+    outside = state.get('customization_custody') or {}
+    original_outside = (outside.get('kind')=='outside_intake' and outside==facts.customization_custody
+                        and state['custodian']==outside.get('custodian_id'))
+    if state.get('carried_custody') is not None and received < instant(state['carried_custody']['received_at']):
+        raise CustodyError('stale')
     approved_return = None
     if action == "job_intake":
         job = facts.job_authorization
         if (facts.route != "job" or not facts.job_organization_id or not facts.intake_recipient
+                or (state.get('carried_custody') is not None and state['custodian'] == facts.intake_recipient)
                 or job is None or command["actor_id"] != job.assignee_id
                 or command["organization_id"] != facts.job_organization_id or state["job_intake_receipt_id"]):
             raise CustodyError("denied")
@@ -352,8 +374,10 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
                 return hold("return_instruction_pending")
         job_in_custody = (
             facts.route == "job"
-            and state["job_intake_receipt_id"] is not None
-            and state["job_intake_receipt_id"] == state.get("receipt_id")
+            and ((state["job_intake_receipt_id"] is not None
+                  and state["job_intake_receipt_id"] == state.get("receipt_id"))
+                 or (state.get('carried_custody') is not None and state['carried_custody'] == facts.carried_custody)
+                 or original_outside)
             and state.get("last_receipt_at") is not None
         )
         if state["buyer_received_at"] or job_in_custody or (state.get("dispatched_at") and not failed_private):
@@ -368,6 +392,11 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
                 raise CustodyError("stale")
             recipient = approved_return.recipient
         elif failed_private:
+            approved_return = facts.approved_return
+            if approved_return is not None and (approved_return.recipient != facts.seller_id
+                    or not approved_return.operation_id or type(approved_return.revision) is not int
+                    or approved_return.revision < 1):
+                raise CustodyError('denied')
             recipient = facts.seller_id
         else:
             raise CustodyError("denied")
@@ -381,13 +410,15 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
             raise CustodyError("denied")
         if facts.route == "job":
             people = (facts.quality_reviewer_id, facts.assessor_id, facts.approver_id)
+            carried = (state.get('carried_custody') is not None
+                       and state['carried_custody'] == facts.carried_custody
+                       and state['custodian'] == facts.carried_custody['custodian_id'])
+            physical_intake = (state['job_intake_receipt_id'] is not None
+                and facts.job_intake_receipt_id == state['job_intake_receipt_id'] and job_intake is not None
+                and job_intake.get('state') == 'job_received' and job_intake.get('receipt_id') == state['job_intake_receipt_id']
+                and job_intake.get('watch_id') == facts.watch_id and job_intake.get('watch_revision') == facts.watch_revision)
             if (not facts.quality_current_pass or facts.quality_revision is None or not all(people)
-                    or len(set(people)) != 3 or not state["job_intake_receipt_id"]
-                    or facts.job_intake_receipt_id != state["job_intake_receipt_id"]
-                    or job_intake is None or job_intake.get("state") != "job_received"
-                    or job_intake.get("receipt_id") != state["job_intake_receipt_id"]
-                    or job_intake.get("watch_id") != facts.watch_id
-                    or job_intake.get("watch_revision") != facts.watch_revision):
+                    or len(set(people)) != 3 or not (physical_intake or carried or original_outside)):
                 raise CustodyError("denied")
         recipient = proof["recipient"] if proof["recipient"] in facts.recipients else None
     if proof["watch_id"] != facts.watch_id:
@@ -424,6 +455,8 @@ def transition(command: dict, facts: Facts, previous: dict | None, now: datetime
                      expert_assignment_revision=facts.assignment_revision,
                      expert_decision_due_at=expert_deadline(received).isoformat())
     elif action == "job_intake":
+        state.pop('carried_custody', None)
+        state.pop('customization_custody', None)
         state.update(state="job_received", job_intake_receipt_id=command["operation_id"])
     elif action == "return_receipt":
         state["state"] = "returned"

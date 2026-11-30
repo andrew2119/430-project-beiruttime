@@ -7,6 +7,7 @@ from bt_contracts.orders.allocation import RegisterWatch, ReserveWatch, FenceWat
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import require_scope
 from bt_runtime.app.db import unit_of_work
+from service_app.orders_dependencies import require_marketplace_activity
 from .dependencies import principal, service, quote, organization_principal
 from .repository import command, audit, event, denied, order_view, watch_view
 from .communications import reservation_notice, payment_notice
@@ -119,6 +120,8 @@ async def reserve(
     known = await request.app.state.pool.fetchval(
         "SELECT 1 FROM l08_operations WHERE actor_key=$1 AND idempotency_key=$2", actor_key, idempotency_key
     )
+    if not known:
+        require_marketplace_activity(actor)
     validated = None if known else await quote(request, body.quote_id)
 
     async def apply(tx):
@@ -147,6 +150,9 @@ async def reserve(
             return denied("quote_expired")
         if validated.currency != "USD":
             return denied("legacy_currency_reconciliation_required")
+        from service_app.marketplace_admission import require_admission
+
+        await require_admission(tx, request, actor)
         deadline = None
         order_id = uuid4()
         order = await tx.fetchrow(
@@ -428,7 +434,11 @@ async def custody_receipt(receipt_id: UUID, request: Request, actor=Depends(prin
         receipt_id,
     )
     if not fact:
-        raise HTTPException(404)
+        work = next((module for module in getattr(request.app.state, 'modules', ())
+                     if module.id == 'L24.service-work'), None)
+        if work is None:
+            raise HTTPException(404)
+        return await work.load('native.py:audited_intake')(request, receipt_id, actor, organization_principal)
     if fact["organization_id"] is None:
         raise PublicError(
             "custody_not_business_scoped", "This fact is not an official-business custody receipt.", status=409

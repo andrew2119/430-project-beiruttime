@@ -1,4 +1,7 @@
 from contextlib import asynccontextmanager
+from service_app.assessment_return import outstanding_attempt
+from service_app.cancellation_decisions import requested as cancellation_requested
+from service_app.sale_delivery_terms import required_terms_missing
 from service_app.payment_clock import can_initiate, initiated_until, deadline_for
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Header, Request
@@ -6,6 +9,7 @@ from bt_contracts.orders.payments import StartPayment, SelectPaymentMethod, Simu
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.app.db import unit_of_work
 from service_app.orders_dependencies import principal
+from service_app.maintenance_assessment import verify_confirmation
 from service_app.orders_kernel import command, lock_order, order_fact, decoded, audit
 from .processor import project, verify, sign, secret, process, current_payment_result, recovery_operator
 from bt_contracts.orders.payments.signatures import callback_bytes
@@ -57,6 +61,8 @@ async def checkout(order_id: UUID, request: Request, actor=Depends(principal)):
         now = await tx.fetchval("SELECT clock_timestamp()")
         pricing_state = await tx.fetchval("SELECT state FROM l13_quote_commitments WHERE order_id=$1", order_id)
         readiness = await financial_readiness(tx, order_id)
+        cancelled = await cancellation_requested(tx, order_id)
+        terms_missing = await required_terms_missing(tx,order)
         return {
             "financial_readiness": readiness,
             "order": order_fact(order),
@@ -68,7 +74,7 @@ async def checkout(order_id: UUID, request: Request, actor=Depends(principal)):
                 route: deadline_for(order.get("notified_at"), route, order.get("initiation_extended_until"))
                 for route in ("card", "whish", "omt")
             },
-            "payable": readiness["movement_status"] == "none" and quote is not None
+            "payable": not terms_missing and cancelled is None and readiness["movement_status"] == "none" and quote is not None
             and pricing_state != "reconciliation"
             and (
                 order["state"] == "awaiting_payment"
@@ -90,6 +96,16 @@ async def checkout(order_id: UUID, request: Request, actor=Depends(principal)):
         }
 
 
+async def maintenance_payment_guard(tx, order, request):
+    try:
+        await verify_confirmation(tx, order, getattr(request.app.state, 'intake_authority', None),
+                                  require_checkout_approval=True)
+    except PermissionError:
+        raise PublicError('assessment_confirmation_required', 'The physical watch must be confirmed first.', status=409) from None
+    except (ConnectionError, TimeoutError):
+        raise PublicError('assessment_confirmation_unavailable', 'Current watch confirmation cannot be verified.', status=503) from None
+
+
 @router.post("/v1/orders/{order_id}/payment-method")
 async def select_method(
     order_id: UUID, body: SelectPaymentMethod, request: Request,
@@ -104,13 +120,17 @@ async def select_method(
             return {"status": "denied", "code": "stale_revision"}
         if await tx.fetchval("SELECT state FROM l13_quote_commitments WHERE order_id=$1", order_id) == "reconciliation":
             return {"status": "denied", "code": "quote_reconciliation_required"}
-        if order["state"] not in {"awaiting_payment", "payment_unknown"} or not order["notified_at"]:
+        if (order["state"] not in {"awaiting_payment", "payment_unknown"} or not order["notified_at"]
+                or await cancellation_requested(tx, order_id)):
             return {"status": "denied", "code": "order_not_payable"}
         now = await tx.fetchval("SELECT clock_timestamp()")
         if order["deadline"] is None or now >= order["deadline"]:
             return {"status": "denied", "code": "deadline_elapsed"}
         if await tx.fetchval("SELECT 1 FROM l13_payment_attempts WHERE order_id=$1 AND state<>'declined'", order_id):
             return {"status": "denied", "code": "reconciliation_required"}
+        if await required_terms_missing(tx,order):
+            return {"status":"denied","code":"delivery_terms_required"}
+        await maintenance_payment_guard(tx, order, request)
         # Selection can shorten the remaining window, never move its start time.
         order = await tx.fetchrow(
             "UPDATE l08_orders SET payment_method=$2,deadline=$3,revision=revision+1 WHERE id=$1 RETURNING *",
@@ -156,13 +176,15 @@ async def start(
             return {"status": "denied", "code": "stale_revision"}
         if await tx.fetchval("SELECT state FROM l13_quote_commitments WHERE order_id=$1", order_id) == "reconciliation":
             return {"status": "denied", "code": "quote_reconciliation_required"}
-        if order["state"] not in {"awaiting_payment", "payment_unknown"}:
+        outstanding = await outstanding_attempt(tx, order, body.route)
+        if not outstanding and (order["state"] not in {"awaiting_payment", "payment_unknown"}
+                                or await cancellation_requested(tx, order_id)):
             return {"status": "denied", "code": "order_not_payable"}
         latest = await tx.fetchrow(
             "SELECT state FROM l13_payment_attempts WHERE order_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
             order_id,
         )
-        if order["state"] == "payment_unknown" and (
+        if not outstanding and order["state"] == "payment_unknown" and (
             not latest or latest["state"] != "declined"
         ):
             return {"status": "denied", "code": "reconciliation_required"}
@@ -185,9 +207,13 @@ async def start(
         ):
             return {"status": "denied", "code": "exact_quote_review_required"}
         now = await tx.fetchval("SELECT clock_timestamp()")
-        if not can_initiate(order, body.route, now):
+        if not outstanding and not can_initiate(order, body.route, now):
             return {"status": "denied", "code": "deadline_elapsed"}
-        extension = initiated_until(order, body.route, now)
+        extension = initiated_until(order, body.route, now) if not outstanding else None
+        if not outstanding:
+            if await required_terms_missing(tx,order):
+                return {"status":"denied","code":"delivery_terms_required"}
+            await maintenance_payment_guard(tx, order, request)
         await recovery_operator(tx, order)
         attempt_id = uuid4()
         attempt = await tx.fetchrow(
@@ -203,11 +229,18 @@ async def start(
             body.route,
             "SIM-" + str(attempt_id),
         )
-        await tx.execute(
-            """UPDATE l08_orders SET state='payment_unknown',revision=revision+1,payment_method=$2,
-            initiation_extended_until=$3,deadline=$4 WHERE id=$1""",
-            order_id, body.route, extension, deadline_for(order["notified_at"], body.route, extension),
-        )
+        if outstanding:
+            await tx.execute('''UPDATE l08_orders SET state='payment_unknown',revision=revision+1,payment_method=$2
+                WHERE id=$1''', order_id, body.route)
+        else:
+            await tx.execute(
+                """UPDATE l08_orders SET state='payment_unknown',revision=revision+1,payment_method=$2,
+                initiation_extended_until=$3,deadline=$4 WHERE id=$1""",
+                order_id, body.route, extension, deadline_for(order["notified_at"], body.route, extension),
+            )
+        from service_app.auction_support_events import record as record_auction_support
+
+        await record_auction_support(tx, order)
         await audit(
             tx,
             order_id,
@@ -234,12 +267,19 @@ async def start(
         return await current_payment_result(tx, order_id, value)
 
 
+async def process_callback(tx, body, request):
+    source = getattr(request.app.state, 'intake_authority', None)
+    if source is None:
+        return await process(tx, body, request.state.request_id)
+    return await process(tx, body, request.state.request_id, assessment_source=source)
+
+
 @router.post("/callbacks/v1/simulated")
 async def callback(request: Request, x_bt_signature: str = Header(default="")):
     raw = await callback_bytes(request)
     body = verify(raw, x_bt_signature)
     async with unit_of_work(request.app.state.pool) as tx:
-        return await process(tx, body, request.state.request_id)
+        return await process_callback(tx, body, request)
 
 
 @router.post("/v1/payment-attempts/{attempt_id}/simulate")
@@ -287,7 +327,7 @@ async def simulate(
         raw = callback.model_dump_json().encode()
         signature = sign(raw)
         verified = verify(raw, signature)
-        result = await process(tx, verified, request.state.request_id)
+        result = await process_callback(tx, verified, request)
         if getattr(request.app.state, 'native_callback_capture_enabled', False):
             await tx.execute(
                 'INSERT INTO l13_simulator_callback_captures(event_id,attempt_id,payload,signature) VALUES($1,$2,$3,$4)',
@@ -311,34 +351,55 @@ async def simulate(
         return await current_payment_result(tx, current['id'], value)
 
 
-@router.get('/internal/v1/payment-attempts/{attempt_id}/simulator-callbacks/{event_id}')
-async def captured_callback(attempt_id: UUID, event_id: UUID, request: Request):
-    from base64 import b64encode
+def require_capture(request):
     from service_app.orders_dependencies import service
 
-    service(request, {'orders'})
     if not getattr(request.app.state, 'native_callback_capture_enabled', False):
         raise PublicError('capture_unavailable', 'Callback capture is unavailable.', status=404)
-    row = await request.app.state.pool.fetchrow(
-        'SELECT payload,signature FROM l13_simulator_callback_captures WHERE attempt_id=$1 AND event_id=$2',
-        attempt_id, event_id,
-    )
+    service(request, 'orders')
+
+
+def capture_response(attempt_id, row):
+    from base64 import b64encode
+    from fastapi.responses import JSONResponse
+
     if row is None:
         raise PublicError('capture_unknown', 'The original simulator event is required.', status=404)
-    from fastapi.responses import JSONResponse
     return JSONResponse({'schema_version': 1, 'simulated': True, 'attempt_id': str(attempt_id),
-                         'event_id': str(event_id), 'body_base64': b64encode(row['payload']).decode('ascii'),
+                         'event_id': str(row['event_id']), 'body_base64': b64encode(row['payload']).decode('ascii'),
                          'signature': row['signature']}, headers={'Cache-Control': 'no-store'})
+
+
+@router.get('/internal/v1/payment-attempts/{attempt_id}/simulator-callbacks/confirmed')
+async def captured_confirmation(attempt_id: UUID, request: Request):
+    require_capture(request)
+    # Select the event that actually posted payment, not the most recent result.
+    row = await request.app.state.pool.fetchrow(
+        '''SELECT c.event_id,c.payload,c.signature FROM l13_journal_groups g
+           JOIN l13_payment_origins o ON o.posting_id=g.id
+           JOIN l13_simulator_callback_captures c
+             ON c.event_id=o.confirmation_event_id AND c.attempt_id=g.attempt_id
+           WHERE g.attempt_id=$1''',
+        attempt_id,
+    )
+    return capture_response(attempt_id, row)
+
+
+@router.get('/internal/v1/payment-attempts/{attempt_id}/simulator-callbacks/{event_id}')
+async def captured_callback(attempt_id: UUID, event_id: UUID, request: Request):
+    require_capture(request)
+    row = await request.app.state.pool.fetchrow(
+        'SELECT event_id,payload,signature FROM l13_simulator_callback_captures WHERE attempt_id=$1 AND event_id=$2',
+        attempt_id, event_id,
+    )
+    return capture_response(attempt_id, row)
 
 
 @router.get('/internal/v1/payment-attempts/{attempt_id}/simulator-callbacks')
 async def captured_callback_ids(attempt_id: UUID, request: Request):
-    from service_app.orders_dependencies import service
     from fastapi.responses import JSONResponse
 
-    service(request, {'orders'})
-    if not getattr(request.app.state, 'native_callback_capture_enabled', False):
-        raise PublicError('capture_unavailable', 'Callback capture is unavailable.', status=404)
+    require_capture(request)
     rows = await request.app.state.pool.fetch(
         'SELECT event_id FROM l13_simulator_callback_captures WHERE attempt_id=$1 ORDER BY created_at DESC,event_id DESC LIMIT 20',
         attempt_id,

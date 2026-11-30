@@ -218,6 +218,37 @@ def test_job_requires_current_typed_scope(modules, change):
 
 
 @pytest.mark.asyncio
+async def test_typed_allocation_bounds_body_before_invoking_authority(monkeypatch):
+    from pathlib import Path
+
+    from bt_runtime.modules import discover
+    from fastapi import FastAPI, HTTPException
+
+    tree = Path(__file__).resolve().parents[4]
+    module = next(item for item in discover(tree / 'services/orders/modules') if item.id == 'L13.allocation')
+    routes = getmodule(module.load('job_routes.py:read_binding'))
+    app = FastAPI()
+    app.include_router(routes.router)
+    allocate = AsyncMock()
+    monkeypatch.setattr(routes, 'allocate_job', allocate)
+
+    async def denied():
+        raise HTTPException(401)
+
+    async def current():
+        return SimpleNamespace(actor=SimpleNamespace(subject_id=identifier(1), organization_id=identifier(2)))
+
+    app.dependency_overrides[routes.principal] = denied
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        path = '/internal/v3/job-allocations'
+        assert (await client.post(path, content=b' ' * 8193)).status_code == 401
+        app.dependency_overrides[routes.principal] = current
+        assert (await client.post(path, content=b' ' * 8193)).status_code == 413
+        assert (await client.post(path, content=b'{}')).status_code == 422
+    allocate.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("order_kind", ["customization_job", "service_job"])
 async def test_typed_job_receipt_requires_current_authority(database_url, monkeypatch, order_kind):
     import json
@@ -263,14 +294,44 @@ async def test_typed_job_receipt_requires_current_authority(database_url, monkey
     pool = await asyncpg.create_pool(database_url, min_size=1, max_size=1)
     try:
         app.state.pool = pool
-        await pool.execute(
-            """INSERT INTO l08_watches(id,listing_id,seller_id,organization_id,listing_revision,sale_mode)
-               VALUES($1,$2,$3,$4,1,'seller_base')""",
-            binding.watch_id, identifier(30), proof.seller_id, binding.organization_id,
-        )
+        collision = binding.model_copy(update={"watch_id": uuid4(), "grant_id": uuid4(),
+            "request_id": uuid4(), "operation_key": "job:order-collision"})
+
+        async def prepare(selected):
+            await pool.execute(
+                """INSERT INTO l08_watches(id,listing_id,seller_id,organization_id,listing_revision,sale_mode)
+                   VALUES($1,$2,$3,$4,1,'seller_base')""",
+                selected.watch_id, uuid4(), proof.seller_id, selected.organization_id,
+            )
+            if order_kind=="customization_job":
+                base = uuid4()
+                await pool.execute('''INSERT INTO l24_customization_seller_bases(operation_id,request_id,request_revision,
+                    buyer_id,brand_id,watch_id,watch_revision,source_revision,seller_actor_id,request,command,catalog_ack)
+                    VALUES($1,$2,$3,$4,$5,$6,1,1,$7,$8::jsonb,'{}','{}')''',base,selected.request_id,selected.request_revision,
+                    selected.buyer_id,selected.organization_id,selected.watch_id,proof.seller_id,
+                    json.dumps({'physical_condition':{'condition':'Sealed','accessories':[],'custodian_id':str(proof.seller_id)}}))
+                await pool.execute("UPDATE l08_watches SET status='fenced',source_kind='customization_seller_base',"
+                    "source_id=$1 WHERE id=$2",base,selected.watch_id)
+
+        async def accept(selected):
+            from service_app.customization_return import Acceptance, scope
+            value = Acceptance(**scope(selected),terms={'mode':'deliver','address':'Agreed delivery address',
+                'recipient_id':selected.buyer_id,'accepted_window_hours':168})
+            await pool.execute('INSERT INTO l24_customization_return_acceptances VALUES($1,$2,$3,$4::jsonb,NULL)',
+                selected.buyer_id,selected.operation_key,selected.order_id,value.model_dump_json())
+
+        await prepare(binding)
+        await prepare(collision)
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             path = contract.ALLOCATION_TRANSPORT["command"]
             jobs = getmodule(registered["L13.allocation"].load("jobs.py:allocate_job"))
+            if order_kind=="customization_job":
+                missing = await client.post(path,json=binding.model_dump(mode="json"),
+                    headers={"Idempotency-Key":binding.operation_key})
+                assert missing.status_code==409 and 'customization_return_terms_required' in missing.text
+                assert not await pool.fetchval('SELECT 1 FROM l08_orders WHERE id=$1',binding.order_id)
+                await accept(binding)
+                await accept(collision)
             with monkeypatch.context() as failure:
                 failure.setattr(jobs, "ensure_payment_notice", AsyncMock(
                     side_effect=PublicError("test_notice_failure", "Test notice failure.", status=503),
@@ -287,10 +348,20 @@ async def test_typed_job_receipt_requires_current_authority(database_url, monkey
             assert created.status_code == 200
             receipt = created.json()
             assert receipt["order"]["id"] == str(binding.order_id)
+            assert receipt["order"]["quote_revision"] == binding.quote_revision
             assert await pool.fetchval(
                 "SELECT operation_key FROM l13_job_grant_redemptions WHERE grant_id=$1", binding.grant_id,
             ) == binding.operation_key
 
+            authority.decision.return_value = proof.model_copy(update={"binding": collision})
+            conflicted = await client.post(path, json=collision.model_dump(mode="json"),
+                                           headers={"Idempotency-Key": collision.operation_key})
+            assert conflicted.status_code == 409
+            assert await pool.fetchval("SELECT status FROM l08_watches WHERE id=$1", collision.watch_id) == (
+                'fenced' if order_kind=='customization_job' else 'available')
+            assert not await pool.fetchval(
+                "SELECT 1 FROM l13_job_grant_redemptions WHERE grant_id=$1", collision.grant_id,
+            )
             stale = binding.model_copy(update={"operation_key": "job:stale"})
             authority.decision.return_value = proof.model_copy(update={"binding": stale})
             denied = await client.post(path, json=stale.model_dump(mode="json"),
@@ -397,6 +468,10 @@ async def test_typed_job_allocates_once_with_original_bindings_and_no_clock(modu
     tx = SimpleNamespace(fetchrow=AsyncMock(return_value=order), execute=AsyncMock())
     monkeypatch.setattr(module, "lock_watch", AsyncMock(return_value=watch))
     monkeypatch.setattr(module, "retain", AsyncMock())
+    accepted, anchor = object(), {'kind':'seller_base','custodian_id':str(order['seller_id'])}
+    monkeypatch.setattr(module, 'acceptance_for', AsyncMock(return_value=accepted))
+    monkeypatch.setattr(module, 'anchor_for', AsyncMock(return_value=anchor))
+    monkeypatch.setattr(module, 'retain_customization_return', AsyncMock())
     monkeypatch.setattr(module, "ensure_payment_notice", AsyncMock())
     monkeypatch.setattr(module, "audit", AsyncMock())
     if watch_change is None:
@@ -466,6 +541,8 @@ async def test_typed_job_allocates_once_with_original_bindings_and_no_clock(modu
         assert grant["usable"] is False
         assert outcome["order"]["state"] == "awaiting_notification"
         assert outcome["order"]["deadline"] is None
+    if not denial:
+        module.retain_customization_return.assert_awaited_once_with(tx,binding,accepted,anchor)
     if denial:
         original = receipts[binding.operation_key]
         saved = tx.execute.await_args.args

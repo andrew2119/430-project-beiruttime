@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { dollars, operation, pending, preview, type Memory } from './model';
+import { actionableRecipient, dollars, operation, pending, preview, type Memory } from './model';
 import { COPY } from './copy';
 import { conditions, type Command } from '@contracts/contracts-orders/releases';
 const fixtures = JSON.parse(readFileSync(new URL('../../../packages/contracts-orders/releases/fixtures.json',import.meta.url),'utf8'));
@@ -39,6 +39,19 @@ describe('private release contract',()=>{
     expect(()=>preview(value,command.subject_id,command.watch_id)).toThrow();
     expect(()=>preview({...value,snapshot:{...fixtures.source,principal_minor:NaN}},command.subject_id,null)).toThrow();
   });
+  it('shows all missing conditions without allowing a command absent a verified destination',()=>{
+    const missing = ['recipient_unverified','window_open'];
+    const empty = {recipient_id:null,recipient_revision:null,recipient_owner_id:null,recipient_verified:false};
+    const source = {...fixtures.source,...empty,shipping_minor:125,tax_minor:25,total_minor:fixtures.source.total_minor+150};
+    const base = {snapshot:source,missing,closes_at:fixtures.now,simulated:true};
+    const result = preview(base,command.subject_id,null);
+    expect(result.missing).toEqual(missing);
+    expect(actionableRecipient(result.snapshot)).toBeNull();
+    expect(actionableRecipient(fixtures.source)).toEqual({recipient_id:command.recipient_id,recipient_revision:command.recipient_revision});
+    for (const invalid of [{recipient_verified:true},{recipient_revision:1},{total_minor:fixtures.source.total_minor}]) {
+      expect(()=>preview({...base,snapshot:{...source,...invalid}},command.subject_id,null)).toThrow();
+    }
+  });
   it('has complete recovery and missing-condition copy in both languages',()=>{
     for (const locale of ['en','ar'] as const) {
       expect(Object.keys(COPY[locale].reasons).sort()).toEqual([...conditions].sort());
@@ -54,4 +67,17 @@ it('discovers a scoped durable operation after reopening the order',async()=>{
   expect(pending({command:commandOf(result),result})).toBe(true);
   expect(()=>restoredOperation(result,command.operation_id,command.watch_id,null,command.subject_id)).toThrow();
   expect(()=>restoredOperation(result,command.operation_id,command.actor_id,null,command.watch_id)).toThrow();
+});
+
+it('restores a held original transfer for the currently responsible replacement', async () => {
+  const {restoredOperation, commandOf} = await import('./model');
+  const replacement = fixtures.source.seller_id;
+  const held = {...fixtures.transfer_pending, pending_reason:'investigation', order_investigation:true,
+    responsible_operator_id:replacement, responsibility_revision:2};
+  const result = restoredOperation(held,command.operation_id,replacement,null,command.subject_id);
+  expect(commandOf(result)).toEqual(command);
+  expect(result.pending_reason).toBe('investigation');
+  expect(pending({command:commandOf(result),result})).toBe(true);
+  expect(()=>restoredOperation(held,command.operation_id,command.actor_id,null,command.subject_id)).toThrow();
+  expect(()=>restoredOperation(held,command.operation_id,replacement,command.watch_id,command.subject_id)).toThrow();
 });

@@ -1,6 +1,7 @@
 """Bind a reviewed hold resolution to an actual payout in the sole journal."""
 
 from bt_contracts.orders.journal.v3 import Movement
+from service_app.cancellation_decisions import blocks_release
 from service_app.orders_kernel import decoded
 
 
@@ -29,9 +30,9 @@ async def permits_transfer(tx, movement):
            LEFT JOIN l13_money_operations original ON original.id=d.original_transfer_id
            WHERE d.order_id=$1""", movement.order_id,
     )
-    return decision is None or matches_transfer(
+    return (decision is None or matches_transfer(
         decision, movement, original_declined=decision['original_state'] == 'declined',
-    )
+    )) and not await blocks_release(tx, movement)
 
 
 async def confirmed_transfer(tx, order_id, operation_id):

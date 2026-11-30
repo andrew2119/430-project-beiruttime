@@ -18,7 +18,8 @@ from service_app.custody_receipts import (
     retained_policy_revision,
 )
 from service_app.movement_sources import release_movement
-from service_app.orders_kernel import decoded, dispute_held, lock_order
+from service_app.orders_kernel import decoded, dispute_held, lock_order, lock_watch
+from service_app.service_work import active_hold
 
 from .contracts import Command, Context, Operation
 from .policy import conditions
@@ -35,6 +36,21 @@ SALE_KINDS = {'private': 'private_watch', 'dealer': 'dealer_watch', 'brand': 'br
 JOB_KINDS = {'service_job': 'service', 'customization_job': 'customization'}
 
 
+async def charges_scope(tx, movement, *, actor_id=None):
+    # The journal still requires an independent charges-only money policy and
+    # exact non-transfer amounts. A no-transfer operation has no payout version.
+    order = await lock_order(tx, movement.order_id)
+    assigned = await tx.fetchval('SELECT operator_id FROM l13_payment_recovery_assignments WHERE order_id=$1 FOR SHARE',
+                                 movement.order_id)
+    if assigned != (actor_id or movement.actor_id) or (order['watch_id'], order['quote_id'], order['organization_id']) != (
+        movement.watch_id, movement.quote_id, movement.organization_id,
+    ):
+        return False
+    custody = decoded(await tx.fetchval('SELECT body FROM l24_custody_records WHERE order_id=$1', str(order['id'])))
+    return not ((custody or {}).get('held') or await dispute_held(tx, order['id'])
+                or (order['order_kind'] in JOB_KINDS and await active_hold(tx, order['id'])))
+
+
 def receipt_amounts(amounts):
     return {
         'gross_minor': amounts.gross_minor,
@@ -49,14 +65,17 @@ class Journal:
         self.provider = provider
         self.money_policy_reader = money_policy_reader
 
-    async def source(self, tx, context, order_id, *, original_transfer=None):
+    async def source(self, tx, context, order_id, *, original_transfer=None, operation_id=None, history_only=False):
         order = await lock_order(tx, order_id)
         if self.provider is None:
             raise ConnectionError('release_sources_unavailable')
-        recovery = getattr(self.provider, 'recovery', None)
+        recovery = getattr(self.provider,'recovery_view',None) if history_only else None
+        recovery = recovery or getattr(self.provider,'recovery',None)
         try:
             if original_transfer is not None and recovery is not None:
                 source = await recovery(tx, context, order_id, original_transfer)
+            elif operation_id is not None and hasattr(self.provider,'for_release'):
+                source = await self.provider.for_release(tx,context,order_id,operation_id)
             else:
                 source = await self.provider.current(tx, context, order_id)
         except PermissionError:
@@ -88,15 +107,18 @@ class Journal:
         actual = await tx.fetchval('SELECT body FROM l24_custody_records WHERE order_id=$1', str(order_id))
         receipt = None
         actual = decoded(actual)
+        custody_held = actual is not None and actual.get('held') is True
         immutable = await custody_receipt(tx, order_id, source.watch_id, actual, require_origin=True)
         recipient = buyer_handoff_recipient(immutable, actual, source.buyer_id)
-        if recipient is not None:
+        if recipient is not None and not custody_held:
+            watch = await lock_watch(tx, order['watch_id'])
             policy = await retained_policy_revision(tx, order_id, economics)
             minimum = 72 if source.kind == 'private_watch' else 168
             deadline = accepted_receipt_deadline(immutable, minimum)
             if (deadline is not None and payment is not None
                     and payment['posted_at'] <= datetime.fromisoformat(immutable['last_receipt_at'])
-                    and actual.get('state') == 'received' and actual.get('buyer_received_at') and not actual['held']
+                    and actual.get('state') == 'received' and actual.get('buyer_received_at')
+                    and watch['revision'] == source.watch_revision
                     and immutable.get('buyer_received_at') == immutable['last_receipt_at']
                     and source.policy_revision == policy and matches_retained_policy(immutable, actual, policy)
                     and immutable.get('quote_id') == str(source.quote_id)
@@ -119,8 +141,10 @@ class Journal:
             'SELECT EXISTS(SELECT 1 FROM l13_money_reconciliations_active WHERE order_id=$1)', order_id,
         ))
         paid = order.get('state') == 'paid_held' and payment is not None and not reconciliation
+        held = (custody_held or await dispute_held(tx, order_id)
+                or (order_kind in JOB_KINDS and await active_hold(tx, order_id)))
         return source.model_copy(update={
-            'hold_state': 'held' if await dispute_held(tx, order_id) else source.hold_state,
+            'hold_state': 'held' if held else source.hold_state,
             'payment_state': 'paid_held' if paid else 'pending' if reconciliation or order.get('state') in (
                 'payment_unknown', 'expired_fenced',
             ) else 'unpaid',
@@ -132,9 +156,11 @@ class Journal:
         })
 
     async def reservation_guard(self, tx, movement):
+        if movement.release_amounts.transfer_minor == 0:
+            return await charges_scope(tx, movement)
         context = Context(actor_id=movement.actor_id, organization_id=movement.organization_id)
         try:
-            source = await self.source(tx, context, movement.order_id)
+            source = await self.source(tx,context,movement.order_id,operation_id=movement.operation_id)
         except Denied:
             return False
         if source.hold_state == 'unknown' or not source.sources_current:
@@ -150,8 +176,6 @@ class Journal:
         matches_recipient = getattr(self.provider, 'matches_recipient', None)
         if matches_recipient is not None and not await matches_recipient(tx, movement):
             return False
-        if movement.release_amounts.transfer_minor == 0:
-            return True
         if (source.receipt is None or source.receipt.source_id != movement.source_id
                 or source.receipt.source_revision != movement.source_revision):
             return False
@@ -173,6 +197,9 @@ class Journal:
             raise PublicError('recipient_denied', 'Current recipient access is required.', status=403) from None
 
     async def settlement_guard(self, tx, movement, *, context=None, decline=False):
+        if movement.release_amounts.transfer_minor == 0:
+            actor = context.actor_id if context else movement.actor_id
+            return not await charges_scope(tx, movement, actor_id=actor)
         row = await tx.fetchrow(
             'SELECT command FROM l24_release_bindings WHERE movement_id=$1', movement.operation_id,
         )
@@ -199,8 +226,6 @@ class Journal:
                 or (source.recipient_id, source.recipient_revision, source.recipient_owner_id)
                 != (movement.destination.id, movement.destination.revision, movement.destination.owner_id)):
             return True
-        if command is None and movement.release_amounts.transfer_minor == 0:
-            return False
         if command is None and (
             source.watch_id != movement.watch_id or source.quote_id != movement.quote_id
             or source.quote_revision != movement.quote_revision
@@ -231,7 +256,13 @@ class Journal:
             source = await self.source(tx, context, order_id)
             if source.responsible_operator_id != context.actor_id:
                 raise Denied()
-            return source
+        await self.acknowledge_job_fence(source)
+        return source
+
+    async def acknowledge_job_fence(self,source):
+        consume = getattr(self.provider,'consume_committed',None)
+        if source.kind in ('service','customization') and consume is not None:
+            await consume(self.pool,source.subject_id)
 
     async def original(self, tx, command):
         return await tx.fetchrow(
@@ -284,13 +315,15 @@ class Journal:
                 '''SELECT c.payload,c.signature FROM l13_movement_origins o
                    JOIN l13_release_recovery_confirmations c
                      ON c.event_id=o.confirmation_event_id AND c.operation_id=o.operation_id
+                   JOIN l13_journal_postings p ON p.movement_id=o.operation_id
                    WHERE o.operation_id=$1 AND o.operation_revision=$2''',
                 row['movement_id'], movement['revision'],
             )
-            if proof is not None:
-                completion = SignedCompletion(
-                    body_base64=b64encode(proof['payload']).decode('ascii'), signature=proof['signature'],
-                )
+            if proof is None:
+                raise ConnectionError('release_completion_unavailable')
+            completion = SignedCompletion(
+                body_base64=b64encode(proof['payload']).decode('ascii'), signature=proof['signature'],
+            )
         return result.model_copy(update={
             'state': 'paid_out' if confirmed else 'denied' if declined else 'pending', 'revision': movement['revision'],
             'signed_completion': completion,
@@ -305,7 +338,8 @@ class Journal:
             await tx.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', 'release:' + str(command.operation_id))
             prior = await self.original(tx, command)
             movement = await self.original_transfer(tx, prior) if prior else None
-            source = await self.source(tx, context, command.subject_id, original_transfer=movement)
+            source = await self.source(tx,context,command.subject_id,original_transfer=movement,
+                                       operation_id=command.operation_id if prior is None else None,history_only=prior is not None)
             if source.responsible_operator_id != context.actor_id:
                 raise Denied()
             if prior:
@@ -373,7 +407,9 @@ class Journal:
                 if movement_id is None:
                     return result
         # The journal reservation and its outbox event are durable before signing.
+        await self.acknowledge_job_fence(source)
         await self.dispatch(movement, context, reader=reader)
+        await self.acknowledge_job_fence(source)
         return await self.lookup(context, command.operation_id)
 
     async def dispatch(self, movement, context, *, reader=None):
@@ -435,7 +471,7 @@ class Journal:
                 raise Denied()
             order = await lock_order(tx, command.subject_id)
             movement = await self.original_transfer(tx, row)
-            source = await self.source(tx, context, command.subject_id, original_transfer=movement)
+            source = await self.source(tx,context,command.subject_id,original_transfer=movement,history_only=True)
             if source.responsible_operator_id != context.actor_id:
                 raise Denied()
             if recover and movement is not None:
@@ -457,9 +493,11 @@ class Journal:
                 })
                 if recover:
                     result = result.model_copy(update={'recovered_by': context.actor_id})
+        await self.acknowledge_job_fence(source)
         if (dispatch and movement is not None and source.hold_state == 'clear'
                 and result.pending_reason in {'transfer_pending', 'investigation'}):
             await self.dispatch(movement, context)
+            await self.acknowledge_job_fence(source)
             return await self.resolve(context, operation_id, recover=True)
         return result
 

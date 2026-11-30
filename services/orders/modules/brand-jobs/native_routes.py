@@ -1,17 +1,42 @@
 """Current authenticated customization and paid service authorization."""
 
 import asyncio
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from bt_contracts.orders.brand_jobs.contract import Command
-from service_app.orders_dependencies import principal
+from bt_contracts_core.errors import PublicError
+from bt_runtime.app.db import unit_of_work
+from fastapi.encoders import jsonable_encoder
+from service_app.locked_facts import locked_facts
+from service_app.orders_dependencies import principal, service
 from service_app.request_body import command_body
-from service_app.orders_kernel import decoded
+from service_app.orders_kernel import decoded, lock_order
 
 from .native import CurrentProviders, UnknownOperation
 
 router = APIRouter()
+
+
+@router.get('/internal/v1/customization-order-allocations/{order_id}')
+async def customization_order_allocation(order_id: UUID, request: Request):
+    service(request, 'catalog')
+    try:
+        async with asyncio.timeout(2), unit_of_work(request.app.state.pool) as tx:
+            order = await lock_order(tx, order_id)
+            if order['order_kind'] != 'customization_job':
+                raise HTTPException(403, detail='customization_allocation_denied')
+            facts = await locked_facts(tx, order)
+            if facts['allocation'] is None:
+                raise ConnectionError('customization_allocation_unavailable')
+            return JSONResponse(jsonable_encoder(facts), headers={'Cache-Control': 'no-store'})
+    except PublicError as error:
+        if error.code == 'order_unknown':
+            raise HTTPException(404, detail='customization_allocation_unknown') from None
+        raise
+    except (TimeoutError, ConnectionError):
+        raise HTTPException(503, detail='customization_allocation_unavailable') from None
 
 
 async def invoke(request, actor, command, *, create, recover=False):

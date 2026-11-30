@@ -29,3 +29,12 @@ Events `orders.watch-registered.v1`, `orders.reserved.v1`, `orders.fenced.v1`, `
 Catalog listing invalidations use `POST /internal/v1/listing-invalidations/events` with an Orders service token for Catalog. Catalog rechecks watch registration through the public watch availability read and reservations through `GET /internal/v1/listing-invalidations/orders/{order_id}`. The order read requires a Catalog service token for Orders and returns only the current order ID, watch ID, listing ID and revision. An unknown order returns 404.
 
 Order timeline events use a separate relay to `POST /internal/v1/events` with an Orders service token for Communications.
+
+For both `customization_job` and `service_job`, use `POST /internal/v3/job-allocations`
+with `JobBinding`, the actor's current bearer, selected `organization_id` and an
+`Idempotency-Key` equal to `operation_key`. Read the original result at
+`GET /internal/v3/job-allocations/operations/{operation}` with the same current
+actor and organization. A succeeded receipt returns the original order identity,
+watch, buyer, order kind, currency, exact total and retained quote ID/revision.
+Historical receipts retain their original shape. Allocation ends at
+`awaiting_notification`; it grants neither payment nor execution authority.

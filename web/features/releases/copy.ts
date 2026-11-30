@@ -2,7 +2,7 @@ import type { Condition } from '@contracts/contracts-orders/releases';
 type Copy = {
   title:string; lead:string; order:string; open:string; release:string; recover:string; refresh:string;
   loading:string; empty:string; emptyBody:string; unavailable:string; unavailableBody:string; retry:string;
-  denied:string; deniedBody:string; pending:string; pendingBody:string; paid_out:string; paidBody:string;
+  denied:string; deniedBody:string; pending:string; pendingBody:string; investigation:string; paid_out:string; paidBody:string;
   gross:string; fee:string; net:string; closes:string; reference:string; noDate:string; signIn:string;
   assigned:string; nextAction:string; actions:Record<'review_conditions'|'reconcile_transfer'|'complete',string>;
   simulated:string; ready:string; review:string; support:string; currency:string;
@@ -18,6 +18,7 @@ export const COPY:Record<'en'|'ar',Copy> = {
     unavailable:'Payouts unavailable',unavailableBody:'Current payout access is unavailable. Funds remain held. Try again or contact support with the same action reference.',
     retry:'Try again',denied:'Release denied',deniedBody:'Current permission or one or more release conditions is missing. Refresh conditions before another request.',
     pending:'Transfer pending',pendingBody:'The result is not confirmed. Keep this action reference and recover the same transfer. Funds remain reserved.',
+    investigation:'The original transfer is under investigation. Funds remain held.',
     paid_out:'Simulated payout confirmed',paidBody:'The journal confirms one simulated net seller payout.',
     gross:'Held watch price or job amount',fee:'Retained seller commission or business fee',net:'Net seller proceeds',
     closes:'Accepted dispute window closes',reference:'Action reference',noDate:'Receipt not recorded',
@@ -52,6 +53,7 @@ export const COPY:Record<'en'|'ar',Copy> = {
     unavailable:'الدفعات غير متاحة',unavailableBody:'الوصول الحالي إلى الدفعات غير متاح. تبقى الأموال محتجزة. حاول مجدداً أو تواصل مع الدعم بمرجع العملية نفسه.',
     retry:'حاول مجدداً',denied:'رُفض التحرير',deniedBody:'الصلاحية الحالية أو أحد شروط التحرير غير متوفر. حدّث الشروط قبل تقديم طلب آخر.',
     pending:'التحويل قيد الانتظار',pendingBody:'النتيجة غير مؤكدة. احتفظ بمرجع العملية واستعد التحويل نفسه. تبقى الأموال محجوزة.',
+    investigation:'التحويل الأصلي قيد التحقيق. تبقى الأموال محتجزة.',
     paid_out:'تأكدت دفعة المحاكاة',paidBody:'يؤكد السجل دفعة محاكاة واحدة بصافي مستحقات البائع.',
     gross:'ثمن الساعة أو مبلغ العمل المحتجز',fee:'عمولة البائع أو رسم المنشأة المحفوظ',net:'صافي مستحقات البائع',
     closes:'تنتهي مهلة النزاع المقبولة',reference:'مرجع العملية',noDate:'لم يُسجّل الاستلام',

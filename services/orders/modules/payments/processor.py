@@ -44,7 +44,7 @@ async def recovery_operator(tx, order):
     return operator
 
 
-async def process_receipt(tx, body, request_id):
+async def process_receipt(tx, body, request_id, *, assessment_source=None):
     digest = hashlib.sha256(body.model_dump_json().encode()).hexdigest()
     await tx.execute(
         "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
@@ -142,11 +142,33 @@ async def process_receipt(tx, body, request_id):
         state = body.outcome
         now = await tx.fetchval("SELECT clock_timestamp()")
         pricing_state = await tx.fetchval("SELECT state FROM l13_quote_commitments WHERE order_id=$1", order["id"])
+        returned_fee = False
+        if state != 'declined' and order.get('buyer_returned_at') is not None:
+            from service_app.assessment_return import returning_callback
+            try:
+                returned_fee = await returning_callback(tx, order, attempt)
+            except PermissionError:
+                state = 'held'
         if order["currency"] != "USD" or (state != "declined" and pricing_state == "reconciliation") or (
-            state != "declined"
+            state != "declined" and not returned_fee
             and (order["state"] == "expired_fenced" or order["deadline"] is None or now >= order["deadline"])
         ):
             state = "held"
+        if state == "confirmed" and order.get('order_kind') == 'customization_job':
+            from service_app.outside_watch import confirm_order
+
+            try:
+                await confirm_order(tx, order)
+            except (PermissionError, ConnectionError, TimeoutError):
+                # No charge posts without the original current brand confirmation.
+                state = 'held'
+        if state == 'confirmed' and order.get('order_kind') == 'service_job' and not returned_fee:
+            from service_app.maintenance_assessment import verify_confirmation
+
+            try:
+                await verify_confirmation(tx, order, assessment_source, require_checkout_approval=True)
+            except (PermissionError, ConnectionError, TimeoutError):
+                state = 'held'
         if state == "confirmed":
             group_id = confirmed_posting = uuid4()
             await tx.execute(
@@ -204,9 +226,15 @@ async def process_receipt(tx, body, request_id):
                 ),
                 ["communications-order-timeline"],
             )
-        elif state == "declined" and order["state"] == "expired_fenced":
-            # A conclusive final decline makes the original expiry eligible for safe release.
-            await tx.execute("UPDATE l08_orders SET state='payment_unknown',revision=revision+1 WHERE id=$1", order["id"])
+        elif state == 'declined' and order['state'] in ('expired_fenced','payment_unknown'):
+            # A declined attempt is conclusive for the order only if no competing
+            # attempt or reconciliation survives and the original window is live.
+            unresolved = await tx.fetchval('''SELECT 1 FROM l13_payment_attempts
+                WHERE order_id=$1 AND id<>$2 AND state IN ('pending','held','confirmed') LIMIT 1''', order['id'], attempt['id'])
+            live = order['state'] != 'expired_fenced' and order['deadline'] is not None and now < order['deadline']
+            phase = 'awaiting_payment' if live and not unresolved else 'payment_unknown'
+            order = await tx.fetchrow('''UPDATE l08_orders SET state=$2,revision=revision+1
+                WHERE id=$1 RETURNING *''', order['id'], phase)
         elif state in {"pending", "held"}:
             if order["state"] == "awaiting_payment":
                 await tx.execute(
@@ -225,6 +253,9 @@ async def process_receipt(tx, body, request_id):
             "attempt": project(attempt),
             "paid": state == "confirmed",
         }
+    from service_app.auction_support_events import record as record_auction_support
+
+    await record_auction_support(tx, order)
     await tx.execute(
         "INSERT INTO l13_payment_callbacks(event_id,attempt_id,digest,outcome) VALUES($1,$2,$3,$4::jsonb)",
         body.event_id,
@@ -251,6 +282,6 @@ async def current_payment_result(tx, order_id, value):
                     'payment_revision': order['revision'] + order.get('financial_revision', 0)}
 
 
-async def process(tx, body, request_id):
-    receipt = await process_receipt(tx, body, request_id)
+async def process(tx, body, request_id, *, assessment_source=None):
+    receipt = await process_receipt(tx, body, request_id, assessment_source=assessment_source)
     return await current_payment_result(tx, body.order_id, receipt)

@@ -6,11 +6,12 @@ from bt_contracts.orders.journal.v3 import Movement
 from bt_contracts_core.errors import PublicError
 from service_app.custody_receipts import journal_source_id
 from service_app.movement_sources import current_recipient, policy_producer
+from service_app.sale_refund_basis import retain as retain_sale_remedy
 
 from .movements import reserve
 
 
-async def reserve_refund(tx, order, body, actual, reader, recipient, request_id):
+async def reserve_refund(tx, order, body, actual, reader, recipient, request_id, *, remedy_source=None):
     if recipient is None:
         raise PublicError('recipient_unavailable', 'Current recipient authority is required.', status=503)
     attempt = await tx.fetchval(
@@ -30,6 +31,8 @@ async def reserve_refund(tx, order, body, actual, reader, recipient, request_id)
         kind='refund', amount_minor=body.amount_minor, recipient_id=order['buyer_id'],
         destination=destination, original_payment_attempt_id=attempt,
     )
+    if order['order_kind'] == 'sale' and remedy_source is not None:
+        await retain_sale_remedy(remedy_source, tx, order, movement, body)
     await reserve(tx, movement, reader, request_id=request_id, producer=policy_producer(order), require_new=True)
     await tx.execute(
         """INSERT INTO l13_dispute_refund_decisions

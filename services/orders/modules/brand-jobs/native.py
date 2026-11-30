@@ -16,6 +16,7 @@ from bt_events import enqueue
 from bt_runtime.app.db import unit_of_work
 from bt_runtime.modules import Module
 from service_app.orders_kernel import decoded, lock_order, lock_watch
+from service_app.outside_watch import confirm_order
 
 from .service import Coordinator, authorize_once, validate
 
@@ -284,6 +285,8 @@ class CurrentProviders:
                     if job['assignee_id'] != source.assignee_id or job['source_revision'] != source.source_revision:
                         return await self.held(tx, command, order_id, 'assignment_changed')
 
+                if watch.get('sale_mode') == 'owned_job':
+                    await confirm_order(tx, order)
                 effect = partial(self.authorize_once, tx=tx, order_id=order_id,
                                  allocation=allocation, job=job, request_id=request_id)
                 try:
@@ -318,7 +321,7 @@ class CurrentProviders:
         else:
             job_id = job['id']
         receipt = Coordinator.result(command, 'authorized') | {
-            'job_id': str(job_id), 'assignee_id': scope.assignee_id, 'binding': binding,
+            'job_id': str(job_id), 'order_id': str(order_id), 'assignee_id': scope.assignee_id, 'binding': binding,
             'payment_operation_id': scope.payment_operation_id, 'payment_revision': scope.payment_revision,
             'source_revision': scope.source_revision, 'permitted_start_state': 'requires_current_start_check',
         }
