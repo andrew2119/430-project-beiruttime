@@ -1480,6 +1480,7 @@ async def test_a_catalogue_watch_is_published_only_once_orders_registers_it_and_
     assert first == {
         "L03.listings": drafts_counts(created=8),
         "L03.media": photo_counts(attached=8, orders_waiting=2),
+        "L10.options-color": options_counts(created=OPTIONS),
     }
     async with owner_connection(database_owner_url) as conn:
         statuses = await conn.fetch(
@@ -1493,6 +1494,7 @@ async def test_a_catalogue_watch_is_published_only_once_orders_registers_it_and_
     assert second == {
         "L03.listings": drafts_counts(kept=8),
         "L03.media": photo_counts(unchanged=8, published=1, orders_waiting=1),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
     async with owner_connection(database_owner_url) as conn:
         row = await conn.fetchrow("SELECT * FROM catalog_listings WHERE id=$1", offer.id)
@@ -1523,6 +1525,7 @@ async def test_a_catalogue_watch_is_published_only_once_orders_registers_it_and_
     assert third == {
         "L03.listings": drafts_counts(kept=8),
         "L03.media": photo_counts(unchanged=8, published=1),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
     seeded = await contents(database_owner_url)
     record = await ledger(database_owner_url)
@@ -1538,6 +1541,7 @@ async def test_a_catalogue_watch_is_published_only_once_orders_registers_it_and_
     assert await demo_seed.apply(settings) == {
         "L03.listings": drafts_counts(kept=8),
         "L03.media": photo_counts(unchanged=8),
+        "L10.options-color": options_counts(kept=OPTIONS),
     }
     assert orders.asked == asked
     assert await contents(database_owner_url) == seeded

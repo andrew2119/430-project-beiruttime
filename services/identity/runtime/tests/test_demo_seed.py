@@ -1273,7 +1273,7 @@ async def test_the_sign_in_owner_check_tells_owned_foreign_stale_and_missing(dat
         await insert_account(conn, buyer.id, "someone.else@example.test")
         await insert_account(conn, uuid4(), rival.email)
     assert (await demo_seed.apply(seed_settings(database_owner_url)))["L01.accounts"] == {
-        "created": 11, "kept": 0, "foreign": 2}
+        "created": ACCOUNTS - 2, "kept": 0, "foreign": 2}
     found = await owners()
     assert {key for key, value in found.items() if value == "foreign"} == {("demo", "buyer"), ("click-test", "rival")}
     assert {value for key, value in found.items() if key not in {("demo", "buyer"), ("click-test", "rival")}} == {
