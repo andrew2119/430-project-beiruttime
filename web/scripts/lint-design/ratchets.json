@@ -360,12 +360,6 @@
       "web/features/transaction-email/record.tsx": {
         "flat-action": 1
       },
-      "web/features/transaction-reviews/public.tsx": {
-        "flat-action": 3
-      },
-      "web/features/transaction-reviews/screen.tsx": {
-        "flat-action": 2
-      },
       "web/features/withdrawal/page.tsx": {
         "flat-action": 12,
         "root-import": 1
