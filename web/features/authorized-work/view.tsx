@@ -190,7 +190,7 @@ export function WorkForm({ fingerprint, organization, canWrite = false, initialJ
       {history.data && <section aria-label={t.history}>
         <h2 className="bt-heading">{t.history} · {formatNumber(history.data.total,locale)}</h2>
         {history.data.items.length===0 && <State title={t.history} body={t.historyEmpty} headingLevel={3}/>}
-        {history.data.items.map(row=><Card key={row.operation_id}><p className="bt-text">{String(t[row.kind as keyof typeof t] ?? t.note)}</p><p className="bt-text">{row.note}</p><p className="bt-text">{row.next_action}</p><time dateTime={row.observed_at}>{dated(locale,row.observed_at)}</time></Card>)}
+        {history.data.items.map(row=><Card key={row.operation_id}><p className="bt-text">{String(t[row.kind as keyof typeof t] ?? t.note)}</p><p className="bt-text" dir="auto">{row.note}</p><p className="bt-text" dir="auto">{row.next_action}</p><time dateTime={row.observed_at}>{dated(locale,row.observed_at)}</time></Card>)}
         <Button raised disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>{t.previous}</Button>
         <Button raised disabled={history.data.next_offset===null} onClick={()=>setOffset(history.data?.next_offset ?? offset)}>{t.next}</Button>
       </section>}

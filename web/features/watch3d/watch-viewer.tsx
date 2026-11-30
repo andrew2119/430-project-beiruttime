@@ -93,14 +93,6 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
       const model = buildWatch(THREE);
       const turn = new THREE.Group();
       turn.add(model.root);
-      // The camera stands far enough back that a sphere round the whole watch fits the narrower side of the box,
-      // so no turn or tilt can carry the strap out of the frame.
-      const sphere = new THREE.Box3().setFromObject(model.root).getBoundingSphere(new THREE.Sphere());
-      model.root.position.sub(sphere.center);
-      const fit = () => {
-        const half = THREE.MathUtils.degToRad(camera.fov / 2), across = Math.atan(Math.tan(half) * camera.aspect);
-        camera.position.set(0, 0, (sphere.radius * 1.04) / Math.sin(Math.min(half, across)));
-      };
       scene.add(turn);
       const first = ANGLES[latest.current.angle];
       turn.rotation.set(first.x, first.y, 0);
@@ -113,7 +105,7 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
       const resize = () => {
         const { width, height } = element.getBoundingClientRect();
         if (!width || !height) return;
-        renderer.setSize(width, height, false); camera.aspect = width / height; fit(); camera.updateProjectionMatrix(); request();
+        renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); request();
       };
       const observer = new ResizeObserver(resize);
       observer.observe(element);
