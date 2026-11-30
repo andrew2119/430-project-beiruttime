@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import { CircleAlert, Clock3, Inbox, LockKeyhole } from 'lucide-react';
+import { CircleAlert, Clock3, Inbox, Info, LockKeyhole } from 'lucide-react';
 import { cn } from '../utils';
 
 type Icon = ComponentType<{className?:string; 'aria-hidden'?:boolean|'true'}>;
@@ -10,6 +10,11 @@ const headingTag = {2:'h2', 3:'h3', 4:'h4'} as const satisfies Record<HeadingLev
 export function Card({children, className, as = 'div', id, 'aria-label': label, 'aria-labelledby': labelledBy}: {children:ReactNode; className?:string; as?:'div'|'section'|'article'; id?:string; 'aria-label'?:string; 'aria-labelledby'?:string}) {
   const Surface = as;
   return <Surface id={id} aria-label={label} aria-labelledby={labelledBy} className={cn('bt-card', className)}>{children}</Surface>;
+}
+
+/** A calm fact beside the page: an icon and one or two lines of copy, never an accent stripe. */
+export function Notice({children}:{children:ReactNode}) {
+  return <div className="hx-notice buyer-notice"><span className="hx-notice-icon"><Info aria-hidden="true"/></span><div className="hx-notice-copy">{children}</div></div>;
 }
 
 /** The title row of a card: an optional icon tile, the title in the card
