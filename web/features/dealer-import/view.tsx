@@ -64,9 +64,9 @@ export function ImportForm({fingerprint,organization}:{fingerprint:string;organi
  const listings=`/${locale}/seller/listings${scope}`;
  if(answer)return <>
   <State title={t.registration} body={t.registrationBody}><ButtonLink raised href={listings}>{t.listings}</ButtonLink></State>
-  <p className="bt-number">{t.total}: {formatNumber(answer.total,locale)}</p>
+  <p className="bt-text">{t.total}: {formatNumber(answer.total,locale)}</p>
   {error&&<State kind="error" title={t.errorTitle} body={t.pending}/>}
-  {answer.items.map(row=><Card key={row.row}><h2 className="bt-heading">{t.row} {formatNumber(row.row,locale)}</h2><p>{t[row.state]}</p>{row.listing_id&&<ButtonLink raised variant="outline" href={`/${locale}/seller/listings/${encodeURIComponent(row.listing_id)}${scope}`}>{t.open}</ButtonLink>}</Card>)}
+  {answer.items.map(row=><Card key={row.row} className="bt-import-row"><h2 className="bt-heading">{t.row} {formatNumber(row.row,locale)}</h2><p className="bt-text">{t[row.state]}</p>{row.listing_id&&<ButtonLink raised variant="outline" href={`/${locale}/seller/listings/${encodeURIComponent(row.listing_id)}${scope}`}>{t.open}</ButtonLink>}</Card>)}
   {answer.total>50&&<><Button raised variant="outline" disabled={busy||offset===0} onClick={()=>void submit(offset-50)}>{t.previous}</Button><Button raised variant="outline" disabled={busy||offset+50>=answer.total} onClick={()=>void submit(offset+50)}>{t.next}</Button></>}
   <Button raised variant="outline" disabled={busy} onClick={()=>{setAnswer(null);setOperation('');setText('');setError(null);setOffset(0);}}>{t.reset}</Button>
  </>;

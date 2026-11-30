@@ -37,6 +37,7 @@ const quote={id:'d6e7f809-1a2b-43c4-95e6-f708192a3b4c',revision:1,kind:'repair',
  decision:{state:'accepted',selected_line_ids:['line-1','line-2'],accepted_fee_lines:{assessment:false,return_transport:false},amounts}};
 
 const answers:Record<string,unknown>={
+ [`GET ${api}/identity/v1/businesses/${SHOP}`]:{id:SHOP,public_name:'Sample Watches'},
  [`GET ${api}/service-operations/v1/directory/maintenance/${SHOP}/choices`]:{items:[{id:CASE,purpose:'servicing',revision:1,chosen_at:'2026-11-27T09:15:00Z'}],next_after:null},
  [`GET ${api}/service-operations/v1/service-cases`]:{items:[{case_id:CASE,case_revision:1,assessment_id:OTHER,revision:1,diagnosis:'The seals are worn and the movement needs a service.',
   lines:[{id:'line-1',label:'Movement service',kind:'labor',mandatory:true},{id:'line-2',label:'New crown seal',kind:'part',mandatory:true}],current:true}]},

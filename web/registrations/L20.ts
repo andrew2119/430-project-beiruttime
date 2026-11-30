@@ -1,3 +1,4 @@
+import '../features/dealer-import/styles.css';
 import type { Registration } from '../registry-types';
 
 const dealer = {roles: ['dealer' as const], area: 'seller' as const};

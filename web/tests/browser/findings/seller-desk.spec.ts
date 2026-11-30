@@ -33,6 +33,8 @@ const answers:Record<string,unknown>={
   sales:{status:'available',data:{items:[{id:SHOP,watch_id:OTHER,state:'awaiting_payment',revision:1,deadline:'2026-12-01T18:00:00Z'}]}},payout:{status:'unavailable',reason:'not_started'}},
  [`GET ${api}/catalog/v1/me/withdrawals`]:{items:[{id:OTHER,listing_id:LISTING,base_revision:1,state:'succeeded',operation_key:'withdraw-1',reason:'Keeping the watch.',status:'succeeded'}],total:1,page:1,page_size:25},
  [`GET ${api}/service-operations/v1/intake/records`]:{items:[{id:OTHER,order_id:LISTING,state:'awaiting_intake',revision:1}],next_offset:null},
+ [`GET ${api}/service-operations/v1/authorized-work/jobs`]:{items:[{id:LISTING,watch_id:OTHER,order_kind:'service_job',payment_state:'paid_held',custody:true,held:false,created_at:'2026-11-26T08:30:00Z'}],next_cursor:null},
+ [`GET ${api}/identity/v1/businesses/${SHOP}`]:{id:SHOP,public_name:'Sample Watches'},
 };
 
 /** Answers the page's own reads for a signed-in person, or refuses the visitor; anything else is an outage. */
@@ -96,6 +98,10 @@ for(const {locale,theme} of PREFERENCES){
    await expect(page.getByRole('heading',{name:heading}).first()).toBeVisible();
    await expect(main.getByText(seen).first()).toBeVisible();
    if(id==='listings')expect(await titleClear(page),'the title can be read').toBe(true);
+   if(id==='intake'){
+    await expect(main.getByText('Sample Watches').first()).toBeVisible();
+    await expect(main.getByText('finding-test')).toHaveCount(0);
+   }
    expect(await fits(page),'nothing runs off the side').toBe(true);
    await shot(page,name(id),{fullPage:true});
    await phoneShot(page,name(id));
