@@ -57,6 +57,20 @@ for(const {locale,theme} of PREFERENCES){
     await expect(page.getByRole('region',{name:t.contactsTitle})).toBeVisible();
   });
 
+  test(`Open my contact details lands on the section in ${locale} ${theme}`,async({page,context,baseURL})=>{
+    // A short phone screen, so the section starts below what is first shown.
+    await page.setViewportSize({width:390,height:600});
+    await chooseTheme(context,baseURL!,theme);await signedIn(page);
+    const heading=page.getByRole('heading',{name:t.contactsTitle});
+    await page.goto(`/${locale}/business/contacts`);
+    await page.getByRole('link',{name:t.openContacts}).click();
+    await expect(heading).toBeInViewport();
+    // The same address opened afresh, where the section is drawn only after the session is restored.
+    await page.goto('about:blank');
+    await page.goto(`/${locale}/account#contact-details`);
+    await expect(heading).toBeInViewport();
+  });
+
   test(`business pages point to the account and the history reads as the applicant's own in ${locale} ${theme}`,async({page,context,baseURL})=>{
     await chooseTheme(context,baseURL!,theme);await signedIn(page);
     await page.goto(`/${locale}/business/contacts`);

@@ -6,6 +6,7 @@ Nothing here estimates. An amount exists only once its movement is confirmed.
 from service_app.orders_kernel import decoded
 
 from .movements import financial_readiness
+from .refund_action import DUE
 
 MILESTONES = {
     "reserve": "reserved",
@@ -14,9 +15,35 @@ MILESTONES = {
     "expiry-release": "reservation_ended",
 }
 MOVEMENTS = {"refund": "refunded", "release": "seller_paid"}
+HANDOVERS = {
+    "to_expert": "handed_to_expert",
+    "expert_receipt": "expert_received",
+    "to_buyer": "handed_to_buyer",
+    "buyer_receipt": "buyer_received",
+    "problem": "handover_problem",
+}
+DELIVERY = {
+    "awaiting_handover": (None, "delivery_open"),
+    "handed_to_expert": (None, "delivery_open"),
+    "with_expert": (None, "delivery_open"),
+    "handed_to_buyer": ("buyer", "confirm_receipt"),
+    # An open cancellation refuses the receipt; a problem can still be reported.
+    "receipt_paused": (None, "receipt_paused"),
+    "received": (None, "delivery_done"),
+    "held": (None, "delivery_held"),
+    "returned": (None, "return_done"),
+}
+# A declined or received return leaves the next step to the custody record.
+RETURNS = {
+    # Only the Beirut Time operator assigned to the order decides a return.
+    "requested": ("beirut_time", "return_waiting"),
+    "permitted": (None, "return_open"),
+    "unresolved": (None, "return_disputed"),
+}
 
 
-def turn(order, movement, declined, open_to_pay, elapsed, priced=True):
+def turn(order, movement, declined, open_to_pay, elapsed, priced=True, custody=None, returning=None,
+         refund_due=False):
     """Who acts next and on what, from recorded facts only."""
     state = order["state"]
     if movement == "reconciliation":
@@ -44,8 +71,46 @@ def turn(order, movement, declined, open_to_pay, elapsed, priced=True):
         return "beirut_time", "check_expiry"
     if state == "expired_released":
         return None, "ended"
-    # Work, handover and delivery after payment are not read here, so no step is claimed.
+    if state == "paid_held":
+        # A refund that is owed and not started is the next step, ahead of any delivery step.
+        if refund_due:
+            return "beirut_time", "refund_due"
+        if returning in RETURNS:
+            return RETURNS[returning]
+        if custody in DELIVERY:
+            return DELIVERY[custody]
+    # Work after payment is not read here, and without a delivery record no step is claimed.
     return None, "not_recorded"
+
+
+async def delivery_record(tx, order_id):
+    """Recorded handover and return steps: the kind and the time only, the same for both sides."""
+    handovers = await tx.fetch(
+        "SELECT kind,occurred_at FROM l24_handovers WHERE order_id=$1 ORDER BY revision", order_id)
+    custody = await tx.fetchval("SELECT state FROM l24_custody WHERE order_id=$1", order_id)
+    if custody == "handed_to_buyer" and await tx.fetchval(
+            "SELECT 1 FROM l13_cancellations WHERE order_id=$1 AND state<>'declined'", order_id):
+        custody = "receipt_paused"
+    returned = await tx.fetchrow(
+        "SELECT state,requested_at,decided_at FROM l19_returns WHERE order_id=$1", order_id)
+    receipts = await tx.fetch(
+        "SELECT problem,occurred_at FROM l19_return_receipts WHERE order_id=$1 ORDER BY revision", order_id)
+    steps = [{"kind": HANDOVERS[row["kind"]], "at": row["occurred_at"]} for row in handovers]
+    if returned:
+        steps.append({"kind": "return_requested", "at": returned["requested_at"]})
+        if returned["decided_at"]:
+            decision = "return_declined" if returned["state"] == "declined" else "return_allowed"
+            steps.append({"kind": decision, "at": returned["decided_at"]})
+    steps += [{"kind": "return_problem" if row["problem"] else "return_received", "at": row["occurred_at"]}
+              for row in receipts]
+    return steps, custody, returned["state"] if returned else None
+
+
+async def refund_owed(tx, order_id):
+    """The refund page's own rule, asked for the assigned person. Only yes or no leaves here."""
+    operator = await tx.fetchval(
+        "SELECT operator_id FROM l13_payment_recovery_assignments WHERE order_id=$1", order_id)
+    return operator is not None and await tx.fetchrow(DUE, operator, order_id, [], 1) is not None
 
 
 async def order_record(tx, order_id, buyer):
@@ -79,6 +144,8 @@ async def order_record(tx, order_id, buyer):
     if not review:
         milestones += [{"kind": MOVEMENTS[row["kind"]], "at": row["posted_at"]}
                        for row in movements if row["kind"] in MOVEMENTS]
+    delivered, custody, returning = await delivery_record(tx, order_id)
+    milestones += delivered
     milestones.sort(key=lambda item: item["at"])
     now = await tx.fetchval("SELECT clock_timestamp()")
     commitment = await tx.fetchval("SELECT state FROM l13_quote_commitments WHERE order_id=$1", order_id)
@@ -86,7 +153,8 @@ async def order_record(tx, order_id, buyer):
     priced = retained is not None and order["currency"] == "USD"
     open_to_pay = (priced and order["deadline"] is not None and not elapsed
                    and commitment != "reconciliation" and not unsettled)
-    actor, step = turn(order, readiness["movement_status"], latest == "declined", open_to_pay, elapsed, priced)
+    actor, step = turn(order, readiness["movement_status"], latest == "declined", open_to_pay, elapsed, priced,
+                       custody, returning, await refund_owed(tx, order_id))
 
     receipt = None
     if paid_at and retained and not review:
