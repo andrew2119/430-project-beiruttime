@@ -45,7 +45,7 @@ export function QualityJobs({ fingerprint, organization, initialJob = '' }: { fi
   const opened = useRef<HTMLDivElement>(null);
   useEffect(() => { if (selected) opened.current?.focus(); }, [selected]);
   return <>
-    {selected ? <div ref={opened} tabIndex={-1}><Card>
+    {selected ? <div ref={opened} tabIndex={-1} className="bt-work-opened"><Card>
       {job && <p className="bt-text"><strong>{t[jobKind(job.order_kind)]}, <time dateTime={job.created_at}>{formatDateTime(job.created_at, locale)}</time></strong></p>}
       <Quality key={selected} fingerprint={fingerprint} organization={organization} job={selected} standing={standing} disabled={false}
         onRecorded={() => { void standing.refetch(); void jobs.page.refetch(); }}/>
