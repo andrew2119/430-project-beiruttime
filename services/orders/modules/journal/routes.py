@@ -1,5 +1,6 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Request
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from bt_contracts_core.errors import AccessDenied, PublicError
 from service_app.orders_dependencies import principal, service, require_order_read
 from bt_contracts.orders.journal.v2 import PaidOrderFactV2
@@ -7,8 +8,10 @@ from bt_contracts.orders.journal.v2 import PaidOrderFactV2
 from bt_contracts.orders.journal.v3 import Movement, FinancialReadiness
 from bt_contracts.orders.payments.signatures import callback_bytes
 from bt_runtime.app.db import unit_of_work
+from service_app.orders_kernel import command
 from .after_order import payouts, receipts, refunds, released_purchase, reviewable_purchases
 from .record import order_record
+from .refund_action import assigned_to, carry_out, refunds_due
 from .movements import reserve, lookup, settle, current_paid_fact, financial_readiness
 
 router = APIRouter(tags=["payment-journal-v1"])
@@ -114,7 +117,36 @@ async def my_refunds(request: Request, actor=Depends(principal)):
     if actor.actor.organization_id is not None:
         raise AccessDenied("Refunds are shown to the person who bought")
     async with unit_of_work(request.app.state.pool) as tx:
-        return {"simulated": True, "items": await refunds(tx, actor.actor.subject_id)}
+        due = (await refunds_due(tx, actor.actor.subject_id, memberships(actor))
+               if "operator" in actor.roles else [])
+        return {"simulated": True, "items": await refunds(tx, actor.actor.subject_id), "due": due}
+
+
+def memberships(actor):
+    """The businesses this person belongs to, whichever one is selected."""
+    return [grant.organization_id for grant in actor.organization_grants]
+
+
+class CarryOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_revision: StrictInt = Field(ge=1)
+
+
+@router.post("/v1/refunds/{order_id}")
+async def carry_out_refund(order_id: UUID, body: CarryOut, request: Request, actor=Depends(principal),
+                           idempotency_key: str = Header(default="")):
+    person, businesses = actor.actor.subject_id, memberships(actor)
+    # Current authority is checked even for a repeated command.
+    if (actor.actor.organization_id is not None or "operator" not in actor.roles
+            or not await assigned_to(request.app.state.pool, order_id, person, businesses)):
+        raise AccessDenied("Only the team member assigned to this order can refund it")
+
+    async def apply(tx):
+        return await carry_out(tx, person, businesses, order_id, body.expected_revision, request.state.request_id)
+
+    return await command(request.app.state.pool, str(person), idempotency_key, "refund-carry-out",
+                         {"order_id": order_id, **body.model_dump()}, apply,
+                         request_id=request.state.request_id)
 
 
 @router.get("/v1/payouts")

@@ -205,6 +205,15 @@ async def withdraw(listing_id: UUID, body: Withdraw, request: Request):
                 and expected > intent["base_revision"]
             ):
                 intent = None
+        elif (
+            intent
+            and intent["state"] == "succeeded"
+            and row["status"] == "published"
+            and row["revision"] == expected
+            and expected > intent["base_revision"]
+        ):
+            # Relisted and published again since that withdrawal: this is a new one.
+            intent = None
         # Configure one currently responsible operator before accepting a new hold.
         recovery = unpack(intent["outcome"]).get("recovery") if intent and intent["outcome"] else None
         if (intent is None or intent["state"] == "pending") and recovery is None:
