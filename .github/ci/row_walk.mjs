@@ -810,6 +810,9 @@ await journey('C1', 'search', async (page, facts) => {
     await picture(page, 'C1', 'search');
 }, {serviceWorkers: 'block'});
 
+// Landing walk: what a guest sees on live after a landing (no sign-in, no write).
+const LANDING = 'L413';
+const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['customize', '/customize'], ['offers', '/offers'], ['help', '/help'], ['sell', '/sell'], ['policy', '/auction-policy'], ['businesses', '/businesses'], ['signin', '/sign-in']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -838,9 +841,6 @@ for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
         await picture(page, 'L', `${LANDING.toLowerCase()}-online-${when}`);
     });
 }
-// Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L413';
-const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['customize', '/customize'], ['offers', '/offers'], ['help', '/help'], ['sell', '/sell'], ['policy', '/auction-policy'], ['businesses', '/businesses'], ['signin', '/sign-in']];
 for (const [name, path] of LPAGES) {
     await journey('L', name, async (page, all) => {
         const facts = all[name] = {};
