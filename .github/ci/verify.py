@@ -70,7 +70,7 @@ def check_jobs(mode, needs, plan):
         reached = True
         if mode == 'light' and job != 'plan':
             reached = {'services': bool(plan['services']), 'lanes': plan['lanes'], 'web': plan['web'],
-                       'vitest': plan['web']}[job]
+                       'build': plan['web'] or bool(plan['services']), 'vitest': plan['web']}[job]
         if reached and result != 'success':
             problems.append(f'job {job}: {result}')
         if not reached and result not in ('skipped', 'success'):
