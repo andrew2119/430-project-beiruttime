@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KeyboardEvent, KeyboardEventHandler } from 'react';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { Avatar, Badge, Button, ButtonLink, Card, CheckBox, Checkbox, CopySquare, Fold, ImageFrame, Input, Radio, RowSkeleton, Skeleton, State, Switch, Textarea, copyText, identifierKeyboard, initialsOf, isCommitEnter, typedKeyboard } from '@beirut-time/ui/foundation';
 import { usableImageSource } from '../../packages/ui/src/foundation/initials';
 import { Button as OlderButton } from '../../packages/ui/src/button';
@@ -237,5 +237,38 @@ describe('fields, keyboards and the copy square', () => {
   it('a disabled select option is drawn quiet and cannot be pointed at', () => {
     expect(css).toContain(':where(.bt-select-option:disabled) { opacity: 0.5; cursor: default; pointer-events: none; }');
     expect(css).toContain(':where(.bt-select-trigger[aria-expanded="true"] .bt-select-caret) { transform: rotate(180deg); }');
+  });
+});
+
+describe('every page draws its text fields through the one shared field', () => {
+  const web = new URL('../', import.meta.url);
+  const sources = (folder: string): string[] => readdirSync(new URL(folder, web), {withFileTypes:true}).flatMap(entry =>
+    entry.isDirectory() ? sources(`${folder}${entry.name}/`) : /\.tsx?$/.test(entry.name) ? [`${folder}${entry.name}`] : []);
+  const pages = ['app/', 'features/', 'shell/', 'internal/'].flatMap(sources);
+  const rootNames = (source: string) => [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@beirut-time\/ui['"]/g)]
+    .flatMap(match => match[1].split(',').map(name => name.trim().split(/\s+as\s+/)[0]));
+  it('no page takes the older root input or text area', () => {
+    const older = pages.filter(file => rootNames(readFileSync(new URL(file, web), 'utf8')).some(name => name === 'Input' || name === 'Textarea'));
+    expect(older).toEqual([]);
+  });
+  it('the listing editor and the account forms keep no rules for the older field', () => {
+    for (const sheet of ['features/listing-editor/styles.css', 'features/identity/styles.css']) {
+      expect(readFileSync(new URL(sheet, web), 'utf8'), sheet).not.toMatch(/\.ui-(input|textarea)\b/);
+    }
+  });
+  it('reference fields ask the phone for the identifier keyboard', () => {
+    const fields: [string, RegExp][] = [
+      ['features/moderation/moderation-screen.tsx', /<Input identifier label=\{t\('targetId'\)\}/],
+      ['features/audit-references/screen.tsx', /<Input identifier label=\{t\.actor\}/],
+      ['features/audit-references/screen.tsx', /<Input identifier label=\{t\.resource\}/],
+      ['features/audit-references/screen.tsx', /<Input identifier label=\{t\.search\}/],
+      ['features/brand-assessment/view.tsx', /<Input identifier label=\{t\.request\}/],
+      ['features/care-progress/view.tsx', /<Input identifier id="progress-job"/],
+      ['features/custody/view.tsx', /<Input identifier label=\{t\.order\}/],
+      ['features/enlargement/view.tsx', /<Input identifier label=\{t\.requestId\}/],
+      ['features/releases/view.tsx', /<Input identifier label=\{t\.order\}/],
+      ['features/returns/returns.tsx', /<Input identifier label=\{t\.order\}/],
+    ];
+    for (const [file, field] of fields) expect(readFileSync(new URL(file, web), 'utf8'), file).toMatch(field);
   });
 });
