@@ -3,7 +3,7 @@ import { useLocale } from '@/shell/locale-context';
 import { useState } from 'react';
 import { Info, Settings } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Button, Card, Input, RowSkeleton, Segmented, Skeleton, State, formatCount, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, RowSkeleton, Segmented, Skeleton, State, formatCount, formatNumber, Verbatim } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { DestinationLink } from '@/shell/foundation/destination';
@@ -30,7 +30,7 @@ export function StartingPage({locale: initialLocale}: {locale:Locale}) {
     {answer !== undefined ? <AnswerArrival view="page-start"><div className="bt-page-example-stack">
       <p role={query.isError ? 'alert' : 'status'} className="bt-page-feedback bt-caption">{query.isError ? t.refreshError : query.isFetching ? t.refreshing : ''}</p>
       <div className="bt-page-tools" data-bt-glance=""><p className="bt-number" role="status">{t.page} {formatNumber(answer.page+1,locale)} {t.of} {formatNumber(answer.pages,locale)}</p><DestinationLink href={href(Math.max(0,answer.page-1))} label={t.previous} icon="watches" path={path} disabled={answer.page === 0 || query.isPlaceholderData}/><DestinationLink href={href(Math.min(answer.pages-1,answer.page+1))} label={t.next} icon="watches" path={path} disabled={answer.page+1 === answer.pages || query.isPlaceholderData}/></div>
-      {answer.items.length ? <div className="bt-page-example-grid">{answer.items.map(item=><Card key={item.id}><h2 className="bt-heading">{item.title}</h2><p className="bt-text"><bdi dir="ltr">{item.reference}</bdi></p></Card>)}</div> : <State title={t.empty} body={t.emptyBody}/>}
+      {answer.items.length ? <div className="bt-page-example-grid">{answer.items.map(item=><Card key={item.id}><h2 className="bt-heading">{item.title}</h2><p className="bt-text"><Verbatim>{item.reference}</Verbatim></p></Card>)}</div> : <State title={t.empty} body={t.emptyBody}/>}
     </div></AnswerArrival> : query.isError ? <State kind="error" title={t.error} body={t.errorBody}><Button raised variant="outline" onClick={()=>void query.refetch()}>{t.retry}</Button></State> : <div role="status" aria-label={t.loading} aria-busy="true"><RowSkeleton/><RowSkeleton/><RowSkeleton/></div>}
     <Card><h2 className="bt-heading">{t.speed}</h2><p className="bt-text">{t.owed}</p><ul className="bt-page-methods">{t.methods.map(method=><li key={method} className="bt-text">{method}</li>)}</ul></Card>
   </PageBody></PageFrame>;

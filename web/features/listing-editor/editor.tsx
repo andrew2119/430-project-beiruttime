@@ -7,11 +7,10 @@ import { useSession } from "@/features/identity/session";
 import {
   Input,
   Skeleton,
-  BidiReference,
   Checkbox,
   Textarea,
 } from "@beirut-time/ui";
-import { Button, ButtonLink, Card, formatDateTime, formatMoney, Segmented } from "@beirut-time/ui/foundation";
+import { Button, ButtonLink, Card, formatDateTime, formatMoney, Segmented, Figure, Verbatim, formatNumber } from "@beirut-time/ui/foundation";
 import { ArrowDown, ArrowRight, ArrowUp, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { Select } from '@beirut-time/ui';
@@ -318,7 +317,7 @@ function DraftEditor({
         title={`${form.brand || t.newListing} ${form.model}`}
         media={<span className="hx-cover" aria-hidden="true"><Watch /></span>}
         lead={<BackControl locale={locale} href={scopedHref(`/${locale}/seller/listings`, organization)} place={t.listings} />}
-        count={<span className="le-inline"><Status row={current} t={t} /><span>{t.revision} <BidiReference>{current.revision}</BidiReference></span>{current.is_demo && <span>{t.demo}</span>}</span>}
+        count={<span className="le-inline"><Status row={current} t={t} /><span>{t.revision} <Figure>{formatNumber(current.revision,locale)}</Figure></span>{current.is_demo && <span>{t.demo}</span>}</span>}
         actions={[{id:"save",label:busy ? t.working : current.status==='published'?t.saveRevision:t.save,phoneLabel:t.saveShort,icon:Save,primary:true,busy,disabled:uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3),onSelect:() => void run(save)}]}
         status={<span role="status">{dirty ? t.unsaved : notice || (current.status==='published'?t.published:t.saved)}</span>}
         nav={<Segmented semantics="tabs" label={t.newListing} locale={locale === "ar" ? "ar" : "en"} value={String(step)} onValueChange={value => setStep(Number(value))}
@@ -342,7 +341,7 @@ function DraftEditor({
       {saveNeedsReview && <Card><div role="status"><p>{t.saveReview}</p><Button raised disabled={busy || uploadUncertain} onClick={() => void run(async () => {
         const latest = await listingApi.read(id);
         if (alive.current) setReviewedVersion(latest);
-      })}>{t.reviewCurrent}</Button>{reviewedVersion && <><p>{t.revision} <BidiReference>{reviewedVersion.revision}</BidiReference></p><CurrentFacts facts={reviewedVersion.facts} t={t} /><Button raised disabled={busy || uploadUncertain} onClick={() => {
+      })}>{t.reviewCurrent}</Button>{reviewedVersion && <><p>{t.revision} <Figure>{formatNumber(reviewedVersion.revision,locale)}</Figure></p><CurrentFacts facts={reviewedVersion.facts} t={t} locale={locale} /><Button raised disabled={busy || uploadUncertain} onClick={() => {
         setRow(reviewedVersion); pendingSave.current = null; setEditUncertain(false);
         setSaveNeedsReview(false); setReviewedVersion(null); setQuote(null); setError(null);
       }}>{t.keepChanges}</Button></>}</div></Card>}
@@ -615,7 +614,7 @@ function DraftEditor({
                 setPrice(latest.facts.price_minor === null ? "" : String(latest.facts.price_minor / 100));
                 setDirty(false); setQuote(null); setUploadNeedsReview(false);
               })}>{t.reviewCurrent}</Button></div></Card>}
-              {retainedFile && !uploadNeedsReview && <Card><div role="status"><p>{editable ? t.retainedFile : t.uploadFrozen} <BidiReference>{retainedFile.file.name}</BidiReference></p>{editable && <Button raised disabled={busy || (!uploadUncertain && retainedFile.kind === "public_photo" && !safe)} onClick={() => void fileUpload(retainedFile.file, retainedFile.kind)}>{t.retry}</Button>}{!uploadUncertain && <Button raised variant="outline" disabled={busy} onClick={() => setRetainedFile(null)}>{t.discardFile}</Button>}</div></Card>}
+              {retainedFile && !uploadNeedsReview && <Card><div role="status"><p>{editable ? t.retainedFile : t.uploadFrozen} <Verbatim>{retainedFile.file.name}</Verbatim></p>{editable && <Button raised disabled={busy || (!uploadUncertain && retainedFile.kind === "public_photo" && !safe)} onClick={() => void fileUpload(retainedFile.file, retainedFile.kind)}>{t.retry}</Button>}{!uploadUncertain && <Button raised variant="outline" disabled={busy} onClick={() => setRetainedFile(null)}>{t.discardFile}</Button>}</div></Card>}
               <section className="le-panel">
                 <h2>{t.publicPhotos}</h2>
                 <p>{t.photoHint}</p>
@@ -759,7 +758,7 @@ function DraftEditor({
                       <li key={asset.id}>
                         <span>
                           {t.privateDocuments} {index + 1}{" "}
-                          <BidiReference>{asset.mime}</BidiReference>
+                          <Verbatim>{asset.mime}</Verbatim>
                         </span>
                         <Button raised
                           variant="outline"
@@ -807,9 +806,9 @@ function DraftEditor({
                 <div>
                   <dt>{t.price}</dt>
                   <dd>
-                    <BidiReference>
+                    <Figure>
                       {form.price_minor ? money(form.price_minor) : t.notSet}
-                    </BidiReference>
+                    </Figure>
                   </dd>
                 </div>
                 <div>
@@ -846,22 +845,22 @@ function DraftEditor({
                 <div className="le-fee">
                   <p>
                     {t.sellerFee}:{" "}
-                    <BidiReference>
+                    <Figure>
                       {typeof quote.seller_commission_minor === "number"
                         ? money(quote.seller_commission_minor)
                         : t.notSet}
-                    </BidiReference>
+                    </Figure>
                   </p>
                   <p>
                     {t.buyerFee}:{" "}
-                    <BidiReference>
+                    <Figure>
                       {typeof quote.buyer_fee_minor === "number"
                         ? money(quote.buyer_fee_minor)
                         : t.notSet}
-                    </BidiReference>
+                    </Figure>
                   </p>
                   <small>
-                    <BidiReference>{quote.schedule_id}</BidiReference>
+                    <Verbatim>{quote.schedule_id}</Verbatim>
                   </small>
                 </div>
               )}
@@ -907,12 +906,12 @@ function DraftEditor({
                 {form.model}
               </h2>
               <p>
-                <BidiReference>{form.reference || t.notSet}</BidiReference>
+                <Verbatim>{form.reference || t.notSet}</Verbatim>
               </p>
               <strong>
-                <BidiReference>
+                <Figure>
                   {form.price_minor ? money(form.price_minor) : t.notSet}
-                </BidiReference>
+                </Figure>
               </strong>
               <p>{form.location}</p>
               <Status row={current} t={t} />
@@ -921,7 +920,7 @@ function DraftEditor({
           <p className="le-aside-note">{t.emptyBody}</p>
         </aside>
       </div>
-      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <BidiReference>{entry.revision}</BidiReference></strong><p>{entry.reason}</p><p>{t.actor} <BidiReference>{entry.actor_id}</BidiReference> · <time dateTime={entry.created_at}>{formatDateTime(entry.created_at,locale,t.notSet)}</time></p><p>{t.price}: <BidiReference>{entry.before_facts.price_minor===null?t.notSet:money(entry.before_facts.price_minor)}</BidiReference><ArrowRight className="bt-directional" size={16} aria-hidden="true" /><BidiReference>{entry.after_facts.price_minor===null?t.notSet:money(entry.after_facts.price_minor)}</BidiReference></p></li>)}</ul></Card>}
+      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <Figure>{formatNumber(entry.revision,locale)}</Figure></strong><p>{entry.reason}</p><p>{t.actor} <Verbatim>{entry.actor_id}</Verbatim> · <time dateTime={entry.created_at}>{formatDateTime(entry.created_at,locale,t.notSet)}</time></p><p>{t.price}: <Figure>{entry.before_facts.price_minor===null?t.notSet:money(entry.before_facts.price_minor)}</Figure><ArrowRight className="bt-directional" size={16} aria-hidden="true" /><Figure>{entry.after_facts.price_minor===null?t.notSet:money(entry.after_facts.price_minor)}</Figure></p></li>)}</ul></Card>}
       <footer className="le-editor-footer">
         <Button raised
           variant="outline"

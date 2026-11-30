@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Button, ButtonLink, Card, Input, Select, State, formatAmount, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Input, Select, State, formatAmount, formatNumber, Figure, formatMoney } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { signInHref, useSession } from '@/features/identity/session';
@@ -86,7 +86,7 @@ function Content({signedIn}:{signedIn:boolean}) {
           <p>{t.target}: {record.request.target}</p><p>{t.choice}: {t[record.request.choice]}</p>
         </section>}
         {(record.state==='waiting'||record.state==='rework') && <><p>{t.reviewAt}: <bdi>{record.next_review_at}</bdi></p><p>{t.operator}: <bdi>{record.responsible_operator_id}</bdi></p><p>{t.nextAction}: {record.next_action?.[locale]}</p><p>{t.responseDue}: <bdi>{record.first_response_due_at}</bdi></p><p>{t.escalation}: <bdi>{record.escalation_at}</bdi></p></>}
-        {record.assessment ? <><p>{record.assessment.target}</p><p>{t.limitations}: {record.assessment.limitations}</p><p>{t.cost}: {formatAmount((record.assessment.total_minor/100).toFixed(2),locale,'USD','—')} USD</p><ul>{record.assessment.parts.map(part=><li key={part.id}><bdi>{part.id}</bdi> · {t[part.kind]} · {t.statuses[part.status]} · {formatNumber(part.quantity,locale)}</li>)}</ul><p>{t.terms}</p></> : <p>{t.empty}</p>}
+        {record.assessment ? <><p>{record.assessment.target}</p><p>{t.limitations}: {record.assessment.limitations}</p><p>{t.cost}: <Figure>{formatMoney(record.assessment.total_minor,'USD',locale)}</Figure></p><ul>{record.assessment.parts.map(part=><li key={part.id}><bdi>{part.id}</bdi> · {t[part.kind]} · {t.statuses[part.status]} · {formatNumber(part.quantity,locale)}</li>)}</ul><p>{t.terms}</p></> : <p>{t.empty}</p>}
         {record.state==='rework' && <p role="status">{t.rework}</p>}
         {record.quality && <p>{t.fit}: {record.quality.fit}</p>}
         {!actionPending && !reference && <Actions key={`${record.request_id}:${record.revision}`} record={record} submitAction={submitAction} draft={actionDrafts[actionDraftKey]??emptyActionDraft()} onDraftChange={draft=>setActionDrafts(previous=>({...previous,[actionDraftKey]:draft}))}/>}

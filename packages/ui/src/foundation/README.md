@@ -14,4 +14,5 @@ Each public part has a usage doc beside its source; this index lists them.
 | [`NumberFlowStill`](number-flow.md) | A figure that is plain text when it first draws and rolls its digits when its value changes. |
 | [`Segmented`](segmented.md) | The one toggle and tab row: a raised bar of options with one thumb that slides under the current one. |
 | [`useMountFocus`](mount-focus.md) | A callback ref that moves focus to an element the moment it appears, once. |
+| [`Verbatim`](isolate.md) | Text set apart from the sentence around it, so it reads whole in either language. |
 <!-- index:end -->

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode, type Ref, type FormEventHandler } from 'react';
-import { Button, State, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, State, formatDateTime, Verbatim } from '@beirut-time/ui/foundation';
 import type { BusinessResult } from '@contracts/contracts-identity/businesses/workspace_v2';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
@@ -143,7 +143,7 @@ export function PendingRecovery({ recovery, onPending, refresh, hideReference=fa
 }) {
   const t = useCopy(), action = useAction();
   return <>{Array.from(recovery, ([id, operation]) => <div key={id}>
-    {!hideReference && <p>{t.actionReference}: <bdi dir="ltr">{id}</bdi></p>}
+    {!hideReference && <p>{t.actionReference}: <Verbatim>{id}</Verbatim></p>}
     <Button raised disabled={action.pending} onClick={() => void action.run(async () => {
       const result = await operation.recover();
       if (result.operation_state === 'committed') { onPending(false, id); operation.dispose(); refresh(); }

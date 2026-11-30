@@ -8,6 +8,7 @@ export type { CardKind, Fact, ChipHue, BadgeTone, CardAction, CardActionProblem,
 export { CopySquare, COPIED_HOLD_MS, copyText } from './copy-square';
 export type { CopySquareProps } from './copy-square';
 export { MiddleTruncate, splitMiddle } from './middle-truncate';
+export { Figure, Verbatim, ownWords, verbatim } from './isolate';
 export type { MiddleKind } from './middle-truncate';
 export { NumberFlowStill, NumberFlowLazy } from './number-flow';
 export type { NumberFlowValueProps } from './number-flow';
