@@ -8,7 +8,6 @@ name: Frontend gate
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'packages/**', 'services/**', 'demo/**', 'pnpm-lock.yaml', '.github/**']
   workflow_dispatch:
 
 permissions:
@@ -30,12 +29,17 @@ jobs:
           # The interface and design rules read their recorded ceilings from main and its history.
           fetch-depth: 0
           persist-credentials: false
+      - name: Keep a local main for the rules that read it
+        run: git show-ref --verify --quiet refs/heads/main || git branch main origin/main
       - uses: ./.github/actions/node-env
       - name: Lint, type check and the money format test
         run: bash .github/ci/web-checks.sh "$RUNNER_TEMP/web.json"
-      - name: Interface rules and page contract
+      - name: Interface rules
         if: success() || failure()
-        run: pnpm --filter beirut-time-web ui:rules
+        run: pnpm --filter beirut-time-web exec node scripts/check-ui-rules.mjs
+      - name: Page contract
+        if: success() || failure()
+        run: pnpm --filter beirut-time-web exec node scripts/check-page-contract.mjs
       - name: Design rule tests
         if: success() || failure()
         run: pnpm --filter beirut-time-web test:design-rules

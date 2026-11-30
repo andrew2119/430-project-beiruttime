@@ -167,7 +167,7 @@ def run(engine, shard, count, folder):
                   failed=failed, problems=problems, seconds=round(time.monotonic() - started))
     (folder / f'shard-{engine}-{shard}.json').write_text(json.dumps(result, indent=1) + '\n', encoding='utf-8')
     lines = [f'## Browser specs: {engine} group {shard} of {count}', '',
-             f"{len(ran)} of {expected} tests ran in {len(assigned)} spec files, {skipped} skipped, "
+             f"{len(ran) - skipped} of {expected} tests ran in {len(assigned)} spec files, {skipped} skipped, "
              f"{len(failed)} failed ({result['seconds']}s).", '']
     lines += [f'- {problem}' for problem in problems]
     for item in failed[:60]:
@@ -212,8 +212,10 @@ def verify(folder):
             if not report['ok']:
                 problems.append(f"{engine} group {report['shard']}: {len(report['failed'])} failed tests, "
                                 f"{len(report['problems'])} other problems")
-        lines.append(f'{engine}: {len(files)} spec files, {len(set(ran))} of {len(listed)} tests ran in '
-                     f'{len(mine)} groups, {sum(len(report["failed"]) for report in mine)} failed.')
+        skipped = sum(report['skipped'] for report in mine)
+        lines.append(f'{engine}: {len(files)} spec files, {len(set(ran)) - skipped} of {len(listed)} tests ran in '
+                     f'{len(mine)} groups, {skipped} skipped by the specs, '
+                     f'{sum(len(report["failed"]) for report in mine)} failed.')
     lines += ['', *[f'- {problem}' for problem in problems]]
     summarize(lines)
     print('\n'.join(lines))
