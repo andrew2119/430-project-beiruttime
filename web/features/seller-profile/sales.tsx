@@ -1,12 +1,12 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { usePageRead } from '@/lib/page-speed/read';
 import { Badge, Button, Skeleton, formatDate, formatNumber } from '@beirut-time/ui/foundation';
-import type { CompletedSale, CompletedSales } from '@contracts/contracts-orders/journal/after-order';
-import { request } from '@/lib/api/client';
+import type { CompletedSale } from '@contracts/contracts-orders/journal/after-order';
 import { useLocale } from '@/shell/locale-context';
-import { discoveryApi } from '@/features/discovery/api';
+import { watchRead } from '@/features/discovery/reads';
+import { completedSalesRead } from './read';
 import { copy } from './copy';
 
 const STEP = 10;
@@ -14,7 +14,7 @@ const STEP = 10;
 /** The watch's public name. A sold watch that is no longer public keeps its line without a name or link. */
 function Sale({sale}:{sale:CompletedSale}) {
  const locale=useLocale(), t=copy[locale];
- const watch=useQuery({queryKey:['discovery','public','detail',sale.listing_id],queryFn:({signal})=>discoveryApi.detail(sale.listing_id,signal),retry:false,staleTime:60_000});
+ const watch=usePageRead(watchRead(sale.listing_id));
  const name=watch.data?.title;
  return <li className="seller-sale">
   {watch.isPending?<Skeleton size="text"/>:name?<Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(sale.listing_id)}`}><bdi>{name}</bdi></Link>:<span>{t.saleUnnamed}</span>}
@@ -26,7 +26,7 @@ function Sale({sale}:{sale:CompletedSale}) {
 export function SellerSales({id}:{id:string}) {
  const locale=useLocale(), t=copy[locale];
  const [shown,setShown]=useState(STEP);
- const sales=useQuery({queryKey:['orders','completed-sales',id],queryFn:({signal})=>request<CompletedSales>(`/api/web/v1/orders/v1/sellers/${encodeURIComponent(id)}/completed-sales`,{signal}),retry:false,staleTime:0});
+ const sales=usePageRead(completedSalesRead(id));
  if (sales.isPending) return <><Skeleton size="text"/><span className="bt-sr-only" role="status">{t.salesLoading}</span></>;
  if (sales.isError) return <p className="seller-sales-failed">{t.salesFailed} <Button onClick={()=>void sales.refetch()}>{t.retry}</Button></p>;
  const items=sales.data.items;
