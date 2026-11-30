@@ -92,6 +92,12 @@ def ledger(modules, monkeypatch):
             return now
         if sql.startswith('SELECT 1 FROM l13_money_reconciliations'):
             return bool(state['reconciliations'])
+        if sql.startswith('SELECT 1 FROM l13_cancellations'):
+            return state.get('cancelled', False)
+        if sql.startswith('SELECT 1 FROM l24_custody'):
+            return state.get('custody_held', False)
+        if sql.startswith("SELECT state='received'"):
+            return state.get('window_closed', True)
         raise AssertionError(sql)
 
     async def fetch(sql, *args):
@@ -275,6 +281,20 @@ async def test_held_or_unreceived_release_and_wrong_retained_money_deny(ledger):
     with pytest.raises(PublicError, match='release_prerequisites_required'):
         await reserve(case, release)
     case.current.hold = False
+    case.state['cancelled'] = True
+    with pytest.raises(PublicError, match='cancellation_hold'):
+        await reserve(case, release)
+    assert not case.state['operations']
+    case.state['cancelled'] = False
+    case.state['custody_held'] = True
+    with pytest.raises(PublicError, match='custody_hold'):
+        await reserve(case, release)
+    case.state['custody_held'] = False
+    case.state['window_closed'] = False
+    with pytest.raises(PublicError, match='receipt_window_required'):
+        await reserve(case, release)
+    assert not case.state['operations']
+    case.state['window_closed'] = True
     case.current.received_at = None
     with pytest.raises(PublicError, match='release_prerequisites_required'):
         await reserve(case, release)
