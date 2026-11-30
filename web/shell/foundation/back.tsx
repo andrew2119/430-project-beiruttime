@@ -14,6 +14,6 @@ export function BackControl({ locale, href, place, disabled = false }: Back & { 
   return <Link href={href} className="hx-back bt-back-control" aria-label={place ? backTo(locale, place) : undefined}
     aria-disabled={disabled || undefined} tabIndex={disabled ? -1 : undefined} prefetch={disabled ? false : undefined}
     onClick={disabled ? event => event.preventDefault() : undefined}>
-    <ArrowLeft className="bt-back-arrow" aria-hidden="true"/><span>{place ?? (locale === 'ar' ? 'العودة' : 'Back')}</span>
+    <ArrowLeft className="bt-directional" aria-hidden="true"/><span>{place ?? (locale === 'ar' ? 'العودة' : 'Back')}</span>
   </Link>;
 }
