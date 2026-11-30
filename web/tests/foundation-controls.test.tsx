@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KeyboardEvent, KeyboardEventHandler } from 'react';
 import { readFileSync } from 'node:fs';
-import { Avatar, Badge, Button, ButtonLink, Card, Checkbox, Fold, ImageFrame, Input, Radio, RowSkeleton, Skeleton, State, Switch, Textarea, initialsOf } from '@beirut-time/ui/foundation';
+import { Avatar, Badge, Button, ButtonLink, Card, CheckBox, Checkbox, CopySquare, Fold, ImageFrame, Input, Radio, RowSkeleton, Skeleton, State, Switch, Textarea, copyText, identifierKeyboard, initialsOf, isCommitEnter, typedKeyboard } from '@beirut-time/ui/foundation';
 import { usableImageSource } from '../../packages/ui/src/foundation/initials';
 import { Button as OlderButton } from '../../packages/ui/src/button';
 import { ImageFrame as PageImageFrame } from '../../packages/ui/src/image-frame';
@@ -182,5 +182,61 @@ describe('whole-character initials and reserved decoded image frames', () => {
     expect(empty).toContain(NAMES.emojiOnly);expect(empty).not.toContain('<img');
     expect(css).toContain('@container bt-avatar (max-width: 27px)');
     expect(css).toContain('font-size: var(--bt-text-caption)');
+  });
+});
+
+describe('fields, keyboards and the copy square', () => {
+  const enter = (fields:Partial<{key:string;isComposing:boolean;keyCode:number}>) => ({key:'Enter',isComposing:false,keyCode:13,...fields}) as unknown as globalThis.KeyboardEvent;
+  it('an Enter that confirms a composing word never commits, on either signal', () => {
+    expect(isCommitEnter(enter({}))).toBe(true);
+    expect(isCommitEnter(enter({isComposing:true}))).toBe(false);
+    expect(isCommitEnter(enter({keyCode:229}))).toBe(false);
+    expect(isCommitEnter(enter({key:'a',keyCode:65}))).toBe(false);
+    expect(isCommitEnter({key:'Enter',nativeEvent:enter({isComposing:true})} as unknown as KeyboardEvent<HTMLInputElement>)).toBe(false);
+  });
+  it('asks the phone for an identifier keyboard on exact values and the search key on a search', () => {
+    expect(identifierKeyboard(false)).toEqual({});
+    expect(typedKeyboard('email')).toMatchObject({autoCapitalize:'none',autoCorrect:'off',spellCheck:false});
+    expect(typedKeyboard('text')).toEqual({enterKeyHint:undefined});
+    expect(typedKeyboard('search').enterKeyHint).toBe('search');
+    const html = renderToStaticMarkup(<Input label={TEXT.expandedLabel} identifier enterKeyHint="search"/>);
+    expect(html.toLowerCase()).toContain('autocapitalize="none"');
+    expect(html.toLowerCase()).toContain('autocorrect="off"');
+    expect(html.toLowerCase()).toContain('spellcheck="false"');
+    expect(html.toLowerCase()).toContain('enterkeyhint="search"');
+    expect(html).toContain('class="bt-field-label"');
+  });
+  it('keeps the 16px floor on narrow or touch screens and the small strong label', () => {
+    expect(css).toContain('@media (max-width: 48rem), (pointer: coarse)');
+    expect(css).toContain(':where(.bt-input) { font-size: max(1rem, 16px); }');
+    expect(css).toMatch(/:where\(\.bt-field-label\) \{[^}]*font-weight: var\(--bt-weight-strong\)/);
+  });
+  it('draws one box for a checkbox and a radio, and only the box when compact', () => {
+    const box = renderToStaticMarkup(<CheckBox kind="checkbox" compact aria-label={TEXT.expandedLabel} readOnly checked={false}/>);
+    expect(box).toContain('data-compact=""');
+    expect(box).toContain('bt-check-glyph');
+    expect(renderToStaticMarkup(<CheckBox kind="radio" aria-label={TEXT.expandedLabel} readOnly checked/>)).toContain('type="radio"');
+    expect(renderToStaticMarkup(<CheckBox kind="switch" aria-label={TEXT.expandedLabel} readOnly checked/>)).not.toContain('bt-check-glyph');
+  });
+  it('copyText says whether the browser took the text', async () => {
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('refused'));
+    vi.stubGlobal('navigator',{clipboard:{writeText}});
+    try {
+      expect(await copyText(NAMES.mixed)).toBe(true);
+      expect(await copyText('BT-REF-1')).toBe(false);
+      vi.stubGlobal('navigator',{});
+      expect(await copyText('BT-REF-1')).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('the copy square is a named raised icon square', () => {
+    const html = renderToStaticMarkup(<CopySquare value="BT-REF-1" label="Copy support reference" copiedMessage="Copied." failedMessage="Copying did not work."/>);
+    expect(html).toContain('aria-label="Copy support reference"');
+    expect(html).toContain('bt-copy-square');
+    expect(html).toContain('data-size="icon-sm"');
+    expect(css).toContain(':where(.bt-copy-square-done) { color: var(--bt-success-ink); }');
+  });
+  it('a disabled select option is drawn quiet and cannot be pointed at', () => {
+    expect(css).toContain(':where(.bt-select-option:disabled) { opacity: 0.5; cursor: default; pointer-events: none; }');
+    expect(css).toContain(':where(.bt-select-trigger[aria-expanded="true"] .bt-select-caret) { transform: rotate(180deg); }');
   });
 });

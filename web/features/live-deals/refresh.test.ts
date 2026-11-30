@@ -3,9 +3,12 @@ import type { Offer } from '@contracts/contracts-pricing/offers';
 import type { Notice } from '@contracts/contracts-comms/inbox';
 import type { ReadScope } from '@/lib/page-speed/scope';
 import { clearPageReadMemory, pageReadMemory, refreshReadsMatching } from '@/lib/page-speed/memory';
-import { optionsFor, type PageRead } from '@/lib/page-speed/definition';
+import { optionsFor, pagedOptionsFor, type PageRead } from '@/lib/page-speed/definition';
 import { businessInboxRead, inboxRead } from '@/features/inbox/reads';
 import { ordersRead } from '@/features/orders/read';
+import { auctionRead, searchRead, watchRead } from '@/features/discovery/reads';
+import { defaults } from '@/features/discovery/url-state';
+import { sellerListingsPagesRead } from '@/features/listing-editor/reads';
 import { listsAbout } from './refresh';
 import type { Deal } from './tracking';
 
@@ -24,10 +27,16 @@ describe('the lists a live deal pop-up is about', () => {
     expect(stale(keys, { kind: 'offer-answered', offer, accepted: false })).toEqual(expected);
   });
   it('names the watch, the orders and the seller lists for a reservation', () => {
-    const keys = [['discovery', 'public', 'watch', 'w1'], ['l08-watch', 'w1'], ['l08-listing-availability', 'w1'], ['l08-orders', 'seller'],
+    const keys = [held(watchRead('w1')), ['l08-watch', 'w1'], ['l08-listing-availability', 'w1'], ['l08-orders', 'seller'],
       ['seller-listings', 'seller', null], ['listing-editor', 'seller', null], held(ordersRead('seller', '')),
-      ['discovery', 'public', 'watch', 'w2'], ['l14', 'buyer', 'offers']];
+      held(watchRead('w2')), ['l14', 'buyer', 'offers']];
     expect(stale(keys, { kind: 'watch-reserved', listingId: 'w1' })).toEqual(keys.slice(0, 7));
+  });
+  it('names the shared watch, auction and seller listings page reads for a reservation, as the cache holds them', () => {
+    const keys = [held(watchRead('w1')), held(auctionRead('w1')), [...pagedOptionsFor(scope, sellerListingsPagesRead('f', null)).queryKey],
+      held(watchRead('w2')), held(searchRead(defaults))];
+    expect(stale(keys, { kind: 'watch-reserved', listingId: 'w1' })).toEqual(keys.slice(0, 3));
+    expect(stale(keys, { kind: 'inspection', listingId: 'w1', result: 'passed' })).toEqual(keys.slice(0, 2));
   });
   it('names only the business inbox of the business with the job, as the cache holds it', () => {
     const keys = [held(businessInboxRead('s', 'b1', null)), held(businessInboxRead('s', 'b2', null)), held(inboxRead('s', null))];

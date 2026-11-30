@@ -11,21 +11,17 @@ import { usePopupFrame } from './use-popup-frame';
 
 function Root({children}: {children:ReactNode}) {const state = useSurface(), direction = useDirection(); return <Primitive.Root modal={false} dir={direction.dir} open={state.open} onOpenChange={state.change}>{children}</Primitive.Root>;}
 export function DropdownMenu({open,onOpenChange,children}: {open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode}) {return <SurfaceProvider open={open} onOpenChange={onOpenChange}><Root>{children}</Root></SurfaceProvider>;}
-export function DropdownMenuTrigger({children,label,disabled}: {children:ReactNode; label?:string; disabled?:boolean}) {
-  const state = useSurface();
-  return <Primitive.Trigger type="button" disabled={disabled} aria-label={label} className="bt-button bt-pressable" data-variant="outline"
-    onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');}}
-    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Trigger>;
-}
+/** A trigger with no look of its own: the caller passes its own control with
+ * asChild, and the trigger only records whether a pointer or a key opened the menu. */
 type BareTriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
-/** A trigger with no look of its own, for a caller's own child: it only records
- * whether a pointer or a key opened the menu. */
-export function DropdownMenuBareTrigger({asChild,children,disabled,className,'aria-label':label,onPointerDown,onKeyDown}: BareTriggerProps) {
+export function DropdownMenuTrigger({asChild,children,disabled,className,'aria-label':label,onPointerDown,onKeyDown}: BareTriggerProps) {
   const state = useSurface();
   return <Primitive.Trigger asChild={asChild} disabled={disabled} className={className} aria-label={label}
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
     onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}>{children}</Primitive.Trigger>;
 }
+/** The same bare trigger, under the name older callers import. */
+export const DropdownMenuBareTrigger = DropdownMenuTrigger;
 type Native = ComponentProps<typeof Primitive.Content>;
 export function DropdownMenuContent({label,children,className,align = 'end',onCloseAutoFocus,onPointerDownOutside,onInteractOutside}: {label:string; children:ReactNode; className?:string; align?:'start'|'center'|'end'; onCloseAutoFocus?:Native['onCloseAutoFocus']; onPointerDownOutside?:Native['onPointerDownOutside']; onInteractOutside?:Native['onInteractOutside']}) {
   const {state,present,attach,gap,focus} = usePopupFrame({onPointerDownOutside,onInteractOutside},undefined,onCloseAutoFocus), direction = useDirection();

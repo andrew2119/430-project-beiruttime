@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { Button, Popover } from '@beirut-time/ui/foundation';
+import { Button, PopoverSheet } from '@beirut-time/ui/foundation';
 import { ShellInstall } from '../shell/foundation/install';
 
 const state = vi.hoisted(() => ({canInstall:false,isStandalone:false,isIOS:false,promptInstall:vi.fn()}));
@@ -16,7 +16,7 @@ it('offers only a supported explicit install or the existing manual guidance', (
   expect(state.promptInstall).toHaveBeenCalledOnce();
   state.canInstall=false;state.isIOS=true;
   const guidance = ShellInstall({locale:'ar'})!;
-  expect(guidance.type).toBe(Popover);
+  expect(guidance.type).toBe(PopoverSheet);
   expect(guidance.props.children[1].props.children.props.children).toBeTruthy();
   state.isStandalone=true;
   expect(ShellInstall({locale:'ar'})).toBeNull();

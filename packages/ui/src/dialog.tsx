@@ -3,6 +3,7 @@
 import { createContext, useContext, useId, useLayoutEffect, useState, type ComponentProps, type KeyboardEventHandler, type PointerEventHandler, type ReactNode } from 'react';
 import * as Primitive from '@radix-ui/react-dialog';
 import { cn } from './utils';
+import { Button } from './foundation/button';
 import { markMotionInput } from './motion-tokens';
 import { Dialog as Window, DialogTitle as WindowTitle, SurfaceCloseX, SurfaceFrame, type WindowSize } from './foundation/dialog';
 import { useOwnedOpen, useSurface } from './foundation/surface-context';
@@ -13,14 +14,17 @@ function Dialog({open,defaultOpen = false,onOpenChange,children}:RootProps) {
   return <Window open={shown} onOpenChange={change}>{children}</Window>;
 }
 
-type BareTriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
 /** Any opener, including one passed through `asChild`, tells the window how it
- * was opened, so a keyboard opening appears without motion. */
-function DialogTrigger({asChild,children,disabled,className,'aria-label':label,onPointerDown,onKeyDown}: BareTriggerProps) {
+ * was opened, so a keyboard opening appears without motion. Without `asChild`
+ * the opener is the one raised Button. */
+type TriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
+function DialogTrigger({onPointerDown,onKeyDown,asChild,children,disabled,className,'aria-label':label}: TriggerProps) {
   const state = useSurface();
-  return <Primitive.Trigger asChild={asChild} disabled={disabled} className={className} aria-label={label} aria-controls={state.contentId}
+  return <Primitive.Trigger asChild disabled={disabled} className={className} aria-label={label} aria-controls={state.contentId}
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
-    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}>{children}</Primitive.Trigger>;
+    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}>
+    {asChild ? children : <Button raised>{children}</Button>}
+  </Primitive.Trigger>;
 }
 const DialogClose = Primitive.Close;
 
@@ -40,7 +44,7 @@ function DialogContent({className,children,closeLabel,size = 'form',role,onOpenA
   // The watch photo zoom keeps its screen-wide window until its page draws the shared Dialog.
   const zoom = className?.split(' ').includes('discovery-zoom');
   return <Described value={{id,show:setDescribed}}>
-    <SurfaceFrame free size={zoom ? 'wide' : size} role={role} className={cn(className,zoom ? 'bt-surface-zoom' : undefined)} describedBy={describedBy}
+    <SurfaceFrame free size={zoom ? 'wide' : size} role={role} className={zoom ? cn(className,'bt-surface-zoom') : className} describedBy={describedBy}
       onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside} onEscapeKeyDown={onEscapeKeyDown}>
       {children}
       <SurfaceCloseX label={closeLabel} className="bt-surface-close"/>

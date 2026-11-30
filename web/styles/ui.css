@@ -25,7 +25,8 @@
   /* The multi-line field is the Input's recipe, focus ring included; only its
      box and height are its own. */
   :where(.ui-input, .ui-textarea, .input) {
-    @apply flex h-9 w-full min-w-0 rounded-md bg-card px-3 py-1 text-sm text-foreground [box-shadow:var(--ds-shadow-border)] outline-none transition-[box-shadow] duration-150 placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50;
+    @apply flex h-9 w-full min-w-0 rounded-md bg-card px-3 py-1 text-sm text-foreground [box-shadow:var(--ds-shadow-border)] outline-none transition-[box-shadow] placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50;
+    transition-duration: var(--bt-motion-fast);
   }
   :where(.ui-textarea) {
     @apply block h-auto min-h-16 py-2;
@@ -38,7 +39,8 @@
 
   /* ---- Button (cva base, tones, sizes; chonk keeps the pg-chonk body) --- */
   :where(.ui-btn, .button) {
-    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium outline-none transition-[background-color,box-shadow,transform] duration-150 [transition-timing-function:var(--ease-standard)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] [&_svg]:size-4 [&_svg]:shrink-0;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium outline-none transition-[background-color,box-shadow,transform] [transition-timing-function:var(--ease-standard)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] [&_svg]:size-4 [&_svg]:shrink-0;
+    transition-duration: var(--bt-motion-fast);
   }
   :where(.ui-btn-default, .button:not(.button-secondary)) {
     @apply bg-primary text-primary-foreground [box-shadow:var(--ds-shadow-small)] hover:brightness-110;
@@ -225,7 +227,8 @@
 
   /* ---- Dialog --------------------------------------------------------- */
   :where(.ui-dialog) {
-    @apply fixed inset-0 z-50 m-auto h-fit w-full max-w-md rounded-xl bg-card p-6 text-card-foreground [box-shadow:var(--ds-shadow-modal)];
+    @apply fixed inset-0 m-auto h-fit w-full max-w-md rounded-xl bg-card p-6 text-card-foreground [box-shadow:var(--ds-shadow-modal)];
+    z-index: var(--bt-layer-window);
     /* A dialog never grows past the viewport (the same 1.875rem breathing room as
        .pg-modal-panel): on a short phone viewport the content scrolls inside the
        dialog, so a focused control is always revealed and the locked document
@@ -244,13 +247,16 @@
 
   /* ---- Dropdown menu -------------------------------------------------- */
   :where(.ui-menu) {
-    @apply z-50 min-w-[10rem] overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground [box-shadow:var(--ds-shadow-menu)];
+    @apply min-w-[10rem] overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground [box-shadow:var(--ds-shadow-menu)];
+    z-index: var(--bt-layer-menu);
   }
   :where(.ui-menu-item) {
-    @apply relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none transition-colors duration-150 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground;
+    @apply relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none transition-colors data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground;
+    transition-duration: var(--bt-motion-fast);
   }
   :where(.ui-menu-radio-item) {
-    @apply relative flex cursor-default select-none items-center gap-2 rounded-md py-1.5 pl-7 pr-2 text-sm outline-none transition-colors duration-150 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground;
+    @apply relative flex cursor-default select-none items-center gap-2 rounded-md py-1.5 pl-7 pr-2 text-sm outline-none transition-colors data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground;
+    transition-duration: var(--bt-motion-fast);
   }
   :where(.ui-menu-separator) {
     @apply -mx-1 my-1 h-px bg-border;
@@ -261,7 +267,8 @@
 
   /* ---- Popover -------------------------------------------------------- */
   :where(.ui-popover) {
-    @apply z-50 w-80 rounded-xl bg-popover p-4 text-popover-foreground outline-none [box-shadow:var(--ds-shadow-menu)];
+    @apply w-80 rounded-xl bg-popover p-4 text-popover-foreground outline-none [box-shadow:var(--ds-shadow-menu)];
+    z-index: var(--bt-layer-menu);
   }
 
   /* ---- Select (menu-backed single choice, components/ui/select.tsx) ----- */
@@ -294,7 +301,12 @@
 
   /* ---- StatTile ------------------------------------------------------- */
   :where(.ui-stat-tile) {
-    @apply flex items-center gap-3 rounded-xl bg-card px-3.5 py-2.5 transition-[box-shadow,transform] duration-150 hover:-translate-y-px [box-shadow:var(--ds-shadow-small)];
+    @apply flex items-center gap-3 rounded-xl bg-card px-3.5 py-2.5 transition-[box-shadow,transform] [box-shadow:var(--ds-shadow-small)];
+    transition-duration: var(--bt-motion-fast);
+  }
+  /* The tile lifts on mouse hover only. */
+  @media (hover: hover) and (pointer: fine) {
+    :where(.ui-stat-tile:hover) { transform: translateY(-1px); }
   }
 }
 
@@ -350,6 +362,6 @@
 .proto-set-switch { flex:none; }
 .pg-view-switch { display:block; inline-size:2.25rem; block-size:1.25rem; flex:none; padding:.125rem; border-radius:var(--radius-2xl); background:var(--border); transition:background-color var(--ds-motion-popover) var(--ease-standard),box-shadow var(--ds-motion-fast) var(--ease-standard); }
 .pg-view-switch-active { background:var(--color-status-green); }
-.pg-view-switch-knob { display:block; inline-size:1rem; block-size:1rem; border-radius:var(--radius-2xl); background:var(--ds-ink-on-dark); box-shadow:var(--ds-shadow-small); transition:transform var(--ds-motion-popover) var(--ease-settle),inline-size var(--ds-motion-fast) var(--ease-standard); }
+.pg-view-switch-knob { display:block; inline-size:1rem; block-size:1rem; border-radius:var(--radius-2xl); background:var(--ds-ink-on-dark); box-shadow:var(--ds-shadow-small); transition:transform var(--ds-motion-popover) var(--ease-settle) }
 .pg-view-switch-knob-active { transform:translateX(1rem); }
 }

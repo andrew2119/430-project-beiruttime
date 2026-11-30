@@ -54,7 +54,7 @@ for(const viewport of SCREENS)for(const {locale,theme} of PREFERENCES)test.descr
   }
   await expect(page.locator('main').getByText(HEADING[locale],{exact:true})).toBeVisible();
   const open=page.getByRole('button',{name:`${t.details}: ${listed.display_name}`});
-  const button=await box(open),arrow=await box(open.locator('svg.direction-arrow'));
+  const button=await box(open),arrow=await box(open.locator('svg.bt-directional'));
   expect(Math.abs(arrow.y+arrow.height/2-(button.y+button.height/2)),'the arrow shares the button line').toBeLessThan(4);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'nothing runs off the side').toBe(true);
  });

@@ -5,7 +5,7 @@ import { usePageRead } from '@/lib/page-speed/read';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { ApiError } from '@/lib/api/client';
 import { sellerApplicationRead } from './reads';
-import { Button, Card, Input, State, StatusBadge, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, State, StatusBadge, formatNumber, useMountFocus } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { PossessionForm } from './possession-view';
 import { GuestWall } from '../pricing/shared';
@@ -39,7 +39,8 @@ function SellerForm({ fingerprint }: { fingerprint: string }) {
   const [pending,setPending] = useState(false);
   const [error,setError] = useState<unknown>(null);
   const operation = useRef<{body:string;key:string}|null>(null);
-  const status = useRef<HTMLParagraphElement>(null);
+  // Each sent application draws its status afresh, and that new status takes focus.
+  const [sent,setSent] = useState(0), focusStatus = useMountFocus<HTMLParagraphElement>(sent > 0);
   const application = answer?.application;
   async function submit(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if(pending) return;
@@ -54,7 +55,7 @@ function SellerForm({ fingerprint }: { fingerprint: string }) {
       setAcknowledged(result.application);
       operation.current=null;form.reset();
       await refetch();
-      requestAnimationFrame(()=>status.current?.focus());
+      setSent(count=>count+1);
     } catch(failure) {
       if(failure instanceof ApiError && failure.status>=400 && failure.status<500 && ![408,429].includes(failure.status)) operation.current=null;
       if(failure instanceof ApiError && [401,403].includes(failure.status)) {
@@ -66,7 +67,7 @@ function SellerForm({ fingerprint }: { fingerprint: string }) {
   const editable=!application||['correction','rejected'].includes(application.status);
   return <div className="account-grid"><div className="account-stack"><Card>
     {!answer && !readError?<State kind="loading" title={t.loading} body={t.working}/>:!answer && readError?<><ErrorNotice error={readError}/><Button raised onClick={()=>void refetch()}>{t.retry}</Button></>:<AnswerArrival view="seller-application">
-      {application?<div className="account-stack"><p ref={status} tabIndex={-1} className="identity-status" data-state={application.status} role="status"><StatusBadge tone={application.status==='approved'?'success':application.status==='rejected'?'error':'neutral'}>{t[application.status]}</StatusBadge></p><p>{t.caseReference}: <bdi>{application.id}</bdi></p><p>{t.revision} <bdi>{formatNumber(application.revision,locale)}</bdi></p>{application.reason&&<p>{t.reason}: {application.reason}</p>}<p className="identity-muted">{t.saved}</p></div>:<p>{t.noApplication}</p>}
+      {application?<div className="account-stack"><p key={sent} ref={focusStatus} tabIndex={-1} className="identity-status" data-state={application.status} role="status"><StatusBadge tone={application.status==='approved'?'success':application.status==='rejected'?'error':'neutral'}>{t[application.status]}</StatusBadge></p><p>{t.caseReference}: <bdi>{application.id}</bdi></p><p>{t.revision} <bdi>{formatNumber(application.revision,locale)}</bdi></p>{application.reason&&<p>{t.reason}: {application.reason}</p>}<p className="identity-muted">{t.saved}</p></div>:<p>{t.noApplication}</p>}
       {editable&&<SellerApplicationForm application={application} pending={pending} onSubmit={submit}/>}
 
     </AnswerArrival>}{answer && !!readError && <><ErrorNotice error={readError}/><Button raised onClick={()=>void refetch()}>{t.retry}</Button></>}<ErrorNotice error={error}/>{application?.status==='approved'&&<PossessionForm fingerprint={fingerprint}/>}
@@ -78,7 +79,7 @@ export function SellerApplicationForm({application,pending,onSubmit}: {applicati
   return <form method="post" onSubmit={onSubmit} className="account-form" aria-busy={pending}>
         <Input label={t.identityName} name="identity_name" required defaultValue={application?.identity_name}/>
         <Input label={t.contact} name="contact" required defaultValue={application?.contact}/>
-        <Input label={t.payout} name="payout_reference" required placeholder="DEMO-RECIPIENT" defaultValue={application?.payout_reference}/>
+        <Input identifier label={t.payout} name="payout_reference" required placeholder="DEMO-RECIPIENT" defaultValue={application?.payout_reference}/>
         <label className="account-file">{t.identityProof}<input type="file" name="identity_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
         <label className="account-file">{t.possessionProof}<input type="file" name="possession_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
         <p id="proof-hint" className="identity-muted">{t.proofHint}</p><Button raised type="submit" disabled={pending}>{pending?t.working:t.sendApplication}</Button>

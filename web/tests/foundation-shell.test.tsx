@@ -194,7 +194,9 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         // The shell draws this same mark in the rail and the header.
         const marks=html.match(/<a [^>]*class="bt-shell-brand bt-pressable"[^>]*>/g) ?? [];
         expect(marks).toHaveLength(2);for (const mark of marks) expect(mark).toContain(`href="/${locale}${path}"`);
-        expect(html).toMatch(new RegExp(`<a [^>]*href="/${locale}${path}"[^>]*>(?:<[^>]+>)*${back[locale][path]}<`));
+        // The back control shows the place and reads aloud as "Back to" that place.
+        const backLink=html.match(/<a [^>]*class="hx-back bt-back-control"[^>]*>/)?.[0] ?? '';
+        expect(backLink).toContain(`href="/${locale}${path}"`);expect(backLink).toContain(`aria-label="${back[locale][path]}"`);
         expect(html).not.toMatch(/Back to dashboard|لوحة التحكم/);
       }
       // Before the session answers neither link points at the bare address: the

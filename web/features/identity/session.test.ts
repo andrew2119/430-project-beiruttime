@@ -39,6 +39,14 @@ it('coalesces refresh and retains credentials only in module memory',async()=>{
   pending.resolve(sample);expect(await one).toEqual(sample);expect(await two).toEqual(sample);
   expect(access).toHaveBeenLastCalledWith('one-way-fingerprint',['buyer']);
 });
+it('restores a guest with no session as signed out, not as an error',async()=>{
+  const api=await import('./session');
+  invoke.mockResolvedValueOnce(null);
+  await expect(api.refreshSession({quiet:true})).resolves.toBeNull();
+  expect(api.sessionRestoreState()).toBe('signed-out');
+  expect(access).toHaveBeenLastCalledWith(null,undefined);
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
 it('keeps an unavailable restore on screen while a later screen retries quietly',async()=>{
   const api=await import('./session');const {ApiError}=await import('@/lib/api/client');
   invoke.mockRejectedValueOnce(new ApiError(503,'unavailable',''));
@@ -46,6 +54,20 @@ it('keeps an unavailable restore on screen while a later screen retries quietly'
   const quiet=deferred<typeof sample>();invoke.mockReturnValueOnce(quiet.promise);
   const background=api.refreshSession({quiet:true});expect(api.sessionRestoreState()).toBe('unavailable');
   quiet.resolve(sample);await background;expect(api.sessionRestoreState()).toBe('authenticated');
+});
+it('tries an unavailable restore again by itself when the connection returns',async()=>{
+  const network=new EventTarget();vi.stubGlobal('window',network);
+  try {
+    const api=await import('./session');const {ApiError}=await import('@/lib/api/client');
+    invoke.mockRejectedValueOnce(new ApiError(503,'unavailable',''));
+    await expect(api.refreshSession({quiet:true})).rejects.toBeTruthy();expect(api.sessionRestoreState()).toBe('unavailable');
+    invoke.mockResolvedValueOnce(null);
+    network.dispatchEvent(new Event('online'));
+    await vi.waitFor(()=>expect(api.sessionRestoreState()).toBe('signed-out'));
+    expect(invoke).toHaveBeenCalledTimes(2);
+    network.dispatchEvent(new Event('online'));
+    expect(invoke).toHaveBeenCalledTimes(2);
+  } finally { vi.unstubAllGlobals(); }
 });
 it('shows the restore starting again on an explicit retry',async()=>{
   const api=await import('./session');const {ApiError}=await import('@/lib/api/client');
