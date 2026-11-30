@@ -1,9 +1,11 @@
-"""Deploy-applied sample staff: each set's sample staff account joins that set's own sample business.
+"""Deploy-applied sample staff: each set's sample staff account joins that set's own sample business, and each
+made-up shop staff member (decision 307) joins their one profile business.
 
 This is the seed's one access grant. It is written as the app's own membership grant writes it
 (membership row, its first history entry, the access grant through `sync_member` and the changed
 event), with the deploy seed as the recorded actor, and every row, the grant included, is entered in the
-seed's ownership record. The grant is scoped to that sample business only: its stock and its records.
+seed's ownership record. The grant is scoped to that sample business only: its stock and its records, and for a shop that services, its
+jobs.
 It is never operator power, never a review permission and never a grant for any business the seed did
 not create.
 It runs only for the seed's own business and staff account, proven by the ownership record, and only
@@ -43,11 +45,13 @@ async def apply(settings):
     counts = {'created': 0, 'kept': 0, 'foreign': 0, 'in_use': 0, 'busy': 0, 'no_business': 0, 'no_account': 0,
               'handoff_sent': 0, 'handoff_withdrawn': 0, 'handoff_waiting': 0, 'handoff_busy': 0,
               'handoff_unsigned': 0}
+    members = [(business, demo_seed.account(business.sample_set, 'staff'), business.membership_key,
+                business.membership_id, demo_seed.STAFF_CAPABILITIES, SCOPE) for business in demo_seed.businesses()]
+    members += [(item.business, item.account, item.membership_key, item.membership_id, item.capabilities, item.scope)
+                for item in demo_seed.shop_staff()]
     async with demo_seed.transaction(settings.database_url, 'identity-membership') as tx:
-        for business in demo_seed.businesses():
-            staff = demo_seed.account(business.sample_set, 'staff')
-            key = business.membership_key
-            if await demo_seed.owned(tx, 'l02_memberships', {'id': business.membership_id}, key):
+        for business, staff, key, membership_id, capabilities, scope in members:
+            if await demo_seed.owned(tx, 'l02_memberships', {'id': membership_id}, key):
                 counts['kept'] += 1
                 continue
             # The app's own grant takes this business lock, then the account lock: here, try both, never wait.
@@ -75,7 +79,7 @@ async def apply(settings):
                 counts[missing] += 1
                 continue
             if await tx.fetchval('SELECT 1 FROM l02_memberships WHERE id=$1 OR (business_id=$2 AND subject_id=$3)',
-                                 business.membership_id, business.id, staff.id):
+                                 membership_id, business.id, staff.id):
                 demo_seed.report('identity-membership', f'foreign {key}: a membership the seed did not create exists')
                 counts['foreign'] += 1
                 continue
@@ -91,8 +95,7 @@ async def apply(settings):
             row = await tx.fetchrow('''INSERT INTO l02_memberships
                 (id,business_id,subject_id,capabilities,qualifications,intervention_scope)
                 VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING *''',
-                business.membership_id, business.id, staff.id, list(demo_seed.STAFF_CAPABILITIES),
-                QUALIFICATIONS, SCOPE)
+                membership_id, business.id, staff.id, list(capabilities), QUALIFICATIONS, scope)
             if row is None:
                 demo_seed.report('identity-membership', f'foreign {key}: a membership the seed did not create exists')
                 counts['foreign'] += 1
