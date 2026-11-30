@@ -6,6 +6,9 @@ import {getLocale} from '@/shell/locale';
 import ProxyBidSlot from '@/features/proxy-bid/proxy-bid';
 import en from '@/features/proxy-bid/en.json';
 import ar from '@/features/proxy-bid/ar.json';
+export async function generateMetadata() {
+  return {title:{absolute:(await getLocale())==='ar'?'المزايدة في المزاد · بيروت تايم':'Auction bidding · Beirut Time'},robots:{index:false,follow:false}};
+}
 /** Workspace shortcut composes the same canonical watch slot, not another bid engine. */
 export default async function BuyerAuctionPage({params}:{params:Promise<{listingId:string}>}) {
   const {listingId}=await params;
