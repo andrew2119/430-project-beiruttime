@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePageRead } from '@/lib/page-speed/read';
 import { Badge, Button, Card, Skeleton, State } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
+import { pressLook } from '@/lib/press-look';
 import { sellerListingsRead } from '@/features/discovery/reads';
 import { PublicPhoto } from '@/features/discovery/photo';
 import { AuctionSummary } from '@/features/discovery/search-view';
@@ -27,7 +28,7 @@ export function SellerStock({id,cursor,onCursor}:{id:string;cursor:string;onCurs
   <h2 id="seller-stock" className="bt-heading" ref={heading} tabIndex={-1}>{t.stock}</h2>
   {waiting?<><Skeleton size="card"/><span className="bt-sr-only" role="status">{t.loading}</span></>:!items?<State kind="error" title={t.stockFailed} body={t.failedBody}><Button raised onClick={()=>void stock.refetch()}>{t.retry}</Button></State>:!items.length?<Card><p>{t.stockEmpty}</p></Card>:
   <div className="discovery-grid">{items.map(watch=><Card className="discovery-listing" key={watch.id}>
-   <Link className="discovery-listing-link" href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>
+   <Link className="discovery-listing-link" {...pressLook} href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>
     <div className="discovery-listing-media"><PublicPhoto photo={watch.thumbnail} fallback={d.noPhoto}/></div>
     <div className="discovery-listing-copy">
      <div className="discovery-listing-meta"><span>{watch.brand}</span><Badge>{watch.sale_mode==='auction'?d.auction:watch.sale_mode==='offer'?d.offer:d.fixed} · {saleStateLabel(watch.sale_state,d)}</Badge></div>

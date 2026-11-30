@@ -36,7 +36,7 @@
   box-shadow: var(--ds-shadow-shell), inset 0 1px 0 var(--ds-gloss-line),
     inset 0 -1px 0 var(--ds-gloss-under);
   isolation: isolate;
-  animation: pg-face-in var(--ds-motion-overlay) var(--ease-settle) both;
+  animation: bt-row-in var(--bt-motion-overlay) var(--bt-ease-settle) both;
 }
 .pg-auth-head {
   margin-block-end: 1.25rem;
@@ -85,8 +85,8 @@
   border-color: var(--ring);
   background: var(--card);
   box-shadow: var(--ds-shadow-small);
-  --tw-ring-shadow: 0 0 #0000;
-  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 transparent;
+  --tw-ring-offset-shadow: 0 0 transparent;
 }
 .pg-auth-card .ui-label {
   color: var(--muted-foreground);
@@ -102,6 +102,10 @@
   text-align: center;
 }
 
+/* Reduced motion: the card only fades in, on the fast step. */
 @media (prefers-reduced-motion: reduce) {
-  .pg-auth-card { animation: none; }
+  .pg-auth-card {
+    --bt-motion-kept-animation: var(--bt-motion-fast);
+    animation-name: bt-fade-in;
+  }
 }
