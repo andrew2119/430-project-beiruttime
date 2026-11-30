@@ -20,20 +20,23 @@ function lightweight() {
   return !!connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? '');
 }
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const phone = () => matchMedia('(pointer: coarse) and (max-width: 640px)').matches;
+/** On a phone or under reduced motion the watch moves only when a person or a choice moves it. */
+const calm = () => phone() || reducedMotion();
 
 const subscribe = () => () => {};
-/** Phones and reduced motion keep the still until the person asks for the live model. */
+/** Phones and reduced motion keep the still until the person asks for the live model or makes a choice it cannot show. */
 function startMode(interactive: boolean): 'still' | 'ask' | 'live' {
   if (lightweight()) return 'still';
-  const ask = interactive && (matchMedia('(pointer: coarse) and (max-width: 640px)').matches || reducedMotion());
-  return ask ? 'ask' : 'live';
+  return interactive && calm() ? 'ask' : 'live';
 }
 
 /**
  * The 3D watch, built in code: polished metal, sapphire glass and leather under studio light, with no model file to fetch.
  * It starts as a still picture and turns into the live model where it can: a drag (with a gentle glide when let go)
  * or the arrow keys turn it, a slow idle turn stops at the first touch, and a new `angle` turns it there smoothly.
- * Phones and reduced motion load the model only when asked, and never idle-turn or glide.
+ * Phones and reduced motion load the model when asked, or at the first choice the still cannot show,
+ * and never idle-turn or glide.
  * Without WebGL or on a slow connection the still stays.
  */
 export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '/watch3d/watch-three-quarter.png', angle = 'three-quarter', interactive = true, className }: {
@@ -54,6 +57,9 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
   const host = useRef<HTMLDivElement | null>(null);
   const start = useSyncExternalStore(subscribe, () => startMode(interactive), () => 'still' as const);
   const [asked, setAsked] = useState(false), [failed, setFailed] = useState(false);
+  // The still is the watch as built, seen from three quarters. Anything else needs the model, which then stays.
+  const chosen = Object.keys(parts ?? {}).length > 0 || engraving !== '' || angle !== 'three-quarter';
+  if (start === 'ask' && chosen && !asked) setAsked(true);
   const mode = failed ? 'still' : asked ? 'live' : start;
   const [ready, setReady] = useState(false);
   const live = useRef<{ model: WatchModel; turnTo: (angle: WatchAngle) => void; redraw: () => void } | null>(null);
@@ -113,7 +119,7 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
       renderer.domElement.className = 'bt-watch3d-canvas';
 
       // One motion loop: an idle turn, a glide after a drag, or an eased turn to a new angle. Any touch stops it.
-      let idle = interactive && !reducedMotion(), loop = 0, last = 0;
+      let idle = interactive && !calm(), loop = 0, last = 0;
       let glide = { x: 0, y: 0 }, toward: { from: { x: number; y: number }; to: { x: number; y: number }; at: number } | null = null;
       const tick = (now: number) => {
         loop = 0;
@@ -153,8 +159,8 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
         drag = { x: event.clientX, y: event.clientY, at: event.timeStamp }; request();
       };
       const up = (event: PointerEvent) => {
-        // A drag that ended at rest, or under reduced motion, stops where it is.
-        if (!drag || event.timeStamp - drag.at > 80 || reducedMotion()) glide = { x: 0, y: 0 };
+        // A drag that ended at rest, on a phone or under reduced motion, stops where it is.
+        if (!drag || event.timeStamp - drag.at > 80 || calm()) glide = { x: 0, y: 0 };
         drag = null; run();
       };
       const keydown = (event: KeyboardEvent) => {
