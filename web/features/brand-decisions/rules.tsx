@@ -13,6 +13,7 @@ import type { Movement } from '@contracts/contracts-service/directory';
 import { movementChoicesRead, optionCatalogRead, ruleStatuses, rulesRead, scoped, type Rule, type RuleBody, type RuleStatus } from './read';
 import en from './en.json';
 import ar from './ar.json';
+import { retryFailed } from '@/lib/retry';
 
 export const dimensions:Dimension[]=['color','material','dial','sophistication','movement'];
 /** The option kinds a rule takes from the brand's own catalogue; the movement comes from its movement list. */
@@ -92,7 +93,7 @@ export function RulesTab({organization}:{organization:string}){
  const reload=()=>{void rules.refetch();void catalog.refetch();void movements.refetch();};
  if(!rules.data){
   if(rules.isPending)return <State kind="loading" title={t.rulesTab} body={t.loading}/>;
-  return <State kind="error" title={t.rulesTab} body={rules.error instanceof ApiError&&rules.error.status===403?t.denied:t.rulesError}><Button raised onClick={reload}>{t.reload}</Button></State>;
+  return <State kind="error" title={t.rulesTab} body={rules.error instanceof ApiError&&rules.error.status===403?t.denied:t.rulesError}><Button raised onClick={()=>void rules.refetch()}>{t.reload}</Button></State>;
  }
  const parts=catalog.data?.items??[],calibres=movements.data?.items??[];
  const name=(id:string)=>{
@@ -112,7 +113,7 @@ export function RulesTab({organization}:{organization:string}){
   {!adding?<div className="bd-actions"><Button raised onClick={()=>setAdding(true)}>{t.addRule}</Button><Button raised variant="outline" disabled={rules.isFetching} onClick={reload}>{t.reload}</Button></div>
    :catalog.data&&movements.data?<AddRule organization={organization} rules={rules.data.items} parts={catalog.data.items} movements={movements.data.items} partial={movements.data.partial} fetching={rules.isFetching} onSaved={()=>void rules.refetch()} onReload={reload} onClose={()=>setAdding(false)}/>
    :catalog.isPending||movements.isPending?<Card className="bd-card"><Skeleton size="title"/><Skeleton/></Card>
-   :<State kind="error" title={t.addRule} body={t.choicesError}><Button raised onClick={reload}>{t.reload}</Button><Button raised variant="outline" onClick={()=>setAdding(false)}>{t.close}</Button></State>}
+   :<State kind="error" title={t.addRule} body={t.choicesError}><Button raised onClick={()=>void retryFailed(catalog,movements)}>{t.reload}</Button><Button raised variant="outline" onClick={()=>setAdding(false)}>{t.close}</Button></State>}
  </>;
 }
 type Choice=Partial<Record<typeof offered[number]|'case'|'dial_fit'|'hands',string>>;

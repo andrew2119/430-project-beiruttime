@@ -43,3 +43,39 @@ export function Fold({label, open, onOpenChange, children, raised = false}: {lab
     </div>
   </section>;
 }
+
+/** How many entries a growing list shows before "Show all (N)". */
+export const GROWING_LIST_LATEST = 3;
+export type GrowingEntry = {key:string; content:ReactNode};
+/** A list that keeps growing (bids, payments, messages, history): its latest
+ * few entries always show, and the button under them opens the rest inside a
+ * fixed-height area with its own scroll, so the card that holds it never
+ * stretches. The rest stays mounted but inert while closed, so it folds shut
+ * as smoothly as it opens. `showAll` names the true count, a folded line's
+ * entries included, such as "Show all (12)". */
+export function GrowingList({entries, label, showAll, showLatest, latest = GROWING_LIST_LATEST, className}: {entries:readonly GrowingEntry[]; label:string; showAll:string; showLatest:string; latest?:number; className?:string}) {
+  const id = useId(), [open, setOpen] = useState(false), [input, setInput] = useState<'pointer'|'keyboard'|'none'>('none');
+  const first = entries.slice(0, latest), rest = entries.slice(latest);
+  const items = (part:readonly GrowingEntry[]) => <ul className="bt-growing-list-entries">{part.map(entry => <li key={entry.key} className="bt-growing-list-entry">{entry.content}</li>)}</ul>;
+  return <div className={cn('bt-growing-list', className)}>
+    {items(first)}
+    {rest.length > 0 && <>
+      <div id={id} className="bt-fold bt-growing-list-fold" data-state={open ? 'open' : 'closed'} data-bt-motion-input={input} aria-hidden={open ? undefined : true} inert={open ? undefined : true}>
+        <div className="bt-fold-content"><ScrollRegion label={label} className="bt-growing-list-rest">{items(rest)}</ScrollRegion></div>
+      </div>
+      <Button raised variant="outline" size="sm" className="bt-growing-list-more" aria-controls={id} aria-expanded={open} onClick={event => {setInput(event.detail === 0 ? 'keyboard' : 'pointer'); setOpen(was => !was);}}>{open ? showLatest : showAll}</Button>
+    </>}
+  </div>;
+}
+
+/** Repeated actions folded into one line: neighbours that `same` calls one
+ * action (the same action on the same day) become one entry with a count. */
+export function foldRepeats<T>(items:readonly T[], same:(a:T, b:T) => boolean):{item:T; count:number}[] {
+  const folded:{item:T; count:number}[] = [];
+  for (const item of items) {
+    const last = folded.at(-1);
+    if (last && same(last.item, item)) last.count += 1;
+    else folded.push({item, count:1});
+  }
+  return folded;
+}

@@ -46,7 +46,7 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/base.css', 'web/styles/motion.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
+const RELEASED = ['web/styles/base.css', 'web/styles/mobile.css', 'web/styles/motion.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
 const LEGACY_FOLDERS = ['packages/ui/src', 'web/styles', 'web/shell/primitives.tsx'];

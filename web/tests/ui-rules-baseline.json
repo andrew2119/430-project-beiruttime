@@ -297,12 +297,6 @@
       "bt-touch-hover": 1
     }
   },
-  "web/features/request-drafts/request-drafts.tsx": {
-    "sha256": "a5778b3e6f24b52508ecb7d0451253ffce88a6fc9cb2b57d6dd78088c88865d2",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "web/shell/header-tips.tsx": {
     "sha256": "44af40c43fdbc28769dc2d757602bceb80b6851303ce7c9b118af407f16bf95e",
     "counts": {
@@ -362,12 +356,6 @@
     "sha256": "0756e1c22615488935cc64c0be06fd989f2d3fa68f7a57f4c8dfbc7d2f84a64d",
     "counts": {
       "bt-focus-lost": 1
-    }
-  },
-  "web/styles/mobile.css": {
-    "sha256": "adf8d846648c2316e380657e605c32aa1423bcfb35c0610629add3e1b6acc423",
-    "counts": {
-      "bt-stack-escape": 1
     }
   },
   "web/styles/page-header.css": {

@@ -1,5 +1,5 @@
 'use client';
-import { Button, ButtonLink, Card, RowSkeleton, State } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, RowSkeleton, State, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
@@ -7,7 +7,6 @@ import OrderChanges from '@/features/job-changes/changes';
 import { usePageRead } from '@/lib/page-speed/read';
 import { formatMinor } from '@/features/buy-now/money';
 import type { OrderRecord } from '@contracts/contracts-orders/journal/record';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
 import { useWatchName } from './after-shared';
 import { copy } from './copy';
 import { ReadFailed, SignedIn } from './gate';

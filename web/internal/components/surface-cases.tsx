@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Button, Dialog, DialogTrigger, DialogContent, DialogClose, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuLabel, DropdownMenuSeparator, Input, Popover, PopoverTrigger, PopoverContent, Sheet, SheetTrigger, SheetContent, SheetClose, State, formatNumber, toast } from '@beirut-time/ui/foundation';
+import { Button, Dialog, DialogTrigger, DialogContent, DialogClose, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuLabel, DropdownMenuSeparator, Input, Popover, PopoverTrigger, PopoverContent, ScrollRegion, Sheet, SheetTrigger, SheetContent, SheetClose, SheetCloseX, SheetHeader, SheetHeading, SheetDescription, SheetTitle, State, formatNumber, toast } from '@beirut-time/ui/foundation';
 import { readMotionToken } from '@beirut-time/ui/motion';
 import type { ReviewDataMode } from '../../tests/fixtures/worst-case';
 import { ComponentCase } from './case';
@@ -11,11 +11,11 @@ import type { BoardLocale } from './model';
 export type BoardSurface = 'dialog'|'wide'|'bottom'|'end'|'responsive'|'phone'|'popover'|'menu';
 export function PopupExample({copy,initialOpen = false}: {copy:BoardCopy;initialOpen?:boolean}) {
   const [open,setOpen] = useState(initialOpen);
-  return <Popover open={open} onOpenChange={setOpen}><PopoverTrigger>{copy.popupLabel}</PopoverTrigger><PopoverContent label={copy.popupLabel} closeLabel={copy.close}><p className="bt-text">{copy.surfaceBody}</p><Input label={copy.displayName} placeholder={copy.placeholder}/><Button variant="outline" onClick={()=>toast.info(copy.toastInfo,{description:copy.toastBody})}>{copy.toastInfo}</Button></PopoverContent></Popover>;
+  return <Popover open={open} onOpenChange={setOpen}><PopoverTrigger>{copy.popupLabel}</PopoverTrigger><PopoverContent label={copy.popupLabel}><p className="bt-text">{copy.surfaceBody}</p><Input label={copy.displayName} placeholder={copy.placeholder}/><Button variant="outline" onClick={()=>toast.info(copy.toastInfo,{description:copy.toastBody})}>{copy.toastInfo}</Button></PopoverContent></Popover>;
 }
 export function MenuExample({copy,initialOpen = false}: {copy:BoardCopy;initialOpen?:boolean}) {
   const [open,setOpen] = useState(initialOpen), [choice,setChoice] = useState('collect');
-  return <DropdownMenu open={open} onOpenChange={setOpen}><DropdownMenuTrigger>{copy.menuLabel}</DropdownMenuTrigger><DropdownMenuContent label={copy.menuLabel}>
+  return <DropdownMenu open={open} onOpenChange={setOpen}><DropdownMenuTrigger asChild><Button variant="outline">{copy.menuLabel}</Button></DropdownMenuTrigger><DropdownMenuContent label={copy.menuLabel}>
     <DropdownMenuLabel>{copy.menuLabel}</DropdownMenuLabel><DropdownMenuItem onSelect={()=>toast.info(copy.toastInfo)}>{copy.menuInspect}</DropdownMenuItem><DropdownMenuItem disabled>{copy.disabled}</DropdownMenuItem><DropdownMenuSeparator/>
     <DropdownMenuRadioGroup value={choice} onValueChange={setChoice}><DropdownMenuRadioItem value="collect">{copy.radioOne}</DropdownMenuRadioItem><DropdownMenuRadioItem value="deliver">{copy.radioTwo}</DropdownMenuRadioItem><DropdownMenuRadioItem value="disabled" disabled>{copy.disabled}</DropdownMenuRadioItem></DropdownMenuRadioGroup><DropdownMenuSeparator/>
     <DropdownMenuItem destructive onSelect={()=>toast.warning(copy.toastWarning)}>{copy.menuDanger}</DropdownMenuItem>
@@ -39,7 +39,7 @@ export function SurfaceCases({mode,copy,locale,initialSurface = null}: {mode:Rev
   };
   return <>
     <ComponentCase id="dialog" title={copy.headings.dialog}>{(['dialog','wide'] as const).map(kind=><Dialog key={kind} open={surface === kind} onOpenChange={change(kind)}><DialogTrigger>{kind === 'wide' ? copy.wideWindow : copy.open}</DialogTrigger><DialogContent size={kind === 'wide' ? 'wide' : 'read'} title={sample.title} description={copy.surfaceBody} closeLabel={copy.close}><SurfaceBody copy={copy} description={sample.description} reopen={reopen(kind)}/><DialogClose>{copy.close}</DialogClose></DialogContent></Dialog>)}</ComponentCase>
-    {(['bottom','end','responsive','phone'] as const).map(form=><ComponentCase key={form} id={`sheet-${form}`} title={copy.headings[`sheet-${form}`]}><Sheet open={surface === form} onOpenChange={change(form)}><SheetTrigger>{copy.open}</SheetTrigger><SheetContent form={form} title={sample.title} description={copy.surfaceBody} closeLabel={copy.close}><SurfaceBody copy={copy} description={sample.description} reopen={reopen(form)}/><SheetClose>{copy.close}</SheetClose></SheetContent></Sheet></ComponentCase>)}
+    {(['bottom','end','responsive','phone'] as const).map(form=><ComponentCase key={form} id={`sheet-${form}`} title={copy.headings[`sheet-${form}`]}><Sheet open={surface === form} onOpenChange={change(form)}><SheetTrigger>{copy.open}</SheetTrigger><SheetContent form={form}><SheetHeader><SheetHeading><SheetTitle>{sample.title}</SheetTitle><SheetDescription>{copy.surfaceBody}</SheetDescription></SheetHeading><SheetCloseX label={copy.close}/></SheetHeader><ScrollRegion label={sample.title} className="bt-surface-body"><SurfaceBody copy={copy} description={sample.description} reopen={reopen(form)}/><SheetClose>{copy.close}</SheetClose></ScrollRegion></SheetContent></Sheet></ComponentCase>)}
     <ComponentCase id="popover" title={copy.headings.popover}><PopupExample copy={copy} initialOpen={surface === 'popover'}/></ComponentCase>
     <ComponentCase id="menu" title={copy.headings.menu}><MenuExample copy={copy} initialOpen={surface === 'menu'}/></ComponentCase>
     <ToastCase copy={copy} locale={locale} initialCount={sample.count}/>
