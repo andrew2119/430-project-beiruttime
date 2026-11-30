@@ -183,6 +183,12 @@ export default {
     },
     {
       service: "identity",
+      path: "/v2/private-review-choices",
+      methods: ["GET"],
+      roles: ["operator"],
+    },
+    {
+      service: "identity",
       path: "/v2/private-reviews",
       methods: ["GET"],
       roles: ["operator"],
