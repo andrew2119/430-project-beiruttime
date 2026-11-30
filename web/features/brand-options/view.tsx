@@ -1,11 +1,11 @@
 'use client';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import Image from 'next/image';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Segmented, Radio, Skeleton, AnimatedList } from '@beirut-time/ui';
+import { formatUsd } from '@beirut-time/ui/foundation';
 import type { Component, Configuration, Kind, Localized, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
-import { formatMoney } from '@beirut-time/ui/foundation';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
 import { businessLabel } from '@/shell/business-name';
@@ -32,7 +32,7 @@ const choiceKey = (choice:{kind:Kind;component:Component}) => `${choice.kind}:${
 const retrySlowRead = (failures:number,error:Error) => failures<2&&error instanceof ApiError&&error.status===503;
 function priceText(price:number|null, locale:'en'|'ar', t:Copy) {
   if(price===null)return t.quoted;
-  return price===0?t.included:<BidiReference>{'+'+formatMoney(price,'USD',locale)}</BidiReference>;
+  return price===0?t.included:<BidiReference>{'+'+formatUsd(price,locale)}</BidiReference>;
 }
 function Swatch({value}:{value:unknown}) {
   return typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;
@@ -186,7 +186,8 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(base)returnQuery.set('base',base);
   if(caliber)returnQuery.set('caliber',caliber);
   if(configurationId)returnQuery.set('configuration',configurationId);
-  const header=<PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>;
+  // The intro is a full sentence, so it sits under the header where it can wrap, not on the one-line count line.
+  const header=<><PageHeader lead={t.eyebrow} title={t.title}/><p className="bo-intro">{t.intro}</p></>;
   const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} appearance={appearance}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
@@ -205,7 +206,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
     <div className="bo-layout">
       <div className="bo-showcase">
         {stage}
-        {!!choices.length&&<p className="bo-total"><span>{t.priceChange}</span><strong><BidiReference>{'+'+formatMoney(total,'USD',locale)}</BidiReference></strong></p>}
+        {!!choices.length&&<p className="bo-total"><span>{t.priceChange}</span><strong><BidiReference>{'+'+formatUsd(total,locale)}</BidiReference></strong></p>}
         <p className="bo-note bo-still-note">{t.stillNote}</p>
         <p className="bo-note">{t.illustration}</p>
       </div>
@@ -226,7 +227,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           {(brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>{void brandQuery.refetch();void catalogQuery.refetch();}}>{t.retry}</Button></div>}
           {noBrandOffers&&<p className="notice">{t.noBrands}</p>}
           {!base||!caliber?((!!brand||!!listedBrands.length)&&<p className="bo-empty">{t.noSelection}</p>):!activePart?(!catalogQuery.isLoading&&<p className="bo-empty">{t.empty}</p>):<>
-            <div className="bo-categories" inert={busy}><Segmented compact aria-label={t.chooseCategory} value={activePart} onChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
+            <div className="bo-categories" inert={busy} style={{'--bo-columns':Math.ceil(parts.length/Math.ceil(parts.length/4))} as CSSProperties}><Segmented compact aria-label={t.chooseCategory} value={activePart} onChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
             {groups.map(group=><fieldset key={`${activePart}:${group.kind}`} className="bo-options" disabled={busy}><legend>{l.groups[group.kind]}</legend>
               <AnimatedList items={group.options} getKey={option=>option.id}>{option=>{
                 const key=choiceKey(option),checked=(picks[key]??saved.get(key)?.option_id)===option.id;
@@ -249,7 +250,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           {choices.length?<><dl className="bo-saved">{choices.map(choice=><div key={choiceKey(choice)}><dt>{l.parts[choice.component]} · {l.groups[choice.kind]}</dt>
               <dd><span>{choice.label[locale]}</span><span className="bo-price">{priceText(priceChange(choice.kind,choice.details),locale,t)}</span>
                 <small>{choice.saved?t.savedChoice:t.unsaved}</small>{!choice.current&&<p className="notice">{t.needsReview}</p>}</dd></div>)}</dl>
-            <p className="bo-total"><span>{t.priceChange}</span><strong><BidiReference>{'+'+formatMoney(total,'USD',locale)}</BidiReference></strong></p>
+            <p className="bo-total"><span>{t.priceChange}</span><strong><BidiReference>{'+'+formatUsd(total,locale)}</BidiReference></strong></p>
             <p className="bo-note">{t.priceBase}{partlyQuoted&&<> {t.priceQuoted}</>}</p></>:<p className="bo-note">{t.summaryEmpty}</p>}
           {identityPending&&<p className="bo-feedback" role="status">{t.loadingSaved}</p>}
           {!!identityError&&<div className="notice" role="alert"><p>{t.identityUnavailable}</p><Button variant="outline" onClick={retryIdentity}>{t.retry}</Button></div>}
@@ -294,5 +295,5 @@ export function OptionDetails({option,locale,t}: {option:Option;locale:'en'|'ar'
   if(option.kind==='color') return <div className="bo-color"><p>{option.details.color[locale]} · {option.details.finish[locale]}{option.details.coating&&<> · {t.coating}: {option.details.coating[locale]}</>}</p></div>;
   if(option.kind==='material') return <dl className="bo-details"><div><dt>{t.material}</dt><dd>{option.details.material[locale]}</dd></div><div><dt>{t.grade}</dt><dd><BidiReference>{option.details.grade}</BidiReference></dd></div><div><dt>{t.construction}</dt><dd>{t[option.details.construction]}</dd></div>{option.details.substrate&&<div><dt>{t.substrate}</dt><dd>{option.details.substrate[locale]}</dd></div>}{option.details.thickness_micrometers!==null&&<div><dt>{t.thickness}</dt><dd><BidiReference>{option.details.thickness_micrometers}</BidiReference></dd></div>}</dl>;
   if(option.kind==='dial') return <dl className="bo-details"><div><dt>{t.dial}</dt><dd>{option.details.dial[locale]}</dd></div><div><dt>{t.hands}</dt><dd>{option.details.hands[locale]}</dd></div><div><dt>{t.markers}</dt><dd>{option.details.markers[locale]}</dd></div><div><dt>{t.provenance}</dt><dd>{t[option.details.provenance]}</dd></div></dl>;
-  return <div className="bo-package">{(['interventions','exclusions','required_tests'] as const).map(key=><div key={key}><h3>{key==='required_tests'?t.tests:t[key]}</h3><ul>{option.details[key].map((entry,index)=><li key={index}>{entry[locale]}</li>)}</ul></div>)}{option.details.currency==='USD'&&Number.isSafeInteger(option.details.price_minor)&&option.details.price_minor>=0?<strong><BidiReference>{formatMoney(option.details.price_minor,'USD',locale)}</BidiReference></strong>:<p role="status">{t.unavailable}</p>}<p>{t.priceNote}</p></div>;
+  return <div className="bo-package">{(['interventions','exclusions','required_tests'] as const).map(key=><div key={key}><h3>{key==='required_tests'?t.tests:t[key]}</h3><ul>{option.details[key].map((entry,index)=><li key={index}>{entry[locale]}</li>)}</ul></div>)}{option.details.currency==='USD'&&Number.isSafeInteger(option.details.price_minor)&&option.details.price_minor>=0?<strong><BidiReference>{formatUsd(option.details.price_minor,locale)}</BidiReference></strong>:<p role="status">{t.unavailable}</p>}<p>{t.priceNote}</p></div>;
 }

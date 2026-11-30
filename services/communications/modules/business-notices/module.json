@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "L07.business-notices",
+  "dependencies": [
+    "fastapi",
+    "asyncpg",
+    "pyjwt",
+    "pydantic"
+  ],
+  "routes": [
+    "routes.py:router"
+  ],
+  "migrations": [
+    "migrations/L07_0001_business_notices.sql"
+  ]
+}

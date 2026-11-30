@@ -1,4 +1,5 @@
 /* Personalize: the watch stays in view beside the parts; one column on narrow screens. Layout only, shared tokens. */
+.bo-intro{max-inline-size:68ch;margin:0;color:var(--muted-foreground);line-height:1.5}
 .bo-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--ds-space-4);align-items:start;margin-block-start:var(--ds-gap-content)}
 .bo-showcase{position:sticky;inset-block-start:var(--ds-space-4);display:grid;gap:var(--ds-space-3);min-inline-size:0}
 /* The preview stays below the pinned page header, by the same offset the other side panes use. */
@@ -15,7 +16,8 @@
 .bo-binding>div{display:grid;gap:var(--ds-space-2);min-inline-size:0}
 .bo-binding>div:first-child{grid-column:1/-1}
 .bo-categories{min-inline-size:0}
-.bo-categories .pg-toggle{display:flex;flex-wrap:wrap;max-inline-size:100%}
+/* The part tabs wrap into rows of even length (the view sets --bo-columns), so no tab is left alone on a row. */
+.bo-categories .pg-toggle{display:grid;grid-template-columns:repeat(var(--bo-columns,4),minmax(0,1fr));max-inline-size:100%}
 .bo-options{border:0;margin:0;padding:0;min-inline-size:0}
 .bo-options legend{padding:0;margin-block-end:var(--ds-space-3);font-size:0.75rem;font-weight:var(--ds-weight-strong);color:var(--muted-foreground)}
 .bo-options .pg-list{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ds-space-3)}

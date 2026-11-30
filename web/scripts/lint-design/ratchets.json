@@ -55,10 +55,6 @@
       "web/app/(fit-measurement)/care/fit/error.tsx": {
         "flat-action": 1
       },
-      "web/app/(image-credits)/image-credits/page.tsx": {
-        "hand-built-card": 1,
-        "root-import": 1
-      },
       "web/app/(inspections)/operations/inspections/error.tsx": {
         "flat-action": 2
       },
@@ -186,27 +182,19 @@
         "flat-action": 3
       },
       "web/features/discovery/history.tsx": {
-        "root-import": 1
-      },
-      "web/features/discovery/photo.tsx": {
-        "flat-action": 1
+        "flat-action": 3
       },
       "web/features/discovery/search-view.tsx": {
         "flat-action": 6
       },
       "web/features/discovery/seller-view.tsx": {
-        "flat-action": 5,
-        "root-import": 1
+        "flat-action": 4
       },
       "web/features/discovery/similar.tsx": {
-        "flat-action": 3,
-        "root-import": 1
+        "flat-action": 1
       },
       "web/features/discovery/styles.css": {
         "family-redraw": 4
-      },
-      "web/features/discovery/watch-view.tsx": {
-        "flat-action": 1
       },
       "web/features/disputes/fields.tsx": {
         "flat-action": 1
@@ -238,12 +226,6 @@
       "web/features/identity/account-view.tsx": {
         "flat-action": 7
       },
-      "web/features/identity/possession-view.tsx": {
-        "flat-action": 4
-      },
-      "web/features/identity/seller-view.tsx": {
-        "flat-action": 3
-      },
       "web/features/identity/shared.tsx": {
         "flat-action": 2
       },
@@ -265,7 +247,6 @@
         "root-import": 1
       },
       "web/features/listing-editor/editor.tsx": {
-        "flat-action": 23,
         "root-import": 1
       },
       "web/features/listing-editor/list-view.tsx": {
@@ -284,9 +265,6 @@
       },
       "web/features/listing-questions/view.tsx": {
         "flat-action": 18
-      },
-      "web/features/live-bids/live-auction.tsx": {
-        "root-import": 1
       },
       "web/features/message-photos/view.tsx": {
         "flat-action": 12
@@ -402,7 +380,7 @@
         "flat-action": 12
       },
       "web/features/seller-profile/view.tsx": {
-        "flat-action": 4
+        "flat-action": 3
       },
       "web/features/service-directory/auth-action.tsx": {
         "flat-action": 2
@@ -464,9 +442,6 @@
       },
       "web/internal/page/view.tsx": {
         "flat-action": 2
-      },
-      "web/shell/foundation/about.tsx": {
-        "flat-action": 1
       },
       "web/shell/foundation/profile.tsx": {
         "flat-action": 1
