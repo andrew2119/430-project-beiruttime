@@ -215,7 +215,7 @@ export async function spacingGateIssues(root = ROOT, gate) {
   const accepted = acceptedCeilings(anchoredCopies(root, gate.SPACING_LEDGER), [check], read, measure)[check];
   return gate.spacingRegressions(current, ledger, accepted);
 }
-export const RULE_COUNT = 94;
+export const RULE_COUNT = 95;
 /** Check both advertised-check directions and reject any unregistered emitted key.
  * This parser is also used by mutation tests, not just by a snapshot of today's law. */
 export function rulebookIssues(law, emitted = []) {
