@@ -14,8 +14,11 @@ Current permission is checked on every request. Identity is hidden during refres
 and failures. Private evidence and contacts never enter the public projection.
 Missing history stays unavailable rather than becoming zero.
 
-No released source supplies completed sales or buyer reviews yet,
-so the page says they are not shown.
+Completed sales come from the public orders read
+`GET /v1/sellers/{seller_id}/completed-sales`: listing and release date only, newest first,
+at most 100, never a buyer, order or price. Each line names the watch from its public record,
+or says the watch is no longer listed. A short note says these are demo sales.
+Buyer reviews open on the reviews page.
 Fixtures do not prove a connection on a running site.
 
 Ready-before-press and data-on-intent remain deferred. Answers are retained only
