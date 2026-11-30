@@ -7,7 +7,7 @@ name: Frontend gate
 # that pull requests are waiting for.
 on:
   push:
-    branches: [main, bt/frontend-gate]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
