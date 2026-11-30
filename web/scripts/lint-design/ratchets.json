@@ -59,6 +59,9 @@
         "hand-built-card": 1,
         "root-import": 1
       },
+      "web/app/(inspections)/operations/inspections/error.tsx": {
+        "flat-action": 2
+      },
       "web/app/(reduction)/care/reduction/error.tsx": {
         "flat-action": 2
       },
@@ -186,6 +189,12 @@
       },
       "web/features/discovery/watch-view.tsx": {
         "flat-action": 1
+      },
+      "web/features/disputes/fields.tsx": {
+        "flat-action": 1
+      },
+      "web/features/disputes/screen.tsx": {
+        "flat-action": 10
       },
       "web/features/enlargement/actions.tsx": {
         "flat-action": 1
@@ -322,6 +331,9 @@
       },
       "web/features/pricing/quote-shared.tsx": {
         "flat-action": 2
+      },
+      "web/features/private-inspection/view.tsx": {
+        "flat-action": 11
       },
       "web/features/quality/view.tsx": {
         "flat-action": 7

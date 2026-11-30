@@ -12,6 +12,7 @@ import { ApiError } from '@/lib/api/client';
 import { hasRoute } from '@/registry-loader';
 import { authenticatedRequest, useBuyerSession } from '@/features/proxy-bid/session';
 import { formatMinor } from '@/features/proxy-bid/money';
+import { BusinessNote } from '@/shell/business-name';
 import { discoveryApi } from './api';
 import { auctionLine, beirutTime, boundedValue, cleanedSearch, defaults, exactMoney, fill, readSearch, saleModes, saleStateLabel, searchRangeError, sellerLine, sorts, writeSearch, type SearchState } from './url-state';
 import { Comparison, toggleComparison } from './compare';
@@ -54,7 +55,7 @@ export function AuctionSummary({id,className,bidHref}:{id:string;className?:stri
 /** Who is selling, read from the watch's own record until the list carries it. */
 function SellerSummary({id,t}:{id:string;t:Copy}) {
   const detail=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),retry:false,staleTime:60000});
-  return <p className="discovery-listing-seller" aria-busy={detail.isPending||undefined}>{detail.data?sellerLine(detail.data.seller,t):detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>;
+  return <p className="discovery-listing-seller" aria-busy={detail.isPending||undefined}>{detail.data?<>{sellerLine(detail.data.seller,t)}{detail.data.seller.kind!=='private'&&<BusinessNote name={detail.data.seller.display_name}/>}</>:detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>;
 }
 
 type Reservation = BuyerWorkspace['reservations']['items'][number];
