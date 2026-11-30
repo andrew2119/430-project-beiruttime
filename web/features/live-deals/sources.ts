@@ -57,12 +57,17 @@ export function noticeRows(items: Notice[]): Row[] {
   }));
 }
 
-/** A buyer hears the answer to their own offer. A seller, or the shop's staff, hears a new offer. */
+/** A buyer hears the answer to their own offer, a counter price included. A seller, or the shop's
+ * staff, hears a new offer. */
 export function offerRows(items: Offer[], viewer: string): Row[] {
   return items.map(offer => {
     const row: Row = { key: offer.id, state: offer.state };
     if (offer.buyer_id !== viewer) {
       if (offer.state === 'open') row.deal = { kind: 'offer-made', offer };
+    } else if (offer.state === 'open' && offer.counter_minor != null) {
+      // A counter price leaves the offer open, so the buyer's record of it carries the price as well.
+      row.state = `open|counter:${offer.counter_minor}|${offer.counter_expires_at ?? ''}`;
+      row.deal = { kind: 'offer-answered', offer, accepted: false, countered: true };
     // An offer the buyer made by agreeing to a counter price is their own answer, not news from the seller.
     } else if (offer.state === 'rejected' || offer.state === 'accepted' && !offer.agreed_counter) {
       row.deal = { kind: 'offer-answered', offer, accepted: offer.state === 'accepted' };

@@ -64,8 +64,11 @@ async def orders(database_url):
     await app.state.pool.close()
 
 
-async def paid_private_sale(database_url, **quoted):
-    """Write a paid and held private sale with its retained exact quote, as payment leaves it."""
+async def paid_private_sale(database_url, *, buy_now=False, **quoted):
+    """Write a paid and held private sale with its retained exact quote, as payment leaves it.
+
+    A buy-now quote keeps its policy revision inside its policy instead of at the top level.
+    """
     connection = await asyncpg.connect(database_url)
     watch, order, quote, attempt, group = uuid4(), uuid4(), uuid4(), uuid4(), uuid4()
     seller, buyer, listing = uuid4(), uuid4(), uuid4()
@@ -74,6 +77,8 @@ async def paid_private_sale(database_url, **quoted):
     snapshot = {"currency": "USD", "price_minor": PRICE, "buyer_fee_minor": fee,
                 "seller_commission_minor": commission, "seller_net_minor": PRICE - commission,
                 "shipping_minor": 0, "tax_minor": 0, "payable_minor": total, "policy_revision": 3} | quoted
+    if buy_now:
+        snapshot["policy"] = {"revision": snapshot.pop("policy_revision")}
     try:
         async with connection.transaction():
             await connection.execute(
@@ -196,6 +201,18 @@ async def test_assigned_expert_reads_the_source_with_five_percent_and_no_return_
     passed_on = received | {"holder_id": uuid4()}
     custody.assignments[waiting["subject_id"]] = passed_on
     assert (await client.get(source(waiting["subject_id"]), headers=headers)).json()["custody_current"] is False
+
+
+@pytest.mark.asyncio
+async def test_a_buy_now_sale_with_its_policy_revision_inside_its_policy_can_be_inspected(orders, database_url):
+    app, client, person = orders
+    custody = app.state.private_inspection_custody = Custody()
+    expert, headers = person([PERFORM])
+    held = assignment(await paid_private_sale(database_url, buy_now=True), expert)
+    custody.assignments[held["subject_id"]] = held
+    answered = await client.get(source(held["subject_id"]), headers=headers)
+    assert answered.status_code == 200, answered.text
+    assert answered.json()["policy_revision"] == 3
 
 
 @pytest.mark.asyncio
