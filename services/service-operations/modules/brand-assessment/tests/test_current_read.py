@@ -39,6 +39,7 @@ class Catalog:
         self.assessor = STAFF
         self.approver = APPROVER
         self.down = False
+        self.invalid_json_path = None
 
     def respond(self, request):
         path = request.url.path
@@ -59,6 +60,8 @@ class Catalog:
                 return httpx.Response(503)
             claims = jwt.decode(token, KEY.public_key(), algorithms=['RS256'], audience='catalog', issuer=ISSUER)
             assert claims['type'] == 'service' and claims['sub'] == 'service-operations'
+            if path == self.invalid_json_path:
+                return httpx.Response(200, content=b'{')
             subject = path.split('/')[4]
             if path.endswith('/bindings'):
                 return httpx.Response(200, json={
@@ -175,3 +178,13 @@ async def test_current_assessment_read_is_not_current_after_the_request_or_peopl
     assert body['approver_id'] is None and body['approval_assignment_current'] is False
     catalog.down = True
     assert (await current(client, assessment)).status_code == 503
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('suffix', ['', '/bindings'])
+async def test_current_assessment_reports_invalid_catalog_json_as_unavailable(live, suffix):
+    client, catalog = live
+    assessment = await assessed(client)
+    catalog.invalid_json_path = f'/internal/v2/customization-requests/{REQUEST}{suffix}'
+    answer = await current(client, assessment)
+    assert answer.status_code == 503

@@ -9,7 +9,7 @@ from fastapi import Depends, HTTPException, Request
 from bt_bulkheads import DependencyClient, Unavailable
 from bt_runtime.principal import CurrentPrincipal, require_scope
 from bt_contracts_core.errors import AccessDenied, PublicError
-from .service import Assessment
+from .service import Assessment, optional_id
 
 PERMISSION = 'business.jobs.write'
 # The services that bind a recorded assessment: Catalog for brand approval, Pricing for the brand quote.
@@ -129,7 +129,10 @@ async def catalog_read(request, path, headers):
     if response.status_code != 200:
         # 401 or 403 here means this service's own credential is refused: an outage, not the caller's denial.
         return None
-    body = response.json()
+    try:
+        body = response.json()
+    except ValueError:
+        raise Malformed() from None
     if not isinstance(body, dict):
         raise Malformed()
     return body
@@ -141,10 +144,6 @@ def snapshots(configuration):
         return []
     return [{'dimension': dimension, 'option_id': str(chosen[name]['option_id']),
              'option_revision': chosen[name]['option_revision']} for name, dimension in DIMENSIONS.items()]
-
-
-def optional_id(value):
-    return str(UUID(str(value))) if value is not None else None
 
 
 def facts_from(actor, organization, subject, principal, brand, current, binding):

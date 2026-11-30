@@ -269,11 +269,15 @@ async def recorded(pool, assessment_id):
     return json.loads(body) if body is not None else None
 
 
+def optional_id(value):
+    return str(UUID(str(value))) if value is not None else None
+
+
 def scope_lines(record):
     """Each assessed part is a mandatory part line, plus one mandatory workshop labor line; ids are stable per assessment."""
     root = UUID(record['assessment_id'])
     lines = [{'id': str(uuid5(root, f'part:{index}:{part}')), 'label': part.strip()[:160], 'kind': 'part',
-              'mandatory': True, 'part_reference': None} for index, part in enumerate(record.get('parts') or [])]
+              'mandatory': True, 'part_reference': None} for index, part in enumerate(record['parts'])]
     lines.append({'id': str(uuid5(root, 'labor')), 'label': LABOR, 'kind': 'labor', 'mandatory': True,
                   'part_reference': None})
     return lines
@@ -281,23 +285,21 @@ def scope_lines(record):
 
 def current_view(record, request, binding):
     """One recorded assessment as Catalog and Pricing bind it, judged against Catalog's current request facts."""
-    def known(value):
-        return str(UUID(str(value))) if value is not None else None
     assessor = record['assessor_id']
-    approver = known(binding.get('approver_id'))
-    buyer = known(request['buyer_id'])
+    approver = optional_id(binding.get('approver_id'))
+    buyer = optional_id(request['buyer_id'])
     current = (record['state'] == 'assessed' and request['id'] == record['subject_id']
                and binding['request_id'] == record['subject_id']
                and request['revision'] == record['request_revision'] == binding['request_revision']
                and record['capability_revision'] == request['revision']
-               and known(binding.get('watch_id')) == record['watch_id']
-               and known(request['brand_id']) == record['organization_id'])
-    qualified = known(binding.get('assessor_id')) == assessor and record['claimant'] == assessor
+               and optional_id(binding.get('watch_id')) == record['watch_id']
+               and optional_id(request['brand_id']) == record['organization_id'])
+    qualified = optional_id(binding.get('assessor_id')) == assessor and record['claimant'] == assessor
     lines = scope_lines(record)
     return {'id': record['assessment_id'], 'revision': record['assessment_revision'],
             'request_id': record['subject_id'], 'request_revision': record['request_revision'],
             'organization_id': record['organization_id'], 'buyer_id': buyer, 'watch_id': record['watch_id'],
-            'status': record.get('feasibility') if record['state'] == 'assessed' else record['state'],
+            'status': record['feasibility'],
             'current': current, 'qualified': qualified, 'assignment_current': qualified,
             'assessor_id': assessor, 'assignment_revision': record['assignment_revision'],
             'capability_revision': record['capability_revision'], 'approver_id': approver,
