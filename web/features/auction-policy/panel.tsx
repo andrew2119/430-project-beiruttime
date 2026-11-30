@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Card, RowSkeleton, State, StatusBadge, Textarea } from '@beirut-time/ui';
@@ -10,6 +11,8 @@ import en from './en.json';
 import ar from './ar.json';
 type Copy=typeof en;
 type Attempt={action:SellerAction;reason:string;revision:number;key:string};
+/** Every auction's rules link to the Help section that explains auctions. */
+const HOW_AUCTIONS={en:'How auctions work',ar:'كيف تعمل المزادات'} as const;
 export function PolicyPanel({id,locale,editable=false,organization='',heading}:{id:string;locale:'en'|'ar';editable?:boolean;organization?:string;currency?:string;heading?:ReactNode}){
   const session=useSession();const t=locale==='ar'?ar:en;const client=useQueryClient();
   const policy=useQuery<PolicySnapshot|SellerPolicySnapshot>({queryKey:['auction-policy',id,session?.access_fingerprint,organization,editable],enabled:!editable||!!session,queryFn:({signal})=>editable?readSellerPolicy(id,session!.access_fingerprint,signal,organization):readPolicy(id,signal),retry:false,refetchInterval:5000});
@@ -20,6 +23,7 @@ export function PolicyPanel({id,locale,editable=false,organization='',heading}:{
     {editable&&session&&'cancellation_eligible' in policy.data&&<SellerActions policy={policy.data} locale={locale}
       send={command=>requestSellerAction(id,session.access_fingerprint,command,organization)}
       done={()=>void client.invalidateQueries({queryKey:['auction-policy',id]})}/>}
+    <p><Link href={`/${locale}/help#help-auction`}>{HOW_AUCTIONS[locale]}</Link></p>
   </Card>;
 }
 /** The seller's own actions: both need an auction nobody has bid on, and ending early needs it to have started. */
