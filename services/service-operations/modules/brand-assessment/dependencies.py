@@ -215,7 +215,7 @@ def peer_service(request: Request):
 
 
 async def request_facts(request, subject):
-    """Catalog's current request and its bindings, read fresh; None is an outage, False means no such request."""
+    """Catalog's current request and its bindings, read fresh."""
     headers = service_headers(request)
     if headers is None:
         return None
@@ -225,10 +225,8 @@ async def request_facts(request, subject):
             catalog_read(request, f'/internal/v2/customization-requests/{subject}/bindings', headers))
     except Malformed:
         return None
-    if None in (current, binding):
+    if not isinstance(current, dict) or not isinstance(binding, dict):
         return None
-    if current is False or binding is False:
-        return False
     return current, binding
 
 
