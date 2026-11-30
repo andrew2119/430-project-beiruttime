@@ -59,9 +59,6 @@
         "hand-built-card": 1,
         "root-import": 1
       },
-      "web/app/(inspections)/operations/inspections/error.tsx": {
-        "flat-action": 2
-      },
       "web/app/(reduction)/care/reduction/error.tsx": {
         "flat-action": 2
       },
@@ -349,9 +346,6 @@
       },
       "web/features/pricing/quote-shared.tsx": {
         "flat-action": 2
-      },
-      "web/features/private-inspection/view.tsx": {
-        "flat-action": 11
       },
       "web/features/proxy-bid/buyer-workspace.tsx": {
         "flat-action": 6,
