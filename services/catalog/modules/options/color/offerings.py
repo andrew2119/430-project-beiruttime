@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 from pydantic import Field, StrictInt
 from bt_contracts.catalog.options import (
-    ColorDetails, MaterialDetails, DialDetails, SophisticationDetails, OptionWrite, Kind,
+    ColorDetails, MaterialDetails, DialDetails, SophisticationDetails, EngravingDetails, OptionWrite, Kind,
 )
 
 SCHEMA_VERSION = "catalog.offering-form.v1"
@@ -14,12 +14,14 @@ DETAILS = {
     "material": MaterialDetails,
     "dial": DialDetails,
     "sophistication": SophisticationDetails,
+    "engraving": EngravingDetails,
 }
 LABELS = {
     "color": {"en": "Color and finish", "ar": "اللون والتشطيب"},
     "material": {"en": "Material and grade", "ar": "المادة والدرجة"},
     "dial": {"en": "Dial, hands and markers", "ar": "الميناء والعقارب والمؤشرات"},
     "sophistication": {"en": "Finishing package", "ar": "حزمة التشطيب"},
+    "engraving": {"en": "Engraving", "ar": "نقش"},
 }
 
 
