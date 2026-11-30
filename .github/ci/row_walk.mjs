@@ -109,7 +109,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F11', 'F16'];
+const focus = [];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -378,6 +378,20 @@ for (const path of changed) {
         await picture(page, 'NEW', name);
     });
 }
+// Buyer opinions reached the way a buyer reaches them: from the shop's public page.
+await journey('F17', 'from-seller', async (page, facts) => {
+    await go(page, `/${language}/sellers/${SELLER}`);
+    const onward = page.locator('main a[href*="/reviews"]');
+    await onward.first().waitFor({timeout: 8000}).catch(() => {});
+    facts.shop = {link: (await onward.count()) ? await onward.first().getAttribute('href') : null,
+        text: clip(await text(page), 900)};
+    if (!facts.shop.link) return picture(page, 'F17', 'from-seller-no-link');
+    await onward.first().click();
+    await settle(page);
+    facts.opened = {address: page.url().replace(origin, ''), text: clip(await text(page), 1200),
+        overflow: await overflow(page)};
+    await picture(page, 'F17', 'from-seller');
+});
 // The seller page reached the way a buyer reaches it.
 for (const card of pick.slice(0, 4)) {
     await journey('F16', `from-watch-${pick.indexOf(card) + 1}`, async (page, facts) => {
