@@ -275,3 +275,9 @@ test('a shell navigation row is a foundation part with the exact destination cla
   // A root Button with the class is not a foundation part, so it stays flat in the shell folder too.
   fails(shell, `import { Button } from "@beirut-time/ui"; export default function Review() { return <Button className="bt-destination">Install</Button>; }`, 'flat-action');
 });
+
+test('every page and shared part holds one system, so nothing is left on the ratchet', () => {
+  const recorded = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8')).oneSystem;
+  assert.deepEqual(audit(), {}, 'a page or shared part still breaks the one system');
+  assert.deepEqual(recorded.files, {}, 'the ratchet still records files to migrate');
+});
