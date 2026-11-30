@@ -236,17 +236,6 @@ async def test_private_context_denial_and_restart_read():
         assert response.status_code == 403 and 'circumference' not in response.text
 
 
-def test_link_request_is_kept_only_when_asked():
-    plain, links = command(), command(direction='add_links')
-    assert model.digest(plain) == model.digest(command(direction=None))
-    assert 'direction' not in plain.model_dump_json(exclude_none=True)
-    assert model.digest(links) != model.digest(plain)
-    assert 'direction' not in model.resolve(plain, ACTOR, proof(), None, None, 175)
-    assert model.resolve(links, ACTOR, proof(), None, None, 175)['direction'] == 'add_links'
-    with pytest.raises(ValueError):
-        command(direction='remove_links')
-
-
 def test_published_schema_and_fixtures():
     schema = json.loads((ROOT / 'packages/contracts-service/fit-measurement/schema.v1.json').read_text())
     assert schema == contract.Command.model_json_schema()

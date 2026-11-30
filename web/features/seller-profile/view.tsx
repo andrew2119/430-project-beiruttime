@@ -44,8 +44,7 @@ export default function SellerProfile({id}:{id:string}) {
    <Card>{sales===null&&!ratings?<p>{t.historyNone}</p>:<>
     {sales!==null&&<p>{sales===0?t.salesNone:<>{t.sales}: {formatNumber(sales,locale)}</>}</p>}
     {ratings&&(ratings.every(n=>n===0)?<p>{t.noReviews}</p>:<ul>{ratings.map((n,index)=><li key={index}>{t.stars} {formatNumber(index+1,locale)}: {formatNumber(n,locale)}</li>)}</ul>)}
-   </>}
-   <ButtonLink raised href={`/${locale}/reviews?seller=${encodeURIComponent(id)}`}>{t.openReviews}</ButtonLink></Card>
+   </>}</Card>
   </section>
  </>}
  </PageBody></PageFrame>;

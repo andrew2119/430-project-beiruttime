@@ -1,14 +1,4 @@
-.transaction-reviews-content,
-.transaction-reviews-form {
-  display: grid;
-  gap: var(--ds-gap-group);
+.transaction-reviews-content {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.transaction-reviews-form { justify-items: start; }
-.transaction-reviews-form > :not(button) { justify-self: stretch; }
-.transaction-reviews-content p { white-space: pre-line; }
-.transaction-reviews-spread { display: grid; gap: var(--ds-gap-group); max-inline-size: 20rem; }
-.transaction-reviews-spread li { display: flex; justify-content: space-between; gap: var(--ds-gap-group); }
-.transaction-reviews-reply { color: var(--muted-foreground); }
-.transaction-reviews-pages { display: flex; flex-wrap: wrap; gap: var(--ds-gap-group); }

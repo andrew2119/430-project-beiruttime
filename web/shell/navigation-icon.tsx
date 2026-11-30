@@ -21,7 +21,7 @@ export const navigationIcons = {
   'repair-quotes': {icon:Wrench, motion:'adjust'},
   'brand-customizations': {icon:Wrench, motion:'adjust'},
   visits: {icon:CalendarDays, motion:'notice'}, 'business-visits': {icon:CalendarDays, motion:'notice'},
-  cleaning: {icon:Sparkles, motion:'notice'}, 'bracelet-fit': {icon:Watch, motion:'adjust'}, 'bracelet-enlargement': {icon:Watch, motion:'adjust'}, 'business-cleaning': {icon:Sparkles, motion:'notice'},
+  cleaning: {icon:Sparkles, motion:'notice'}, 'bracelet-fit': {icon:Watch, motion:'adjust'}, 'business-cleaning': {icon:Sparkles, motion:'notice'},
   'operations-verification': {icon:CheckCheck, motion:'confirm'}, 'operations-inspections': {icon:Watch, motion:'adjust'},
   'operations-auction-exceptions': {icon:Gavel, motion:'strike'}, 'operations-audit': {icon:ClipboardList, motion:'notice'},
 } as const satisfies Record<string, {icon:LucideIcon; motion:NavigationMotion}>;

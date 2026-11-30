@@ -1,8 +1,0 @@
-{
-  "schema_version": 1,
-  "synthetic": true,
-  "cases": [
-    {"name": "none", "envelope": {"schema_version": 1, "state": "none", "requested_at": null}},
-    {"name": "requested", "envelope": {"schema_version": 1, "state": "requested", "requested_at": "2026-11-30T07:00:00Z"}}
-  ]
-}

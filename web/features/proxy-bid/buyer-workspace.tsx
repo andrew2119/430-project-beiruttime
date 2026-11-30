@@ -1,28 +1,20 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, type MouseEvent } from 'react';
-import { Bell, Gavel, LockKeyhole, ShoppingBag, Trophy } from 'lucide-react';
-import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, Skeleton, State, StatusChip, formatDateTime, formatNumber, type ChipHue } from '@beirut-time/ui/foundation';
+import { Gavel, LockKeyhole, ShoppingBag, Trophy } from 'lucide-react';
+import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, Skeleton, State, StatusChip, formatDateTime, type ChipHue } from '@beirut-time/ui/foundation';
 import type { BuyerWorkspace as Workspace } from '@contracts/contracts-comms/buyer-workspace';
 import type { AuctionMyBidV1, AuctionMyBidsV1 } from '@contracts/contracts-auction/core/my-bids';
-import type { Notice } from '@contracts/contracts-comms/inbox';
-import type { Locale } from '@beirut-time/i18n';
 import { ApiError } from '@/lib/api/client';
-import { usePageRead } from '@/lib/page-speed/read';
-import { inboxBase, inboxRead } from '@/features/inbox/reads';
 import { discoveryApi } from '@/features/discovery/api';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest,refreshSession,signInHref,useBuyerSession } from './session';
 import { formatMinor } from './money';
-import { createTurns, noticePlace } from './notice-open';
 import en from './en.json';
 import ar from './ar.json';
 
 type Copy=typeof en;
-const copyFor=(locale:Locale):Copy=>locale==='ar'?ar:en;
 type CloseResult={status:string;won:boolean;order_id:string|null};
 /** A null result is one that could not be read; the other rows still show. */
 type Finished={bid:AuctionMyBidV1;result:CloseResult|null};
@@ -69,61 +61,8 @@ function Waiting({label}:{label:string}) {
   return <div role="status" aria-label={label}><RowSkeleton media="none"/><span className="bt-sr-only">{label}</span></div>;
 }
 
-/** A notice opens the record its service names now, after that service checks the
- * reader may still see it. Without one, or when it is refused, Inbox opens. A
- * late answer is ignored once another notice was pressed, the card has gone or
- * the signed-in access has changed. */
-function useNoticeOpener(scope:string,locale:Locale) {
-  const router=useRouter(), turns=useRef(createTurns());
-  useEffect(()=>{const held=turns.current;return()=>held.drop();},[scope]);
-  return (notice:Notice,event:MouseEvent)=>{
-    if(!notice.destination||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-    event.preventDefault();
-    const current=turns.current.take();
-    const go=(place:string)=>{if(current())router.push(place);};
-    void authenticatedRequest<{url:string}>(`${inboxBase}/${notice.id}/destination`,{accessFingerprint:scope})
-      .then(({url})=>go(noticePlace(url,locale)))
-      .catch(()=>go(`/${locale}/inbox`));
-  };
-}
-
-/** The person's unread notices, newest first, each opening its own page, with
- * the unread count and a way to Inbox. It is the Inbox's own read, so Inbox
- * opens on the same list with no second wait. Shared by every start point. */
-export function UnreadNotices({scope,locale}:{scope:string;locale:Locale}) {
-  const t=copyFor(locale), inbox=usePageRead(inboxRead(scope,null)), openNotice=useNoticeOpener(scope,locale);
-  const date=(instant:string)=>formatDateTime(instant,locale);
-  const unread=(inbox.data?.items ?? []).filter(notice=>!notice.read_at&&!notice.cleared_at).sort((a,b)=>b.event_time.localeCompare(a.event_time));
-  const count=inbox.data?.unread_count ?? unread.length;
-  return <Card className="buyer-notices"><CardHead title={t.notices} icon={Bell}/>
-    {inbox.isPending?<div role="status" aria-label={t.loading}><RowSkeleton/></div>:
-      inbox.isError?<p className="buyer-note">{t.noticesUnavailable}</p>:<>
-        <p className="buyer-note">{count?t.unreadCount.replace('{count}',formatNumber(count,locale)):t.noNotices}</p>
-        {unread.length>0&&<ul className="buyer-activity">{unread.map(notice=><li key={notice.id} className="buyer-activity-row">
-          <Link href={`/${locale}/inbox`} onClick={event=>openNotice(notice,event)}>{t[`notice_${notice.kind}` as const]}</Link>
-          <p className="buyer-note"><time dateTime={notice.event_time}>{date(notice.event_time)}</time>{notice.sample&&<> · {t.demoNotice}</>}</p>
-        </li>)}</ul>}
-      </>}
-    <Link href={`/${locale}/inbox`}>{t.openInbox}</Link>
-  </Card>;
-}
-
-/** The one way round a My buying that cannot load: a single Try again, the
- * support reference when the answer carried one, and the two places a buyer can
- * still reach their bids and orders. */
-function Recovery({locale,reference,onRetry}:{locale:Locale;reference:string|null;onRetry:()=>void}) {
-  const t=copyFor(locale);
-  return <State kind="error" title={t.unavailable} body={t.keepGoing}>
-    <Button raised onClick={onRetry}>{t.retry}</Button>
-    {reference&&<p className="buyer-note">{t.support}: <bdi>{reference}</bdi></p>}
-    <p className="buyer-note"><Link href={`/${locale}/checkout`}>{t.reservations}</Link> · <Link href={`/${locale}/inbox`}>{t.inbox}</Link></p>
-  </State>;
-}
-
-/** My buying: what needs the buyer now comes first, a reservation waiting for
- * payment, then their live bids, their unread notices and their auction results. */
 export default function BuyerWorkspace() {
-  const locale=useLocale(), t=copyFor(locale);
+  const locale=useLocale(), t=locale==='ar'?ar:en;
   const session=useBuyerSession();
   const permitted=Boolean(session.state==='authenticated'&&session.signedIn&&session.fingerprint&&!session.organizationId&&session.roles.includes('buyer'));
   const query=useQuery({queryKey:['L06','buyer-workspace',session.fingerprint], enabled:permitted,
@@ -135,35 +74,17 @@ export default function BuyerWorkspace() {
   // Read only the current access partition; no prior-owner placeholderData.
   const data=permitted?query.data:undefined;
   const finished=permitted?results.data:undefined;
-  const reference=query.error instanceof ApiError&&query.error.requestId?query.error.requestId:null;
   const failed=(retry:()=>unknown)=><State headingLevel={3} title={t.unavailable} kind="error"><Button raised onClick={()=>void retry()}>{t.retry}</Button></State>;
-  return <div className="buyer-workspace"><PageFrame>
-    <PageHeader title={t.workspace} count={t.intro}
-      actions={data&&!query.isError?<Button raised variant="outline" busy={query.isFetching} onClick={()=>{void query.refetch();void results.refetch();}}>{t.refresh}</Button>:undefined}/>
-    <PageBody>
-    {session.state==='restoring'?<State kind="loading" title={t.loading} body={t.signInBody}/>:session.state==='unavailable'?<Recovery locale={locale} reference={null} onRetry={()=>void refreshSession().catch(()=>{})}/>:!permitted?<State title={session.signedIn?t.accessDenied:t.signIn} body={t.signInBody} kind="locked" icon={LockKeyhole}>{!session.signedIn&&<ButtonLink raised href={signInHref('/buyer',locale)}>{t.account}</ButtonLink>}</State>:
-      query.isPending?<div className="buyer-columns"><Card><Waiting label={t.loading}/></Card><Card><RowSkeleton media="none"/></Card></div>:
-      query.isError?<Recovery locale={locale} reference={reference} onRetry={()=>void query.refetch()}/>:
-      data?<div className="buyer-columns">
-        <Card as="section" aria-label={t.reservations}><CardHead title={t.reservations} icon={ShoppingBag}/>
-          {data.reservations.state==='unavailable'?failed(()=>query.refetch()):
-            <AnimatedList scopeKey={`reservations:${session.fingerprint}`} className="buyer-activity" items={data.reservations.items} getKey={reservation=>reservation.reservation_id} empty={<State headingLevel={3} title={t.emptyReservations} icon={ShoppingBag}/>}>
-              {reservation=>{const href=`/${locale}/checkout/${encodeURIComponent(reservation.reservation_id)}`;return <article className="buyer-activity-row">
-                <div className="buyer-item-head"><StatusChip hue="orange">{t[reservation.state]}</StatusChip>{reservation.is_demo&&<StatusChip>{t.demo}</StatusChip>}</div>
-                <WatchName listingId={reservation.listing_id} locale={locale}/>
-                <p>{reservation.total_minor===null?t.unknownTotal:money(reservation.total_minor,reservation.currency)}</p>
-                <p className="buyer-note">{reservation.expires_at?<>{t.expires} {date(reservation.expires_at)}</>:t.unknownExpiry}</p>
-                <div className="proxy-actions">{reservation.payment_available?<ButtonLink raised href={href}>{t.payNow}</ButtonLink>:<ButtonLink raised variant="outline" href={href}>{t.reviewReservation}</ButtonLink>}</div>
-                {!reservation.payment_available&&<p className="buyer-note">{t.paymentUnavailable}</p>}
-              </article>;}}
-            </AnimatedList>}
-          {data.reservations.next_cursor&&<p className="buyer-note">{t.more}</p>}
-          <p className="buyer-note">{t.pendingNotice}</p>
-          <div className="proxy-actions proxy-actions-after-note"><ButtonLink raised variant="outline" href={`/${locale}/checkout`}>{t.reviewRequests}</ButtonLink></div>
-        </Card>
+  return <PageFrame><PageHeader title={t.workspace} count={t.intro}
+      actions={permitted?<Button raised variant="outline" busy={query.isFetching} onClick={()=>{void query.refetch();void results.refetch();}}>{t.refresh}</Button>:undefined}/><PageBody>
+    <div className="buyer-workspace">
+    {session.state==='restoring'?<Card><Waiting label={t.loading}/></Card>:session.state==='unavailable'?<State title={t.unavailable} kind="error"><Button raised onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></State>:!permitted?<State title={session.signedIn?t.accessDenied:t.signIn} body={t.signInBody} kind="locked" icon={LockKeyhole}>{!session.signedIn&&<ButtonLink raised href={signInHref('/buyer',locale)}>{t.account}</ButtonLink>}</State>:
+      <div className="buyer-columns">
+        {query.isPending?<Card className="buyer-wide"><Waiting label={t.loading}/></Card>:
+        query.isError||!data?<Card className="buyer-wide">{failed(()=>query.refetch())}</Card>:<>
         <Card as="section" aria-label={t.activeBids}><CardHead title={t.activeBids} icon={Gavel}/>
           {data.bids.state==='unavailable'?failed(()=>query.refetch()):
-            <AnimatedList scopeKey={`bids:${session.fingerprint}`} className="buyer-activity" items={data.bids.items} getKey={bid=>bid.auction_id} empty={<State headingLevel={3} title={t.emptyBids} icon={Gavel}/>}>
+            <AnimatedList scopeKey={session.fingerprint!} className="buyer-activity" items={data.bids.items} getKey={bid=>bid.auction_id} empty={<State headingLevel={3} title={t.emptyBids} icon={Gavel}/>}>
               {bid=><article className="buyer-activity-row">
                 <div className="buyer-item-head"><StatusChip hue={bid.status==='leading'?'green':bid.status==='outbid'?'orange':'neutral'}>{t[bid.status]}</StatusChip>{bid.is_demo&&<StatusChip>{t.demo}</StatusChip>}</div>
                 <WatchName listingId={bid.listing_id} locale={locale} linked={false}/>
@@ -175,10 +96,25 @@ export default function BuyerWorkspace() {
             </AnimatedList>}
           {data.bids.next_cursor&&<p className="buyer-note">{t.more}</p>}
         </Card>
-        <UnreadNotices scope={session.fingerprint!} locale={locale}/>
-        <Card as="section" aria-label={t.results}><CardHead title={t.results} icon={Trophy}/>
+        <Card as="section" aria-label={t.reservations}><CardHead title={t.reservations} icon={ShoppingBag}/>
+          {data.reservations.state==='unavailable'?failed(()=>query.refetch()):
+            <AnimatedList scopeKey={session.fingerprint!} className="buyer-activity" items={data.reservations.items} getKey={reservation=>reservation.reservation_id} empty={<State headingLevel={3} title={t.emptyReservations} icon={ShoppingBag}/>}>
+              {reservation=><article className="buyer-activity-row">
+                <div className="buyer-item-head"><StatusChip hue="orange">{t[reservation.state]}</StatusChip>{reservation.is_demo&&<StatusChip>{t.demo}</StatusChip>}</div>
+                <WatchName listingId={reservation.listing_id} locale={locale}/>
+                <p>{reservation.total_minor===null?t.unknownTotal:money(reservation.total_minor,reservation.currency)}</p>
+                <p className="buyer-note">{reservation.expires_at?<>{t.expires} {date(reservation.expires_at)}</>:t.unknownExpiry}</p>
+                <div className="proxy-actions"><ButtonLink raised variant="outline" href={`/${locale}/checkout/${encodeURIComponent(reservation.reservation_id)}`}>{t.reviewReservation}</ButtonLink></div>
+                <p className="buyer-note">{t.paymentUnavailable}</p>
+              </article>}
+            </AnimatedList>}
+          {data.reservations.next_cursor&&<p className="buyer-note">{t.more}</p>}
+          <p className="buyer-note">{t.pendingNotice}</p>
+          <div className="proxy-actions proxy-actions-after-note"><ButtonLink raised variant="outline" href={`/${locale}/checkout`}>{t.reviewRequests}</ButtonLink></div>
+        </Card></>}
+        <Card as="section" className="buyer-wide" aria-label={t.results}><CardHead title={t.results} icon={Trophy}/>
           {results.isError?failed(()=>results.refetch()):!finished?<Waiting label={t.loadingResults}/>:
-            <AnimatedList scopeKey={`results:${session.fingerprint}`} className="buyer-activity" items={finished.items} getKey={item=>item.bid.auction_id} empty={<State headingLevel={3} title={t.emptyResults} icon={Trophy}/>}>
+            <AnimatedList scopeKey={session.fingerprint!} className="buyer-activity" items={finished.items} getKey={item=>item.bid.auction_id} empty={<State headingLevel={3} title={t.emptyResults} icon={Trophy}/>}>
               {({bid,result})=>{const state=result?resultState(result):{text:'resultUnread' as const,hue:'neutral' as const,order:null};return <article className="buyer-activity-row">
                 <div className="buyer-item-head"><StatusChip hue={state.hue}>{t[state.text]}</StatusChip></div>
                 <WatchName listingId={bid.listing_id} locale={locale}/>
@@ -190,8 +126,8 @@ export default function BuyerWorkspace() {
             </AnimatedList>}
           {finished?.more&&<p className="buyer-note">{t.more}</p>}
         </Card>
-      </div>:null}
-    <div className="proxy-actions"><ButtonLink raised variant="outline" href={`/${locale}/watches`}>{t.browse}</ButtonLink></div>
-    </PageBody>
-  </PageFrame></div>;
+      </div>}
+      <div className="proxy-actions"><ButtonLink raised variant="outline" href={`/${locale}/watches`}>{t.browse}</ButtonLink></div>
+    </div>
+  </PageBody></PageFrame>;
 }

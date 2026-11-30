@@ -11,7 +11,7 @@ class Rejected(Exception):
 
 
 def digest(body):
-    return hashlib.sha256(body.model_dump_json(exclude_none=True).encode()).hexdigest()
+    return hashlib.sha256(body.model_dump_json().encode()).hexdigest()
 
 
 def require_authority(proof, actor, body, buyer_only=True):
@@ -51,5 +51,4 @@ def resolve(body, actor, proof, prior, current, mm, now=None):
         'circumference_mm': mm, 'method': body.method, 'source': body.source, 'target': body.target,
         'final_fit_pass': False, 'recorded_at': (now or datetime.now(timezone.utc)).isoformat(),
         'pending_reason': None, 'next_actor': None, 'next_review_at': None,
-        **({'direction': body.direction} if body.direction else {}),
     }

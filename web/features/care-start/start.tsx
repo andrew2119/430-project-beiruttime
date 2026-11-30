@@ -6,7 +6,7 @@ import { refreshSession, signInHref, type useSessionState } from '@/features/ide
 import { copy } from './copy';
 
 type Props = {
-  page: 'cleaning' | 'fit' | 'enlargement' | 'reduction' | 'appointments';
+  page: 'cleaning' | 'fit' | 'reduction' | 'appointments';
   signedIn: boolean;
   sessionState: ReturnType<typeof useSessionState>;
   /** The address to come back to after signing in, without the language prefix. */
@@ -25,7 +25,7 @@ export function CareLinks() {
 }
 
 /** The saved business does not list this service on its public profile. */
-export function CareNotOffered({page}: {page: 'cleaning' | 'fit' | 'enlargement'}) {
+export function CareNotOffered({page}: {page: 'cleaning' | 'fit'}) {
   const t = copy[useLocale()].notOffered[page];
   return <State title={t.title} body={t.body}><ChooseBusiness/></State>;
 }

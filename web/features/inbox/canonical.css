@@ -2,4 +2,3 @@
 .l22-inbox .bt-live-list { display:grid; gap:var(--bt-gap-row); }
 .l22-inbox-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--bt-gap-cluster); }
 .l22-inbox-notice .bt-text { overflow-wrap:anywhere; }
-.l22-email-part { display:grid; gap:var(--bt-gap-row); min-inline-size:0; padding-block-start:var(--bt-gap-block); border-block-start:var(--bt-border-width) solid var(--bt-border); text-align:start; overflow-wrap:anywhere; }

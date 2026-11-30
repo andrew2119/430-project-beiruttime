@@ -10,7 +10,6 @@
   :where(.bt-button:not([data-raised]):disabled, .bt-button:not([data-raised])[aria-disabled="true"]) { cursor: not-allowed; opacity: 0.6; }
   :where(.bt-button-label) { min-inline-size: 0; overflow-wrap: anywhere; }
   :where(.bt-button:is([data-size="icon"], [data-size="icon-sm"]) .bt-button-label) { display: inline-flex; }
-  :where(.bt-button:not([data-raised]) .bt-button-label:has(> svg)) { display: inline-flex; align-items: center; justify-content: center; gap: var(--bt-space-2); }
   :where(.bt-button:is([data-size="icon"], [data-size="icon-sm"]) svg) { inline-size: var(--bt-control-icon); block-size: var(--bt-control-icon); }
   :where(.bt-button-progress) { display: none; position: absolute; inline-size: var(--bt-space-4); block-size: var(--bt-space-4); border: var(--bt-space-half) solid currentColor; border-radius: var(--bt-radius-pill); }
   :where(.bt-button[data-busy] .bt-button-label) { opacity: 0; }

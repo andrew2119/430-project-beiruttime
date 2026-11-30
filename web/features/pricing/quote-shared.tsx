@@ -27,7 +27,7 @@ export function QuoteDesk({kind,children}:{kind:'offers'|'brand-quotes'|'repair-
  const titles={'offers':t.offers,'brand-quotes':t.brandQuotes,'repair-quotes':t.repairQuotes};
  // Each tab says who it is for, what they do there and how to start.
  const leads={'offers':t.offersLead,'brand-quotes':t.brandLead,'repair-quotes':t.repairLead};
- return <PageFrame><PageHeader title={titles[kind]} count={leads[kind]} tabs={<HeaderTabs nav label={t.sections} value={kind} onChange={()=>{}} items={Object.entries(titles).map(([id,label])=>({id,label,href:`/${locale}/${id}`}))}/>}/><PageBody><div className="l14-desk">{children}</div></PageBody></PageFrame>;
+ return <PageFrame><PageHeader title={titles[kind]} lead={leads[kind]} tabs={<HeaderTabs nav label={t.sections} value={kind} onChange={()=>{}} items={Object.entries(titles).map(([id,label])=>({id,label,href:`/${locale}/${id}`}))}/>}/><PageBody><div className="l14-desk">{children}</div></PageBody></PageFrame>;
 }
 /** Reads the current records again. Pages show it only beside records, so an empty page keeps its one action. */
 export function QuoteRefresh({busy,onRefresh}:{busy:boolean;onRefresh:()=>void}){

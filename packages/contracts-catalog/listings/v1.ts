@@ -83,21 +83,13 @@ export type WorkspaceAuction = {
 export type WorkspaceSale = {
   id: string;
   watch_id: string;
-  listing_id?: string;
-  state:
-    | "awaiting_notification"
-    | "awaiting_payment"
-    | "payment_unknown"
-    | "expired_fenced"
-    | "expired_released"
-    | "paid_held";
+  state: "awaiting_payment" | "payment_unknown" | "expired_fenced";
   revision: number;
-  deadline: string | null;
+  deadline: string;
 };
 export type SellerWorkspace = {
   listings: Section<Page>;
-  /** `not_permitted`: the person is not approved to sell for this workspace. */
-  bids: Section<{ items: WorkspaceAuction[] }> | { status: "not_permitted" };
+  bids: Section<{ items: WorkspaceAuction[] }>;
   sales: Section<{ items: WorkspaceSale[] }>;
   payout: { status: string; reason: string };
 };

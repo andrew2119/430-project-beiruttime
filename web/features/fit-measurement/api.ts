@@ -12,7 +12,6 @@ function validRecord(record:FitRecord,scope:Scope):boolean {
     && Number.isSafeInteger(record.expected_revision) && record.expected_revision===record.revision-1
     && Number.isSafeInteger(record.circumference_mm) && record.circumference_mm>=80 && record.circumference_mm<=300
     && ['tape','string_and_ruler'].includes(record.method) && ['close','comfortable','loose'].includes(record.target)
-    && (record.direction===undefined||record.direction==='add_links')
     && typeof record.operation_id==='string' && /^[0-9a-f-]{36}$/i.test(record.operation_id)
     && typeof record.recorded_at==='string' && /(?:Z|\+00:00)$/.test(record.recorded_at) && Number.isFinite(Date.parse(record.recorded_at))
     && record.pending_reason===null && record.next_actor===null && record.next_review_at===null);
@@ -26,7 +25,7 @@ export async function readContext(scope:Scope,access:string,signal:AbortSignal) 
 }
 export async function saveMeasurement(command:FitCommand,access:string,signal:AbortSignal) {
   const answer=await authenticatedRequest<FitRecord>(`${base}/records`,{method:'POST',accessFingerprint:access,signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});
-  if(!validRecord(answer,command)||answer.operation_id!==command.operation_id||answer.source_revision!==command.source_revision||answer.expected_revision!==command.expected_revision||answer.direction!==command.direction) throw new ApiError(503,'unavailable','');
+  if(!validRecord(answer,command)||answer.operation_id!==command.operation_id||answer.source_revision!==command.source_revision||answer.expected_revision!==command.expected_revision) throw new ApiError(503,'unavailable','');
   return answer;
 }
 

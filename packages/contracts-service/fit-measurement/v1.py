@@ -38,7 +38,6 @@ class Command(BaseModel):
     source: Literal['buyer_measured']
     target: Literal['close', 'comfortable', 'loose']
     final_fit_pass: Literal[False]
-    direction: Literal['add_links'] | None = None
 
     @field_validator('final_fit_pass', mode='before')
     @classmethod
