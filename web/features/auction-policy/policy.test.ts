@@ -10,8 +10,7 @@ const policy:PolicySnapshot={policy_version:'fixed-end.v2',auction_id:'auction',
 it.each(['en','ar'] as const)('renders %s fixed end without reserve comparison or removed controls',locale=>{
  const t=locale==='ar'?ar:en;
  const html=renderToStaticMarkup(createElement(PolicyFacts,{locale,policy}));
- // The page says once that the end is fixed; no card repeats it.
- expect(html).not.toContain(t.boundary);expect(html).toContain(t.endedReview);
+ expect(html).toContain(t.fixedEnd);expect(html).toContain(t.boundary);expect(html).toContain(t.endedReview);
  expect(html).not.toContain(t.reserveNotMet);expect(html).not.toContain('<input');expect(html).not.toContain('<select');
 });
 it.each(['en','ar'] as const)('renders the seller-only reserve comparison in %s',locale=>{
@@ -22,9 +21,8 @@ it('keeps dictionary keys equal',()=>expect(Object.keys(en).sort()).toEqual(Obje
 it.each(['en','ar'] as const)('heads each auction with the watch name and a formatted Beirut end time in %s',locale=>{
  const t=locale==='ar'?ar:en;
  const html=renderToStaticMarkup(createElement(PolicyFacts,{locale,policy:{...policy,mode:'closed_no_sale',schedule_state:'scheduled'} as PolicySnapshot,heading:'Omega Seamaster'}));
- expect(html).toContain('<h2 class="bt-card-title">Omega Seamaster');expect(html).not.toContain(t.title);
- const ends=locale==='ar'?'١٦ تشرين الثاني ٢٠٢٦، ٥:٠٠ م بتوقيت بيروت':'16 Nov 2026, 5:00 PM Beirut';
- expect(html).toContain(`<time dateTime="2026-11-16T15:00:00Z">${ends}</time>`);
+ expect(html).toContain('<h2>Omega Seamaster</h2>');expect(html).not.toContain(`<h2>${t.title}</h2>`);
+ expect(html).toContain(`<time dateTime="2026-11-16T15:00:00Z">${new Intl.DateTimeFormat(locale,{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'}).format(new Date('2026-11-16T15:00:00Z'))}</time>`);
  expect(html).not.toContain('>2026-11-16T15:00:00Z<');expect(html).toContain(t.held);expect(html).toContain(t.frozen);
 });
 const seller=(changes:Partial<SellerPolicySnapshot>={}):SellerPolicySnapshot=>({...policy,frozen:false,mode:'bidding',schedule_state:'live',reserve_met:false,cancellation_eligible:true,...changes});

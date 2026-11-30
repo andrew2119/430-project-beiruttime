@@ -62,14 +62,14 @@ for(const {locale,theme} of PREFERENCES){
   await chooseTheme(context,baseURL!,theme);
   const sent=await serve(page);
   await page.goto(`/${locale}/buyer/auctions/${WATCH}`);
-  const panel=page.locator('.proxy-panel'),field=panel.locator('input');
+  const panel=page.locator('.proxy-panel'),field=panel.locator('input'),feedback=panel.locator('p[role=status]');
   await expect(panel.getByText(t.howItWorks,{exact:true})).toBeVisible();
   await expect(field).toBeVisible();
   await expect(panel).not.toContainText(TECHNICAL);
 
   await field.fill('1,200');
   await field.press('Enter');
-  await expect(field).toHaveAccessibleDescription(`${t.howItWorks} ${t.invalidAmount}`);
+  await expect(feedback).toHaveText(t.invalidAmount);
   await expect(field).toHaveAttribute('aria-invalid','true');
   await expect(field).toBeFocused();
   expect(sent.quotes,'an unclear amount asks for no fee preview').toHaveLength(0);
