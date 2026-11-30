@@ -40,7 +40,7 @@ function Editor({listing,scope,organization}:Scope&{listing:OwnListing}){
   <QuoteFailure write error={save.error} retry={unconfirmedWrite(save.error)?()=>save.mutate(save.variables!):undefined}/>
  </form>;
 }
-function Row({listing,...scope}:Scope&{listing:OwnListing}){
+function Row({listing,scope,organization}:Scope&{listing:OwnListing}){
  const {locale,t}=useQuoteCopy(),c=useOfferCopy(locale),[open,setOpen]=useState(false);
  const price=listing.facts.price_minor;
  return <li className="l14-stack" data-minimum-listing={listing.id}>
@@ -48,7 +48,7 @@ function Row({listing,...scope}:Scope&{listing:OwnListing}){
    <p className="bt-text">{listing.facts.brand} · {listing.facts.model}{price!=null&&<> · <bdi>{fill(t.askingPrice,{price:formatUsd(price,locale)})}</bdi></>}</p>
    <Button raised variant="outline" size="sm" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?c.minClose:c.minEdit}</Button>
   </div>
-  {open&&<Editor listing={listing} {...scope}/>}
+  {open&&<Editor listing={listing} scope={scope} organization={organization}/>}
  </li>;
 }
 /** The seller's way in: their own published watches that take offers, each with its private minimum. */
