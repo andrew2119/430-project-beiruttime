@@ -111,7 +111,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F18', 'F42'];
+const focus = ['F16'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -410,6 +410,24 @@ await journey('F42', 'devices', async (page, facts) => {
     const status = await go(page, `/${language}/notification-devices`);
     facts.devices = {status, final: page.url().replace(origin, ''), text: clip(await text(page), 700), overflow: await overflow(page)};
     await picture(page, 'F42', 'devices');
+});
+// F16 on the demo: the shop of released sale bf3919a1 (Watch Me Lebanon) lists its completed sales, read only.
+await journey('F16', 'demo-shop-sales', async (page, facts) => {
+    const site = 'https://web-production-fbffc537.up.railway.app';
+    await page.route(`${site}/**`, (route) => ['GET', 'HEAD'].includes(route.request().method()) ? route.continue()
+        : (blocked.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`), route.abort()));
+    const shop = '5a39864f-1ad9-5383-9a7b-d4f2e2425f0e';
+    const sales = page.waitForResponse((response) => response.url().includes(`/sellers/${shop}/completed-sales`), {timeout: 30000})
+        .then(async (response) => ({status: response.status(), body: clip(await response.text(), 1200)})).catch((error) => ({error: error.message}));
+    const response = await page.goto(`${site}/${language}/sellers/${shop}`, {waitUntil: 'domcontentloaded', timeout: 30000});
+    await settle(page);
+    const read = await sales;
+    await page.locator('.seller-sales, .seller-sales-failed, .seller-history p').first().waitFor({timeout: 20000}).catch(() => {});
+    const history = page.locator('.seller-history');
+    const said = clip(await history.innerText().catch(() => ''), 900);
+    facts['demo-shop-sales'] = {status: response?.status(), read, history: said, lines: await page.locator('.seller-sale').count(),
+        price: /\$|USD|236|دولار/.test(said), overflow: await overflow(page)};
+    await picture(page, 'F16', 'demo-shop-sales');
 });
 // Seller auctions as a visitor: the page must ask for a sign-in, not break.
 await journey('F18', 'seller-auctions', async (page, facts) => {
