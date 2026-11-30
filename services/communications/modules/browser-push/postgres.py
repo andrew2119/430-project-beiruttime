@@ -44,6 +44,7 @@ class PostgresStore:
         except asyncpg.UniqueViolationError:
             raise Conflict() from None
         except (asyncpg.QueryCanceledError, asyncpg.LockNotAvailableError, asyncpg.InterfaceError,
+                asyncpg.PostgresConnectionError, asyncpg.AdminShutdownError, asyncpg.CrashShutdownError,
                 asyncpg.CannotConnectNowError, asyncpg.TooManyConnectionsError, TimeoutError, OSError):
             raise Pending() from None
 

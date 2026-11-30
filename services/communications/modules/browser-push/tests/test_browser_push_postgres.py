@@ -141,6 +141,21 @@ async def test_host_refuses_foreign_endpoints_and_keeps_grants_stable(push):
     assert 0 <= revision(one) < 2 ** 31
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize('lost', [asyncpg.ConnectionDoesNotExistError, asyncpg.AdminShutdownError])
+async def test_a_lost_database_connection_reads_as_retryable(lost):
+    loaded = module()
+
+    class Pool:
+        def acquire(self):
+            raise lost('gone')
+
+    loaded.load('postgres.py:CURRENT_POOL').set(Pool())
+    with pytest.raises(loaded.load('service.py:Pending')):
+        async with loaded.load('postgres.py:PostgresStore')().session():
+            pass
+
+
 def deploy_migration(owner_url):
     """The command the deploy runs before it starts the service (infra/railway/communications.json)."""
     subprocess.run([sys.executable, '-m', 'service_app.migrate'], check=True, timeout=60,
