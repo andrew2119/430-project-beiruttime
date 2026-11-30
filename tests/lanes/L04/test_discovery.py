@@ -402,3 +402,31 @@ async def test_slow_auction_is_unavailable_not_confirmation():
     client=DependencyClient('auction','http://fixture',timeout=.02,transport=httpx.MockTransport(slow))
     try:assert(await upstream.read_auction(client,listing_id())).state=='unavailable'
     finally:await client.aclose()
+
+
+# The demo and live answered 503 to the watch list whenever three or more readers arrived together:
+# each list asks Identity and Orders about four listings at once, and the shipped clients turned the
+# extra calls away instead of letting them wait a moment for a free place. Run the real lifecycle's
+# clients, with their shipped budgets, over the strict fixtures with a small network delay.
+SHIPPED={'auction.public.v1':'auction','orders.availability.v1':'orders','identity.businesses.v1':'identity','catalog.public-media.v1':'media'}
+
+
+@pytest.mark.asyncio
+async def test_readers_arriving_together_all_get_the_list(database_url,database_owner_url,monkeypatch):
+    rows=[source_row(i)for i in range(8)]
+    for index,row in enumerate(rows):change_mode(row,'fixed_price');row.update(seller_type='dealer',seller_label='Sample business',organization_id=reference('3',index))
+    async with environment(database_url,database_owner_url,rows=rows)as(owner,pool,state,_):
+        def delayed(answer):
+            async def handle(request):await asyncio.sleep(.03);return answer(request)
+            return handle
+        monkeypatch.setattr(upstream,'DependencyClient',lambda name,origin,**budgets:DependencyClient(name,origin,transport=httpx.MockTransport(delayed(getattr(state,SHIPPED[name]))),**budgets))
+        app=type('App',(),{})();app.state=type('State',(),{})();stop=asyncio.Event()
+        running=asyncio.create_task(upstream.lifecycle(app,stop))
+        try:
+            await asyncio.sleep(0)
+            reads=dependencies.from_app(app)
+            pages=await asyncio.gather(*(service.find(pool,reads,repository.Filters())for _ in range(4)),return_exceptions=True)
+            assert[getattr(page,'code',repr(page))if isinstance(page,BaseException)else'list'for page in pages]==['list']*4
+            assert all(len(page.items)==8 for page in pages)
+        finally:
+            stop.set();await running
