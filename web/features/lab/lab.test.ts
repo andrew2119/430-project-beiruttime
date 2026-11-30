@@ -6,7 +6,7 @@ import { answerSeat, goToSeat, labDrawn, type SeatPlace } from './seats';
 import { barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick } from './progress';
 import { reviewItems, tourSteps } from './tour';
 import { LAB_COPY } from './copy';
-import { guest, type LabStep } from './types';
+import { guest, type LabStep, type SampleSeat } from './types';
 
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.stubGlobal('window', { dispatchEvent: (event: Event) => { sent.push(event.type); return true; }, addEventListener() {}, removeEventListener() {} });
 });
 
-const step = (id: string, done: LabStep['done'], role: LabStep['sample']['role'] = 'buyer'): LabStep =>
+const step = (id: string, done: LabStep['done'], role: SampleSeat['role'] = 'buyer'): LabStep =>
   ({ id, title: { en: id, ar: id }, line: { en: id, ar: id }, sample: { set: 'demo', role }, path: '/watches', done });
 const steps = [step('one', { kind: 'route', path: '/watches' }), step('two', { kind: 'popup', deal: 'watch-reserved' }), step('three', { kind: 'route', path: '/offers/', prefix: true }, 'seller')];
 
