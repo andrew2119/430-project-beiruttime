@@ -400,14 +400,6 @@
       "bt-palette-inline": 2
     }
   },
-  "web/styles/sidebar.css": {
-    "sha256": "fc554a86fd42fa5226d4187eb6feab8346d1beb4ed964d7af3419818b8237c55",
-    "counts": {
-      "bt-force-priority": 2,
-      "bt-motion-owner": 4,
-      "bt-slow-start": 1
-    }
-  },
   "web/styles/sticky.css": {
     "sha256": "0457f5bfd52f36db287ff72384281c50381bc3b1dee8efc7fef2b60fc6b7b1a3",
     "counts": {
