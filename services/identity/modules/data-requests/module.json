@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "L19.data-requests",
+  "dependencies": ["fastapi", "asyncpg"],
+  "routes": ["routes.py:router"]
+}

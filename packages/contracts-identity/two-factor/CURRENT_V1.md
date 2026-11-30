@@ -12,4 +12,22 @@ Authority is a current provider result, bounded by the runtime to a finite timeo
 
 Private results, TOTP, codes, keys and enrollment secrets must be excluded from events, logs, previews, browser persistence and shared query caches. Responses require `Cache-Control: no-store`. Clear mounted private state on access-fingerprint changes. Operation lookup is a private recovery channel for a lost response, never public evidence.
 
-The durable local repository is an executable provider fixture. The service-owned database adapter and additive migration retain encrypted state, stable receipts and a revocation outbox atomically. Database execution proof, runtime composition, current identity/assignment provider, transactional protected-operation consumption, session-revocation delivery and connected timeout/restart acceptance remain required before enabling routes. Calls fail closed when these providers are absent.
+The durable local repository is an executable provider fixture; the service-owned database adapter and additive migration retain encrypted state, stable receipts and a revocation outbox atomically.
+
+## Connected routes
+
+Inside the identity service, `current.py` supplies the provider once `BT_TWO_FACTOR_KEY` holds 32 random bytes in base64; without it every call answers unavailable.
+`GET /v1/two-factor` returns the signed-in account's own schema, revision and state.
+`POST /v1/two-factor` runs `enroll`, `confirm` and `prove` for the signed-in account; the actor and session always come from the bearer token, never the body.
+`enroll` and `prove` check the current password again in the same request, under the same admission limits as reauthentication; a missing or wrong password is `invalid_proof`.
+`prove` is accepted only for `seller_payout`, only with no organization, and only while the account holds a current private seller grant.
+`recover` and `revoke_ack` are refused: controlled recovery has no connected controllers yet.
+
+`POST /internal/v1/two-factor/consume` takes `operation_id`, `record_id`, `record_revision` and `proof_id`.
+It needs the person's bearer token and an orders service token in `X-Service-Authorization`, signed with the service key and checked against identity's service public key; without that key it answers unavailable.
+It spends the proof once, for the same person and session, and only when the record and revision match what the proof was issued for.
+A retry of the same consume operation returns its stored receipt; a second consume of a spent proof, an expired proof or a proof for another record is refused.
+Every call is capped at eight seconds, which covers the password check and the repository's own four second bound.
+
+Status mapping: `denied` is 403, `stale_revision` and `conflict` are 409, `invalid_proof` and `expired` are 422, `try_later` is 429, and everything else is 503 `unavailable`.
+Business payout, privileged review and factor change proofs, controlled recovery and session-revocation delivery remain closed.
