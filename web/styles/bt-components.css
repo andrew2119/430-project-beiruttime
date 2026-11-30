@@ -204,6 +204,39 @@
   }
   @media (max-width: 30rem) { :where(.bt-segmented) { inline-size: 100%; } }
   :where(.bt-segment-item:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: calc(-1 * var(--bt-space-half)); }
+  /* The range calendar: six weeks of 2rem days, the picked range drawn as one band behind them. */
+  :where(.bt-calendar) { display: grid; gap: var(--bt-space-2); justify-items: center; inline-size: max-content; max-inline-size: 100%; }
+  :where(.bt-calendar-head) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--bt-space-2); inline-size: 100%; }
+  :where(.bt-calendar-title) { margin: 0; text-align: center; font-size: var(--bt-text-body); font-weight: var(--bt-weight-heavy); }
+  :where(.bt-calendar-grid) { border-collapse: collapse; table-layout: fixed; overflow: hidden; }
+  :where(.bt-calendar-grid th) { block-size: var(--bt-space-6); padding: 0; color: var(--bt-muted-foreground); font-size: var(--bt-text-label); font-weight: var(--bt-weight-strong); text-align: center; }
+  :where(.bt-calendar-grid td) { position: relative; padding: 0; }
+  /* The band runs through each day of the range; it starts and stops at the middle of the two ends, and a week that wraps rounds its own edge. */
+  :where(.bt-calendar-grid td[data-band])::before { content: ""; position: absolute; inset-block: 0; inset-inline: 0; background: color-mix(in oklab, var(--bt-primary) 11%, transparent); }
+  :where(.bt-calendar-grid td[data-band][data-start])::before { inset-inline-start: 50%; }
+  :where(.bt-calendar-grid td[data-band][data-end])::before { inset-inline-end: 50%; }
+  :where(.bt-calendar-grid td[data-band]:first-child)::before { border-start-start-radius: var(--bt-radius-lg); border-end-start-radius: var(--bt-radius-lg); }
+  :where(.bt-calendar-grid td[data-band]:last-child)::before { border-start-end-radius: var(--bt-radius-lg); border-end-end-radius: var(--bt-radius-lg); }
+  :where(.bt-calendar-day) { position: relative; display: grid; place-items: center; inline-size: var(--bt-space-8); block-size: var(--bt-space-8); padding: 0; border: 0; border-radius: var(--bt-radius-lg); background: transparent; color: var(--bt-foreground); font: inherit; font-size: var(--bt-text-caption); font-weight: var(--bt-weight-semibold); font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour); }
+  :where(.bt-calendar-day[data-outside]) { color: var(--bt-muted-foreground); }
+  :where(.bt-calendar-day[aria-current="date"]) { background: color-mix(in oklab, var(--bt-primary) 10%, transparent); color: var(--bt-primary-ink); }
+  :where(.bt-calendar-day[aria-pressed="true"]) { background: var(--bt-primary); color: var(--bt-primary-foreground); box-shadow: var(--bt-shadow-raised); }
+  :where(.bt-calendar-day:disabled) { opacity: 0.4; cursor: not-allowed; }
+  :where(.bt-calendar-day:not([aria-pressed="true"], :disabled):active) { background: var(--bt-muted); }
+  @media (hover: hover) and (pointer: fine) { :where(.bt-calendar-day:not([aria-pressed="true"], :disabled):hover) { background: var(--bt-muted); } }
+  :where(.bt-calendar-day:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); z-index: 1; }
+  /* A new month slides in from the side it came from, the next month from the reading end. */
+  :where(.bt-calendar-grid tbody[data-slide]) { animation: bt-calendar-in var(--bt-motion-popover) var(--bt-ease-out) both; }
+  :where(.bt-calendar-grid tbody[data-slide="next"]) { --bt-calendar-from: 0.625rem; }
+  :where(.bt-calendar-grid tbody[data-slide="previous"]) { --bt-calendar-from: -0.625rem; }
+  :where([dir="rtl"] .bt-calendar-grid tbody[data-slide]) { --bt-calendar-from-sign: -1; }
+  :where(.bt-calendar-readout) { margin: 0; color: var(--bt-muted-foreground); font-size: var(--bt-text-caption); text-align: center; }
+  /* A finger gets whole-width days, each a full touch target tall. */
+  @media (pointer: coarse) {
+    :where(.bt-calendar) { inline-size: 100%; }
+    :where(.bt-calendar-grid) { inline-size: 100%; }
+    :where(.bt-calendar-day) { inline-size: 100%; block-size: var(--bt-hit-target); }
+  }
   /* In a page header the row sits inside the card: no underline, no outdent, the card keeps its bottom space. */
   .hx-head[data-opt="A"][data-nav]:has(> .hx-navrow .bt-segmented) { padding-block-end: var(--bt-pad-header-block); }
   .hx-head[data-opt="A"] > .hx-navrow:has(.bt-segmented) { margin-inline: 0; padding-inline: 0; box-shadow: none; }

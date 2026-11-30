@@ -52,9 +52,9 @@ async function serve(page:Page,sent:unknown[]){
 
 const words={
   en:{title:'Your auctions',check:'Check the dates',schedule:'Schedule auction',success:'Your auction is scheduled.',view:'View the watch page',noSale:'No sale',scheduled:'Scheduled',
-    why:'Choose a watch and check the dates first.',starts:'5 Dec 2026, 6:00 PM Beirut',ends:'12 Dec 2026, 6:00 PM Beirut'},
+    why:'Choose a watch and check the dates first.',days:'Auction days (Beirut)',previousMonth:'Previous month',nextMonth:'Next month',pickFirst:'Pick the first day',starts:'5 Dec 2026, 6:00 PM Beirut',ends:'12 Dec 2026, 6:00 PM Beirut'},
   ar:{title:'مزاداتك',check:'تحقق من المواعيد',schedule:'جدولة المزاد',success:'تمت جدولة مزادك.',view:'عرض صفحة الساعة',noSale:'بلا بيع',scheduled:'مجدول',
-    why:'اختر ساعة وتحقق من المواعيد أولاً.',starts:'٥ كانون الأول ٢٠٢٦، ٦:٠٠ م بتوقيت بيروت',ends:'١٢ كانون الأول ٢٠٢٦، ٦:٠٠ م بتوقيت بيروت'},
+    why:'اختر ساعة وتحقق من المواعيد أولاً.',days:'أيام المزاد (بتوقيت بيروت)',previousMonth:'الشهر السابق',nextMonth:'الشهر التالي',pickFirst:'اختر اليوم الأول',starts:'٥ كانون الأول ٢٠٢٦، ٦:٠٠ م بتوقيت بيروت',ends:'١٢ كانون الأول ٢٠٢٦، ٦:٠٠ م بتوقيت بيروت'},
 } as const;
 const fits=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
 
@@ -90,8 +90,26 @@ for(const locale of ['en','ar'] as const){
       await page.locator('#auction-opening').fill('4000');
       await page.locator('#auction-step').fill('100');
       await page.locator('#auction-reserve').fill('5000');
-      await page.locator('#auction-starts').fill('2026-12-05T18:00');
-      await page.locator('#auction-ends').fill('2026-12-12T18:00');
+      // The days are picked on the calendar, which opens on today's Beirut month; each time is typed beside it.
+      const calendar=studio.getByRole('group',{name:t.days});
+      const day=(date:number)=>calendar.locator(`[data-day="2026-12-${String(date).padStart(2,'0')}"]`);
+      // Each day is read as its whole date.
+      await expect(day(5)).toHaveAccessibleName(locale==='ar'?/٥/:'Saturday, December 5, 2026');
+      await expect(calendar.getByRole('button',{name:t.previousMonth})).toBeDisabled();
+      await calendar.getByRole('button',{name:t.nextMonth}).click();
+      await expect(calendar.locator('.bt-calendar-day')).toHaveCount(42);
+      await expect(calendar.locator('.bt-calendar-readout')).toHaveText(t.pickFirst);
+      await day(12).click();
+      await expect(day(12)).toHaveAttribute('aria-pressed','true');
+      await day(5).click();
+      await expect(day(5)).toHaveAttribute('aria-pressed','true');
+      await expect(day(12)).toHaveAttribute('aria-pressed','true');
+      await expect(day(8)).toHaveAttribute('aria-pressed','false');
+      // Both ends count: 5 to 12 December is eight days.
+      await expect(calendar.locator('.bt-calendar-readout')).toContainText(locale==='ar'?'٨ أيام':'8 days');
+      await expect(studio.getByRole('button',{name:t.check,exact:true})).toBeDisabled();
+      await page.locator('#auction-starts').fill('18:00');
+      await page.locator('#auction-ends').fill('18:00');
       await studio.getByRole('button',{name:t.check,exact:true}).click();
       const review=studio.locator('.auction-studio-review');
       await expect(review).toContainText('UTC+02:00');

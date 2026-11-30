@@ -12,6 +12,8 @@ export { Avatar, ImageFrame, WatchImage } from './image-frame';
 export { ScrollRegion, Fold } from './layout';
 export { Segmented } from './segmented';
 export type { SegmentedOption } from './segmented';
+export { RangeCalendar } from './range-calendar';
+export type { RangeCalendarMessages } from './range-calendar';
 export { initialsOf } from './initials';
 export { Dialog, DialogTrigger, DialogClose, DialogContent, DialogTitle, DialogDescription } from './dialog';
 export { Sheet, SheetTrigger, SheetClose, SheetContent, SheetTitle, SheetDescription } from './sheet';
