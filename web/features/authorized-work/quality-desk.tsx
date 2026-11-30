@@ -10,6 +10,7 @@ import { usePageRead } from '@/lib/page-speed/read';
 import { qualityRead } from './read';
 import { WORK_PERMISSIONS, WorkJobs, useWorkJobs } from './view';
 import BusinessSelect from './business-select';
+import { chooseBusiness, useChosenBusiness } from '@/shell/business-choice';
 import Quality from './quality';
 import { JobHistory } from './history';
 import SignedOut from './signed-out';
@@ -23,7 +24,11 @@ export default function QualityDesk() {
     ?.filter(grant => grant.permissions.some(permission => WORK_PERMISSIONS.includes(permission)))
     .map(grant => grant.organization_id) ?? [];
   const [business, setBusiness] = useState(params.get('organization_id') ?? '');
-  const selected = organizations.includes(business) ? business : organizations[0];
+  // The business the link names or the person picks here, else the one last chosen on a business page.
+  const chosen = useChosenBusiness();
+  const selected = organizations.includes(business) ? business : chosen && organizations.includes(chosen) ? chosen : organizations[0];
+  const named = organizations.includes(business) ? business : '';
+  useEffect(() => { if (named) chooseBusiness(named); }, [named]);
   // A link opens its job directly, only inside the business it names.
   const linked = selected && selected === params.get('organization_id') ? (params.get('job') ?? '').slice(0, 36) : '';
   const query = params.toString();

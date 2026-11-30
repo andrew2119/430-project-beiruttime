@@ -18,6 +18,8 @@ export type WorkJob = {
   custody: boolean; held: boolean; created_at: string; request_id?: string;
   /** Orders' latest arrival record of the watch, so intake can confirm it without anyone typing a reference. */
   custody_receipt_id?: string;
+  /** Present when the job's work passed its quality check and nothing was recorded or repriced since. */
+  quality_passed?: true;
 };
 export type WorkJobsPage = { items: WorkJob[]; next_cursor: string | null };
 export type QualityStatus = 'work_open' | 'awaiting_check' | 'reopened' | 'passed' | 'paused';
