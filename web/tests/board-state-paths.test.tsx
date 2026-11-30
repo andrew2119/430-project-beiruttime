@@ -54,6 +54,16 @@ describe('actual prototype component/controller paths, not catalogue metadata or
     gate.fail();await vi.waitFor(()=>expect(elements(draw()).find(node=>node.type === State && node.props.kind === 'error')).toBeDefined());view = draw();const failure = elements(view).find(node=>node.type === State && node.props.kind === 'error')!;expect(failure.props.title).toBe(copy.select.errorTitle);click(button(failure,copy.select.retry));expect(gate.current()).toBe('waiting');expect(elements(draw()).some(node=>node.props.role === 'status')).toBe(true);
     gate.release();await vi.waitFor(()=>expect(draw().type).toBe(SelectOptions));view = draw();expect(view.props.value).toBe('kept');expect(view.props.options).toBe(props.options);expect(onValueChange).not.toHaveBeenCalled();gate.dispose();
   });
+  it('a focused closed Select keeps its own trigger when the options arrive, so its focus ring stays',async()=>{
+    const copy = boardBoundary('worst','en').copy, gate = createDeliveryGate();
+    const props:SelectProps = {id:'ring-select',label:copy.displayName,value:null,onValueChange:vi.fn(),options:[{value:'a',label:'Alpha'}],messages:copy.select,loadGate:gate.wait};
+    const draw = ()=>render(()=>Select(props)), trigger = ()=>elements(draw()).find(node=>node.type === Button && node.props.role === 'combobox');
+    (trigger()!.props.onFocus as (event:unknown)=>void)({currentTarget:{matches:()=>true}});expect(trigger()!.props['aria-busy']).toBe(true);
+    gate.release();await vi.waitFor(()=>expect(draw().type === SelectOptions || trigger()!.props['aria-busy'] === undefined).toBe(true));
+    expect(draw().type).not.toBe(SelectOptions);
+    (trigger()!.props.onKeyDown as (event:unknown)=>void)({key:'Enter',preventDefault:vi.fn()});expect(draw().type).toBe(SelectOptions);expect(draw().props.engagement).toMatchObject({open:true,focus:true,input:'keyboard'});
+    gate.dispose();
+  });
   it('the real options component filters to its quiet empty face, focuses real options and chooses without inventing a result',()=>{
     const copy = boardBoundary('worst','en').copy, onValueChange = vi.fn(), props = {id:'options',label:copy.displayName,value:null,onValueChange,options:[{value:'a',label:'Alpha'},{value:'off',label:'Unavailable',disabled:true},{value:'b',label:'Beta'}],messages:copy.select,searchable:true,engagement:{open:true,focus:true,input:'keyboard' as const,edge:'first' as const}};
     const draw = ()=>render(()=>SelectOptions(props));let view = draw();const input = elements(view).find(node=>node.type === Input)!;
