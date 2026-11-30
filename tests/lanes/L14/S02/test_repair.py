@@ -111,6 +111,8 @@ class Transaction:
         self.fetchval = AsyncMock(return_value=NOW)
         self.execute = AsyncMock()
         self.fetchrow = AsyncMock(side_effect=self.result)
+        # How many writes the latest transaction that ended without error had made.
+        self.committed = 0
 
     async def result(self, sql, *args):
         if sql.startswith('UPDATE'):
@@ -121,7 +123,9 @@ class Transaction:
     async def __aenter__(self):
         return self
 
-    async def __aexit__(self, *args):
+    async def __aexit__(self, kind, *args):
+        if kind is None:
+            self.committed = self.execute.await_count
         return False
 
 
@@ -308,7 +312,7 @@ async def test_diagnosis_is_held_until_the_acceptance_is_committed(seam, monkeyp
     calls = []
 
     async def peer(_request, service, method, path, **options):
-        calls.append((service, method, path, options['internal'], options['json'], tx.execute.await_count))
+        calls.append((service, method, path, options['internal'], options['json'], tx.committed))
         if release_fails and path.endswith('/release'):
             raise PublicError('dependency_unavailable', 'Unavailable.', status=503)
         return {}
@@ -321,7 +325,8 @@ async def test_diagnosis_is_held_until_the_acceptance_is_committed(seam, monkeyp
     case = f"/internal/v1/service-cases/{r['snapshot']['source_id']}"
     (hold, release) = calls
     assert hold[:4] == ('service-operations', 'POST', case + '/hold', True) and hold[5] == 0
-    assert release[:4] == ('service-operations', 'POST', case + '/release', True) and release[5] > 0
+    assert release[:4] == ('service-operations', 'POST', case + '/release', True)
+    assert release[5] == tx.execute.await_count > 0
     assert hold[4] == {'operation': release[4]['operation'], 'assessment_id': r['snapshot']['assessment_id'],
                        'revision': r['snapshot']['assessment_revision']}
     original.current_source.assert_awaited_once()

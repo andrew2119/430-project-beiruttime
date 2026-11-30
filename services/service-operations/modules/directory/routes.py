@@ -62,8 +62,12 @@ async def replay(tx, actor, command, key, body):
     return digest, None
 
 
-async def record(tx, request, actor, command, key, digest, result, kind, recipient=False):
+async def remember(tx, actor, command, key, digest, result):
     await tx.execute('INSERT INTO directory_commands(actor_id,command,key,digest,result) VALUES($1,$2,$3,$4,$5::jsonb)', actor, command, key, digest, json.dumps(result))
+
+
+async def record(tx, request, actor, command, key, digest, result, kind, recipient=False):
+    await remember(tx, actor, command, key, digest, result)
     data = {'resource_id': result.get('id', result.get('organization_id')), 'revision': result['revision']}
     # A choice names the chosen business as its only recipient; never the customer.
     if recipient:
@@ -176,10 +180,11 @@ async def business_choices(organization_id: UUID, request: Request, limit: int =
             boundary = await tx.fetchrow('SELECT updated_at,id FROM directory_choices WHERE id=$1 AND organization_id=$2', after, organization_id)
             if boundary is None:
                 raise PublicError('invalid_cursor', 'Reload the list of customer choices.', status=422)
-        rows = await tx.fetch('''SELECT id,purpose,updated_at FROM directory_choices WHERE organization_id=$1
+        rows = await tx.fetch('''SELECT id,purpose,revision,updated_at FROM directory_choices WHERE organization_id=$1
             AND ($2::timestamptz IS NULL OR (updated_at,id) < ($2,$3::uuid)) ORDER BY updated_at DESC,id DESC LIMIT $4''',
             organization_id, boundary['updated_at'] if boundary else None, boundary['id'] if boundary else None, limit + 1)
-    items = [{'id': str(row['id']), 'purpose': row['purpose'], 'chosen_at': row['updated_at'].isoformat()} for row in rows[:limit]]
+    items = [{'id': str(row['id']), 'purpose': row['purpose'], 'revision': row['revision'],
+              'chosen_at': row['updated_at'].isoformat()} for row in rows[:limit]]
     return {'items': items, 'next_after': items[-1]['id'] if len(rows) > limit else None}
 
 
@@ -232,6 +237,20 @@ async def choose(body: Choice, request: Request, actor=Depends(principal), idemp
         row = await tx.fetchrow('SELECT * FROM directory_choices WHERE actor_id=$1 FOR UPDATE', actor.actor.subject_id)
         if (row['revision'] if row else 0) != body.expected_revision:
             raise PublicError('stale_revision', 'Reload your saved choice.', status=409)
+        if row:
+            # Every business's diagnosis of the request is locked, so a hold being placed is waited for and seen.
+            holds = await tx.fetch('SELECT held_until > clock_timestamp() AS held FROM service_case_diagnoses WHERE case_id=$1 FOR UPDATE', row['id'])
+            if any(hold['held'] for hold in holds):
+                raise PublicError('choice_held', 'A price for this request is being agreed. Try again in a minute.', status=409)
+            if all(row[name] == getattr(body, name) for name in ('organization_id', 'capability', 'purpose')):
+                # The same choice saved again is not told twice and leaves any diagnosis of it standing.
+                # A profile the business has edited since is only noted.
+                if row['profile_revision'] != body.profile_revision:
+                    row = await tx.fetchrow('UPDATE directory_choices SET profile_revision=$2 WHERE actor_id=$1 RETURNING *',
+                                            actor.actor.subject_id, body.profile_revision)
+                result = choice_result(row)
+                await remember(tx, actor.actor.subject_id, 'choose', idempotency_key, digest, result)
+                return result
         row = await tx.fetchrow('''INSERT INTO directory_choices(actor_id,id,organization_id,capability,purpose,revision,profile_revision)
             VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(actor_id) DO UPDATE SET organization_id=$3,capability=$4,purpose=$5,revision=$6,profile_revision=$7,updated_at=now() RETURNING *''',
             actor.actor.subject_id, row['id'] if row else uuid4(), body.organization_id, body.capability, body.purpose, body.expected_revision + 1, body.profile_revision)

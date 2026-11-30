@@ -1,10 +1,22 @@
-{
-  "route": "/inbox",
-  "file": "web/app/(inbox)/inbox/page.tsx",
-  "view": "web/features/inbox/canonical.tsx",
-  "kind": "reads",
-  "reason": "Rebuild the private inbox through its existing feature entry point.",
-  "content": "Current personal notices, preferences, pagination and stable command recovery.",
-  "read": "inbox",
-  "proof": "owed"
-}
+[
+  {
+    "route": "/inbox",
+    "file": "web/app/(inbox)/inbox/page.tsx",
+    "view": "web/features/inbox/canonical.tsx",
+    "kind": "reads",
+    "reason": "Rebuild the private inbox through its existing feature entry point.",
+    "content": "Current personal notices, preferences, pagination and stable command recovery.",
+    "read": "inbox",
+    "proof": "owed"
+  },
+  {
+    "route": "/inbox/email",
+    "file": "web/app/(inbox)/inbox/email/page.tsx",
+    "view": "web/features/inbox/email-records.tsx",
+    "kind": "reads",
+    "reason": "Show each inbox notice as a sample email that is never sent.",
+    "content": "Current personal notices written in English and Arabic, with the link each notice opens.",
+    "read": "inbox",
+    "proof": "owed"
+  }
+]
