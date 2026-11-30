@@ -10,7 +10,7 @@
     "_note": "Read from a cold page in Chromium with the browser cache empty and service workers blocked. Keys are the app's route names, the same names scripts/check-page-size.mjs reports; each is opened under every locale prefix. Image bytes count what the server sends for every image the page requests; offscreen images are images requested while wholly outside the screen at rest; data requests are the page's own fetch and XHR reads, not page prefetches or build files.",
     "locales": ["en", "ar"],
     "routes": {
-      "/": { "open": "", "imageBytes": 500000, "imageBytesEach": 100000, "offscreenImages": 0, "dataRequests": 10 },
+      "/watches": { "open": "/watches", "imageBytes": 500000, "imageBytesEach": 100000, "offscreenImages": 0, "dataRequests": 10 },
       "/about": { "open": "/about", "imageBytes": 500000, "imageBytesEach": 100000, "offscreenImages": 0, "dataRequests": 10 }
     }
   }
