@@ -36,6 +36,7 @@ export function SellerStock({id,cursor,onCursor}:{id:string;cursor:string;onCurs
      {watch.sale_mode==='auction'?<AuctionSummary id={watch.id}/>:<div><small className="discovery-help">{d.listingPrice}</small><strong className="discovery-listing-price">{watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):d.listingPriceUnstated}</strong></div>}
     </div>
    </Link>
+   <p className="discovery-help"><Link className="discovery-text-link" href={`/${locale}/operations/moderation?target_kind=listing&target_id=${encodeURIComponent(watch.id)}`} aria-label={`${locale==='ar'?'أبلغ عن هذا الإعلان':'Report this listing'}: ${watch.title}`}>{locale==='ar'?'أبلغ عن هذا الإعلان':'Report this listing'}</Link></p>
   </Card>)}</div>}
   {(cursor||next)&&<nav className="discovery-pagination" aria-label={t.stock}>{cursor&&<Button raised onClick={()=>move('')}>{t.first}</Button>}{next&&<Button raised onClick={()=>move(next)}>{t.more}</Button>}</nav>}
  </section>;
