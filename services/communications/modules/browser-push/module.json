@@ -5,12 +5,17 @@
     "fastapi",
     "asyncpg",
     "pydantic",
-    "cryptography"
+    "cryptography",
+    "httpx",
+    "PyJWT"
   ],
   "routes": [
     "mount.py:router"
   ],
   "migrations": [
     "migrations/L20_0001_browser_push.sql"
+  ],
+  "workers": [
+    "workers.py:deliver"
   ]
 }
