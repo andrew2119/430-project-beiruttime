@@ -26,6 +26,17 @@
     padding-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-4));
   }
   :root:has(.lab-panel) :where(.bt-shell) { padding-inline-end: calc(var(--lab-panel-size) + 2 * var(--bt-space-4)); }
+  /* The open tools bar stands on the row, so the band under the frame grows by the bar's own
+     height (the bar measures itself into --lab-bar-size). */
+  :root:has(.lab-bar) :where(.bt-shell) {
+    padding-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-2) + var(--lab-bar-size, 0px) + var(--bt-space-4));
+  }
+  /* The docked panel ends where the frame does, above the bar too. */
+  @media (min-width: 851px) {
+    :root:has(.lab-bar) :where(.lab-panel) {
+      inset-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-2) + var(--lab-bar-size, 0px) + var(--bt-space-4));
+    }
+  }
 
   :where(.lab-launch-row) {
     position: fixed; z-index: var(--bt-layer-window);

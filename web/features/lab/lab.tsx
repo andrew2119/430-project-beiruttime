@@ -175,7 +175,18 @@ function LabBar({ id, t, locale, onClose }: { id: string; t: Copy; locale: Local
   const changeLocale = useLocaleChange();
   const [review, setReview] = useState(false);
   const reviewId = useId();
-  return <section id={id} className="lab-bar" aria-label={t.bar}>
+  const box = useRef<HTMLElement>(null);
+  // The page keeps a band free under its frame as tall as the bar, so the bar covers nothing.
+  useLayoutEffect(() => {
+    const bar = box.current, root = document.documentElement;
+    if (!bar) return;
+    const measure = () => root.style.setProperty('--lab-bar-size', `${bar.getBoundingClientRect().height}px`);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(bar);
+    return () => { watch.disconnect(); root.style.removeProperty('--lab-bar-size'); };
+  }, []);
+  return <section ref={box} id={id} className="lab-bar" aria-label={t.bar}>
     <div className="lab-bar-row">
       <Button raised size="sm" onClick={() => setHidden(!progress.hidden)}>{progress.hidden ? t.showHowTo : t.hideHowTo}</Button>
       <Button raised size="sm" aria-expanded={review} aria-controls={reviewId} onClick={() => setReview(open => !open)}>{t.review}</Button>
