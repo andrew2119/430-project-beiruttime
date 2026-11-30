@@ -1,4 +1,4 @@
-import {expect,test,type Page,type TestInfo} from '@playwright/test';
+import {expect,test,type Locator,type Page,type TestInfo} from '@playwright/test';
 import {copy} from '../../../features/audit-references/copy';
 import {operationsTabRow,OPERATOR,serveOperations} from '../fixtures/operations';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
@@ -50,11 +50,12 @@ async function serveAudit(page:Page){
 const fits=(page:Page)=>expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),'no sideways scroll').toBeLessThanOrEqual(0);
 
 // Each picture is taken at the desktop size and again at phone width, where the page must not scroll sideways.
-async function shot(page:Page,info:TestInfo,name:string,fullPage=true){
+async function shot(page:Page,info:TestInfo,name:string,fullPage=true,at?:Locator){
  const wide=page.viewportSize()!;
  for(const [suffix,size] of [['',wide],['-390',{width:390,height:844}]] as const){
   await page.setViewportSize(size);
   await fits(page);
+  await at?.evaluate(node=>node.scrollIntoView({block:'center'}));
   await page.screenshot({path:`test-results/shots/${info.project.name}/${name}${suffix}.png`,animations:'disabled',fullPage});
  }
  await page.setViewportSize(wide);
@@ -102,6 +103,7 @@ for(const {locale,theme} of PREFERENCES){
   expect(Date.parse(listing().get('before')!)-Date.parse(listing().get('after')!),'thirty days').toBe(30*86400000);
   await fits(page);
   await shot(page,info,`audit-history-${locale}-${theme}`);
+  await shot(page,info,`audit-records-${locale}-${theme}`,false,reviews);
   await reviews.getByRole('button',{name:t.details}).nth(1).click();
   const details=page.getByRole('dialog');
   await expect(details).toContainText(uuid(23));
