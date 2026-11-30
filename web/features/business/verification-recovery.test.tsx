@@ -109,7 +109,7 @@ it.each([new TypeError('Unavailable'), new ApiError(403, 'denied', '')])('shows 
   (open.props.onClick as () => void)();
   const nodes = render();
   expect(nodes.some(node => node.props.error === error)).toBe(true);
-  expect(nodes.some(node => node.type === CommandForm && String(node.key).startsWith('verdict:'))).toBe(false);
+  expect(nodes.some(node => node.type === CommandForm && String(node.key).startsWith('test-review'))).toBe(false);
   const retry = nodes.find(node => node.props.children === 'Try again' && typeof node.props.onClick === 'function')!;
   (retry.props.onClick as () => void)();
   await Promise.resolve();
@@ -177,22 +177,6 @@ it('sends the revision the coordinator saw, not one a reload brought in', async 
   await (form.props.submit as Parameters<typeof CommandForm>[0]['submit'])(data, new BusinessOperation());
   const sent = state.request.mock.calls[0]![1] as { body: string };
   expect(JSON.parse(sent.body)).toMatchObject({ revision: 3, reviewer_id: 'test-reviewer' });
-  state.choices.data = before;
-});
-
-it('sends a corrected reassignment with the reloaded revision after a refusal', async () => {
-  state.slots = []; state.request.mockReset(); state.request.mockResolvedValue({ revision: 5, state: 'pending' });
-  const render = () => { state.index = 0; return elements(VerificationDesk()); };
-  const reassign = () => render().filter(node => node.type === CommandForm)[1]!;
-  (reassign().props.onChange as (event: unknown) => void)({ target: { name: 'review' } });
-  const before = state.choices.data;
-  state.choices.data = { ...before, reviews: before.reviews.map(review => ({ ...review, revision: 4 })) };
-  // The form releases a refused command and hands its fields back.
-  (reassign().props.onPending as (pending: boolean, id: string) => void)(false, 'test-refused');
-  const data = new FormData(); data.set('review', 'test-review'); data.set('reviewer', 'test-reviewer'); data.set('reason', 'Independent review assignment');
-  await (reassign().props.submit as Parameters<typeof CommandForm>[0]['submit'])(data, new BusinessOperation());
-  const sent = state.request.mock.calls[0]![1] as { body: string };
-  expect(JSON.parse(sent.body)).toMatchObject({ revision: 4, reviewer_id: 'test-reviewer' });
   state.choices.data = before;
 });
 

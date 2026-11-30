@@ -111,6 +111,8 @@ class Transaction:
         self.fetchval = AsyncMock(return_value=NOW)
         self.execute = AsyncMock()
         self.fetchrow = AsyncMock(side_effect=self.result)
+        # How many writes the latest transaction that ended without error had made.
+        self.committed = 0
 
     async def result(self, sql, *args):
         if sql.startswith('UPDATE'):
@@ -121,7 +123,9 @@ class Transaction:
     async def __aenter__(self):
         return self
 
-    async def __aexit__(self, *args):
+    async def __aexit__(self, kind, *args):
+        if kind is None:
+            self.committed = self.execute.await_count
         return False
 
 
@@ -291,9 +295,56 @@ async def test_missing_serialized_authorization_denies_without_write(seam, monke
     _, tx, p, request = seam
     original = load('repair_routes_unavailable', 'services/pricing/modules/repair-quotes/routes.py')
     monkeypatch.setattr(routes, 'source_authorization', original.source_authorization)
+    unavailable = PublicError('dependency_unavailable', 'Unavailable.', status=503)
+    monkeypatch.setattr(original.peers, 'call', AsyncMock(side_effect=unavailable))
     with pytest.raises(PublicError) as error:
         await routes.decide(QUOTE, AcceptQuote.model_validate(FIXTURE['accept']), request, p, 'repair-no-fence', accepting=True)
     assert error.value.code == 'dependency_unavailable'
+    tx.execute.assert_not_awaited()
+    original.peers.call.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('release_fails', [False, True])
+async def test_diagnosis_is_held_until_the_acceptance_is_committed(seam, monkeypatch, release_fails):
+    r, tx, p, request = seam
+    original = load('repair_routes_held', 'services/pricing/modules/repair-quotes/routes.py')
+    calls = []
+
+    async def peer(_request, service, method, path, **options):
+        calls.append((service, method, path, options['internal'], options['json'], tx.committed))
+        if release_fails and path.endswith('/release'):
+            raise PublicError('dependency_unavailable', 'Unavailable.', status=503)
+        return {}
+
+    monkeypatch.setattr(original.peers, 'call', peer)
+    monkeypatch.setattr(original, 'current_source', AsyncMock(return_value=source(r['snapshot'])))
+    monkeypatch.setattr(routes, 'source_authorization', original.source_authorization)
+    result = await routes.decide(QUOTE, AcceptQuote.model_validate(FIXTURE['accept']), request, p, 'repair-held', accepting=True)
+    assert result['quote']['state'] == 'accepted'
+    case = f"/internal/v1/service-cases/{r['snapshot']['source_id']}"
+    (hold, release) = calls
+    assert hold[:4] == ('service-operations', 'POST', case + '/hold', True) and hold[5] == 0
+    assert release[:4] == ('service-operations', 'POST', case + '/release', True)
+    assert release[5] == tx.execute.await_count > 0
+    assert hold[4] == {'operation': release[4]['operation'], 'assessment_id': r['snapshot']['assessment_id'],
+                       'revision': r['snapshot']['assessment_revision']}
+    original.current_source.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_changed_source_under_the_hold_releases_it_and_writes_nothing(seam, monkeypatch):
+    r, tx, p, request = seam
+    original = load('repair_routes_released', 'services/pricing/modules/repair-quotes/routes.py')
+    peer = AsyncMock(return_value={})
+    monkeypatch.setattr(original.peers, 'call', peer)
+    changed = PublicError('source_changed', 'Changed.', status=409)
+    monkeypatch.setattr(original, 'current_source', AsyncMock(side_effect=changed))
+    monkeypatch.setattr(routes, 'source_authorization', original.source_authorization)
+    with pytest.raises(PublicError) as error:
+        await routes.decide(QUOTE, AcceptQuote.model_validate(FIXTURE['accept']), request, p, 'repair-moved', accepting=True)
+    assert error.value.code == 'source_changed'
+    assert [call.args[3].rsplit('/', 1)[1] for call in peer.await_args_list] == ['hold', 'release']
     tx.execute.assert_not_awaited()
 
 

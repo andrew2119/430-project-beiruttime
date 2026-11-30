@@ -24,12 +24,6 @@ import {
   useCopy,
   Workspace,
 } from "./components";
-const DECIDED: readonly string[] = ["approved", "rejected", "suspended"];
-/** A decision is chosen from the menu; an empty menu is answered here, before any request. */
-function chosen(state: string) {
-  if (!state) throw new ApiError(422, "decision_required", "");
-  return state;
-}
 export default function VerificationDesk() {
   const t = useCopy(),
     locale = useLocale(),
@@ -112,7 +106,7 @@ export default function VerificationDesk() {
             ))}
           </ul>
         )}
-        <Button disabled={busy} onClick={() => { reload(); if (selected) { void detail.refetch(); void evidence.refetch(); } }}>{t.reload}</Button>
+        <Button disabled={busy} onClick={reload}>{t.reload}</Button>
         {query.data && !query.isError && <PageControls answer={query.data} change={setPage} disabled={busy} />}
       </Card>
     {busy && !currentDetail ? <PendingRecovery hideReference recovery={recovery} onPending={onPending} refresh={() => void detail.refetch()} /> : null}
@@ -177,30 +171,23 @@ export default function VerificationDesk() {
                   </li>
                 ))}
               </ul>
-              {DECIDED.includes(currentDetail.state) && <>
-                <h3>{t.outcome}</h3>
-                <p>{t[currentDetail.state]}</p>
-              </>}
-              {/* A decided review can still be changed (an approval can be suspended); the form stays
-                  mounted across re-reads so a refused answer and the typed reason survive a reload. */}
               <CommandForm
                 hideReference
-                key={`verdict:${selected}`}
+                key={`${selected}:${currentDetail.revision}:${currentDetail.application_revision}`}
                 disabled={busy} onPending={onPending}
                 onComplete={() => { reload(); void detail.refetch(); }}
                 submit={(data, operation) => operation.membership(`/v1/private-reviews/${selected}/verdict`, {
                   revision: currentDetail.revision,
                   application_revision: currentDetail.application_revision,
-                  state: chosen(text(data, "state")), reason: text(data, "reason"),
+                  state: text(data, "state"), reason: text(data, "reason"),
                 })}
               >
                 <Select
                   name="state"
                   label={t.decision}
-                  defaultValue=""
-                  options={[{ value: "", label: t.chooseDecision }, ...(
+                  options={(
                     ["correction", "approved", "rejected", "suspended"] as const
-                  ).map((state) => ({ value: state, label: t[state] }))]}
+                  ).map((state) => ({ value: state, label: t[state] }))}
                 />
                 <Field
                   name="reason"
@@ -211,7 +198,7 @@ export default function VerificationDesk() {
               </CommandForm>
               <h3>{t.history}</h3>
               <DecisionHistory
-                key={`history:${selected}:${currentDetail.revision}`}
+                key={`${selected}:${currentDetail.revision}`}
                 reviewId={selected}
                 items={currentDetail.history}
                 before={currentDetail.history_before_revision}
@@ -259,9 +246,7 @@ export default function VerificationDesk() {
           ) : !busy && !reviewers.length ? (
             <BusinessEmpty text={t.noReviewers} />
           ) : (
-            <CommandForm hideReference disabled={busy}
-              // A released command, saved or refused, forgets the revisions seen for it, so a corrected attempt reads the current ones.
-              onPending={(pending, id, operation) => { onPending(pending, id, operation); if (!pending) setSeen(null); }}
+            <CommandForm hideReference disabled={busy} onPending={onPending}
               onChange={(event) => { if ((event.target as unknown as { name?: string }).name === "review" || !seen) setSeen(choices.reviews); }}
               onComplete={() => { setSeen(null); setSelected(""); reload(); }}
               submit={(data, operation) => {

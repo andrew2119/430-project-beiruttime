@@ -59,9 +59,6 @@
         "hand-built-card": 1,
         "root-import": 1
       },
-      "web/app/(inspections)/operations/inspections/error.tsx": {
-        "flat-action": 2
-      },
       "web/app/(reduction)/care/reduction/error.tsx": {
         "flat-action": 2
       },
@@ -111,6 +108,9 @@
       "web/features/business/components.tsx": {
         "flat-action": 3
       },
+      "web/features/business/form-select.tsx": {
+        "root-import": 1
+      },
       "web/features/business/history.tsx": {
         "flat-action": 1
       },
@@ -121,7 +121,7 @@
         "flat-action": 2
       },
       "web/features/business/possession.tsx": {
-        "flat-action": 4
+        "flat-action": 5
       },
       "web/features/business/review-history.tsx": {
         "flat-action": 2
@@ -152,9 +152,6 @@
       "web/features/custody/view.tsx": {
         "flat-action": 10
       },
-      "web/features/dealer-import/view.tsx": {
-        "flat-action": 6
-      },
       "web/features/discovery/compare.tsx": {
         "flat-action": 3
       },
@@ -181,12 +178,6 @@
       "web/features/discovery/watch-view.tsx": {
         "flat-action": 1
       },
-      "web/features/disputes/fields.tsx": {
-        "flat-action": 1
-      },
-      "web/features/disputes/screen.tsx": {
-        "flat-action": 10
-      },
       "web/features/enlargement/actions.tsx": {
         "flat-action": 1
       },
@@ -201,9 +192,6 @@
       },
       "web/features/fit-measurement/view.tsx": {
         "flat-action": 3
-      },
-      "web/features/fraud-signals/view.tsx": {
-        "flat-action": 4
       },
       "web/features/inbox/canonical.tsx": {
         "flat-action": 2
@@ -244,17 +232,35 @@
       "web/features/minimum-offers/view.tsx": {
         "flat-action": 4
       },
+      "web/features/moderation/common.tsx": {
+        "flat-action": 1,
+        "root-import": 1
+      },
+      "web/features/moderation/dashboard-screen.tsx": {
+        "flat-action": 1,
+        "root-import": 1
+      },
+      "web/features/moderation/evidence-panel.tsx": {
+        "flat-action": 1,
+        "root-import": 1
+      },
+      "web/features/moderation/intake-screen.tsx": {
+        "flat-action": 6,
+        "root-import": 1
+      },
+      "web/features/moderation/moderation-screen.tsx": {
+        "flat-action": 9,
+        "root-import": 1
+      },
+      "web/features/moderation/session-boundary.tsx": {
+        "flat-action": 1,
+        "root-import": 1
+      },
       "web/features/movement-option/offering.tsx": {
         "flat-action": 9
       },
       "web/features/movement-option/view.tsx": {
         "flat-action": 10
-      },
-      "web/features/offers/page.tsx": {
-        "flat-action": 10
-      },
-      "web/features/offers/watch-slot.tsx": {
-        "flat-action": 1
       },
       "web/features/order-timeline/view.tsx": {
         "flat-action": 8

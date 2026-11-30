@@ -106,7 +106,7 @@
   "approved": "Approved",
   "rejected": "Rejected",
   "correction": "Correction requested",
-  "assigned": "Reviewer assigned",
+  "assigned": "Assigned",
   "verdict": "Record reasoned verdict",
   "decision": "Decision",
   "reload": "Reload current records",
@@ -119,7 +119,6 @@
   "operationHelp": "An uncertain result stays pending. Recover or retry this exact action. Reload current facts before starting a different action.",
   "recoverAction": "Recover result",
   "newAction": "Start another action",
-  "savedHelp": "Saved. Start another action when you are ready.",
   "responsible": "Responsible person",
   "followUp": "Follow-up due",
   "listingProof": "Listing possession proof",
@@ -198,9 +197,5 @@
   "businessNameUnavailable": "Business name unavailable",
   "businessNamesFailed": "Business names did not load",
   "businessNamesFailedBody": "Try again to choose a business.",
-  "accountReference": "Account reference",
-  "editRetry": "Edit and try again",
-  "outcome": "Outcome",
-  "chooseDecision": "Choose a decision",
-  "decisionRequired": "Choose a decision before saving."
+  "accountReference": "Account reference"
 }

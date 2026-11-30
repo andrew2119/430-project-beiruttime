@@ -1,6 +1,93 @@
-.aw-card, .aw-find, .aw-fields, .aw-history, .aw-entry { display: grid; gap: var(--bt-gap-row); min-inline-size: 0; overflow-wrap: anywhere; }
-.aw-find, .aw-entry { gap: var(--bt-gap-group); justify-items: start; }
-.aw-find > .bt-field { justify-self: stretch; }
-.aw-fields { margin: 0; padding: 0; border: 0; }
-.aw-card p, .aw-history h2 { margin: 0; }
-.aw-actions { display: flex; flex-wrap: wrap; gap: var(--bt-gap-group); }
+.bt-work-jobs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-3);
+  min-inline-size: 0;
+}
+.bt-work-jobs ul {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: 0;
+  list-style: none;
+}
+.bt-work-job {
+  display: grid;
+  gap: var(--ds-space-1);
+  justify-items: start;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.bt-work-history,
+.bt-work-history .bt-card {
+  display: grid;
+  gap: var(--ds-space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.bt-work-lines {
+  display: grid;
+  gap: var(--ds-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-work-lines li {
+  margin: 0;
+}
+.bt-work-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+.bt-work-arrival {
+  display: grid;
+  gap: var(--ds-space-2);
+  justify-self: stretch;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bt-work-steps {
+  display: grid;
+  gap: var(--ds-space-2);
+  padding-inline-start: var(--ds-space-4);
+  overflow-wrap: anywhere;
+}
+.bt-work-quality {
+  display: grid;
+  gap: var(--ds-space-3);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.bt-work-quality fieldset {
+  display: grid;
+  gap: var(--ds-space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bt-work-quality > button,
+.bt-work-quality fieldset > button {
+  justify-self: start;
+}
+.bt-work-quality .bt-card,
+.bt-work-opened > .bt-card {
+  display: grid;
+  gap: var(--ds-space-2);
+}
+.bt-work-opened > .bt-card > button {
+  justify-self: start;
+}
+/* Focus moves here by script to bring the opened job into view; Tab never stops on it. */
+.bt-work-opened:focus-visible {
+  outline: none;
+}
+
+/* The job list, the work form and the history stand apart from one another. */
+.bt-work-form {
+  display: grid;
+  gap: var(--ds-space-3);
+  min-inline-size: 0;
+}

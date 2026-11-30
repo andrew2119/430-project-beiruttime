@@ -4,5 +4,6 @@
 .l12-list li + li { border-block-start: 1px solid var(--border); }
 .l12-name { display: grid; flex: 1 1 14rem; min-inline-size: 0; overflow-wrap: anywhere; }
 .l12-name span { color: var(--muted-foreground); font-size: .8125rem; }
+.l12-outcome { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .l12-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); }
 nav.l12-actions { padding-block-start: var(--ds-space-3); }
