@@ -30,7 +30,7 @@ function PageSearch({label, placeholder, value, onChange, clearLabel}: NonNullab
   return <div role="search" aria-label={label} className="hx-search">
     <label><Search className="pg-search-icon pointer-events-none absolute top-1/2 -translate-y-1/2" aria-hidden="true"/><span className="sr-only">{label}</span>
       <input type="text" enterKeyHint="search" autoComplete="off" className="pg-search-field" placeholder={placeholder} value={value} onChange={e=>onChange(e.target.value)}/></label>
-    {value !== '' && <ClearButton variant="ghost" size="icon-sm" aria-label={clearLabel} className="pg-search-clear absolute top-1/2 -translate-y-1/2" onClick={()=>onChange('')}><X aria-hidden="true"/></ClearButton>}
+    {value !== '' && <ClearButton raised variant="outline" size="icon-sm" aria-label={clearLabel} className="pg-search-clear absolute top-1/2 -translate-y-1/2" onClick={()=>onChange('')}><X aria-hidden="true"/></ClearButton>}
   </div>;
 }
 export function PageLayout({ children, className }: { children: ReactNode; className?: string }) { return <div className={cn('pg-list-page',className)}>{children}</div>; }
