@@ -1,4 +1,5 @@
 'use client';
+import { labSignal } from '@/features/lab/signal';
 import { useEffect, useReducer, useState, type ReactNode } from 'react';
 import { requestReference } from './reference';
 import { useSearchParams } from 'next/navigation';
@@ -149,7 +150,7 @@ export function WorkForm({ fingerprint, organization, canWrite = false, initialJ
         operation=>operationRead(fingerprint,organization,operation),
         error=>error instanceof ApiError && (error.status===401 || error.status===403 || error.status===422 || error.details.not_applied===true));
       setStatus(answer.state);
-      if (answer.state !== 'pending') { dispatch({type:'acknowledged',operation:answer.operation_id}); void context.refetch(); void history.refetch(); }
+      if (answer.state !== 'pending') { labSignal('job-step-saved'); dispatch({type:'acknowledged',operation:answer.operation_id}); void context.refetch(); void history.refetch(); }
       void quality.refetch();
     } catch (error) {
       // A refusal the service kept ends this operation; an outage keeps it for a retry with the same reference.

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Deal } from '@/features/live-deals/tracking';
+import type { LabAction } from './signal';
 import type { LabStep, SampleSeat } from './types';
 
 /** Tour progress lives in this browser's local storage, so every sample tab of one browser
@@ -96,4 +97,9 @@ export function routeDoes(step: LabStep, path: string): boolean {
 /** Whether a pop-up of this kind does the step. */
 export function popupDoes(step: LabStep, kind: Deal['kind']): boolean {
   return step.done.kind === 'popup' && step.done.deal === kind;
+}
+
+/** Whether the site confirming this action does the step. */
+export function actionDoes(step: LabStep, action: LabAction): boolean {
+  return step.done.kind === 'action' && step.done.action === action;
 }

@@ -1,4 +1,5 @@
 'use client';
+import { labSignal } from '@/features/lab/signal';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import { Gavel } from 'lucide-react';
 import {usePathname} from 'next/navigation';
@@ -141,6 +142,7 @@ function MaximumFormForBuyer({form,session}:{form:FormProps;session:ReturnType<t
       const result=await sendMaximum(auctionId,pending,signal);
       if(epoch!==generation.current||pending.owner!==session.fingerprint) return;
       if(result.status==='succeeded') {
+        labSignal('bid-placed');
         settle('acknowledged');setValue('');onRefresh();
         const receipts=pending.after!==undefined&&result.accepted_sequence!==undefined?{after:pending.after,through:result.accepted_sequence}:undefined;
         onSaved?.(pending.amount_minor,result.current_minor,receipts);

@@ -23,7 +23,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'As the operator, open the seller checks, read the application and approve it with a short note.', ar: 'بصفتك المشرف، افتح طلبات البائعين، واقرأ الطلب، ثم وافق عليه مع ملاحظة قصيرة.' },
     sample: operator,
     path: '/operations/verification',
-    done: { kind: 'route', path: '/operations/verification' },
+    done: { kind: 'action', action: 'decision-recorded' },
   },
   {
     id: 'seller-sees-approval',
@@ -55,7 +55,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'Review the fees, enter a bid at or above the minimum and place it. You should see that you are the highest bidder.', ar: 'راجع الرسوم، وأدخل مزايدة تساوي الحد الأدنى أو أكثر، ثم قدّمها. سترى أنك صاحب أعلى مزايدة.' },
     sample: buyer,
     path: `/watches/${id.auctionWatch}`,
-    done: { kind: 'route', path: `/watches/${id.auctionWatch}` },
+    done: { kind: 'action', action: 'bid-placed' },
   },
   {
     id: 'auction-outbid',
@@ -63,7 +63,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'As the second buyer, place a higher bid on the same watch. You should become the highest bidder.', ar: 'بصفتك المشتري الثاني، قدّم مزايدة أعلى على الساعة نفسها. ستصبح صاحب أعلى مزايدة.' },
     sample: rival,
     path: `/watches/${id.auctionWatch}`,
-    done: { kind: 'route', path: `/watches/${id.auctionWatch}` },
+    done: { kind: 'action', action: 'bid-placed' },
   },
   {
     id: 'auction-outbid-notice',
@@ -87,7 +87,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'Pay with the practice payment; no money moves. You should see Paid and your receipt.', ar: 'ادفع بالدفع التجريبي، ولا تنتقل أي أموال. سترى «مدفوع» وإيصالك.' },
     sample: buyer,
     path: '/orders',
-    done: { kind: 'route', path: '/orders/', prefix: true },
+    done: { kind: 'action', action: 'payment-made' },
   },
   {
     id: 'shop-sees-order',
@@ -103,7 +103,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'Enter your price on a dealer’s watch and send the offer. You should see it waiting for the dealer.', ar: 'أدخل السعر الذي تقترحه على ساعة لدى تاجر وأرسل العرض. سترى أنه بانتظار رد التاجر.' },
     sample: buyer,
     path: `/watches/${id.offerWatch}`,
-    done: { kind: 'popup', deal: 'offer-made' },
+    done: { kind: 'action', action: 'offer-sent' },
   },
   {
     id: 'dealer-answers',
@@ -111,7 +111,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'As the shop staff, pick the shop at the top of Offers, then accept, counter or decline. The buyer’s tab shows the answer as it happens.', ar: 'بصفتك موظف المتجر، اختر المتجر أعلى صفحة العروض، ثم اقبل أو قدّم عرضًا مقابلًا أو ارفض. يظهر الرد في نافذة المشتري فورًا.' },
     sample: staff,
     path: '/offers',
-    done: { kind: 'popup', deal: 'offer-answered' },
+    done: { kind: 'action', action: 'offer-answered' },
   },
   {
     id: 'live-deal-popup',
@@ -151,7 +151,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'As the shop staff, open the work list, mark the watch received and record the work step.', ar: 'بصفتك موظف المتجر، افتح قائمة الأعمال، وسجّل استلام الساعة، ثم سجّل خطوة العمل.' },
     sample: staff,
     path: '/business/work',
-    done: { kind: 'route', path: '/business/work' },
+    done: { kind: 'action', action: 'job-step-saved' },
   },
   {
     id: 'business-job-quality',
@@ -159,7 +159,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'As a second staff member, check the finished work and pass it. You should see the job move to ready.', ar: 'بصفتك موظفًا ثانيًا، افحص العمل المنجز واعتمده. سترى العمل ينتقل إلى «جاهز».' },
     sample: staff,
     path: '/business/quality',
-    done: { kind: 'route', path: '/business/quality' },
+    done: { kind: 'action', action: 'job-step-saved' },
   },
   {
     id: 'care-history',
@@ -175,7 +175,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'Open the inspections assigned to you, record the result for the privately sold watch and send it.', ar: 'افتح الفحوصات المسندة إليك، وسجّل نتيجة فحص الساعة المبيعة بشكل خاص، ثم أرسلها.' },
     sample: operator,
     path: '/operations/inspections',
-    done: { kind: 'popup', deal: 'inspection' },
+    done: { kind: 'action', action: 'inspection-recorded' },
   },
   {
     id: 'auction-exceptions',
@@ -191,7 +191,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'On the sample watch, press Report, choose a reason and send it. You should see that your report was received.', ar: 'على الساعة التجريبية، اضغط «إبلاغ»، واختر السبب، ثم أرسل. سترى أن بلاغك وصل.' },
     sample: buyer,
     path: `/watches/${id.reportWatch}`,
-    done: { kind: 'route', path: `/watches/${id.reportWatch}` },
+    done: { kind: 'action', action: 'report-sent' },
   },
   {
     id: 'operator-handles-report',
@@ -199,7 +199,7 @@ export const tourSteps: readonly LabStep[] = [
     line: { en: 'As the operator, claim the case, run the fraud check and record a decision.', ar: 'بصفتك المشرف، تولَّ الحالة، وشغّل فحص الاحتيال، ثم سجّل قرارك.' },
     sample: operator,
     path: '/operations/moderation',
-    done: { kind: 'route', path: '/operations/fraud-signals' },
+    done: { kind: 'action', action: 'decision-recorded' },
   },
   {
     id: 'inbox',

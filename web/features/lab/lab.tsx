@@ -10,7 +10,8 @@ import { sampleTabHref, useHeldSampleTab } from '@/features/identity/sample-acco
 import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/popup-event';
 import { LAB_COPY } from './copy';
 import { forgetLabKey, keepLabKey, useLabKey } from './key';
-import { barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick, useProgress } from './progress';
+import { actionDoes, barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick, useProgress } from './progress';
+import { hearLabSignals } from './signal';
 import { reviewItems, tourSteps } from './tour';
 import type { LabStep, ReviewItem, SampleSeat } from './types';
 import './lab.css';
@@ -47,6 +48,12 @@ export function Lab() {
     window.addEventListener(LIVE_POPUP_SHOWN, hear);
     return () => window.removeEventListener(LIVE_POPUP_SHOWN, hear);
   }, []);
+  // An action ticks its step only in the tab of the person the step is for, so the rival's bid
+  // never ticks the buyer's bid step.
+  useEffect(() => hearLabSignals(action => {
+    const step = currentStep(tourSteps, readProgress());
+    if (step && seatFits(step, seat.current) && actionDoes(step, action)) tick(tourSteps, step.id);
+  }), []);
 
   return <div className="lab" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} data-lab="">
     {!progress.hidden && <TourPanel t={t} locale={locale}/>}

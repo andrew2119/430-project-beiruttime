@@ -1,4 +1,5 @@
 'use client';
+import { labSignal } from '@/features/lab/signal';
 import './styles.css';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -131,7 +132,7 @@ function Assessment({access,item,back,deny}:{access:string;item:Assignment;back:
       {data && recorded && recorded !== 'failed' && !again && <div className="inspection-actions"><Button raised variant="outline" onClick={()=>{setSaved(undefined);setAgain(true);}}>{t.newResult}</Button></div>}
       {data && <EvidenceCard access={access} workspace={data} canUpload={form && !frozen && !read.error} changed={retry} deny={deny}/>}
       {data && form && <InspectionForm access={access} workspace={data} available={!read.error && !read.isFetching} refresh={retry} deny={deny} freeze={setFrozen}
-        done={receipt=>{setSaved(receipt);setAgain(false);setFrozen(false);retry();}}/>}
+        done={receipt=>{labSignal('inspection-recorded');setSaved(receipt);setAgain(false);setFrozen(false);retry();}}/>}
     </>}
   </>;
 }

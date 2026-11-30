@@ -1,4 +1,5 @@
 import type { Deal } from '@/features/live-deals/tracking';
+import type { LabAction } from './signal';
 import type { SampleRole, SampleSet } from '@/features/identity/sample-accounts';
 
 /** Words written in both languages. */
@@ -7,10 +8,12 @@ export type Bilingual = { en: string; ar: string };
 /** How a step knows it happened.
  * `route`: the page reached; `path` has no locale prefix and matches exactly, or as a prefix
  * when `prefix` is set (`/offers/` reaches any one offer).
- * `popup`: the live pop-up showed news of this kind on any sample tab of this browser. */
+ * `popup`: the live pop-up showed news of this kind on any sample tab of this browser.
+ * `action`: the site confirmed this action worked in a tab of this browser (see ./signal.ts). */
 export type DoneSignal =
   | { kind: 'route'; path: string; prefix?: boolean }
-  | { kind: 'popup'; deal: Deal['kind'] };
+  | { kind: 'popup'; deal: Deal['kind'] }
+  | { kind: 'action'; action: LabAction };
 
 /** Who the step's button signs in as: one sample set's role. */
 export type SampleSeat = { set: SampleSet; role: SampleRole };

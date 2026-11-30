@@ -1,4 +1,5 @@
 'use client';
+import { labSignal } from '@/features/lab/signal';
 import { useState } from 'react';
 import { Button, Card, Input, Textarea, State, Skeleton, Segmented, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
@@ -56,6 +57,7 @@ export default function Quality({ fingerprint, organization, job, standing, disa
     setAttempt(body); setBusy(true); setProblem('');
     try {
       await sendCheck(fingerprint, organization, job, body);
+      labSignal('job-step-saved');
       setAttempt(''); setEntry(blank); setStarted(null);
     } catch (error) {
       // A refusal ends this check with nothing recorded; a lost or failed answer keeps it for another try.
