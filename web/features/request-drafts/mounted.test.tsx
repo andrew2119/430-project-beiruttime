@@ -73,7 +73,7 @@ vi.mock('./api', () => ({ draftApi: {
 } }));
 vi.mock('@beirut-time/ui', () => {
   const Box = ({children}:{children?:ReactNode}) => <div>{children}</div>;
-  return { BidiReference:({children}:{children?:ReactNode})=><bdi>{children}</bdi>, Card:Box, StatusBadge:Box, ButtonLink:Box,
+  return { Card:Box, StatusBadge:Box, ButtonLink:Box,
     Button:({children,onClick,disabled,type}:{children?:ReactNode;onClick?:()=>void;disabled?:boolean;type?:'submit'})=><button onClick={onClick} disabled={disabled} type={type}>{children}</button>,
     Input:({value}:{value:string})=><input value={value} readOnly/>, Textarea:({value}:{value:string})=><textarea value={value} readOnly/>,
     State:({body,children}:{body:string;children?:ReactNode})=><div>{body}{children}</div>,

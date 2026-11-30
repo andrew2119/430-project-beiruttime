@@ -15,4 +15,5 @@ Each public part has a usage doc beside its source; this index lists them.
 | [`RangeCalendar`](range-calendar.md) | A month grid for picking a first and a last day, with the range drawn as one band between them. |
 | [`Segmented`](segmented.md) | The one toggle and tab row: a raised bar of options with one thumb that slides under the current one. |
 | [`useMountFocus`](mount-focus.md) | A callback ref that moves focus to an element the moment it appears, once. |
+| [`Verbatim`](isolate.md) | Text set apart from the sentence around it, so it reads whole in either language. |
 <!-- index:end -->

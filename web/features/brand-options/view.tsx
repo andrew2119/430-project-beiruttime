@@ -3,8 +3,8 @@ import { PageHeader, PageLayout } from '@/shell/page-header';
 import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Radio, Skeleton, AnimatedList, Textarea, State } from '@beirut-time/ui';
-import { formatUsd, Segmented } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Input, Select, Label, Radio, Skeleton, AnimatedList, Textarea, State } from '@beirut-time/ui';
+import { formatUsd, Segmented, Figure, Verbatim, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
 import { CircleDot, Gem, Layers, Palette } from 'lucide-react';
 import type { Brand, Component, Configuration, EngravingDetails, Kind, Localized, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
@@ -43,7 +43,7 @@ const retrySlowRead = (failures:number,error:Error) => failures<2&&error instanc
 const engravingOnly = (brand:Brand) => !!brand.option_kinds?.length&&brand.option_kinds.every(kind=>kind==='engraving');
 function priceText(price:number|null, locale:'en'|'ar', t:Copy) {
   if(price===null)return t.quoted;
-  return price===0?t.included:<BidiReference>{'+'+formatUsd(price,locale)}</BidiReference>;
+  return price===0?t.included:<Figure>{'+'+formatUsd(price,locale)}</Figure>;
 }
 function Swatch({value}:{value:unknown}) {
   return typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;
@@ -140,7 +140,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const prices = choices.map(choice=>priceChange(choice.kind,choice.details));
   const total = prices.reduce<number>((sum,price)=>sum+(price??0),0), partlyQuoted=prices.includes(null);
   // With only quoted choices there is no price change to add up, so the total says it waits for the quote.
-  const totalText = prices.length&&prices.every(price=>price===null)?t.quoted:<BidiReference>{'+'+formatUsd(total,locale)}</BidiReference>;
+  const totalText = prices.length&&prices.every(price=>price===null)?t.quoted:<Figure>{'+'+formatUsd(total,locale)}</Figure>;
   const appearance = previewAppearance(choices);
   // The case-back text the buyer is typing, else the saved one; the 3D watch turns to its back to show it.
   const engraving = choices.find(choice=>choice.kind==='engraving')?.text ?? '';
@@ -240,7 +240,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const reference=unread instanceof ApiError?unread.requestId:'';
   // After a retry that fails again, say so, keep the retry and offer the pages that are open.
   const outage=failedRead&&failedRead.errorUpdateCount>1?<div role="alert"><State kind="error" title={t.outTitle} body={t.outBody}>
-    {reference&&<p>{t.supportReference}: <BidiReference>{reference}</BidiReference></p>}
+    {reference&&<p>{t.supportReference}: <Verbatim>{reference}</Verbatim></p>}
     <Button raised variant="outline" onClick={retry}>{t.retry}</Button>
     {hasRoute('/custom-requests')&&<ButtonLink chonk variant="outline" href={`/${locale}/custom-requests`}>{t.privateRequests}</ButtonLink>}
     <ButtonLink chonk variant="outline" href={`/${locale}/services`}>{t.officialCare}</ButtonLink>
@@ -319,7 +319,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
               }}</AnimatedList>
             </fieldset>)}
           </>}
-          {activePart==='dial'&&groups.some(group=>group.kind==='dial')&&<section className="bo-reference"><h2>{t.privateReference}</h2><p id="bo-reference-help">{t.referenceHelp}</p>{ack&&fingerprint&&<><Input name="private_dial_reference" ref={fileInput} type="file" accept="image/png" disabled={busy||references.length>=3} aria-label={t.upload} aria-describedby="bo-reference-help" onChange={e=>{void upload(e.target.files?.[0]);}}/><p>{t.references}: <BidiReference>{references.length} / 3</BidiReference></p><div className="bo-private-images">{references.map(id=><PrivateReference key={id} configurationId={ack.id} referenceId={id} label={t.privateReference} failureLabel={t.referenceUnavailable} retryLabel={t.retry}/>)}</div></>}</section>}
+          {activePart==='dial'&&groups.some(group=>group.kind==='dial')&&<section className="bo-reference"><h2>{t.privateReference}</h2><p id="bo-reference-help">{t.referenceHelp}</p>{ack&&fingerprint&&<><Input name="private_dial_reference" ref={fileInput} type="file" accept="image/png" disabled={busy||references.length>=3} aria-label={t.upload} aria-describedby="bo-reference-help" onChange={e=>{void upload(e.target.files?.[0]);}}/><p>{t.references}: <Figure>{formatNumber(references.length,locale)} / {formatNumber(3,locale)}</Figure></p><div className="bo-private-images">{references.map(id=><PrivateReference key={id} configurationId={ack.id} referenceId={id} label={t.privateReference} failureLabel={t.referenceUnavailable} retryLabel={t.retry}/>)}</div></>}</section>}
         </Card>
         <Card className="bo-summary" aria-label={t.summary}>
           <div><h2>{t.summary}</h2></div>
@@ -383,9 +383,9 @@ function PrivateReference({configurationId,referenceId,label,failureLabel,retryL
 
 export function OptionDetails({option,locale,t}: {option:Option;locale:'en'|'ar';t:Copy}) {
   if(option.kind==='color') return <div className="bo-color"><p>{option.details.color[locale]} · {option.details.finish[locale]}{option.details.coating&&<> · {t.coating}: {option.details.coating[locale]}</>}</p></div>;
-  if(option.kind==='material') return <dl className="bo-details"><div><dt>{t.material}</dt><dd>{option.details.material[locale]}</dd></div><div><dt>{t.grade}</dt><dd><BidiReference>{option.details.grade}</BidiReference></dd></div><div><dt>{t.construction}</dt><dd>{t[option.details.construction]}</dd></div>{option.details.substrate&&<div><dt>{t.substrate}</dt><dd>{option.details.substrate[locale]}</dd></div>}{option.details.thickness_micrometers!==null&&<div><dt>{t.thickness}</dt><dd><BidiReference>{option.details.thickness_micrometers}</BidiReference></dd></div>}</dl>;
+  if(option.kind==='material') return <dl className="bo-details"><div><dt>{t.material}</dt><dd>{option.details.material[locale]}</dd></div><div><dt>{t.grade}</dt><dd><Verbatim>{option.details.grade}</Verbatim></dd></div><div><dt>{t.construction}</dt><dd>{t[option.details.construction]}</dd></div>{option.details.substrate&&<div><dt>{t.substrate}</dt><dd>{option.details.substrate[locale]}</dd></div>}{option.details.thickness_micrometers!==null&&<div><dt>{t.thickness}</dt><dd><Figure>{formatNumber(option.details.thickness_micrometers,locale)}</Figure></dd></div>}</dl>;
   if(option.kind==='dial') return <dl className="bo-details"><div><dt>{t.dial}</dt><dd>{option.details.dial[locale]}</dd></div><div><dt>{t.hands}</dt><dd>{option.details.hands[locale]}</dd></div><div><dt>{t.markers}</dt><dd>{option.details.markers[locale]}</dd></div><div><dt>{t.provenance}</dt><dd>{t[option.details.provenance]}</dd></div></dl>;
   // Engraving has its own text field and never reaches this list of details.
   if(option.kind!=='sophistication') return null;
-  return <div className="bo-package">{(['interventions','exclusions','required_tests'] as const).map(key=><div key={key}><h3>{key==='required_tests'?t.tests:t[key]}</h3><ul>{option.details[key].map((entry,index)=><li key={index}>{entry[locale]}</li>)}</ul></div>)}{option.details.currency==='USD'&&Number.isSafeInteger(option.details.price_minor)&&option.details.price_minor>=0?<strong><BidiReference>{new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US',{style:'currency',currency:'USD'}).format(option.details.price_minor/100)}</BidiReference></strong>:<p role="status">{t.unavailable}</p>}<p>{t.priceNote}</p></div>;
+  return <div className="bo-package">{(['interventions','exclusions','required_tests'] as const).map(key=><div key={key}><h3>{key==='required_tests'?t.tests:t[key]}</h3><ul>{option.details[key].map((entry,index)=><li key={index}>{entry[locale]}</li>)}</ul></div>)}{option.details.currency==='USD'&&Number.isSafeInteger(option.details.price_minor)&&option.details.price_minor>=0?<strong><Figure>{formatMoney(option.details.price_minor,'USD',locale)}</Figure></strong>:<p role="status">{t.unavailable}</p>}<p>{t.priceNote}</p></div>;
 }

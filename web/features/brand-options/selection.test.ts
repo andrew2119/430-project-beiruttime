@@ -18,7 +18,6 @@ vi.mock('react', async importOriginal => {
   }};
 });
 vi.mock('@beirut-time/ui', () => ({
-  BidiReference: ({children}: {children: React.ReactNode}) => children,
   Card: ({children}: {children: React.ReactNode}) => children,
   Button: (props: {disabled?: boolean; onClick: () => void}) => {state.buttons.push(props); return null;},
   ButtonLink: () => null, Input: () => null, Select: () => null, Label: () => null,

@@ -2,7 +2,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Skeleton, State, StatusBadge, useMountFocus } from '@beirut-time/ui/foundation';
+import { Button, Card, Skeleton, State, StatusBadge, useMountFocus, formatDate } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import type { ConsentResult, PrivateConsent } from '@contracts/contracts-eligibility/consent';
 import { ApiError } from '@/lib/api/client';
@@ -114,8 +114,7 @@ function ConsentContent({fingerprint,request}:{fingerprint:string;request?:strin
     if(records.error)void records.refetch();
   }
   const [before,after]=t.ask.split('{brand}');
-  const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'Asia/Beirut',numberingSystem:locale==='ar'?'arab':'latn'});
-  const updated=(value:string)=>{const when=new Date(value);return Number.isNaN(when.getTime())?null:t.updatedOn.replace('{date}',date.format(when));};
+  const updated=(value:string)=>{const date=formatDate(value,locale,'');return date?t.updatedOn.replace('{date}',date):null;};
   return <div className="account-grid"><div className="account-stack">
     {!request?<State title={t.noRequestTitle} body={t.noRequestBody}><Link className={textLink} href={`/${locale}/custom-requests`}>{t.openRequests}</Link></State>
     :<Card><h2>{t.askTitle}</h2>

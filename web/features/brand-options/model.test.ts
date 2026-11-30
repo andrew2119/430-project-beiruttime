@@ -36,6 +36,8 @@ describe('engraving text', () => {
     expect(engravingLines('a\nb\nc\nd', 3, 24)).toBeNull();
     expect(engravingLines('x'.repeat(25), 3, 24)).toBeNull();
     expect(engravingLines('a‮b', 3, 24)).toBeNull();
+    expect(engravingLines('a\u2066b\u2069', 3, 24)).toBeNull();
+    expect(engravingLines('a\u200fb', 3, 24)).toBeNull();
   });
   it('counts a character outside the basic plane once', () => {
     expect(engravingLines('\u{1F570}'.repeat(24), 3, 24)).not.toBeNull();
