@@ -56,6 +56,9 @@ it.each([
   ['PUT', '/v1/seller/listings/test-record/gallery', 32700],
   ['DELETE', '/v1/seller/listings/test-record/media/test-asset', 35700],
   ['GET', '/v1/seller/listings/test-record/revisions', 14700],
+  ['POST', '/v1/seller/listings/test-record/pause', 87200],
+  ['POST', '/v1/seller/listings/test-record/resume', 87200],
+  ['POST', '/v1/seller/listings/test-record/relist', 84700],
   ['POST', '/v1/seller/listings/test-record/revisions', 190200],
   ['POST', '/v1/seller/listing-edit-operations/test-record/resume', 148200],
   ['GET', '/v1/seller/listing-edit-operations/test-record', 11700],
@@ -104,6 +107,11 @@ it.each([
   ['GET', '/v1/accounts/recovery', undefined],
   ['POST', '/v1/contacts/challenges', 59200],
   ['POST', '/v1/contacts/challenges/test-record/verify', 62200],
+  ['GET', '/v1/two-factor', 9200],
+  ['POST', '/v1/two-factor', 9200],
+  ['GET', '/v1/data-requests', 18200],
+  ['POST', '/v1/data-requests/deletion', 49200],
+  ['POST', '/v1/data-requests/export', 70200],
   ['POST', '/v1/private-reviews', 80200],
   ['POST', '/v1/private-reviews/test-record/verdict', 86200],
   ['POST', '/v1/private-reviews/test-record/reassign', 71200],
@@ -151,8 +159,14 @@ it.each([
   ['GET', '/v1/quotes/test-record', 7400],
   ['GET', '/v1/offers', 7400],
   ['GET', '/v1/offers/test-record', 7400],
-  ['POST', '/v1/offers', 59800],
+  ['POST', '/v1/offers', 68800],
   ['POST', '/v1/offers/test-record/block', 28400],
+  ['POST', '/v1/offers/test-record/unblock', 28400],
+  ['POST', '/v1/offers/test-record/counter', 61600],
+  ['POST', '/v1/offers/test-record/counter/decline', 60400],
+  ['POST', '/v1/offers/test-record/counter/accept', 298800],
+  ['GET', '/v1/offers/minimum/test-record', 8600],
+  ['PUT', '/v1/offers/minimum/test-record', 26600],
   ['POST', '/v1/offers/test-record/answer', 298800],
   ['POST', '/v1/offers/test-record/reconcile', 298800],
   ['GET', '/v1/pricing-operations/test-key', 10400],
@@ -166,7 +180,7 @@ it.each([
   ['GET', '/v1/repair-quotes', 10400],
   ['GET', '/v1/repair-quotes/test-record', 10400],
   ['POST', '/v1/repair-quotes', 59800],
-  ['POST', '/v1/repair-quotes/test-record/accept', 62800],
+  ['POST', '/v1/repair-quotes/test-record/accept', 67600],
   ['POST', '/v1/repair-quotes/test-record/decline', 66400],
   ['GET', '/v1/auction-quotes/test-record', 7400],
   ['POST', '/v1/auction-quotes/test-record/review', 28400],
@@ -238,6 +252,52 @@ it.each([
   expect(routeBudget('communications', method, path)).toBe(budget);
 });
 
+// The business inbox (one shared notice list per business) has its own entries.
+it.each([
+  ['GET', '/v1/inbox/businesses/test-business', 13400],
+  ['POST', '/v1/inbox/businesses/test-business/test-notice/read', 25400],
+  ['POST', '/v1/inbox/businesses/test-business/test-notice/clear', 25400],
+] as const)('assigns the Communications business inbox %s %s the expected override (%s)', (method, path, budget) => {
+  expect(routeBudget('communications', method, path)).toBe(budget);
+});
+
+// A shop's diagnosis of a saved request, and the job an agreed price opens.
+it.each([
+  ['service-operations', 'GET', '/v1/service-cases', 7400],
+  ['service-operations', 'PUT', '/v1/service-cases/test-record/diagnosis', 22400],
+  ['orders', 'POST', '/v1/work-authority/jobs/from-quote', 69000],
+] as const)('assigns %s %s %s the expected override (%s)', (service, method, path, budget) => {
+  expect(routeBudget(service, method, path)).toBe(budget);
+});
+
+// Brand assessments and the business jobs list have their own entries.
+it.each([
+  ['GET', '/v1/brand-assessments/test-record', 8600],
+  ['GET', '/v1/brand-assessments/test-record/operations/test-operation', 11600],
+  ['POST', '/v1/brand-assessments/test-record/commands', 41800],
+  ['GET', '/v1/business-jobs', 26000],
+] as const)('assigns service operations brand assessments %s %s the expected override (%s)', (method, path, budget) => {
+  expect(routeBudget('service-operations', method, path)).toBe(budget);
+});
+
+// Authorized work asks Orders for every current fact and has its own entries.
+it.each([
+  ['GET', '/v1/authorized-work/jobs', 9400],
+  ['GET', '/v1/authorized-work/subjects/test-job', 9400],
+  ['GET', '/v1/authorized-work/subjects/test-job/observations', 15400],
+  ['GET', '/v1/authorized-work/subjects/test-job/quality', 18400],
+  ['POST', '/v1/authorized-work/subjects/test-job/quality', 46400],
+  ['GET', '/v1/authorized-work/operations/test-operation', 14400],
+  ['POST', '/v1/authorized-work/commands', 62400],
+  ['GET', '/v1/authorized-work/mine/test-job', 14400],
+] as const)('assigns service operations authorized work %s %s the expected override (%s)', (method, path, budget) => {
+  expect(routeBudget('service-operations', method, path)).toBe(budget);
+});
+
+it('assigns the customer service history read its own budget', () => {
+  expect(routeBudget('service-operations', 'GET', '/v1/history/mine/test-job')).toBe(8600);
+});
+
 it.each([
   ['PUT', '/v1/directory/businesses/test-record', 28200],
   ['POST', '/v1/directory/choices', 31200],
@@ -259,6 +319,7 @@ it.each([
   ['GET', '/v1/appointments/business', 6700],
   ['GET', '/v1/appointments/operations/test-record', 7200],
   ['POST', '/v1/appointments/commands', 36700],
+  ['GET', '/v1/directory/maintenance/test-record/choices', 10200],
 ] as const)('assigns service operations %s %s the expected override (%s)', (method, path, budget) => {
   expect(routeBudget('service-operations', method, path)).toBe(budget);
 });
