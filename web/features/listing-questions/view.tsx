@@ -23,6 +23,7 @@ export function Questions({listing,onPending,signedIn}:{listing:string;onPending
  const [reference,setReference]=useState(''),[review,setReview]=useState<PrivateReview|null>(null);
  const [retryRead,setRetryRead]=useState<'suggest'|'review'|null>(null);
  const [matchPage,setMatchPage]=useState(0),[matchTotal,setMatchTotal]=useState(0);
+ const [queuePage,setQueuePage]=useState(0);
  const [reviewPages,setReviewPages]=useState({reports:0,appeals:0});
  const gate=useRef(false),data=usePageRead(useMemo(()=>listing&&signedIn?questionsRead(listing,page):null,[listing,page,signedIn]));
  useEffect(()=>{onPending(busy||pending!==null);return ()=>onPending(false);},[busy,onPending,pending]);
@@ -32,9 +33,9 @@ export function Questions({listing,onPending,signedIn}:{listing:string;onPending
   try {const result=await authenticatedRequest<{items:Question[];total:number;page:number}>(`${url}/suggest`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,page:targetPage})});setMatches(result.items);setMatchTotal(result.total);setMatchPage(result.page);setChecked(text);setStatus(null);setRetryRead(null);}
   catch(error){const denied=error instanceof ApiError && [401,403].includes(error.status);setStatus(denied?'denied':'unavailable');setMatchPage(targetPage);setRetryRead(denied?null:'suggest');}finally{gate.current=false;setBusy(false);}
  }
- async function openReview(reportsPage=0,appealsPage=0){
+ async function openReview(reportsPage=0,appealsPage=0,key=reference){
   if(gate.current)return;gate.current=true;setBusy(true);setReview(null);setSelected(null);setReviewPages({reports:reportsPage,appeals:appealsPage});
-  try{const result=await authenticatedRequest<PrivateReview>(`${url}/review/${encodeURIComponent(reference)}?reports_page=${reportsPage}&appeals_page=${appealsPage}`);setReview(result);setSelected(result);setStatus(null);setRetryRead(null);}
+  try{const result=await authenticatedRequest<PrivateReview>(`${url}/review/${encodeURIComponent(key)}?reports_page=${reportsPage}&appeals_page=${appealsPage}`);setReview(result);setSelected(result);setStatus(null);setRetryRead(null);}
   catch(error){const denied=error instanceof ApiError && [401,403].includes(error.status);setStatus(denied?'denied':'unavailable');setRetryRead(denied?null:'review');}finally{gate.current=false;setBusy(false);}
  }
  async function send(kind:Command['kind'],row?:Question){
@@ -51,13 +52,15 @@ export function Questions({listing,onPending,signedIn}:{listing:string;onPending
    // A refused answer keeps its dialog and draft open so the seller can rewrite it.
    const refused=error instanceof ApiError&&error.status===422&&error.code==='answer_refused';
    if(!refused)setSelected(null);
-   if(error instanceof ApiError && [400,401,403,404,409,422].includes(error.status)){if(!pending)setPending(null);setStatus(error.status===409?'stale':refused?'refused':'denied');void data.refetch();}
+   else if(!selected){const target=data.data.items.find(item=>item.id===body.question_id);if(target){setSelected(target);setAnswer(body.text);}}
+   if(error instanceof ApiError && [400,401,403,404,409,422].includes(error.status)){if(refused||!pending)setPending(null);setStatus(error.status===409?'stale':refused?'refused':'denied');void data.refetch();}
    else setStatus('pending');
   }finally{gate.current=false;setBusy(false);}
  }
- const privateAllowed=data.data?.can_moderate===true&&!data.isError&&(!review||data.data.assigned_question_ids.includes(review.id));
+ const privateAllowed=data.data?.can_moderate===true&&!data.isError&&(!review||data.data.assigned_question_ids.includes(review.id)||data.data.assigned_question_ids.length>=1000);
  if(review&&!privateAllowed){setReview(null);setSelected(null);setReason('');}
  const locked=busy||pending!==null;
+ const reviewable=data.data?.assigned_question_ids??[],waitingPage=Math.min(queuePage,Math.max(0,Math.ceil(reviewable.length/20)-1)),waiting=reviewable.slice(waitingPage*20,(waitingPage+1)*20);
  const accessDenied=data.error instanceof ApiError && [401,403].includes(data.error.status);
  const refused=data.error instanceof ApiError && data.error.status===403 && data.error.code==='forbidden';
  const closed=data.error instanceof ApiError && ([404,422].includes(data.error.status)||(data.error.status===403&&!refused));
@@ -79,16 +82,16 @@ export function Questions({listing,onPending,signedIn}:{listing:string;onPending
    <Button disabled={locked||checked!==text||!valid(text)} onClick={()=>void send('ask')}>{c.send}</Button>
    {receipt&&<Card><p>{c.reference}: <bdi>{receipt.question_id}</bdi></p><p><bdi>{receipt.operation_id}</bdi></p>{receipt.state!=='published'&&<><Textarea label={c.reason} value={reason} onValueChange={setReason} disabled={locked}/><Button disabled={locked||!valid(reason)} onClick={()=>void send('appeal',{id:receipt.question_id,revision:receipt.revision,question:'',answer:null,seller:''})}>{c.appeal}</Button></>}</Card>}
    </>}
-   {signedIn&&data.data.can_moderate&&<Card><Input label={c.reference} value={reference} onValueChange={setReference} disabled={locked}/><Button disabled={locked||!reference||reference.length>200} onClick={()=>void openReview()}>{c.review}</Button></Card>}
+   {signedIn&&data.data.can_moderate&&<Card><Input label={c.reference} value={reference} onValueChange={setReference} disabled={locked}/><Button disabled={locked||!reference||reference.length>200} onClick={()=>void openReview()}>{c.review}</Button>{waiting.length>0&&<><p>{c.waiting}</p><ul>{waiting.map(key=><li key={key}><Button disabled={locked} onClick={()=>{setReference(key);void openReview(0,0,key);}}><bdi>{key}</bdi></Button></li>)}</ul><Button disabled={locked||waitingPage===0} onClick={()=>setQueuePage(waitingPage-1)}>{c.back}</Button><Button disabled={locked||(waitingPage+1)*20>=reviewable.length} onClick={()=>setQueuePage(waitingPage+1)}>{c.next}</Button></>}</Card>}
    <Dialog open={selected!==null} onOpenChange={open=>{if(!open){setSelected(null);setReview(null);}}}><DialogContent title={c.actions} closeLabel={c.close}>
     <p dir="auto">{selected?.question}</p><p dir="auto">{selected?.answer}</p><p>{c.reference}: <bdi>{selected?.id}</bdi></p>
-    {review&&<>{(['reports','appeals'] as const).map(kind=><div key={kind}><p>{c[kind]}: {formatNumber(review[`${kind}_total`],locale)}</p><Button disabled={locked||review[`${kind}_page`]===0} onClick={()=>void openReview(kind==='reports'?review.reports_page-1:review.reports_page,kind==='appeals'?review.appeals_page-1:review.appeals_page)}>{c.back}</Button><Button disabled={locked||(review[`${kind}_page`]+1)*20>=review[`${kind}_total`]} onClick={()=>void openReview(kind==='reports'?review.reports_page+1:review.reports_page,kind==='appeals'?review.appeals_page+1:review.appeals_page)}>{c.next}</Button></div>)}{review.reports.map((r,i)=><p dir="auto" key={`report-${i}`}>{r.reason}</p>)}{review.appeals.map((r,i)=><p dir="auto" key={`appeal-${i}`}>{r.reason}</p>)}</>}
+    {review&&<>{(['reports','appeals'] as const).map(kind=><div key={kind}><p>{c[kind]}: {formatNumber(review[`${kind}_total`],locale)}</p><Button disabled={locked||review[`${kind}_page`]===0} onClick={()=>void openReview(kind==='reports'?review.reports_page-1:review.reports_page,kind==='appeals'?review.appeals_page-1:review.appeals_page,review.id)}>{c.back}</Button><Button disabled={locked||(review[`${kind}_page`]+1)*20>=review[`${kind}_total`]} onClick={()=>void openReview(kind==='reports'?review.reports_page+1:review.reports_page,kind==='appeals'?review.appeals_page+1:review.appeals_page,review.id)}>{c.next}</Button></div>)}{review.reports.map((r,i)=><p dir="auto" key={`report-${i}`}>{r.reason}</p>)}{review.appeals.map((r,i)=><p dir="auto" key={`appeal-${i}`}>{r.reason}</p>)}</>}
     {data.data.can_answer&&!review&&<><Textarea label={c.answer} value={answer} onValueChange={setAnswer} disabled={locked}/><Button disabled={locked||!valid(answer)} onClick={()=>selected&&void send('answer',selected)}>{c.answerSend}</Button>{status==='refused'&&<State kind="error" title={c.refused} body={c.refusedBody}/>}</>}
     <Textarea label={c.reason} value={reason} onValueChange={setReason} disabled={locked}/>
     <Button disabled={locked||!valid(reason)} onClick={()=>selected&&void send(review?'hide':'report',selected)}>{review?c.hide:c.report}</Button>
    </DialogContent></Dialog>
   </>}
-  {status&&status!=='refused'&&<State kind={status==='pending'||status==='denied'||status==='stale'||status==='unavailable'?'error':'empty'} title={c[status]} body={status==='unavailable'?c.readRecovery:status==='pending'?c.recovery:c[status]}>{status==='unavailable'&&retryRead&&<Button disabled={locked} onClick={()=>void (retryRead==='suggest'?suggest(matchPage):openReview(reviewPages.reports,reviewPages.appeals))}>{c.retry}</Button>}{pending&&<><p><bdi>{pending.operation_id}</bdi></p><Button disabled={busy} onClick={()=>void send(pending.kind)}>{c.retry}</Button></>}</State>}
+  {status&&(status!=='refused'||!selected)&&<State kind={status==='refused'||status==='pending'||status==='denied'||status==='stale'||status==='unavailable'?'error':'empty'} title={c[status]} body={status==='unavailable'?c.readRecovery:status==='pending'?c.recovery:status==='refused'?c.refusedBody:c[status]}>{status==='unavailable'&&retryRead&&<Button disabled={locked} onClick={()=>void (retryRead==='suggest'?suggest(matchPage):openReview(reviewPages.reports,reviewPages.appeals))}>{c.retry}</Button>}{pending&&<><p><bdi>{pending.operation_id}</bdi></p><Button disabled={busy} onClick={()=>void send(pending.kind)}>{c.retry}</Button></>}</State>}
  </>;
 }
 export default function ListingQuestionsPage(){

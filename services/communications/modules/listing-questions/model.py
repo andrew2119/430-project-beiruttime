@@ -33,23 +33,63 @@ SEPARATORS = ' \t\n\r\f\v().-'
 # code or other digits in front, in any spacing or bracket, keep a number such as (+961) 70.123.456 held, and without
 # a currency 70.123.456 is a phone number.
 YEARS = re.compile(r'(?:19|20)\d\d\s*-\s*(?:19|20)\d\d(?:[\s().-]+(?:19|20)\d\d\s*-\s*(?:19|20)\d\d)*')
-PRICE = re.compile(r'[1-9]\d{0,2}(?:\.\d{3}){2,}')
+# A price may also be written without grouping (1500000 LBP), but not in the shape of a 961 country code and number.
+PRICE = re.compile(r'[1-9]\d{0,2}(?:\.\d{3}){2,}|(?!961\d{7,8}$)[1-9]\d{6,9}')
 CURRENCY = r'(?:(?<![a-z])(?:lbp|usd|l\.l\.?)(?![a-z])|\$|ل\.ل\.?|ليرة|دولار)'
-CURRENCY_AFTER = re.compile(r'[\s()]*' + CURRENCY, re.I)
-CURRENCY_BEFORE = re.compile(CURRENCY + r'[\s()]*$', re.I)
+# The currency must belong to this number: in "Ring 70123456 $500" or "500 USD 70123456" it belongs to the other one.
+CURRENCY_AFTER = re.compile(r'[\s()]*' + CURRENCY + r'(?!\s*\d)', re.I)
+CURRENCY_BEFORE = re.compile(r'(?:^|[^\d\s])\s*' + CURRENCY + r'[\s()]*$', re.I)
 # A contact word right before the group, with only spaces, a colon or a dash between, makes it a number even with a
 # currency word beside it (WhatsApp 70.123.456 USD, Call: 71.234.567 LBP); "Call me about the 1.500.000 LBP price"
 # has other words between and stays a price.
 # The word for "number" counts only with "my" or a contact word (Phone number, My no., رقمي, رقم الواتساب): on its
 # own it is also the everyday word for the final price ("شو آخر رقم 1.500.000 ليرة؟", "Final number 1.500.000 LBP?").
 # An Arabic contact word may carry an attached "my" or "our" (موبايلي, واتسابنا).
-CONTACT_WORD = (r'(?:(?<![a-z])(?:(?:whats\s*app|call|phone|telephone|tel|mobile|text)(?:\s*(?:number|no\.?))?'
+CONTACT_WORD = (r'(?:(?<![a-z])(?:(?:whats\s*app|viber|telegram|call|ring|contact|reach|phone|telephone|tel|mobile|text)(?:\s*(?:number|no\.?))?'
                 r'|my\s+(?:number|no\.?))(?![a-z])'
                 r'|(?:واتس(?:\s*اب)?|اتصل|هاتف|موبايل|خلي?وي|تلي?فون|جوال)(?:ي|نا)?|(?<!ال)رقم(?:ي|نا))')
-CONTACT_BEFORE = re.compile(CONTACT_WORD + r'[\s:\u2013-]*$', re.I)
+# A short link such as "me on", "is" or "على" may stand between the contact word and the number.
+CONTACT_BEFORE = re.compile(CONTACT_WORD + r'(?:\s+(?:me|us|بي|بنا))?(?:\s+(?:on|at|is|هو|على))?[\s:()-]*$', re.I)
 # A short head, a slash, then six or more digits is a Lebanese way to write a number (03/123456, 70/123456); dates
 # (12/05/2019) and sizes (1/2) have no such tail.
 SLASHED = re.compile(r'(?<![\d/])\+?\d{1,3}\s*/\s*\d(?:[\s.-]?\d){5,}')
+
+
+# Digits grouped with commas are usually a price (1,500,000), so they are judged on their own: a contact word right
+# before them, a country code, a leading zero or groups that are not thousands or years make them a phone number.
+COMMA_RUN = re.compile(r'(?:\+?\d[\s().,-]*){7,}')
+COMMA_GROUP = re.compile(r'\d(?:,?\d){6,}')
+THOUSANDS = re.compile(r'[1-9]\d{0,2}(?:,\d{3})+|(?:19|20)\d\d(?:,(?:19|20)\d\d)+')
+
+
+def plain(text):
+    """The same text with one form for every digit, dash, comma and slash, and without invisible characters."""
+    out = []
+    for char in unicodedata.normalize('NFKC', text):
+        kind = unicodedata.category(char)
+        if kind == 'Cf' or char in '\ufe0f\u20e3':
+            continue
+        if kind == 'Nd':
+            char = str(unicodedata.decimal(char))
+        elif kind == 'Pd' or char == '\u2212':
+            char = '-'
+        elif char in '\u060c\u066c':
+            char = ','
+        elif char == '\u2044':
+            char = '/'
+        out.append(char)
+    return ''.join(out)
+
+
+def comma_phone(text):
+    for run in COMMA_RUN.finditer(text):
+        if ',' not in run.group().rstrip(SEPARATORS + ','):
+            continue
+        digits = re.sub(r'\D', '', run.group())
+        if ('+' in run.group() or digits.startswith('0') or (digits.startswith('961') and len(digits) >= 10)
+                or CONTACT_BEFORE.search(text, 0, run.start())):
+            return True
+    return any(',' in group.group() and not THOUSANDS.fullmatch(group.group()) for group in COMMA_GROUP.finditer(text))
 
 
 def not_a_phone(text, run):
@@ -62,7 +102,8 @@ def not_a_phone(text, run):
 
 
 def sensitive(text):
-    return bool(CONTACT.search(text) or HOST.search(text) or SLASHED.search(text)
+    text = plain(text)
+    return bool(CONTACT.search(text) or HOST.search(text) or SLASHED.search(text) or comma_phone(text)
                 or any(not not_a_phone(text, run) for run in PHONE.finditer(text)))
 
 
@@ -122,7 +163,8 @@ class Questions:
                 # Every question on the listing this moderator may review: never their own, their listing's or one they reported.
                 assigned = [r['id'] for r in await conn.fetch(
                     'SELECT q.id FROM l18_questions q WHERE q.listing=$1 AND q.watch=$2 AND $3 NOT IN (q.author, q.seller) '
-                    'AND NOT EXISTS (SELECT 1 FROM l18_question_reports r WHERE r.question=q.id AND r.reporter=$3) ORDER BY q.id LIMIT 1000',
+                    'AND NOT EXISTS (SELECT 1 FROM l18_question_reports r WHERE r.question=q.id AND r.reporter=$3) '
+                    "ORDER BY (q.state IN ('held', 'reported')) DESC, q.created_at DESC, q.id LIMIT 1000",
                     listing, scope['watch_id'], actor)]
         return {'items': [self.public(r) for r in rows], 'total': total, 'page': page, 'watch_id': scope['watch_id'], 'source_revision': scope['revision'], 'can_answer': actor == scope['seller_id'] and scope.get('can_answer') is True, 'can_moderate': moderator and (listing_wide or bool(assigned)), 'assigned_question_ids': assigned}
 
@@ -239,6 +281,9 @@ class Questions:
                     raise Rejected('denied')
                 await conn.execute('UPDATE l18_questions SET answer=$1,revision=$2 WHERE id=$3', text, revision, key)
             elif kind == 'report':
+                # A question already held or hidden is off the list; a report must not undo that decision.
+                if row['state'] not in ('published', 'reported'):
+                    raise Rejected('denied')
                 await conn.execute('INSERT INTO l18_question_reports(operation,question,reporter,reason,created_at) VALUES ($1,$2,$3,$4,$5)', body['operation_id'], key, actor, text, now)
                 state = 'reported'
             elif kind == 'appeal':

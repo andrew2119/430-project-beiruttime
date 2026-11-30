@@ -136,3 +136,50 @@ for(const locale of ['en','ar'] as const)it(`keeps a refused answer and its reas
  expect(sent[1].operation_id).not.toBe(sent[0].operation_id);
  expect(state.nodes).not.toContainEqual(expect.objectContaining({title:c.refused}));
 });
+
+for(const locale of ['en','ar'] as const)it(`reopens a refused answer with its text when the refusal comes on a retry in ${locale}`,async()=>{
+ state.locale=locale;const c=copy[locale];
+ const row={id:'q',question:'Is the bracelet original?',answer:null,seller:'seller',revision:1};
+ state.page={items:[row],total:1,page:0,watch_id:'watch',source_revision:3,can_answer:true,can_moderate:false,assigned_question_ids:[]};
+ const field=()=>state.nodes.find(props=>props.label===c.answer) as {value:string;disabled:boolean;onValueChange:(value:string)=>void};
+ render();await press(c.actions);render();
+ field().onValueChange('Call me on +961 70 123 456');render();
+ state.read.mockRejectedValueOnce(new Error('Lost response'));
+ await press(c.answerSend);render();
+ expect(state.values).not.toContain(row);
+ state.read.mockResolvedValueOnce({state:'pending'}).mockRejectedValueOnce(new ApiError(422,'answer_refused',''));
+ await press(c.retry);render();
+ expect(state.values).toContain(row);
+ expect(field()).toMatchObject({value:'Call me on +961 70 123 456',disabled:false});
+ expect(state.nodes).toContainEqual(expect.objectContaining({kind:'error',title:locale==='en'?'Answer not sent':'لم تُرسل الإجابة'}));
+ field().onValueChange('Yes, with its box.');render();
+ state.read.mockResolvedValueOnce({operation_id:'answer',question_id:'q',state:'published',revision:2});
+ await press(c.answerSend);render();
+ const sent=state.read.mock.calls.filter(call=>call[0].endsWith('/commands')).map(call=>JSON.parse(call[1].body));
+ expect(sent).toHaveLength(3);
+ expect(sent[1]).toEqual(sent[0]);
+ expect(sent[2]).toMatchObject({kind:'answer',question_id:'q',text:'Yes, with its box.'});
+ expect(sent[2].operation_id).not.toBe(sent[0].operation_id);
+});
+
+for(const [locale,label] of [['en','Questions you can review, with held and reported ones first'],['ar','الأسئلة التي يمكنك مراجعتها، والمحجوبة والمبلّغ عنها أولاً']] as const)it(`opens any question from the paged review list in ${locale}`,async()=>{
+ state.locale=locale;const c=copy[locale];
+ state.page={items:[],total:0,page:0,can_moderate:true,assigned_question_ids:Array.from({length:25},(_,index)=>`held-${index}`)};
+ type Press={children?:unknown;disabled?:boolean;onClick?:()=>void};
+ const listed=()=>(state.buttons as Press[]).filter(button=>isValidElement(button.children));
+ const name=(button:Press)=>(button.children as {props:{children:string}}).props.children;
+ const next=()=>(state.buttons as Press[]).filter(button=>button.children===c.next&&!button.disabled);
+ expect(render()).toContain(label);
+ expect(listed().map(name)).toEqual(Array.from({length:20},(_,index)=>`held-${index}`));
+ expect(next()).toHaveLength(1);
+ next()[0].onClick!();render();
+ expect(listed().map(name)).toEqual(['held-20','held-21','held-22','held-23','held-24']);
+ expect(next()).toHaveLength(0);
+ const review={id:'held-20',question:'Call me',answer:null,seller:'seller',revision:1,reports:[],appeals:[],reports_total:40,appeals_total:0,reports_page:0,appeals_page:0};
+ state.read.mockResolvedValue(review);
+ listed()[0].onClick!();await new Promise(resolve=>setTimeout(resolve,0));render();
+ expect(state.values).toContain(review);
+ expect(next()).toHaveLength(1);
+ next()[0].onClick!();await new Promise(resolve=>setTimeout(resolve,0));
+ expect(state.read.mock.calls.map(call=>String(call[0]).split('/review/')[1])).toEqual(['held-20?reports_page=0&appeals_page=0','held-20?reports_page=1&appeals_page=0']);
+});
