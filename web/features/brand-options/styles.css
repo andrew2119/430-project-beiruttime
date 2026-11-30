@@ -53,7 +53,7 @@
 .bo-private-images{display:flex;gap:var(--ds-space-3);flex-wrap:wrap}
 .bo-private-images img,.bo-private-images>.ui-skeleton{inline-size:7.5rem;block-size:7.5rem;object-fit:contain;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border)}
 @media(hover:hover) and (pointer:fine){.bo-option:hover{transform:translateY(-0.0625rem)}.bo-option:not([data-selected=true]):hover{box-shadow:var(--ds-shadow-medium)}}
-@container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}.bo-binding{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}}
 /* On a phone the watch sits beside its note, so the part tabs stay on the first screen. */
 @container(max-width:30rem){.bo-layout{gap:var(--ds-space-3)}.bo-showcase{grid-template-columns:8rem minmax(0,1fr);align-items:center}.bo-stage{padding:var(--ds-space-1)}}
 @media(prefers-reduced-motion:reduce){.bo-option{transition:none}.bo-option:hover{transform:none}}
