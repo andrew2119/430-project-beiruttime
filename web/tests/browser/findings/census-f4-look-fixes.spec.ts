@@ -14,7 +14,7 @@ const BRAND = '3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a';
 const SELLER = '8e7f6a5b-4c3d-4e2f-9a1b-0c9d8e7f6a5b';
 const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } } as const;
 
-type Answers = Record<string, (url: URL) => unknown>;
+type Answers = Record<string, ((url: URL) => unknown) | undefined>;
 
 const awaiting: Answers = {
   [`${api}/catalog/v1/brand-options/brands`]: () => ({ items: [], next_after: null }),
