@@ -58,8 +58,6 @@ class WatchSummary(PublicModel):
 
 class Seller(PublicModel):
     id: str | None = None
-    # The public seller page: the business for a dealer (`id` names the listing person). A brand has none.
-    profile_id: str | None = None
     city: str | None = Field(default=None, max_length=160)
     display_name: str = Field(min_length=1, max_length=160)
     kind: Literal['private', 'dealer', 'brand']
