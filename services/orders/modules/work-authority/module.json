@@ -1,1 +1,0 @@
-{"version":1,"id":"L19.work-authority","dependencies":["fastapi","asyncpg","httpx","PyJWT"],"routes":["routes.py:router","agreed.py:router"],"migrations":["migrations/L19_0001_work_holds.sql"]}

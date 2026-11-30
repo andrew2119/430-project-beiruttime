@@ -1,22 +1,10 @@
-[
-  {
-    "route": "/passports/[passport_id]",
-    "file": "web/app/(passports)/passports/[passport_id]/page.tsx",
-    "view": "web/features/passports/view.tsx",
-    "kind": "reads",
-    "reason": "Public signed inspection summaries only; signature verification precedes display.",
-    "content": "section[aria-label]",
-    "read": "web/features/passports/reads.ts#passportRead",
-    "proof": "owed"
-  },
-  {
-    "route": "/seller/records",
-    "file": "web/app/(resale-records)/seller/records/page.tsx",
-    "view": "web/features/passports/records-view.tsx",
-    "kind": "reads",
-    "reason": "A seller's own watches with their recorded passports; a watch with none says so.",
-    "content": "section[aria-label]",
-    "read": "web/features/passports/records.ts#sellerRecordsRead",
-    "proof": "owed"
-  }
-]
+{
+  "route": "/passports/[passport_id]",
+  "file": "web/app/(passports)/passports/[passport_id]/page.tsx",
+  "view": "web/features/passports/view.tsx",
+  "kind": "reads",
+  "reason": "Public signed inspection summaries only; signature verification precedes display.",
+  "content": "section[aria-label]",
+  "read": "web/features/passports/reads.ts#passportRead",
+  "proof": "owed"
+}

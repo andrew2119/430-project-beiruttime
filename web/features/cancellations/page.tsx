@@ -134,7 +134,7 @@ function Workspace({owner,buyer,locale,t}:{owner:string;buyer:string;locale:Loca
    {outcome&&<>
     <p><Badge tone={tone(outcome.state)}>{t[`state_${outcome.state}`]}</Badge></p>
     {outcome.pending_reason&&<p className="bt-text">{reasonText(outcome.pending_reason,t)}</p>}
-    {outcome.completed?<p className="bt-text">{t.completed}</p>:(outcome.state==='accepted'||outcome.state==='pending')&&outcome.pending_reason!=='refund_recorded'&&<p className="bt-text">{t.held}</p>}
+    {outcome.completed?<p className="bt-text">{t.completed}</p>:(outcome.state==='accepted'||outcome.state==='pending')&&<p className="bt-text">{t.held}</p>}
    </>}
    {(error==='denied'||error==='unavailable')&&<p className="bt-text" role="alert">{t[error]}</p>}
    <dl className="checkout-lines">

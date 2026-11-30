@@ -49,7 +49,6 @@
   "return_pending": "We are waiting for the watch and its accessories to come back.",
   "decision_required": "Someone on our team needs to decide on your request.",
   "refund_review": "We are working out what can be refunded.",
-  "refund_recorded": "The watch price was refunded to you. This is a demo, so no real money moved.",
   "settlement_review": "We are checking the payment to the seller.",
   "stale_revision": "Your reservation changed. Reload the page and try again.",
   "already_decided": "A decision on cancelling this reservation was already made.",

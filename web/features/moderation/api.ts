@@ -7,7 +7,7 @@ export type CaseDetail = CaseSummary & { evidence?:string; can_decide:boolean; c
 export type Queue = { id:string; route:string; state:'ready'|'empty'|'denied'|'unavailable'|'awaiting_prerequisite'; commands:boolean; items:{id:string;status:string;revision:number}[]; prerequisites:string[] };
 export type { IntakeCommandV1 as IntakeBody } from '@contracts/contracts-service/intake/v1';
 import type { IntakeCommandV1 as IntakeBody } from '@contracts/contracts-service/intake/v1';
-export type IntakeSummary = { id:string; order_id:string; state:string; revision:number; created_at?:string };
+export type IntakeSummary = { id:string; order_id:string; state:string; revision:number };
 export type IntakeDetail = IntakeSummary & { private_record:Omit<IntakeBody,'order_id'|'custody_receipt_id'>; custody_receipt_id:string|null; custody_verification:'awaiting_intake'|'current'|'unconfirmed'|'unavailable'; diagnosis_allowed:boolean };
 
 export function operationsRequest<T>(accessFingerprint:string, service:'trust'|'communications'|'service-operations',path:string,options:RequestInit={}) {

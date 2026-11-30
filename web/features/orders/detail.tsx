@@ -3,7 +3,6 @@ import { Button, ButtonLink, Card, RowSkeleton, State } from '@beirut-time/ui/fo
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
-import OrderChanges from '@/features/job-changes/changes';
 import { usePageRead } from '@/lib/page-speed/read';
 import { watchSummary } from '@/features/buy-now/api';
 import { formatMinor } from '@/features/buy-now/money';
@@ -37,7 +36,6 @@ function Detail({scope,id,organization}:{scope:string;id:string;organization:str
     <Card className="orders-panel"><h2 className="bt-heading">{t.progress}</h2>
       <ol className="orders-lines">{record.milestones.map(item=><li key={`${item.kind}-${item.at}`} className="orders-line"><span className="bt-text">{t[item.kind]}</span><time className="bt-caption" dateTime={item.at}>{formatBeirutDateTime(item.at,locale,t.zone)}</time></li>)}</ol>
     </Card>
-    {(record.role==='buyer'||organization)&&<OrderChanges scope={scope} order={id} organization={organization}/>}
     <Receipt record={record}/>
   </div></AnswerArrival>;
 }

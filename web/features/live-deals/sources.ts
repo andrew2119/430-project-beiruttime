@@ -63,8 +63,7 @@ export function offerRows(items: Offer[], viewer: string): Row[] {
     const row: Row = { key: offer.id, state: offer.state };
     if (offer.buyer_id !== viewer) {
       if (offer.state === 'open') row.deal = { kind: 'offer-made', offer };
-    // An offer the buyer made by agreeing to a counter price is their own answer, not news from the seller.
-    } else if (offer.state === 'rejected' || offer.state === 'accepted' && !offer.agreed_counter) {
+    } else if (offer.state === 'accepted' || offer.state === 'rejected') {
       row.deal = { kind: 'offer-answered', offer, accepted: offer.state === 'accepted' };
     }
     return row;

@@ -10,7 +10,6 @@ import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { privateReadDenied } from './private-read';
 import { selectMessages } from './select-messages';
 import { OfferingMaintenance } from './maintenance';
-import { BusinessJobs } from '../brand-assessment/jobs';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale } from '@/shell/locale-context';
 import { BusinessName, BusinessNote, hasBusinessNote } from '@/shell/business-name';
@@ -19,7 +18,6 @@ import { ApiError } from '@/lib/api/client';
 import { useSession } from '@/features/identity/session';
 import { SignInAction } from './auth-action';
 import type { Capability, Choice, Purpose } from '@contracts/contracts-service/directory';
-import { requestReference } from '@/features/authorized-work/reference';
 import MovementOption from '../movement-option/view';
 import { directoryPath, useJsonCommand, useCommandMutation } from './api';
 import en from './en.json';
@@ -107,9 +105,8 @@ function DirectoryContent() {
   return <PageFrame>
     <PageHeader title={t.title} count={t.intro} tabs={<Segmented disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} value={purpose} locale={locale} onValueChange={value=>{if(value===purpose)return;const url=new URL(window.location.href);mutation.reset();url.searchParams.set('purpose',value);url.searchParams.delete('business');router.replace(url.pathname+url.search,{scroll:false});}} options={[{value:'servicing',label:t.servicing},{value:'customization',label:t.customization}]}/> } tools={<p className="bt-text directory-note">{t.notice}</p>}/><PageBody>
     <OfferingMaintenance business={maintained} onBusinessChange={setMaintained} onLockChange={setProfileLocked}/>
-    <BusinessJobs/>
     {privateBlocked && signedIn && <State kind="error" title={t.restored} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State>}
-    {restorable && <p className="directory-restored"><span>{t.restored} · {t[restorable.capability]}</span>{savedBusiness&&<> · <bdi>{savedBusiness.display_name}</bdi></>}{restorable.id&&<> · {t.reference}: <bdi>{requestReference(restorable.id)}</bdi></>}</p>}
+    {restorable && <p className="directory-restored"><span>{t.restored} · {t[restorable.capability]}</span>{savedBusiness&&<> · <bdi>{savedBusiness.display_name}</bdi></>}</p>}
     {restorable && <BusinessNote name={savedBusiness?.display_name}/>}
     {selectedDetail.isError && <div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>void selectedDetail.refetch()}>{t.retry}</Button></div>}
     <AnswerArrival view="service-directory"><div className="directory-columns">

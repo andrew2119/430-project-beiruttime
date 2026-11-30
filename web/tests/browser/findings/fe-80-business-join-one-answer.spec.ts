@@ -27,8 +27,6 @@ async function serve(page:Page,who?:unknown){
   const answer=key===`POST ${api}/identity/v1/accounts/refresh`?(who?{status:200,body:who}:{status:401,body:{error:{code:'unauthorized',request_id:'support-test'}}})
    :key===`GET ${api}/identity/v2/businesses`?{status:200,body:directory}
    :key===`GET ${api}/service-operations/v1/intake/records`&&url.searchParams.get('organization_id')===ORG?{status:200,body:{items:[],next_offset:null}}
-   :key===`GET ${api}/service-operations/v1/authorized-work/jobs`&&url.searchParams.get('organization_id')===ORG?{status:200,body:{items:[],next_cursor:null}}
-   :key===`GET ${api}/identity/v1/businesses/${ORG}`?{status:200,body:directory.items[0]}
    :{status:503,body:{error:{code:'unavailable',request_id:'support-test'}}};
   await route.fulfill({status:answer.status,contentType:'application/json',body:JSON.stringify(answer.body)});
  });
@@ -63,7 +61,6 @@ for(const {locale,theme} of PREFERENCES){
   await expect(main.getByRole('heading',{level:2,name:copy.empty})).toBeVisible();
   await expect(main.getByText(copy.emptyBody,{exact:true})).toBeVisible();
   await expect(main.getByRole('heading',{level:2,name:copy.list})).toBeVisible();
-  await expect(main,'the business and the job are chosen by name').not.toContainText(ORG);
   await expect(main).not.toContainText(copy.technical);
   await expect(main).not.toContainText(copy.queue);
   await expect(await workshopEntry(page,locale)).toContainText(copy.menu);
