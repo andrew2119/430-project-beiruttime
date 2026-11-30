@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 const harness = vi.hoisted(()=>({slots:[] as unknown[],cursor:0,invoke:vi.fn(),revoke:vi.fn(),locale:'en' as 'en'|'ar',session:null as null|{account:{id:string};access_fingerprint:string},refresh:vi.fn(),state:'signed-out'}));
-vi.mock('react',async()=>({...(await vi.importActual('react')),useEffect:()=>{},useSyncExternalStore:(_subscribe:unknown,_snapshot:unknown,server:()=>unknown)=>server(),
+vi.mock('react',async()=>({...(await vi.importActual('react')),useEffect:()=>{},
   useState:(initial:unknown)=>{const index=harness.cursor++;if(!(index in harness.slots)) harness.slots[index]=initial;return [harness.slots[index],(value:unknown)=>{harness.slots[index]=value;}];},
   useRef:(initial:unknown)=>{const index=harness.cursor++;if(!(index in harness.slots))harness.slots[index]={current:initial};return harness.slots[index];}}));
 vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn()})}));
@@ -51,6 +51,15 @@ it('replaces private form identity on every access change but preserves it acros
   harness.session=null;harness.state='signed-out';expect(key()).toBe(signedOut);
 });
 
+it('keeps what a visitor chose and typed while the sign-in check settles',()=>{
+  const key=()=>{harness.cursor=0;return AccountView({}).key;};
+  harness.state='restoring';const checking=key();
+  harness.state='signed-out';expect(key()).toBe(checking);
+  harness.state='unavailable';expect(key()).toBe(checking);
+  harness.session={account:{id:'test-person'},access_fingerprint:'test-access'};harness.state='authenticated';
+  expect(key()).not.toBe(checking);
+});
+
 it('keeps failed remote revocation and retry outside the replaced private form',async()=>{
   harness.session={account:{id:'test-person'},access_fingerprint:'test-access'};
   harness.revoke.mockImplementationOnce(async()=>{harness.session=null;throw new Error('response lost');}).mockResolvedValueOnce(undefined);
@@ -74,7 +83,7 @@ it('refreshes first-attempt password access and recovers a lost response after g
   const original=harness.invoke.mock.calls[0];
   expect(original[1].headers.Authorization).toBe('Bearer test-fresh-token');
   tree=render();await (tree.find(node=>node.props.children==='retry')!.props.onClick as ()=>Promise<void>)();
-  await vi.waitFor(()=>expect(harness.slots[8]).toBe(false));
+  await vi.waitFor(()=>expect(harness.slots[10]).toBe(false));
   expect(harness.invoke.mock.calls[1]).toEqual(original);
   const receipt=harness.invoke.mock.calls[2];
   expect(receipt[0]).toBe('/accounts/reset');
@@ -92,7 +101,7 @@ it('allows correction after a definitive first-attempt current-password rejectio
   const form=render().find(node=>node.type==='form')!;
   await (form.props.onSubmit as (event:unknown)=>Promise<void>)({preventDefault(){},currentTarget:{reset:vi.fn()}});
   expect(render().some(node=>node.props.children==='retry')).toBe(false);
-  expect((harness.slots[6] as {current:unknown}).current).toBe(null);
+  expect((harness.slots[8] as {current:unknown}).current).toBe(null);
 });
 
 
@@ -114,7 +123,7 @@ it('allows corrected password submission after a lost response followed by defin
   expect(harness.invoke).toHaveBeenCalledTimes(2);
   expect(harness.invoke.mock.calls[1]).toEqual(original);
   expect(render().some(node=>node.props.children==='retry')).toBe(false);
-  expect((harness.slots[6] as {current:unknown}).current).toBe(null);
+  expect((harness.slots[8] as {current:unknown}).current).toBe(null);
   currentPassword='test-correct-password-1234';
   await submit();
   const corrected=harness.invoke.mock.calls[2];

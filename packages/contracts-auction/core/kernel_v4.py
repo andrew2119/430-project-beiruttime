@@ -20,7 +20,7 @@ class KernelCommand(Contract):
     organization_id: UUID | None
     expected_revision: StrictInt = Field(ge=1)
     policy_revision: StrictInt = Field(ge=1)
-    action: Literal['cancel', 'confirm_cancellation', 'close', 'resolve_legacy_no_sale']
+    action: Literal['cancel', 'confirm_cancellation', 'close', 'resolve_legacy_no_sale', 'seller_end']
 
 
 class KernelReceipt(Contract):
@@ -61,6 +61,13 @@ def decide(lot, action: str, now: datetime):
         return mode, 'denied', 'auction_final'
     if action == 'confirm_cancellation' and mode == 'cancellation_pending':
         return 'cancelled', 'succeeded', 'cancelled'
+    if action == 'seller_end' and now < lot['scheduled_ends_at']:
+        # Ending early only moves the fixed end to now; the close worker records no sale.
+        if lot['accepted_sequence'] or lot['first_bid_confirmed'] or mode == 'first_bid_pending':
+            return mode, 'denied', 'bids_present'
+        if mode != 'bidding' or now <= lot['starts_at']:
+            return mode, 'denied', 'seller_end_denied'
+        return mode, 'succeeded', 'seller_ended'
     if now >= lot['scheduled_ends_at']:
         if action != 'close':
             return mode, 'denied', 'auction_ended'

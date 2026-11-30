@@ -12,9 +12,3 @@ export type WorkContext = {
   quote_revision: number; policy_revision: number;
   responsible_actor_id:string; server_now: string; accepted_lines: { id: string; label: string }[];
 };
-export type WorkPayment = 'paid_held' | 'pending' | 'unpaid';
-export type WorkJob = {
-  id: string; watch_id: string; order_kind: string; payment_state: WorkPayment;
-  custody: boolean; held: boolean; created_at: string;
-};
-export type WorkJobsPage = { items: WorkJob[]; next_cursor: string | null };

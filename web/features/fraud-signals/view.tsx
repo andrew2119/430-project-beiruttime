@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { usesFoundationShell } from '@/shell/foundation/path';
-import { Button, Input, State, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Input, State, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState, refreshSession } from '@/features/identity/session';
@@ -29,7 +29,7 @@ function CurrentSignals({fingerprint}:{fingerprint:string}) {
         <h2>{item.state==='review_required'?t.review:t.clear}</h2>
         <p>{t.operation}: <bdi>{item.operation_id}</bdi></p>
         {item.reasons.map(reason=><p key={reason.kind}>{reason.kind==='exact_photo_reuse'?t.photo:t.pair}: {formatNumber(reason.count,locale)}</p>)}
-        <p>{t.follow}: <bdi>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut'}).format(new Date(item.next_review_at))}</bdi></p>
+        <p>{t.follow}: <bdi>{formatDateTime(item.next_review_at,locale)}</bdi></p>
       </article>)}
       {!data.items.some(item=>item.operation_id.includes(query)) && <State title={t.empty} body={t.emptyBody}/>}
       <Button disabled={page===1 || result.isFetching} onClick={()=>setPage(value=>value-1)}>{t.previous}</Button>

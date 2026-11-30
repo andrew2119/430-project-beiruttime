@@ -5,12 +5,11 @@ import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { usePageRead } from '@/lib/page-speed/read';
 import { directoryRead, businessRead, choiceRead } from './reads';
 import { Building2, ArrowRight } from 'lucide-react';
-import { Button, Card, State, Segmented, Select, StatusBadge, AnimatedList, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, State, Segmented, Select, StatusBadge, AnimatedList, formatNumber } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { privateReadDenied } from './private-read';
 import { selectMessages } from './select-messages';
 import { OfferingMaintenance } from './maintenance';
-import { BusinessJobs } from '../brand-assessment/jobs';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale } from '@/shell/locale-context';
 import { BusinessName, BusinessNote, hasBusinessNote } from '@/shell/business-name';
@@ -40,8 +39,12 @@ function DirectoryContent() {
   const [profileLocked,setProfileLocked]=useState(false);
   const [movementLocked,setMovementLocked]=useState(false);
   const [cursors,setCursors]=useState<(string|null)[]>([null]);
+  const [listedEarlier,setListedEarlier]=useState(false);
   const directory = usePageRead(directoryRead(purpose,cursors.at(-1)??null));
   const businesses = directory.data?.items ?? [];
+  const nothingShown = !directory.isPending && !directory.isError && businesses.length===0;
+  // Nothing further to load and no page listed anyone: no business offers this yet.
+  const nothingOffered = nothingShown && !directory.data?.next_after && (cursors.length===1 || !listedEarlier);
   const command = useJsonCommand();
   const saved = usePageRead(signedIn && access.fingerprint ? choiceRead(access.fingerprint):null);
   const [accessDenied,setAccessDenied] = useState(false);
@@ -76,17 +79,18 @@ function DirectoryContent() {
     requestAnimationFrame(()=>{detail.current?.focus({preventScroll:true});detail.current?.scrollIntoView({block:'nearest',behavior:'instant'});});
   };
   return <PageFrame>
-    <PageHeader lead={t.eyebrow} title={t.title} count={t.intro} tabs={<Segmented disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} value={purpose} locale={locale} onValueChange={value=>{const url=new URL(window.location.href);setCursors([null]);url.searchParams.set('purpose',value);router.replace(url.pathname+url.search,{scroll:false});}} options={[{value:'servicing',label:t.servicing},{value:'customization',label:t.customization}]}/> } notice={<p className="bt-text">{t.notice}</p>}/><PageBody>
+    <PageHeader lead={t.eyebrow} title={t.title} count={t.intro} tabs={<Segmented disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} value={purpose} locale={locale} onValueChange={value=>{const url=new URL(window.location.href);setCursors([null]);setListedEarlier(false);url.searchParams.set('purpose',value);router.replace(url.pathname+url.search,{scroll:false});}} options={[{value:'servicing',label:t.servicing},{value:'customization',label:t.customization}]}/> } notice={<p className="bt-text">{t.notice}</p>}/><PageBody>
     <OfferingMaintenance onLockChange={setProfileLocked}/>
-    <BusinessJobs/>
     {privateBlocked && signedIn && <State kind="error" title={t.restored} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State>}
     {savedChoice && <p className="directory-restored"><span>{t.restored} · {t[savedChoice.capability]}</span>{savedBusiness&&<> · <bdi>{savedBusiness.display_name}</bdi></>}</p>}
     {savedChoice && <BusinessNote name={savedBusiness?.display_name}/>}
     {selectedDetail.isError && <div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>void selectedDetail.refetch()}>{t.retry}</Button></div>}
     <AnswerArrival view="service-directory"><div className="directory-columns">
-      <section aria-label={t.all} className="directory-list"><div className="directory-list-heading"><p>{t.businesses} · {formatNumber(directory.data?.total??0,locale)}</p><Button variant="outline" onClick={()=>void directory.refetch()}>{t.refresh}</Button></div>
+      <section aria-label={t.all} className="directory-list"><div className="directory-list-heading"><p>{t.businesses} · {formatNumber(nothingOffered?0:directory.data?.total??0,locale)}</p><Button variant="outline" onClick={()=>void directory.refetch()}>{t.refresh}</Button></div>
         {directory.isPending && !directory.data && <State kind="loading" title={t.title} body={t.loading}/>}
-        {!directory.isPending && !directory.isError && businesses.length===0 && <State title={t.businesses} body={t.empty}/>}
+        {nothingShown && (nothingOffered
+          ? <State title={purpose==='customization'?t.noneCustomization:t.noneServicing} body={t.noneBody}><ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink></State>
+          : <State title={t.businesses} body={directory.data?.next_after?t.emptyMore:t.emptyEnd}/>)}
         <AnimatedList scopeKey={`directory:${purpose}`} items={businesses} getKey={business=>business.organization_id}>{business=><Card className={`directory-business ${selected?.organization_id===business.organization_id?'is-selected':''}`}>
           <div className="directory-business-type"><span className="directory-seal" aria-hidden="true"><Building2/></span><p className="eyebrow">{t[business.kind]}</p></div>
           <BusinessName name={business.display_name}/>{business.sample&&!hasBusinessNote(business.display_name)&&<p className="directory-demo">{t.sample}</p>}
@@ -96,15 +100,15 @@ function DirectoryContent() {
         </Card>}</AnimatedList>
         {directory.isError&&<State kind="error" title={t.title} body={t.unavailable}><Button onClick={()=>void directory.refetch()}>{t.retry}</Button></State>}
         {cursors.length>1&&<Button variant="outline" disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>setCursors(value=>value.slice(0,-1))}>{t.previous}</Button>}
-        {directory.data?.next_after&&<Button variant="outline" disabled={directory.isFetching||profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>setCursors(value=>[...value,directory.data?.next_after??null])}>{t.more}</Button>}
+        {directory.data?.next_after&&<Button variant="outline" disabled={directory.isFetching||profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>{if(businesses.length)setListedEarlier(true);setCursors(value=>[...value,directory.data?.next_after??null]);}}>{t.more}</Button>}
       </section>
-      <aside ref={detail} tabIndex={-1} className="directory-detail" aria-label={t.scope}>{!selected?<State title={t.select} body={t.scope}/>:<>
+      <aside ref={detail} tabIndex={-1} className="directory-detail" aria-label={t.scope}>{!selected?(!nothingOffered&&<State title={t.select} body={t.selectBody}/>):<>
         <Card><p className="eyebrow">{t.scope}</p><BusinessName name={selected.display_name}/><p>{locale==='ar'?selected.scope_ar:selected.scope_en}</p>
           <h3>{t.visit}</h3><p><bdi dir="auto">{selected.contact}</bdi></p><p>{locale==='ar'?selected.visit_ar:selected.visit_en}</p>
           {privateBlocked && signedIn ? <State kind="error" title={t.restored} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State> : <form onSubmit={event=>{event.preventDefault();mutation.mutate();}}><Select disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} messages={selectMessages(locale)} value={selectedCapability??null} onValueChange={value=>{setCapability(value as Capability);mutation.reset();}} options={capabilityOptions.map(item=>({value:item,label:t[item]}))}/>
             {!hideResult&&mutation.isSuccess&&<p className="notice" role="status">{t.saved}</p>}
             {mutation.isError&&<p role="alert">{mutation.error instanceof ApiError&&mutation.error.code==='stale_revision'?t.stale:t.error}</p>}
-            {saved.isError&&<p role="alert">{t.error}<Button type="button" variant="outline" onClick={()=>void saved.refetch()}>{t.retry}</Button></p>}
+            {saved.isError&&<p role="alert">{t.savedUnavailable}<Button type="button" variant="outline" onClick={()=>void saved.refetch()}>{t.retry}</Button></p>}
             {signedIn?<Button type="submit" aria-busy={mutation.isPending} disabled={mutation.isPending||saved.isPending||saved.isError||!selectedCapability}>{mutation.isPending?t.saving:mutation.needsRecovery?t.retryOriginal:t.choose}</Button>:<SignInAction next={`/services?purpose=${purpose}&business=${selected.organization_id}`} label={t.signin}/>}
           </form>}
         </Card>

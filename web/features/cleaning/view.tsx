@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Button, ButtonLink, Card, Checkbox, Input, State, Textarea, formatAmount } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Checkbox, State, Textarea, formatAmount } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
-import { useSession } from '@/features/identity/session';
+import { useSession, useSessionState } from '@/features/identity/session';
+import { CareLinks, CareStart } from '@/features/care-start/start';
 import { usePageRead } from '@/lib/page-speed/read';
 import { ApiError } from '@/lib/api/client';
 import type { CleaningCommand, CleaningResult } from '@contracts/contracts-service/cleaning/v1';
@@ -16,23 +17,21 @@ const validId = (value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 
 export default function Cleaning() {
   useSession();
-  const access = useAccessContext();
-  return <CleaningScope key={access.fingerprint??''} access={access.fingerprint??''}/>;
+  const access = useAccessContext(), sessionState = useSessionState();
+  return <CleaningScope key={access.fingerprint??''} access={access.fingerprint??''} sessionState={sessionState}/>;
 }
-function CleaningScope({access}:{access:string}) {
+function CleaningScope({access,sessionState}:{access:string;sessionState:ReturnType<typeof useSessionState>}) {
   const locale = useLocale(), t = copy[locale];
-  const [switchLocked,setSwitchLocked] = useState(false);
-  const switchLock = useRef(false);
-  function lockSwitch(value:boolean) {switchLock.current=value;setSwitchLocked(value);}
   const params = useSearchParams();
-  const [reference,setReference] = useState(params.get('request')??'');
-  const [subject,setSubject] = useState(validId(reference)?reference:'');
+  const requested = params.get('request')??'';
+  // While an action's result is uncertain its request stays open, even if the address changes.
+  const [held,setHeld] = useState<string|null>(null);
+  const subject = held??(validId(requested)?requested:'');
+  const lockSwitch = (value:boolean)=>setHeld(value?subject:null);
+  const query = params.toString();
   return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
-    <form onSubmit={event=>{event.preventDefault();if(!switchLock.current&&validId(reference)) setSubject(reference);}}>
-      <Input label={t.subject} value={reference} onValueChange={setReference} disabled={switchLocked} required/>
-      <Button type="submit" disabled={switchLocked||!validId(reference)}>{t.open}</Button>
-    </form>
-    {!access?<State title={t.title} body={t.signedOut}/>:!subject?<State title={t.title} body={t.missing}/>:<RequestForm key={subject} subject={subject} access={access} lockSwitch={lockSwitch}/>}
+    {access&&subject?<RequestForm key={subject} subject={subject} access={access} lockSwitch={lockSwitch}/>
+      :<CareStart page="cleaning" signedIn={Boolean(access)} sessionState={sessionState} returnTo={query?`/care/cleaning?${query}`:'/care/cleaning'}/>}
   </PageBody></PageFrame>;
 }
 function RequestForm({subject,access,lockSwitch}:{subject:string;access:string;lockSwitch:(value:boolean)=>void}) {
@@ -78,7 +77,7 @@ function RequestForm({subject,access,lockSwitch}:{subject:string;access:string;l
       quote_id:action==='accept'?quote!.quote_id:null,quote_revision:action==='accept'?quote!.quote_revision:null,terms_revision:action==='accept'?quote!.terms_revision:null};
     lockSwitch(true);setPending(command);void perform(command);
   }
-  if(error==='denied'||(read.isError&&message(read.error)==='denied')) return <State kind="error" title={t.title} body={t.denied}/>;
+  if(error==='denied'||(read.isError&&message(read.error)==='denied')) return <State kind="error" title={t.title} body={t.denied}><CareLinks/></State>;
   if(read.isPending&&!pending) return <State kind="loading" title={t.title} body={t.loading}/>;
   if(read.isError&&!pending) return <State kind="error" title={t.title} body={message(read.error)==='denied'?t.denied:t.unavailable}><Button onClick={()=>void read.refetch()}>{t.refresh}</Button></State>;
   return <>
