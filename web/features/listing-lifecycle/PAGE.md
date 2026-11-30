@@ -1,17 +1,21 @@
 # Listing availability
 
-One mounted form uses the root locale and appearance providers. The locale link is intercepted in the capture phase for this same internal route only, preserving query and history state and refreshing the root after the URL and locale cookie change. This refresh is read-only and never submits the form. A modified click retains ordinary link behavior. The root refresh must be verified on the connected route before claiming mounted-language acceptance. Locale changes only replace labels; entered references, selected action and exact pending operation remain in memory. Identity fingerprint changes unmount the private form and fence late answers. No private inputs enter browser storage. No photos or passwords are collected here.
+The signed-in seller sees their listings by name, newest first, thirty at a time.
+Every listing links to its editor.
+A published listing also links to the withdrawal page, which opens the withdrawal for that listing.
+A member of several businesses chooses one by its public name.
+Record references appear in link addresses only, and nobody is asked to type one.
 
-The page is a command workspace, not a stock projection. Users supply current listing/watch and accepted proof/terms references; server authorization and the canonical transition validate them. Missing providers yield unavailable recovery. It does not claim that a renewed auction has opened. Existing history is preserved by the canonical transition.
+A published listing can be paused, which hides it from buyers until the seller resumes it.
+A withdrawn listing can be relisted, which returns it to the drafts to be published again the normal way.
+A watch held by an order, a reservation, a bid or an auction cannot be changed, and the page says so.
+A change whose answer is lost is finished by pressing the same button again.
+A listing stays up until it is sold or withdrawn, so there is nothing to renew, and the page says so.
 
-Read key: private lifecycle operation reference plus current identity/business scope. Requests have a four-second client budget. There is no speculative private data warming. Ready-before-press applies only to the existing shell route; data-on-intent is limited to explicit request lookup. Pending input and answers are retained in component memory between in-place locale changes, and remain visible during refresh. Loading uses the shared State only while a request is in flight. The server first frame contains the shell and sign-in boundary, not invented stock. Arrival motion comes from canonical components. No separate query provider, shell or palette is mounted.
+The earlier typed change request asked for record references and has been removed.
+The change buttons call the listing service directly; the older calls in `form.ts` and `client.ts` are not used by this page.
 
-The input has no foundation subpath or ui:rules script and lacks the newer frontend rules and motion files. Shared controls and shell are consumed through their available canonical exports. A page-size gate and navigation warming measurement remain owed; no speed pass is claimed. This form renders bounded inputs, not a row collection; pagination and 1000-row totals belong to its eventual stock-picker provider.
+The page reads through the shared page read, keyed by the signed-in access, the business and the page position.
+Changing the language keeps the same page and refreshes only the language.
 
-Route registration, versioned HTTP binding, durable runtime database adapter, provider notification inbox, scheduled support follow-up and connected identity/possession/pricing/auction/exclusive-watch integration remain with the runtime steward. Pending requests must be discoverable through the operation lookup after restart. This page retains a pending command during the mounted visit; cross-navigation restoration is owed with the runtime private-operation index.
-
-Separate-machine verification remains owed for English/Arabic, both themes, keyboard/focus, reduced motion, actual 390 by 844 viewport, overflow and target geometry, screenshots, mixed text/emoji, revoked identity and physical-phone feel. No full mobile acceptance is claimed.
-
-Pending recovery displays the assigned support operator, confirmation-resolution next action, UTC first-response deadline and UTC escalation deadline in both languages. The private receipt read carries these fields; no private warming is added. Durable scheduling and actual support response/escalation remain connected prerequisites.
-
-The feature-local delivery contract declares a static command workspace with no page-load read. The view composes the shared PageHeader and PageFrame; PageFrame is the existing shared PageLayout export under a local import alias until the foundation exports the published name. Explicit operation lookups retain their private scope and request budget. Delivery-contract discovery and the shared PageFrame export remain foundation integration checks.
+Owed: pictures at 1440 and 390 from a hosted gallery run, and a walk by a signed-in seller on the live site.
