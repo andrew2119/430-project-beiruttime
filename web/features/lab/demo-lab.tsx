@@ -1,4 +1,7 @@
-import { Lab } from './lab';
+import dynamic from 'next/dynamic';
+
+/** The Lab loads behind its own boundary, so a page that does not draw it never loads its code. */
+const Lab = dynamic(() => import('./lab').then(loaded => loaded.Lab));
 
 /** Whether this web service is the demo copy with the Lab switched on. The setting is read on
  * the server for every page, so it is set only on the demo web service (`BT_DEMO_LAB=on`) and

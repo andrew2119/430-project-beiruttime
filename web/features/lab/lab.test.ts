@@ -6,7 +6,7 @@ import { barePath, currentStep, popupDoes, readProgress, restart, routeDoes, sea
 import { reviewItems, tourSteps } from './tour';
 import type { LabStep } from './types';
 
-vi.mock('./lab', () => ({ Lab: () => null }));
+vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
 const stored = new Map<string, string>();
 const sent: string[] = [];
