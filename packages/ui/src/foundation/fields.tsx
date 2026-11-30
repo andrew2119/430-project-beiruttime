@@ -53,11 +53,11 @@ export function Input({id: supplied, label, hint, error, disabled, required, cla
   </Field>;
 }
 
-export function Textarea({id: supplied, label, hint, error, disabled, required, className, dir = 'auto', value, defaultValue, onValueChange, name, placeholder, readOnly, rows = 3}: FieldProps & {dir?:TypedDirection; value?:string; defaultValue?:string; onValueChange?:(value:string)=>void; name?:string; placeholder?:string; readOnly?:boolean; rows?:number}) {
+export function Textarea({id: supplied, label, hint, error, disabled, required, className, dir = 'auto', value, defaultValue, onValueChange, name, placeholder, readOnly, rows = 3, maxLength}: FieldProps & {dir?:TypedDirection; value?:string; defaultValue?:string; onValueChange?:(value:string)=>void; name?:string; placeholder?:string; readOnly?:boolean; rows?:number; maxLength?:number}) {
   const generated = useId(), id = supplied ?? generated;
   return <Field id={id} label={label} hint={hint} error={error} className={className}>
     <textarea id={id} name={name} dir={dir} value={value} defaultValue={defaultValue} onChange={event => onValueChange?.(event.currentTarget.value)} placeholder={emptyPlaceholder(dir, placeholder)}
-      disabled={disabled} required={required} readOnly={readOnly} rows={rows} aria-invalid={error ? true : undefined} aria-describedby={description(id, hint, error)} className="bt-input bt-textarea" />
+      disabled={disabled} required={required} readOnly={readOnly} rows={rows} maxLength={maxLength} aria-invalid={error ? true : undefined} aria-describedby={description(id, hint, error)} className="bt-input bt-textarea" />
   </Field>;
 }
 

@@ -76,7 +76,7 @@ function Delivery({fingerprint}:{fingerprint:string}) {
   }
   return <>
     <Card><form onSubmit={load} autoComplete="off">
-      <Input label={t.order} value={order} onValueChange={setOrder} required disabled={locked} error={invalid?t.invalid:undefined}/>
+      <Input identifier label={t.order} value={order} onValueChange={setOrder} required disabled={locked} error={invalid?t.invalid:undefined}/>
       <Button raised type="submit" busy={query.isFetching} disabled={locked}>{t.load}</Button>
     </form></Card>
     {operationReference && <p className="bt-text">{t.operation}: <bdi>{operationReference}</bdi></p>}
