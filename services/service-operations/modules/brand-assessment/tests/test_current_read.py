@@ -16,6 +16,7 @@ from bt_bulkheads import DependencyClient
 from bt_runtime.app import db
 from bt_runtime.app.main import create_app
 from bt_runtime.app.settings import Settings
+from bt_runtime.modules import discover
 
 MODULES = Path(__file__).resolve().parents[2]
 ORG = '17000000-0000-4000-8000-000000000001'
@@ -173,6 +174,18 @@ async def test_catalog_and_pricing_read_the_current_assessment_by_its_id(live):
     assert set(line_ids).isdisjoint(replacement_ids)
 
 
+def test_part_line_ids_follow_positions_not_labels():
+    module, = discover(MODULES / 'brand-assessment')
+    scope_lines = module.load('service.py:scope_lines')
+    record = {'assessment_id': '17000000-0000-4000-8000-000000000999',
+              'parts': ['Engraved rotor', 'Engraved rotor']}
+    original = scope_lines(record)
+    relabeled = scope_lines({**record, 'parts': ['Plain rotor', 'Engraved rotor']})
+    assert relabeled[0]['label'] == 'Plain rotor'
+    assert [line['id'] for line in relabeled] == [line['id'] for line in original]
+    assert len({line['id'] for line in original}) == 3
+
+
 @pytest.mark.asyncio
 async def test_current_assessment_read_is_for_catalog_and_pricing_services_only(live):
     client, catalog = live
@@ -194,15 +207,18 @@ async def test_current_assessment_read_is_not_current_after_the_request_or_peopl
     body = (await current(client, assessment)).json()
     assert body['current'] is False and body['request_revision'] == 1
     assert body['assignment_current'] is False and body['qualified'] is True
+    assert body['approver_id'] == APPROVER and body['approval_assignment_current'] is False
     catalog.revision = 1
     catalog.assessor = NEXT
     body = (await current(client, assessment)).json()
     assert body['current'] is False and body['qualified'] is False and body['assignment_current'] is False
+    assert body['approval_assignment_current'] is True
     catalog.assessor = STAFF
     catalog.watch = REPLACEMENT_WATCH
     body = (await current(client, assessment)).json()
     assert body['watch_id'] == WATCH and body['assessor_id'] == STAFF
     assert body['current'] is False and body['assignment_current'] is False and body['qualified'] is True
+    assert body['approver_id'] == APPROVER and body['approval_assignment_current'] is False
     catalog.watch = WATCH
     catalog.approver = None
     body = (await current(client, assessment)).json()
