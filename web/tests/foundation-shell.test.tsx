@@ -90,10 +90,11 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         const header=html.match(/<div class="hx-navrow"[^>]*>(.*?)<\/div>/)?.[1];
         const paging=html.match(/<div class="bt-page-tools"[^>]*>(.*?)<\/div>/)?.[1];
         expect(navigation).toBeDefined();expect(header).toBeDefined();expect(paging).toBeDefined();
-        for (const [source,count] of [[navigation,1],[header,2],[paging,2]] as const) {
+        for (const [source,count] of [[navigation,2],[header,2],[paging,2]] as const) {
           const links=anchors(source ?? '');expect(links).toHaveLength(count);
           for (const link of links) {expect(link).toMatch(/class="bt-destination (?:bt-destination-tab )?bt-pressable"/);expect(link).not.toContain('style=');expect(link).toContain('href=');}
         }
+        expect(navigation).toContain(`href="/${locale}/help"`);
         expect(anchors(paging ?? '').filter(link=>link.includes('aria-disabled="true"'))).toHaveLength(1);
       }
     }
