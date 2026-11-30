@@ -1,12 +1,12 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Check, FlaskConical, X } from 'lucide-react';
 import { Button, Card, Segmented } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { useLocale, useLocaleChange } from '@/shell/locale-context';
 import { switchLocale } from '@/shell/foundation/locale-control';
-import { useHeldSampleTab } from '@/features/identity/sample-accounts';
+import { heldSampleTab, sampleFragment, useHeldSampleTab } from '@/features/identity/sample-accounts';
 import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/popup-event';
 import { LAB_COPY } from './copy';
 import { readLabKey, useLabKey } from './key';
@@ -28,10 +28,12 @@ export function Lab() {
   const progress = useProgress();
   const held = useHeldSampleTab();
   const pathname = usePathname();
-  // The kit page is where the presenter starts: there the panel opens by itself. The Lab tools
-  // stay shut until asked for, since they float over the page. A sample tab that is still
-  // signing in is on the same page but is no kit.
+  // The kit page is where the presenter starts: arriving there opens the panel, and its X still
+  // closes it. The Lab tools stay shut until asked for, since they float over the page. A sample
+  // tab that is still signing in is on the same page but is no kit.
   const onKit = held === null && barePath(pathname ?? '') === '/sample-tabs';
+  // The first draw reads no sample tab even in one, so the stored tab and the address decide.
+  useLayoutEffect(() => { if (onKit && kitHere()) setHidden(false); }, [onKit]);
   const [bar, setBar] = useState(false);
   const barId = useId();
   useSeatAnswer(held, pathname, locale);
@@ -63,7 +65,7 @@ export function Lab() {
   }), []);
 
   // The panel shrinks with its X and opens again with one click beside the launcher.
-  const panel = !progress.hidden || onKit;
+  const panel = !progress.hidden;
   return <div className="lab" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} data-lab="">
     {panel && <TourPanel t={t} locale={locale}/>}
     {bar && <LabBar id={barId} t={t} locale={locale} onClose={() => setBar(false)}/>}
@@ -74,6 +76,12 @@ export function Lab() {
       {!panel && <Button raised size="sm" variant="outline" className="lab-reopen" onClick={() => setHidden(false)}>{t.showHowTo}</Button>}
     </div>
   </div>;
+}
+
+/** Whether this tab is the kit as it stands now: a sample tab holds its seat, or still carries
+ * it in the address until its first effect stores it, while the kit link names no seat. */
+function kitHere(): boolean {
+  return heldSampleTab() === null && sampleFragment(window.location.hash).role === null;
 }
 
 /** In a sample tab, answers for its person: a step button for this person in any tab of the
