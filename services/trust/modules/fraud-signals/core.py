@@ -68,6 +68,40 @@ def detect(photos, bids, watch_id, now, seller_id):
     return reasons
 
 
+def check_scan(command, context, bids, now):
+    """Refusals that need no stored record. Returns the command's fingerprint."""
+    authorize(context, command, now)
+    if any(bid['bidder_id'] not in context['parties'] for bid in bids):
+        raise Rejected('denied')
+    if context['source_revision'] != command['source_revision']:
+        raise Rejected('stale')
+    return hashlib.sha256(json.dumps(command, sort_keys=True).encode()).hexdigest()
+
+
+def replay(actor, digest, context):
+    """A stored operation answers only the same reviewer sending the same command."""
+    if actor != context['actor_id']:
+        raise Rejected('denied')
+    if digest[0] != digest[1]:
+        raise Rejected('conflict')
+
+
+def outcome(command, context, photos, bids, revision, now):
+    if command['expected_revision'] != revision or context['record_revision'] != revision:
+        raise Rejected('stale')
+    reasons = detect(photos, bids, command['watch_id'], now, context['seller_id'])
+    return {**command, 'actor_id': context['actor_id'], 'revision': revision + 1,
+            'state': 'review_required' if reasons else 'no_observable_signal',
+            'reasons': reasons, 'pending_reason': None,
+            'next_actor': context['actor_id'],
+            'next_review_at': (now + timedelta(hours=24)).astimezone(timezone.utc).isoformat()}
+
+
+def check_page(page, page_size):
+    if type(page) is not int or type(page_size) is not int or not 1 <= page <= 100000 or not 1 <= page_size <= 50:
+        raise Rejected('invalid')
+
+
 class Store:
     def __init__(self, path):
         self.db = sqlite3.connect(path, timeout=1.2, isolation_level=None)
@@ -85,34 +119,19 @@ class Store:
         self.db.close()
 
     def scan(self, command, context, photos, bids, now):
-        authorize(context, command, now)
-        if any(bid['bidder_id'] not in context['parties'] for bid in bids):
-            raise Rejected('denied')
-        if context['source_revision'] != command['source_revision']:
-            raise Rejected('stale')
-        digest = hashlib.sha256(json.dumps(command, sort_keys=True).encode()).hexdigest()
+        digest = check_scan(command, context, bids, now)
         self.db.execute('BEGIN IMMEDIATE')
         try:
             row = self.db.execute('SELECT actor,digest,result FROM l19_signal_operations WHERE operation=?',
                                   (command['operation_id'],)).fetchone()
             if row:
-                if row[0] != context['actor_id']:
-                    raise Rejected('denied')
-                if row[1] != digest:
-                    raise Rejected('conflict')
+                replay(row[0], (row[1], digest), context)
                 result = json.loads(row[2])
             else:
                 scope = (command['organization_id'], command['subject_id'], command['watch_id'])
                 row = self.db.execute('SELECT revision FROM l19_signal_subjects WHERE organization=? AND subject=? AND watch=?', scope).fetchone()
                 revision = row[0] if row else 0
-                if command['expected_revision'] != revision or context['record_revision'] != revision:
-                    raise Rejected('stale')
-                reasons = detect(photos, bids, command['watch_id'], now, context['seller_id'])
-                result = {**command, 'actor_id': context['actor_id'], 'revision': revision + 1,
-                          'state': 'review_required' if reasons else 'no_observable_signal',
-                          'reasons': reasons, 'pending_reason': None,
-                          'next_actor': context['actor_id'],
-                          'next_review_at': (now + timedelta(hours=24)).astimezone(timezone.utc).isoformat()}
+                result = outcome(command, context, photos, bids, revision, now)
                 self.db.execute('INSERT INTO l19_signal_subjects VALUES(?,?,?,?) ON CONFLICT(organization,subject,watch) DO UPDATE SET revision=excluded.revision', (*scope, revision + 1))
                 self.db.execute('INSERT INTO l19_signal_operations VALUES(?,?,?,?,?,?,?)',
                                 (command['operation_id'], context['actor_id'], *scope, digest, json.dumps(result)))
@@ -132,8 +151,7 @@ class Store:
 
     def page(self, context, now, page=1, page_size=20):
         authorize(context, context, now)
-        if type(page) is not int or type(page_size) is not int or not 1 <= page <= 100000 or not 1 <= page_size <= 50:
-            raise Rejected('invalid')
+        check_page(page, page_size)
         scope = (context['organization_id'], context['subject_id'], context['watch_id'])
         where = ' FROM l19_signal_operations WHERE organization=? AND subject=? AND watch=?'
         total = self.db.execute('SELECT count(*)' + where, scope).fetchone()[0]
