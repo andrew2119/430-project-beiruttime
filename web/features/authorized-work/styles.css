@@ -1,3 +1,9 @@
+.bt-work-jobs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-3);
+  min-inline-size: 0;
+}
 .bt-work-jobs ul {
   display: grid;
   gap: var(--ds-space-3);
@@ -45,11 +51,21 @@
   padding: 0;
   border: 0;
 }
-.bt-work-quality .bt-segmented {
+.bt-work-quality > button,
+.bt-work-quality fieldset > button {
   justify-self: start;
 }
-.bt-work-quality > button {
+.bt-work-quality .bt-card,
+.bt-work-opened > .bt-card {
+  display: grid;
+  gap: var(--ds-space-2);
+}
+.bt-work-opened > .bt-card > button {
   justify-self: start;
+}
+/* Focus moves here by script to bring the opened job into view; Tab never stops on it. */
+.bt-work-opened:focus-visible {
+  outline: none;
 }
 
 /* The job list, the work form and the history stand apart from one another. */

@@ -89,7 +89,7 @@ export default function Quality({ fingerprint, organization, job, standing, disa
           {entry.tests.map((row, index) => {
             const title = `${t.qualityTest} ${formatNumber(index + 1, locale)}`;
             return <fieldset key={index}>
-              <legend className="bt-text">{title}</legend>
+              <legend className="bt-heading">{title}</legend>
               <Input id={`quality-test-${index}`} label={t.qualityTestName} value={row.name} onValueChange={name => setTest(index, { name: name.slice(0, 160) })}/>
               <Input id={`quality-result-${index}`} label={t.qualityTestResult} value={row.result} onValueChange={result => setTest(index, { result: result.slice(0, 160) })}/>
               <Segmented label={`${title}: ${t.qualityVerdict}`} locale={locale} value={row.verdict || null} options={verdicts} disabled={busy || disabled || Boolean(attempt)}
@@ -100,7 +100,7 @@ export default function Quality({ fingerprint, organization, job, standing, disa
           })}
           {entry.tests.length < 20 && <Button raised variant="outline" onClick={() => write({ ...entry, tests: [...entry.tests, test] })}>{t.qualityAdd}</Button>}
           {AREAS.map(area => <fieldset key={area}>
-            <legend className="bt-text">{word(`area_${area}`)}</legend>
+            <legend className="bt-heading">{word(`area_${area}`)}</legend>
             <Textarea id={`quality-${area}`} label={word(`note_${area}`)} value={entry[area].note}
               onValueChange={note => write({ ...entry, [area]: { ...entry[area], note: note.slice(0, 2000) } })}/>
             <Segmented label={`${word(`area_${area}`)}: ${t.qualityVerdict}`} locale={locale} value={entry[area].verdict || null} options={verdicts} disabled={busy || disabled || Boolean(attempt)}
