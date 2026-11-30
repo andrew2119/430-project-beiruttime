@@ -22,7 +22,8 @@ describe('safe intended destination',()=>{
     expect(safeReturnPath('/ar/offers?listing=sample')).toBe('/offers?listing=sample');
     expect(safeReturnPath('/brand-quotes?organization_id=sample')).toBe('/brand-quotes?organization_id=sample');
     expect(safeReturnPath('/repair-quotes')).toBe('/repair-quotes');
-    for(const below of ['/offers/anything','/brand-quotes/anything','/repair-quotes/anything'])expect(safeReturnPath(below)).toBe('/account');
+    expect(signInHref('/reviews','ar')).toBe('/ar/account?next=%2Freviews');
+    for(const below of ['/offers/anything','/brand-quotes/anything','/repair-quotes/anything','/reviews/anything'])expect(safeReturnPath(below)).toBe('/account');
   });
 });
 it('coalesces refresh and retains credentials only in module memory',async()=>{
