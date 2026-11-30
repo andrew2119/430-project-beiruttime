@@ -401,9 +401,6 @@
       "web/features/seller-follows/page.tsx": {
         "flat-action": 12
       },
-      "web/features/seller-profile/view.tsx": {
-        "flat-action": 4
-      },
       "web/features/service-directory/auth-action.tsx": {
         "flat-action": 2
       },
