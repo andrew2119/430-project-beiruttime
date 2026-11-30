@@ -46,7 +46,7 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/base.css', 'web/styles/motion.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
+const RELEASED = ['packages/ui/src/header-tabs.tsx', 'web/styles/base.css', 'web/styles/motion.css', 'web/styles/page-header.css', 'web/styles/sticky.css', 'web/styles/tabs.css', ...['animated-list','badge','button','card','dialog','direction-provider','dropdown-menu','filter-chips','image-frame','patterns','popover','scroll-box','scroll-region','sheet','toaster'].map(name => `packages/ui/src/${name}.tsx`)];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
 const LEGACY_FOLDERS = ['packages/ui/src', 'web/styles', 'web/shell/primitives.tsx'];
@@ -74,7 +74,8 @@ test('legacy components and styles keep exact reviewed bytes across the single m
     if (!RE_RECORDED.includes(file) && !RELEASED.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
   }
   assert.deepEqual(Object.keys(reviewed.data).filter(file => reviewed.data[file] !== before[file]), RE_RECORDED);
-  for (const file of RE_RECORDED) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
+  // A re-recorded source that is later released belongs to its owner again, so only the ones still frozen keep main's bytes.
+  for (const file of RE_RECORDED.filter(file => !RELEASED.includes(file))) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
   assert.deepEqual(legacyUiIssues(ROOT), []);
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   try {

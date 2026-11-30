@@ -21,7 +21,7 @@ vi.mock('@/shell/access-context', () => ({ useAccessContext: () => ({ fingerprin
 vi.mock('@/features/identity/session', () => ({ useSession: () => ({ access_fingerprint: 'synthetic', principal: { roles: ['buyer'] } }), signInHref: () => '/en/account', authenticatedRequest: vi.fn(), refreshSession: vi.fn() }));
 vi.mock('@/lib/page-speed/arrival',()=>({AnswerArrival:({children}:{children:React.ReactNode})=>children}));
 vi.mock('./api',async importOriginal=>({...await importOriginal<typeof import('./api')>(),useCommandMutation:()=>({isPending:state.commandPending,isError:false,isSuccess:false,needsRecovery:false,mutate:vi.fn(),reset:vi.fn()})}));
-vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:{key:unknown[]}|null)=>{
+vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:(read:{key:unknown[]}|null)=>{
   const key=read?.key[0];
   const business={ organization_id: brand, revision: 1, display_name: 'Synthetic official brand · ساعة ⌚', kind: 'brand', sample: true, capabilities: ['maintenance', 'customization'], contact: 'sample@example.invalid', visit_en: 'By arrangement', visit_ar: 'بموعد مسبق', scope_en: 'Indicative scope', scope_ar: 'نطاق إرشادي' };
   const movement={ id: 'movement', brand_id: brand, revision: 1, label_en: 'Synthetic movement', label_ar: 'حركة نموذجية', caliber: 'manual-01', cases: ['case'], dials: ['dial'], hands: ['hands'], functions: [], quote_minor: 15000, currency: 'USD' };
