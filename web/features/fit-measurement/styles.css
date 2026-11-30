@@ -2,3 +2,25 @@
   direction: ltr;
   unicode-bidi: isolate;
 }
+.fit-measurement-record {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--ds-space-1) var(--ds-space-3);
+}
+.fit-measurement-record dd {
+  margin: 0;
+}
+.fit-measurement-form {
+  display: grid;
+  gap: var(--ds-space-4);
+  margin-block-start: var(--ds-space-4);
+}
+.fit-measurement-form > button {
+  justify-self: start;
+}
+.fit-measurement-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3);
+  margin-block-start: var(--ds-space-4);
+}

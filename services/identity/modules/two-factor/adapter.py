@@ -9,6 +9,9 @@ from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+COMMAND_SECONDS = 8
+
+
 class PrivateRoute(APIRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
@@ -63,7 +66,8 @@ async def answer(call):
     if call is None:
         return JSONResponse({'error': {'code': 'unavailable'}}, status_code=503, headers=headers)
     try:
-        async with asyncio.timeout(2):
+        # Covers the password check and the repository's own four second bound against a remote database.
+        async with asyncio.timeout(COMMAND_SECONDS):
             result = await call()
         return JSONResponse(result, headers=headers)
     except Exception as error:
