@@ -1,7 +1,28 @@
 # Fraud signal composition
 
-The host calls create_router with the v1 Scan, Photo and Bid contract types and provides a Store on a private durable service volume. No runtime registration is changed by this module.
+`module.json` mounts `routes.py` on the trust service, with receipts in the trust database (`store.py`).
+`core.py` holds the checks and the replay rules; the SQLite store beside it applies the same rules without a database server.
 
-The host's fraud_signal_provider.current(request, body) is an authenticated asynchronous context manager. It must obtain current identity, selected organization, independent assignment and record permissions, resolve operation lookup to its retained scope without exposing its existence, and hold that authority/source lease until the local transaction completes. Context includes actor_id, organization_id, subject_id, watch_id, seller_id, source_revision, record_revision, assigned, permitted, parties and an aware valid_until. Parties must be an explicit nonempty list of nonempty identifiers including seller, subject and all bidders, even when no bids exist. Missing or malformed independence facts deny scans, replay, lookup and pagination. Scan bidders absent from that list deny the scan. Source facts must be complete within the declared bounds and limited to the current seller and watch investigation. A lease cannot come from client claims, cached membership or a browser projection.
+## Who may run a check
 
-The local receipt is the only side effect. Review is due within 24 hours; the assigned reviewer is the responsible next actor. Escalation after 48 hours without progress belongs to the operations steward. No automatic restriction, financial action or private evidence publication is emitted. Source acquisition, service authentication, durable-volume deployment, retention scheduling and the shared escalation connection require connected verification before acceptance.
+`provider.py` grants authority from a moderation case.
+The caller must currently hold `moderation.review`, and be assigned to a listing report in `assigned` or `appealed` state, named by `case`.
+A missing, unassigned or non-listing case gets the same `denied` answer.
+The case row stays locked until the receipt commits, so a released case cannot be written against.
+The seller, the reported subject, the reporter and every bidder are parties and may not review.
+
+## Where the facts come from
+
+Catalog answers the listing, its watch, its seller and the photographs that exactly match across listings.
+Auction answers this seller's bids from the last 30 days and the bids on this watch.
+Both are read with the reviewer's own token, inside one three-second lease, so the answer arrives before the browser stops waiting.
+An unreachable or incomplete source is `unavailable`; more facts than the declared bounds is `invalid`.
+
+Set `BT_IDENTITY_URL`, `BT_CATALOG_URL` and `BT_AUCTION_URL` where the default service names do not resolve.
+
+## Limits
+
+The local receipt is the only side effect.
+Review is due within 24 hours and the assigned reviewer is the next actor.
+No automatic restriction, financial action or evidence publication is emitted.
+Retention scheduling and escalation of an unanswered review are not connected.

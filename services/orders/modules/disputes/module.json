@@ -1,0 +1,1 @@
+{"version":1,"id":"L13.disputes","dependencies":["fastapi","asyncpg"],"routes":["routes.py:router"],"migrations":["migrations/L13_0001_dispute_holds.sql"],"migration_dependencies":["L08.allocation","L13.payments"]}

@@ -10,7 +10,7 @@ from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.app.db import unit_of_work
 from service_app import peers
 from service_app.assessed import current_source
-from service_app.current import decoded, require_usd
+from service_app.current import decoded, digest, require_usd
 
 router = APIRouter()
 
@@ -65,7 +65,7 @@ async def commit(quote_id: UUID, body: Commitment, request: Request):
 
 
 @router.get('/internal/v3/quotes/{quote_id}/validation', response_model=CurrentQuoteV3)
-async def validation(quote_id: UUID, buyer_id: UUID, request: Request):
+async def validation(quote_id: UUID, buyer_id: UUID, request: Request, job_hold: bool = False):
     caller = peers.service(request, {'orders', 'catalog', 'eligibility', 'service-operations'})
     async with request.app.state.pool.acquire() as tx:
         auction = await tx.fetchrow('SELECT * FROM l14_auction_quotes WHERE id=$1', quote_id)
@@ -106,6 +106,15 @@ async def validation(quote_id: UUID, buyer_id: UUID, request: Request):
             raise AccessDenied('Wrong quote subject')
         if assessed['state'] != 'accepted' or not decision or decision['decision'] != 'accepted':
             raise PublicError('quote_not_current', 'Explicit current customer acceptance is required.', status=409)
+        if job_hold:
+            if caller != 'orders' or assessed['kind'] != 'repair':
+                raise AccessDenied('Only Orders opens a repair job')
+            # Held before it is read: the diagnosis and the chosen business stay as read until the hold ends by
+            # itself, long after Orders has written the job. Asking again for this quote renews the same hold.
+            await peers.call(request, 'service-operations', 'POST',
+                             f"/internal/v1/service-cases/{assessed['source_id']}/hold", internal=True,
+                             json={'operation': digest([str(quote_id), 'job-open']),
+                                   'assessment_id': q['assessment_id'], 'revision': q['assessment_revision']})
         source = await current_source(request, assessed['kind'], q)
         if source['buyer_id'] != str(buyer_id) or source['organization_id'] != str(assessed['organization_id']):
             raise PublicError('source_changed', 'Current assessed scope changed.', status=409)

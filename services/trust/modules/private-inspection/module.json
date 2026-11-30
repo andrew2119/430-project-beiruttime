@@ -1,0 +1,1 @@
+{"version":1,"id":"L18.private-inspection","dependencies":["fastapi","asyncpg","httpx","PyJWT"],"routes":["routes.py:router"],"migrations":["migrations/L18_0001_private_inspection.sql"]}

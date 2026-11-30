@@ -40,6 +40,7 @@
 .ops-queue-grid .ui-card { block-size: 100%; }
 .ops-queue-grid .ui-btn { justify-self: start; }
 .ops-field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--ds-space-4); }
+.ops-form .ops-field-grid > label { align-content: start; }
 .ops-checks { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--ds-space-3); display: grid; gap: var(--ds-space-2); }
 .ops-loading { display: grid; gap: var(--ds-space-2); }
 .ops-row-skeleton { block-size: 5rem; border-radius: var(--radius-xl); }

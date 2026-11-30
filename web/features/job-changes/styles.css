@@ -1,6 +1,6 @@
-.jc-card, .jc-review { display: grid; gap: var(--bt-gap-row); min-inline-size: 0; overflow-wrap: anywhere; }
-.jc-card p, .jc-review p, .jc-facts { margin: 0; }
-.jc-facts { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); column-gap: var(--bt-gap-row); row-gap: var(--bt-gap-group); }
-.jc-facts dt { color: var(--bt-muted-foreground); }
-.jc-facts dd { margin: 0; }
+.jc-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--bt-gap-block); max-inline-size: var(--bt-window-read); min-inline-size: 0; }
+.jc-card, .jc-item, .jc-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--bt-gap-group); min-inline-size: 0; overflow-wrap: anywhere; }
+.jc-card :is(h2, p), .jc-item p, .jc-form p, .jc-stack > p { margin: 0; }
+.jc-item p { white-space: pre-line; }
+.jc-list { display: grid; gap: var(--bt-gap-block); margin: 0; padding: 0; list-style: none; }
 .jc-actions { display: flex; flex-wrap: wrap; gap: var(--bt-gap-group); }
