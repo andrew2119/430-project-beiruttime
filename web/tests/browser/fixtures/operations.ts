@@ -27,8 +27,8 @@ export const OPERATIONS_PAGES=[
  {href:'/operations/payouts',menu:{en:'Payouts',ar:'الدفعات'},tab:{en:'Payouts',ar:'الدفعات'}},
 ] as const;
 
-/** The one tab row operations pages share; the hidden measuring copy is left out. */
-export const operationsTabRow=(page:Page)=>page.locator('.hx-tabs:not(.hx-tabs-ruler)').filter({has:page.locator('a[href$="/operations/audit"]')});
+/** The one tab row operations pages share. */
+export const operationsTabRow=(page:Page)=>page.locator('.bt-segmented').filter({has:page.locator('a[href$="/operations/audit"]')});
 
 const paged=<Item,>(items:Item[],total=items.length)=>({items,page:1,page_size:25,total});
 const queue=(id:string)=>({id,route:`/operations/dashboard/queues/${id}`,state:'ready',commands:false,items:rows(12,index=>({id:uuid(3,index),status:'pending',revision:index})),prerequisites:[]});

@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, Input, State, Textarea, AnimatedList, Select, Segmented } from '@beirut-time/ui';
+import { BidiReference, Button, ButtonLink, Card, Input, State, Textarea, AnimatedList, Select } from '@beirut-time/ui';
+import { Segmented } from '@beirut-time/ui/foundation';
+import { Palette, Wrench } from 'lucide-react';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
 import { businessLabel, hasBusinessNote } from '@/shell/business-name';
@@ -154,7 +156,7 @@ function Editor({owner,initial,onDenied,onReferenceChange,onOpenDraft}:{owner:st
   return <PageLayout className="request-page"><PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>
   <div className="request-grid"><div><Card><form className="request-form" method="post" autoComplete="off" onSubmit={event=>{event.preventDefault();void persist();}}><fieldset className="request-submission-fence" aria-label={t.title} disabled={busy||uncertain||submissionPending||!!submittedRequestId||!!readiness.data?.draft.submitted_request_id}>
     {form.configuration_id&&<div className="request-notice"><strong>{t.configuration}</strong><p>{t.configurationHelp}</p>{boundReadiness?.status==='unavailable'&&<p role="status">{t.configurationUnavailable}</p>}{boundReadiness?.data?.selection_summary.some(selection=>!selection.current)&&<p role="status">{t.configurationChanged}</p>}<ButtonLink variant="outline" href={`/${locale}/customize?configuration=${encodeURIComponent(form.configuration_id)}`}>{t.openOptions}</ButtonLink><Button type="button" variant="outline" disabled={busy||uncertain} onClick={()=>{change('configuration_id',null);change('configuration_revision',null);change('options',{});}}>{t.detachConfiguration}</Button></div>}
-    <div><span>{t.kind}</span><input type="hidden" name="kind" value={form.kind}/><Segmented aria-label={t.kind} value={form.kind} options={[{value:'customization',label:t.customization},{value:'service',label:t.service}]} onChange={value=>{if(!busy&&!uncertain)change('kind',value as DraftInput['kind']);}}/></div>
+    <div><span>{t.kind}</span><input type="hidden" name="kind" value={form.kind}/><Segmented label={t.kind} value={form.kind} locale={locale} options={[{value:'customization',label:t.customization,icon:<Palette/>},{value:'service',label:t.service,icon:<Wrench/>}]} onValueChange={value=>{if(!busy&&!uncertain)change('kind',value as DraftInput['kind']);}}/></div>
     <label>{t.brand}<input type="hidden" name="brand_id" value={form.brand_id??''}/><Select aria-label={t.brand} value={form.brand_id??''} disabled={busy||uncertain||!!form.configuration_id} options={[{value:'',label:t.chooseBrand},...(form.brand_id&&!businesses.some(b=>b.id===form.brand_id)?[{value:form.brand_id,label:t.savedBusiness}]:[]),...businesses.map(b=>({value:b.id,label:hasBusinessNote(b.name)?businessLabel(b.name,locale):b.name+(b.sample_content?' - '+t.sample:'')}))]} onValueChange={value=>{change('brand_id',value||null);change('options',{});}}/></label>
     {directoryUnavailable&&<div className="request-notice"><p>{t.brandUnavailable}</p><Button type="button" variant="outline" disabled={catalogue.isFetching} onClick={()=>void catalogue.refetch()}>{t.directoryReload}</Button></div>}
     {catalogue.hasNextPage&&<Button type="button" variant="outline" disabled={busy||uncertain||catalogue.isFetchingNextPage} onClick={()=>void catalogue.fetchNextPage()}>{t.moreBusinesses}</Button>}

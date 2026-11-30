@@ -3,8 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { CreditCard, Inbox as InboxIcon, ReceiptText } from 'lucide-react';
 import type { Notice } from '@contracts/contracts-comms/inbox';
-import { Button, ButtonLink, State } from '@beirut-time/ui/foundation';
-import { HeaderTabs } from '@/shell/foundation/page';
+import { Button, ButtonLink, Segmented, State } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest, refreshSession, signInHref, useSession } from '@/features/identity/session';
 import { noticePath, type OpenState } from './content';
@@ -16,7 +15,7 @@ import ar from './ar.json';
 export function DeskTabs() {
   const locale=useLocale(),copy=locale==='ar'?ar:en;
   const icons={prices:ReceiptText,inbox:InboxIcon,buying:CreditCard},labels={prices:copy.tabPrices,inbox:copy.tabInbox,buying:copy.tabBuying};
-  return <HeaderTabs nav label={copy.tabsLabel} value="inbox" onChange={()=>{}} items={(['prices','inbox','buying'] as const).map(path=>({id:path,label:labels[path],icon:icons[path],href:`/${locale}/${path}`}))}/>;
+  return <Segmented label={copy.tabsLabel} value="inbox" locale={locale==='ar'?'ar':'en'} options={(['prices','inbox','buying'] as const).map(path=>{const Icon=icons[path];return {value:path,label:labels[path],icon:<Icon/>,href:`/${locale}/${path}`};})}/>;
 }
 
 /** Shows a private inbox page to its signed-in person, and says what is missing to anyone else. */

@@ -23,7 +23,7 @@ vi.mock('@/features/identity/session', () => ({
   useSessionState: () => 'ready', refreshSession: vi.fn(),
 }));
 vi.mock('@/shell/locale-context', () => ({ useLocale: () => state.locale }));
-vi.mock('@/shell/foundation/page', () => ({ HeaderTabs: () => null, PageBody: () => null, PageFrame: () => null, PageHeader: () => null }));
+vi.mock('@/shell/foundation/page', () => ({ PageBody: () => null, PageFrame: () => null, PageHeader: () => null }));
 vi.mock('@/features/pricing/shared', () => ({ SignInWall: () => null }));
 vi.mock('@/lib/page-speed/read', () => ({
   usePageRead: (read: { key: readonly unknown[] } | null) => { state.read = read; return { data: state.names }; },
