@@ -296,7 +296,7 @@ jobs:
 
   verify:
     name: every reached test ran
-    needs: [plan, services, lanes, web, vitest]
+    needs: [plan, services, lanes, web, build, vitest]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
