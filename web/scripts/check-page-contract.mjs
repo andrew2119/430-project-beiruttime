@@ -14,7 +14,6 @@ const PUBLIC_VIEWS = Object.freeze({
   'web/app/(settings)/settings/page.tsx':'web/shell/settings.tsx',
 });
 const SHELL_REBUILDS = Object.freeze({
-  'web/shell/preferences.tsx':'web/shell/foundation/locale-control.tsx',
   'web/shell/profile-block.tsx':'web/shell/foundation/profile.tsx',
   'web/shell/providers.tsx':'web/shell/foundation/providers.tsx',
 });

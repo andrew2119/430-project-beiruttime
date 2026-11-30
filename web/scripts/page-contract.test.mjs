@@ -221,7 +221,7 @@ test('the bare address is a redirect row that names no view, no read and no cont
 });
 
 test('compatibility rebuilds must render their declared canonical view',()=>temporaryCandidate(candidate=>{
-  for (const file of ['web/shell/profile-block.tsx','web/shell/providers.tsx','web/shell/preferences.tsx']) {
+  for (const file of ['web/shell/profile-block.tsx','web/shell/providers.tsx']) {
     const path=join(candidate,file), original=readFileSync(path,'utf8');
     try {
       writeFileSync(path,original.replace(/return <[^;]+;/,'return null;'));

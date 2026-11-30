@@ -45,7 +45,6 @@
   .bt-settings-profile .pg-profile-avatar { inline-size: 64px; block-size: 64px; font-size: 20px; }
   .bt-two-themes.proto-set-themes { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .pg-sidebar-foot { display: flex; flex-direction: column; gap: 4px; margin-block-start: auto; border-block-start: 1px solid var(--border); padding-block-start: 10px; }
-  .preferences { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
   .locale-control { font-size: 12px; color: var(--muted-foreground); margin-inline-end: auto; }
   .locale-control:hover { color: var(--foreground); }
   .pg-mobile-topbar, .pg-mobile-dock { display: none; }
@@ -77,13 +76,11 @@
 }
 @media (max-width:850px) {
   .pg-shell > .pg-tray-frame { grid-row: 2; }
-  .pg-mobile-topbar .preferences { margin-inline-start: auto; padding: 0; gap: 4px; }
   .pg-mobile-topbar .pg-brand { padding: 0; min-block-size: 44px; font-size: 16px; line-height: 24px; font-weight: var(--ds-weight-heavy); }
   .pg-mobile-topbar .locale-control { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; }
   .pg-mobile-topbar .ui-btn { min-inline-size: 44px; min-block-size: 44px; }
   .pg-tray { --dock-room: var(--toast-room, 0px); }
   .pg-mobile-drawer .pg-rail { box-shadow: none; }
-  .pg-rail .preferences :is(button, a) { min-block-size: 44px; min-inline-size: 44px; }
   .pg-profile-control { min-inline-size: 44px; min-block-size: 44px; }
   [data-keyboard-open] .pg-mobile-dock { display: none; }
   .ui-check { min-block-size: 44px; }

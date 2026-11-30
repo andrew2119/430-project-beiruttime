@@ -84,6 +84,22 @@ it.each([
   expect(response.headers.get('Cache-Control')).toBe('private, no-store');
 });
 
+it.each([
+  { path: '/en/dashboard', cookie: 'ar', destination: '/en' },
+  { path: '/ar/dashboard/overview', cookie: 'en', destination: '/ar' },
+  { path: '/dashboard', cookie: 'ar', destination: '/ar' },
+])('sends the old $path to the bare address, which lands each person on their own page', proof => {
+  const response = proxy(new NextRequest(origin + proof.path, { headers: { Cookie: `bt-locale=${proof.cookie}` } }));
+  expect(response.status).toBe(308);
+  expect(response.headers.get('location')).toBe(origin + proof.destination);
+});
+
+it.each(['/en/operations/dashboard', '/en/seller/dashboard', '/en/dashboards'])('leaves %s, a page of its own, to the language rewrite', path => {
+  const response = proxy(new NextRequest(origin + path));
+  expect(response.status).toBe(200);
+  expect(response.headers.has('location')).toBe(false);
+});
+
 it.each(['/en/watches', '/en/search/saved', '/en/searches'])('leaves %s to the language rewrite', path => {
   const response = proxy(new NextRequest(origin + path + '?q=Seiko'));
   expect(response.status).toBe(200);
