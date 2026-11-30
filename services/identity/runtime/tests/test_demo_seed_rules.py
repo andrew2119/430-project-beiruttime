@@ -389,7 +389,7 @@ def test_the_made_up_customization_brand_matches_its_data_file():
     # Fictional and apart: never one of the listed real businesses or the staff business.
     assert brand.id not in {item.id for item in (*demo_seed.profiles(), *demo_seed.businesses())}
     assert {item["kind"] for item in data["options"]} <= {"color", "material", "dial", "sophistication", "engraving"}
-    assert len({(item["kind"], item["id"]) for item in data["options"]}) == len(data["options"]) == 48
+    assert len({(item["kind"], item["id"]) for item in data["options"]}) == len(data["options"]) == 49
 
 
 def test_the_customization_file_must_name_the_made_up_brand(tmp_path):

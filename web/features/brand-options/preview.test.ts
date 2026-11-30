@@ -30,6 +30,16 @@ describe('component-bound preview appearance',()=>{
     expect(previewAppearance([design('#4a3426'),color('dial','#1b2f55')]).dial).toEqual({color:'#1b2f55'});
     expect(previewAppearance([design()])).toEqual({});
   });
+  it('finishes the case and crown with a finishing package, under a colour choice and over the material',()=>{
+    const finishing=(case_finish?:string):PreviewChoice=>({kind:'sophistication',component:'package',details:{interventions:[text],exclusions:[],required_tests:[],
+      price_reference:'arz-finishing-2026',price_minor:25000,currency:'USD',conversion:'none',...(case_finish?{case_finish}:{})} as Option['details']});
+    const gold=material('case',{swatch:'#c9a35c',surface:'metal'});
+    expect(previewAppearance([gold,finishing('brushed')]).case).toEqual({color:'#c9a35c',metalness:0.95,roughness:0.45});
+    expect(previewAppearance([finishing('brushed')]).crown).toEqual({metalness:0.95,roughness:0.45});
+    expect(previewAppearance([gold,finishing('black')]).case).toEqual({color:'#2b2d31',metalness:0.9,roughness:0.35});
+    expect(previewAppearance([finishing('black'),color('case','#111111')]).case).toEqual({color:'#111111',metalness:0.9,roughness:0.35});
+    expect(previewAppearance([finishing(),finishing('gilded')])).toEqual({});
+  });
   it('ignores injected CSS values rather than passing them to the renderer',()=>{
     expect(previewAppearance([color('case','url(https://invalid.example/pixel)')])).toEqual({});
   });
