@@ -4,19 +4,21 @@ import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePend
 import { ListingPossession } from "./possession";
 import { useState } from "react";
 import { useBusinessRead, reviewQueueRead } from "./reads";
-import { Button, Card } from "@beirut-time/ui/foundation";
+import { Button, Card, formatDate } from "@beirut-time/ui/foundation";
 import type { PrivateReview } from "@contracts/contracts-identity/businesses";
 import { useAccessContext } from "@/shell/access-context";
 import { useSession } from "@/features/identity/session";
 import { businessRequest, businessFile } from "./transport";
 import { DecisionHistory, type ReviewDetail } from "./history";
+import { distinct, useReviewChoices, type ReviewChoices } from "./choices";
+import { useLocale } from "@/shell/locale-context";
+import { ApiError } from "@/lib/api/client";
 import {
   BusinessEmpty,
   BusinessLoading,
   Feedback,
   Field,
   Select,
-  integer,
   text,
   useAction,
   useCopy,
@@ -24,16 +26,31 @@ import {
 } from "./components";
 export default function VerificationDesk() {
   const t = useCopy(),
+    locale = useLocale(),
     access = useAccessContext(),
     session = useSession(),
     action = useAction(),
     [selected, setSelected] = useState("");
   const [page,setPage]=useState(1);
+  // The revisions the coordinator saw when choosing; a later reload must not adopt newer ones for them.
+  const [seen, setSeen] = useState<ReviewChoices["reviews"] | null>(null);
   const [historyDenial, setHistoryDenial] = useState<unknown>(null);
   const {busy, onPending, recovery} = usePendingCommands();
   const canAssign =
     session?.principal.permissions.includes("identity.private-seller.assign") ??
     false;
+  const canReview =
+    session?.principal.permissions.includes("identity.private-seller.review") ??
+    false;
+  const names = useReviewChoices(canAssign || canReview);
+  // A pick-list stays as it was while a change waits for its answer.
+  const choices = useCommandSnapshot(names.isError ? undefined : names.data, busy, access.fingerprint, accessDenied(names.error));
+  const person = (name: string | undefined) => name?.trim() || t.unnamedPerson;
+  const reviewers = distinct((choices?.reviewers ?? []).map(item => ({ value: item.reviewer_id, label: person(item.name) })));
+  const waiting = distinct((choices?.waiting ?? []).map(item => ({ value: item.application_id,
+    label: `${person(item.applicant_name)} · ${formatDate(item.submitted_at, locale)}` })));
+  const reassignable = distinct((choices?.reviews ?? []).map(item => ({ value: item.review_id,
+    label: `${person(item.applicant_name)} · ${person(item.reviewer_name)} · ${t[item.state]}` })));
   const query = useBusinessRead({
     read: reviewQueueRead(access.fingerprint,page),
     queryKey: ["business-v2", "reviews", access.fingerprint,page],
@@ -41,6 +58,7 @@ export default function VerificationDesk() {
       pagedRequest<PrivateReview>("/v2/private-reviews",page),
     retry: false,
   });
+  const reload = () => { void query.refetch(); if (canAssign || canReview) void names.refetch(); };
   const detail = useBusinessRead({
     queryKey: ["l02", "review", access.fingerprint, selected],
     queryFn: () =>
@@ -57,7 +75,12 @@ export default function VerificationDesk() {
     enabled: !!selected,
     retry: false,
   });
-  const currentDetail = useCommandSnapshot(detail.isError || evidence.isError ? undefined : detail.data, busy, access.fingerprint, accessDenied(detail.error) || accessDenied(evidence.error) || !!historyDenial);
+  // Losing access to the queue or the names closes the open record too.
+  const listDenial = [query.error, names.error].find(accessDenied) ?? null;
+  const refused = accessDenied(detail.error) || accessDenied(evidence.error) || !!historyDenial || !!listDenial;
+  const currentDetail = useCommandSnapshot(detail.isError || evidence.isError ? undefined : detail.data, busy, access.fingerprint, refused);
+  // A refused read or download also takes the applicants' names off the queue and the open record.
+  const named = new Map((refused ? [] : (choices?.assigned ?? []).concat(choices?.reviews ?? [])).map(item => [item.review_id, item.applicant_name]));
   return (
     <Workspace title={t.reviewTitle} intro={t.reviewIntro}>
       <ListingPossession />
@@ -75,35 +98,33 @@ export default function VerificationDesk() {
             {query.data.items.map((review) => (
               <li key={review.id}>
                 <div>
-                  <bdi dir="ltr">{review.application_id}</bdi>
-                  <p>
-                    {t[review.state]} · {t.revision} {review.revision}
-                  </p>
+                  <strong><bdi>{person(named.get(review.id))}</bdi></strong>
+                  <p>{t[review.state]}</p>
                 </div>
                 <Button variant="outline" disabled={busy} onClick={() => { if (!busy) { if (selected !== review.id) setHistoryDenial(null); setSelected(review.id); } }}>{t.open}</Button>
               </li>
             ))}
           </ul>
         )}
-        <Button disabled={busy} onClick={() => query.refetch()}>{t.reload}</Button>
+        <Button disabled={busy} onClick={reload}>{t.reload}</Button>
         {query.data && !query.isError && <PageControls answer={query.data} change={setPage} disabled={busy} />}
       </Card>
-    {busy && !currentDetail ? <PendingRecovery recovery={recovery} onPending={onPending} refresh={() => void detail.refetch()} /> : null}
+    {busy && !currentDetail ? <PendingRecovery hideReference recovery={recovery} onPending={onPending} refresh={() => void detail.refetch()} /> : null}
       {selected && (
         <Card >
-          {!currentDetail && (detail.isError || evidence.isError || historyDenial) ? (
+          {!currentDetail && (detail.isError || evidence.isError || historyDenial || listDenial) ? (
             <>
-              <Feedback error={historyDenial ?? (evidence.isError ? evidence.error : detail.error)} />
-              <Button onClick={() => void Promise.all([detail.refetch(), evidence.refetch()]).then(([record, files]) => {
+              <Feedback error={historyDenial ?? (evidence.isError ? evidence.error : detail.isError ? detail.error : listDenial)} />
+              <Button onClick={() => { reload(); void Promise.all([detail.refetch(), evidence.refetch()]).then(([record, files]) => {
                 if (!record.isError && !files.isError) setHistoryDenial(null);
-              })}>{t.retry}</Button>
+              }); }}>{t.retry}</Button>
             </>
           ) : !currentDetail ? (
             <BusinessLoading />
           ) : (
             <>
               <h2>
-                <bdi dir="ltr">{currentDetail.application_id}</bdi>
+                <bdi>{person(named.get(selected))}</bdi>
               </h2>
               <h3>{t.evidence}</h3>
               <Feedback error={evidence.error} />
@@ -151,22 +172,16 @@ export default function VerificationDesk() {
                 ))}
               </ul>
               <CommandForm
-                key={`${selected}:${currentDetail.revision}`}
+                hideReference
+                key={`${selected}:${currentDetail.revision}:${currentDetail.application_revision}`}
                 disabled={busy} onPending={onPending}
-                onComplete={() => { void query.refetch(); void detail.refetch(); }}
+                onComplete={() => { reload(); void detail.refetch(); }}
                 submit={(data, operation) => operation.membership(`/v1/private-reviews/${selected}/verdict`, {
                   revision: currentDetail.revision,
-                  application_revision: integer(data, "application_revision"),
+                  application_revision: currentDetail.application_revision,
                   state: text(data, "state"), reason: text(data, "reason"),
                 })}
               >
-                <Field
-                  name="application_revision"
-                  label={t.applicationRevision}
-                  type="number"
-                  defaultValue={String(currentDetail.application_revision)}
-                  inputMode="numeric"
-                />
                 <Select
                   name="state"
                   label={t.decision}
@@ -197,45 +212,60 @@ export default function VerificationDesk() {
       {canAssign && (
         <Card>
           <h2>{t.assign}</h2>
-          <CommandForm disabled={busy} onPending={onPending}
-            onComplete={() => { void query.refetch(); }}
-            submit={(data, operation) => operation.membership("/v1/private-reviews", {
-              application_id: text(data, "application"), reviewer_id: text(data, "reviewer"), reason: text(data, "reason"),
-            })}>
-            <Field name="application" label={t.application} maxLength={36} />
-            <Field name="reviewer" label={t.reviewer} maxLength={36} />
-            <Field
-              name="reason"
-              label={t.reason}
-              minLength={5}
-              maxLength={500}
-            />
-          </CommandForm>
+          {!choices && names.isError ? (
+            <><Feedback error={names.error} /><Button onClick={() => void names.refetch()}>{t.retry}</Button></>
+          ) : !choices ? (
+            <BusinessLoading />
+          ) : !busy && !waiting.length ? (
+            <BusinessEmpty text={t.noWaitingApplications} />
+          ) : !busy && !reviewers.length ? (
+            <BusinessEmpty text={t.noReviewers} />
+          ) : (
+            <CommandForm hideReference disabled={busy} onPending={onPending}
+              onComplete={reload}
+              submit={(data, operation) => operation.membership("/v1/private-reviews", {
+                application_id: text(data, "application"), reviewer_id: text(data, "reviewer"), reason: text(data, "reason"),
+              })}>
+              <Select name="application" label={t.application} options={waiting} />
+              <Select name="reviewer" label={t.reviewer} options={reviewers} />
+              <Field
+                name="reason"
+                label={t.reason}
+                minLength={5}
+                maxLength={500}
+              />
+            </CommandForm>
+          )}
         </Card>
       )}
-      {canAssign && (
+      {canAssign && choices && (
         <Card>
           <h2>{t.reassign}</h2>
-          <CommandForm disabled={busy} onPending={onPending}
-            onComplete={() => { setSelected(""); void query.refetch(); }}
-            submit={(data, operation) => operation.membership(`/v1/private-reviews/${text(data, "review")}/reassign`, {
-              revision: integer(data, "revision"), reviewer_id: text(data, "reviewer"), reason: text(data, "reason"),
-            })}>
-            <Field name="review" label={t.reviewReference} maxLength={36} />
-            <Field
-              name="revision"
-              label={t.revision}
-              type="number"
-              inputMode="numeric"
-            />
-            <Field name="reviewer" label={t.reviewer} maxLength={36} />
-            <Field
-              name="reason"
-              label={t.reason}
-              minLength={5}
-              maxLength={500}
-            />
-          </CommandForm>
+          {!busy && !reassignable.length ? (
+            <BusinessEmpty text={t.noReviewsToReassign} />
+          ) : !busy && !reviewers.length ? (
+            <BusinessEmpty text={t.noReviewers} />
+          ) : (
+            <CommandForm hideReference disabled={busy} onPending={onPending}
+              onChange={(event) => { if ((event.target as unknown as { name?: string }).name === "review" || !seen) setSeen(choices.reviews); }}
+              onComplete={() => { setSeen(null); setSelected(""); reload(); }}
+              submit={(data, operation) => {
+                const chosen = (seen ?? choices.reviews).find(item => item.review_id === text(data, "review"));
+                if (!chosen) throw new ApiError(409, "stale_revision", "");
+                return operation.membership(`/v1/private-reviews/${chosen.review_id}/reassign`, {
+                  revision: chosen.revision, reviewer_id: text(data, "reviewer"), reason: text(data, "reason"),
+                });
+              }}>
+              <Select name="review" label={t.reviewChoice} options={reassignable} />
+              <Select name="reviewer" label={t.reviewer} options={reviewers} />
+              <Field
+                name="reason"
+                label={t.reason}
+                minLength={5}
+                maxLength={500}
+              />
+            </CommandForm>
+          )}
         </Card>
       )}
       <Feedback error={action.error} success={action.success} />
