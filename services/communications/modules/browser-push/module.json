@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "L20.browser-push",
+  "dependencies": [
+    "fastapi",
+    "asyncpg",
+    "pydantic",
+    "cryptography"
+  ],
+  "routes": [
+    "mount.py:router"
+  ],
+  "migrations": [
+    "migrations/L20_0001_browser_push.sql"
+  ]
+}

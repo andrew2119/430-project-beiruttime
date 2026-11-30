@@ -48,7 +48,8 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}])for(const
    await page.goto(`/${locale}/refunds`);
    await expect(heading(page)).toBeVisible();
    await expect(page.locator('.orders-row')).toHaveCount(2);
-   await expect(page.locator('.orders-row .bt-number')).toHaveText([locale==='ar'?/١٢.?٠٠٠/:/12,000/,locale==='ar'?'قيد التحقق':'Being checked']);
+   await expect(page.locator('.orders-row .bt-number')).toHaveText([locale==='ar'?/١٢.?٠٠٠/:/12,000/]);
+   await expect(page.getByText(locale==='ar'?'قيد التحقق':'Being checked',{exact:true})).toHaveCount(1);
    await picture(page,name('refunds'));
   });
  });

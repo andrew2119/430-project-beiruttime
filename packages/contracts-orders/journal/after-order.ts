@@ -15,3 +15,9 @@ export type ReleasedPurchase = {purchase_id:string;watch_id:string;listing_id:st
 export type ReceiptItem = {order_id:string;listing_id:string|null;buying:boolean;total_minor:number|null;paid_at:string};
 /** A released purchase its signed-in buyer may review. */
 export type ReviewablePurchase = {purchase_id:string;watch_id:string;listing_id:string|null;organization_id:string|null;seller_id:string;released_at:string;source_revision:number;quote_revision:number|null;policy_revision:number};
+export type ReturnState = 'none'|'requested'|'permitted'|'declined'|'unresolved'|'received';
+export type ReturnItem = {order_id:string;listing_id:string|null;buying:boolean;state:ReturnState};
+/** Reasons reach only the buyer and the person deciding. */
+export type ReturnRecord = {order_id:string;listing_id:string|null;order_revision:number;state:ReturnState;buying:boolean;reviewing:boolean;
+  reason:string|null;decision_reason:string|null;requested_at:string|null;received_at:string|null;problem:HandoverProblem|null;
+  sent_accessories:string[];refund:'pending'|'confirmed'|'review'|null;action:'request'|'decide'|'receive'|null;hold:'payment_not_held'|null};
