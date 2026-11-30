@@ -7,7 +7,7 @@ import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
 import { useLocale } from '@/shell/locale-context';
 import { BusinessNote } from '@/shell/business-name';
 import { discoveryApi } from './api';
-import { fill, sellerLine } from './url-state';
+import { fill, saleStateLabel, sellerLine } from './url-state';
 import en from './en.json';
 import ar from './ar.json';
 
@@ -33,8 +33,11 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
   const queries=useQueries({queries:chosen.map(id=>({queryKey:['discovery','public','watch',id],queryFn:({signal}:{signal:AbortSignal})=>discoveryApi.detail(id,signal),retry:false,staleTime:0,refetchInterval:open?15000:false as const}))});
   if(!chosen.length)return null;
   const count=formatNumber(chosen.length,locale);
+  // A chosen watch that sold, was reserved or left the collection is named, never left blank.
+  const shown=queries.map(query=>query.isError?undefined:query.data);
+  const gone=queries.filter((query,index)=>{const watch=shown[index];return query.isError||(watch!=null&&watch.sale_state!=='available');}).length;
   return <section className="discovery-compare-dock" aria-label={t.compare}><Card className="discovery-compare-tray">
-    <p role="status">{fill(t.compareCount,{count})}</p>
+    <p role="status">{fill(t.compareCount,{count})}{gone>0&&<> <Badge tone="warning">{fill(t.compareGoneCount,{count:formatNumber(gone,locale)})}</Badge></>}</p>
     <div className="discovery-compare-actions">
       <Button ref={compareButton} aria-haspopup="dialog" aria-expanded={open} disabled={chosen.length<2} onClick={()=>setOpen(true)}>{t.compareOpen}</Button>
       <Button ref={clearButton} variant="ghost" size="sm" onClick={clear}>{t.compareClear}</Button>
@@ -44,12 +47,16 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
       event.preventDefault();(compareButton.current?.disabled?clearButton.current:compareButton.current)?.focus({preventScroll:true});}}>
       <ScrollRegion axis="horizontal" label={t.compareTable}>
         <table className="discovery-compare-table">
-          <thead><tr><th scope="col">{t.compareWatch}</th>{queries.map((query,index)=>{const watch=query.isError?undefined:query.data;return <th scope="col" key={chosen[index]}>
-            {watch?<><Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>{watch.title}</Link>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</>:query.isPending?t.loading:t.listingUnavailable}
+          <thead><tr><th scope="col">{t.compareWatch}</th>{queries.map((query,index)=>{const watch=shown[index];return <th scope="col" key={chosen[index]}>
+            {watch?<><Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>{watch.title}</Link>{watch.sale_state!=='available'&&<Badge tone="warning">{saleStateLabel(watch.sale_state,t)}</Badge>}{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</>:query.isPending?t.loading:t.listingUnavailable}
           </th>;})}</tr></thead>
-          <tbody>{rows.map(row=><tr key={row.label(t)}><th scope="row">{row.label(t)}</th>{queries.map((query,index)=>{const watch=query.isError?undefined:query.data;return <td key={chosen[index]}>
-            {watch&&watch.sale_state==='available'?row.value(watch,t,locale):<span className="sr-only">{query.isPending?t.loading:t.listingUnavailable}</span>}
-          </td>;})}</tr>)}</tbody>
+          <tbody>{rows.map((row,rowIndex)=><tr key={row.label(t)}><th scope="row">{row.label(t)}</th>{queries.map((query,index)=>{
+            const watch=shown[index];
+            if(watch?.sale_state==='available')return <td key={chosen[index]}>{row.value(watch,t,locale)}</td>;
+            if(query.isPending)return <td key={chosen[index]}><span className="sr-only">{t.loading}</span></td>;
+            // One note spans the column: the facts of a watch no longer for sale are not compared.
+            return rowIndex===0?<td key={chosen[index]} rowSpan={rows.length} className="discovery-compare-gone"><p className="notice">{t.compareGone}</p></td>:null;
+          })}</tr>)}</tbody>
           <tfoot><tr><td/>{chosen.map(id=><td key={id}><Button variant="outline" size="sm" onClick={()=>{remove(id);if(chosen.length<=2)setOpen(false);}}>{t.removeComparison}</Button></td>)}</tr></tfoot>
         </table>
       </ScrollRegion>
