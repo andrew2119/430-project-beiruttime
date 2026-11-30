@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
+import { readFileSync } from 'node:fs';
 import { recovery } from './recovery';
 import { copy } from './copy';
 import { Textarea } from '@beirut-time/ui/foundation';
@@ -21,5 +22,9 @@ describe('private import recovery',()=>{
    const html=renderToStaticMarkup(createElement(Textarea,{id:'private-table',label:copy[locale].table,value}));
    expect(html).toContain(value);expect(html).toContain('id="private-table"');
   }
+  const source=readFileSync(new URL('./view.tsx',import.meta.url),'utf8');
+  expect(source).toContain('<ImportForm key={scope}');
+  expect(source).toContain("const scope=(session?.access_fingerprint ?? '')+':'+organization");
+  expect(source).not.toMatch(/localStorage|sessionStorage|document\.cookie/);
  });
 });

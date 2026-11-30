@@ -192,7 +192,10 @@ async def hold(request, row, published, watch):
             source=source,
         )
     except PublicError as error:
-        if error.code == "listing_committed":
+        # Another try of this pause may hold the watch by now; only an unheld one goes back.
+        if error.code == "listing_committed" and not pause_holds(
+            await watch_fact(request, row), listing_id, published
+        ):
             await undo_pause(request, listing_id, published)
         raise
 

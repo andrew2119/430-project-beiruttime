@@ -103,12 +103,12 @@ async def test_only_a_withdrawn_watch_of_the_same_listing_is_listed_again(orders
     # Still on sale: a later revision does not register over it.
     assert (await register(orders, relisted))["code"] == "watch_already_registered"
     await commit(orders, watch, "withdraw", uuid4(), 1, "withdraw-1")
-    for changed in ({"seller_id": str(uuid4())}, {"listing_id": str(uuid4())}, {"listing_revision": 2},
+    for changed in ({"seller_id": str(uuid4())}, {"listing_id": str(uuid4())}, {"listing_revision": 1},
                     {"sale_mode": "auction"}):
         assert (await register(orders, {**relisted, **changed}))["status"] == "denied", changed
     result = await register(orders, relisted)
     assert result["status"] == "succeeded", result
-    held = await post.watch(watch["watch_id"])
+    held = await orders.watch(watch["watch_id"])
     assert (held["status"], held["listing_revision"], held["source_id"]) == ("available", 5, None)
     # And it can be withdrawn again from its new revision.
     again = await commit(orders, relisted, "withdraw", uuid4(), held["revision"], "withdraw-2")

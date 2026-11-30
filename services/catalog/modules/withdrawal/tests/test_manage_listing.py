@@ -112,6 +112,8 @@ async def seller(database_url, monkeypatch):
             return httpx.Response(503)
         if orders.refuse_next:
             orders.refuse_next = False
+            # Orders refuses because the watch moved on; the next try therefore carries a new key.
+            orders.watch["revision"] += 1
             return httpx.Response(200, json={"status": "denied", "code": "watch_committed"})
         answer = orders.command(path, body)
         if orders.lose_next:

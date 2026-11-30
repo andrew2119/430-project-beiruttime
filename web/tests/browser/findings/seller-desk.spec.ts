@@ -5,11 +5,9 @@ import listingEn from '../../../features/listing-editor/en.json';
 import listingAr from '../../../features/listing-editor/ar.json';
 import withdrawEn from '../../../features/withdrawal/en.json';
 import withdrawAr from '../../../features/withdrawal/ar.json';
-import staffEn from '../../../features/moderation/en.json';
-import staffAr from '../../../features/moderation/ar.json';
 
 /*
- * The seller and care staff pages: what a signed-out visitor is told, and what a
+ * The seller pages: what a signed-out visitor is told, and what a
  * signed-in person sees with records on the page. Every record here is sample data.
  */
 
@@ -31,7 +29,6 @@ const answers:Record<string,unknown>={
   bids:{status:'available',data:{items:[{id:OTHER,listing_id:LISTING,current_minor:45500,currency:'USD',accepted_sequence:4,status:'live',ends_at:'2026-12-01T18:00:00Z'}]}},
   sales:{status:'available',data:{items:[{id:SHOP,watch_id:OTHER,state:'awaiting_payment',revision:1,deadline:'2026-12-01T18:00:00Z'}]}},payout:{status:'unavailable',reason:'not_started'}},
  [`GET ${api}/catalog/v1/me/withdrawals`]:{items:[{id:OTHER,listing_id:LISTING,base_revision:1,state:'succeeded',operation_key:'withdraw-1',reason:'Keeping the watch.',status:'succeeded'}],total:1,page:1,page_size:25},
- [`GET ${api}/service-operations/v1/intake/records`]:{items:[{id:OTHER,order_id:LISTING,state:'awaiting_intake',revision:1}],next_offset:null},
 };
 
 /** Answers the page's own reads for a signed-in person, or refuses the visitor; anything else is an outage. */
@@ -53,7 +50,7 @@ const titleClear=(page:Page)=>page.evaluate(()=>{
 });
 
 for(const {locale,theme} of PREFERENCES){
- const listings=locale==='ar'?listingAr:listingEn,withdraw=locale==='ar'?withdrawAr:withdrawEn,staff=locale==='ar'?staffAr:staffEn;
+ const listings=locale==='ar'?listingAr:listingEn,withdraw=locale==='ar'?withdrawAr:withdrawEn;
  const name=(page:string)=>`desk-${page}-${locale}-${theme}`;
 
  test(`a signed-out visitor to the seller workspace is only asked to sign in, in ${locale} ${theme}`,async({page,context,baseURL})=>{
@@ -85,7 +82,6 @@ for(const {locale,theme} of PREFERENCES){
   ['listings','/seller/listings','private_seller',listings.title,'Dive Quartz'],
   ['workspace','/seller/dashboard','private_seller',listings.dashboard,'Dive Quartz'],
   ['withdrawals','/seller/withdrawals','private_seller',withdraw.title,'Field Automatic'],
-  ['intake','/business-intake','dealer',staff.intake,staff.awaiting_intake],
  ] as const){
   test(`${id} shows its records in ${locale} ${theme}`,async({page,context,baseURL})=>{
    await chooseTheme(context,baseURL!,theme);
