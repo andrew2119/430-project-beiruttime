@@ -112,3 +112,30 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* The two public fee cards: side by side where there is room, one under the other on a phone. */
+.l14-fee-rule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--bt-gap-content);
+}
+.l14-fee-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bt-gap-block);
+  min-inline-size: 0;
+}
+.l14-fee-rules {
+  display: grid;
+  gap: var(--bt-gap-row);
+}
+.l14-fee-example {
+  display: grid;
+  gap: var(--bt-gap-row);
+}
+/* Money reads label first, amount at the end, so the figures line up. */
+.l14-fee-example .bt-fact {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.l14-fee-total {
+  font-weight: var(--bt-weight-heavy);
+}
