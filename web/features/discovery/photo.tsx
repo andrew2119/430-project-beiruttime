@@ -1,31 +1,18 @@
 'use client';
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Button, Dialog, DialogContent, ImageFrame, Segmented } from '@beirut-time/ui/foundation';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Dialog, DialogContent, ScrollRegion, Segmented, formatNumber } from '@beirut-time/ui/foundation';
 import type { Photo } from '@contracts/contracts-catalog/discovery';
 import { useLocale } from '@/shell/locale-context';
 import { fill } from './url-state';
 import en from './en.json';
 import ar from './ar.json';
 
-const digits=(value:number,locale:'en'|'ar')=>new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(value);
+const digits=(value:number,locale:'en'|'ar')=>formatNumber(value,locale);
 
 export function publicImageURL(url: string): string | null {
   // Public media is same-origin; never render an arbitrary/private evidence URL.
   if(!/^\/(?:demo\/watches\/[A-Za-z0-9_./-]+|api\/(?:web|mobile)\/v1\/catalog\/v1\/listings\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)$/.test(url)||/[\\\s]/.test(url)||url.includes('..')||url.includes('?')||url.includes('#')||url.includes('%')) return null;
   return url;
-}
-/**
- * The photographer and licence inside a public photo's credit line. The catalog
- * joins the credit, source address, licence, licence address and changes with
- * " · ", leaving out empty parts, so the author is the first part and the
- * licence is the first later part that is not an address.
- */
-export function photoCredit(credit:string|null|undefined):{author:string;licence:string|null}|null {
-  const parts=(credit??'').split(' · ').map(part=>part.trim()).filter(Boolean);
-  const author=parts[0]?.replace(/^(?:photo(?:graph)?(?:\s+by)?\s*:?\s*)/i,'').trim();
-  if(!author)return null;
-  return {author,licence:parts.slice(1).find(part=>!/^https?:\/\//i.test(part))??null};
 }
 export function PublicPhoto({photo,fallback,eager=false}:{photo:Photo|null;fallback:string;eager?:boolean}) {
   const locale=useLocale(),t=locale==='ar'?ar:en;
@@ -45,31 +32,26 @@ export function PublicPhoto({photo,fallback,eager=false}:{photo:Photo|null;fallb
       <img key={attempt} src={url} alt={locale==='ar'&&photo!.alt_ar?photo!.alt_ar:photo!.alt} loading={eager?'eager':'lazy'} decoding="async" onLoad={event=>{const image=event.currentTarget;void image.decode().then(()=>{if(image.isConnected)setDecoded(true);},()=>{if(image.isConnected)setFailed(true);});}} onError={()=>setFailed(true)}/>:<span>{photo?t.photoUnavailable:fallback}</span>}
   </div>;
 }
-/** The hero frame keeps one 4:3 room; the enlarged view fits the whole photo inside it. */
-const FRAME={width:1200,height:900};
-function Frame({photo,fallback,priority=false}:{photo:Photo|null;fallback:string;priority?:boolean}) {
-  const locale=useLocale(),t=locale==='ar'?ar:en;
-  const source=photo?publicImageURL(photo.url):null;
-  const alt=photo?(locale==='ar'&&photo.alt_ar?photo.alt_ar:photo.alt):fallback;
-  return <ImageFrame key={photo?.id??'none'} src={source} alt={alt} width={FRAME.width} height={FRAME.height} priority={priority} placeholder={<span className="discovery-frame-note">{photo&&source?'':photo?t.photoUnavailable:fallback}</span>} fallback={<span className="discovery-frame-note">{t.photoUnavailable}</span>}/>;
-}
-export function Gallery({photos,title,unavailable=false}:{photos:Photo[];title:string;unavailable?:boolean}) {
+export function Gallery({photos,unavailable=false}:{photos:Photo[];unavailable?:boolean}) {
   const locale=useLocale(),t=locale==='ar'?ar:en, [selected,setSelected]=useState(0), [open,setOpen]=useState(false);
+  const trigger=useRef<HTMLButtonElement>(null), zoom=useRef<HTMLDivElement>(null);
   const current=Math.min(selected,Math.max(0,photos.length-1));
   const photo=photos[current]??null;
-  const credit=photoCredit(photo?.credit);
-  const fallback=unavailable?t.photoUnavailable:t.noPhoto;
-  const picker=photos.length>1?<Segmented className="discovery-photo-picker" label={t.choosePhoto} value={photo?.id??null} locale={locale} onValueChange={value=>{const index=photos.findIndex(item=>item.id===value);if(index>=0)setSelected(index);}}
-    options={photos.map((item,index)=>({value:item.id,label:<bdi>{digits(index+1,locale)}</bdi>,'aria-label':fill(t.photoNumber,{index:digits(index+1,locale),count:digits(photos.length,locale)})}))}/>:null;
+  const count=photos.length;
+  const number=(index:number)=>fill(t.photoNumber,{index:digits(index+1,locale),count:digits(count,locale)});
+  const choices=photos.map((item,index)=>({value:String(index),label:<PublicPhoto photo={item} fallback={t.noPhoto}/>,'aria-label':number(index)}));
+  const choose=(value:string)=>setSelected(Number(value));
   return <section className="discovery-gallery" aria-label={t.photo}>
-    <div className="discovery-hero-frame"><Frame photo={photo} fallback={fallback} priority/></div>
-    {(photo||picker)&&<div className="discovery-gallery-tools">{picker}{photo&&<Button variant="ghost" size="sm" className="discovery-hero-photo" onClick={()=>setOpen(true)}>{t.zoom}</Button>}</div>}
-    {credit&&<p className="discovery-help discovery-credit"><span>{t.credit.replace('{author}',credit.author).replace('{licence}',credit.licence??t.licenceUnstated)}</span> <Link className="discovery-text-link" href={`/${locale}/image-credits`}>{t.imageCreditsLink}</Link></p>}
-    <Dialog open={open&&!!photo} onOpenChange={setOpen}>
-      <DialogContent size="wide" className="discovery-zoom" title={title} description={credit?t.credit.replace('{author}',credit.author).replace('{licence}',credit.licence??t.licenceUnstated):undefined} closeLabel={t.close}>
-        <div className="discovery-zoom-frame"><Frame photo={photo} fallback={fallback} priority/></div>
-        {picker}
-      </DialogContent>
-    </Dialog>
+    <div className="discovery-hero-photo"><PublicPhoto key={photo?.id} photo={photo} fallback={unavailable?t.photoUnavailable:t.noPhoto} eager/>
+      {photo&&<div className="discovery-zoom-control"><Button ref={trigger} variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{t.zoom}</Button></div>}
+    </div>
+    {count>1&&<Segmented className="discovery-thumbnails" label={t.choosePhoto} value={String(current)} onValueChange={choose} options={choices} locale={locale}/>}
+    {photo?.credit&&<p className="discovery-help">{photo.credit}</p>}
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent size="wide" className="discovery-zoom" title={count>1?number(current):t.zoom} closeLabel={t.close}
+      onCloseAutoFocus={event=>{event.preventDefault();trigger.current?.focus({preventScroll:true});}}
+      onOpenAutoFocus={()=>{requestAnimationFrame(()=>{const el=zoom.current?.querySelector<HTMLElement>('.bt-scroll-region');if(el)el.scrollTo({left:(el.scrollWidth-el.clientWidth)/2*(locale==='ar'?-1:1),top:(el.scrollHeight-el.clientHeight)/2});});}}>
+      <div ref={zoom} className="discovery-zoom-scroll"><ScrollRegion axis="both" label={t.photo}><PublicPhoto key={photo?.id} photo={photo} fallback={t.noPhoto} eager/></ScrollRegion></div>
+      {count>1&&<Segmented className="discovery-thumbnails" label={t.choosePhoto} value={String(current)} onValueChange={choose} options={choices} locale={locale}/>}
+    </DialogContent></Dialog>
   </section>;
 }

@@ -22,6 +22,7 @@
     {"file":"web/app/(consent)/consent/page.tsx","route":"/consent","sha256":"1fe247651f6401fbd67f5027563b1edc4fb752f855658e459d051cfa1463246d"},
     {"file":"web/app/(home)/about/page.tsx","route":"/about","sha256":"ef569409714e32cf5658268fc6daa5effc2fe75c780168f75e035f7036619758"},
     {"file":"web/app/(home)/page.tsx","route":"/","sha256":"7beba23e58540f036d4dbf61601f1f3caffbd415f8bb15706b445ba8c8b38598"},
+    {"file":"web/app/(image-credits)/image-credits/page.tsx","route":"/image-credits","sha256":"7a60d5ba1591214a26b86142c4f04ff5fd3c8d76d2d6ca4ae513e2230ffc7c68"},
     {"file":"web/app/(inbox)/inbox/page.tsx","route":"/inbox","sha256":"a2807d32434e97064ce530bf4f446ba9e19d5cbd6efb81eaa08068ff369cf1e9"},
     {"file":"web/app/(intake)/business-intake/page.tsx","route":"/business-intake","sha256":"a94367297cc6c4f4c965fc23fd8561b9151e7d809c93ae8d2329a2a1be2d35ca"},
     {"file":"web/app/(listing-editor)/seller/listings/[id]/page.tsx","route":"/seller/listings/[id]","sha256":"77ac4b17ca3dd7456fe18964a89e790a468f249eeaa8476d8fb046433169f50d"},
@@ -54,7 +55,6 @@
   "composition": {
     "reason": "These registered routes do not yet render the shared page composition or share the read definition; each waits at its exact bytes for its scheduled rebuild.",
     "pages": [
-      {"file":"web/app/(auction-exceptions)/operations/auction-exceptions/page.tsx","sha256":"c507152e314d63be06bf0f9f198a9d1cfc2fa67dfd1a14d576d755447c8d58a6","view":"web/features/auction-exceptions/view.tsx","viewSha256":"26420470c07fc9f5e2c1b49cf7763d77810aa70d3d51eac9695c02d02841ebfc"},
       {"file":"web/app/(business)/business/contacts/page.tsx","sha256":"87f1addd20455235a735da48fa24a6faeb67aee4d47686ca731aa230234d0391","view":"web/features/business/contacts.tsx","viewSha256":"259d104ef99506c7f56f3bda13a05381a4f89aba4a9fc7f0df616adde6e2eb85"},
       {"file":"web/app/(business)/business/membership/page.tsx","sha256":"d6d7a9c72b206b37ebc27fd59bdef905102caf80fe184d51d9d8ef480bbb71a6","view":"web/features/business/membership.tsx","viewSha256":"38bd5461cf14b92746a71750b01ed7583bf6773357c17aa446a58d8046e03f80"},
       {"file":"web/app/(business)/business/page.tsx","sha256":"5fdab66ddb313b28a58ad856a80a565dad023637053ef01d8344cad7c48ae839","view":"web/features/business/directory.tsx","viewSha256":"fda932793f26872e9cc2d686b39678ae584afec113e81003db254f94e8dfb308"},

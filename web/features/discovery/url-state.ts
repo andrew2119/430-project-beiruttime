@@ -1,15 +1,16 @@
 import { normalizeDigits } from '@beirut-time/i18n';
 import type { AuctionRead } from '@contracts/contracts-catalog/discovery';
+import { formatAmount, formatNumber } from '@beirut-time/ui/foundation';
 import { displayedPrice } from '../live-bids/projection';
-export const fields = ['q','brand','model','location','min_price','max_price','currency','sale_mode','sort','view','cursor'] as const;
+export const fields = ['q','brand','model','location','min_price','max_price','currency','sale_mode','sort','cursor'] as const;
 export type SearchField = typeof fields[number];
 export type SearchState = Record<SearchField, string>;
-export const defaults: SearchState = { q:'',brand:'',model:'',location:'',min_price:'',max_price:'',currency:'USD',sale_mode:'',sort:'newest',view:'',cursor:'' };
+export const defaults: SearchState = { q:'',brand:'',model:'',location:'',min_price:'',max_price:'',currency:'USD',sale_mode:'',sort:'newest',cursor:'' };
 export const saleModes = ['','fixed','auction','offer'] as const;
 export const sorts = ['newest','ending_soon','price_asc','price_desc'] as const;
 // The server's own bounds, so a typed or linked value never reaches it out of range.
-const choices: Partial<Record<SearchField, readonly string[]>> = { sale_mode:saleModes, sort:sorts, currency:['USD'], view:['','all'] };
-export const fieldLengths: Record<SearchField, number> = { q:160,brand:100,model:160,location:160,min_price:200,max_price:200,currency:3,sale_mode:16,sort:16,view:3,cursor:1024 };
+const choices: Partial<Record<SearchField, readonly string[]>> = { sale_mode:saleModes, sort:sorts, currency:['USD'] };
+export const fieldLengths: Record<SearchField, number> = { q:160,brand:100,model:160,location:160,min_price:200,max_price:200,currency:3,sale_mode:16,sort:16,cursor:1024 };
 const queryWords = 8;
 const tooWordy = (field: SearchField, value: string) => field === 'q' && value.split(/\s+/).filter(Boolean).length > queryWords;
 const usable = (field: SearchField, value: string) => value.length <= fieldLengths[field] && !tooWordy(field, value) && (!choices[field] || choices[field]!.includes(value));
@@ -83,8 +84,7 @@ export function searchRangeError(state: SearchState): boolean {
 export function requestSearch(state: SearchState): string {
   if (searchRangeError(state)) throw new RangeError('Invalid dollar range');
   const params = new URLSearchParams(writeSearch(state));
-  // `view` only says which face of the page to draw; the server never sees it.
-  params.delete('min_price'); params.delete('max_price'); params.delete('view');
+  params.delete('min_price'); params.delete('max_price');
   for (const [field, value] of [['min_minor',state.min_price],['max_minor',state.max_price]]) {
     const minor = dollarsToMinor(value);
     if (minor) params.set(field, minor);
@@ -98,12 +98,7 @@ export function saleStateLabel(state: string, t: Record<string,string>): string 
   return state==='not_started'?t.awaitingAuction:state==='unavailable'?t.saleUnavailable:t[state];
 }
 export function exactMoney(amount: string, currency: string, locale: 'en'|'ar'): string {
-  if(!/^-?\d+(\.\d{1,4})?$/.test(amount)) return '—';
-  const [whole,fraction=''] = amount.split('.');
-  const digits = new Intl.NumberFormat(locale === 'ar' ? 'ar-LB' : 'en-US', {maximumFractionDigits:0}).format(BigInt(whole));
-  const decimals = fraction.padEnd(2,'0');
-  const decimalDigits = locale === 'ar' ? decimals.replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[Number(d)]) : decimals;
-  return `${digits}${decimals ? (locale === 'ar' ? '٫' : '.')+decimalDigits : ''} ${currency}`;
+  return formatAmount(amount, locale, currency, '—');
 }
 /** Fills `{name}` slots in a copy line. */
 export function fill(line: string, values: Record<string, string>): string {
@@ -117,11 +112,11 @@ export function beirutTime(iso: string, locale: 'en'|'ar'): string {
 }
 /** Time left, to the minute: "1 h 37 min", "2 d 4 h" or "12 min". */
 export function timeLeft(ms: number, locale: 'en'|'ar', t: Record<string,string>): string {
-  const minutes = Math.max(1, Math.ceil(ms / 60000)), number = new Intl.NumberFormat(locale === 'ar' ? 'ar-LB' : 'en-US');
+  const minutes = Math.max(1, Math.ceil(ms / 60000)), number = (value: number) => formatNumber(value, locale);
   const d = Math.floor(minutes / 1440), h = Math.floor(minutes % 1440 / 60), m = minutes % 60;
-  if (d) return fill(t.durationDays, {d:number.format(d), h:number.format(h)});
-  if (h) return fill(t.durationHours, {h:number.format(h), m:number.format(m)});
-  return fill(t.durationMinutes, {m:number.format(m)});
+  if (d) return fill(t.durationDays, {d:number(d), h:number(h)});
+  if (h) return fill(t.durationHours, {h:number(h), m:number(m)});
+  return fill(t.durationMinutes, {m:number(m)});
 }
 /** The one line an auction shows on its card and its sale panel, read at `now` on the server's clock. */
 export function auctionLine(read: AuctionRead, now: number, locale: 'en'|'ar', t: Record<string,string>): string {
@@ -141,10 +136,4 @@ export function sellerLine(seller: {kind:string; display_name:string}, t: Record
   if (seller.kind === 'dealer') return fill(t.sellerDealer, {name:seller.display_name});
   if (seller.kind === 'brand') return fill(t.sellerBrand, {name:seller.display_name});
   return t.sellerPrivate;
-}
-
-/** One plain line on what was checked: the independent inspection for a private seller, the onboarding for a business. */
-export function assuranceLine(assurance: {kind:'private_inspection'|'official_business'; status:string}, t: Record<string,string>): string {
-  if (assurance.kind === 'official_business') return assurance.status === 'onboarded' ? t.official : t.assuranceUnavailable;
-  return ({pending:t.pending, passed:t.passed, failed:t.failed, inconclusive:t.inconclusive} as Record<string,string>)[assurance.status] ?? t.assuranceUnavailable;
 }

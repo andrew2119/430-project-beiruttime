@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { Card } from '@beirut-time/ui/foundation';
+import { ButtonLink, Card } from '@beirut-time/ui/foundation';
 import { messages } from '@/lib/i18n';
 import { useLocale } from '../locale-context';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
@@ -13,6 +12,6 @@ export function AboutPage() {
   usePageTitle(t.promiseTitle, locale);
   return <PageFrame><PageHeader title={t.promiseTitle}/><PageBody><AnswerArrival view="about"><Card>
     <p className="bt-text">{t.promise1Body}</p><p className="bt-text">{t.promise2Body}</p><p className="bt-text">{t.promise3Body}</p>
-    <p><Link className="discovery-text-link discovery-link-target" href={`/${locale}`}>{t.backHome}</Link></p>
+    <ButtonLink prefetch href={`/${locale}`}>{t.backHome}</ButtonLink>
   </Card></AnswerArrival></PageBody></PageFrame>;
 }

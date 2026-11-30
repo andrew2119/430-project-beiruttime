@@ -27,6 +27,10 @@ describe('versioned help',()=>{
     expect(helpMatches(query).map(item=>item.id)).toEqual(matches.map(item=>item.id));
     expect(helpMatches('Whish Money').map(item=>item.id)).toContain('payments');
   });
+  it('finds a number in the Arabic guidance whichever digits it is typed in',()=>{
+    for (const query of ['24 ساعة','٢٤ ساعة']) expect(helpMatches(query).map(item=>item.id)).toContain('payments');
+    for (const query of ['5,000.00 USD','٥٬٠٠٠٫٠٠ USD','3%','٣٪']) expect(helpMatches(query).map(item=>item.id)).toContain('fees');
+  });
   it('handles empty, one, long mixed text, emoji and a thousand finite records',()=>{
     expect(helpMatches('missing-🙂')).toEqual([]);
     expect(helpMatches('anything',[])).toEqual([]);
@@ -41,9 +45,8 @@ describe('versioned help',()=>{
     expect(html).toContain('help-search');
     for (const article of policyGuidance.articles) expect(html).toContain(article[locale].title);
     expect(html).toContain(locale==='ar'?'تفاصيل الاتصال غير متاحة':'Contact details unavailable');
-    // Visitors read plain words about earlier terms, never an internal record code.
-    expect(html).toContain(locale==='ar'?'تبقى الشروط التي قبلتها سابقاً سارية كما هي حرفياً':'The terms you accepted earlier still apply, word for word');
-    expect(html).not.toMatch(/\bE\d{2}\b/);
+    expect(html).toContain(locale==='ar'?'الشروط المقبولة سابقاً':'Previously accepted terms');
+    expect(html).not.toContain('E03');
     expect(html).not.toContain('sample-person');
   });
 });

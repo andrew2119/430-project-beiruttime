@@ -11,6 +11,7 @@ export default {
     {service:'auction',path:'/v2/auctions/:id',methods:['GET'],roles:['public']},
     {service:'auction',path:'/v2/auctions/:id/policy',methods:['GET'],roles:['public']},
     {service:'auction',path:'/v2/seller/auctions/:id/policy',methods:['GET'],roles:['private_seller','dealer','brand']},
+    {service:'auction',path:'/v1/auctions/:id/exceptions',methods:['POST'],roles:['private_seller','dealer','brand']},
     {service:'auction',path:'/v1/prebid-operations/:key',methods:['GET'],roles:['buyer']},
     {service:'auction',path:'/v1/auctions/:id/my-prebid',methods:['GET'],roles:['buyer']},
     {service:'auction',path:'/v2/prebid-operations/:key',methods:['GET'],roles:['buyer']},

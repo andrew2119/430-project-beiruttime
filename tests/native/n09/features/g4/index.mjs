@@ -117,12 +117,8 @@ async function recover(ctx, journey) {
     await fill(ctx,t.watch,saved.watch);
     await button(ctx,t.open);
     await ctx.page.waitFor('main textarea',{timeout:8000});
-  } else if(saved.route === '/care/reduction') {
-    const record=after.record;
-    check.ok(record);
-    await fill(ctx,ctx.cell.locale === 'ar'?'مرجع الطلب':'Record reference',record.subject_id);
-    await fill(ctx,ctx.cell.locale === 'ar'?'مرجع الجهة':'Business reference',record.organization_id);
-    await button(ctx,ctx.cell.locale === 'ar'?'فتح الطلب':'Open request');
+  } else if(saved.route.includes('reduction?record=')) {
+    check.ok(after.record);
     await visible(ctx,ctx.cell.locale === 'ar'?'تم حفظ الطلب':'Request saved');
   }
   return proof(saved);

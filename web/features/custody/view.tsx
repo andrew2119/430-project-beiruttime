@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AnimatedList, Button, ButtonLink, Card, Checkbox, Input, RowSkeleton, State, formatNumber } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, Checkbox, Input, RowSkeleton, State, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
 import type { BuyerReceiptCommand, CustodyRecord } from '@contracts/contracts-orders/custody';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
@@ -118,7 +118,7 @@ function Record({record,draft,setDraft,locked,send,refresh}:{record:CustodyRecor
   const {watch,recipient,condition,accessories,location,address,signed} = draft;
   const [invalid,setInvalid] = useState(false);
   const update = <K extends keyof ReceiptDraft>(key:K,value:ReceiptDraft[K]) => setDraft({...draft,[key]:value});
-  const time = (value:string|null) => value ? new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Beirut'}).format(new Date(value)) : t.absent;
+  const time = (value:string|null) => formatDateTime(value,locale,t.absent);
   const reason = record.pending_reason && record.pending_reason in t.reasons ? t.reasons[record.pending_reason as keyof typeof t.reasons] : t.held;
   function submit(event:FormEvent) {
     event.preventDefault();

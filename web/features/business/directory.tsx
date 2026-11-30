@@ -23,7 +23,6 @@ import { useLocale } from "@/shell/locale-context";
 import { BusinessName, hasBusinessNote } from "@/shell/business-name";
 import { useSession, useSessionState } from "@/features/identity/session";
 import { usePublicBusinessDraft } from "./drafts";
-import ShopReservations from "./shop-reservations";
 
 /** Paging shows only when there is another page to move to. */
 const morePages = (answer: Pick<Page<unknown>, "page" | "page_size" | "total">) =>
@@ -64,7 +63,6 @@ export default function BusinessDirectory() {
   const records = useCommandSnapshot(managed.isError ? undefined : managed.data, busy, access.fingerprint, accessDenied(managed.error));
   return (
     <Workspace title={t.title} intro={t.intro}>
-      <ShopReservations />
       {query.isPending ? (
         <BusinessLoading />
       ) : query.isError ? (
