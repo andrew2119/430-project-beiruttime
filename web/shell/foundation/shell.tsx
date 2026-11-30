@@ -47,8 +47,10 @@ export function focusRouteHeading(main:HTMLElement|null, view:Window = window): 
   });
   return ()=>{view.cancelAnimationFrame(frame);observer?.disconnect();};
 }
+/** The watch mark: solid strap ends and crown, a heavy case and hands, so it holds at header size. The icon files in public/icons draw the same shapes. */
+function BrandMark() {return <svg className="bt-brand-mark" viewBox="0 0 43 32" fill="currentColor" aria-hidden="true"><rect x="16" y="1" width="11" height="6.5" rx="1"/><rect x="16" y="24.5" width="11" height="6.5" rx="1"/><rect x="32" y="13" width="4" height="6" rx="1"/><g fill="none" stroke="currentColor"><circle cx="21.5" cy="16" r="10" strokeWidth="3"/><path d="M21.5 11v5l3.5 2" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></g></svg>;}
 /** The mark is the way back to the marketplace's front: Watches. */
-function BrandLink({locale}: {locale:Locale}) {return <Link href={`/${locale}/watches`} prefetch={true} className="bt-shell-brand bt-pressable"><svg className="bt-brand-mark" viewBox="0 0 43 32" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M17 7V2h9v5M17 25v5h9v-5"/><circle cx="21.5" cy="16" r="10"/><path d="M21.5 10v6l4 2M32 14h2v4h-2"/></svg><span>{SHELL_COPY[locale].brand}</span></Link>;}
+function BrandLink({locale}: {locale:Locale}) {return <Link href={`/${locale}/watches`} prefetch={true} className="bt-shell-brand bt-pressable"><BrandMark/><span>{SHELL_COPY[locale].brand}</span></Link>;}
 /** Same frame exists in server HTML, while identity and route answers restore.
  * There is no auth animation or duplicate boot shell to hand off at hydration. */
 export function FoundationShell({locale,entries,path,children,accessRevision=0}: {locale:Locale;entries:NavEntry[];path:string;children:ReactNode;accessRevision?:number}) {
