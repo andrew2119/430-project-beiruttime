@@ -1,0 +1,1 @@
+{"version":1,"lane":"L20","contracts":[{"namespace":"communications.browser-push.v1","path":"packages/contracts-comms/browser-push","fixtures":["packages/contracts-comms/browser-push/fixtures.json"]},{"namespace":"catalog.dealer-import.v1","path":"packages/contracts-catalog/dealer-import","fixtures":["packages/contracts-catalog/dealer-import/fixtures.json"]}]}

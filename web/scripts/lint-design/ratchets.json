@@ -161,9 +161,6 @@
       "web/features/custody/view.tsx": {
         "flat-action": 10
       },
-      "web/features/dealer-import/view.tsx": {
-        "flat-action": 6
-      },
       "web/features/discovery/compare.tsx": {
         "flat-action": 3
       },
@@ -260,10 +257,6 @@
       "web/features/listing-editor/styles.css": {
         "dashed-button": 1
       },
-      "web/features/listing-lifecycle/view.tsx": {
-        "flat-action": 5,
-        "root-import": 1
-      },
       "web/features/listing-questions/view.tsx": {
         "flat-action": 18
       },
@@ -272,9 +265,6 @@
       },
       "web/features/message-photos/view.tsx": {
         "flat-action": 12
-      },
-      "web/features/messages/view.tsx": {
-        "flat-action": 17
       },
       "web/features/minimum-offers/view.tsx": {
         "flat-action": 4
@@ -363,18 +353,6 @@
       },
       "web/features/returns/returns.tsx": {
         "flat-action": 2
-      },
-      "web/features/saved-searches/sign-in.tsx": {
-        "flat-action": 2
-      },
-      "web/features/saved-searches/view.tsx": {
-        "flat-action": 17
-      },
-      "web/features/saved-watches/page.tsx": {
-        "flat-action": 12
-      },
-      "web/features/seller-follows/page.tsx": {
-        "flat-action": 12
       },
       "web/features/service-directory/auth-action.tsx": {
         "flat-action": 2
