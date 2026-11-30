@@ -115,6 +115,7 @@
  "custody_receipt_id":"Confirm this intake with the watch's recorded arrival",
  "intakeNotSetUp":"Watch intake is not set up here",
  "intakeNotSetUpBody":"Intake is for brands and dealers with a published service profile, and for team members allowed to handle jobs. Nothing can be recorded for this business here.",
+ "intakeRecordsHidden":"Saved intake records are shown to team members who can read business records. You can record a new intake here.",
  "intakeChooseJob":"Choose a job",
  "intakeNoJobs":"No open job yet. A job appears here once a customer agrees a repair price.",
  "intakeServiceJob":"Repair",
