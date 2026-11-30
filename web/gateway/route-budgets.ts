@@ -589,6 +589,8 @@ export const routeBudgets: readonly RouteBudget[] = [
   // purchase. store takes both advisory locks, reads the receipt and the
   // review, and inserts the review, receipt and outbox row.
   ['trust', 'POST', '/v1/transaction-reviews/purchases/:purchase', 2 * standardCallMs + transactionMs(7) + localWorkMs],
+  // transaction-reviews/api reads the principal; store reads the buyer's own reviews in one query.
+  ['trust', 'GET', '/v1/transaction-reviews/mine', standardCallMs + pooledReadMs + localWorkMs],
   // transaction-reviews/store counts and reads one page in one snapshot.
   ['trust', 'GET', '/v1/transaction-reviews/sellers/:seller', transactionMs(2) + localWorkMs],
 
