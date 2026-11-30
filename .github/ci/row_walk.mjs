@@ -811,7 +811,7 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L385';
+const LANDING = 'L5103';
 const LPAGES = LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
@@ -1068,7 +1068,7 @@ for (const [name, path] of LPAGES) {
 }
 
 // The Lab (pull 399) must answer nowhere on live: no route of its own and nothing that names it.
-if (LANDING === 'L399') await journey('L', 'lab-routes', async (page, all) => {
+if (['L399','L5103'].includes(LANDING)) await journey('L', 'lab-routes', async (page, all) => {
     const facts = all['lab-routes'] = {};
     for (const path of ['/lab', `/${language}/lab`, `/${language}/demo-lab`, '/api/lab', '/api/web/v1/lab', `/${language}/sample-tabs`]) {
         const response = await page.request.get(origin + path, {maxRedirects: 0, failOnStatusCode: false}).catch(() => null);
@@ -1078,7 +1078,7 @@ if (LANDING === 'L399') await journey('L', 'lab-routes', async (page, all) => {
 });
 
 // The Lab on the demo as a guest without the professor link (the kit key is never used here).
-if (LANDING === 'L399') await journey('L', 'demo-lab', async (page, all) => {
+if (['L399','L5103'].includes(LANDING)) await journey('L', 'demo-lab', async (page, all) => {
     const facts = all['demo-lab'] = {};
     const errors = [];
     page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
@@ -1103,22 +1103,28 @@ if (LANDING === 'L399') await journey('L', 'demo-lab', async (page, all) => {
                     const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
                     const lab = all('.lab-panel, .lab-bar, .lab-launcher').map((node) => [node.className.split(' ').find((name) => name.startsWith('lab-')), node.getBoundingClientRect()]);
                     const marks = [];
+                    const targets = 'nav a, aside a, [role=menuitem], header a, header button, .discovery-listing, article, main a, main button, footer, footer a, footer p, footer small, main h1, main h2';
                     for (const [name, box] of lab) {
-                        for (const node of all('nav a, aside a, footer, .discovery-listing, main h1, main h2')) {
-                            if (node.closest('.lab-panel, .lab-bar')) continue;
+                        for (const node of all(targets)) {
+                            if (node.closest('.lab-panel, .lab-bar, .lab-launcher') || node.querySelector('.lab-panel, .lab-bar, .lab-launcher')) continue;
                             if (hit(box, node.getBoundingClientRect())) marks.push(`${name}>${node.tagName.toLowerCase()}:${(node.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30)}`);
                         }
                     }
-                    return [...new Set(marks)].slice(0, 10);
+                    return [...new Set(marks)].slice(0, 14);
                 })()};
         });
+        const tag = LANDING === 'L5103' ? 'l5103' : 'l399';
+        const toEnd = async () => { await page.evaluate(() => { const box = document.querySelector('main'); window.scrollTo(0, document.documentElement.scrollHeight); if (box) box.scrollTop = box.scrollHeight; }); await page.waitForTimeout(900); };
+        const toTop = async () => { await page.evaluate(() => { const box = document.querySelector('main'); window.scrollTo(0, 0); if (box) box.scrollTop = 0; }); await page.waitForTimeout(600); };
         one.first = await look();
-        await picture(page, 'L', `l399-demo-${name}`);
+        await picture(page, 'L', `${tag}-demo-${name}`);
+        if (LANDING === 'L5103') { await toEnd(); one.firstEnd = await look(); await picture(page, 'L', `${tag}-demo-${name}-end`); await toTop(); }
         if (one.first.launcher && !one.first.bar) {
             await page.locator('.lab-launcher').first().click();
             await page.waitForTimeout(800);
             one.opened = await look();
-            await picture(page, 'L', `l399-demo-${name}-open`);
+            await picture(page, 'L', `${tag}-demo-${name}-open`);
+            if (LANDING === 'L5103') { await toEnd(); one.openedEnd = await look(); await picture(page, 'L', `${tag}-demo-${name}-open-end`); }
         }
     }
     facts.errors = [...new Set(errors)].slice(0, 6);
