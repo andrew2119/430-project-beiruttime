@@ -169,6 +169,8 @@
   :where(:where(.bt-pressable):not(.bt-select-trigger):active:not(:focus-visible)) { transform: scale(0.97); }
   :where(:where(.bt-pressable):focus-visible) { transition-duration: var(--bt-motion-none); transform: none; }
   :where(.bt-select-caret) { transition: transform var(--bt-motion-fast) var(--bt-ease-standard); }
+  :where(.bt-select-trigger) { transition: border-color var(--bt-motion-fast) var(--bt-ease-standard), background-color var(--bt-motion-fast) var(--bt-ease-standard), box-shadow var(--bt-motion-fast) var(--bt-ease-standard); }
+  :where(.bt-select-option) { transition: background-color var(--bt-motion-fast) var(--bt-ease-standard), color var(--bt-motion-fast) var(--bt-ease-standard); }
   /* A chosen box fills and its tick settles in from a little smaller. */
   :where(.bt-check-drawing) { transition: background-color var(--bt-motion-fast) var(--bt-ease-standard), box-shadow var(--bt-motion-fast) var(--bt-ease-standard); }
   :where(.bt-check-glyph) { transition: opacity var(--bt-motion-fast) var(--bt-ease-standard), transform var(--bt-motion-fast) var(--bt-ease-out); }
@@ -283,7 +285,7 @@
      also moves drops the moving property, so its colour eases and its move is
      instant. */
   :where(.transition-colors, .transition-opacity) { transition-duration: var(--tw-duration, var(--bt-motion-fast)); }
-  :where(.bt-button, .bt-check-control, .bt-check-drawing, .bt-check-glyph, .bt-destination, .bt-destination-foot, .bt-destination-dock) { transition-property: background-color, box-shadow, color, opacity; }
+  :where(.bt-button, .bt-check-control, .bt-check-drawing, .bt-check-glyph, .bt-destination, .bt-destination-foot, .bt-destination-dock) { transition-property: background-color, border-color, box-shadow, color, opacity; }
   :where(.bt-button, .bt-check-control, .bt-check-drawing, .bt-check-glyph, .bt-field, .bt-input, .bt-textarea, .bt-menu-item, .bt-select-trigger, .bt-select-option, .bt-scroll-region, .bt-destination, .bt-destination-foot, .bt-destination-dock) { --bt-motion-kept-transition: var(--bt-motion-fast); }
   /* A wait still under way keeps turning, slower, instead of freezing. */
   :where(.bt-spin, .bt-nav-icon[data-motion="wind"][data-pending] .bt-nav-glyph) { animation-duration: calc(var(--bt-motion-pulse) * 1.5); --bt-motion-kept-iterations: infinite; }
