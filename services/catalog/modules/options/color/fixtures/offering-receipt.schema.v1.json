@@ -36,11 +36,9 @@
       "enum": [
         "case",
         "bezel",
-        "crystal",
         "dial",
         "hands",
         "markers",
-        "crown",
         "strap",
         "bracelet",
         "package"
