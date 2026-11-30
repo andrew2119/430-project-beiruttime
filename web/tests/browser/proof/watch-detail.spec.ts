@@ -90,6 +90,12 @@ async function picture(browser: Browser, baseURL: string, info: TestInfo, item: 
     await page.evaluate(() => document.fonts.ready);
     const line = page.getByText(item.line[locale], { exact: true }).first();
     await expect(line).toBeVisible();
+    // The photo holds its own room: a collapsed frame would hide the watch.
+    const photo = page.locator('.discovery-hero-frame [data-image-state]');
+    await expect(photo).toHaveAttribute('data-image-state', 'ready');
+    const frame = (await photo.boundingBox())!;
+    expect(frame.width).toBeGreaterThan(250);
+    expect(frame.height).toBeGreaterThan(frame.width * 0.7);
     await expect(page.getByText(locale === 'ar' ? ar.assuranceUnavailable : en.assuranceUnavailable, { exact: true })).toHaveCount(0);
     await page.waitForTimeout(1_000);
     // No name loses its end: the page title and every other-listing name show whole.

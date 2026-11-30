@@ -67,7 +67,9 @@ for(const {locale,theme} of PREFERENCES){
    else expect(buying.x).toBeGreaterThanOrEqual(gallery.x+gallery.width-1);
    expect(Math.abs(buying.y-gallery.y)).toBeLessThanOrEqual(2);
    await expect(page.getByRole('complementary',{name:t.buyBarLabel})).toBeHidden();
-   await page.getByRole('heading',{level:2,name:(locale==='ar'?bidAr:bidEn).recordHistory}).scrollIntoViewIfNeeded();
+   // Scroll to the middle of the details: past the photo, with more of them still below.
+   await page.getByRole('heading',{level:2,name:t.modifications}).scrollIntoViewIfNeeded();
+   expect((await box(page.getByRole('region',{name:t.photo}))).y).toBeLessThan(0);
    await page.waitForTimeout(300);
    const held=await box(buy),view=page.viewportSize()!;
    expect(held.y).toBeGreaterThanOrEqual(0);
