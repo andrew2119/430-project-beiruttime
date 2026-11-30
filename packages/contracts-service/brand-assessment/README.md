@@ -24,6 +24,21 @@ No evidence bytes, private references, quote economics or execution permission a
 published. UTC timestamps come from the server. This module schedules no appointments
 and collects no money. Local fixtures are synthetic and confer no permission.
 
+## Current read for Catalog and Pricing
+
+Service read: GET /internal/v1/brand-assessments/{assessment_id}/current, for signed
+Catalog and Pricing service calls only (audience service-operations). It finds the record
+that holds this assessment now and judges it against Catalog's current request and
+bindings, read fresh on every call; a Catalog outage answers unavailable (503), and an
+assessment that reassignment, release or correction cleared answers 404.
+It returns id, revision, request_id, request_revision, organization_id, buyer_id,
+watch_id, status (the recorded feasibility), current, qualified, assignment_current,
+assessor_id, assignment_revision, capability_revision, approver_id,
+approval_assignment_current, currency USD, lines, line_ids and technical_summary.
+Each assessed part is a mandatory part line and one mandatory workshop labor line is
+added; line ids are derived from the assessment id, so every read names them the same.
+technical_summary is the recorded limitations. The read grants no approval or execution.
+
 ## Provider and delivery boundary
 
 The current resolver returns active, technical, official_brand, actor_id,

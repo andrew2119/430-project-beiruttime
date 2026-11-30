@@ -1,10 +1,11 @@
 """Composition supplies the authenticated identity and the current-provider store."""
 import asyncpg
-from fastapi import APIRouter, Depends
+from uuid import UUID
+from fastapi import APIRouter, Depends, Request
 from bt_contracts.service.brand_assessment.v1 import Command
 from bt_contracts_core.errors import PublicError
-from .service import Rejected
-from .dependencies import assessment_store, scoped_identity
+from .service import Rejected, current_view, recorded
+from .dependencies import assessment_store, peer_service, request_facts, scoped_identity
 
 UNAVAILABLE = (asyncpg.exceptions.LockNotAvailableError, asyncpg.exceptions.QueryCanceledError, TimeoutError)
 # The service's own closed outcome codes travel in the platform error envelope, so a client can tell stale from claimed.
@@ -51,3 +52,25 @@ def router_for(store_dependency, command_type, current_identity):
 
 
 router = router_for(assessment_store, Command, scoped_identity)
+
+internal = APIRouter(prefix='/internal/v1/brand-assessments', dependencies=[Depends(peer_service)])
+
+
+@internal.get('/{assessment_id}/current')
+async def current(assessment_id: UUID, request: Request):
+    """Catalog's approval and Pricing's brand quote bind this read; it grants no approval or execution itself."""
+    try:
+        record = await recorded(request.app.state.pool, str(assessment_id))
+    except UNAVAILABLE:
+        raise rejected('unavailable') from None
+    if record is None:
+        raise PublicError('not_found', 'No such current assessment.', status=404)
+    facts = await request_facts(request, record['subject_id'])
+    if facts is None:
+        raise rejected('unavailable')
+    if facts is False:
+        raise PublicError('not_found', 'No such current assessment.', status=404)
+    try:
+        return current_view(record, *facts)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise rejected('unavailable') from None

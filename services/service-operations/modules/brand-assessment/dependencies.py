@@ -8,10 +8,12 @@ import jwt
 from fastapi import Depends, HTTPException, Request
 from bt_bulkheads import DependencyClient, Unavailable
 from bt_runtime.principal import CurrentPrincipal, require_scope
-from bt_contracts_core.errors import AccessDenied
+from bt_contracts_core.errors import AccessDenied, PublicError
 from .service import Assessment
 
 PERMISSION = 'business.jobs.write'
+# The services that bind a recorded assessment: Catalog for brand approval, Pricing for the brand quote.
+CURRENT_READERS = {'catalog', 'pricing'}
 # Catalog selection names mapped onto the assessment contract's five dimensions.
 DIMENSIONS = {'color': 'color_finish', 'material': 'material_grade', 'dial': 'dial_hands_markers',
               'sophistication': 'finishing_package', 'movement': 'movement'}
@@ -195,6 +197,40 @@ def resolver(request, identity):
         except (Malformed, KeyError, TypeError, ValueError):
             return None
     return resolve
+
+
+def peer_service(request: Request):
+    """Only a signed Catalog or Pricing service call reads a recorded assessment by its id."""
+    token = bearer(request)
+    settings = request.app.state.settings
+    if not settings.service_auth_public_key:
+        raise PublicError('unavailable', 'The assessment cannot be checked right now.', status=503)
+    try:
+        claims = jwt.decode(token, settings.service_auth_public_key, algorithms=['RS256'], audience='service-operations',
+                            issuer=settings.auth_issuer, options={'require': ['sub', 'type', 'iss', 'aud', 'iat', 'exp']})
+    except jwt.InvalidTokenError:
+        raise HTTPException(401) from None
+    if claims['type'] != 'service' or claims['sub'] not in CURRENT_READERS:
+        raise AccessDenied('Wrong calling service')
+    return claims['sub']
+
+
+async def request_facts(request, subject):
+    """Catalog's current request and its bindings, read fresh; None is an outage, False means no such request."""
+    headers = service_headers(request)
+    if headers is None:
+        return None
+    try:
+        current, binding = await asyncio.gather(
+            catalog_read(request, f'/internal/v2/customization-requests/{subject}', headers),
+            catalog_read(request, f'/internal/v2/customization-requests/{subject}/bindings', headers))
+    except Malformed:
+        return None
+    if None in (current, binding):
+        return None
+    if current is False or binding is False:
+        return False
+    return current, binding
 
 
 async def assessment_store(request: Request, identity=Depends(scoped_identity)):
