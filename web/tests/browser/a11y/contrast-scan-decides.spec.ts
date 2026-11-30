@@ -9,7 +9,8 @@ import { openRoute, PAGE_ROUTES } from '../helpers/page-routes';
  * checked. Every page the app serves, in both languages and both themes, as a
  * visitor meets it, must come back without an error, with text it judged and
  * with no failures. So must everything the page holds in closed folds, every
- * dialog, menu, popover and choice list it opens, and the phone menu sheet.
+ * dialog, menu, popover and choice list it opens, and the phone menu sheet,
+ * and the shell as each kind of signed-in person sees it.
  */
 
 const THEMES = ['light', 'dark'] as const;
@@ -145,5 +146,45 @@ for (const locale of LOCALES) for (const theme of THEMES) {
     const popups = await scanPopups(page, `/${locale}/watches at phone width`);
     expect(popups.openers, 'the phone frame offers its menu').toBeGreaterThan(0);
     expect(popups.judged, `the phone popups hold text the scan judged; undecided: ${popups.undecided.join(' | ')}`).toBeGreaterThan(0);
+  });
+}
+
+/**
+ * Signed in, the shell adds the person's name and line, Account and Sign out,
+ * the avatar, and a navigation group per role. The session is answered at its
+ * own refresh, as the shell specs do, so no account is used.
+ */
+const API = '/api/web/v1';
+type Grant = { organization_id: string; roles: string[]; permissions: string[] };
+const PEOPLE: { kind: string; roles: string[]; grants: Grant[] }[] = [
+  { kind: 'a buyer', roles: ['buyer'], grants: [] },
+  { kind: 'a private seller', roles: ['buyer', 'private_seller'], grants: [] },
+  { kind: 'a dealer', roles: ['buyer', 'dealer'], grants: [{ organization_id: 'business-1', roles: ['dealer'], permissions: [] }] },
+  { kind: 'an operator', roles: ['operator'], grants: [] },
+];
+const FRAMES = [{ name: 'desk', width: 1440, height: 900 }, { name: 'phone', ...PHONE }] as const;
+
+for (const person of PEOPLE) for (const frame of FRAMES) for (const locale of LOCALES) for (const theme of THEMES) {
+  test(`the shell signed in as ${person.kind} on a ${frame.name} in ${locale} and ${theme}: the contrast scan decides and finds nothing under 4.5:1`, async ({ page, baseURL }) => {
+    test.setTimeout(Math.max(test.info().timeout, 90_000));
+    await page.route(url => url.pathname === `${API}/identity/v1/accounts/refresh`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      access_token: 'sample-token', token_type: 'Bearer', expires_in: 900,
+      account: { id: 'account-1', email: 'reader@example.test', display_name: 'Sample Reader' },
+      principal: { actor: { subject_id: 'account-1', session_id: 'session-1', organization_id: null }, roles: person.roles, permissions: [],
+        organizations: person.grants.map(grant => grant.organization_id), organization_grants: person.grants },
+      access_fingerprint: 'fingerprint-1',
+    }) }));
+    await page.setViewportSize({ width: frame.width, height: frame.height });
+    await page.context().addCookies([{ name: 'bt-theme', value: theme, url: baseURL! }]);
+    await openRoute(page, locale, '/watches');
+    await page.evaluate(() => document.fonts.ready);
+    // The shell has drawn the person once their name is on it.
+    await expect(page.locator(frame.name === 'desk' ? '.bt-shell-rail .bt-profile-name' : '.bt-shell-topbar .bt-shell-topbar-account[aria-label="Sample Reader"]')).toBeVisible();
+    await atRest(page);
+    const where = `/${locale}/watches signed in as ${person.kind} on a ${frame.name}`;
+    expect((await scan(page, where)).judged).toBeGreaterThan(0);
+    const popups = await scanPopups(page, where);
+    if (frame.name === 'phone') expect(popups.openers, 'the phone frame offers its menu').toBeGreaterThan(0);
+    if (popups.openers > 0) expect(popups.judged, `${where}: its popups hold text the scan judged; undecided: ${popups.undecided.join(' | ')}`).toBeGreaterThan(0);
   });
 }
