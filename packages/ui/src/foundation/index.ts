@@ -1,15 +1,16 @@
 /** Canonical shared controls; the package root is a frozen migration boundary. */
 export { Button, ButtonLink, buttonVariants } from './button';
 export { Input, Textarea, Label, Checkbox, Radio, Switch } from './fields';
-export { Card, CardHead, Facts, StatusChip, Badge, StatusBadge, CardActions, auditCardActions, State, Skeleton, RowSkeleton } from './state';
-export type { Fact, ChipHue, BadgeTone, CardAction, CardActionProblem, StateKind } from './state';
+export { Card, CardHead, Facts, Notice, StatusWord, StatusChip, Badge, StatusBadge, CardActions, auditCardActions, State, Skeleton, RowSkeleton } from './state';
+export type { CardKind, Fact, ChipHue, BadgeTone, CardAction, CardActionProblem, StateKind } from './state';
 export { MiddleTruncate, splitMiddle } from './middle-truncate';
 export type { MiddleKind } from './middle-truncate';
 export { NumberFlowStill, NumberFlowLazy } from './number-flow';
 export type { NumberFlowValueProps } from './number-flow';
 export { useMountFocus } from './mount-focus';
 export { Avatar, ImageFrame, WatchImage } from './image-frame';
-export { ScrollRegion, Fold } from './layout';
+export { ScrollRegion, Fold, GrowingList, GROWING_LIST_LATEST, foldRepeats } from './layout';
+export type { GrowingEntry } from './layout';
 export { Segmented } from './segmented';
 export type { SegmentedOption } from './segmented';
 export { initialsOf } from './initials';
@@ -23,7 +24,7 @@ export type { ToastOptions, ToastKind } from './toast-store';
 export { Select } from './select';
 export type { SelectOption, SelectProps, SelectMessages } from './select-types';
 export { AnimatedList } from './animated-list';
-export { beirutDayStart, formatCount, formatAmount, formatDate, formatDateTime, formatMoney, formatNumber, numberFormatter, placeName } from './numbers';
+export { beirutDayStart, formatBeirutDateTime, formatCount, formatAmount, formatDate, formatDateTime, formatMoney, formatNumber, formatTimeLeft, numberFormatter, placeName } from './numbers';
 export type { CountWords, Moment } from './numbers';
 export { parseUsdInput, usdInputValue, formatUsd, usdPercentage } from './usd';
 export type { DollarInput } from './usd';
