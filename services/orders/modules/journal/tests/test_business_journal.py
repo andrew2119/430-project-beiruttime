@@ -1,6 +1,7 @@
 """Shop staff read the payment history of their own shop's reservations and no other."""
 
 import importlib.util
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -175,6 +176,45 @@ async def test_each_side_reads_only_its_own_recorded_amounts(shop, database_url)
     assert sold["receipt"]["commission_minor"] is None and sold["receipt"]["net_minor"] is None
     assert not {"buyer_fee_minor", "total_minor", "refunded_minor"} & set(sold["receipt"])
 
+    async def write(sql, *values):
+        connection = await asyncpg.connect(database_url)
+        try:
+            return await connection.fetchval(sql, UUID(order_id), *values)
+        finally:
+            await connection.close()
+
+    handover = """INSERT INTO l24_handovers(id,order_id,kind,actor_id,from_id,to_id,actual_watch,accessories,
+        condition,location,occurred_at,revision,watch_revision)
+        SELECT $2::uuid,id,$3::text,seller_id,seller_id,buyer_id,'Watch','[]','Good','Beirut',clock_timestamp(),$4::bigint,1
+        FROM l08_orders WHERE id=$1 RETURNING occurred_at"""
+    sent_at = await write(handover, uuid4(), "to_buyer", 1)
+    await write(
+        """INSERT INTO l24_custody(order_id,watch_id,route,state,holder_id,operator_id)
+        SELECT id,watch_id,'dealer','handed_to_buyer',seller_id,seller_id FROM l08_orders WHERE id=$1""")
+    handed = (await client.get(record(order_id), headers=buyer)).json()
+    assert (handed["waiting_on"], handed["next_step"]) == ("buyer", "confirm_receipt")
+
+    got_at = await write(handover, uuid4(), "buyer_receipt", 2)
+    await write(
+        """UPDATE l24_custody SET state='received',buyer_receipt_id=$2,buyer_received_at=clock_timestamp(),
+        window_hours=168,closes_at=clock_timestamp()+interval '168 hours' WHERE order_id=$1""", uuid4())
+    asked_at = await write(
+        """INSERT INTO l19_returns(order_id,watch_id,buyer_id,organization_id,state,reason)
+        SELECT id,watch_id,buyer_id,organization_id,'requested','Not as described'
+        FROM l08_orders WHERE id=$1 RETURNING requested_at""")
+    expected = [("handed_to_buyer", sent_at), ("buyer_received", got_at), ("return_requested", asked_at)]
+    for params, headers in (({}, buyer), ({"organization_id": str(business)}, staff)):
+        seen = (await client.get(record(order_id), params=params, headers=headers)).json()
+        assert (seen["waiting_on"], seen["next_step"]) == ("beirut_time", "return_waiting")
+        assert [(item["kind"], datetime.fromisoformat(item["at"])) for item in seen["milestones"]][-3:] == expected
+
+    await write(
+        """UPDATE l19_returns SET state='received',decided_by=$2,decision_reason='Allowed',
+        decided_at=clock_timestamp(),updated_at=clock_timestamp() WHERE order_id=$1""", uuid4())
+    await write("UPDATE l24_custody SET state='returned' WHERE order_id=$1")
+    owed = (await client.get(record(order_id), headers=buyer)).json()
+    assert (owed["waiting_on"], owed["next_step"]) == ("beirut_time", "refund_due")
+
     _, neighbour = person(["business.records.read"], uuid4())
     assert (await client.get(record(order_id), params={"organization_id": str(business)}, headers=neighbour)).status_code == 403
 
@@ -193,6 +233,24 @@ async def test_each_side_reads_only_its_own_recorded_amounts(shop, database_url)
 )
 def test_an_unconfirmed_result_never_reads_as_finished(movement, state, open_to_pay, elapsed, expected):
     assert record_turn()({"state": state}, movement, False, open_to_pay, elapsed) == expected
+
+
+@pytest.mark.parametrize(
+    "movement,custody,returning,expected",
+    [
+        ("none", "handed_to_buyer", None, ("buyer", "confirm_receipt")),
+        ("none", "receipt_paused", None, (None, "receipt_paused")),
+        ("none", "received", "requested", ("beirut_time", "return_waiting")),
+        ("none", "received", "declined", (None, "delivery_done")),
+        ("none", "returned", "received", (None, "return_done")),
+        ("refund_pending", "received", "permitted", ("beirut_time", "confirm_refund")),
+    ],
+)
+def test_a_delivery_step_follows_the_record_and_money_comes_first(movement, custody, returning, expected):
+    order = {"state": "paid_held"}
+    assert record_turn()(order, movement, False, False, True, True, custody, returning) == expected
+    owed = ("beirut_time", "refund_due") if movement == "none" else expected
+    assert record_turn()(order, movement, False, False, True, True, custody, returning, True) == owed
 
 
 @pytest.mark.asyncio
