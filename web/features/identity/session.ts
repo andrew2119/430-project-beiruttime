@@ -161,9 +161,9 @@ export function safeReturnPath(value: string | null): string {
   try { parsed = new URL(value, 'https://beirut-time.invalid'); } catch { return '/account'; }
   if (parsed.origin !== 'https://beirut-time.invalid' || /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(parsed.pathname)) return '/account';
   const path = (parsed.pathname.replace(/^\/(en|ar)(?=\/|$)/, '') || '/') + parsed.search;
-  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/cancellations','/custom-requests','/care','/consent','/account','/inbox','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
+  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/orders','/deliveries','/cancellations','/custom-requests','/care','/consent','/account','/inbox','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
   // Single pages: they come back with their query, and nothing exists below them.
-  const pages = ['/offers','/brand-quotes','/repair-quotes'];
+  const pages = ['/offers','/brand-quotes','/repair-quotes','/receipts','/refunds','/seller/payouts'];
   return pages.includes(path.split('?')[0]) || allowed.some(prefix => path === prefix || path.startsWith(prefix + '/') || path.startsWith(prefix + '?')) ? path : '/account';
 }
 export function signInHref(next: string, locale: 'en' | 'ar' = 'en') { return `/${locale}/account?next=${encodeURIComponent(safeReturnPath(next))}`; }
