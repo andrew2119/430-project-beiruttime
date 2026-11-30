@@ -23,6 +23,7 @@ if (!SIZES[size] || !['en', 'ar'].includes(language) || !out) {
     throw new Error('usage: row_walk.mjs <desktop|phone> <en|ar> <out-dir>');
 }
 const SELLER = '3f9e86ec-faab-4c1f-bd2b-d6e275749799';
+const DEMO = 'https://web-production-fbffc537.up.railway.app';
 const RENEWAL = '/api/web/v1/identity/v1/accounts/refresh';
 const SEARCH = '/api/web/v1/catalog/v1/discovery/watches';
 const WORDS = {
@@ -49,7 +50,7 @@ async function open(options = {}) {
         const request = route.request();
         const target = new URL(request.url());
         const renewal = request.method() === 'POST' && target.pathname === RENEWAL;
-        if (target.origin === origin && !renewal && !['GET', 'HEAD'].includes(request.method())) {
+        if ([origin, DEMO].includes(target.origin) && !renewal && !['GET', 'HEAD'].includes(request.method())) {
             blocked.push(`${request.method()} ${target.pathname}`);
             return route.abort();
         }
@@ -98,7 +99,7 @@ async function step(row, name, work) {
     let timer;
     try {
         await Promise.race([work(record.facts), new Promise((_, fail) => {
-            timer = setTimeout(() => fail(new Error('step took more than 100 seconds')), 100000);
+            timer = setTimeout(() => fail(new Error('step took too long')), row === 'BC' ? 400000 : 100000);
         })]);
     } catch (error) {
         record.problems.push(`${name}: ${clip(error.message, 400)}`);
@@ -111,7 +112,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F16'];
+const focus = ['BC'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -669,6 +670,56 @@ for (const mode of ['no-screen', 'virtual-screen']) {
             await lasting.close();
             screen?.kill();
         }
+    });
+}
+
+// The personalise page loaded ten times per site in a fresh browser each time: how often the brand
+// catalog notice shows, and which reads behind it answered badly.
+const NOTICE = {en: 'The brand catalog is temporarily unavailable', ar: 'كتالوج العلامة غير متاح مؤقتاً'}[language];
+const OUTAGE = {en: 'Brand personalization is not available right now', ar: 'التخصيص لدى العلامات غير متاح حالياً'}[language];
+for (const [where, site] of [['live', origin], ['demo', DEMO]]) {
+    await journey('BC', `customize-${where}`, async (page, facts, context) => {
+        await context.close();
+        const loads = [];
+        for (let number = 1; number <= 10; number += 1) {
+            const fresh = await open();
+            const bad = [];
+            fresh.page.on('response', (response) => {
+                const target = new URL(response.url());
+                if (target.pathname.startsWith('/api/') && response.status() >= 400)
+                    bad.push(`${response.request().method()} ${target.pathname} ${response.status()}`);
+            });
+            fresh.page.on('requestfailed', (request) => {
+                const target = new URL(request.url());
+                if (target.pathname.startsWith('/api/') && request.method() === 'GET')
+                    bad.push(`GET ${target.pathname} failed ${clip(request.failure()?.errorText, 60)}`);
+            });
+            const started = Date.now();
+            const response = await fresh.page.goto(`${site}/${language}/customize`, {waitUntil: 'domcontentloaded', timeout: 30000});
+            await fresh.page.waitForLoadState('networkidle', {timeout: 15000}).catch(() => {});
+            await fresh.page.waitForTimeout(2500);
+            const seen = await fresh.page.evaluate(([notice, outage]) => {
+                const inMain = (document.querySelector('main') || document.body);
+                const all = [...inMain.querySelectorAll('*')].filter((node) => node.children.length === 0
+                    && (node.textContent || '').includes(notice));
+                return {notice: all.length, inAlert: all.filter((node) => node.closest('[role=alert]')).length,
+                    inOption: all.filter((node) => node.closest('.bo-package')).length,
+                    outage: (inMain.innerText || '').includes(outage),
+                    options: inMain.querySelectorAll('.bo-package, [role=radio], [role=option]').length};
+            }, [NOTICE, OUTAGE]);
+            const load = {number, status: response?.status(), seconds: Math.round((Date.now() - started) / 100) / 10,
+                ...seen, bad: [...new Set(bad)]};
+            loads.push(load);
+            if ((seen.notice || seen.outage) && !loads.some((other) => other !== load && (other.notice || other.outage)))
+                await fresh.page.screenshot({path: join(out, `shots/BC-${where}-notice-${number}.jpg`), type: 'jpeg', quality: 70})
+                    .then(() => rows.BC.shots.push(`shots/BC-${where}-notice-${number}.jpg`)).catch(() => {});
+            if (number === 1)
+                await fresh.page.screenshot({path: join(out, `shots/BC-${where}-first.jpg`), type: 'jpeg', quality: 70})
+                    .then(() => rows.BC.shots.push(`shots/BC-${where}-first.jpg`)).catch(() => {});
+            await fresh.context.close().catch(() => {});
+        }
+        facts[where] = {site, notices: loads.filter((load) => load.notice).length,
+            outages: loads.filter((load) => load.outage).length, loads};
     });
 }
 
