@@ -31,6 +31,8 @@ function placeThumb(thumb: HTMLElement, at: number, length: number, vertical = f
     thumb.style.minHeight = '';
     thumb.style.transform = `translateX(${at}px)`;
   }
+  thumb.dataset.at = String(at);
+  thumb.dataset.length = String(length);
 }
 const isVertical = (row: HTMLElement) => row.dataset.orientation === 'vertical';
 
@@ -52,18 +54,29 @@ function fitRow(row: HTMLElement) {
   row.toggleAttribute('data-overflow', overflows(row));
 }
 
-/** Moves the thumb under the current option. Only a change of option glides; every other placement is immediate. */
+/** Moves the thumb under the current option. Only a change of option glides; every other placement is immediate.
+ * A glide between options of different sizes takes the new size at once and starts drawn at the old option's
+ * place and size (a scale along the row from its start edge, or down a column from its top), then settles:
+ * position and size move together on transform alone, so nothing around the row is laid out again while it moves. */
 function place(row: HTMLElement, glide: boolean) {
   const thumb = row.querySelector<HTMLElement>('.bt-segment-thumb');
   if (!thumb) return;
   const active = row.querySelector<HTMLElement>('.bt-segment-item[data-on]');
   const still = !glide || !row.hasAttribute('data-measured');
+  const fromAt = Number(thumb.dataset.at), fromLength = Number(thumb.dataset.length);
   row.toggleAttribute('data-placing', still);
   row.toggleAttribute('data-measured', Boolean(active));
-  if (active) {
-    if (isVertical(row)) placeThumb(thumb, active.offsetTop, active.offsetHeight, true);
-    else placeThumb(thumb, active.offsetLeft, active.offsetWidth);
-  }
+  const vertical = isVertical(row);
+  const length = active ? (vertical ? active.offsetHeight : active.offsetWidth) : 0;
+  const at = active ? (vertical ? active.offsetTop : active.offsetLeft) : 0;
+  if (active && !still && fromLength > 0 && length > 0 && fromLength !== length) {
+    row.setAttribute('data-placing', '');
+    if (vertical) thumb.style.minHeight = `${length}px`; else thumb.style.width = `${length}px`;
+    thumb.style.transform = vertical ? `translateY(${fromAt}px) scaleY(${fromLength / length})` : `translateX(${fromAt}px) scaleX(${fromLength / length})`;
+    void thumb.offsetWidth;
+    row.removeAttribute('data-placing');
+    placeThumb(thumb, at, length, vertical);
+  } else if (active) placeThumb(thumb, at, length, vertical);
   if (still) {
     void thumb.offsetWidth;
     row.removeAttribute('data-placing');

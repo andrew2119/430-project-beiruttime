@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { AnimatedList, Button, ButtonLink, Card, CardHead, Facts, Input, RowSkeleton, Select, State, formatDateTime, type ChipHue, type Fact, Verbatim } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, CardHead, Facts, Input, RangeCalendar, RowSkeleton, Select, State, formatCount, formatDateTime, type ChipHue, type CountWords, type Fact, type RangeCalendarMessages, Verbatim } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { businessLabel } from '@/shell/business-name';
 import { PolicyPanel } from '@/features/auction-policy/panel';
@@ -15,6 +15,7 @@ import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState, refreshSession, authenticatedRequest, signInHref } from '@/features/identity/session';
 import { ApiError, request } from '@/lib/api/client';
 import { readNonSecretDraft, saveNonSecretDraft } from '@/shell/private-state';
+import { beirutClock } from '@/gateway/beirut-time';
 import { auctionBase, command, displayMinor, errorCopy, incrementBands, minor, readLots, reviewSchedule, type ScheduleReview } from './api';
 import en from './en.json';
 import ar from './ar.json';
@@ -26,6 +27,11 @@ import {restoreDraft,type Draft} from './draft';
 
 type Locale='en'|'ar';
 type Copy=typeof en;
+const LOCAL_TIME=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+function calendarMessages(t:Copy,locale:Locale):RangeCalendarMessages {
+  const words:CountWords={zero:t.dayOther,one:t.dayOne,two:t.dayTwo,few:t.dayFew,many:t.dayMany,other:t.dayOther};
+  return {previous:t.previousMonth,next:t.nextMonth,pickFirst:t.pickFirst,pickLast:t.pickLast,days:count=>formatCount(count,locale,words,'')};
+}
 
 export default function AuctionStudio() {
   const locale=useLocale(); const session=useSession(); const sessionState=useSessionState();
@@ -75,12 +81,16 @@ function AuctionStudioView({session,locale,organization,organizationControl,sess
   const earlier=useQuery({queryKey:['auction-studio-earlier',owner,chosen],enabled:!!chosen,retry:false,queryFn:({signal})=>readLots(chosen,signal)});
   const free=earlier.isSuccess&&!earlier.data.items.length;
   // Dates that changed after they were checked are no longer the dates read back.
+  // The days come from the calendar and the times from their own fields; each half is kept even before the other is set.
+  const [startDay='',startTime='']=draft.starts.split('T'),[endDay='',endTime='']=draft.ends.split('T');
+  const [today]=useState(()=>beirutClock(Date.now()).date);
   const reviewed=timeReview&&timeReview.starts.local===draft.starts&&timeReview.ends.local===draft.ends?timeReview:null;
   const ready=free&&!!reviewed;
   const blocked=earlier.isError?t.watchCheckFailed:earlier.data?.items.length?t.already_opened:chosen&&reviewed?t.checkingWatch:t.chooseFirst;
-  function update<K extends keyof Draft>(key:K,value:Draft[K]) {
-    const next={...draft,[key]:value}; setDraft(next); attempt.current=null; setScheduled('');
-    if(key==='starts'||key==='ends')setTimeReview(null);
+  function update<K extends keyof Draft>(key:K,value:Draft[K]) { change({[key]:value}); }
+  function change(patch:Partial<Draft>) {
+    const next={...draft,...patch}; setDraft(next); attempt.current=null; setScheduled('');
+    if('starts' in patch||'ends' in patch)setTimeReview(null);
     if(owner) { try { saveNonSecretDraft(owner,draftKey,JSON.stringify(next)); } catch { /* Optional convenience only. */ } }
   }
   async function interpretTimes(){
@@ -136,9 +146,11 @@ function AuctionStudioView({session,locale,organization,organizationControl,sess
           </fieldset>)}
           <div className="auction-span"><Button raised type="button" variant="outline" disabled={draft.bands.length>=19} onClick={()=>update('bands',[...draft.bands,{from:'',step:''}])}>{t.addBand}</Button></div>
           <Input id="auction-reserve" className="auction-span" label={t.reserve} hint={t.reserveHint} inputMode="decimal" autoComplete="off" value={reserve} onValueChange={value=>{setReserve(value);attempt.current=null;}}/>
-          <Input id="auction-starts" label={t.starts} required type="datetime-local" dir="ltr" value={draft.starts} onValueChange={value=>update('starts',value)}/>
-          <Input id="auction-ends" label={t.ends} required type="datetime-local" dir="ltr" value={draft.ends} onValueChange={value=>update('ends',value)}/>
-          <div className="auction-span"><Button raised type="button" variant="outline" busy={checking} onClick={()=>void interpretTimes()} disabled={!draft.starts||!draft.ends}>{t.interpretTime}</Button></div>
+          <RangeCalendar className="auction-span" label={t.days} from={startDay} to={endDay} today={today} min={today} locale={locale} messages={calendarMessages(t,locale)}
+            onPick={(from,to)=>change({starts:`${from}T${startTime}`,ends:`${to}T${endTime}`})}/>
+          <Input id="auction-starts" label={t.starts} required type="time" dir="ltr" value={startTime} onValueChange={value=>change({starts:`${startDay}T${value}`})}/>
+          <Input id="auction-ends" label={t.ends} required type="time" dir="ltr" value={endTime} onValueChange={value=>change({ends:`${endDay}T${value}`})}/>
+          <div className="auction-span"><Button raised type="button" variant="outline" busy={checking} onClick={()=>void interpretTimes()} disabled={!LOCAL_TIME.test(draft.starts)||!LOCAL_TIME.test(draft.ends)}>{t.interpretTime}</Button></div>
           {reviewed&&<div className="auction-span auction-studio-review" role="status"><p>{t.confirmTime}</p><Facts items={[{label:t.startsFact,value:instant(reviewed.starts)},{label:t.endsFact,value:instant(reviewed.ends)}]}/></div>}
         </fieldset>
         <div><Button raised type="submit" busy={pending} disabled={pending||(!uncertain&&!ready)} reason={!pending&&!uncertain&&!ready?blocked:undefined}>{uncertain?t.retry:t.open}</Button>

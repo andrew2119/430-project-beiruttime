@@ -12,6 +12,7 @@ Each public part has a usage doc beside its source; this index lists them.
 | [`isCommitEnter`](enter-key.md) | True only for an Enter that commits, never for the Enter an input method uses to confirm the word it is composing. |
 | [`MiddleTruncate`](middle-truncate.md) | One line of an email address or a file name that shortens from the middle, so the part that tells two values apart stays whole. |
 | [`NumberFlowStill`](number-flow.md) | A figure that is plain text when it first draws and rolls its digits when its value changes. |
+| [`RangeCalendar`](range-calendar.md) | A month grid for picking a first and a last day, with the range drawn as one band between them. |
 | [`Segmented`](segmented.md) | The one toggle and tab row: a raised bar of options with one thumb that slides under the current one. |
 | [`useMountFocus`](mount-focus.md) | A callback ref that moves focus to an element the moment it appears, once. |
 | [`Verbatim`](isolate.md) | Text set apart from the sentence around it, so it reads whole in either language. |
