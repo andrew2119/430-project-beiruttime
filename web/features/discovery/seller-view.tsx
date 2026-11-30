@@ -5,6 +5,7 @@ import { Button, ButtonLink, Card, State, Skeleton } from '@beirut-time/ui';
 import { useLocale } from '@/shell/locale-context';
 import { BusinessName } from '@/shell/business-name';
 import { discoveryApi } from './api';
+import { useWatchSellerPage } from './seller-page';
 import { exactMoney } from './url-state';
 import en from './en.json';
 import ar from './ar.json';
@@ -14,8 +15,7 @@ export default function SellerView({id}:{id:string}) {
   const [cursor,setCursor]=useState('');
   const detail=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),retry:false,staleTime:0});
   const seller=detail.data?.seller;
-  // A shop's page is addressed by the business, never by the person who listed the watch.
-  const profile=seller?.profile_id??(seller?.kind==='private'?seller.id:null);
+  const profile=useWatchSellerPage(seller,!detail.isError);
   const listings=useQuery({queryKey:['discovery','public','seller',seller?.id,cursor],queryFn:({signal})=>discoveryApi.sellerListings(seller!.id!,cursor,signal),enabled:!!seller?.id&&!detail.isError,retry:false,staleTime:0});
   // Other watches from the same seller; the watch being viewed is left out, and the section is hidden when there are none to show.
   const others=listings.data?.items.filter(watch=>watch.id!==id);
