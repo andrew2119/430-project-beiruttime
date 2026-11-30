@@ -65,6 +65,9 @@ describe.each(['en', 'ar'] as const)('the seller listings in %s', locale => {
     current.read = {};
     const html = renderToStaticMarkup(createElement(LifecyclePage));
     expect(html).toContain(t.renewal);
+    if (locale === 'en') {
+      expect(html).toContain('Listings stay up until sold or withdrawn, so there is nothing to renew');
+    }
     expect(html).not.toContain('<input');
     expect(html).not.toContain('<form');
   });

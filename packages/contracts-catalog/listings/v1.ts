@@ -83,9 +83,16 @@ export type WorkspaceAuction = {
 export type WorkspaceSale = {
   id: string;
   watch_id: string;
-  state: "awaiting_payment" | "payment_unknown" | "expired_fenced";
+  listing_id?: string;
+  state:
+    | "awaiting_notification"
+    | "awaiting_payment"
+    | "payment_unknown"
+    | "expired_fenced"
+    | "expired_released"
+    | "paid_held";
   revision: number;
-  deadline: string;
+  deadline: string | null;
 };
 export type SellerWorkspace = {
   listings: Section<Page>;

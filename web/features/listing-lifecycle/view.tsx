@@ -29,7 +29,7 @@ export default function LifecyclePage() {
           <Button raised onClick={() => void refreshSession().catch(() => {})}>{t.sessionRetry}</Button>
         </State>
         : <State kind="empty" title={t.title} body={t.signIn}>
-          <ButtonLink raised href={signInHref('/seller/lifecycle', locale)}>{t.signInAction}</ButtonLink>
+          <ButtonLink raised href={signInHref(`/seller/lifecycle${typeof window === 'undefined' ? '' : window.location.search}`, locale)}>{t.signInAction}</ButtonLink>
         </State>}</PageBody></PageFrame>;
 }
 
@@ -114,7 +114,7 @@ export function OwnListings({ fingerprint, organization }: { fingerprint: string
           {row.status === 'published' && <ButtonLink raised variant="outline" aria-label={`${t.withdraw}: ${name}`}
             href={scopedHref(`/${locale}/seller/withdrawals?listing=${row.id}`, organization || null)}>{t.withdraw}</ButtonLink>}
         </div>
-        {outcome?.id === row.id && <p className="l12-outcome" role={outcome.failed ? 'alert' : 'status'}>{outcome.text}</p>}
+        {outcome?.id === row.id && <p className="bt-text l12-outcome" role={outcome.failed ? 'alert' : 'status'}>{outcome.text}</p>}
       </li>;
     })}</ul>
     {(trail.length > 0 || next) && <nav className="l12-actions" aria-label={t.pages}>
