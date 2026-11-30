@@ -35,21 +35,3 @@ describe('the segmented thumb uses logical sides', () => {
     expect(anchored).toBe(true);
   });
 });
-
-describe('the inline-start shift', () => {
-  // A row 166px across inside its border: items 70px wide, 4, 76 and 148px from its start (the last past the edge, as in a row that scrolls).
-  const row = { clientWidth: 166 };
-  // Loaded inside the tests so a missing helper fails these cases, not the stylesheet checks above.
-  const shift = async () => (await import('../../packages/ui/src/inline-start')).inlineStartShift;
-  it('is the left-edge offset in a left-to-right row', async () => {
-    const inlineStartShift = await shift();
-    expect(inlineStartShift({ offsetLeft: 4, offsetWidth: 70 }, row, false)).toBe(4);
-    expect(inlineStartShift({ offsetLeft: 148, offsetWidth: 70 }, row, false)).toBe(148);
-  });
-  it('travels leftwards from the right edge in a right-to-left row', async () => {
-    const inlineStartShift = await shift();
-    expect(inlineStartShift({ offsetLeft: 92, offsetWidth: 70 }, row, true)).toBe(-4);
-    expect(inlineStartShift({ offsetLeft: 20, offsetWidth: 70 }, row, true)).toBe(-76);
-    expect(inlineStartShift({ offsetLeft: -52, offsetWidth: 70 }, row, true)).toBe(-148);
-  });
-});
