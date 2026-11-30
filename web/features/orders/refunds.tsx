@@ -1,11 +1,10 @@
 'use client';
 import { useState } from 'react';
-import { Badge } from '@beirut-time/ui/foundation';
+import { Badge, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { usePageRead } from '@/lib/page-speed/read';
 import { formatMinor } from '@/features/buy-now/money';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
 import { afterCopy } from './after-copy';
 import { AfterLoading, AfterPage, AfterRows, WatchRow } from './after-shared';
 import { copy } from './copy';

@@ -252,7 +252,7 @@ export function auditSource(file, text, { buttonClasses = new Set() } = {}) {
         const isCloseX = closeX && origin?.name === 'Button' && literal(attributes.get('size')) === 'icon' && iconOnly(node);
         if (isButton && !isCloseX && literal(attributes.get('variant')) !== 'link') {
           const raised = origin.origin === 'root'
-            ? truthy(attributes.get('chonk')) && literal(attributes.get('size')) !== 'icon'
+            ? (truthy(attributes.get('raised')) || truthy(attributes.get('chonk'))) && literal(attributes.get('size')) !== 'icon'
             : truthy(attributes.get('raised'));
           if (!raised && !navigationRow) add('flat-action');
         }
