@@ -2,8 +2,8 @@ import {expect,test,type Page} from '@playwright/test';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 
 /**
- * FE-80: someone outside every business gets one plain answer on how to join,
- * and a business team's workshop intake reads as a workshop, not a technical
+ * FE-80: someone outside every business gets one plain answer on how businesses
+ * join (the site has no sign-up and offers no contact link), and a business team's workshop intake reads as a workshop, not a technical
  * queue: its menu entry says "Workshop intake" and an empty list says no watch
  * is recorded yet.
  */
@@ -16,8 +16,8 @@ const dealer=person(MEMBER,{actor:{subject_id:MEMBER,session_id:'session-2',orga
 const directory={items:[{id:ORG,public_name:'Sample Dealer',kind:'dealer',capabilities:['sales','servicing'],state:'active',revision:2,sample:true,platform_onboarded:true,authenticated_business:true,independent_watch_authentication_required:false}],page:1,page_size:25,total:1};
 
 const COPY={
- en:{joinAsk:'Want to sell on Beirut Time as a dealer or brand?',joinContact:'Contact our team',membersOnly:'Workshop intake is for business teams',membersOnlyBody:'Brands and dealers on Beirut Time record the watches they receive for service here.',empty:'No watches recorded yet',emptyBody:'Each watch your business receives for service appears here once you record it.',list:'Recorded watches',queue:'Review queue',technical:'live empty queue',menu:'Workshop intake'},
- ar:{joinAsk:'هل تريد البيع على بيروت تايم كتاجر أو علامة تجارية؟',joinContact:'تواصل مع فريقنا',membersOnly:'استلام الورشة مخصّص لفرق الأنشطة التجارية',membersOnlyBody:'هنا تسجّل العلامات التجارية والتجار على بيروت تايم الساعات التي تستلمها للخدمة.',empty:'لم تُسجَّل أي ساعة بعد',emptyBody:'تظهر هنا كل ساعة يستلمها نشاطك للخدمة بعد أن تسجّلها.',list:'الساعات المسجّلة',queue:'قائمة المراجعة',technical:'قائمة مباشرة فارغة',menu:'استلام الورشة'},
+ en:{joinAsk:'Dealers and brands cannot sign up on this site. The Beirut Time team adds businesses.',membersOnly:'Workshop intake is for business teams',membersOnlyBody:'Brands and dealers on Beirut Time record the watches they receive for service here.',empty:'No watches recorded yet',emptyBody:'Each watch your business receives for service appears here once you record it.',list:'Recorded watches',queue:'Review queue',technical:'live empty queue',menu:'Workshop intake'},
+ ar:{joinAsk:'لا يوجد تسجيل للتجار والعلامات على هذا الموقع. فريق بيروت تايم هو من يضيف الأنشطة التجارية.',membersOnly:'استلام الورشة مخصّص لفرق الأنشطة التجارية',membersOnlyBody:'هنا تسجّل العلامات التجارية والتجار على بيروت تايم الساعات التي تستلمها للخدمة.',empty:'لم تُسجَّل أي ساعة بعد',emptyBody:'تظهر هنا كل ساعة يستلمها نشاطك للخدمة بعد أن تسجّلها.',list:'الساعات المسجّلة',queue:'قائمة المراجعة',technical:'قائمة مباشرة فارغة',menu:'استلام الورشة'},
 } as const;
 
 /** Signs the given person in (none means a guest) and answers the pages' own requests; anything else is an outage. */
@@ -41,16 +41,16 @@ async function workshopEntry(page:Page,locale:string){
 }
 
 for(const {locale,theme} of PREFERENCES){
- const copy=COPY[locale],help=`/${locale}/help#help-support`;
+ const copy=COPY[locale],help=`a[href="/${locale}/help#help-support"]`;
 
- test(`a guest is told how to join in ${locale} ${theme}`,async({page,context,baseURL})=>{
+ test(`a guest is told businesses cannot sign up here in ${locale} ${theme}`,async({page,context,baseURL})=>{
   await chooseTheme(context,baseURL!,theme);
   await serve(page);
   await page.goto(`/${locale}/business`);
   await expect(page.locator('.business-card')).toHaveCount(1);
   const main=page.locator('main');
   await expect(main.getByText(copy.joinAsk)).toBeVisible();
-  await expect(main.getByRole('link',{name:copy.joinContact})).toHaveAttribute('href',help);
+  await expect(main.locator(help),'no contact link beside the answer').toHaveCount(0);
  });
 
  test(`a dealer's team gets a workshop intake in ${locale} ${theme}`,async({page,context,baseURL})=>{
@@ -71,14 +71,15 @@ for(const {locale,theme} of PREFERENCES){
   await expect(page.locator('main'),'a member is not asked to join').not.toContainText(copy.joinAsk);
  });
 
- test(`someone outside every business is told how to join the intake in ${locale} ${theme}`,async({page,context,baseURL})=>{
+ test(`someone outside every business is told the intake is for business teams in ${locale} ${theme}`,async({page,context,baseURL})=>{
   await chooseTheme(context,baseURL!,theme);
   await serve(page,buyer);
   await page.goto(`/${locale}/business-intake`);
   const main=page.locator('main');
   await expect(main.getByRole('heading',{level:2,name:copy.membersOnly})).toBeVisible();
   await expect(main.getByText(copy.membersOnlyBody,{exact:true})).toBeVisible();
-  await expect(main.getByRole('link',{name:copy.joinContact})).toHaveAttribute('href',help);
+  await expect(main.getByText(copy.joinAsk)).toBeVisible();
+  await expect(main.locator(help),'no contact link beside the answer').toHaveCount(0);
   await expect(main).not.toContainText(copy.queue);
  });
 }

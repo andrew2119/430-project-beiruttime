@@ -9,7 +9,7 @@ import { readFocusIndicator } from '../helpers/focus-indicator';
  */
 
 const THEMES = ['light', 'dark'] as const;
-const PAGES = ['/en/watches', '/ar/watches', '/en/settings'] as const;
+const PAGES = ['/en', '/ar', '/en/watches', '/en/settings'] as const;
 const STEPS = 30;
 
 for (const theme of THEMES) for (const width of [390, 1440]) {
