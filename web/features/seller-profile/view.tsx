@@ -3,40 +3,49 @@ import { useState } from 'react';
 import { Avatar, ImageFrame, Button, ButtonLink, Card, State, formatNumber, formatDate, placeName } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
-import { BusinessName } from '@/shell/business-name';
+import { BusinessName, hasBusinessNote } from '@/shell/business-name';
 import { ApiError } from '@/lib/api/client';
 import { useSellerRead, useSellerRefresh } from './read';
 import { usePageRead } from '@/lib/page-speed/read';
 import { copy } from './copy';
-import { replacePageQuery } from '@/lib/page-speed/address';
+import { SellerStock } from './stock';
 
-export default function SellerProfile({id,initialPage=1}:{id:string;initialPage?:number}) {
+export default function SellerProfile({id}:{id:string}) {
  const locale=useLocale(), t=copy[locale];
- const [page,setPage]=useState(initialPage);
- const changePage=(next:number)=>{replacePageQuery({page:String(next)});setPage(next);};
- const read=useSellerRead(id,page);
+ // Kept here so a permission re-check does not send the visitor back to the first watches.
+ const [cursor,setCursor]=useState('');
+ const read=useSellerRead(id,1);
  const query=usePageRead(read);
  useSellerRefresh(query.refetch,read!==null);
  const data=query.data;
- const busy=query.isPending || query.isFetching;
- const previousBlocked=busy || page===1;
- const nextBlocked=busy || data?.listings.state!=='ready' || page*20>=(data.listings.total??0);
- // The native ref exposes blocked semantics without disabling the focused control.
- // Three worded buttons take the header's second row: beside the title they crush it on a phone.
- const controls=<nav className="bt-page-tools" aria-label={t.listings} aria-busy={busy}>
-  <Button ref={node=>{node?.setAttribute('aria-disabled',String(busy));}} onClick={()=>{if (!busy) void query.refetch();}}>{t.retry}</Button>
-  <Button ref={node=>{node?.setAttribute('aria-disabled',String(previousBlocked));}} onClick={()=>{if (!previousBlocked) changePage(page-1);}}>{t.previous}</Button>
-  <Button ref={node=>{node?.setAttribute('aria-disabled',String(nextBlocked));}} onClick={()=>{if (!nextBlocked) changePage(page+1);}}>{t.next}</Button>
- </nav>;
- const state=(value:string)=>value==='denied'?t.denied:value==='pending'?t.pending:value==='stale'?t.stale:t.unavailable;
  const identity=!query.isError && !query.isFetching && data?.state==='ready'?data.identity:null;
+ const hidden=query.error instanceof ApiError?query.error.status===403:data?.state==='denied';
+ // A person who sells privately is never named, whatever the record answers.
+ const name=identity?.kind==='private'?t.private:identity?.name??'';
+ const sales=data?.sales.state==='ready'?data.sales.released_count:null;
+ const ratings=data?.reviews.state==='ready'?data.reviews.distribution:null;
 
- return <PageFrame><PageHeader title={t.title} tools={controls}/><PageBody>
- {query.isPending?<PageLoading label={t.loading}/>:
- !identity || !data?<State kind={query.isFetching?'loading':'error'} title={state(query.error instanceof ApiError && query.error.status===403?'denied':query.error instanceof ApiError && query.error.status===409?'stale':data?.state??'unavailable')} body={t.recovery}/>:
- <><Card>{identity.banner && <ImageFrame src={identity.banner} alt={identity.name} width={960} height={240} placeholder={<span dir="auto">{identity.name}</span>}/>}<Avatar name={identity.name} label={identity.name} src={identity.logo}/><BusinessName name={identity.name} person={identity.kind==='private'} className="bt-heading"/><p>{t[identity.kind]}</p><p>{t[identity.verification]}</p>{identity.city && <p>{t.city}: <bdi>{placeName(identity.city,locale,t.missing)}</bdi></p>}<p>{t.since}: <time dateTime={identity.member_since}>{formatDate(identity.member_since,locale)}</time></p></Card>
- {data.sales && <Card><h2 className="bt-heading">{t.sales}</h2>{data.sales.state==='ready'?<p>{data.sales.released_count===0?t.none:formatNumber(data.sales.released_count,locale)}</p>:<State kind="error" title={state(data.sales.state)} body={t.recovery}></State>}</Card>}
- {data.reviews && <Card><h2 className="bt-heading">{t.reviews}</h2>{data.reviews.state==='ready' && data.reviews.distribution?<>{data.reviews.distribution.every(n=>n===0)?<p>{t.noReviews}</p>:<ul>{data.reviews.distribution.map((n,index)=><li key={index}>{t.stars} {formatNumber(index+1,locale)}: {formatNumber(n,locale)}</li>)}</ul>}</>:<State kind="error" title={state(data.reviews.state)} body={t.recovery}></State>}</Card>}
- <Card><h2 className="bt-heading">{t.listings}</h2>{data.listings.state==='ready'?<><p>{t.total}: {formatNumber(data.listings.total,locale)}</p>{data.listings.items.length?<ul>{data.listings.items.map(item=><li key={item.id}><ButtonLink href={`/${locale}/watches/${encodeURIComponent(item.id)}`}><bdi>{item.title}</bdi></ButtonLink></li>)}</ul>:<p>{t.empty}</p>}</>:<State kind="error" title={state(data.listings.state)} body={t.recovery}></State>}</Card></>}
+ return <PageFrame><PageHeader title={t.title}/><PageBody>
+ {query.isPending||!identity&&query.isFetching?<PageLoading label={t.loading}/>:
+ !identity?<State kind="error" title={hidden?t.hiddenTitle:t.failedTitle} body={hidden?t.hiddenBody:t.failedBody}>{hidden?<ButtonLink raised href={`/${locale}/watches`}>{t.browse}</ButtonLink>:<Button raised onClick={()=>void query.refetch()}>{t.retry}</Button>}</State>:
+ <>
+  <Card className="seller-identity">
+   {identity.banner && <ImageFrame src={identity.banner} alt={name} width={960} height={240} placeholder={<span dir="auto">{name}</span>}/>}
+   <Avatar name={name} label={name} src={identity.logo}/>
+   <div><BusinessName name={name} person={identity.kind==='private'} className="bt-heading"/></div>
+   {identity.kind!=='private'&&<p>{t[identity.kind]}</p>}
+   {!(identity.kind!=='private'&&hasBusinessNote(name))&&<p>{identity.kind==='private'?t.approvedPrivate:t.approvedBusiness}</p>}
+   {identity.kind!=='private'&&identity.city&&<p>{t.city}: <bdi>{placeName(identity.city,locale)}</bdi></p>}
+   <p>{t.since} <time dateTime={identity.member_since}>{formatDate(identity.member_since,locale)}</time></p>
+  </Card>
+  <SellerStock id={id} cursor={cursor} onCursor={setCursor}/>
+  <section className="seller-section" aria-labelledby="seller-history">
+   <h2 id="seller-history" className="bt-heading">{t.history}</h2>
+   <Card>{sales===null&&!ratings?<p>{t.historyNone}</p>:<>
+    {sales!==null&&<p>{sales===0?t.salesNone:<>{t.sales}: {formatNumber(sales,locale)}</>}</p>}
+    {ratings&&(ratings.every(n=>n===0)?<p>{t.noReviews}</p>:<ul>{ratings.map((n,index)=><li key={index}>{t.stars} {formatNumber(index+1,locale)}: {formatNumber(n,locale)}</li>)}</ul>)}
+   </>}</Card>
+  </section>
+ </>}
  </PageBody></PageFrame>;
 }

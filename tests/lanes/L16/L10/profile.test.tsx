@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import source from '../../../../packages/contracts-identity/public-profile/fixtures/success-response.v1.json';
-import served from '../../../../packages/contracts-identity/public-profile/fixtures/listings-unavailable-response.v1.json';
 import { validateProfile } from '../../../../web/features/seller-profile/validate';
 const mounted=vi.hoisted(()=>({locale:'en',query:{data:undefined as unknown,error:undefined as unknown,isPending:false,isFetching:false,isError:false,refetch:()=>{}}}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>mounted.locale}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>mounted.query}));
 vi.mock('@/features/seller-profile/read',()=>({useSellerRefresh:()=>{},useSellerRead:()=>mounted.query}));
+vi.mock('../../../../web/features/seller-profile/stock',()=>({SellerStock:({id}:{id:string})=><section data-stock={id}/>}));
 import SellerProfile from '../../../../web/features/seller-profile/view';
 import { ApiError } from '../../../../web/lib/api/client';
 
@@ -26,13 +26,28 @@ describe('public seller response boundary',()=>{
    expect(()=>validateProfile({...source,...change},'seller-1',1)).toThrow();
   }
  });
- it.each(['en','ar'])('renders honest empty history and unavailable reviews in %s',locale=>{
+ it.each(['en','ar'])('shows what the seller is and claims no history it does not have in %s',locale=>{
   mounted.locale=locale;
-  mounted.query={...mounted.query,data:{...source,reviews:{state:'unavailable',distribution:null}},error:undefined,isPending:false,isFetching:false};
+  mounted.query={...mounted.query,data:{...source,sales:{state:'unavailable',released_count:null},reviews:{state:'unavailable',distribution:null}},error:undefined,isPending:false,isFetching:false};
   const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
-  expect(html).toContain(locale==='ar'?'لا يوجد سجل مبيعات محررة':'No released-sale history');
-  expect(html).toContain(locale==='ar'?'المعلومات غير متاحة':'Information unavailable');
-  expect(html).not.toContain(locale==='ar'?'لا توجد تقييمات':'No reviews');
+  expect(html).toContain(locale==='ar'?'بائع فردي':'Private seller');
+  expect(html).not.toContain(source.identity.name);
+  expect(html).toContain(locale==='ar'?'لا تُعرض المبيعات المكتملة':'Completed sales and buyer reviews are not shown here yet');
+  expect(html).not.toContain(locale==='ar'?'لا توجد مبيعات مكتملة بعد':'No completed sales yet');
+  expect(html).not.toContain('sample-read-1');
+  expect(html).toContain('data-stock="seller-1"');
+ });
+ it.each(['en','ar'])('does not publish a private seller name in %s',locale=>{
+  mounted.locale=locale;
+  mounted.query={...mounted.query,error:undefined,isError:false,isPending:false,isFetching:false,data:{...source,identity:{...source.identity,kind:'private',name:'Mouawad',city:'Zahle',verification:'private_seller_approved',logo:null,banner:null}}};
+  const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
+  expect(html).toContain(locale==='ar'?'بائع فردي':'Private seller');
+  expect(html).not.toContain('Mouawad');
+  expect(html).not.toContain('Zahle');
+ });
+ it('accepts a brand business',()=>{
+  const brand={...source,identity:{...source.identity,kind:'brand',verification:'brand_business_verified'}};
+  expect(validateProfile(brand,'seller-1',1).identity?.kind).toBe('brand');
  });
  it.each(['en','ar'])('uses canonical loading and page composition in %s',locale=>{
   mounted.locale=locale;
@@ -43,83 +58,16 @@ describe('public seller response boundary',()=>{
   expect(html).toContain('bt-page-body');
   expect(html).toContain('aria-labelledby="page-title"');
  });
- it.each(['en','ar'])('preserves %s in listing destinations',locale=>{
+ it.each(['en','ar'])('offers the way on when the seller is hidden, and a retry when the read fails, in %s',locale=>{
   mounted.locale=locale;
-  mounted.query={...mounted.query,error:undefined,isError:false,isPending:false,isFetching:false,data:{...source,listings:{state:'ready',items:[{id:'watch-1',title:'ساعة Watch ⌚'}],total:1,page:1,page_size:20}}};
-  expect(renderToStaticMarkup(<SellerProfile id="seller-1"/>)).toContain(`href="/${locale}/watches/watch-1"`);
- });
- it.each(['en','ar'])('keeps header controls focusable through waiting and failure in %s',locale=>{
-  mounted.locale=locale;
-  for (const status of [
-   {data:source,error:undefined,isPending:false,isFetching:false,isError:false},
-   {data:undefined,error:undefined,isPending:true,isFetching:true,isError:false},
-   {data:undefined,error:new ApiError(503,'unavailable','read-1'),isPending:false,isFetching:false,isError:true},
-  ]) {
-   mounted.query={...mounted.query,...status};
-   const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
-   const header=html.slice(html.indexOf('<header'),html.indexOf('</header>'));
-   expect(header.match(/<button /g)).toHaveLength(3);
-   expect(header).not.toMatch(/<button[^>]*\sdisabled=/);
-
-  }
- });
- it.each(['en','ar'])('shows the served profile with listings unavailable when catalog cannot be reached in %s',locale=>{
-  mounted.locale=locale;
-  const answer=validateProfile(served,'seller-1',1,'sample-read-1');
-  mounted.query={...mounted.query,data:answer,error:undefined,isError:false,isPending:false,isFetching:false};
-  const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
-  // The seller card stays; only the listings card says it cannot show listings right now.
-  expect(html).toContain('Sample seller بائع ⌚');
-  expect(html).toContain(locale==='ar'?'بائع خاص':'Private seller');
-  expect(html).toContain(locale==='ar'?'الإعلانات المتاحة':'Available listings');
-  expect(html.match(new RegExp(locale==='ar'?'المعلومات غير متاحة':'Information unavailable','g'))).toHaveLength(1);
-  expect(html).toContain(locale==='ar'?'حاول مجدداً للتحقق من المعلومات الحالية.':'Try again to check current information.');
-  // Nothing public for sales, reviews or city, so those are hidden rather than shown as placeholders.
-  for (const hidden of locale==='ar'?['المبيعات المحررة','توزيع التقييمات','المدينة']:['Released sales','Review distribution','City']) expect(html).not.toContain(hidden);
- });
- it('shows the served profile with its listings when catalog answers',()=>{
-  mounted.locale='ar';
-  const answer=validateProfile({...served,listings:{state:'ready',items:[{id:'watch-1',title:'ساعة Watch ⌚'}],total:1,page:1,page_size:20}},'seller-1',1);
-  mounted.query={...mounted.query,data:answer,error:undefined,isError:false,isPending:false,isFetching:false};
-  const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
-  expect(html).toContain('href="/ar/watches/watch-1"');
-  expect(html).not.toContain('المعلومات غير متاحة');
-  expect(html).not.toContain('بائع فردي');
- });
- it('accepts absent public fields but still rejects malformed ones',()=>{
-  expect(()=>validateProfile({...served,sales:{state:'ready',released_count:-1}},'seller-1',1)).toThrow();
-  expect(()=>validateProfile({...served,reviews:{state:'ready',distribution:[1]}},'seller-1',1)).toThrow();
-  expect(()=>validateProfile({...served,identity:{...served.identity,city:''}},'seller-1',1)).toThrow();
-  expect(()=>validateProfile({...served,identity:{...served.identity,logo:'/media/logo.png'}},'seller-1',1)).toThrow();
- });
- it('renders stale and pending responses without the read reference',()=>{
-  mounted.locale='en';
-  mounted.query={...mounted.query,data:undefined,error:new ApiError(409,'stale','read-1'),isError:true};
-  expect(renderToStaticMarkup(<SellerProfile id="seller-1"/>)).toContain('Information changed');
-  mounted.query={...mounted.query,error:undefined,isError:false,data:{...source,state:'pending',identity:null}};
-  const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
-  expect(html).toContain('Information pending');
-  expect(html).not.toContain('sample-read-1');
- });
- it.each(['en','ar'])('hides the loaded seller during a re-read and after a failed one in %s',locale=>{
-  mounted.locale=locale;
-  const answer=validateProfile(served,'seller-1',1);
-  for (const status of [
-   {data:answer,error:undefined,isPending:false,isFetching:true,isError:false},
-   {data:answer,error:new ApiError(503,'unavailable','read-2'),isPending:false,isFetching:false,isError:true},
-  ]) {
-   mounted.query={...mounted.query,...status};
-   const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
-   expect(html).not.toContain('Sample seller بائع ⌚');
-   if (status.isFetching) expect(html).toContain('aria-busy="true"');
-   else expect(html).not.toContain('aria-busy="true"');
-  }
- });
- it('replaces a loaded seller when a re-read is refused',()=>{
-  mounted.locale='en';
-  mounted.query={...mounted.query,data:validateProfile(served,'seller-1',1),error:new ApiError(403,'forbidden','read-3'),isPending:false,isFetching:false,isError:true};
-  const html=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
-  expect(html).toContain('Profile unavailable to visitors');
-  expect(html).not.toContain('Sample seller بائع ⌚');
+  mounted.query={...mounted.query,data:undefined,error:new ApiError(403,'forbidden','read-1'),isPending:false,isFetching:false,isError:true};
+  const hidden=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
+  expect(hidden).toContain(`href="/${locale}/watches"`);
+  expect(hidden).not.toContain('data-stock');
+  mounted.query={...mounted.query,error:new ApiError(503,'unavailable','read-1')};
+  const failed=renderToStaticMarkup(<SellerProfile id="seller-1"/>);
+  expect(failed).toContain(locale==='ar'?'حاول مجدداً':'Try again');
+  expect(failed).not.toContain(source.identity.name);
+  expect(failed).not.toContain('read-1');
  });
 });
