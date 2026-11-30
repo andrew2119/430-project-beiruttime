@@ -36,7 +36,7 @@ describe('the lists a live deal pop-up is about', () => {
     const keys = [held(watchRead('w1')), held(auctionRead('w1')), [...pagedOptionsFor(scope, sellerListingsPagesRead('f', null)).queryKey],
       held(watchRead('w2')), held(searchRead(defaults))];
     expect(stale(keys, { kind: 'watch-reserved', listingId: 'w1' })).toEqual(keys.slice(0, 3));
-    expect(stale(keys, { kind: 'inspection', listingId: 'w1' })).toEqual(keys.slice(0, 2));
+    expect(stale(keys, { kind: 'inspection', listingId: 'w1', result: 'passed' })).toEqual(keys.slice(0, 2));
   });
   it('names only the business inbox of the business with the job, as the cache holds it', () => {
     const keys = [held(businessInboxRead('s', 'b1', null)), held(businessInboxRead('s', 'b2', null)), held(inboxRead('s', null))];
