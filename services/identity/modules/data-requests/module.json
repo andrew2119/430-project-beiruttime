@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "L19.data-requests",
+  "dependencies": [
+    "fastapi",
+    "asyncpg"
+  ],
+  "migration_dependencies": [
+    "L19.account-access",
+    "L01.private-seller",
+    "L02.private-review",
+    "L19.photo-retention",
+    "L02.membership",
+    "L02.businesses",
+    "L02.contacts"
+  ],
+  "routes": [
+    "routes.py:router",
+    "detached_reviews.py:router",
+    "transport.py:router"
+  ],
+  "migrations": [
+    "migrations/L19_0001_data_requests.sql",
+    "migrations/L19_0002_export_delivery.sql",
+    "migrations/L19_0003_staging_retention.sql",
+    "migrations/L19_0004_source_authority.sql",
+    "migrations/L19_0005_source_rechecks.sql",
+    "migrations/L19_0006_photo_generations.sql",
+    "migrations/L19_0007_removal_progress.sql",
+    "migrations/L19_0008_possession_review_authority.sql",
+    "migrations/L19_0009_possession_submissions.sql",
+    "migrations/L19_0010_event_digests.sql",
+    "migrations/L19_0011_receipt_delivery.sql",
+    "migrations/L19_0012_detached_listing_photos.sql",
+    "migrations/L19_0013_export_encoding.sql",
+    "migrations/L19_0014_detached_review_closure.sql",
+    "migrations/L19_0015_delivery_windows.sql",
+    "migrations/L19_0016_legacy_listing_photos.sql",
+    "migrations/L19_0017_retention_authority.sql",
+    "migrations/L19_0018_redacted_export_expiry.sql",
+    "migrations/L19_0019_contact_redaction_recheck.sql",
+    "migrations/L19_0020_application_evidence_generations.sql",
+    "migrations/L19_0021_superseded_correction_evidence.sql",
+    "migrations/L19_0022_legacy_possession_holds.sql",
+    "migrations/L19_0023_possession_generation_retention.sql",
+    "migrations/L19_0024_restore_assignments.sql",
+    "migrations/L19_0025_oversight_transfers.sql",
+    "migrations/L19_0026_durable_source_holds.sql",
+    "migrations/L19_0027_scoped_identity_exports.sql",
+    "migrations/L19_0028_scoped_membership_retention.sql",
+    "migrations/L19_0029_operation_removals.sql",
+    "migrations/L19_0030_audit_only_evidence_retention.sql",
+    "migrations/L19_0031_current_application_evidence.sql",
+    "migrations/L19_0032_request_retention_deadlines.sql",
+    "migrations/L19_0033_scope_obligation_closures.sql",
+    "migrations/L19_0034_possession_seller_verdict.sql",
+    "migrations/L19_0035_source_reference_expiry.sql",
+    "migrations/L19_0036_listing_verdict_generations.sql",
+    "migrations/L19_0037_listing_photo_changes.sql",
+    "migrations/L19_0038_settled_command_bindings.sql",
+    "migrations/L19_0039_reservation_recovery.sql",
+    "migrations/L19_0040_invalidated_exports.sql"
+  ],
+  "workers": [
+    "worker.py:relay",
+    "worker.py:release_reservations"
+  ]
+}

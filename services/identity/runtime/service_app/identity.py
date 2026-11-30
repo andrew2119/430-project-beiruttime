@@ -14,7 +14,7 @@ async def live_actor(tx, request: Request, *, lock=False):
         raise HTTPException(401) from None
     row = await tx.fetchrow('SELECT * FROM identity_accounts WHERE id=$1' + (' FOR UPDATE' if lock else ''), subject)
     active = await tx.fetchval('''SELECT id FROM identity_sessions WHERE id=$1 AND subject_id=$2
-        AND revoked_at IS NULL AND expires_at>now()''', session, subject)
+        AND revoked_at IS NULL AND expires_at>clock_timestamp()''', session, subject)
     if not row or row['status'] != 'active' or not active:
         raise HTTPException(401)
     return row, session

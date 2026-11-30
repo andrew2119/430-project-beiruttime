@@ -4,7 +4,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 from httpx import ASGITransport, AsyncClient
-from bt_runtime.app.main import create_app
+from service_app.main import create_app
 from bt_runtime.app.settings import Settings
 from bt_runtime.event_http import build_event_router
 from bt_events import EventEnvelope, enqueue

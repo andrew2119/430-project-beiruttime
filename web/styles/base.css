@@ -1,7 +1,6 @@
 /* ============================================================================
-   styles/base.css - document-level base styles: body, the theme cross-fade
-   pacing, and the shared focus-visible recipe. Lives in @layer base so both
-   the component vocabulary and Tailwind utilities win over it.
+   Document background, type and the shared focus-visible recipe. The base
+   layer keeps these defaults below component choices and utilities.
    ========================================================================== */
 
 @layer base {
@@ -10,16 +9,6 @@
     color: var(--foreground);
     font-family: var(--font-active), ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
-    transition: background-color var(--ds-motion-overlay) var(--ease-standard),
-      color var(--ds-motion-overlay) var(--ease-standard);
-  }
-
-  /* Theme switch: soft cross-fade via the View Transitions API. The provider
-     gates on support + prefers-reduced-motion; this only paces the snapshots. */
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: var(--ds-motion-theme);
-    animation-timing-function: var(--ease-standard);
   }
 
   /* The ONE focus-visible recipe (VARIATION-4 hard reference :139, at the
@@ -29,6 +18,8 @@
     outline: 0.125rem solid var(--ring);
     outline-offset: 0.125rem;
   }
+  h1[data-bt-heading-focus][tabindex="-1"]:focus-visible { outline: none; }
+  :where(a, button, [role="button"], [role="tab"]) { -webkit-tap-highlight-color: transparent; }
 }
 
 /* Primary ink (tokens.css): `text-primary` paints
@@ -104,14 +95,14 @@
   color: color-mix(in oklab, var(--error-text) 96%, var(--foreground));
 }
 
-/* Incident 2026-09-06: sub-16px inputs trigger iOS focus zoom.
- * This floor is unlayered so department utilities cannot reduce it.
- * Desktop typography stays with the accepted vocabulary.
- */
-@media (max-width: 48rem) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+/* The editing floor also covers coarse-pointer landscape, without
+ * increasing the typography of buttons or selector labels. */
+@media (max-width: 48rem), (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"]),
   select,
-  textarea {
+  textarea,
+  [contenteditable="true"],
+  [contenteditable="plaintext-only"] {
     font-size: max(1rem, 16px);
   }
 }

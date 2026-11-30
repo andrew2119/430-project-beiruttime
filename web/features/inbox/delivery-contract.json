@@ -1,0 +1,11 @@
+{
+  "route": "/inbox",
+  "file": "web/app/(inbox)/inbox/page.tsx",
+  "view": "web/features/inbox/canonical.tsx",
+  "kind": "reads",
+  "delivery": "on-open",
+  "reason": "Personal notices, preferences and destination resolution require current access; no speculative payload or read.",
+  "content": "[data-page-answer]",
+  "read": "inbox",
+  "proof": "owed"
+}

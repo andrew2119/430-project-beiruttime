@@ -1,0 +1,6 @@
+.sw-record {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  padding-block: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}

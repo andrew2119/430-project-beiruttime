@@ -1,0 +1,67 @@
+{
+  "synthetic": true,
+  "request": {
+    "method": "POST",
+    "path": "/v1/moderation/v2/cases/20000000-0000-4000-8000-000000000001/application-receipts",
+    "authenticated_producer": "communications",
+    "body": {
+      "schema_version": "trust.moderation.application.v2",
+      "event_id": "30000000-0000-4000-8000-000000000001",
+      "decision_revision": 3,
+      "target_kind": "message",
+      "target_id": "20000000-0000-4000-8000-000000000001",
+      "action": "hide",
+      "preserve_transaction_duties": true
+    }
+  },
+  "cases": [
+    {
+      "name": "success",
+      "status": 200,
+      "response": {
+        "schema_version": "trust.moderation.application.v2",
+        "event_id": "30000000-0000-4000-8000-000000000001",
+        "case_id": "20000000-0000-4000-8000-000000000001",
+        "decision_revision": 3,
+        "delivery": "acknowledged"
+      }
+    },
+    {
+      "name": "duplicate",
+      "status": 200,
+      "response": {
+        "schema_version": "trust.moderation.application.v2",
+        "event_id": "30000000-0000-4000-8000-000000000001",
+        "case_id": "20000000-0000-4000-8000-000000000001",
+        "decision_revision": 3,
+        "delivery": "acknowledged"
+      }
+    },
+    {
+      "name": "lost_response_recovery",
+      "status": 200,
+      "response": {
+        "schema_version": "trust.moderation.application.v2",
+        "event_id": "30000000-0000-4000-8000-000000000001",
+        "case_id": "20000000-0000-4000-8000-000000000001",
+        "decision_revision": 3,
+        "delivery": "acknowledged"
+      }
+    },
+    {
+      "name": "denied",
+      "status": 403,
+      "response": null
+    },
+    {
+      "name": "stale",
+      "status": 409,
+      "response": null
+    },
+    {
+      "name": "conflicting_duplicate",
+      "status": 409,
+      "response": null
+    }
+  ]
+}

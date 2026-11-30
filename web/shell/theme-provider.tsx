@@ -1,79 +1,66 @@
-"use client";
+'use client';
 
-import * as React from "react";
-import {
-  type Theme,
-  nextTheme,
-  themeCookieString,
-} from "@/lib/theme";
-
-/**
- * Client half of the theme system (doc 05 §1.2). The server layout stamps the
- * SSR value; this provider owns the runtime cycle. Theme switching is pure
- * CSS (tokens react to [data-theme]) — no force-rerender bridge like the
- * monolith's useTheme() (doc 05 §1.6 kills that pattern deliberately).
- */
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { pageThemeColor } from '@/lib/brand';
+import { nextTheme, themeCookieString, type Theme } from '@/lib/theme';
+import { changeTheme } from '@/lib/theme-transition';
 
 type ThemeContextValue = {
   theme: Theme;
   cycleTheme: () => void;
+  applyTheme: (theme: Theme) => void;
+  selectTheme: (theme: Theme) => void;
 };
-
-const ThemeContext = React.createContext<ThemeContextValue | null>(null);
+const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function useTheme(): ThemeContextValue {
-  const ctx = React.useContext(ThemeContext);
-  if (!ctx) throw new Error("useTheme must be used inside <ThemeProvider>");
-  return ctx;
+  const value = useContext(ThemeContext);
+  if (!value) throw new Error('useTheme must be used inside ThemeProvider');
+  return value;
 }
 
-export function ThemeProvider({
-  initialTheme,
-  children,
-}: {
-  initialTheme: Theme;
-  children: React.ReactNode;
-}) {
-  const [theme, setTheme] = React.useState<Theme>(initialTheme);
+function stampBrowserBar(theme: Theme) {
+  const color = pageThemeColor(theme);
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    if (meta.hasAttribute('media')) meta.removeAttribute('media');
+    if (meta.content !== color) meta.content = color;
+  }
+}
 
-  // Re-stamp + persist on every change (and on mount, which harmlessly
-  // refreshes the cookie's Max-Age). The cookie is what the server layout
-  // reads next load — same single source the runtime uses.
-  React.useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.cookie = themeCookieString(
-      theme,
-      window.location.protocol === "https:",
-    );
-  }, [theme]);
+export function ThemeProvider({initialTheme, children}: {initialTheme: Theme; children: ReactNode}) {
+  const [theme, setTheme] = useState(initialTheme);
+  const committed = useRef(initialTheme), desired = useRef(initialTheme);
+  const applyTheme = useCallback((next: Theme) => {
+    committed.current = next;
+    desired.current = next;
+    document.documentElement.dataset.theme = next;
+    stampBrowserBar(next);
+    try {document.cookie = themeCookieString(next, window.location.protocol === 'https:');}
+    catch { /* The current view can still apply the preference. */ }
+    setTheme(next);
+  }, []);
 
-  const cycleTheme = React.useCallback(() => {
-    const next = nextTheme(theme);
-    // Soft cross-fade between token sets (globals.css paces the snapshots).
-    // The attribute is stamped inside the transition callback so the API
-    // captures old → new; the effect above re-stamps the same value (no-op).
-    const doc = document as Document & {
-      startViewTransition?: (update: () => void) => unknown;
-    };
-    if (
-      typeof doc.startViewTransition === "function" &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      doc.startViewTransition(() => {
-        document.documentElement.dataset.theme = next;
-        setTheme(next);
-      });
-    } else {
-      setTheme(next);
-    }
-  }, [theme]);
+  useEffect(() => {
+    stampBrowserBar(committed.current);
+    // A streamed viewport update can arrive after a local preference change.
+    const head = new MutationObserver(records => {
+      if (records.some(record => record.type === 'attributes'
+        ? (record.target as Element).matches('meta[name="theme-color"]')
+        : [...record.addedNodes].some(node => node instanceof Element && node.matches('meta[name="theme-color"]')))) {
+        stampBrowserBar(committed.current);
+      }
+    });
+    head.observe(document.head, {childList: true, subtree: true, attributes: true, attributeFilter: ['content', 'media']});
+    return () => head.disconnect();
+  }, []);
 
-  const value = React.useMemo(
-    () => ({ theme, cycleTheme }),
-    [theme, cycleTheme],
-  );
-
-  return (
-    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
-  );
+  const selectTheme = useCallback((next: Theme) => {
+    desired.current = next;
+    // Even a choice equal to the painted preference must supersede any snapshot in flight.
+    changeTheme(next, value => flushSync(() => applyTheme(value)), next !== committed.current);
+  }, [applyTheme]);
+  const cycleTheme = useCallback(() => selectTheme(nextTheme(desired.current)), [selectTheme]);
+  const value = useMemo(() => ({theme, cycleTheme, applyTheme, selectTheme}), [theme, cycleTheme, applyTheme, selectTheme]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

@@ -46,6 +46,23 @@ async def project(tx, event):
 
 @router.post("/internal/v1/seller-workspace/events")
 async def receive(event: EventEnvelope, request: Request):
+    return await receive_update(event, request, ALLOWED, "seller-workspace.v1", project)
+
+
+@router.post("/internal/v2/seller-workspace/events")
+async def receive_revised(event: EventEnvelope, request: Request):
+    return await receive_update(
+        event, request, {"catalog.listing.revised.v1"}, "seller-workspace.v2", project_revised
+    )
+
+
+async def project_revised(tx, event):
+    if event.data.get("status") != "published":
+        raise PublicError("invalid_event", "Invalid revised listing status.", status=422)
+    await project(tx, event)
+
+
+async def receive_update(event, request, allowed, consumer, handler):
     settings = request.app.state.settings
     if not settings.service_auth_public_key:
         raise HTTPException(503)
@@ -65,11 +82,11 @@ async def receive(event: EventEnvelope, request: Request):
             claims["sub"] != "catalog"
             or claims["type"] != "service"
             or event.source != "catalog"
-            or event.type not in ALLOWED
+            or event.type not in allowed
         ):
             raise HTTPException(403)
     except jwt.InvalidTokenError:
         raise HTTPException(401) from None
     async with unit_of_work(request.app.state.pool) as tx:
-        accepted = await consume(tx, "seller-workspace.v1", event, project)
+        accepted = await consume(tx, consumer, event, handler)
     return {"accepted": accepted}

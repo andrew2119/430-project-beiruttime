@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "operation_id": {
+      "format": "uuid",
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "expected_revision": {
+      "maximum": 9000000000000000,
+      "minimum": 1,
+      "title": "Expected Revision",
+      "type": "integer"
+    },
+    "watch_id": {
+      "format": "uuid",
+      "title": "Watch Id",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "decline",
+        "reply"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "text": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "operation_id",
+    "expected_revision",
+    "watch_id",
+    "action",
+    "text"
+  ],
+  "title": "Command",
+  "type": "object"
+}

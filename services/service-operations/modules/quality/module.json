@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "L17.quality",
+  "dependencies": [
+    "fastapi",
+    "asyncpg",
+    "httpx"
+  ],
+  "routes": [
+    "routes.py:router"
+  ],
+  "migrations": [
+    "migrations/L17_0001_quality.sql",
+    "migrations/L17_0002_preservation.sql",
+    "migrations/L17_0003_reviewed_preservation.sql",
+    "migrations/L17_0004_restore_boundary.sql",
+    "migrations/L17_0005_restore_preservation.sql",
+    "migrations/L17_0006_require_restored_orders.sql",
+    "migrations/L17_0007_match_work_outbox.sql",
+    "migrations/L17_0008_receipt_preservation.sql",
+    "migrations/L17_0009_acknowledged_preservation.sql",
+    "migrations/L17_0010_reviewed_acknowledgement_probe.sql",
+    "migrations/L17_0011_full_receipt_binding.sql",
+    "migrations/L17_0012_local_reviewed_checks.sql",
+    "migrations/L17_0013_snapshot_preservation.sql",
+    "migrations/L17_0014_readonly_preservation.sql",
+    "migrations/L17_0015_acknowledgement_digest.sql"
+  ],
+  "workers": [
+    "provider.py:run"
+  ]
+}

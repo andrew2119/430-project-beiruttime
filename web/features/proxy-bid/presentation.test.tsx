@@ -1,70 +1,101 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { LocaleContext } from '@/shell/locale-context';
+import { PageReadProvider, usePageReadScope } from '@/lib/page-speed/provider';
 import PricingPage from '../pricing/quotes';
 import BuyingPage from '../pricing/buying';
 import InboxPage from '../inbox/page';
 import Checkout from '../buy-now/checkout';
 import OrderDetail from '../buy-now/order-detail';
+import BuyerWorkspace from './buyer-workspace';
+import contracts from './delivery-contract.json';
+import migration from '../../tests/page-migration.json';
+import { activityRead } from './activity-read';
+import { BuyerActions } from './buyer-actions';
+import pricingEn from '../pricing/en.json';
+import pricingAr from '../pricing/ar.json';
+import inboxEn from '../inbox/en.json';
+import inboxAr from '../inbox/ar.json';
 import { Select } from '@beirut-time/ui';
 
-const session=vi.hoisted(()=>({access_fingerprint:'visual-owner',principal:{actor:{subject_id:'00000000-0000-4000-8000-000000000001'},permissions:['orders.intake','orders.manage'],organization_grants:[]}}));
-vi.mock('@/features/identity/session',()=>({useSession:()=>session,authenticatedRequest:vi.fn(),refreshSession:vi.fn(),signInHref:(next:string,locale:string)=>`/${locale}/account?next=${encodeURIComponent(next)}`}));
+const session=vi.hoisted(()=>({access_fingerprint:'visual-owner',principal:{actor:{subject_id:'00000000-0000-4000-8000-000000000001'},roles:['buyer'],permissions:['orders.intake','orders.manage'],organization_grants:[]}}));
+vi.mock('@/features/identity/session',()=>({useSession:()=>session,useSessionState:()=>'authenticated',authenticatedRequest:vi.fn(),refreshSession:vi.fn(),signInHref:(next:string,locale:string)=>`/${locale}/account?next=${encodeURIComponent(next)}`}));
+vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:'visual-owner',roles:['buyer']})}));
 vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn()})}));
 const id='00000000-0000-4000-8000-000000000005';
 const order={id,watch_id:'00000000-0000-4000-8000-000000000006',quote_id:'00000000-0000-4000-8000-000000000004',organization_id:null,state:'awaiting_payment',revision:1,currency:'USD',total_minor:515000,deadline:'2099-01-01T00:00:00Z',is_demo:true};
 let client:QueryClient;
 beforeEach(()=>{client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});});
+function Seed({children}:{children:React.ReactNode}) {
+  const scope=usePageReadScope();
+  for(const entry of client.getQueryCache().getAll()) scope.client.setQueryData(entry.queryKey,entry.state.data);
+  return children;
+}
 function render(children:React.ReactNode,locale:'en'|'ar'='en') {
-  return renderToStaticMarkup(<LocaleContext value={locale}><QueryClientProvider client={client}>{children}</QueryClientProvider></LocaleContext>);
+  return renderToStaticMarkup(<LocaleContext value={locale}><PageReadProvider><Seed>{children}</Seed></PageReadProvider></LocaleContext>);
+}
+function seedInbox(unread=1) {
+  client.setQueryData(['bt-page','member:visual-owner','inbox','visual-owner','preferences'],{optional_enabled:true,revision:2});
+  client.setQueryData(['bt-page','member:visual-owner','inbox','visual-owner','notices',null],{items:[{id:'notice-A',revision:1,kind:'outbid',required:true,read_at:unread?null:'2030-01-02T00:00:00Z',event_time:'2030-01-01T00:00:00Z',resource_id:id,resource_revision:1,sample:true,destination:'/buyer'}],unread_count:unread,total_count:1,next_cursor:null});
 }
 describe('Buyer-area presentation contract',()=>{
-  it.each(['en','ar'] as const)('uses shared page headers, true navigation links and menu-backed selects in %s',locale=>{
+  it.each(['en','ar'] as const)('uses true navigation links and menu-backed selects in %s',locale=>{
     client.setQueryData(['l07','visual-owner','quotes'],{items:[]});
     const html=render(<PricingPage/>,locale);
-    expect(html).toContain('hx-head');expect(html).toContain('data-opt="A"');
+    expect(html).toContain((locale==='ar'?pricingAr:pricingEn).pricesTitle);
     expect(html).toContain(`href="/${locale}/inbox"`);expect(html).toContain('aria-current="page"');
-    expect(html).toContain('ui-select');expect(html).toContain('aria-haspopup="menu"');
-    expect(html).not.toContain('<select');expect(html).toContain('pg-chonk');
-    expect(html).toContain('buyer-section-state');
+    expect(html).toContain('aria-haspopup="menu"');expect(html).not.toContain('<select');
   });
-  it('keeps the controlled currency Select correct for USD → LBP → USD switch-back',()=>{
+  it('keeps the controlled currency Select correct for switch-back',()=>{
     const onValueChange=vi.fn();
     for(const value of ['USD','LBP','USD']) {
       const html=render(<Select aria-label="Currency" value={value} onValueChange={onValueChange} options={[{value:'USD',label:'USD'},{value:'LBP',label:'LBP'}]}/>);
       expect(html).toContain(`data-value="${value}"`);
-      expect(html).toContain(`class="ui-select-value">${value}</span>`);
+      expect(html).toContain(`>${value}</span>`);
       expect(html).toContain('aria-haspopup="menu"');
     }
     expect(onValueChange).not.toHaveBeenCalled();
   });
-  it('retains non-binding readiness, disabled payment and offer-send controls',()=>{
+  it.each(['en','ar'] as const)('retains non-binding readiness, disabled payment and offer-send controls in %s',locale=>{
+    const copy=locale==='ar'?pricingAr:pricingEn;
     client.setQueryData(['l07','visual-owner','readiness',{reservation:'',quote:''}],{reservation:{status:'not_selected'},quote:{status:'not_selected'},routes:[],drafts:[{id:'draft-A',subject_id:id,subject_revision:1,currency:'USD',amount_minor:50000,revision:1}]});
-    const html=render(<BuyingPage/>);
-    expect(html).toContain('pg-list-item');expect(html).toContain('disabled=""');
-    expect(html).toContain('Send offer');
-    expect(html).toContain('ui-select');
+    const html=render(<BuyingPage/>,locale);
+    expect(html).toContain(copy.noCommitment);
+    for(const label of [copy.pay,copy.sendOffer]) expect(html).toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>(?:(?!</button>)[\\s\\S])*${label}(?:(?!</button>)[\\s\\S])*</button>`));
+    expect(html).toContain(copy.loadReadiness);expect(html).toContain('aria-haspopup="menu"');
   });
-  it.each(['en','ar'] as const)('renders the shared switch, unread dot and independent notice actions in %s',locale=>{
-    client.setQueryData(['l07','visual-owner','notice-preferences'],{optional_enabled:true,revision:2});
-    client.setQueryData(['l07','visual-owner','inbox'],{pages:[{items:[{id:'notice-A',kind:'outbid',required:true,read_at:null,event_time:'2030-01-01T00:00:00Z',resource_id:id,resource_revision:1,sample:true,destination:'/buyer'}],unread_count:1,next_cursor:null}],pageParams:[null]});
+  it.each(['en','ar'] as const)('renders the shared switch and independent notice actions in %s',locale=>{
+    seedInbox();
     const html=render(<InboxPage/>,locale);
-    expect(html).toContain('role="switch"');expect(html).toContain('aria-checked="true"');
-    expect(html).toContain('l07-inbox-dot');expect(html).toContain('pg-list-item');
-    expect(html).toContain('data-read="false"');expect(html).not.toContain('type="checkbox"');
+    const copy=locale==='ar'?inboxAr:inboxEn;
+    expect(html).toMatch(/<input[^>]*role="switch"[^>]*checked=""/);
+    for(const label of [copy.markRead,copy.clearNotice,copy.openRecord]) expect(html).toMatch(new RegExp(`<button[^>]*>(?:(?!</button>)[\\s\\S])*${label}(?:(?!</button>)[\\s\\S])*</button>`));
   });
-  it('keeps real order links inside the shared checkout card/list composition',()=>{
+  it.each(['en','ar'] as const)('mounts buyer navigation and watch selection inside the declared workspace in %s',locale=>{
+    seedInbox();
+    client.setQueryData(['bt-page','member:visual-owner',...activityRead('visual-owner','leading',null).key],{schema_version:2,state:'available',total:0,next_cursor:null,items:[]});
+    const html=render(<BuyerWorkspace/>,locale);
+    expect(html).toContain('name="watch_id"');expect(html).toContain(`href="/${locale}/inbox"`);
+    expect(html).toContain('●');expect(html).toContain(locale==='ar'?'إشعارات غير مقروءة':'Unread notices');
+    expect(html).toContain(`action="/${locale}/checkout"`);expect(html).toContain('name="watch"');
+    for(const entry of contracts) {
+      expect(entry.proof).toBe('owed');expect(entry.kind).toBe('reads');
+      expect(migration.pages.some(page=>page.file===entry.file)).toBe(false);
+    }
+  });
+  it('removes the unread dot when no notices remain unread',()=>{
+    seedInbox(0);expect(render(<BuyerActions fingerprint="visual-owner"/>)).not.toContain('●');
+  });
+  it.each(['en','ar'] as const)('keeps real order links in the shared checkout composition in %s',locale=>{
     client.setQueryData(['l08-orders','visual-owner'],{items:[order]});
-    const html=render(<Checkout/>);
-    expect(html).toContain('hx-head');expect(html).toContain('ui-card');expect(html).toContain('pg-list-item');
-    expect(html).toContain(`/en/checkout/${id}`);expect(html).toContain('name="watch_id"');
+    const html=render(<Checkout/>,locale);
+    expect(html).toContain(`/${locale}/checkout/${id}`);expect(html).toContain(order.id);
   });
-  it('retains permission-gated hold and intake forms with the shared textarea',()=>{
+  it('retains permission-gated hold and intake forms with reasons',()=>{
     client.setQueryData(['l08-order','visual-owner',id,null],{order,history:[{action:'reserve',revision:1,occurred_at:'2030-01-01T00:00:00Z'}]});
     const html=render(<OrderDetail id={id}/>);
-    expect(html).toContain('name="reason"');expect(html).toContain('name="actual_watch"');
-    expect(html).toContain('ui-textarea');expect(html).toContain('pg-list-item');
+    expect(html).toContain('name="reason"');expect(html).toMatch(/<textarea[^>]*name="condition"/);expect(html).toContain('name="actual_watch"');
     expect(html).toContain('<bdi dir="ltr">');
   });
 });

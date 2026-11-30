@@ -149,7 +149,7 @@ async def audit(tx, resource_id, actor_key, action, reason, revision):
 
 
 async def record_fact(tx, request_id, kind, resource_id, revision, data):
-    # Durable destination stays pending until its versioned subscriber is enabled.
+    # The versioned subscriber acknowledges the durable event independently.
     await enqueue(
         tx,
         EventEnvelope(
@@ -170,7 +170,8 @@ async def operation(pool, actor_key, key):
     return decoded(row["result"]) if row else None
 
 
-async def command(pool, actor_key, key, action, payload, handler, *, request_id, retain_result=None):
+async def command(pool, actor_key, key, action, payload, handler, *, request_id,
+                  retain_result=None, check_conflict_scope=None):
     if not key or len(key) > 100 or any(ord(c) < 33 or ord(c) > 126 for c in key):
         raise PublicError("idempotency_required", "Provide one stable Idempotency-Key.", status=422)
     digest = hashlib.sha256(
@@ -181,9 +182,11 @@ async def command(pool, actor_key, key, action, payload, handler, *, request_id,
             "SELECT * FROM l08_operations WHERE actor_key=$1 AND idempotency_key=$2", actor_key, key
         )
         if prior:
-            if prior["digest"] != digest:
-                raise PublicError("idempotency_conflict", "This operation key has different content.", status=409)
             result = decoded(prior["result"])
+            if prior["digest"] != digest:
+                if check_conflict_scope is not None:
+                    await check_conflict_scope(tx, result)
+                raise PublicError("idempotency_conflict", "This operation key has different content.", status=409)
             # Optional local receipt projection shares this transaction. A legacy
             # replay is eligible only AFTER its exact original digest matches.
             if retain_result is not None:
@@ -201,3 +204,15 @@ async def command(pool, actor_key, key, action, payload, handler, *, request_id,
         if retain_result is not None:
             await retain_result(tx, result)
         return result
+
+
+async def dispute_held(tx, order_id):
+    """Read the acknowledged Trust hold while holding the canonical order lock."""
+    return await tx.fetchval(
+        """SELECT EXISTS (
+             SELECT 1 FROM l13_dispute_hold_receipts h
+             WHERE h.order_id=$1 AND h.resolves_operation_id IS NULL
+               AND NOT EXISTS (SELECT 1 FROM l13_dispute_hold_receipts r
+                               WHERE r.resolves_operation_id=h.operation_id)
+           )""", order_id,
+    )

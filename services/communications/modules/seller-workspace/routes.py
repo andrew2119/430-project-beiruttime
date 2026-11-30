@@ -17,7 +17,7 @@ def clients(app):
             name: DependencyClient(
                 name, os.getenv(name.upper() + "_URL", f"http://{name}:8000"), timeout=1.5, concurrency=3
             )
-            for name in ("identity", "catalog", "auction", "orders")
+            for name in ("identity", "catalog", "auction", "orders", "communications")
         }
     return app.state.seller_workspace_clients
 
@@ -156,3 +156,66 @@ async def workspace(request: Request):
             "reason": "No confirmed payment, receipt and release outcome has been recorded.",
         },
     }
+
+
+@router.get('/v2/seller/workspace')
+async def current_workspace(request: Request):
+    from fastapi.responses import JSONResponse
+    from .summary import compose, SECTIONS
+
+    token = request.headers.get('Authorization', '')
+    if not token.startswith('Bearer ') or len(token) > 8192:
+        raise PublicError('unauthorized', 'Sign in to continue. / سجّل الدخول للمتابعة.', status=401)
+    query = request.query_params
+    allowed = {'organization_id', 'tab', 'limit'} | {name + '_cursor' for name in SECTIONS}
+    try:
+        if set(query) - allowed or any(len(query.getlist(key)) != 1 for key in query):
+            raise ValueError()
+        tab = query.get('tab', 'live')
+        if tab not in ('draft', 'live', 'sold', 'withdrawn'):
+            raise ValueError()
+        limit = int(query.get('limit', '20'))
+        if not 1 <= limit <= 50:
+            raise ValueError()
+        selected = UUID(query['organization_id']) if 'organization_id' in query else None
+        cursors = {name: UUID(query[name + '_cursor']) for name in SECTIONS if name + '_cursor' in query}
+    except ValueError:
+        raise PublicError('invalid_query', 'Review the filters. / راجع عوامل التصفية.', status=422) from None
+    person = await workspace_person(request, selected)
+    upstreams = clients(request.app)
+    result = await compose(upstreams, person, token, request.state.request_id, tab, limit, cursors)
+    return JSONResponse(result, headers={'Cache-Control': 'private, no-store'})
+
+
+async def workspace_person(request: Request, selected):
+    from pydantic import ValidationError
+    token = request.headers.get('Authorization', '')
+    if not token.startswith('Bearer ') or len(token) > 8192:
+        raise PublicError('unauthorized', 'Sign in to continue. / سجّل الدخول للمتابعة.', status=401)
+    upstreams = clients(request.app)
+    try:
+        response = await asyncio.wait_for(upstreams['identity'].request(
+            'GET', '/internal/v1/principal',
+            params={'organization_id': str(selected)} if selected else {},
+            headers={'Authorization': token, 'X-Request-ID': request.state.request_id}), .3)
+        if isinstance(response, Unavailable):
+            raise ValueError()
+        if response.status_code == 401:
+            raise PublicError('unauthorized', 'Sign in to continue. / سجّل الدخول للمتابعة.', status=401)
+        if response.status_code != 200:
+            raise PublicError('forbidden', 'Access denied. / تم رفض الوصول.', status=403)
+        person = CurrentPrincipal.model_validate(response.json())
+    except (ValueError, ValidationError, TimeoutError, OSError):
+        raise PublicError('identity_unavailable', 'Try again shortly. / حاول مجددًا بعد قليل.', status=503) from None
+    if person.actor.organization_id != selected:
+        raise PublicError('forbidden', 'Access denied. / تم رفض الوصول.', status=403)
+    if selected:
+        require_scope(person, 'business.stock.write', selected)
+    return person
+
+
+@router.get('/v2/seller/workspace/records/{section}/{record_id}')
+@router.post('/v2/seller/workspace/records/{section}/{record_id}')
+async def workspace_record(request: Request, section: str, record_id: UUID):
+    from .actions import relay
+    return await relay(request, section, record_id, workspace_person, clients(request.app))

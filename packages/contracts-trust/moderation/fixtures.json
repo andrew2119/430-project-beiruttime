@@ -1,0 +1,216 @@
+{
+  "schema_version": "trust.moderation.v2",
+  "synthetic": true,
+  "cases": [
+    {
+      "name": "success",
+      "request": {
+        "method": "POST",
+        "path": "/v1/moderation/cases/20000000-0000-4000-8000-000000000001/decisions",
+        "headers": {
+          "Idempotency-Key": "synthetic-decision",
+          "If-Match": "2"
+        },
+        "body": {
+          "action": "hide",
+          "reason": "Synthetic reported content review"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "schema_version": "trust.moderation.v2",
+          "operation_id": "synthetic-decision",
+          "id": "20000000-0000-4000-8000-000000000001",
+          "status": "decided",
+          "delivery": "pending",
+          "preserve_transaction_duties": true,
+          "assignment": null,
+          "responsible_operator": "10000000-0000-4000-8000-000000000002",
+          "next_action": "Confirm source application",
+          "actor_id": "10000000-0000-4000-8000-000000000001",
+          "subject_id": "20000000-0000-4000-8000-000000000001",
+          "watch_id": null,
+          "organization_id": null,
+          "expected_revision": 2,
+          "state": "decided",
+          "revision": 3,
+          "pending_reason": "application_pending",
+          "next_actor": "10000000-0000-4000-8000-000000000002",
+          "next_review_at": null
+        }
+      }
+    },
+    {
+      "name": "duplicate",
+      "request": {
+        "method": "POST",
+        "path": "/v1/moderation/cases/20000000-0000-4000-8000-000000000001/decisions",
+        "headers": {
+          "Idempotency-Key": "synthetic-decision",
+          "If-Match": "2"
+        },
+        "body": {
+          "action": "hide",
+          "reason": "Synthetic reported content review"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "schema_version": "trust.moderation.v2",
+          "operation_id": "synthetic-decision",
+          "id": "20000000-0000-4000-8000-000000000001",
+          "status": "decided",
+          "delivery": "pending",
+          "preserve_transaction_duties": true,
+          "assignment": null,
+          "responsible_operator": "10000000-0000-4000-8000-000000000002",
+          "next_action": "Confirm source application",
+          "actor_id": "10000000-0000-4000-8000-000000000001",
+          "subject_id": "20000000-0000-4000-8000-000000000001",
+          "watch_id": null,
+          "organization_id": null,
+          "expected_revision": 2,
+          "state": "decided",
+          "revision": 3,
+          "pending_reason": "application_pending",
+          "next_actor": "10000000-0000-4000-8000-000000000002",
+          "next_review_at": null
+        }
+      }
+    },
+    {
+      "name": "denied",
+      "request": {
+        "method": "POST",
+        "path": "/v1/moderation/cases/20000000-0000-4000-8000-000000000001/decisions",
+        "headers": {
+          "Idempotency-Key": "synthetic-decision",
+          "If-Match": "2"
+        },
+        "body": {
+          "action": "hide",
+          "reason": "Synthetic reported content review"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "forbidden",
+            "message": "Current permission denied.",
+            "request_id": "synthetic-reference",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "stale",
+      "request": {
+        "method": "POST",
+        "path": "/v1/moderation/cases/20000000-0000-4000-8000-000000000001/decisions",
+        "headers": {
+          "Idempotency-Key": "synthetic-decision",
+          "If-Match": "2"
+        },
+        "body": {
+          "action": "hide",
+          "reason": "Synthetic reported content review"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "stale_revision",
+            "message": "The case changed. Reload before retrying.",
+            "request_id": "synthetic-reference",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "lost_response",
+      "request": {
+        "method": "POST",
+        "path": "/v1/moderation/cases/20000000-0000-4000-8000-000000000001/decisions",
+        "headers": {
+          "Idempotency-Key": "synthetic-decision",
+          "If-Match": "2"
+        },
+        "body": {
+          "action": "hide",
+          "reason": "Synthetic reported content review"
+        }
+      },
+      "response": null,
+      "recovery": {
+        "request": {
+          "method": "POST",
+          "path": "/v1/moderation/cases/20000000-0000-4000-8000-000000000001/decisions",
+          "headers": {
+            "Idempotency-Key": "synthetic-decision",
+            "If-Match": "2"
+          },
+          "body": {
+            "action": "hide",
+            "reason": "Synthetic reported content review"
+          }
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "schema_version": "trust.moderation.v2",
+            "operation_id": "synthetic-decision",
+            "id": "20000000-0000-4000-8000-000000000001",
+            "status": "decided",
+            "delivery": "pending",
+            "preserve_transaction_duties": true,
+            "assignment": null,
+            "responsible_operator": "10000000-0000-4000-8000-000000000002",
+            "next_action": "Confirm source application",
+            "actor_id": "10000000-0000-4000-8000-000000000001",
+            "subject_id": "20000000-0000-4000-8000-000000000001",
+            "watch_id": null,
+            "organization_id": null,
+            "expected_revision": 2,
+            "state": "decided",
+            "revision": 3,
+            "pending_reason": "application_pending",
+            "next_actor": "10000000-0000-4000-8000-000000000002",
+            "next_review_at": null
+          }
+        }
+      }
+    },
+    {
+      "name": "reordered",
+      "request": {
+        "method": "POST",
+        "path": "/v1/moderation/cases/20000000-0000-4000-8000-000000000001/decisions",
+        "headers": {
+          "Idempotency-Key": "synthetic-decision",
+          "If-Match": "2"
+        },
+        "body": {
+          "action": "hide",
+          "reason": "Synthetic reported content review"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "stale_revision",
+            "message": "The case changed. Reload before retrying.",
+            "request_id": "synthetic-reference",
+            "details": {}
+          }
+        }
+      }
+    }
+  ]
+}

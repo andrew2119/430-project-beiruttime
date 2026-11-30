@@ -1,0 +1,219 @@
+{
+  "$defs": {
+    "Row": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "watch_id": {
+          "format": "uuid",
+          "title": "Watch Id",
+          "type": "string"
+        },
+        "seller_id": {
+          "format": "uuid",
+          "title": "Seller Id",
+          "type": "string"
+        },
+        "organization_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Organization Id"
+        },
+        "revision": {
+          "maximum": 9000000000000000,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "ready",
+            "pending",
+            "held",
+            "released"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "tab": {
+          "enum": [
+            "draft",
+            "live",
+            "sold",
+            "withdrawn"
+          ],
+          "title": "Tab",
+          "type": "string"
+        },
+        "amount_minor": {
+          "anyOf": [
+            {
+              "maximum": 9000000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount Minor"
+        },
+        "currency": {
+          "const": "USD",
+          "title": "Currency",
+          "type": "string"
+        },
+        "operation_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Operation Id"
+        },
+        "next_review_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Review At"
+        },
+        "pending_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "source_pending",
+                "support_review"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pending Reason"
+        },
+        "next_actor": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Actor"
+        },
+        "is_demo": {
+          "title": "Is Demo",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "watch_id",
+        "seller_id",
+        "organization_id",
+        "revision",
+        "title",
+        "state",
+        "tab",
+        "amount_minor",
+        "currency",
+        "operation_id",
+        "next_review_at",
+        "pending_reason",
+        "next_actor",
+        "is_demo"
+      ],
+      "title": "Row",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "actor_id": {
+      "format": "uuid",
+      "title": "Actor Id",
+      "type": "string"
+    },
+    "organization_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Organization Id"
+    },
+    "section": {
+      "enum": [
+        "bids",
+        "offers",
+        "questions"
+      ],
+      "title": "Section",
+      "type": "string"
+    },
+    "row": {
+      "$ref": "#/$defs/Row"
+    },
+    "actions": {
+      "items": {
+        "enum": [
+          "decline",
+          "reply"
+        ],
+        "type": "string"
+      },
+      "maxItems": 1,
+      "title": "Actions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "actor_id",
+    "organization_id",
+    "section",
+    "row",
+    "actions"
+  ],
+  "title": "Record",
+  "type": "object"
+}

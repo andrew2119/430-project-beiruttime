@@ -1,4 +1,13 @@
-import { headers } from 'next/headers';
+import { ButtonLink } from '@beirut-time/ui/foundation';
 import { messages } from '@/lib/i18n';
-import { State, ButtonLink } from '@/shell/primitives';
-export default async function NotFound() { const locale = (await headers()).get('x-bt-locale') === 'ar' ? 'ar' : 'en'; const t = messages(locale); return <State title={t.notFound} body=""><ButtonLink chonk href={`/${locale}`}>{t.backHome}</ButtonLink></State>; }
+import { getLocale } from '@/shell/locale';
+import { BoundaryTitle, RecoveryFace } from '@/shell/foundation/page';
+
+export default async function NotFound() {
+  const locale = await getLocale(), t = messages(locale);
+  return <><BoundaryTitle title={t.notFound} locale={locale}/>
+    <RecoveryFace kind="not-found" title={t.notFound} body={locale === 'ar' ? 'قد تكون الصفحة نُقلت أو لم تعد متاحة.' : 'It may have moved or may no longer be available.'}>
+      <ButtonLink prefetch={false} variant="outline" href={`/${locale}`}>{t.backHome}</ButtonLink>
+    </RecoveryFace>
+  </>;
+}

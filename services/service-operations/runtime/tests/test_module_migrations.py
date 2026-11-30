@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 from pathlib import Path
 import asyncpg
@@ -9,7 +10,7 @@ from bt_runtime.app import db
 @pytest.mark.asyncio
 async def test_module_migrations_are_atomic_and_checksummed(database_url, database_owner_url, tmp_path):
     # The fixture already applied this runtime's modules; retain their immutable ledger keys.
-    for existing in Path('/app/modules').iterdir():
+    for existing in Path(os.environ.get('BT_MODULES_PATH', '/app/modules')).iterdir():
         if existing.is_dir():
             shutil.copytree(existing, tmp_path / existing.name)
     module = tmp_path/'proof'

@@ -1,0 +1,1 @@
+ALTER TABLE l13_release_recovery_resolutions ADD COLUMN held_decline_previous_revision bigint;

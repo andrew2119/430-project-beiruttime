@@ -1,0 +1,11 @@
+{
+  "route": "/consent",
+  "file": "web/app/(consent)/consent/page.tsx",
+  "view": "web/features/consent/consent-view.tsx",
+  "kind": "reads",
+  "delivery": "on-open",
+  "reason": "Consent records and decisions belong to the current access scope and are never fetched speculatively.",
+  "content": "[data-page-answer]",
+  "read": "consent",
+  "proof": "owed"
+}

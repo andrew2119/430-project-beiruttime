@@ -1,19 +1,19 @@
 /* Shared review queue and settings section layout. Shared primitives own control
    paint, state transitions, typography family and all animation keyframes. */
 .ops-page { container-type: inline-size; min-inline-size: 0; }
-.ops-content { display: grid; gap: var(--ds-gap-content); min-inline-size: 0; animation: pg-contentIn var(--ds-motion-overlay) var(--ease-out-soft) both; }
+.ops-content { display: grid; gap: var(--ds-gap-content); min-inline-size: 0; }
 .ops-columns { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: var(--ds-space-5); align-items: start; }
 .ops-stack { display: grid; gap: var(--ds-space-4); min-inline-size: 0; }
-.ops-content .ui-card { min-inline-size: 0; display: grid; align-content: start; gap: var(--ds-space-4); }
+.ops-content .bt-card { min-inline-size: 0; display: grid; align-content: start; gap: var(--ds-space-4); }
 .ops-content h2 { font-size: .9375rem; line-height: 1.4; font-weight: var(--ds-weight-strong); }
 .ops-content h3 { font-size: var(--ds-control-text); line-height: 1.4; font-weight: var(--ds-weight-strong); }
 .ops-content p { font-size: var(--ds-control-text); line-height: 1.5; }
 .ops-form,.ops-form-fields { display: grid; gap: var(--ds-space-4); min-inline-size: 0; }
 .ops-form-fields { margin: 0; padding: 0; border: 0; }
-.ops-form label:not(.ui-check) { display: grid; gap: var(--ds-space-2); font-size: var(--ds-control-text); min-inline-size: 0; font-weight: var(--ds-weight-strong); }
-.ops-form :is(.ui-input,.ui-select,.ui-textarea) { inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; }
-.ops-form .ui-textarea { resize: vertical; min-block-size: 5.5rem; }
-.ops-form :is(.ui-btn,.pg-chonk), .ops-content .ui-badge { justify-self: start; }
+.ops-form label:not(.bt-check) { display: grid; gap: var(--ds-space-2); font-size: var(--ds-control-text); min-inline-size: 0; font-weight: var(--ds-weight-strong); }
+.ops-form :is(.bt-input,.bt-select,.bt-textarea) { inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; }
+.ops-form .bt-textarea { resize: vertical; min-block-size: 5.5rem; }
+.ops-form .bt-button, .ops-content .bt-badge { justify-self: start; }
 .ops-muted,.ops-status { color: var(--muted-foreground); font-size: var(--ds-control-text); }
 .ops-status:empty { display: none; }
 .ops-status:not(:empty) { padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-lg); background: var(--muted); }
@@ -21,8 +21,8 @@
 .ops-policy { border-radius: var(--radius-lg); background: var(--muted); color: var(--muted-foreground); padding: var(--ds-space-3) var(--ds-space-4); font-size: var(--ds-control-text); line-height: 1.5; }
 .ops-private { border-radius: var(--radius-xl); background: var(--muted); padding: var(--ds-space-4); display: grid; gap: var(--ds-space-2); }
 .ops-private p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.ops-notice .pg-face { min-block-size: 0; }
-.ops-notice .pg-face-card { max-inline-size: 100%; }
+.ops-notice .bt-state { min-block-size: 0; }
+.ops-notice .bt-state-copy { max-inline-size: 100%; }
 .ops-card-heading { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; justify-content: space-between; }
 .ops-records { list-style: none; padding: 0; margin: 0; display: grid; }
 .ops-records li { display: grid; gap: var(--ds-space-3); padding-block: var(--ds-space-3); border-block-start: 1px solid var(--border); min-inline-size: 0; }
@@ -37,8 +37,8 @@
 .ops-audit p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ops-audit time { font-size: .6875rem; color: var(--muted-foreground); }
 .ops-queue-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--ds-space-4); align-items: start; }
-.ops-queue-grid .ui-card { block-size: 100%; }
-.ops-queue-grid .ui-btn { justify-self: start; }
+.ops-queue-grid .bt-card { block-size: 100%; }
+.ops-queue-grid .bt-button { justify-self: start; }
 .ops-field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--ds-space-4); }
 .ops-checks { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--ds-space-3); display: grid; gap: var(--ds-space-2); }
 .ops-loading { display: grid; gap: var(--ds-space-2); }
@@ -47,7 +47,7 @@
 @media (max-width:850px) {
   .ops-content { gap: var(--ds-space-3); }
   .ops-columns,.ops-queue-grid { grid-template-columns: minmax(0,1fr); gap: var(--ds-space-3); }
-  .ops-content .ui-card { gap: var(--ds-space-3); }
-  .ops-form :is(.ui-btn,.pg-chonk) { max-inline-size: 100%; }
+  .ops-content .bt-card { gap: var(--ds-space-3); }
+  .ops-form .bt-button { max-inline-size: 100%; }
   .ops-field-grid { grid-template-columns: minmax(0,1fr); gap: var(--ds-space-3); }
 }

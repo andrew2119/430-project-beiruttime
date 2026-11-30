@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "L19.decisions",
+  "dependencies": ["fastapi", "asyncpg"],
+  "routes": ["routes.py:router"],
+  "migrations": ["migrations/L19_0001_decisions.sql", "migrations/L19_0002_assignments.sql"],
+  "migration_dependencies": ["L01.consent"]
+}

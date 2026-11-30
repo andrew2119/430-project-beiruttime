@@ -1,7 +1,12 @@
 import asyncio
+import json
+import os
+from pathlib import Path
+
 import httpx
 import pytest
 from bt_runtime.app import db
+from bt_runtime.modules import discover
 from bt_events import EventEnvelope, OutboxRelay, enqueue
 from bt_bulkheads import DependencyClient
 
@@ -85,3 +90,52 @@ async def test_empty_relay_does_not_acquire_database_resources():
 
     relay = OutboxRelay(UnusedPool(), {}, headers=lambda destination: {})
     assert await relay.tick() == 0
+
+
+@pytest.mark.asyncio
+async def test_timeline_relay_retries_original_envelope_until_acknowledged(database_url, monkeypatch):
+    modules = Path(os.environ.get("BT_MODULES_PATH", "/app/modules"))
+    allocation = next(module for module in discover(modules) if module.id == "L08.allocation")
+    outbox_relays = allocation.load("workers.py:outbox_relays")
+    monkeypatch.setitem(outbox_relays.__globals__, "delivery_headers",
+                        lambda audience: {"Authorization": f"Bearer test-{audience}-session"})
+    destination = "communications-order-timeline"
+    event = EventEnvelope(type="orders.custody-changed.v1", source="orders",
+                          subject="test-order", request_id="test-custody-request",
+                          data={"schema_version": "custody.changed.v1", "subject_id": "test-order",
+                                "operation_id": "test-custody-operation", "revision": 3})
+    sent = []
+
+    async def receive(request):
+        assert request.method == "POST"
+        assert request.url.path == "/internal/v1/events"
+        assert request.headers["Authorization"] == "Bearer test-communications-session"
+        assert request.headers["X-Request-ID"] == event.request_id
+        sent.append(json.loads(request.content))
+        return httpx.Response(403 if len(sent) == 1 else 200)
+
+    pool = await db.create_pool(database_url)
+    dependency = DependencyClient("communications", "http://communications", transport=httpx.MockTransport(receive))
+    try:
+        operational, timeline = outbox_relays(pool, {"catalog": dependency, "communications": dependency})
+        async with db.unit_of_work(pool) as tx:
+            await enqueue(tx, event, [destination])
+        assert await operational.tick() == 0
+        assert sent == []
+        assert await timeline.tick() == 0
+        async with db.unit_of_work(pool) as tx:
+            row = await tx.fetchrow(
+                "SELECT attempts, delivered_at FROM outbox WHERE event_id=$1 AND destination=$2", event.id, destination,
+            )
+            assert tuple(row) == (1, None)
+            await tx.execute("UPDATE outbox SET available_at=now() WHERE event_id=$1", event.id)
+        assert await timeline.tick() == 1
+        assert await timeline.tick() == 0
+        assert sent == [event.model_dump(mode="json")] * 2
+        async with db.unit_of_work(pool) as tx:
+            assert await tx.fetchval(
+                "SELECT delivered_at IS NOT NULL FROM outbox WHERE event_id=$1 AND destination=$2", event.id, destination,
+            )
+    finally:
+        await dependency.aclose()
+        await pool.close()

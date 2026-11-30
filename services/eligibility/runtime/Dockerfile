@@ -12,7 +12,8 @@ RUN pip install --no-cache-dir /tmp/packages/contracts-core /tmp/packages/bulkhe
 COPY packages /tmp/repository/packages
 COPY contracts /tmp/repository/contracts
 COPY infra/foundation/discover-contracts.py infra/foundation/package-contracts.py /tmp/repository/infra/foundation/
-RUN python /tmp/repository/infra/foundation/package-contracts.py /opt/domain-contracts
+COPY services/eligibility/runtime/package_contracts.py /tmp/package_contracts.py
+RUN python /tmp/package_contracts.py /tmp/repository /opt/domain-contracts
 
 FROM python:3.11.14-slim AS base
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/domain-contracts
@@ -22,7 +23,7 @@ COPY --from=dependencies /opt/domain-contracts /opt/domain-contracts
 WORKDIR /app
 
 FROM base AS test
-ARG SERVICE_PATH=services/_template
+ARG SERVICE_PATH=services/eligibility
 COPY services/eligibility/runtime/requirements-dev.txt /tmp/requirements-dev.txt
 RUN pip install --no-cache-dir -r /tmp/requirements-dev.txt
 COPY ${SERVICE_PATH}/runtime /app
@@ -34,7 +35,7 @@ USER app
 CMD ["python", "/app/run_tests.py"]
 
 FROM base AS runtime
-ARG SERVICE_PATH=services/_template
+ARG SERVICE_PATH=services/eligibility
 COPY --chown=app:app ${SERVICE_PATH}/runtime/service_app /app/service_app
 COPY --chown=app:app ${SERVICE_PATH}/modules /app/modules
 USER app

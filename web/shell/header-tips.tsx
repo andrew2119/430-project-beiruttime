@@ -2,10 +2,12 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 type Tip = { label: string; x: number; y: number; below: boolean };
-const TIP_SELECTOR = "[data-hx-tip], .hx-ownfilter > button";
+const TIP_SELECTOR = '[data-hx-tip], .hx-ownfilter > button, [data-bt-header-action] > button';
 /** A button does not show its whole name: its icon alone (its words hidden at this
  *  size), a short phone label, or words cut short (a squeezed primary label). */
 function iconOnly(el: HTMLElement) {
+  const compact = el.querySelector<HTMLElement>('.bt-header-action-label');
+  if (compact) return getComputedStyle(compact).display === 'none';
   if (el.innerText.trim() === "" || parseFloat(getComputedStyle(el).fontSize) === 0) return true;
   if (el.querySelector<HTMLElement>(".hx-act-label-phone")?.offsetParent) return true;
   return [...el.querySelectorAll<HTMLElement>(".hx-act-label")].some((l) => l.offsetParent !== null && l.scrollWidth > l.clientWidth + 1);
@@ -152,7 +154,7 @@ export function TipBubble({ tip }: { tip: Tip | null }) {
 
 
 export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
-  const [fit, setFit] = React.useState<"" | "tight" | "squeeze">("");
+  const [fit, setFit] = React.useState<'' | 'tight' | 'icon' | 'stack' | 'squeeze'>('');
   const check = React.useCallback(() => {
     const el = row.current;
     const wrap = el?.closest<HTMLElement>(".hx-wrap");
@@ -161,18 +163,31 @@ export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
     const title = el.querySelector<HTMLElement>(".hx-title");
     const actions = el.querySelector<HTMLElement>(".hx-actions");
     if (!title || !actions) return setFit("");
-    const em = title.scrollWidth / (parseFloat(getComputedStyle(title).fontSize) || 20);
-    const kids = [...actions.children].filter((k) => getComputedStyle(k).display !== "none") as HTMLElement[];
-    let need = Math.max(0, kids.length - 1) * (parseFloat(getComputedStyle(actions).columnGap) || 0);
-    for (const k of kids) {
-      const cs = getComputedStyle(k);
-      need += k.getBoundingClientRect().width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
-      k.querySelectorAll<HTMLElement>(".hx-act-label").forEach((l) => {
-        if (l.offsetParent !== null) need += l.scrollWidth - l.clientWidth;
-      });
-    }
     const room = el.clientWidth;
-    setFit(em * 20 + 12 + need <= room ? "" : em * 18 + 8 + need <= room ? "tight" : "squeeze");
+    // Measure the natural row, not the already squeezed arrangement.
+    const canonical = wrap.classList.contains('bt-page-header');
+    if (canonical) el.setAttribute('data-bt-measure-title', '');
+    try {
+      const titleWidth = title.scrollWidth / (parseFloat(getComputedStyle(title).fontSize) || 20);
+      const visible = [...actions.children].filter(child => getComputedStyle(child).display !== 'none') as HTMLElement[];
+      let actionWidth = Math.max(0, visible.length - 1) * (parseFloat(getComputedStyle(actions).columnGap) || 0);
+      let compactSaving = 0;
+      for (const action of visible) {
+        const style = getComputedStyle(action);
+        const width = action.getBoundingClientRect().width;
+        actionWidth += width + (parseFloat(style.marginInlineStart) || 0) + (parseFloat(style.marginInlineEnd) || 0);
+        if (canonical && action.hasAttribute('data-bt-header-action')) compactSaving = Math.max(0, width - 44);
+        for (const label of action.querySelectorAll<HTMLElement>('.hx-act-label')) {
+          if (label.offsetParent) actionWidth += Math.max(0, label.scrollWidth - label.clientWidth);
+        }
+      }
+      if (titleWidth * 20 + 12 + actionWidth <= room) setFit('');
+      else if (titleWidth * 18 + 8 + actionWidth <= room) setFit('tight');
+      else if (!canonical) setFit('squeeze');
+      else setFit(compactSaving > 0 && titleWidth * 18 + 8 + actionWidth - compactSaving <= room ? 'icon' : 'stack');
+    } finally {
+      if (canonical) el.removeAttribute('data-bt-measure-title');
+    }
   }, [row]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- measures the title row after layout, then picks how the title fits (the lab's own measure-then-draw step)
   React.useLayoutEffect(check);

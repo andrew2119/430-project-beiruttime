@@ -3,20 +3,36 @@
 import os
 import asyncio
 import time
+from hashlib import sha256
 import jwt
 from bt_bulkheads import DependencyClient, Unavailable
 from bt_contracts_core.errors import AccessDenied, PublicError
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from uuid import UUID
 from bt_runtime.principal import CurrentPrincipal, current_principal, require_scope
 
 
+COMMUNICATIONS_EVENT_CLIENTS = (
+    "communications-saved-watches",
+    "communications-listing-withdrawals",
+    "communications-saved-searches",
+    "communications-seller-workspace-v2",
+)
+
+
 def clients(app):
     if not hasattr(app.state, "catalog_clients"):
+        communications_url = os.getenv("BT_COMMUNICATIONS_URL", os.getenv("COMMUNICATIONS_URL", "http://communications:8000"))
         app.state.catalog_clients = {
             name: DependencyClient(
-                name, os.getenv(f"{name.upper()}_URL", f"http://{name}:8000"), timeout=2.5, concurrency=4
+                name, os.getenv(f"BT_{name.upper().replace('-', '_')}_URL", os.getenv(f"{name.upper().replace('-', '_')}_URL", f"http://{name}:8000")), timeout=2.5, concurrency=4
             )
-            for name in ("identity", "pricing", "orders", "auction", "communications", "trust")
+            for name in ("identity", "pricing", "orders", "auction", "communications", "trust", "service-operations", "eligibility")
+        } | {
+            name: DependencyClient(name, communications_url, timeout=2.5, concurrency=4)
+            for name in COMMUNICATIONS_EVENT_CLIENTS
         }
     return app.state.catalog_clients
 
@@ -88,9 +104,33 @@ def assert_owner(row, person):
         raise AccessDenied("Listing ownership differs")
 
 
-async def service_request(request, dependency, method, path, **kwargs):
-    signing = os.getenv("BT_SERVICE_AUTH_PRIVATE_KEY")
+def _service_signing_key(app):
+    signing = os.getenv("BT_SERVICE_AUTH_PRIVATE_KEY", "")
     if not signing:
+        return None
+
+    try:
+        pem = signing.encode()
+    except UnicodeEncodeError:
+        return None
+    fingerprint = sha256(pem).digest()
+    cached = getattr(app.state, "catalog_service_signing", None)
+    if cached is None:
+        try:
+            parsed = load_pem_private_key(pem, password=None)
+        except (ValueError, TypeError, UnsupportedAlgorithm):
+            parsed = None
+        cached = (fingerprint, parsed if isinstance(parsed, RSAPrivateKey) else None)
+        app.state.catalog_service_signing = cached
+
+    # Keep the signing identity pinned for this application's lifetime.
+    configured_fingerprint, key = cached
+    return key if fingerprint == configured_fingerprint else None
+
+
+async def service_request(request, dependency, method, path, **kwargs):
+    signing = _service_signing_key(request.app)
+    if signing is None:
         raise PublicError(
             f"{dependency}_unavailable",
             "A required service is temporarily unavailable. Retry this operation.",
@@ -144,6 +184,8 @@ async def upstream(request, dependency, method, path, **kwargs):
         raise PublicError("unauthorized", "Sign in to continue.", status=401)
     if result.status_code == 403:
         raise AccessDenied("Upstream denied current scope")
+    if result.status_code >= 500:
+        raise PublicError(f"{dependency}_unavailable", "A required service is temporarily unavailable.", status=503)
     if result.status_code >= 400:
         raise PublicError(f"{dependency}_denied", "A required prerequisite was not accepted.", status=409)
     try:

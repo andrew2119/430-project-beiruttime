@@ -1,8 +1,17 @@
 {
   "version": 1,
   "id": "L06.proxy",
-  "dependencies": ["fastapi", "pydantic"],
-  "routes": ["routes.py:router"],
+  "dependencies": [
+    "fastapi",
+    "pydantic"
+  ],
+  "routes": [
+    "routes.py:router",
+    "private.py:router"
+  ],
   "migrations": [],
-  "hooks": {"auction.proxy.v1": "proxy.py:calculate"}
+  "hooks": {
+    "auction.proxy.v1": "proxy.py:calculate",
+    "auction.proxy.v2": "proxy.py:calculate_v2"
+  }
 }

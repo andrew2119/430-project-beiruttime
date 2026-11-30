@@ -1,0 +1,53 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "maximum": 2,
+      "minimum": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "auction_id": {
+      "format": "uuid",
+      "title": "Auction Id",
+      "type": "string"
+    },
+    "actor_id": {
+      "format": "uuid",
+      "title": "Actor Id",
+      "type": "string"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "amount_minor": {
+      "anyOf": [
+        {
+          "maximum": 9000000000000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Amount Minor"
+    },
+    "active": {
+      "title": "Active",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "auction_id",
+    "actor_id",
+    "revision",
+    "active"
+  ],
+  "title": "OwnMaximum",
+  "type": "object"
+}

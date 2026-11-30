@@ -2,6 +2,7 @@ import json
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Query
+from bt_contracts.catalog.listings.invalidations import CurrentOrder
 from bt_contracts.orders.allocation import RegisterWatch, ReserveWatch, FenceWatch, CustodyFact, Transition
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import require_scope
@@ -224,8 +225,20 @@ async def fence(watch_id: UUID, body: FenceWatch, request: Request, idempotency_
 
 @router.get("/v1/operations/{operation_id}")
 async def operation(operation_id: UUID, request: Request, actor=Depends(principal)):
+    # Typed job receipts require current organization and job authority.
     value = await request.app.state.pool.fetchval(
-        "SELECT result FROM l08_operations WHERE id=$1 AND actor_key=$2", operation_id, user_key(actor)
+        """SELECT op.result FROM l08_operations op
+           WHERE op.id=$1 AND op.actor_key=$2
+           AND NOT EXISTS (
+               SELECT 1 FROM l13_job_bindings job
+               WHERE job.order_id=(op.result #>> '{order,id}')::uuid
+               AND job.binding->>'operation_key'=op.idempotency_key
+               AND 'user:' || (job.binding->>'actor_id')=op.actor_key
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM l13_job_denial_bindings job WHERE job.operation_id=op.id
+           )""",
+        operation_id, user_key(actor),
     )
     if value is None:
         raise HTTPException(404)
@@ -300,6 +313,17 @@ async def order(order_id: UUID, request: Request, actor=Depends(principal)):
         order_id,
     )
     return {"order": order_view(row), "history": [dict(r) for r in records]}
+
+
+@router.get("/internal/v1/listing-invalidations/orders/{order_id}", response_model=CurrentOrder)
+async def current_invalidation_order(order_id: UUID, request: Request):
+    service(request, "catalog")
+    row = await request.app.state.pool.fetchrow(
+        "SELECT id AS order_id, watch_id, listing_id, revision FROM l08_orders WHERE id=$1", order_id
+    )
+    if row is None:
+        raise HTTPException(404)
+    return CurrentOrder(**dict(row))
 
 
 @router.post("/v1/orders/{order_id}/transitions")

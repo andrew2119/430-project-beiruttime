@@ -1,3 +1,4 @@
+import os
 import json
 import shutil
 from pathlib import Path
@@ -9,7 +10,7 @@ from bt_runtime.app import db
 @pytest.mark.asyncio
 async def test_module_migrations_are_atomic_and_checksummed(database_url, database_owner_url, tmp_path):
     # A domain database already contains its real module ledger. Extend, never omit it.
-    for child in Path('/app/modules').iterdir():
+    for child in Path(os.environ.get('BT_MODULES_PATH', '/app/modules')).iterdir():
         if child.is_dir():
             shutil.copytree(child, tmp_path / child.name)
     module = tmp_path/'proof'
