@@ -1,0 +1,10 @@
+{
+  "route": "/operations/fraud-signals",
+  "file": "web/app/(fraud-signals)/operations/fraud-signals/page.tsx",
+  "view": "web/features/fraud-signals/view.tsx",
+  "kind": "reads",
+  "reason": "Private signals require the reviewer's current permission and an assigned listing report on every read.",
+  "content": "[data-page-answer]",
+  "read": "fraud-signals.v1",
+  "proof": "owed"
+}
