@@ -5,6 +5,7 @@ import { ListingPossession } from "./possession";
 import { useState } from "react";
 import { useBusinessRead, reviewQueueRead } from "./reads";
 import { Button, Card } from "@beirut-time/ui/foundation";
+import { ApiError } from "@/lib/api/client";
 import type { PrivateReview } from "@contracts/contracts-identity/businesses";
 import { useAccessContext } from "@/shell/access-context";
 import { useSession } from "@/features/identity/session";
@@ -16,12 +17,17 @@ import {
   Feedback,
   Field,
   Select,
-  integer,
   text,
   useAction,
   useCopy,
   Workspace,
 } from "./components";
+const DECIDED: readonly string[] = ["approved", "rejected", "suspended"];
+/** A decision is chosen from the menu; an empty menu is answered here, before any request. */
+function chosen(state: string) {
+  if (!state) throw new ApiError(422, "decision_required", "");
+  return state;
+}
 export default function VerificationDesk() {
   const t = useCopy(),
     access = useAccessContext(),
@@ -77,7 +83,7 @@ export default function VerificationDesk() {
                 <div>
                   <bdi dir="ltr">{review.application_id}</bdi>
                   <p>
-                    {t[review.state]} · {t.revision} {review.revision}
+                    {t[review.state]}
                   </p>
                 </div>
                 <Button variant="outline" disabled={busy} onClick={() => { if (!busy) { if (selected !== review.id) setHistoryDenial(null); setSelected(review.id); } }}>{t.open}</Button>
@@ -85,7 +91,7 @@ export default function VerificationDesk() {
             ))}
           </ul>
         )}
-        <Button disabled={busy} onClick={() => query.refetch()}>{t.reload}</Button>
+        <Button disabled={busy} onClick={() => { void query.refetch(); if (selected) { void detail.refetch(); void evidence.refetch(); } }}>{t.reload}</Button>
         {query.data && !query.isError && <PageControls answer={query.data} change={setPage} disabled={busy} />}
       </Card>
     {busy && !currentDetail ? <PendingRecovery recovery={recovery} onPending={onPending} refresh={() => void detail.refetch()} /> : null}
@@ -150,29 +156,29 @@ export default function VerificationDesk() {
                   </li>
                 ))}
               </ul>
+              {DECIDED.includes(currentDetail.state) && <>
+                <h3>{t.outcome}</h3>
+                <p>{t[currentDetail.state]}</p>
+              </>}
+              {/* A decided review can still be changed (an approval can be suspended); the form stays
+                  mounted across re-reads so a refused answer and the typed reason survive a reload. */}
               <CommandForm
-                key={`${selected}:${currentDetail.revision}`}
+                key={`verdict:${selected}`}
                 disabled={busy} onPending={onPending}
                 onComplete={() => { void query.refetch(); void detail.refetch(); }}
                 submit={(data, operation) => operation.membership(`/v1/private-reviews/${selected}/verdict`, {
                   revision: currentDetail.revision,
-                  application_revision: integer(data, "application_revision"),
-                  state: text(data, "state"), reason: text(data, "reason"),
+                  application_revision: currentDetail.application_revision,
+                  state: chosen(text(data, "state")), reason: text(data, "reason"),
                 })}
               >
-                <Field
-                  name="application_revision"
-                  label={t.applicationRevision}
-                  type="number"
-                  defaultValue={String(currentDetail.application_revision)}
-                  inputMode="numeric"
-                />
                 <Select
                   name="state"
                   label={t.decision}
-                  options={(
+                  defaultValue=""
+                  options={[{ value: "", label: t.chooseDecision }, ...(
                     ["correction", "approved", "rejected", "suspended"] as const
-                  ).map((state) => ({ value: state, label: t[state] }))}
+                  ).map((state) => ({ value: state, label: t[state] }))]}
                 />
                 <Field
                   name="reason"
@@ -181,9 +187,20 @@ export default function VerificationDesk() {
                   maxLength={500}
                 />
               </CommandForm>
+              {canAssign && <>
+                <h3>{t.reassign}</h3>
+                <CommandForm key={`reassign:${selected}`} disabled={busy} onPending={onPending}
+                  onComplete={() => { setSelected(""); void query.refetch(); }}
+                  submit={(data, operation) => operation.membership(`/v1/private-reviews/${selected}/reassign`, {
+                    revision: currentDetail.revision, reviewer_id: text(data, "reviewer"), reason: text(data, "reason"),
+                  })}>
+                  <Field name="reviewer" label={t.reviewer} maxLength={36} />
+                  <Field name="reason" label={t.reason} minLength={5} maxLength={500} />
+                </CommandForm>
+              </>}
               <h3>{t.history}</h3>
               <DecisionHistory
-                key={`${selected}:${currentDetail.revision}`}
+                key={`history:${selected}:${currentDetail.revision}`}
                 reviewId={selected}
                 items={currentDetail.history}
                 before={currentDetail.history_before_revision}
@@ -203,31 +220,6 @@ export default function VerificationDesk() {
               application_id: text(data, "application"), reviewer_id: text(data, "reviewer"), reason: text(data, "reason"),
             })}>
             <Field name="application" label={t.application} maxLength={36} />
-            <Field name="reviewer" label={t.reviewer} maxLength={36} />
-            <Field
-              name="reason"
-              label={t.reason}
-              minLength={5}
-              maxLength={500}
-            />
-          </CommandForm>
-        </Card>
-      )}
-      {canAssign && (
-        <Card>
-          <h2>{t.reassign}</h2>
-          <CommandForm disabled={busy} onPending={onPending}
-            onComplete={() => { setSelected(""); void query.refetch(); }}
-            submit={(data, operation) => operation.membership(`/v1/private-reviews/${text(data, "review")}/reassign`, {
-              revision: integer(data, "revision"), reviewer_id: text(data, "reviewer"), reason: text(data, "reason"),
-            })}>
-            <Field name="review" label={t.reviewReference} maxLength={36} />
-            <Field
-              name="revision"
-              label={t.revision}
-              type="number"
-              inputMode="numeric"
-            />
             <Field name="reviewer" label={t.reviewer} maxLength={36} />
             <Field
               name="reason"
