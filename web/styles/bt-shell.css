@@ -54,13 +54,14 @@
   :where(.bt-destination-foot .bt-nav-glyph) { animation: none; }
   :where(.bt-destination-foot .bt-nav-glyph, .bt-shell-foot-glyph) { inline-size: 1rem; block-size: 1rem; flex: none; color: currentColor; }
   /* A session that cannot be restored keeps the shared error state, drawn at the footer size: a 16px mark, a 12px line, a 10px note and one 28px retry row. */
-  :where(.bt-shell-profile .bt-state) { display: grid; grid-template-columns: 1rem minmax(0, 1fr); align-items: start; gap: var(--bt-space-1) calc(var(--bt-space-2) + var(--bt-space-half)); padding: calc(var(--bt-space-1) + var(--bt-space-half)) calc(var(--bt-space-2) + var(--bt-space-half)) 0; border-radius: 0; background: transparent; color: var(--bt-foreground); text-align: start; }
-  :where(.bt-shell-profile .bt-state-icon) { inline-size: 1rem; block-size: 1rem; border-radius: 0; background: transparent; color: var(--bt-destructive-ink); }
+  :where(.bt-shell-profile .bt-state) { display: grid; grid-template-columns: 1rem minmax(0, 1fr); align-items: start; gap: var(--bt-space-1) calc(var(--bt-space-2) + var(--bt-space-half)); padding: calc(var(--bt-space-1) + var(--bt-space-half)) calc(var(--bt-space-2) + var(--bt-space-half)) 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--bt-foreground); text-align: start; }
+  :where(.bt-shell-profile .bt-state-icon) { inline-size: 1rem; block-size: 1rem; margin: 0; border-radius: 0; background: transparent; color: var(--bt-destructive-ink); }
   :where(.bt-shell-profile .bt-state-icon svg) { inline-size: 1rem; block-size: 1rem; }
-  :where(.bt-shell-profile .bt-state-copy .bt-heading, .bt-shell-profile .bt-state-copy .bt-text) { text-align: start; }
-  :where(.bt-shell-profile .bt-state-copy .bt-heading) { font-size: 0.75rem; font-weight: var(--bt-weight-medium); line-height: 1rem; letter-spacing: normal; }
-  :where(.bt-shell-profile .bt-state-copy .bt-text) { margin-block-start: 0; font-size: var(--bt-text-label, 0.625rem); line-height: 0.875rem; }
-  :where(.bt-shell-profile .bt-state-actions) { grid-column: 1 / -1; display: grid; margin-inline: calc(-1 * (var(--bt-space-2) + var(--bt-space-half))); }
+  :where(.bt-shell-profile .bt-state-copy) { display: block; }
+  :where(.bt-shell-profile .bt-state-title, .bt-shell-profile .bt-state-body) { text-align: start; }
+  :where(.bt-shell-profile .bt-state-title) { font-size: 0.75rem; font-weight: var(--bt-weight-medium); line-height: 1rem; letter-spacing: normal; }
+  :where(.bt-shell-profile .bt-state-body) { max-inline-size: none; margin-block-start: 0; font-size: var(--bt-text-label, 0.625rem); line-height: 0.875rem; }
+  :where(.bt-shell-profile .bt-state-actions) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); margin-block-start: 0; margin-inline: calc(-1 * (var(--bt-space-2) + var(--bt-space-half))); }
   :where(.bt-shell-drawer-content) { display: flex; flex-direction: column; gap: var(--bt-space-4); min-block-size: 100%; }
   :where(.bt-shell-connectivity) { padding: var(--bt-space-3) var(--bt-space-4); background: var(--bt-muted); color: var(--bt-foreground); overflow-wrap: anywhere; }
   :where(.bt-shell-skip) { position: fixed; inset-block-start: max(var(--bt-space-4), env(safe-area-inset-top)); inset-inline-start: max(var(--bt-space-4), env(safe-area-inset-left), env(safe-area-inset-right)); z-index: var(--bt-layer-skip); transform: translateY(-250%); padding: var(--bt-space-3) var(--bt-space-4); border-radius: var(--bt-radius-lg); background: var(--bt-background); color: var(--bt-foreground); }

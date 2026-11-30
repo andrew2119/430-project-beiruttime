@@ -36,7 +36,7 @@ export async function openRoute(page: Page, path: string) {
     { timeout: ROUTE_OPEN_WAIT_MS },
   );
   await expect(page.locator('.bt-page-wait'), `${path} finishes loading`).toHaveCount(0, { timeout: ROUTE_OPEN_WAIT_MS });
-  await expect(page.locator('.bt-skeleton:visible'), `${path} replaces its placeholders`).toHaveCount(0, { timeout: ROUTE_OPEN_WAIT_MS });
+  await expect(page.locator('.bt-placeholder:visible'), `${path} replaces its placeholders`).toHaveCount(0, { timeout: ROUTE_OPEN_WAIT_MS });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await finishTimedMotion(page);
   await settleHeaderFold(page);
