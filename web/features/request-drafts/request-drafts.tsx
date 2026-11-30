@@ -161,7 +161,7 @@ function Editor({owner,initial,onDenied,onReferenceChange,onOpenDraft}:{owner:st
     {directoryUnavailable&&<div className="request-notice"><p>{t.brandUnavailable}</p><Button type="button" variant="outline" disabled={catalogue.isFetching} onClick={()=>void catalogue.refetch()}>{t.directoryReload}</Button></div>}
     {catalogue.hasNextPage&&<Button type="button" variant="outline" disabled={busy||uncertain||catalogue.isFetchingNextPage} onClick={()=>void catalogue.fetchNextPage()}>{t.moreBusinesses}</Button>}
     <label>{t.watchContext}<input type="hidden" name="watch_context" value={form.watch_context}/><Select aria-label={t.watchContext} value={form.watch_context} disabled={busy||uncertain} options={(['undecided','owned_watch','seller_base']as const).map(context=>({value:context,label:t[context]}))} onValueChange={value=>{change('watch_context',value as DraftInput['watch_context']);change('watch_reference','');}}/></label>
-    <label>{t.watch}<Input name="watch_reference" value={form.watch_reference} maxLength={300} disabled={busy||uncertain} onChange={e=>change('watch_reference',e.target.value)}/></label>
+    <label>{t.watch}<Input identifier name="watch_reference" value={form.watch_reference} maxLength={300} disabled={busy||uncertain} onChange={e=>change('watch_reference',e.target.value)}/></label>
     {form.watch_context==='seller_base'&&<p role="note">{t.baseIntent}</p>}
     <label>{t.scope}<Textarea name="scope_intent" value={form.scope_intent} maxLength={1000} disabled={busy||uncertain} onChange={e=>change('scope_intent',e.target.value)}/></label>
     <label>{t.notes}<Textarea name="notes" value={form.notes} maxLength={4000} disabled={busy||uncertain} onChange={e=>change('notes',e.target.value)}/><small>{t.notesHelp}</small></label>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { usePageRead } from '@/lib/page-speed/read';
-import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, Select, Sheet, SheetContent, Skeleton, State, toast, type SelectMessages } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, Select, Sheet, SheetContent, Skeleton, State, copyText, toast, type SelectMessages } from '@beirut-time/ui/foundation';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
@@ -167,17 +167,18 @@ export default function SearchView() {
   // Clearing also drops what was typed but never sent, even when the address does not change.
   const clearDraft=()=>{setDraftState({key:criteriaKey,value:defaults});setRefusedKey(null);};
   async function copySearch(){
-    try{const url=new URL(location.href);url.search=writeSearch(state);url.hash='';await navigator.clipboard.writeText(url.href);toast.success(t.copyDone,{id:'discovery-copy',description:t.copyDoneBody});}
-    catch{toast.error(t.copyFailedTitle,{id:'discovery-copy',description:t.copyFailed});}
+    const url=new URL(location.href);url.search=writeSearch(state);url.hash='';
+    if(await copyText(url.href))toast.success(t.copyDone,{id:'discovery-copy',description:t.copyDoneBody});
+    else toast.error(t.copyFailedTitle,{id:'discovery-copy',description:t.copyFailed});
   }
   const held=new Map(reservations.map(reservation=>[reservation.listing_id,reservation]));
   const results=query.data?.items??[];
   // Wait for the results before naming a held watch as missing from them.
   const unlisted=query.isPending&&!invalid?[]:reservations.filter(reservation=>!results.some(watch=>watch.id===reservation.listing_id));
   return <PageLayout className="discovery-page">
-    <form id={formId} className="discovery-filter" aria-label={t.searchTitle} onSubmit={event=>{event.preventDefault();setRefine(false);setRefusedKey(null);router.push(href({...draft,cursor:''}));}}>
+    <form id={formId} role="search" className="discovery-filter" aria-label={t.searchTitle} onSubmit={event=>{event.preventDefault();setRefine(false);setRefusedKey(null);router.push(href({...draft,cursor:''}));}}>
       <PageHeader title={t.title} count={t.intro} lead={<span className="discovery-help">{t.eyebrow}</span>} tools={<div className="discovery-filter-content">
-        <div className="discovery-search-row"><Input className="discovery-search" label={t.search} name="q" type="search" value={draft.q} onValueChange={value=>edit('q',value)} placeholder={t.searchPlaceholder}/><Button type="submit">{t.apply}</Button></div>
+        <div className="discovery-search-row"><Input className="discovery-search" label={t.search} name="q" enterKeyHint="search" value={draft.q} onValueChange={value=>edit('q',value)} placeholder={t.searchPlaceholder}/><Button type="submit">{t.apply}</Button></div>
         <div className="discovery-phone-only"><Button ref={refineButton} variant="outline" aria-haspopup="dialog" aria-expanded={refine} onClick={()=>setRefine(true)}>{t.filters}</Button></div>
         <div className="discovery-desktop-only"><Fold label={t.moreFilters} open={more} onOpenChange={setMore}><FilterFields draft={draft} edit={edit} t={t}/></Fold></div>
         <div className="discovery-sort-row discovery-desktop-only"><SaleFields draft={draft} edit={edit} t={t}/><Link className="discovery-text-link" href={pathname} onClick={clearDraft}>{t.reset}</Link></div>

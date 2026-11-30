@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Button, Card, Input, State } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, MiddleTruncate, State } from '@beirut-time/ui/foundation';
 import type { PersonMatch, PersonMatches, StaffWorkspace } from '@contracts/contracts-identity/businesses/workspace_v2';
 import { businessRequest } from './transport';
 import { Feedback, Submit, text, useCopy } from './components';
@@ -66,7 +66,7 @@ export function PersonConfirmation({ people, data, busy = false, onConfirm, onSe
     {people.map(person => {
       const answer = known(person, data, t);
       return <div key={person.id}>
-        <p><strong><bdi>{person.display_name}</bdi></strong> · <bdi dir="ltr">{person.email}</bdi></p>
+        <p><strong><bdi>{person.display_name}</bdi></strong> · <MiddleTruncate text={person.email} kind="email"/></p>
         {answer ? <State title={answer} body="" />
           : <ActionForm busy={busy} label={t.confirmColleagueAction} onAction={() => onConfirm(person)} />}
       </div>;
