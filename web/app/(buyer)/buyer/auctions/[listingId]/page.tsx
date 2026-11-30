@@ -1,5 +1,5 @@
 import {notFound} from 'next/navigation';
-import {ButtonLink} from '@beirut-time/ui';
+import {ButtonLink} from '@beirut-time/ui/foundation';
 import {AccountLayout} from '@/shell/layouts';
 import {PageLayout,PageHeader} from '@/shell/page-header';
 import {getLocale} from '@/shell/locale';
@@ -13,7 +13,7 @@ export default async function BuyerAuctionPage({params}:{params:Promise<{listing
   const locale=await getLocale(),t=locale==='ar'?ar:en;
   return <AccountLayout><PageLayout className="buyer-workspace">
     <PageHeader title={t.auctionBidding} count={t.privacy} tag={<span className="hx-tag">{t.eyebrow}</span>}
-      lead={<ButtonLink size="sm" variant="ghost" href={`/${locale}/buyer`}>{t.backToBuying}</ButtonLink>}/>
+      lead={<ButtonLink raised size="sm" variant="ghost" href={`/${locale}/buyer`}>{t.backToBuying}</ButtonLink>}/>
     <ProxyBidSlot locale={locale} resourceId={listingId}/>
   </PageLayout></AccountLayout>;
 }
