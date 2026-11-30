@@ -141,12 +141,4 @@ async def detail(conn, identifier):
     return source
 
 
-async def seller_sources(conn, kind, seller_id, budget):
-    """Published rows of one private seller (person) or one dealer business, newest first."""
-    UUID(str(seller_id))
-    column='seller_id'if kind=='private'else'organization_id'
-    now=await conn.fetchval('SELECT clock_timestamp()')
-    rows=await conn.fetch(f"SELECT {COLUMNS} FROM {SOURCE} WHERE {column}=$1::text::uuid AND seller_type=$2 AND published_at<=$3 ORDER BY published_at DESC,id LIMIT $4",str(seller_id),kind,now,budget+1)
-    return [parse_row(row)for row in rows],now
-
 UNAVAILABLE_SOURCE=(asyncpg.PostgresError,asyncpg.InterfaceError,ValidationError,ValueError)

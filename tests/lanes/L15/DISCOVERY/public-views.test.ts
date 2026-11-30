@@ -92,7 +92,7 @@ describe('public disclosures and history controls',()=>{
     });
     it(`links similar results to the complete filtered search in ${locale}`,()=>{
       const html=renderToStaticMarkup(createElement(LocaleContext,{value:locale},createElement(SimilarWatches,{id:'other',brand:'Sample'})));
-      expect(html).toContain(`/${locale}/search?brand=Sample`);
+      expect(html).toContain(`/${locale}/watches?brand=Sample`);
       expect(html).toContain((locale==='ar'?ar:en).allSimilar);
     });
     it(`offers continuation and renders actual history in ${locale}`,()=>{

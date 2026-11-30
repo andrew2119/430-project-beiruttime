@@ -1,1 +1,0 @@
-{"version":1,"id":"L13.payout-recipients","dependencies":["fastapi","asyncpg"],"routes":["routes.py:router"],"migrations":["migrations/L13_0001_payout_recipients.sql"]}
