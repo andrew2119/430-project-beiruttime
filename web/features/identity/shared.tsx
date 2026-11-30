@@ -17,8 +17,8 @@ export function SessionPrompt({ next }: { next: string }) {
   const { t, locale } = useIdentityCopy();
   const state = useSessionState();
   return <div className="identity-stack"><noscript><p className="identity-demo">{t.javascriptRequired}</p></noscript>{state === 'restoring' ? <State kind="loading" title={t.loading} body={t.working}/> : <p role={state === 'unavailable' ? 'alert' : 'status'}>{state === 'unavailable' ? t.unavailable : t.signInRequired}</p>}
-    {state === 'unavailable' && <Button onClick={()=>void refreshSession().catch(()=>null)}>{t.retry}</Button>}
-    {state !== 'restoring' && <ButtonLink href={signInHref(next,locale)}>{t.signin}</ButtonLink>}
+    {state === 'unavailable' && <Button raised onClick={()=>void refreshSession().catch(()=>null)}>{t.retry}</Button>}
+    {state !== 'restoring' && <ButtonLink raised href={signInHref(next,locale)}>{t.signin}</ButtonLink>}
   </div>;
 }
 export async function syntheticFile(value: FormDataEntryValue | null) {
