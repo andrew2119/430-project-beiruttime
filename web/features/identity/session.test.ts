@@ -39,6 +39,14 @@ it('coalesces refresh and retains credentials only in module memory',async()=>{
   pending.resolve(sample);expect(await one).toEqual(sample);expect(await two).toEqual(sample);
   expect(access).toHaveBeenLastCalledWith('one-way-fingerprint',['buyer']);
 });
+it('restores a guest with no session as signed out, not as an error',async()=>{
+  const api=await import('./session');
+  invoke.mockResolvedValueOnce(null);
+  await expect(api.refreshSession({quiet:true})).resolves.toBeNull();
+  expect(api.sessionRestoreState()).toBe('signed-out');
+  expect(access).toHaveBeenLastCalledWith(null,undefined);
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
 it('keeps an unavailable restore on screen while a later screen retries quietly',async()=>{
   const api=await import('./session');const {ApiError}=await import('@/lib/api/client');
   invoke.mockRejectedValueOnce(new ApiError(503,'unavailable',''));
