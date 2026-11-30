@@ -5,8 +5,10 @@ import buyAr from '../../../features/buy-now/ar.json';
 
 /*
  * A running auction's watch page shows no Buy Now block and no auction result
- * block. A fixed-price watch keeps its Buy Now block. The result block sits with
- * the auction panel and appears once the auction closes.
+ * block. A fixed-price watch keeps its Buy Now block. The result block appears
+ * once the auction closes while the watch page still mounts its action blocks,
+ * which it does while the watch's public record still reads available; whether
+ * the page keeps those blocks after that record changes is not covered here.
  */
 
 const NOW=new Date('2026-11-28T10:00:00Z');

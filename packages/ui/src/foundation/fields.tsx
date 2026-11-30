@@ -23,7 +23,7 @@ const TYPED_TEXT = new Set(['text','search','password','email','tel','url']);
 function emptyPlaceholder(dir:TypedDirection|undefined, placeholder:string|undefined) {return dir === 'auto' ? placeholder || ' ' : placeholder;}
 export type InputProps = FieldProps & {
   dir?:TypedDirection; value?:string; defaultValue?:string; onValueChange?:(value:string)=>void; name?:string;
-  type?:'text'|'email'|'tel'|'password'|'search'|'url'|'number'|'date'|'datetime-local'; inputMode?:'text'|'email'|'tel'|'url'|'numeric'|'decimal'|'search';
+  type?:'text'|'email'|'tel'|'password'|'search'|'url'|'number'|'date'; inputMode?:'text'|'email'|'tel'|'url'|'numeric'|'decimal'|'search';
   placeholder?:string; autoComplete?:string; readOnly?:boolean; min?:string|number; max?:string|number; step?:string|number; ref?:Ref<HTMLInputElement>; onKeyDown?:KeyboardEventHandler<HTMLInputElement>;
 };
 export function Input({id: supplied, label, hint, error, disabled, required, className, dir, value, defaultValue, onValueChange, name, type = 'text', inputMode, placeholder, autoComplete, readOnly, min, max, step, ref, onKeyDown}: InputProps) {

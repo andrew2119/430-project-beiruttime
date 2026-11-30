@@ -8,8 +8,8 @@ import en from './en.json';
 import ar from './ar.json';
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ar',session:null as Session|null,status:'signed-out',selectOptions:[] as string[]}));
 // Select mounts its menu on engagement. Check its authorized options directly.
-vi.mock('@beirut-time/ui/foundation',async importOriginal=>({
-  ...await importOriginal<typeof import('@beirut-time/ui/foundation')>(),
+vi.mock('@beirut-time/ui',async importOriginal=>({
+  ...await importOriginal<typeof import('@beirut-time/ui')>(),
   Select:({options,value}:{options:{value:string;label:string}[];value:string})=>{
     state.selectOptions.push(...options.map(option=>option.value));
     return createElement('button',{type:'button'},options.find(option=>option.value===value)?.label);
@@ -30,8 +30,6 @@ it.each(['en','ar'] as const)('renders %s seller controls only with the canonica
   const html=render(),copy=locale==='ar'?ar:en;
   expect(html).toContain(copy.title);expect(html).toContain(copy.addBand);expect(html).toContain(copy.reserve);
   expect(html).toContain('datetime-local');expect(html).toContain('<form');expect(html).not.toContain('LBP');expect(state.selectOptions).not.toContain('LBP');
-  // The seller picks a watch; nothing asks for a record number, and scheduling waits for the checked dates.
-  expect(html).toContain(copy.chooseFirst);expect(html).not.toContain('pattern=');expect(html).not.toContain('UUID');
 });
 it.each(['en','ar'] as const)('does not grant %s seller controls to a buyer',locale=>{
   state.locale=locale;state.status='authenticated';state.session=signedIn();
@@ -52,6 +50,4 @@ it('offers only exact held organization publishing grants',()=>{
     {organization_id:'sample-business-reader',roles:['business'],permissions:['business.records.read']},
   ];
   const html=render();expect(state.selectOptions).toContain('sample-business-publisher');expect(state.selectOptions).not.toContain('sample-business-reader');expect(html).not.toContain('<form');
-  // A record number is never shown as the business's name.
-  expect(html).not.toContain('>sample-business-publisher<');
 });

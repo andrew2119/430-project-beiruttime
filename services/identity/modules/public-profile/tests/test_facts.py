@@ -1,114 +1,122 @@
-"""The public seller page answers from current identity records only."""
+import json
 from pathlib import Path
 from uuid import uuid4
 
+import httpx
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from bt_bulkheads import DependencyClient
 from bt_runtime.app import db
 from bt_runtime.app.main import create_app
 from bt_runtime.app.settings import Settings
 
 pytest_plugins = ["bt_runtime.testing"]
 MODULES = Path(__file__).resolve().parents[2]
-PUBLISH = "ARRAY['identity.listings.publish']"
+
+
+class Catalog:
+    """The catalog seller-listings read as the profile sees it over HTTP."""
+
+    def __init__(self):
+        self.status, self.calls, self.override = 200, [], None
+
+    def __call__(self, request):
+        self.calls.append(request)
+        if self.status != 200:
+            return httpx.Response(self.status, json={"code": "unavailable"})
+        _, _, _, _, kind, seller, _ = request.url.path.split("/")
+        body = {"seller_kind": kind, "seller_id": seller, "page": int(request.url.params["page"]), "page_size": 20,
+                "total": 21, "items": [{"id": "watch-1", "title": "ساعة Submariner"}], "server_time": "2026-11-29T00:00:00+00:00"}
+        body.update(self.override or {})
+        return httpx.Response(200, json=body)
 
 
 @pytest_asyncio.fixture
-async def seller(database_url):
-    app = create_app(Settings(database_url=database_url, service_name='identity',
-                              modules_path=MODULES, service_auth_public_key=''))
+async def scenario(database_url):
+    app = create_app(Settings(database_url=database_url, service_name="identity", modules_path=MODULES, service_auth_public_key=""))
     app.state.pool = await db.create_pool(database_url)
-
-    async def account(name):
-        identifier = uuid4()
-        await app.state.pool.execute(
-            "INSERT INTO identity_accounts(id,email,display_name,password_hash) VALUES($1,$2,$3,'test-password-hash')",
-            identifier, f'{identifier.hex}@example.test', name)
-        return identifier
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
-        async def read(identifier):
-            return await client.get(f'/v1/public-profiles/{identifier}?operation_id=read-1')
-        yield app.state.pool, account, read
+    catalog = Catalog()
+    app.state.public_profile_catalog = DependencyClient("catalog.seller-listings.v1", "http://catalog.test", transport=httpx.MockTransport(catalog))
+    people = {}
+    async with app.state.pool.acquire() as tx:
+        for name, account, application in [("private", "active", "approved"), ("pending", "active", "pending"),
+                                           ("suspended", "suspended", "approved"), ("owner", "active", None)]:
+            people[name] = uuid4()
+            await tx.execute("INSERT INTO identity_accounts(id,email,display_name,password_hash,status) VALUES($1,$2,'Rami Haddad','test-password-hash',$3)",
+                             people[name], f"{name}@example.test", account)
+            if application:
+                await tx.execute("INSERT INTO identity_private_applications(id,subject_id,revision,status,identity_name,contact,payout_reference)"
+                                 " VALUES($1,$2,3,$3,'Rami Haddad','private@example.test','DEMO-test')", uuid4(), people[name], application)
+        for name, kind, state, capabilities in [("dealer", "dealer", "active", ["sales"]), ("revoked", "dealer", "revoked", ["sales"]),
+                                                ("brand", "brand", "active", ["sales"]), ("browsing", "dealer", "active", ["browse"])]:
+            people[name] = uuid4()
+            await tx.execute("INSERT INTO l02_businesses(id,legal_name,public_name,kind,capabilities,assurance_reference,state,revision,created_by)"
+                             " VALUES($1,'Hamra Watches SAL','Hamra Watches',$2,$3,'assurance-1',$4,2,$5)",
+                             people[name], kind, capabilities, state, people["owner"])
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client, people, catalog
+    await app.state.public_profile_catalog.aclose()
     await app.state.pool.close()
 
 
-async def business(pool, account, kind):
-    identifier = uuid4()
-    await pool.execute(
-        "INSERT INTO l02_businesses(id,legal_name,public_name,kind,capabilities,assurance_reference,created_by) "
-        "VALUES($1,'Private Legal Name',$2,$3,ARRAY['business.stock.write'],'private-reference',$4)",
-        identifier, 'Cedar Watches', kind, account)
-    await pool.execute(
-        f"INSERT INTO identity_access_grants(id,subject_id,organization_id,role,permissions) VALUES($1,$2,$3,$4,{PUBLISH})",
-        uuid4(), account, identifier, kind)
-    return identifier
-
-
 @pytest.mark.asyncio
-@pytest.mark.parametrize('kind', ['dealer', 'brand'])
-async def test_business_seller_shows_public_facts_only(seller, kind):
-    pool, account, read = seller
-    owner = await account('Private Owner')
-    await business(pool, owner, kind)
-    response = await read(owner)
+async def test_dealer_profile_shows_business_and_its_listings(scenario):
+    client, people, catalog = scenario
+    response = await client.get(f"/v1/public-profiles/{people['dealer']}?page=2")
     assert response.status_code == 200
     body = response.json()
-    assert body['identity']['name'] == 'Cedar Watches'
-    assert body['identity']['kind'] == kind
-    assert body['identity']['verification'] == f'{kind}_business_verified'
-    assert body['identity']['member_since'].endswith('+00:00')
-    assert body['sales'] == {'state': 'unavailable', 'released_count': None}
-    assert body['reviews'] == {'state': 'unavailable', 'distribution': None}
-    for secret in ('Private Legal Name', 'private-reference', 'Private Owner', '@example.test'):
-        assert secret not in response.text
+    assert body["state"] == "ready" and body["revision"] == 2
+    assert body["identity"]["name"] == "Hamra Watches" and body["identity"]["kind"] == "dealer"
+    assert body["identity"]["verification"] == "dealer_business_verified"
+    assert body["listings"]["state"] == "ready" and body["listings"]["total"] == 21 and body["listings"]["page"] == 2
+    assert body["listings"]["items"] == [{"id": "watch-1", "title": "ساعة Submariner"}]
+    assert catalog.calls[0].url.path == f"/v1/discovery/sellers/dealer/{people['dealer']}/listings"
+    # No public source exists for these, so they are left out instead of shown as placeholders.
+    for absent in ("sales", "reviews"):
+        assert absent not in body
+    for absent in ("city", "logo", "banner"):
+        assert absent not in body["identity"]
+    assert "Hamra Watches SAL" not in response.text
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('change', [
-    "UPDATE l02_businesses SET state='revoked'",
-    "UPDATE identity_access_grants SET revoked_at=now()",
-    "UPDATE identity_access_grants SET permissions='{}'",
-    "UPDATE identity_accounts SET status='suspended'",
-])
-async def test_withdrawn_business_seller_is_hidden(seller, change):
-    pool, account, read = seller
-    owner = await account('Private Owner')
-    await business(pool, owner, 'dealer')
-    await pool.execute(change)
-    response = await read(owner)
-    assert response.status_code == 403
-    assert response.json()['identity'] is None
+async def test_private_seller_is_never_named(scenario):
+    client, people, _ = scenario
+    english = await client.get(f"/v1/public-profiles/{people['private']}")
+    arabic = await client.get(f"/v1/public-profiles/{people['private']}", headers={"Accept-Language": "ar-LB,ar;q=0.9"})
+    assert english.status_code == arabic.status_code == 200
+    assert english.json()["identity"]["name"] == "Private seller"
+    assert arabic.json()["identity"]["name"] == "بائع خاص"
+    assert english.json()["identity"]["verification"] == "private_seller_approved"
+    assert english.json()["revision"] == 3
+    for response in (english, arabic):
+        assert "Rami" not in response.text and "example.test" not in response.text and "DEMO" not in response.text
 
 
 @pytest.mark.asyncio
-async def test_private_seller_is_never_named(seller):
-    pool, account, read = seller
-    person = await account('Nadia Haddad')
-    assert (await read(person)).status_code == 403
-    await pool.execute(
-        "INSERT INTO identity_private_applications(id,subject_id,revision,status,identity_name,contact,payout_reference) "
-        "VALUES($1,$2,1,'approved','Nadia Legal','nadia-contact','DEMO-test')", uuid4(), person)
-    assert (await read(person)).status_code == 403
-    await pool.execute(
-        f"INSERT INTO identity_access_grants(id,subject_id,role,permissions) VALUES($1,$2,'private_seller',{PUBLISH})",
-        uuid4(), person)
-    response = await read(person)
+async def test_sellers_not_cleared_for_visitors_get_one_denied_answer(scenario):
+    client, people, catalog = scenario
+    subjects = [people[name] for name in ("pending", "suspended", "owner", "revoked", "brand", "browsing")] + [uuid4(), "not-a-seller"]
+    answers = []
+    for subject in subjects:
+        response = await client.get(f"/v1/public-profiles/{subject}")
+        assert response.status_code == 403, subject
+        body = response.json()
+        assert body["state"] == "denied" and body["identity"] is None
+        answers.append(json.dumps({key: value for key, value in body.items() if key not in ("subject_id", "operation_id")}, sort_keys=True))
+    assert len(set(answers)) == 1
+    assert catalog.calls == []
+
+
+@pytest.mark.asyncio
+async def test_listing_failure_keeps_the_profile_visible(scenario):
+    client, people, catalog = scenario
+    catalog.status = 503
+    response = await client.get(f"/v1/public-profiles/{people['dealer']}")
     assert response.status_code == 200
-    assert response.json()['identity']['name'] == 'Private seller'
-    assert response.json()['identity']['kind'] == 'private'
-    assert 'Nadia' not in response.text and 'nadia-contact' not in response.text
-    await pool.execute("UPDATE identity_private_applications SET status='suspended'")
-    assert (await read(person)).status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_unknown_or_ambiguous_seller_gets_no_identity(seller):
-    pool, account, read = seller
-    assert (await read(uuid4())).status_code == 403
-    assert (await read('not-an-account')).status_code == 403
-    owner = await account('Private Owner')
-    await business(pool, owner, 'dealer')
-    await business(pool, owner, 'brand')
-    assert (await read(owner)).status_code == 503
+    assert response.json()["identity"]["name"] == "Hamra Watches"
+    assert response.json()["listings"]["state"] == "unavailable"
+    catalog.status, catalog.override = 200, {"seller_id": str(uuid4())}
+    response = await client.get(f"/v1/public-profiles/{people['dealer']}")
+    assert response.json()["listings"]["state"] == "unavailable"

@@ -1,13 +1,38 @@
 /* Shared calm-form and detail-card compositions. Shared kit owns paint. */
 .auction-feature { container-type:inline-size; min-inline-size:0; }
+.auction-studio .hx-wrap { margin-block-end:var(--ds-space-4); }
 .auction-feature .muted { color:var(--muted-foreground); }
-.auction-feature h2:not([class]) { font-size:1rem; font-weight:var(--ds-weight-black); letter-spacing:-.02em; margin-block-end:var(--ds-space-3); }
-.auction-feature h3:not([class]) { font-size:.8125rem; font-weight:var(--ds-weight-heavy); margin-block:var(--ds-space-4) var(--ds-space-2); }
-.auction-feature details dl { display:grid; gap:var(--ds-space-3); margin-block:var(--ds-space-4); }
-.auction-feature details dl div { display:flex; justify-content:space-between; gap:var(--ds-space-3); flex-wrap:wrap; }
-.auction-feature details dt { color:var(--muted-foreground); font-size:.75rem; }
-.auction-feature details dd { margin:0; max-inline-size:100%; overflow-wrap:anywhere; text-align:end; font-size:.75rem; }
+.auction-feature h2 { font-size:1rem; font-weight:var(--ds-weight-black); letter-spacing:-.02em; margin-block-end:var(--ds-space-3); }
+.auction-feature h3 { font-size:.8125rem; font-weight:var(--ds-weight-heavy); margin-block:var(--ds-space-4) var(--ds-space-2); }
+.auction-studio-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:var(--ds-space-4); align-items:start; }
+.auction-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-space-4) var(--ds-space-3); margin-block-start:var(--ds-space-6); }
+.auction-form label, .auction-bid-form > label:not(.ui-check), .auction-organization { display:grid; gap:var(--ds-space-2); min-inline-size:0; color:var(--muted-foreground); font-size:.6875rem; font-weight:var(--ds-weight-strong); }
+.auction-form input, .auction-form .ui-select, .auction-bid-form input { inline-size:100%; min-inline-size:0; }
+.auction-form :is(.ui-input,.ui-select) { border:.0625rem solid var(--input); border-radius:var(--radius-lg); font-size:.8125rem; font-weight:500; }
+.auction-form .ui-input { block-size:2.25rem; }
+.auction-form .ui-input:hover { border-color:color-mix(in oklab,var(--ring) 50%,var(--input)); }
+.auction-form .ui-input:focus-visible { border-color:var(--ring); }
+.auction-span { grid-column:1/-1; }
+.auction-fields { display:contents; border:0; padding:0; margin:0; }
+.auction-fields legend { padding-block:var(--ds-space-3); color:var(--muted-foreground); font-size:.75rem; }
+.auction-submit { display:flex; justify-content:flex-end; padding-block-start:var(--ds-space-2); }
+.auction-form + [role="status"] { margin-block-start:var(--ds-space-3); font-size:.75rem; }
+.auction-form + [role="status"]:empty { display:none; }
+.auction-list { display:grid; gap:var(--ds-space-4); min-inline-size:0; }
+.auction-list .bt-row-motion { margin-block-end:var(--ds-space-4); }
+.auction-organization { inline-size:100%; max-inline-size:32rem; }
+.auction-organization .ui-select-value { direction:ltr; text-align:start; }
+.auction-row { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-space-3); flex-wrap:wrap; }
+.auction-summary h2 { font-size:1.375rem; font-weight:var(--ds-weight-display); margin-block:var(--ds-space-4); font-variant-numeric:tabular-nums; }
+.auction-summary h2 a:focus-visible { outline:.125rem solid var(--ring); outline-offset:.125rem; }
+.auction-summary h2 a:hover { color:var(--primary-ink); }
+.auction-feature dl { display:grid; gap:var(--ds-space-3); margin-block:var(--ds-space-4); }
+.auction-feature dl div { display:flex; justify-content:space-between; gap:var(--ds-space-3); flex-wrap:wrap; }
+.auction-feature dt { color:var(--muted-foreground); font-size:.75rem; }
+.auction-feature dd { margin:0; max-inline-size:100%; overflow-wrap:anywhere; text-align:end; font-size:.75rem; }
 .auction-feature bdi { overflow-wrap:anywhere; }
+.auction-summary > p, .auction-summary > ul { font-size:.75rem; }
+.auction-summary > ul { padding-inline-start:var(--ds-space-5); margin-block-start:var(--ds-space-3); }
 .auction-price { display:grid; gap:var(--ds-space-2); margin-block:var(--ds-space-5); }
 .auction-price > span, .auction-price small { color:var(--muted-foreground); font-size:.75rem; }
 .auction-price strong { font-size:1.75rem; font-weight:var(--ds-weight-display); font-variant-numeric:tabular-nums; }
@@ -15,33 +40,17 @@
 .auction-feature summary { cursor:pointer; min-block-size:2rem; font-weight:var(--ds-weight-strong); }
 .auction-feature summary:focus-visible { outline:.125rem solid var(--ring); outline-offset:.125rem; }
 .auction-bid-form { display:grid; gap:var(--ds-space-3); }
-.auction-signin { display:grid; gap:var(--ds-space-3); justify-items:start; margin-block-start:var(--ds-space-4); }
 .auction-fee-preview { border-radius:var(--radius-xl); padding:var(--ds-space-4); background:color-mix(in oklab,var(--primary) 5%,var(--card)); box-shadow:var(--ds-shadow-border); }
+.auction-check { display:flex; align-items:center; gap:var(--ds-space-2); min-block-size:var(--ds-hit-target); }
 .auction-history, .auction-notices { list-style:none; margin:0; padding:0; }
 .auction-history li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--ds-space-2); padding-block:var(--ds-space-3); border-block-end:.0625rem solid var(--border); font-size:.75rem; }
 .auction-history time { grid-column:1/-1; font-size:.6875rem; color:var(--muted-foreground); overflow-wrap:anywhere; }
-.auction-notice { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-space-4); padding-block:var(--ds-space-4); border-block-end:.0625rem solid var(--border); }
-.auction-notice-current { display:grid; justify-items:start; gap:var(--ds-space-2); margin-block-start:var(--ds-space-4); }
+.auction-notices li { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-space-4); padding-block:var(--ds-space-4); border-block-end:.0625rem solid var(--border); }
 .auction-notices p { font-size:.75rem; overflow-wrap:anywhere; color:var(--muted-foreground); }
-@container (max-width:30rem) { .auction-notice { align-items:start; flex-direction:column; gap:var(--ds-space-2); } }
+@container (max-width:52rem) { .auction-studio-grid { grid-template-columns:minmax(0,1fr); } }
+@container (max-width:30rem) { .auction-form { grid-template-columns:minmax(0,1fr); } .auction-notices li { align-items:start; flex-direction:column; gap:var(--ds-space-2); } }
 @media (max-width:850px) {
+  .auction-studio-grid > .ui-card { padding:var(--ds-space-4); }
+  .auction-form :is(.ui-input,.ui-select) { font-size:1rem; }
   .auction-feature summary { min-block-size:var(--ds-hit-target); display:flex; align-items:center; }
 }
-/* The schedule page: shared controls own the paint, these rules only place them. */
-.auction-studio { container-type:inline-size; min-inline-size:0; }
-.auction-studio-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:var(--ds-space-4); align-items:start; }
-.auction-organization { max-inline-size:32rem; margin-block-end:var(--ds-space-4); }
-.auction-studio-form { display:grid; gap:var(--ds-space-4); min-inline-size:0; }
-.auction-studio-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-space-4) var(--ds-space-3); align-items:start; min-inline-size:0; margin:0; border:0; padding:0; }
-.auction-studio-fields>* { min-inline-size:0; }
-.auction-studio-fields .bt-input { inline-size:100%; min-inline-size:0; }
-.auction-studio-fields legend { padding-block-end:var(--ds-space-3); color:var(--muted-foreground); }
-.auction-span { grid-column:1/-1; }
-.auction-studio-review { display:grid; gap:var(--ds-space-3); }
-.auction-studio-review p, .auction-studio-message { margin:0; }
-.auction-studio-message { margin-block-start:var(--ds-space-3); }
-.auction-studio-message:empty { display:none; }
-.auction-studio-step { display:block; }
-.auction-list { display:grid; gap:var(--ds-space-4); min-inline-size:0; align-content:start; }
-@container (max-width:52rem) { .auction-studio-grid { grid-template-columns:minmax(0,1fr); } }
-@container (max-width:30rem) { .auction-studio-fields { grid-template-columns:minmax(0,1fr); } }

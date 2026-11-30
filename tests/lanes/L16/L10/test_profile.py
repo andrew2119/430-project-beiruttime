@@ -22,9 +22,9 @@ class ProfileTests(unittest.TestCase):
         self.facts['identity'].update(contact='secret', proof='secret', logo='/media/logo.png', logo_approved=True)
         result = self.read()
         self.assertNotIn('secret', json.dumps(result))
-        self.assertIsNone(result['identity']['logo'])
+        self.assertNotIn('logo', result['identity'])
         self.facts['identity']['city_permitted'] = False
-        self.assertIsNone(self.read()['identity']['city'])
+        self.assertNotIn('city', self.read()['identity'])
 
     def test_duplicate_release_once_after_reconstruction(self):
         row = {'purchase_id':'p1','seller_id':'seller-1','state':'released','release_revision':1}
@@ -72,7 +72,11 @@ class ProfileTests(unittest.TestCase):
             facts = copy.deepcopy(self.facts)
             del facts[section]
             result = module.project('seller-1', 'read-1', facts)
-            self.assertEqual(result[section]['state'], 'unavailable')
+            if section == 'listings':
+                self.assertEqual(result[section]['state'], 'unavailable')
+            else:
+                # A section with no source is left out, so the page shows no card for it.
+                self.assertNotIn(section, result)
             self.assertIsNotNone(result['identity'])
             if section == 'reviews':
                 self.assertEqual(result['sales']['released_count'], 0)
@@ -129,21 +133,21 @@ class ProfileTests(unittest.TestCase):
     def test_dealer_assets_require_exact_approval(self):
         identity = self.facts['identity']
         identity.update(kind='dealer',organization_active=True,verification='dealer_business_verified',logo='/media/logo.png',logo_approved='false',banner='/media/banner.jpg',banner_approved=True)
-        self.assertIsNone(self.read()['identity']['logo'])
+        self.assertNotIn('logo', self.read()['identity'])
         self.assertEqual(self.read()['identity']['banner'],'/media/banner.jpg')
         identity['logo_approved'] = True
         self.assertEqual(self.read()['identity']['logo'],'/media/logo.png')
         identity['logo'] = '/media/../private.png'
-        self.assertIsNone(self.read()['identity']['logo'])
+        self.assertNotIn('logo', self.read()['identity'])
         identity['organization_active'] = False
         self.assertEqual(self.read()['state'],'denied')
 
-    def test_brand_is_a_business_seller(self):
-        identity = self.facts['identity']
-        identity.update(kind='brand', organization_active=True, verification='brand_business_verified')
-        self.assertEqual(self.read()['identity']['kind'], 'brand')
-        identity['organization_active'] = False
-        self.assertEqual(self.read()['state'], 'denied')
+    def test_served_answer_with_listings_unreachable_matches_page_fixture(self):
+        # What the served profile sends when catalog cannot be reached: no sales or reviews source, no public city.
+        identity = {key: value for key, value in self.facts['identity'].items() if key not in ('city', 'city_permitted')}
+        served = module.project('seller-1', 'sample-read-1', {'identity': identity, 'listings': {'state': 'unavailable'}})
+        fixture = json.loads((ROOT / 'packages/contracts-identity/public-profile/fixtures/listings-unavailable-response.v1.json').read_text())
+        self.assertEqual(served, fixture)
 
     def test_route_status_and_no_store(self):
         import sys

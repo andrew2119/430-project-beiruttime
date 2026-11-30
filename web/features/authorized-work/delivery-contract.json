@@ -1,10 +1,22 @@
-{
-  "route": "/business/work",
-  "file": "web/app/(authorized-work)/business/work/page.tsx",
-  "view": "web/features/authorized-work/view.tsx",
-  "kind": "reads",
-  "reason": "Current assigned private work and paginated observations.",
-  "content": ".bt-page-body",
-  "read": "authorized-work.v1",
-  "proof": "owed"
-}
+[
+  {
+    "route": "/business/work",
+    "file": "web/app/(authorized-work)/business/work/page.tsx",
+    "view": "web/features/authorized-work/view.tsx",
+    "kind": "reads",
+    "reason": "Current assigned private work and paginated observations.",
+    "content": ".bt-page-body",
+    "read": "authorized-work.v1",
+    "proof": "owed"
+  },
+  {
+    "route": "/care/jobs",
+    "file": "web/app/(authorized-work)/care/jobs/page.tsx",
+    "view": "web/features/authorized-work/mine.tsx",
+    "kind": "reads",
+    "reason": "The customer's own care jobs and the steps their shop recorded.",
+    "content": ".bt-page-body",
+    "read": "authorized-work-mine.v1",
+    "proof": "owed"
+  }
+]
