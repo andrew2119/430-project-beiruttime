@@ -109,7 +109,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = [];
+const focus = ['F9', 'F10', 'F24', 'F30', 'F32', 'F34', 'F42', 'F48', 'F52', 'F56', 'F57', 'F59', 'F60'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -319,10 +319,14 @@ await journey('F13', 'disappeared', async (page, facts) => {
 const plain = {
     F16: [`/sellers/${SELLER}`], F17: ['/reviews'], F20: ['/auction-policy'], F43: ['/customize'],
     F49: ['/services'], F60: ['/seller/records'], F64: ['/help', '/about', '/questions'],
+    F9: ['/seller/lifecycle'], F10: ['/seller/import'], F24: ['/offers'], F30: ['/operations/inspections'],
+    F32: ['/disputes'], F34: ['/refunds'], F48: ['/business/job-changes', '/care/progress'],
+    F52: ['/repair-quotes'], F56: ['/business/quality', '/care/fit'], F57: ['/care/history'],
+    F59: ['/operations/fraud-signals'],
 };
 for (const [row, paths] of Object.entries(plain)) {
     for (const path of paths) {
-        const name = path.split('/')[1];
+        const name = path.slice(1).split('/').slice(0, path.startsWith('/sellers/') ? 1 : 2).join('-');
         await journey(row, name, async (page, facts) => {
             const status = await go(page, `/${language}${path}`);
             const body = await text(page);
@@ -335,6 +339,22 @@ for (const [row, paths] of Object.entries(plain)) {
         });
     }
 }
+// The watch record as a visitor: the watch page and any public record page it links to.
+await journey('F60', 'watch-record', async (page, facts) => {
+    await go(page, `/${language}/watches`);
+    const first = (await cards(page)).find((card) => card.href);
+    facts.watch = first.href;
+    await go(page, first.href);
+    facts.lines = await lines(page, /(record|passport|history|سجل|جواز)/i);
+    await picture(page, 'F60', 'watch-record');
+    const link = page.locator('main a[href*="/passports/"]:visible');
+    facts.links = await link.count();
+    if (!facts.links) return;
+    await link.first().click();
+    await page.waitForTimeout(4000);
+    facts.record = {final: page.url().replace(origin, ''), start: clip(await text(page), 700), overflow: await overflow(page)};
+    await picture(page, 'F60', 'public-record');
+});
 // Buy Now as a visitor: the watch page and where the button leads.
 await journey('F27', 'buy-now', async (page, facts) => {
     await go(page, `/${language}/watches`);
