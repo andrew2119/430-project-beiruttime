@@ -1,89 +1,57 @@
-"use client";
+'use client';
 
-import * as React from "react";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
-import { cn } from "./utils";
+import { createContext, useContext, useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import * as Primitive from '@radix-ui/react-dialog';
+import { cn } from './utils';
+import { markMotionInput } from './motion-tokens';
+import { Dialog as Window, DialogTitle as WindowTitle, SurfaceCloseX, SurfaceFrame, type WindowSize } from './foundation/dialog';
+import { useOwnedOpen, useSurface } from './foundation/surface-context';
 
-const Dialog = DialogPrimitive.Root;
-const DialogTrigger = DialogPrimitive.Trigger;
-const DialogClose = DialogPrimitive.Close;
-
-function DialogContent({
-  className,
-  children,
-  onOpenAutoFocus,
-  onCloseAutoFocus,
-  onFocusCapture,
-  closeLabel,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { closeLabel: string }) {
-  const returnFocus = React.useRef<HTMLElement | null>(null);
-  return (
-    <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="pg-overlay fixed inset-0 z-50 bg-black/40" />
-      <DialogPrimitive.Content
-        onOpenAutoFocus={(event) => {
-          returnFocus.current = document.activeElement instanceof HTMLElement
-            ? document.activeElement : null;
-          onOpenAutoFocus?.(event);
-        }}
-        onCloseAutoFocus={(event) => {
-          onCloseAutoFocus?.(event);
-          // Controlled, lazy dialogs can have no Radix Trigger in their tree.
-          // Restore their invoking control as well as ordinary Trigger dialogs.
-          if (!event.defaultPrevented && returnFocus.current?.isConnected) {
-            event.preventDefault();
-            returnFocus.current.focus({ preventScroll: true });
-          }
-        }}
-        onFocusCapture={(event) => {
-          onFocusCapture?.(event);
-          // Keyboard focus reveals the whole control inside a scrolling dialog.
-          // Firefox scrolls a focused element into view only when no part of it
-          // is visible, so a control that is a sliver at the dialog's edge stayed
-          // hidden there; "nearest" is a no-op when the control is already whole.
-          if (!event.defaultPrevented && event.target instanceof HTMLElement) {
-            event.target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-          }
-        }}
-        className={cn(
-          "pg-modal ui-dialog",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close aria-label={closeLabel} className="pg-iconbtn ui-dialog-close rounded-md p-1 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-          <X className="size-4" aria-hidden />
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
-    </DialogPrimitive.Portal>
-  );
+type RootProps = {open?:boolean; defaultOpen?:boolean; onOpenChange?:(open:boolean)=>void; children?:ReactNode};
+function Dialog({open,defaultOpen = false,onOpenChange,children}:RootProps) {
+  const [shown,change] = useOwnedOpen(open,defaultOpen,onOpenChange);
+  return <Window open={shown} onOpenChange={change}>{children}</Window>;
 }
 
-function DialogTitle({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return (
-    <DialogPrimitive.Title
-      className={cn("ui-dialog-title", className)}
-      {...props}
-    />
-  );
+/** Any opener, including one passed through `asChild`, tells the window how it
+ * was opened, so a keyboard opening appears without motion. */
+function DialogTrigger({onPointerDown,onKeyDown,...props}: ComponentProps<typeof Primitive.Trigger>) {
+  const state = useSurface();
+  return <Primitive.Trigger {...props}
+    onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
+    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}/>;
+}
+const DialogClose = Primitive.Close;
+
+/** The description id is offered only while a description is drawn. */
+const Described = createContext<{id:string; show:(shown:boolean)=>void}|null>(null);
+type Native = ComponentProps<typeof Primitive.Content>;
+type ContentProps = Pick<Native,'onOpenAutoFocus'|'onCloseAutoFocus'|'onPointerDownOutside'|'onInteractOutside'|'onEscapeKeyDown'> & {
+  className?:string; children?:ReactNode; closeLabel:string; size?:WindowSize; role?:'dialog'|'alertdialog'; 'aria-describedby'?:string;
+};
+
+/** A centred window over a 40% black scrim, with its own close X at the top end
+ * corner. Forms take the form width unless a size is given. */
+function DialogContent({className,children,closeLabel,size = 'form',role,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside,onEscapeKeyDown,...rest}:ContentProps) {
+  const id = useId(), [described,setDescribed] = useState(false);
+  const own = 'aria-describedby' in rest;
+  const describedBy = own ? rest['aria-describedby'] : described ? id : undefined;
+  // The watch photo zoom keeps its screen-wide window until its page draws the shared Dialog.
+  const zoom = className?.split(' ').includes('discovery-zoom');
+  return <Described value={{id,show:setDescribed}}>
+    <SurfaceFrame free size={zoom ? 'wide' : size} role={role} className={zoom ? cn(className,'bt-surface-zoom') : className} describedBy={describedBy}
+      onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside} onEscapeKeyDown={onEscapeKeyDown}>
+      {children}
+      <SurfaceCloseX label={closeLabel} className="bt-surface-close"/>
+    </SurfaceFrame>
+  </Described>;
 }
 
-function DialogDescription({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Description>) {
-  return (
-    <DialogPrimitive.Description
-      className={cn("ui-dialog-description", className)}
-      {...props}
-    />
-  );
+function DialogTitle({className,children}: {className?:string; children?:ReactNode}) {return <WindowTitle className={className}>{children}</WindowTitle>;}
+function DialogDescription({className,children}: {className?:string; children?:ReactNode}) {
+  const described = useContext(Described), show = described?.show;
+  useLayoutEffect(()=>{if (!show) return;show(true);return ()=>show(false);},[show]);
+  return <Primitive.Description id={described?.id} className={cn('bt-surface-description',className)}>{children}</Primitive.Description>;
 }
 
 export { Dialog, DialogTrigger, DialogClose, DialogContent, DialogTitle, DialogDescription };

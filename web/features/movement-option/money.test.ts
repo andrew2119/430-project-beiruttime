@@ -1,26 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount } from '../../../packages/ui/src/foundation/numbers';
 import { formatMinor } from './money';
 
 describe('indicative dollar amounts', () => {
-  for (const locale of ['en', 'ar'] as const) {
-    it(`matches shared exact formatting in ${locale}`, () => {
-      for (const minor of [0, 1, 99, 100, 25000, 123456789, Number.MAX_SAFE_INTEGER]) {
-        const decimal = `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, '0')}`;
-        expect(formatMinor(minor, 'USD', locale)).toBe(formatAmount(decimal, locale, 'USD', '—'));
-      }
-    });
-  }
-  it('uses Arabic digits', () => {
-    expect(formatMinor(12345, 'USD', 'ar')).toBe('١٢٣٫٤٥ USD');
+  it('keeps every cent up to the largest exact integer', () => {
+    const worked = [
+      [0, '0.00 USD', '٠٫٠٠ USD'],
+      [1, '0.01 USD', '٠٫٠١ USD'],
+      [99, '0.99 USD', '٠٫٩٩ USD'],
+      [100, '1.00 USD', '١٫٠٠ USD'],
+      [25000, '250.00 USD', '٢٥٠٫٠٠ USD'],
+      [123456789, '1,234,567.89 USD', '١٬٢٣٤٬٥٦٧٫٨٩ USD'],
+      [Number.MAX_SAFE_INTEGER, '90,071,992,547,409.91 USD', '٩٠٬٠٧١٬٩٩٢٬٥٤٧٬٤٠٩٫٩١ USD'],
+    ] as const;
+    for (const [minor, en, ar] of worked) {
+      expect(formatMinor(minor, 'USD', 'en')).toBe(en);
+      expect(formatMinor(minor, 'USD', 'ar')).toBe(ar);
+    }
   });
   it('keeps raw minor units and the supplied label for legacy amounts', () => {
-    for (const locale of ['en', 'ar'] as const) {
-      const label = locale === 'ar' ? 'وحدات صغرى' : 'minor units';
-      expect(formatMinor(25000000, 'LBP', locale, label)).toBe(
-        `${new Intl.NumberFormat(`${locale}-LB`).format(25000000)} LBP · ${label}`,
-      );
-    }
+    expect(formatMinor(25000000, 'LBP', 'en', 'minor units')).toBe('25,000,000 LBP · minor units');
+    expect(formatMinor(25000000, 'LBP', 'ar', 'وحدات صغرى')).toBe('٢٥٬٠٠٠٬٠٠٠ LBP · وحدات صغرى');
   });
   it('rejects invalid amounts and unsupported currencies', () => {
     for (const minor of [Infinity, NaN, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {

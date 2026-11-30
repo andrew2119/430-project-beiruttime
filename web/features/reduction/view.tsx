@@ -1,10 +1,12 @@
 'use client';
 import { normalizeDigits } from '@beirut-time/i18n';
 import { useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Button, ButtonLink, Card, Checkbox, Input, Segmented, Select, State, Skeleton, formatNumber } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState } from '@/features/identity/session';
+import { CareStart } from '@/features/care-start/start';
 import { usePageRead } from '@/lib/page-speed/read';
 import { ApiError } from '@/lib/api/client';
 import type { ReductionCommand, ReductionResult } from '@contracts/contracts-service/reduction/v1';
@@ -17,23 +19,25 @@ function SupportLink() {
   return <ButtonLink href={`/${locale}/inbox`} variant="outline">{copy[locale].support}</ButtonLink>;
 }
 
+type Binding={record:string;organization:string};
+
 export default function ReductionView() {
-  const locale=useLocale(),t=copy[locale],session=useSession(),state=useSessionState();
-  return <PageFrame><PageHeader title={t.title} lead={t.measurement}/><PageBody>
-    {session?<PrivateView key={session.access_fingerprint} access={session.access_fingerprint}/>:<State kind={state==='restoring'?'loading':'error'} title={state==='restoring'?t.loading:t.unavailable} body={t.signIn}/>}
+  const locale=useLocale(),t=copy[locale],session=useSession(),state=useSessionState(),params=useSearchParams();
+  const record=params.get('record')??'',organization=params.get('organization_id')??'',query=params.toString();
+  const requested=validReference(record)&&validReference(organization)?{record,organization}:null;
+  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
+    {session?<PrivateView key={session.access_fingerprint} access={session.access_fingerprint} requested={requested} sessionState={state}/>
+      :<CareStart page="reduction" signedIn={false} sessionState={state} returnTo={query?`/care/reduction?${query}`:'/care/reduction'}/>}
   </PageBody></PageFrame>;
 }
-function PrivateView({access}:{access:string}) {
-  const locale=useLocale(),t=copy[locale];
-  const [record,setRecord]=useState(''),[organization,setOrganization]=useState(''),[binding,setBinding]=useState<{record:string;organization:string}|null>(null);
-  const [locked,setLocked]=useState(false);
-  return <div className="reduction-stack"><Card><form onSubmit={event=>{event.preventDefault();if(!locked&&validReference(record)&&validReference(organization))setBinding({record,organization});}}>
-    <Input label={t.record} value={record} onValueChange={setRecord} required/>
-    <Input label={t.organization} value={organization} onValueChange={setOrganization} required/>
-    <Button type="submit" disabled={locked||!validReference(record)||!validReference(organization)}>{t.open}</Button>
-  </form></Card>{binding&&<RecordForm key={`${binding.record}:${binding.organization}`} binding={binding} access={access} onPending={setLocked}/>}</div>;
+function PrivateView({access,requested,sessionState}:{access:string;requested:Binding|null;sessionState:ReturnType<typeof useSessionState>}) {
+  // While an action's result is uncertain its record stays open, even if the address changes.
+  const [held,setHeld]=useState<Binding|null>(null);
+  const binding=held??requested;
+  if(!binding) return <CareStart page="reduction" signedIn sessionState={sessionState} returnTo="/care/reduction"/>;
+  return <div className="reduction-stack"><RecordForm key={`${binding.record}:${binding.organization}`} binding={binding} access={access} onPending={value=>setHeld(value?binding:null)}/></div>;
 }
-export function RecordForm({binding,access,onPending}:{binding:{record:string;organization:string};access:string;onPending:(value:boolean)=>void}) {
+export function RecordForm({binding,access,onPending}:{binding:Binding;access:string;onPending:(value:boolean)=>void}) {
   const locale=useLocale(),t=copy[locale];
   const query=usePageRead(recordRead(binding.record,binding.organization,access));
   const [target,setTarget]=useState(''),[unit,setUnit]=useState<'cm'|'mm'>('cm'),[source,setSource]=useState(''),[method,setMethod]=useState('');
@@ -70,6 +74,7 @@ export function RecordForm({binding,access,onPending}:{binding:{record:string;or
   return <Card><div className="reduction-stack" data-page-answer>
     {saved?<State title={t[saved.state]} body={saved.state==='unresolved'?t.unresolvedBody:t.recordedBody}/>:<State title={t.empty} body={t.emptyBody}/>}
     {saved&&<><p>{formatNumber(Number(saved.target.value),locale)} {t[saved.target.unit]} · {saved.target.source} · {saved.target.method}</p><p>{t.recipient}: <bdi>{saved.recipient_id}</bdi></p><p>{t.counts}: {formatNumber(saved.removed_count,locale)} / {formatNumber(saved.returned_count,locale)}</p></>}
+    <p>{t.measurement}</p>
     {status!=='idle'&&<State kind={status==='pending'?'loading':'error'} title={status==='invalid'?t.invalid:t[status]} body={status==='invalid'?t.invalid:status==='pending'?t.pendingBody:status==='stale'?t.staleBody:t.unavailableBody}/>}
     {operationReference&&<p>{t.reference}: <bdi>{operationReference}</bdi></p>}
     <form className="reduction-stack" onSubmit={event=>void submit(event)}>
