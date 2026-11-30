@@ -75,8 +75,6 @@ async def create(request: Request):
     digest = hashlib.sha256(content).hexdigest()
     async with unit_of_work(request.app.state.pool, lock_key='dealer-import:' + operation) as tx:
         person, business = await current_scope(request, person)
-        # Listings before the import tables, the order publishing and removal take them.
-        await tx.execute('LOCK TABLE catalog_listings IN ROW EXCLUSIVE MODE')
         previous = await tx.fetchrow('SELECT * FROM catalog_dealer_imports WHERE operation_id=$1', operation)
         if previous:
             owned(previous, person)

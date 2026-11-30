@@ -186,7 +186,7 @@
   "copyDone": "تم نسخ رابط البحث",
   "copyDoneBody": "الصقه في أي مكان للعودة إلى هذه الفلاتر نفسها.",
   "copyFailedTitle": "تعذّر نسخ الرابط",
-  "reservedByYou": "محجوزة لك · ادفع قبل {date} (بتوقيت بيروت)",
+  "reservedByYou": "محجوزة لك حتى {date} (بتوقيت بيروت)",
   "heldWatch": "ساعتك المحجوزة",
   "choosePhoto": "اختر صورة",
   "photoNumber": "الصورة {index} من {count}",

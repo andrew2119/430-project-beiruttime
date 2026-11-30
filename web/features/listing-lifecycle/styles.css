@@ -1,8 +1,8 @@
-/* The seller's own listings: the name takes the row, its actions wrap under it on a narrow screen. */
-.l12-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.l12-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding-block: var(--ds-space-3); min-inline-size: 0; }
-.l12-list li + li { border-block-start: 1px solid var(--border); }
-.l12-name { display: grid; flex: 1 1 14rem; min-inline-size: 0; overflow-wrap: anywhere; }
-.l12-name span { color: var(--muted-foreground); font-size: .8125rem; }
-.l12-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); }
-nav.l12-actions { padding-block-start: var(--ds-space-3); }
+.l12-form { display: grid; gap: var(--ds-space-4); padding: var(--ds-space-4); min-inline-size: 0; }
+.l12-form > div { min-inline-size: 0; }
+.l12-form p { overflow-wrap: anywhere; }
+.l12-form input { inline-size: 100%; }
+@media (pointer: coarse) {
+  .l12-form input { font-size: 16px; min-block-size: 44px; }
+  .l12-form button { min-block-size: 44px; }
+}

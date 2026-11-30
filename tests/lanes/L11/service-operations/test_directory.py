@@ -210,7 +210,7 @@ async def test_business_sees_its_own_customer_choices_by_identifier_only(directo
     page=response.json()
     assert page['next_after'] is None and len(page['items'])==1
     item=page['items'][0]
-    assert set(item)=={'id','purpose','revision','chosen_at'}
+    assert set(item)=={'id','purpose','chosen_at'}
     assert item['id']==saved.json()['id'] and item['purpose']=='servicing'
     assert datetime.fromisoformat(item['chosen_at']).tzinfo is not None
     assert str(BUYER) not in response.text
@@ -251,7 +251,7 @@ async def test_business_choices_page_newest_first_with_a_cursor(directory):
     assert [item['id'] for item in first['items']]==[str(identifier) for identifier in reversed(chosen[1:])]
     assert first['next_after']==str(chosen[1])
     second=(await client.get(f'/v1/directory/maintenance/{BRAND}/choices',params={'after':first['next_after']},headers=headers())).json()
-    assert second=={'items':[{'id':str(chosen[0]),'purpose':'servicing','revision':second['items'][0]['revision'],'chosen_at':second['items'][0]['chosen_at']}],'next_after':None}
+    assert second=={'items':[{'id':str(chosen[0]),'purpose':'servicing','chosen_at':second['items'][0]['chosen_at']}],'next_after':None}
     small=(await client.get(f'/v1/directory/maintenance/{BRAND}/choices?limit=2',headers=headers())).json()
     assert [item['id'] for item in small['items']]==[str(chosen[20]),str(chosen[19])] and small['next_after']==str(chosen[19])
     # Another business's choice is not a cursor into this list.

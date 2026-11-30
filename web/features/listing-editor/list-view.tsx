@@ -11,28 +11,10 @@ import { useAccessContext } from "@/shell/access-context";
 import { listingApiFor, scopedHref } from "./api";
 import { copy } from "./copy";
 import { Failure, ListingCards } from "./components";
-import { signInHref, useSession, useSessionState } from "@/features/identity/session";
-import { ButtonLink as SignInLink, State as SignInState } from "@beirut-time/ui/foundation";
 
 export default function ListingsView() {
   const access = useAccessContext(),
-    organization = useSearchParams().get("organization_id"),
-    locale = useLocale(),
-    t = copy(locale),
-    session = useSession(),
-    state = useSessionState();
-  // A signed-out visitor has nothing to list or add, so only signing in is offered.
-  if (!session && (state === "signed-out" || state === "restoring"))
-    return (
-      <PageLayout className="le-page">
-        <PageHeader title={t.title} count={t.intro} />
-        {state === "restoring" ? <ListingSkeleton label={t.loading} /> : (
-          <SignInState title={t.signIn} body={t.listingsSignIn}>
-            <SignInLink raised href={signInHref(scopedHref("/seller/listings", organization), locale)}>{t.signIn}</SignInLink>
-          </SignInState>
-        )}
-      </PageLayout>
-    );
+    organization = useSearchParams().get("organization_id");
   return (
     <ListingIndex
       key={`${access.fingerprint}:${organization}`}
@@ -92,7 +74,7 @@ function ListingIndex({
     <PageLayout className="le-page">
       <PageHeader title={t.title} count={t.intro} actions={[
         { id: "dashboard", label: t.dashboard, icon: LayoutDashboard, onSelect: () => router.push(scopedHref(`/${locale}/seller/dashboard`, organization)) },
-        { id: "new", label: busy ? t.working : t.newListing, phoneLabel: t.newListingShort, icon: Plus, primary: true, busy, onSelect: () => void create() },
+        { id: "new", label: busy ? t.working : t.newListing, icon: Plus, primary: true, busy, onSelect: () => void create() },
       ]} />
       {Boolean(failure || query.error) && (
         <Failure

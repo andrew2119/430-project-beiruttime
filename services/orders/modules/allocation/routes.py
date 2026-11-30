@@ -71,14 +71,9 @@ async def register(body: RegisterWatch, request: Request, idempotency_key: str =
     )
 
 
-# A customer's own watch under a care job is private. Only watches offered for sale are answered here.
-PUBLIC_WATCH = """SELECT * FROM l08_watches w WHERE {}=$1 AND NOT EXISTS(
-    SELECT 1 FROM l08_orders o WHERE o.watch_id=w.id AND o.order_kind='service_job')"""
-
-
 @router.get("/v1/watches/{watch_id}/availability")
 async def availability(watch_id: UUID, request: Request):
-    row = await request.app.state.pool.fetchrow(PUBLIC_WATCH.format("w.id"), watch_id)
+    row = await request.app.state.pool.fetchrow("SELECT * FROM l08_watches WHERE id=$1", watch_id)
     if not row:
         raise HTTPException(404)
     return watch_view(row)
@@ -86,7 +81,7 @@ async def availability(watch_id: UUID, request: Request):
 
 @router.get("/v1/listings/{listing_id}/availability")
 async def listing_availability(listing_id: UUID, request: Request):
-    row = await request.app.state.pool.fetchrow(PUBLIC_WATCH.format("w.listing_id"), listing_id)
+    row = await request.app.state.pool.fetchrow("SELECT * FROM l08_watches WHERE listing_id=$1", listing_id)
     if not row:
         raise HTTPException(404)
     return watch_view(row)
@@ -281,16 +276,13 @@ async def orders(request: Request, actor=Depends(principal)):
     selected = actor.actor.organization_id
     if selected is not None:
         require_order_read(actor, selected)
-    # A reader that wants one kind asks for it, so the newest 100 are not filled by the others.
     rows = await request.app.state.pool.fetch(
         """SELECT * FROM l08_orders WHERE currency='USD' AND (
         ($2::uuid IS NULL AND (buyer_id=$1 OR (seller_id=$1 AND organization_id IS NULL)))
         OR ($2::uuid IS NOT NULL AND organization_id=$2))
-        AND ($3::text IS NULL OR order_kind=$3)
         ORDER BY created_at DESC,id LIMIT 100""",
         actor.actor.subject_id,
         selected,
-        request.query_params.get("order_kind"),
     )
     return {"items": [order_view(row) for row in rows]}
 
@@ -304,7 +296,7 @@ async def order(order_id: UUID, request: Request, actor=Depends(principal)):
     if row["currency"] != "USD":
         raise PublicError("legacy_currency_reconciliation_required", "This archived order needs recorded reconciliation.", status=409)
     records = await request.app.state.pool.fetch(
-        "SELECT action,reason,revision,occurred_at FROM l08_audit WHERE resource_id=$1 AND action IN ('reserve','allocate','allocate-job','payment-attempt','payment-confirmed','payment-notified','payment-hold','expiry-fence','expiry-release','pre-release-intake') ORDER BY id",
+        "SELECT action,reason,revision,occurred_at FROM l08_audit WHERE resource_id=$1 AND action IN ('reserve','allocate','payment-attempt','payment-confirmed','payment-notified','payment-hold','expiry-fence','expiry-release','pre-release-intake') ORDER BY id",
         order_id,
     )
     return {"order": order_view(row), "history": [dict(r) for r in records]}
@@ -421,8 +413,7 @@ async def custody_receipt(receipt_id: UUID, request: Request, actor=Depends(prin
     if selected.actor.subject_id != actor.actor.subject_id:
         raise AccessDenied("Identity scope changed")
     allowed = False
-    # A member who works jobs records the arrival, so the same member can name its receipt on an intake.
-    for permission in ("orders.intake", "intake.read", "intake.write", "business.records.read", "business.jobs.write"):
+    for permission in ("orders.intake", "intake.read", "intake.write", "business.records.read"):
         try:
             require_scope(selected, permission, fact["organization_id"])
             allowed = True

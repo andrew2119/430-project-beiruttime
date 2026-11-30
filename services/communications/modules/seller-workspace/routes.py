@@ -9,11 +9,6 @@ from bt_contracts_core.errors import PublicError
 from bt_runtime.principal import CurrentPrincipal, current_principal, require_scope
 
 router = APIRouter()
-# Every state Orders can give a sale.
-SALE_STATES = (
-    "awaiting_notification", "awaiting_payment", "payment_unknown",
-    "expired_fenced", "expired_released", "paid_held",
-)
 
 
 def clients(app):
@@ -69,19 +64,15 @@ async def workspace(request: Request):
     if person.actor.organization_id:
         require_scope(person, "business.stock.write", person.actor.organization_id)
 
-    async def section(service, path, **query):
-        if person.actor.organization_id:
-            query["organization_id"] = str(person.actor.organization_id)
+    async def section(service, path):
         response = await clients(request.app)[service].request(
             "GET",
             path,
-            params=query,
+            params={"organization_id": str(person.actor.organization_id)} if person.actor.organization_id else {},
             headers={"Authorization": token, "X-Request-ID": request.state.request_id},
         )
         if isinstance(response, Unavailable) or response.status_code != 200:
-            # Auction refuses a seller it has not approved: an answer about the person, not an outage.
-            refused = service == "auction" and not isinstance(response, Unavailable) and response.status_code == 403
-            return {"status": "not_permitted" if refused else "unavailable"}
+            return {"status": "unavailable"}
         try:
             data = response.json()
         except ValueError:
@@ -89,9 +80,9 @@ async def workspace(request: Request):
         return {"status": "available", "data": data}
 
     listings, bids, sales = await asyncio.gather(
-        section("catalog", "/v1/seller/listings", limit=30),
+        section("catalog", "/v1/seller/listings?limit=30"),
         section("auction", "/v1/seller/auctions"),
-        section("orders", "/v1/orders", order_kind="sale"),
+        section("orders", "/v1/orders"),
     )
 
     def valid_id(value):
@@ -131,11 +122,10 @@ async def workspace(request: Request):
         ):
             sales = {"status": "unavailable"}
         else:
-            # A care or customization job is an order too; only sales belong in this section.
             own = [
                 item
                 for item in records
-                if item.get("order_kind", "sale") == "sale"
+                if isinstance(item, dict)
                 and (
                     str(item.get("organization_id")) == str(person.actor.organization_id)
                     if person.actor.organization_id
@@ -143,7 +133,7 @@ async def workspace(request: Request):
                 )
             ]
             if any(
-                item.get("state") not in SALE_STATES
+                item.get("state") not in ("awaiting_payment", "payment_unknown", "expired_fenced")
                 or not valid_id(item.get("id"))
                 or not valid_id(item.get("watch_id"))
                 or type(item.get("revision")) is not int
@@ -152,7 +142,7 @@ async def workspace(request: Request):
             ):
                 sales = {"status": "unavailable"}
             else:
-                fields = ("id", "watch_id", "listing_id", "state", "revision", "deadline")
+                fields = ("id", "watch_id", "state", "revision", "deadline")
                 sales = {
                     "status": "available",
                     "data": {"items": [{field: item.get(field) for field in fields} for item in own[:50]]},

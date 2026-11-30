@@ -4,8 +4,6 @@ import { useSearchParams } from "next/navigation";
 import { ButtonLink, BidiReference } from "@beirut-time/ui";
 import { Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { signInHref, useSession, useSessionState } from "@/features/identity/session";
-import { ButtonLink as SignInLink, State } from "@beirut-time/ui/foundation";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { ListingSkeleton } from "./row-skeleton";
 import { useLocale } from "@/shell/locale-context";
@@ -14,32 +12,10 @@ import { slotsFor } from "@/registry-loader";
 import { listingApiFor, scopedHref } from "./api";
 import { copy } from "./copy";
 import { Failure, ListingCards, SlotBoundary } from "./components";
-import { useListingNames } from "./names";
 
 export default function Dashboard() {
   const access = useAccessContext(),
-    organization = useSearchParams().get("organization_id"),
-    locale = useLocale(),
-    t = copy(locale),
-    session = useSession(),
-    state = useSessionState();
-  // A signed-out visitor has no workspace to read, so nothing is reported as unavailable.
-  if (!session && state === "signed-out")
-    return (
-      <PageLayout className="le-page">
-        <PageHeader title={t.dashboard} count={t.workspaceIntro} />
-        <State title={t.signIn} body={t.dashboardSignIn}>
-          <SignInLink raised href={signInHref(scopedHref("/seller/dashboard", organization), locale)}>{t.signIn}</SignInLink>
-        </State>
-      </PageLayout>
-    );
-  if (!session && state === "restoring")
-    return (
-      <PageLayout className="le-page">
-        <PageHeader title={t.dashboard} count={t.workspaceIntro} />
-        <ListingSkeleton label={t.loading} />
-      </PageLayout>
-    );
+    organization = useSearchParams().get("organization_id");
   return (
     <Workspace
       key={`${access.fingerprint}:${organization}`}
@@ -75,13 +51,6 @@ function Workspace({
     refetchInterval: 10000,
   });
   const data = workspace.isError ? undefined : workspace.data;
-  // Activity names its watch from the seller's own stock; a record's reference is never shown.
-  const { named, waiting } = useListingNames(fingerprint, organization, own.data?.items, [
-    ...(data?.bids.status === "available" ? data.bids.data.items.map((bid) => bid.listing_id) : []),
-    ...(data?.sales.status === "available" ? data.sales.data.items.map((sale) => sale.listing_id) : []),
-  ]);
-  const nameOf = (listing: string | undefined) =>
-    (listing && named.get(listing)) || (listing && waiting.has(listing) ? t.loading : t.olderListing);
   return (
     <PageLayout className="le-page">
       <PageHeader title={t.dashboard} count={t.workspaceIntro} actions={[
@@ -133,7 +102,7 @@ function Workspace({
               <ul className="le-activity-list">
                 {data.bids.data.items.map((auction) => (
                   <li key={auction.id}>
-                    <bdi>{nameOf(auction.listing_id)}</bdi>
+                    <BidiReference>{auction.id.slice(0, 8)}</BidiReference>
                     <span>
                       {auction.accepted_sequence} {t.acceptedBids}
                     </span>
@@ -151,15 +120,6 @@ function Workspace({
             ) : (
               <p>{t.noAuctions}</p>
             )
-          ) : data?.bids.status === "not_permitted" ? (
-            <>
-              <p>{organization ? t.auctionsNotAllowed : t.auctionsNeedApproval}</p>
-              {!organization && (
-                <ButtonLink chonk variant="outline" href={`/${locale}/seller/verification`}>
-                  {t.sellerVerification}
-                </ButtonLink>
-              )}
-            </>
           ) : (
             <p>{t.unavailable}</p>
           )}
@@ -179,7 +139,7 @@ function Workspace({
               <ul className="le-activity-list">
                 {data.sales.data.items.map((sale) => (
                   <li key={sale.id}>
-                    <bdi>{nameOf(sale.listing_id ?? own.data?.items.find((row) => row.physical_watch_id === sale.watch_id)?.id)}</bdi>
+                    <BidiReference>{sale.id.slice(0, 8)}</BidiReference>
                     <strong>{t[sale.state]}</strong>
                   </li>
                 ))}

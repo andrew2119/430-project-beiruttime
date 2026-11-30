@@ -122,3 +122,15 @@ it('pending responses retain the same command across language change and retry',
   expect(harness.submit.mock.calls[1][0]).toEqual(original);
   expect(nodes(render()).some(node=>node.props.value === 'test-private-secret')).toBe(true);
 });
+it('a proof sends the current password with the code for the exact action, then forgets both', async () => {
+  const render = mounted('proof');
+  enter(render(), COPY.en.password, 'test-password');
+  enter(render(), COPY.en.code, '123456');
+  harness.submit.mockResolvedValueOnce({state: 'proved', proof_id: 'proof_0123456789abcdef', expires_at: '2026-11-29T12:05:00Z', revision: 3});
+  await submit(render());
+  expect(harness.submit.mock.calls[0][0]).toMatchObject({
+    kind: 'prove', current_password: 'test-password', proof: '123456', expected_revision: 2,
+    action: 'seller_payout', record_id: 'test-record', record_revision: 1, organization_id: null,
+  });
+  expect(JSON.stringify(harness.values)).not.toMatch(/test-password|123456/);
+});
