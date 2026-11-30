@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "L17.brand-assessment",
+  "dependencies": [
+    "fastapi",
+    "asyncpg",
+    "httpx",
+    "PyJWT",
+    "pydantic"
+  ],
+  "routes": [
+    "routes.py:router",
+    "jobs.py:router"
+  ],
+  "migrations": [
+    "migrations/L17_0001_brand_assessment.sql"
+  ],
+  "workers": [
+    "dependencies.py:run"
+  ]
+}
