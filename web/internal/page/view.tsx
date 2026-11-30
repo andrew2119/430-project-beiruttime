@@ -22,7 +22,7 @@ export function StartingPage({locale: initialLocale}: {locale:Locale}) {
   const answer = query.data;
   const href = (page:number,mode=request.mode)=>`/${locale}/internal/page?data=${mode}&page=${page}`;
   return <PageFrame><PageHeader title={request.mode === 'worst' ? TEXT.titleAtLimit : t.title} lead={t.lead} count={answer !== undefined ? formatCount(answer.total,locale,t.count,'—') : <Skeleton/>}
-    actions={<Button variant="outline" busy={query.isFetching} onClick={()=>void query.refetch()}>{t.refresh}</Button>}
+    actions={<Button raised variant="outline" busy={query.isFetching} onClick={()=>void query.refetch()}>{t.refresh}</Button>}
     tabs={<Segmented label={t.title} locale={locale} value="start" options={[{value:'start',label:t.start,icon:<Info/>,href:`/${locale}/internal/page`},{value:'components',label:t.components,icon:<Settings/>,href:`/${locale}/internal/components`}]}/>}
     notice={<p className="bt-caption">{t.demo}</p>}/><PageBody>
     <Input id="page-note" label={t.draft} hint={t.draftHint} value={draft} onValueChange={setDraft}/>
@@ -31,7 +31,7 @@ export function StartingPage({locale: initialLocale}: {locale:Locale}) {
       <p role={query.isError ? 'alert' : 'status'} className="bt-page-feedback bt-caption">{query.isError ? t.refreshError : query.isFetching ? t.refreshing : ''}</p>
       <div className="bt-page-tools" data-bt-glance=""><p className="bt-number" role="status">{t.page} {formatNumber(answer.page+1,locale)} {t.of} {formatNumber(answer.pages,locale)}</p><DestinationLink href={href(Math.max(0,answer.page-1))} label={t.previous} icon="watches" path={path} disabled={answer.page === 0 || query.isPlaceholderData}/><DestinationLink href={href(Math.min(answer.pages-1,answer.page+1))} label={t.next} icon="watches" path={path} disabled={answer.page+1 === answer.pages || query.isPlaceholderData}/></div>
       {answer.items.length ? <div className="bt-page-example-grid">{answer.items.map(item=><Card key={item.id}><h2 className="bt-heading">{item.title}</h2><p className="bt-text"><bdi dir="ltr">{item.reference}</bdi></p></Card>)}</div> : <State title={t.empty} body={t.emptyBody}/>}
-    </div></AnswerArrival> : query.isError ? <State kind="error" title={t.error} body={t.errorBody}><Button variant="outline" onClick={()=>void query.refetch()}>{t.retry}</Button></State> : <div role="status" aria-label={t.loading} aria-busy="true"><RowSkeleton/><RowSkeleton/><RowSkeleton/></div>}
+    </div></AnswerArrival> : query.isError ? <State kind="error" title={t.error} body={t.errorBody}><Button raised variant="outline" onClick={()=>void query.refetch()}>{t.retry}</Button></State> : <div role="status" aria-label={t.loading} aria-busy="true"><RowSkeleton/><RowSkeleton/><RowSkeleton/></div>}
     <Card><h2 className="bt-heading">{t.speed}</h2><p className="bt-text">{t.owed}</p><ul className="bt-page-methods">{t.methods.map(method=><li key={method} className="bt-text">{method}</li>)}</ul></Card>
   </PageBody></PageFrame>;
 }

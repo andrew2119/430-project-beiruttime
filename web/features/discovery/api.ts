@@ -5,9 +5,9 @@ import { requestSearch, type SearchState } from './url-state';
 const base='/api/web/v1/catalog/v1/discovery/watches';
 export const discoveryApi = {
   search: (state: SearchState, signal?: AbortSignal) => requestValidated<SearchPage>(`${base}?${requestSearch(state)}`,{signal}),
-  sellerListings: (id: string, cursor: string, signal?: AbortSignal, limit?: number) => request<SearchPage>(`${base}?${new URLSearchParams({seller_id:id,cursor,...(limit?{limit:String(limit)}:{})})}`,{signal}),
+  sellerListings: (id: string, cursor: string, signal?: AbortSignal, limit?: number) => requestValidated<SearchPage>(`${base}?${new URLSearchParams({seller_id:id,cursor,...(limit?{limit:String(limit)}:{})})}`,{signal}),
   // The first page of what a business has on sale now, asked by its business record.
-  dealerListings: (business: string, signal?: AbortSignal) => request<{items:{id:string}[]}>(`/api/web/v1/catalog/v1/discovery/sellers/dealer/${encodeURIComponent(business)}/listings`,{signal}),
+  dealerListings: (business: string, signal?: AbortSignal) => requestValidated<{items:{id:string}[]}>(`/api/web/v1/catalog/v1/discovery/sellers/dealer/${encodeURIComponent(business)}/listings`,{signal}),
   // Identity answers which of these ids has a public seller page, or none; an id it has no page for is never refused.
   sellerPage: (ids: {business?: string; account?: string}, signal?: AbortSignal) => request<SellerPageAnswer>(`/api/web/v1/identity/v1/public-seller-pages?${new URLSearchParams(Object.entries(ids).filter((entry): entry is [string,string] => !!entry[1]))}`,{signal}),
   detail: (id: string, signal?: AbortSignal) => request<WatchDetail>(`${base}/${encodeURIComponent(id)}`,{signal}),

@@ -1,18 +1,17 @@
 "use client";
 
 import * as React from "react";
+import { typedKeyboard } from "./foundation/fields";
 import { cn } from "./utils";
 
-function Input({ className, ...props }: React.ComponentProps<"input">) {
-  return (
-    <input
-      className={cn(
-        "ui-input",
-        className,
-      )}
-      {...props}
-    />
-  );
+/** The older bare input, kept for pages awaiting rebuild. It asks the phone for the same
+ * keyboard as the foundation field (an identifier keyboard for email and link fields, the
+ * search key on a search field) and keeps the `ui-input` hook those pages style. */
+function Input({ className, type, identifier, ...props }: React.ComponentProps<"input"> & {
+  /** A handle, link, email, reference or code: no capital, autocorrect or spelling marks. */
+  identifier?: boolean;
+}) {
+  return <input type={type} {...typedKeyboard(type, identifier)} className={cn("ui-input", className)} {...props} />;
 }
 
 export { Input };

@@ -41,20 +41,20 @@ function Records({scope}: {scope:string}) {
   async function refresh() {const result = await query.refetch(); if (!result.isError) setOpenError(false);}
   const move = (next:number)=>{setOpenError(false); replacePageQuery({offset:String(next)});};
   return <PageFrame><PageHeader title={t.title} lead={t.intro} count={list.data && !error && !openError ? `${t.total}: ${formatNumber(list.data.total,locale)}` : undefined}
-    actions={<Button variant="outline" busy={query.isFetching} onClick={()=>void refresh()}>{t.refresh}</Button>}/><PageBody>
-    {requested !== null && <ButtonLink href={`/${locale}/notification-email`}>{t.back}</ButtonLink>}
-    {requested !== null && !operation ? <State kind="error" title={t.invalid} body={t.invalidBody}/> : openError ? <State kind="error" title={t.denied} body={t.deniedBody}><Button onClick={()=>void refresh()}>{t.retry}</Button></State> : error ? <State kind="error" title={denied?t.denied:t.error} body={denied?t.deniedBody:t.errorBody}><Button onClick={()=>void query.refetch()}>{t.retry}</Button></State> : records ? <AnswerArrival view="transaction-email"><div className="transaction-email-records">
+    actions={<Button raised variant="outline" busy={query.isFetching} onClick={()=>void refresh()}>{t.refresh}</Button>}/><PageBody>
+    {requested !== null && <ButtonLink raised href={`/${locale}/notification-email`}>{t.back}</ButtonLink>}
+    {requested !== null && !operation ? <State kind="error" title={t.invalid} body={t.invalidBody}/> : openError ? <State kind="error" title={t.denied} body={t.deniedBody}><Button raised onClick={()=>void refresh()}>{t.retry}</Button></State> : error ? <State kind="error" title={denied?t.denied:t.error} body={denied?t.deniedBody:t.errorBody}><Button raised onClick={()=>void query.refetch()}>{t.retry}</Button></State> : records ? <AnswerArrival view="transaction-email"><div className="transaction-email-records">
       {records.length ? records.map(record=><RecordCard key={record.operation_id} record={record} locale={locale} opening={opening} open={()=>void open(record)}/>) : <State title={t.empty} body={t.emptyBody}/>}
-      {requested === null && list.data && <nav aria-label={t.title} className="transaction-email-pagination"><Button variant="outline" disabled={offset===0||query.isFetching} onClick={()=>move(Math.max(0,offset-20))}>{t.previous}</Button><Button variant="outline" disabled={offset+20>=list.data.total||query.isFetching} onClick={()=>move(offset+20)}>{t.next}</Button></nav>}
+      {requested === null && list.data && <nav aria-label={t.title} className="transaction-email-pagination"><Button raised variant="outline" disabled={offset===0||query.isFetching} onClick={()=>move(Math.max(0,offset-20))}>{t.previous}</Button><Button raised variant="outline" disabled={offset+20>=list.data.total||query.isFetching} onClick={()=>move(offset+20)}>{t.next}</Button></nav>}
     </div></AnswerArrival> : <div role="status" aria-label={t.loading} aria-busy="true"><RowSkeleton/><RowSkeleton/></div>}
     {opening && <p role="status" className="bt-text">{t.opening}</p>}
 
-    <ButtonLink href={`/${locale}/inbox`}>{locale==='ar'?'فتح الصندوق الخاص':'Open private inbox'}</ButtonLink>
+    <ButtonLink raised href={`/${locale}/inbox`}>{locale==='ar'?'فتح الصندوق الخاص':'Open private inbox'}</ButtonLink>
   </PageBody></PageFrame>;
 }
 export default function TransactionEmailPage() {
   const session = useSession(), state = useSessionState(), locale = useLocale(), t = copy[locale];
-  if (!usesFoundationShell('/notification-email')) return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody><State kind="error" title={t.error} body={t.errorBody}><Button onClick={()=>window.location.reload()}>{t.retry}</Button><ButtonLink href={`/${locale}/inbox`}>{locale==='ar'?'فتح الصندوق الخاص':'Open private inbox'}</ButtonLink></State></PageBody></PageFrame>;
+  if (!usesFoundationShell('/notification-email')) return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody><State kind="error" title={t.error} body={t.errorBody}><Button raised onClick={()=>window.location.reload()}>{t.retry}</Button><ButtonLink raised href={`/${locale}/inbox`}>{locale==='ar'?'فتح الصندوق الخاص':'Open private inbox'}</ButtonLink></State></PageBody></PageFrame>;
   if (session) return <Records key={session.access_fingerprint} scope={session.access_fingerprint}/>;
-  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>{state==='restoring' ? <div role="status" aria-label={t.loading}><RowSkeleton/></div> : <State kind="error" title={state==='unavailable'?t.error:t.denied} body={state==='unavailable'?t.errorBody:t.deniedBody}><ButtonLink href={`/${locale}/account`}>{t.signIn}</ButtonLink><Button onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></State>}</PageBody></PageFrame>;
+  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>{state==='restoring' ? <div role="status" aria-label={t.loading}><RowSkeleton/></div> : <State kind="error" title={state==='unavailable'?t.error:t.denied} body={state==='unavailable'?t.errorBody:t.deniedBody}><ButtonLink raised href={`/${locale}/account`}>{t.signIn}</ButtonLink><Button raised onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></State>}</PageBody></PageFrame>;
 }

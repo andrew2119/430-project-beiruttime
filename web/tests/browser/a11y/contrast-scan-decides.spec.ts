@@ -1,28 +1,33 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { openRoute, PAGE_ROUTES } from '../helpers/page-routes';
 
 /**
  * The contrast scan must decide. When the scanner meets one computed colour it
  * cannot read, it reports its whole contrast rule as undecided with an error:
  * no failures and no passes, so a page in that state passes with nothing
- * checked. Each page here, in each theme, must come back without an error,
- * with text it judged and with no failures.
+ * checked. Every page the app serves, in both languages and both themes, as a
+ * visitor meets it, must come back without an error, with text it judged and
+ * with no failures.
  */
 
 const THEMES = ['light', 'dark'] as const;
-const PAGES = ['/en/watches', '/ar/watches', '/en/settings'] as const;
+const LOCALES = ['en', 'ar'] as const;
 
-for (const path of PAGES) for (const theme of THEMES) {
-  test(`${path} in ${theme}: the contrast scan decides and finds nothing under 4.5:1`, async ({ page, baseURL }) => {
+for (const route of PAGE_ROUTES) for (const locale of LOCALES) for (const theme of THEMES) {
+  test(`/${locale}${route} in ${theme}: the contrast scan decides and finds nothing under 4.5:1`, async ({ page, baseURL }) => {
+    // A dynamic route opens its parent page first to find a real link.
+    test.setTimeout(Math.max(test.info().timeout, 60_000));
     await page.context().addCookies([{ name: 'bt-theme', value: theme, url: baseURL! }]);
-    await page.goto(path);
+    await openRoute(page, locale, route);
     await page.evaluate(() => document.fonts.ready);
     // Scan the page at rest, as a person reads it: once its loading placeholders are gone
     // and nothing is still drawing in, since text mid-way through a fade or a colour change
     // reads as low contrast. Endless pulses and scroll-linked effects never finish, so they
     // do not count as drawing in.
     await expect.poll(() => page.evaluate(async () => {
-      if (document.querySelector('[aria-busy="true"], .pg-skeleton, .bt-skeleton')) return -1;
+      // The component board shows loading placeholders as specimens; only real loading counts.
+      if (document.querySelector(':is([aria-busy="true"], .pg-skeleton, .bt-skeleton, .bt-row-skeleton):not([data-component] *)')) return -1;
       const drawing = () => document.getAnimations().filter(animation => animation.playState === 'running' && animation.timeline === document.timeline && animation.effect?.getTiming().iterations !== Infinity);
       const first = drawing();
       await Promise.all(first.map(animation => animation.finished.catch(() => undefined)));

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { AnimatedList } from "./foundation/animated-list";
 import { Button } from "./button";
+import { Button as FoundationButton } from "./foundation/button";
 import { cn } from "./utils";
 
 /**
@@ -72,14 +73,16 @@ export function FilterChips({
         {(chip) => (
           <span className="ui-filter-chip">
             {chip.label}
-            <button
-              type="button"
+            <FoundationButton
+              raised
+              variant="ghost"
+              size="icon-sm"
               className="ui-filter-chip-x"
               aria-label={labels.remove(chip.label)}
               onClick={() => onRemove(chip.key)}
             >
               <X aria-hidden />
-            </button>
+            </FoundationButton>
           </span>
         )}
       </AnimatedList>

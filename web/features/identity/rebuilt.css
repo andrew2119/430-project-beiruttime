@@ -4,6 +4,6 @@
 .account-grid :is(p,bdi,h2){overflow-wrap:anywhere}
 .account-actions{display:flex;flex-wrap:wrap;gap:var(--ds-space-2)}
 .account-feedback{display:grid;gap:var(--ds-space-2);overflow-wrap:anywhere}
-.account-file{display:grid;gap:var(--ds-space-2);min-inline-size:0}
-.account-file input{max-inline-size:100%;min-block-size:var(--ds-hit-target);font-size:1rem;color:var(--foreground)}
+.account-file{display:grid;gap:var(--bt-space-2);min-inline-size:0;overflow-wrap:anywhere;color:var(--bt-foreground);font-size:var(--bt-text-small);font-weight:var(--bt-weight-strong);line-height:var(--bt-leading-body)}
+.account-file input{max-inline-size:100%;min-block-size:var(--bt-hit-target);font-size:max(1rem,16px);font-weight:400;color:var(--bt-foreground)}
 @media(max-width:850px){.account-grid{grid-template-columns:minmax(0,1fr)}}

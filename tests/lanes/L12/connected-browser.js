@@ -66,7 +66,7 @@ if(CONTEXT.width===1280) {
   await until(()=>document.querySelector('.auction-bid-panel')?.textContent.includes('Bid confirmed'),'Lost-response reconciliation');
   if(!await page.eval(()=>window.__l12LostResponse))throw new Error('Network fault was not exercised');
   await page.open(watchRoute);
-  await until(()=>document.querySelectorAll('.live-auction-history [role=listitem]').length===1,'Fresh-page authoritative bid history');
+  await until(()=>document.querySelectorAll('.live-auction-history-row').length===1,'Fresh-page authoritative bid history');
 }
 await matrix(statusRoute,'buyer-fixed-policy');
 await page.open(CONTEXT.origin+'/en'+statusRoute);

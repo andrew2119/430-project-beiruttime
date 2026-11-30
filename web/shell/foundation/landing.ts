@@ -8,6 +8,7 @@ import { sellerApplicationRead } from '@/features/identity/reads';
 import { usePageRead } from '@/lib/page-speed/read';
 import { useLocale } from '@/shell/locale-context';
 import { PageLoading } from '@/shell/foundation/page';
+import type { Back } from '@/shell/foundation/back';
 
 /** The pages a person can land on, each named as its sidebar entry names it. */
 export const LANDING_PAGES = {
@@ -78,11 +79,8 @@ export function useLanding(): Landing | null {
 }
 /** The address of a landing in the reader's language. */
 export const landingHref = (locale: Locale, landing: Landing) => `/${locale}${landing.path}`;
-/** The words for a link back to a landing page, named for the page it opens. */
-export const backToLanding = (locale: Locale, landing: Landing) => {
-  const name = LANDING_PAGES[landing.page].name[locale];
-  return locale === 'ar' ? `العودة إلى ${name}` : `Back to ${name.toLowerCase()}`;
-};
+/** The way back to a landing page, named for the page it opens. */
+export const landingBack = (locale: Locale, landing: Landing): Back => ({ href: landingHref(locale, landing), place: LANDING_PAGES[landing.page].name[locale] });
 const WAITING = { en: 'Loading page', ar: 'جارٍ تحميل الصفحة' } as const;
 
 /** The bare address: the shared loading frame while the answer is pending,
