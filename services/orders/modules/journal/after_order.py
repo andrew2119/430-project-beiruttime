@@ -190,3 +190,20 @@ async def reviewable_purchases(tx, buyer_id):
         "source_revision": row["source_revision"], "quote_revision": row["quote_revision"],
         "policy_revision": RELEASE_POLICY_REVISION,
     } for row in rows]
+
+
+async def completed_sales(tx, seller_id):
+    """A shop's released watch sales, by the same rules as released_purchase. Never a buyer, order or price."""
+    rows = await tx.fetch(
+        """SELECT w.listing_id,p.posted_at
+        FROM l08_orders o
+        JOIN l08_watches w ON w.id=o.watch_id
+        JOIN l13_money_operations m ON m.order_id=o.id AND m.kind='release' AND m.state='confirmed'
+        JOIN l13_journal_postings p ON p.movement_id=m.id
+        WHERE (o.seller_id=$1 OR o.organization_id=$1) AND o.order_kind='sale' AND w.listing_id IS NOT NULL
+        AND (m.request->'release_amounts'->>'transfer_minor')::bigint>0
+        AND NOT EXISTS(SELECT 1 FROM l13_money_reconciliations r WHERE r.order_id=o.id)
+        ORDER BY p.posted_at DESC,o.id LIMIT $2""",
+        seller_id, LIMIT,
+    )
+    return [{"listing_id": str(row["listing_id"]), "released_at": row["posted_at"]} for row in rows]

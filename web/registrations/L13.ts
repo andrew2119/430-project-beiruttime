@@ -25,6 +25,7 @@ export default {
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/order-changes/:id/answer',methods:['POST'],roles:['buyer',...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/receipts',methods:['GET'],roles:['buyer',...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/releases/reviewable',methods:['GET'],roles:['buyer']},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/sellers/:id/completed-sales',methods:['GET'],roles:['public']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/refunds',methods:['GET'],roles:['buyer','operator']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/refunds/:id',methods:['POST'],roles:['operator']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/payout-recipients',methods:['GET','POST'],roles:['private_seller']},
