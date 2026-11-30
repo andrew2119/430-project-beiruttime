@@ -25,7 +25,7 @@ export default function DisputesScreen() {
   const reviewer = !!session?.principal.permissions.includes(REVIEW);
   const view:View = picked === 'reviewing' && !reviewer ? 'buying' : picked;
   const views = [{value:'buying',label:t.buying,icon:<ShoppingBag/>},{value:'selling',label:t.selling,icon:<Store/>},...(reviewer ? [{value:'reviewing',label:t.reviewing,icon:<Eye/>}] : [])];
-  const tabs = session ? <Segmented label={t.views} locale={locale} value={view} disabled={frozen} options={views} onValueChange={value=>setPicked(value as View)}/> : undefined;
+  const tabs = session ? <Segmented className="disputes-views" label={t.views} locale={locale} value={view} disabled={frozen} options={views} onValueChange={value=>setPicked(value as View)}/> : undefined;
   return <PageFrame><PageHeader title={t.title} lead={t.intro} tabs={tabs}/><PageBody>
     {session ? <Access key={`${session.access_fingerprint}:${view}`} scope={session.access_fingerprint} view={view} freeze={setFrozen}/> :
       status === 'restoring' ? <PageLoading label={t.loading}/> :
