@@ -1,14 +1,14 @@
 {
- "title":"Review a material job change","intro":"Changed work stays paused until a durable hold and fresh scope decisions are confirmed.",
- "loading":"Loading the current change…","empty":"Until it is, open a job by its reference on the Authorized work page.",
- "jobsIntro":"Jobs your business has accepted. Open one to review a change to its agreed work.","guest":"Sign in as staff to see your business's jobs","signIn":"Sign in","restoring":"Checking your sign-in","listUnavailable":"Your job list is not available yet","find":"Find a job by reference",
- "unavailable":"The current change is unavailable. Retry this same reference; work is not confirmed to resume.",
- "denied":"Access is unavailable for this identity or business. Return to your job record.",
- "retry":"Check again","pending_hold":"Waiting for the durable Orders hold. The old scope remains paused.",
- "awaiting_reapproval":"Hold confirmed. Review the new assessment, quote, eligibility and brand decision in your job record before accepting.",
- "pending_resume":"Acceptance is retained. Waiting for Orders to confirm the exact new bindings.",
- "reapproved":"Orders acknowledged the new bindings. Check the job record for current work authorization.",
- "reference":"Action reference","revision":"Revision","next":"Responsible operator review due","open":"Return to jobs",
- "reason":"Reason for the change","start":"Request a hold","accept":"Accept the reviewed changed scope","confirm":"Confirm the exact reviewed scope and amount","cancel":"Cancel",
- "private":"Current private scope must be loaded from the job record. This page does not infer acceptance from an old quote."
+ "title":"Review a change to a job","intro":"Work on a changed job stays paused until the pause is recorded and the new work and price are accepted.",
+ "loading":"Loading the current change…","empty":"Changes open from a job on the Care jobs page.",
+ "jobsIntro":"Jobs your business has accepted. Open one to review a change to its agreed work.","guest":"Sign in as staff to see your business's jobs","signIn":"Sign in","restoring":"Checking your sign-in","listUnavailable":"Open a change from one of your jobs","find":"Go to care jobs",
+ "unavailable":"This change cannot be shown right now. Check again; work stays paused until it is confirmed.",
+ "denied":"This account cannot open this change. Go back to your jobs.",
+ "retry":"Check again","pending_hold":"Waiting for the pause to be recorded. The agreed work stays paused. Check again shortly.",
+ "awaiting_reapproval":"Work is paused. Waiting for your team: check the new findings, price, eligibility and any brand answer on the job, then accept.",
+ "pending_resume":"Your acceptance is saved. Waiting for the order to take the new work. Check again shortly.",
+ "reapproved":"The new work is confirmed. Open the job to see whether work can start again.",
+ "reference":"Change reference","revision":"Revision","next":"Next check due","open":"Back to jobs",
+ "reason":"Why the work needs to change","start":"Pause work for this change","accept":"Accept the changed work","confirm":"Confirm the work and the amount","cancel":"Cancel",
+ "private":"Open this page from a job to see its current details. An earlier price never counts as accepted."
 }
