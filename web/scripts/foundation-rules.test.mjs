@@ -47,6 +47,9 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 
 // Sources released from the frozen list to their owners; each leaves it for good.
 const RELEASED = ['web/styles/base.css', 'web/styles/motion.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
+// Sources deleted outright; each leaves the list together with its file.
+const REMOVED = ['web/styles/sidebar.css', 'web/styles/tabs.css'];
+const GONE = [...RELEASED, ...REMOVED];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
 const LEGACY_FOLDERS = ['packages/ui/src', 'web/styles', 'web/shell/primitives.tsx'];
@@ -55,13 +58,13 @@ test('legacy components and styles keep exact reviewed bytes across the single m
   const inventory = JSON.parse(readFileSync(join(ROOT, LEGACY_UI_INVENTORY), 'utf8'));
   // Legacy means a source main already held before the foundation began; canonical sources added since are not frozen.
   const legacy = new Set(treeAt(CLEANUP_BASE));
-  const paths = treeAt('main').filter(file => legacy.has(file) && !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...RELEASED].includes(file));
+  const paths = treeAt('main').filter(file => legacy.has(file) && !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...GONE].includes(file));
   assert.deepEqual(Object.keys(inventory), paths);
   for (const file of paths) {
     assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
   }
   const original = JSON.parse(git('show',`${CLEANUP_FOUNDATION}:${LEGACY_UI_INVENTORY}`));
-  assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !RELEASED.includes(file)));
+  assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !GONE.includes(file)));
   const reviewed = reviewedRecord(ROOT, LEGACY_UI_INVENTORY);
   assert.ok(reviewed, 'the legacy inventory is its reviewed re-record or a later copy of it');
   const before = JSON.parse(git('show', `${reviewed.commit ? `${reviewed.commit}^` : 'HEAD'}:${LEGACY_UI_INVENTORY}`));
@@ -71,10 +74,10 @@ test('legacy components and styles keep exact reviewed bytes across the single m
     assert.equal(hashSource(git('show',`${CLEANUP_FOUNDATION}:${file}`)),original[file]);
     assert.equal(git('show',`${CLEANUP_FOUNDATION}:${file}`),git('show',`${CLEANUP_BASE}:${file}`));
     assert.equal(before[file],cleanupBoundaryHash(file,original[file]));
-    if (!RE_RECORDED.includes(file) && !RELEASED.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
+    if (!RE_RECORDED.includes(file) && !GONE.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
   }
   assert.deepEqual(Object.keys(reviewed.data).filter(file => reviewed.data[file] !== before[file]), RE_RECORDED);
-  for (const file of RE_RECORDED) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
+  for (const file of RE_RECORDED.filter(file => !GONE.includes(file))) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
   assert.deepEqual(legacyUiIssues(ROOT), []);
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   try {

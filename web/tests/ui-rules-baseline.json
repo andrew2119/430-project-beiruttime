@@ -409,15 +409,6 @@
       "bt-motion-literal": 13
     }
   },
-  "web/styles/tabs.css": {
-    "sha256": "62e06595476928f357102ea23716cf4ed484ab3a64bce2d951dcf4c1953e6fdf",
-    "counts": {
-      "bt-force-priority": 1,
-      "bt-stack-escape": 7,
-      "bt-reflow-motion": 20,
-      "bt-motion-literal": 21
-    }
-  },
   "web/styles/ui.css": {
     "sha256": "027a7499ff378a7fb4cf6912cefc6ace80653d075371836f6a5fedbc85b24bd3",
     "counts": {

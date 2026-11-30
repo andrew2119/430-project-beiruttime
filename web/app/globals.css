@@ -24,5 +24,4 @@
 @import "../styles/page-header.css" layer(components);
 @import "../styles/settings.css" layer(components);
 @import "../styles/sticky.css" layer(components);
-@import "../styles/tabs.css" layer(components);
 @import "../styles/ar.css";
