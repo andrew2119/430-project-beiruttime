@@ -24,11 +24,11 @@ if (!SIZES[size] || !['en', 'ar'].includes(language) || !out) {
 // journey: further pages the user journeys name.
 const PAGES = {
     guest: ['', '/watches', '/watches?q=Omega', '/search?q=Omega', '/image-credits', '/business', '/services',
-        '/prices', '/customize', '/auction-policy', '/help', '/questions', '/about', '/settings', '/account'],
+        '/prices', '/customize', '/sell', '/auction-policy', '/help', '/questions', '/about', '/settings', '/account'],
     account: ['/buyer', '/inbox', '/buying', '/checkout', '/offers', '/custom-requests', '/brand-quotes',
         '/repair-quotes', '/consent', '/account/security', '/seller/verification', '/seller/dashboard',
         '/seller/listings', '/seller/auctions', '/seller/withdrawals', '/seller/payout-recipient',
-        '/seller/lifecycle', '/business/contacts', '/business/membership', '/business/review-history',
+        '/seller/lifecycle', '/business/contacts', '/business/appointments', '/business/cleaning', '/business/membership', '/business/review-history',
         '/business-intake', '/business/customizations', '/business/work', '/operations/dashboard',
         '/operations/verification', '/operations/moderation', '/operations/audit',
         '/operations/auction-exceptions', '/operations/inspections'],
