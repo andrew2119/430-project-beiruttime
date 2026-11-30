@@ -34,6 +34,12 @@
       "packages/ui/src/header-tabs.tsx": {
         "raw-button": 1
       },
+      "web/app/(browse)/watches/page.tsx": {
+        "root-import": 1
+      },
+      "web/app/(image-credits)/image-credits/page.tsx": {
+        "root-import": 1
+      },
       "web/features/listing-editor/editor.tsx": {
         "root-import": 1
       }
