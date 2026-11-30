@@ -110,6 +110,14 @@
 @media (max-width:850px) {
  .discovery-desktop-only { display:none; }
  .discovery-phone-only { display:block; }
+ /* The search box takes the full width; its two buttons share the row under it. */
+ .discovery-filter-content { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .discovery-search-row { display:contents; }
+ .discovery-search { grid-column:1/-1; }
+ .discovery-filter-content > .discovery-phone-only { display:grid; }
+ /* The visitor card keeps its steps apart from the words above, in rows of one height. */
+ .discovery-guest nav { margin-block-start:var(--ds-gap-group); }
+ .discovery-steps { grid-auto-rows:1fr; }
  .discovery-refine input { font-size:1rem; }
  .discovery-compare-dock { inset-block-end:var(--ds-space-3); }
  .discovery-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
