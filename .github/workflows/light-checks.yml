@@ -221,6 +221,34 @@ jobs:
           overwrite: true
           if-no-files-found: ignore
 
+  build:
+    name: web build
+    needs: plan
+    if: needs.plan.outputs.web == 'true' || needs.plan.outputs.services != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - name: Fetch this workflow's CI files
+        if: inputs.pr
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-self
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Use this workflow's CI files
+        if: inputs.pr
+        run: |
+          if [ -e .github ]; then mv .github "$RUNNER_TEMP/tested-github"; fi
+          mv .ci-self/.github .github && mv .ci-self "$RUNNER_TEMP/ci-self"
+      - uses: ./.github/actions/node-env
+      - name: Production web build
+        run: pnpm --fail-if-no-match --filter beirut-time-web build
+
   vitest:
     name: web tests (${{ matrix.shard }}/4)
     needs: plan
@@ -268,7 +296,7 @@ jobs:
 
   verify:
     name: every reached test ran
-    needs: [plan, services, lanes, web, vitest]
+    needs: [plan, services, lanes, web, build, vitest]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
