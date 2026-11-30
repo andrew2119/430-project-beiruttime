@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePagedRead } from "@/lib/page-speed/read";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button, State } from "@beirut-time/ui";
+import { State } from "@beirut-time/ui";
 import { LayoutDashboard, Plus } from "lucide-react";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { ListingSkeleton } from "./row-skeleton";
@@ -13,7 +13,7 @@ import { copy } from "./copy";
 import { sellerListingsPagesRead } from "./reads";
 import { Failure, ListingCards } from "./components";
 import { signInHref, useSession, useSessionState } from "@/features/identity/session";
-import { ButtonLink as SignInLink, State as SignInState } from "@beirut-time/ui/foundation";
+import { Button, ButtonLink as SignInLink, State as SignInState } from "@beirut-time/ui/foundation";
 
 export default function ListingsView() {
   const access = useAccessContext(),
@@ -112,7 +112,7 @@ function ListingIndex({
       ) : (
         query.data && (
           <State title={t.empty} body={t.emptyBody}>
-            <Button chonk onClick={() => void create()} disabled={busy}>
+            <Button raised onClick={() => void create()} disabled={busy}>
               <Plus aria-hidden="true" />{t.newListing}
             </Button>
           </State>
@@ -121,6 +121,7 @@ function ListingIndex({
       {query.hasNextPage && (
         <div className="le-pager">
           <Button
+            raised
             variant="outline"
             disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}

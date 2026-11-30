@@ -1,6 +1,5 @@
 'use client';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Button as RootButton, Card as RootCard } from '@beirut-time/ui';
 import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, Skeleton, State } from '@beirut-time/ui/foundation';
 import type { SlotContext } from '@/registry-types';
 import { useSession, useSessionState } from '@/features/identity/session';
@@ -67,8 +66,7 @@ export default function PrebidSlot({resourceId,locale,standalone=false}:PrebidPr
     </Card>;
   }
   if(!lot)return null;
-  // The watch page keeps the look of its other panels until that page moves to the foundation as a whole.
-  return <RootCard className="auction-policy-panel"><h2>{t.title}</h2><p>{t.excluded}</p>
-    {!!owner&&(mine.isPending?<p role="status">{t.loading}</p>:mine.isError?<State kind="error" title={t.history} body={t.unavailable}><RootButton chonk size="sm" onClick={()=>void mine.refetch()}>{t.retry}</RootButton></State>:outcome)}
-  </RootCard>;
+  return <Card className="auction-policy-panel"><CardHead title={t.title}/><p className="bt-description">{t.excluded}</p>
+    {!!owner&&(mine.isPending?loading:mine.isError?<Failed headingLevel={3} title={t.history} body={t.unavailable} retry={mine.refetch} t={t}/>:outcome)}
+  </Card>;
 }

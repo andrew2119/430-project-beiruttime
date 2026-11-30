@@ -82,7 +82,7 @@ export default function Memberships() {
     {mine.data && (owned.length ? <Card><form className="business-form" onSubmit={event => {
       event.preventDefault(); if (busy) return; setPage(1); setPerson(null); setBusiness(text(new FormData(event.currentTarget),'business'));
     }}><Select name="business" label={t.ownedBusiness} options={owned.map(item => ({value:item.id,label:businessLabel(item.name,locale)}))} />
-      <Button type="submit" disabled={busy}>{t.openStaff}</Button></form></Card>
+      <Button raised type="submit" disabled={busy}>{t.openStaff}</Button></form></Card>
       // The platform team changes access with the tool below, so the owner advice is not for them.
       : !platformTeam && <State title={t.noOwnedBusiness} body={t.noOwnedBusinessHelp} />)}
     {business && <Button raised variant="outline" disabled={busy} onClick={() => void query.refetch()}>{t.reload}</Button>}

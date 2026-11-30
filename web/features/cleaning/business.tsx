@@ -82,9 +82,9 @@ function Requests({fingerprint,organization}:{fingerprint:string;organization:st
     <div className="cleaning-column">
       {sending.step === 'saved' && <p className="notice" role="status">{sending.kind === 'quote' ? t.saved : t.approved}</p>}
       {sending.step === 'refused' && <p className="notice" role="alert">{sending.message}</p>}
-      {sending.step === 'unsure' && <div className="notice" role="alert"><p>{t.unsure}</p><Button onClick={()=>void send(sending.send)}>{t.sendAgain}</Button></div>}
+      {sending.step === 'unsure' && <div className="notice" role="alert"><p>{t.unsure}</p><Button raised onClick={()=>void send(sending.send)}>{t.sendAgain}</Button></div>}
       {!requests.data.offers && <div className="notice" role="status"><p>{t.notOffered}</p>
-        <ButtonLink variant="outline" href={`/${locale}/services`}>{t.editProfile}</ButtonLink></div>}
+        <ButtonLink raised variant="outline" href={`/${locale}/services`}>{t.editProfile}</ButtonLink></div>}
       {requests.data.items.length === 0 ? requests.data.offers && <State title={t.noneTitle} body={t.noneBody}/>
       : <div className="cleaning-grid">{requests.data.items.map(item=><RequestCard
           key={`${item.request_id}:${item.revision}:${item.quote?.quote_id ?? ''}`} item={item} viewer={requests.data!.viewer_id}

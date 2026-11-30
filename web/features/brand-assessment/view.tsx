@@ -120,10 +120,10 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
   return <Shell embedded={embedded} title={t.title} lead={t.lead}>
     {picker}
     {!initialSubject && <><Input label={t.request} value={draft.request} onValueChange={request => setDraft({ ...draft, request })}/>
-    <Button disabled={busy || status === 'pending' || status === 'unavailable' || !draft.request.trim() || draft.request.length > 100} onClick={() => { if (subject !== draft.request.trim()) setDraft({ request: draft.request.trim(), parts: '', limitations: '', basis: '', reason: '' }); setSubject(draft.request.trim()); setResult(null); setStatus('idle'); setOperation(null); }}>{t.open}</Button></>}
+    <Button raised disabled={busy || status === 'pending' || status === 'unavailable' || !draft.request.trim() || draft.request.length > 100} onClick={() => { if (subject !== draft.request.trim()) setDraft({ request: draft.request.trim(), parts: '', limitations: '', basis: '', reason: '' }); setSubject(draft.request.trim()); setResult(null); setStatus('idle'); setOperation(null); }}>{t.open}</Button></>}
     {!subject && <State title={t.empty} body={t.emptyBody}/>}
     {read.isLoading && <PageLoading label={t.loading}/>}
-    {read.isError && <State kind="error" title={readDenied ? t.denied : t.unavailable} body={readDenied ? t.deniedBody : t.recovery}><Button onClick={() => void read.refetch()}>{t.retry}</Button></State>}
+    {read.isError && <State kind="error" title={readDenied ? t.denied : t.unavailable} body={readDenied ? t.deniedBody : t.recovery}><Button raised onClick={() => void read.refetch()}>{t.retry}</Button></State>}
     {current && !read.isError && <>
       <p>{t.status}: {t[current.state as keyof typeof t] ?? t.missing}</p>
       {current.next_review_at && <p>{t.review}: <bdi>{formatDateTime(current.next_review_at, locale)}</bdi></p>}
@@ -133,19 +133,19 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
       {current.escalation_at && <p>{t.escalation}: <bdi>{formatDateTime(current.escalation_at, locale)}</bdi></p>}
       {current.pending_reason && current.operation_id && <State title={t.pending} body={t.pendingBody}>
         {!embedded && <p className="bt-text">{t.operation}: <bdi>{current.operation_id}</bdi></p>}
-        <Button disabled={busy} onClick={() => void recoverOperation()}>{t.retry}</Button>
+        <Button raised disabled={busy} onClick={() => void recoverOperation()}>{t.retry}</Button>
       </State>}
       <SavedAssessment current={current} embedded={embedded}/>
       <Select label={t.feasibility} value={feasibility} onValueChange={value => setFeasibility(value as Feasibility)}
         options={(['feasible', 'incompatible', 'parts_unavailable', 'manual'] as const).map(value => ({ value, label: t[value] }))}
         messages={{ ...selectMessages(t), placeholder: t.feasibility }}/>
       {(['parts', 'limitations', 'basis', 'reason'] as const).map(key => <Textarea key={key} label={t[key]} value={draft[key]} onValueChange={value => setDraft({ ...draft, [key]: value })}/>)}
-      {(['claim', 'assess', 'release'] as const).map(kind => <Button key={kind} disabled={blocked} onClick={() => act(kind)}>{t[kind]}</Button>)}
+      {(['claim', 'assess', 'release'] as const).map(kind => <Button raised key={kind} disabled={blocked} onClick={() => act(kind)}>{t[kind]}</Button>)}
     </>}
     {operation && !embedded && <p className="bt-text">{t.operation}: <bdi>{operation.operation_id}</bdi></p>}
     {status !== 'idle' && <State kind={status === 'stale' ? 'error' : 'empty'} title={t[status]} body={status === 'saved' ? t.savedBody : status === 'pending' ? t.pendingBody : status === 'stale' ? t.staleBody : status === 'invalid' ? t.invalidBody : t.recovery}>
-      {(status === 'pending' || status === 'unavailable') && operation && <Button disabled={busy} onClick={() => void send(operation)}>{t.retry}</Button>}
-      {(status === 'stale' || status === 'saved') && <Button onClick={() => { setResult(null); setStatus('idle'); void read.refetch(); }}>{t.reload}</Button>}
+      {(status === 'pending' || status === 'unavailable') && operation && <Button raised disabled={busy} onClick={() => void send(operation)}>{t.retry}</Button>}
+      {(status === 'stale' || status === 'saved') && <Button raised onClick={() => { setResult(null); setStatus('idle'); void read.refetch(); }}>{t.reload}</Button>}
     </State>}
   </Shell>;
 }

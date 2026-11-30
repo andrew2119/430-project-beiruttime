@@ -2,6 +2,7 @@
 
 import "./globals.css";
 import { useEffect } from "react";
+import { Button } from "@beirut-time/ui/foundation";
 
 /**
  * Last-resort boundary for an error in the ROOT layout itself. It replaces
@@ -43,22 +44,9 @@ export default function GlobalError({
               {error.digest ? ` Reference: ${error.digest}` : ""}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={reset}
-            style={{
-              font: "inherit",
-              fontWeight: "var(--ds-weight-strong)",
-              padding: "0.5rem 1rem",
-              borderRadius: "var(--ds-radius-chonk)",
-              border: 0,
-              background: "var(--primary)",
-              color: "var(--primary-foreground)",
-              cursor: "pointer",
-            }}
-          >
+          <Button raised onClick={reset}>
             Reload · حاول مجدداً
-          </button>
+          </Button>
         </main>
       </body>
     </html>

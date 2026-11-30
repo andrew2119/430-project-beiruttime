@@ -3,6 +3,7 @@
 import { createContext, useContext, useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import * as Primitive from '@radix-ui/react-dialog';
 import { cn } from './utils';
+import { Button } from './foundation/button';
 import { markMotionInput } from './motion-tokens';
 import { Dialog as Window, DialogTitle as WindowTitle, SurfaceCloseX, SurfaceFrame, type WindowSize } from './foundation/dialog';
 import { useOwnedOpen, useSurface } from './foundation/surface-context';
@@ -14,12 +15,15 @@ function Dialog({open,defaultOpen = false,onOpenChange,children}:RootProps) {
 }
 
 /** Any opener, including one passed through `asChild`, tells the window how it
- * was opened, so a keyboard opening appears without motion. */
-function DialogTrigger({onPointerDown,onKeyDown,...props}: ComponentProps<typeof Primitive.Trigger>) {
+ * was opened, so a keyboard opening appears without motion. Without `asChild`
+ * the opener is the one raised Button. */
+function DialogTrigger({onPointerDown,onKeyDown,asChild,children,...props}: ComponentProps<typeof Primitive.Trigger>) {
   const state = useSurface();
-  return <Primitive.Trigger {...props}
+  return <Primitive.Trigger asChild {...props}
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
-    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}/>;
+    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}>
+    {asChild ? children : <Button raised>{children}</Button>}
+  </Primitive.Trigger>;
 }
 const DialogClose = Primitive.Close;
 
