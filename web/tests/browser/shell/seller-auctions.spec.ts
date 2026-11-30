@@ -1,4 +1,5 @@
 import {expect,test,type Page} from '@playwright/test';
+import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 
 /*
  * A seller schedules an auction from their own watches: they choose a watch by name, enter prices and Beirut
@@ -58,10 +59,11 @@ const words={
 } as const;
 const fits=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
 
-for(const locale of ['en','ar'] as const){
+for(const {locale,theme} of PREFERENCES){
   const t=words[locale];
   for(const [size,viewport] of [['1440',{width:1440,height:900}],['390',{width:390,height:844}]] as const){
-    test(`schedules a chosen watch after reading the Beirut dates back, ${locale} at ${size}`,async({page},info)=>{
+    test(`schedules a chosen watch after reading the Beirut dates back, ${locale} ${theme} at ${size}`,async({page,context,baseURL},info)=>{
+      await chooseTheme(context,baseURL!,theme);
       await page.setViewportSize(viewport);
       const sent:unknown[]=[];await serve(page,sent);
       await page.goto(`/${locale}/seller/auctions`);
@@ -75,7 +77,7 @@ for(const locale of ['en','ar'] as const){
       // No record number, rule version or machine time is on the page.
       await expect(studio).not.toContainText(/fixed-end|usd-v2|T\d{2}:\d{2}|[0-9a-f]{8}-[0-9a-f]{4}-/);
       const shots=`test-results/shots/${info.project.name}`;
-      await page.screenshot({path:`${shots}/seller-auctions-${locale}-${size}.png`,fullPage:true});
+      await page.screenshot({path:`${shots}/seller-auctions-${locale}-${theme}-${size}.png`,fullPage:true});
       const submit=studio.getByRole('button',{name:t.schedule,exact:true});
       await expect(submit).toBeDisabled();
       await expect(studio.getByText(t.why,{exact:true})).toBeVisible();
@@ -119,7 +121,7 @@ for(const locale of ['en','ar'] as const){
       expect(await review.locator('.auction-studio-offset').evaluateAll(nodes=>nodes.map(node=>node.getClientRects().length))).toEqual([1,1]);
       await expect(submit).toBeEnabled();
       expect(await fits(page),'nothing runs off the side').toBe(true);
-      await page.screenshot({path:`${shots}/seller-auctions-checked-${locale}-${size}.png`,fullPage:true});
+      await page.screenshot({path:`${shots}/seller-auctions-checked-${locale}-${theme}-${size}.png`,fullPage:true});
       await submit.click();
       await expect(studio.getByText(t.success,{exact:true})).toBeVisible();
       await expect(studio.getByRole('link',{name:t.view})).toHaveAttribute('href',`/${locale}/watches/${FREE}`);
@@ -128,7 +130,7 @@ for(const locale of ['en','ar'] as const){
       await expect(cards.nth(0).getByRole('link',{name:'Omega Seamaster 300 · 210.30'})).toBeVisible();
       await expect(cards.nth(0).getByText(t.scheduled,{exact:true})).toBeVisible();
       expect(await fits(page),'nothing runs off the side').toBe(true);
-      await page.screenshot({path:`${shots}/seller-auctions-scheduled-${locale}-${size}.png`,fullPage:true});
+      await page.screenshot({path:`${shots}/seller-auctions-scheduled-${locale}-${theme}-${size}.png`,fullPage:true});
     });
   }
 }

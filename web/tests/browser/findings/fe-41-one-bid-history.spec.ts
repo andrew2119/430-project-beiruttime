@@ -57,7 +57,7 @@ const figure=(price:Locator)=>price.evaluate(el=>el.querySelector('number-flow-r
 for(const {locale,theme} of PREFERENCES){
  const t=locale==='ar'?ar:en;
  for(const route of [`watches/${WATCH}`,`buyer/auctions/${WATCH}`]){
-  test(`shows one history, newest first and unnumbered, on /${route.split('/')[0]} in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  test(`shows one history, newest first and unnumbered, on /${route.split('/')[0]} in ${locale} ${theme}`,async({page,context,baseURL},info)=>{
    await chooseTheme(context,baseURL!,theme);
    await serve(page,{snapshot:snapshot()});
    await page.goto(`/${locale}/${route}`);
@@ -84,6 +84,8 @@ for(const {locale,theme} of PREFERENCES){
     await expect(page.getByRole('region',{name:t.recordHistory}),'the watch record is its own section').toContainText(t.recordUnavailable);
    }
    expect(await fits(page),'nothing runs off the side').toBe(true);
+   // The live price, its bid form and the button sizes as a bidder sees them, in each language and theme.
+   await page.screenshot({path:`test-results/shots/${info.project.name}/fe-41-${route.split('/')[0]}-${locale}-${theme}.png`,fullPage:true});
   });
  }
 
