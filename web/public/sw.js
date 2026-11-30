@@ -10,6 +10,9 @@ const OFFLINE_THEMES = {
   light: { scheme: 'light', page: '#eef2f7', card: 'oklch(100% 0 0)', ink: 'oklch(24% 0.01 80)', muted: 'oklch(50% 0.012 80)', well: 'oklab(95.5% 0 0.004)', edge: 'oklab(90% 0 0.006)', action: 'oklch(53.9% 0.256 262.8)', onAction: 'oklch(99% 0 0)' },
   dark: { scheme: 'dark', page: '#14161a', card: 'oklch(23.5% 0 0)', ink: 'oklch(90.7% 0 0)', muted: 'oklch(67% 0 0)', well: 'oklch(28.5% 0 0)', edge: 'oklch(100% 0 0 / 10%)', action: 'oklch(41.6% 0.148 26.6)', onAction: 'oklch(99.1% 0.01 87.5)' },
 };
+// When the connection comes back, the page reloads the address the visitor asked for.
+// The script is a fixed string: nothing from the request or the visitor is written into it.
+const OFFLINE_RETURN = "<script>addEventListener('online', () => location.reload());</script>";
 const OFFLINE_WORDS = {
   en: { dir: 'ltr', site: 'Beirut Time', title: "You're offline", line: 'Purchases and bids have not been confirmed.', retry: 'Try again' },
   ar: { dir: 'rtl', site: 'بيروت تايم', title: 'أنت غير متصل', line: 'لم يتم تأكيد المشتريات والمزايدات.', retry: 'حاول مجدداً' },
@@ -77,6 +80,7 @@ const offlinePage = (locale, theme) => {
       }
       button:focus-visible { outline: 2px solid ${colours.action}; outline-offset: 2px; }
     </style>
+    ${OFFLINE_RETURN}
   </head>
   <body>
     <main role="status">

@@ -68,4 +68,10 @@ it('answers a failed page in its own language and the visitor saved theme', asyn
   expect(english).toContain("<title>You're offline · Beirut Time</title>");
   expect(english).toContain('<meta name="theme-color" content="#eef2f7">');
   expect(english).not.toMatch(/[؀-ۿ]/);
+  // It goes back to the asked-for page when the connection returns, with one fixed script that carries nothing from the request.
+  const script = "<script>addEventListener('online', () => location.reload());</script>";
+  const asked = await offline('https://beirut.test/en/watches?q=%3C%2Fscript%3E#x');
+  for (const page of [arabic, english, asked]) expect(page.match(/<script[\s\S]*?<\/script>/g)).toEqual([script]);
+  expect(asked).not.toContain('watches');
+  expect(asked).toContain('<form method="get" action="">');
 });
