@@ -1,4 +1,15 @@
-.l20-help-search,
+.l20-help-search {
+  display: flex;
+  align-items: end;
+  gap: var(--ds-gap-group);
+  inline-size: min(100%, 30rem);
+}
+
+.l20-help-field {
+  flex: 1;
+  min-inline-size: 0;
+}
+
 .l20-help-articles {
   display: grid;
   gap: var(--space-4);
@@ -7,4 +18,8 @@
 .l20-help-copy {
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+/* A section opened from a Help link lands below the pinned page header. */
+.l20-help-articles h2 {
+  scroll-margin-block-start: calc(var(--sx-gap, 0px) + var(--sx-lift, 0px) + var(--sx-hs, 0px) + var(--sx-tb-h, 0px) + var(--ds-space-4));
 }
