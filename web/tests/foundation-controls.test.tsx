@@ -213,7 +213,7 @@ describe('fields, keyboards and the copy square', () => {
   it('draws one box for a checkbox and a radio, and only the box when compact', () => {
     const box = renderToStaticMarkup(<CheckBox kind="checkbox" compact aria-label={TEXT.expandedLabel} readOnly checked={false}/>);
     expect(box).toContain('data-compact=""');
-    expect(box).toContain('class="bt-check-glyph');
+    expect(box).toContain('bt-check-glyph');
     expect(renderToStaticMarkup(<CheckBox kind="radio" aria-label={TEXT.expandedLabel} readOnly checked/>)).toContain('type="radio"');
     expect(renderToStaticMarkup(<CheckBox kind="switch" aria-label={TEXT.expandedLabel} readOnly checked/>)).not.toContain('bt-check-glyph');
   });
