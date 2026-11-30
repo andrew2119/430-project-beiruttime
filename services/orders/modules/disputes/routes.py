@@ -99,10 +99,14 @@ def role_of(actor, order):
     me = actor.actor.subject_id
     if me == order['buyer_id']:
         return 'buyer'
-    if me == order['seller_id']:
-        return 'seller'
-    if order['organization_id'] is not None and order['organization_id'] in actor.organizations:
+    if order['organization_id'] is None:
+        if me == order['seller_id']:
+            return 'seller'
+    elif order['organization_id'] in actor.organizations:
         return 'responder' if order['organization_id'] in answering(actor) else None
+    elif me == order['seller_id']:
+        # Listed by someone who has since left the business.
+        return None
     # A reviewer is never a party to the order they review.
     if REVIEW in actor.permissions:
         return 'reviewer'
@@ -195,7 +199,7 @@ async def orders(request: Request, role: str = Query(..., pattern='^(buyer|selle
                     " ORDER BY created_at DESC, id LIMIT $2 OFFSET $3", me, PAGE + 1, offset)
             else:
                 rows = await tx.fetch(
-                    "SELECT id FROM l08_orders WHERE state='paid_held' AND (seller_id=$1 OR organization_id=ANY($2::uuid[]))"
+                    "SELECT id FROM l08_orders WHERE state='paid_held' AND ((seller_id=$1 AND organization_id IS NULL) OR organization_id=ANY($2::uuid[]))"
                     " ORDER BY created_at DESC, id LIMIT $3 OFFSET $4", me, answering(actor), PAGE + 1, offset)
             items = []
             for row in rows[:PAGE]:
@@ -214,7 +218,7 @@ async def orders(request: Request, role: str = Query(..., pattern='^(buyer|selle
                                                           'kind', 'principal_minor', 'received_at')}
                              | {'role': role, 'closing_at': closes,
                                 'organization_id': found['organization_id']
-                                if role == 'seller' and order['seller_id'] != me else None})
+                                if role == 'seller' else None})
         return {'items': items, 'next_offset': offset + PAGE if len(rows) > PAGE else None}
     return await guarded(run())
 

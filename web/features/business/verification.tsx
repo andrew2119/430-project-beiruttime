@@ -4,7 +4,7 @@ import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePend
 import { ListingPossession } from "./possession";
 import { useState } from "react";
 import { useBusinessRead, reviewQueueRead } from "./reads";
-import { Button, Card } from "@beirut-time/ui/foundation";
+import { Button, Card, formatDate } from "@beirut-time/ui/foundation";
 import type { PrivateReview } from "@contracts/contracts-identity/businesses";
 import { useAccessContext } from "@/shell/access-context";
 import { useSession } from "@/features/identity/session";
@@ -48,7 +48,7 @@ export default function VerificationDesk() {
   const person = (name: string | undefined) => name?.trim() || t.unnamedPerson;
   const reviewers = distinct((choices?.reviewers ?? []).map(item => ({ value: item.reviewer_id, label: person(item.name) })));
   const waiting = distinct((choices?.waiting ?? []).map(item => ({ value: item.application_id,
-    label: `${person(item.applicant_name)} · ${new Date(item.submitted_at).toLocaleDateString(locale, { timeZone: "Asia/Beirut", dateStyle: "medium" })}` })));
+    label: `${person(item.applicant_name)} · ${formatDate(item.submitted_at, locale)}` })));
   const reassignable = distinct((choices?.reviews ?? []).map(item => ({ value: item.review_id,
     label: `${person(item.applicant_name)} · ${person(item.reviewer_name)} · ${t[item.state]}` })));
   const query = useBusinessRead({
