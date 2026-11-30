@@ -10,7 +10,7 @@ import { PageReadProvider } from '@/lib/page-speed/provider';
 import { PageWarmingLoader } from '@/lib/page-speed/loader';
 import { ShellDock, ShellNavigation } from './navigation';
 import { ShellUpdates } from './updates';
-import { ShellProfile } from './profile';
+import { ShellProfile, ShellTopbarAccount } from './profile';
 import { SHELL_COPY } from './copy';
 import { DemoSiteNotice } from '../demo-notice';
 import { LiveDealsGate } from '@/features/live-deals/gate';
@@ -23,7 +23,8 @@ const isPhone = ()=>window.matchMedia('(max-width: 850px)').matches;
 /** A new page announces itself by its main heading. Focus lands on the first h1
  * in the content frame, made focusable with tabindex -1, without scrolling; until
  * the page streams one in, the frame holds focus and hands it on only if nothing
- * else took it meanwhile. */
+ * else took it meanwhile. An address naming a section of the page keeps that
+ * section in view; any other arrival starts at the top. */
 export function focusRouteHeading(main:HTMLElement|null, view:Window = window): ()=>void {
   if (!main) return ()=>{};
   let observer:MutationObserver|undefined;
@@ -31,8 +32,14 @@ export function focusRouteHeading(main:HTMLElement|null, view:Window = window): 
     if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
     heading.focus({preventScroll:true});
   };
+  const named = ()=>{
+    const id = view.location?.hash.slice(1), found = id ? main.ownerDocument.getElementById(id) : null;
+    return found && main.contains(found) ? found : null;
+  };
   const frame = view.requestAnimationFrame(()=>{
-    main.scrollTo({top:0,behavior:'instant'});
+    const section = named();
+    if (section) section.scrollIntoView({block:'start',behavior:'instant'});
+    else main.scrollTo({top:0,behavior:'instant'});
     const heading = main.querySelector<HTMLElement>('h1');
     if (heading) {settle(heading);return;}
     main.focus({preventScroll:true});
@@ -40,6 +47,7 @@ export function focusRouteHeading(main:HTMLElement|null, view:Window = window): 
       const late = main.querySelector<HTMLElement>('h1');
       if (!late) return;
       observer?.disconnect();
+      named()?.scrollIntoView({block:'start',behavior:'instant'});
       const active = main.ownerDocument.activeElement;
       if (active === main || active === main.ownerDocument.body) settle(late);
     });
@@ -76,7 +84,7 @@ export function FoundationShell({locale,entries,path,children,accessRevision=0}:
       <SheetContent form="end" title={t.navigation} closeLabel={t.close} className="bt-navigation-sheet" onEscapeKeyDown={()=>{escaped.current = true;}} onCloseAutoFocus={event=>{if (navigating.current || drawer != null && drawer !== path) {event.preventDefault();return;}if ((escaped.current || menuTrigger.current?.closest('.bt-shell-dock')) && menuTrigger.current?.isConnected) {event.preventDefault();menuTrigger.current.focus({preventScroll:true});}escaped.current = false;}}>
         {/* Close in the bubble phase, after the link's own handler has started the in-app navigation: closing earlier unmounts the link first, and the browser then does a full page load. */}
         {phone && <div className="bt-shell-drawer-content" role="presentation" onClick={event=>{const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;if (anchor && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {navigating.current = true;setDrawer(null);}}}><BrandLink locale={locale}/><ShellNavigation entries={entries} locale={locale} path={path}/><ShellProfile locale={locale} path={path}/></div>}
-      </SheetContent></Sheet><BrandLink locale={locale}/></header>
+      </SheetContent></Sheet><BrandLink locale={locale}/><ShellTopbarAccount locale={locale} path={path}/></header>
     <PageReadProvider key={accessRevision}><main ref={content} id="main-content" className="pg-tray bt-shell-content" tabIndex={-1}>{!online && <p role="status" className="bt-shell-connectivity">{t.offline}</p>}<ShellUpdates locale={locale}/>{children}<DemoSiteNotice locale={locale}/></main><PageWarmingLoader/></PageReadProvider>
     <ShellDock entries={entries} locale={locale} path={path} open={open} onMenu={openFrom}/>
   </div>{!pageOwnsToasts(path) && <Toaster label={t.toasts} dismissLabel={t.dismiss} contentRef={content}/>}<LiveDealsGate locale={locale} path={path}/></DirectionProvider>;
