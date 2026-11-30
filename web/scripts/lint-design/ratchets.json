@@ -51,9 +51,6 @@
       "web/app/(service-directory)/services/page.tsx": {
         "root-import": 1
       },
-      "web/app/global-error.tsx": {
-        "raw-button": 1
-      },
       "web/features/auction-policy/prebid-slot.tsx": {
         "root-import": 1
       },
