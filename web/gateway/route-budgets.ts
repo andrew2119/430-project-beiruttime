@@ -585,8 +585,12 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['trust', 'POST', '/v1/moderation/cases/:id/decisions', standardCallMs + transactionMs(8) + localWorkMs],
   ['trust', 'POST', '/v1/moderation/cases/:id/appeals', standardCallMs + transactionMs(6) + localWorkMs],
 
-  // transaction-reviews/adapter waits up to 2 s for one command.
-  ['trust', 'POST', '/v1/transaction-reviews/purchases/:purchase', 2000 + localWorkMs],
+  // transaction-reviews/api uses 1.2 s each for the principal and the Orders
+  // purchase. store takes both advisory locks, reads the receipt and the
+  // review, and inserts the review, receipt and outbox row.
+  ['trust', 'POST', '/v1/transaction-reviews/purchases/:purchase', 2 * standardCallMs + transactionMs(7) + localWorkMs],
+  // transaction-reviews/store counts and reads one page in one snapshot.
+  ['trust', 'GET', '/v1/transaction-reviews/sellers/:seller', transactionMs(2) + localWorkMs],
 
   // Eligibility runtime main uses 1.2 s for principal, draft, submitted-request
   // fallback and business. consent/routes checks replay in the pool, then uses
