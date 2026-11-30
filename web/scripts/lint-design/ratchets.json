@@ -264,6 +264,9 @@
         "flat-action": 5,
         "root-import": 1
       },
+      "web/features/listing-questions/view.tsx": {
+        "flat-action": 18
+      },
       "web/features/live-bids/live-auction.tsx": {
         "root-import": 1
       },

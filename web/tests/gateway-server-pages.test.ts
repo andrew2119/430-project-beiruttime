@@ -55,7 +55,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 function principal(roles: string[]) {
   services.identity.mockImplementation(async () => Response.json({ actor: { subject_id: 'buyer-1', organization_id: null }, roles }));
 }
-const page = { items: [], page: 0, total: 0, watch_id: 'watch-22', source_revision: 3, can_ask: true, can_answer: false, can_moderate: false, assigned_question_ids: [], unlisted: [] };
+const page = { items: [], page: 0, total: 0, watch_id: 'watch-22', source_revision: 3, can_answer: false, can_moderate: false, assigned_question_ids: [] };
 
 it('reaches the public seller profile for a visitor who is not signed in', async () => {
   services.identity.mockResolvedValue(Response.json({ ...profile, subject_id: seller, operation_id: 'profile-read-1' }));
