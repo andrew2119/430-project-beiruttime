@@ -51,15 +51,11 @@
   .ops-form :is(.ui-btn,.pg-chonk) { max-inline-size: 100%; }
   .ops-field-grid { grid-template-columns: minmax(0,1fr); gap: var(--ds-space-3); }
 }
-/* The six operations tabs on a phone: one row to swipe sideways, never a block of
-   tiles, in a header that scrolls away with the page, open, so the work stays on the
-   screen. The tab row brings the current tab into view itself. The header's two sets
-   of class names (hx- and bt-header-) are both matched. */
+/* On a phone the header of an operations page scrolls away with the page, open, so
+   the work stays on the screen below its tab row. */
 @media (max-width:850px) {
-  :is(.hx-tabs,.bt-header-tabs):has(> a[href*="/operations/"]) { overscroll-behavior-inline: contain; }
-  :is(.hx-tabs,.bt-header-tabs)[data-look][data-fit="stack"]:has(> a[href*="/operations/"]) > :is(.hx-tab,.bt-header-tab) { flex: 0 0 auto; flex-direction: row; gap: var(--ds-space-1); block-size: var(--ds-phone-control); padding: 0 var(--ds-space-3); font-size: var(--ds-control-text); }
-  [data-sx-root]:has(:is(.hx-tabs,.bt-header-tabs) a[href*="/operations/"]) { position: relative; inset-block-start: 0; }
-  :is(.hx-zone,.bt-header-zone):has(:is(.hx-tabs,.bt-header-tabs) a[href*="/operations/"]) { --sx-p: 0; }
-  [data-sx-root]:has(:is(.hx-tabs,.bt-header-tabs) a[href*="/operations/"]) .hx-zone::before,
-  [data-sx-root]:has(:is(.hx-tabs,.bt-header-tabs) a[href*="/operations/"]) .bt-header-strip { box-shadow: none; }
+  [data-sx-root]:has(.bt-segmented a[href*="/operations/"]) { position: relative; inset-block-start: 0; }
+  :is(.hx-zone,.bt-header-zone):has(.bt-segmented a[href*="/operations/"]) { --sx-p: 0; }
+  [data-sx-root]:has(.bt-segmented a[href*="/operations/"]) .hx-zone::before,
+  [data-sx-root]:has(.bt-segmented a[href*="/operations/"]) .bt-header-strip { box-shadow: none; }
 }
