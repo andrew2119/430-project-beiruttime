@@ -811,9 +811,9 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L432';
+const LANDING = 'L421';
 const RELOOK = ['L5103', 'L435', 'L450'].includes(LANDING);
-const LPAGES = LANDING === 'D098' ? [] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LPAGES = LANDING === 'D098' ? [] : LANDING === 'L421' ? [['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -1074,7 +1074,48 @@ for (const [name, path] of LPAGES) {
 
 // Demo Personalize with the Lab on (guest, no key): the turnable watch with the chosen parts and
 // engraving, the parts, engraving and prices, and what the Lab's Personalize step says.
-if (['D098', 'L432'].includes(LANDING) || RELOOK) await journey('L', 'demo-personalize', async (page, all) => {
+if (LANDING === 'L421') await journey('L', 'seller-link', async (page, all) => {
+    const facts = all['seller-link'] = {};
+    const errors = [], bad = [];
+    page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(clip(message.text(), 160)); });
+    page.on('response', (response) => { const url = response.url(); if (response.status() >= 400 && url.startsWith(origin)) bad.push(`${response.status()} ${url.replace(origin, '').split('?')[0].slice(0, 90)}`); });
+    await go(page, `/${language}/watches`);
+    const href = await page.locator('.discovery-listing a[href*="/watches/"]').first().getAttribute('href').catch(() => null);
+    facts.watch = href ? (href.startsWith('http') ? new URL(href).pathname : href) : null;
+    facts.watchStatus = await go(page, facts.watch || `/${language}/watches`);
+    await page.waitForTimeout(3000);
+    const links = () => page.evaluate(() => [...document.querySelectorAll('a[href*="/sellers/"]')].filter((n) => n.getBoundingClientRect().height > 0)
+        .map((n) => ({text: n.innerText.replace(/\s+/g, ' ').trim(), label: n.getAttribute('aria-label'), href: n.getAttribute('href')})).slice(0, 8));
+    facts.watchLinks = await links();
+    const seller = page.locator('a[href*="/sellers/"]').filter({hasText: /View seller|عرض البائع|See this seller|عرض صفحة البائع/}).first();
+    facts.found = await seller.count();
+    await seller.scrollIntoViewIfNeeded().catch(() => {});
+    await picture(page, 'L', 'l421-watch');
+    await seller.click({timeout: 8000}).catch((error) => { facts.click = clip(error.message, 160); });
+    await page.waitForURL(/\/sellers\//, {timeout: 15000}).catch(() => {});
+    await page.waitForTimeout(5000);
+    const where = () => page.url().replace(origin, '');
+    const kept = () => page.evaluate(() => { try { return Object.keys(sessionStorage).filter((k) => k.startsWith('bt:profile-read')); } catch { return ['no-storage']; } });
+    facts.afterClick = where();
+    facts.keptAfterClick = await kept();
+    facts.h1 = await page.evaluate(() => document.querySelector('h1')?.innerText || null);
+    facts.sellerOverflow = await overflow(page);
+    await picture(page, 'L', 'l421-seller');
+    const bare = facts.afterClick.split('?')[0].split('#')[0];
+    await page.reload({waitUntil: 'domcontentloaded'}).catch(() => {});
+    await page.waitForTimeout(5000);
+    facts.afterReload = where();
+    facts.h1Reload = await page.evaluate(() => document.querySelector('h1')?.innerText || null);
+    facts.oldStatus = await go(page, `${bare}?profile_read=old-reference-1`);
+    await page.waitForTimeout(5000);
+    facts.afterOld = where();
+    facts.h1Old = await page.evaluate(() => document.querySelector('h1')?.innerText || null);
+    await picture(page, 'L', 'l421-seller-old');
+    facts.errors = [...new Set(errors)].slice(0, 8);
+    facts.bad = [...new Set(bad)].slice(0, 12);
+});
+if (['D098'].includes(LANDING) || RELOOK) await journey('L', 'demo-personalize', async (page, all) => {
     const facts = all['demo-personalize'] = {};
     const errors = [], bad = [];
     page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 200)));
