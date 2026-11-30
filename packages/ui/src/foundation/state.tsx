@@ -6,10 +6,15 @@ type Icon = ComponentType<{className?:string; 'aria-hidden'?:boolean|'true'}>;
 type HeadingLevel = 2|3|4;
 const headingTag = {2:'h2', 3:'h3', 4:'h4'} as const satisfies Record<HeadingLevel,string>;
 
+/** What a card holds, which sets its inside: a summary of figures, a form,
+ * a list of rows that run to its edges, a picture that fills its top, or an
+ * empty place. With no kind it is the plain card. The surface, the radius
+ * and the hairline edge stay one recipe for every kind. */
+export type CardKind = 'summary'|'form'|'list'|'media'|'empty';
 /** One surface: a single hairline ring, no border, the card padding pair. */
-export function Card({children, className, as = 'div', id, 'aria-label': label, 'aria-labelledby': labelledBy}: {children:ReactNode; className?:string; as?:'div'|'section'|'article'; id?:string; 'aria-label'?:string; 'aria-labelledby'?:string}) {
+export function Card({children, className, as = 'div', kind, id, 'aria-label': label, 'aria-labelledby': labelledBy}: {children:ReactNode; className?:string; as?:'div'|'section'|'article'|'aside'; kind?:CardKind; id?:string; 'aria-label'?:string; 'aria-labelledby'?:string}) {
   const Surface = as;
-  return <Surface id={id} aria-label={label} aria-labelledby={labelledBy} className={cn('bt-card', className)}>{children}</Surface>;
+  return <Surface id={id} aria-label={label} aria-labelledby={labelledBy} data-kind={kind} className={cn('bt-card', className)}>{children}</Surface>;
 }
 
 /** The title row of a card: an optional icon tile, the title in the card
@@ -51,6 +56,13 @@ export type ChipHue = 'green'|'orange'|'blue'|'pink'|'neutral';
 function Chip({hue, tone, children, className}: {hue:ChipHue; tone?:BadgeTone; children:ReactNode; className?:string}) {
   const words = typeof children === 'string' || typeof children === 'number' ? String(children) : undefined;
   return <span className={cn('bt-badge', className)} data-hue={hue} data-tone={tone}><span className="bt-badge-dot" aria-hidden="true"/><span className="bt-badge-label" title={words}>{children}</span></span>;
+}
+/** A status written as words in running text or on a row: the word in its
+ * own colour from the status palette after a dot of that colour, with no
+ * pill behind it. The words carry the meaning; the colour only repeats it. */
+export function StatusWord({hue = 'neutral', children, className}: {hue?:ChipHue; children:ReactNode; className?:string}) {
+  const words = typeof children === 'string' || typeof children === 'number' ? String(children) : undefined;
+  return <span className={cn('bt-status-word', className)} data-hue={hue}><span className="bt-status-word-dot" aria-hidden="true"/><span className="bt-status-word-label" title={words}>{children}</span></span>;
 }
 export function StatusChip({hue = 'neutral', children, className}: {hue?:ChipHue; children:ReactNode; className?:string}) {
   return <Chip hue={hue} className={className}>{children}</Chip>;
