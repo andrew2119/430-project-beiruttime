@@ -413,7 +413,7 @@ await journey('F42', 'devices', async (page, facts) => {
 });
 // F16 on the demo: the shop of released sale bf3919a1 (Watch Me Lebanon) lists its completed sales, read only.
 await journey('F16', 'demo-shop-sales', async (page, facts) => {
-    const site = 'https://web-production-fbffc537.up.railway.app';
+    const site = origin;
     await page.route(`${site}/**`, (route) => ['GET', 'HEAD'].includes(route.request().method()) ? route.continue()
         : (blocked.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`), route.abort()));
     const shop = '27fe364e-a31a-5e87-bd1b-5849dd4a217c';
