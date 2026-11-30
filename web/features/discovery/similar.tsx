@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
-import { Badge, Button, Card, State, parseUsdInput } from '@beirut-time/ui/foundation';
+import { Badge, Button, Card, State, parseUsdInput, placeName as placeInLocale } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { discoveryApi } from './api';
 import { defaults, exactMoney, writeSearch } from './url-state';
@@ -33,7 +33,7 @@ export function similarDifference(item:WatchSummary,current:SimilarBasis|undefin
   if(!current||!same(item.model,current.model))return null;
   const parts:string[]=[];
   const city=placeName(item.location);
-  if(city&&!same(city,placeName(current.location)))parts.push(t.differsCity.replace('{city}',city));
+  if(city&&!same(city,placeName(current.location)))parts.push(t.differsCity.replace('{city}',placeInLocale(city,locale,'')));
   if(item.sale_mode!==current.sale_mode)parts.push(t.differsMode.replace('{mode}',t[item.sale_mode]));
   if(priceKey(item.price)!==priceKey(current.price))parts.push(t.differsPrice.replace('{price}',item.price?exactMoney(item.price.amount,item.price.currency,locale):t.listingPriceUnstated));
   return parts.length?t.sameModelDiffers.replace('{differences}',new Intl.ListFormat(locale,{type:'conjunction'}).format(parts)):t.sameModel;
