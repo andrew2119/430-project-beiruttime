@@ -193,14 +193,21 @@ export function useAction() {
 export function Submit({
   pending,
   label,
+  raised,
 }: {
   pending: boolean;
   label: string;
+  raised?: boolean;
 }) {
   const t = useCopy();
-  return (
+  const text = pending ? t.loading : label;
+  return raised ? (
+    <Button raised type="submit" disabled={pending} aria-busy={pending}>
+      {text}
+    </Button>
+  ) : (
     <Button type="submit" disabled={pending} aria-busy={pending}>
-      {pending ? t.loading : label}
+      {text}
     </Button>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useBusinessRead, contactsRead } from "./reads";
-import { Button, ButtonLink, Card, State, StatusBadge, formatDateTime } from "@beirut-time/ui/foundation";
+import { Button, ButtonLink, Card, Segmented, State, StatusBadge, formatDateTime } from "@beirut-time/ui/foundation";
 import { normalizeDigits } from "@beirut-time/i18n";
 import type {
   Contacts,
@@ -14,7 +14,6 @@ import {
   BusinessLoading,
   Feedback,
   Field,
-  Select,
   Submit,
   text,
   useAction,
@@ -30,7 +29,7 @@ export default function ContactDetails() {
   return (
     <Workspace title={t.contacts} intro={t.contactIntro}>
       <State title={own.contactsMoved} body={own.contactsMovedBody}>
-        <ButtonLink href={`/${locale}/account#contact-details`}>{own.openContacts}</ButtonLink>
+        <ButtonLink raised href={`/${locale}/account#contact-details`}>{own.openContacts}</ButtonLink>
       </State>
     </Workspace>
   );
@@ -55,6 +54,7 @@ export function ContactDetailsPanel() {
     [sampleCode, setSampleCode] = useState<string | null>(null);
   const creation = useRef<{ path: string; body: string; key: string } | null>(null);
   const preparing = useRef(false);
+  const [channel, setChannel] = useState("email");
   const [creating, setCreating] = useState(false);
   const [creationReference, setCreationReference] = useState("");
   const verification = useRef<{ path: string; body: string; key: string } | null>(null);
@@ -110,14 +110,14 @@ export function ContactDetailsPanel() {
         <BusinessLoading />
       ) : (
         <>
-          {(unreadable || query.isError || !!verificationDenial) && <><Feedback error={verificationDenial ?? query.error} /><Button onClick={() => void reloadContacts()}>{t.retry}</Button></>}
+          {(unreadable || query.isError || !!verificationDenial) && <><Feedback error={verificationDenial ?? query.error} /><Button raised onClick={() => void reloadContacts()}>{t.retry}</Button></>}
           {!unreadable && <>
           {contacts && <div className="business-grid">
             {(["email", "phone"] as const).map((channel) => (
               <Card key={channel}>
                 <h2>{t[channel]}</h2>
                 <p>
-                  <bdi dir="ltr">{contacts[channel] ?? "—"}</bdi>
+                  {contacts[channel] ? <bdi dir="ltr">{contacts[channel]}</bdi> : t.notAdded}
                 </p>
                 <StatusBadge tone={contacts[`${channel}_verified`] ? "success" : "warning"}>
                   {contacts[`${channel}_verified`]
@@ -132,6 +132,7 @@ export function ContactDetailsPanel() {
           </div>}
           <Card>
             <h2>{t.requestCode}</h2>
+            <p>{t.currentStays}</p>
             <form
               className="business-form"
               onSubmit={(event) => {
@@ -143,9 +144,10 @@ export function ContactDetailsPanel() {
                 void action.run(async () => {
                   try {
                     const channel = text(data, "channel");
+                    // A telephone number is written with spaces or dashes; the service takes the digits alone.
                     const recipient =
                       channel === "phone"
-                        ? normalizeDigits(text(data, "recipient"))
+                        ? normalizeDigits(text(data, "recipient")).replace(/[\s().-]/g, "")
                         : text(data, "recipient").toLowerCase();
                     const proof = await businessRequest<{ proof: string }>(
                       "/v1/accounts/reauthenticate",
@@ -174,17 +176,19 @@ export function ContactDetailsPanel() {
               }}
             >
               <fieldset disabled={creating || verifying || action.pending || denied || !contacts} className="business-command-fields">
-              <Select
-                name="channel"
-                label={t.contacts}
+              <Segmented
+                label={t.channelChoice}
+                value={channel}
+                onValueChange={setChannel}
                 options={[
                   { value: "email", label: t.email },
                   { value: "phone", label: t.phone },
                 ]}
               />
+              <input type="hidden" name="channel" value={channel} />
               <Field
                 name="recipient"
-                label={`${t.email} / ${t.phone}`}
+                label={t.newRecipient}
                 maxLength={254}
               />
               <Field
@@ -195,13 +199,13 @@ export function ContactDetailsPanel() {
                 maxLength={128}
               />
               </fieldset>
-              <Submit pending={action.pending || creating || verifying || denied} label={t.requestCode} />
+              <Submit raised pending={action.pending || creating || verifying || denied} label={t.requestCode} />
             </form>
-            {creating && creationReference && (
+            {creating && creationReference && !action.pending && (
               <div>
                 <p>{t.actionReference}: <bdi dir="ltr">{creationReference}</bdi></p>
                 <p>{t.operationHelp}</p>
-                <Button disabled={action.pending || denied || !contacts} onClick={() => void action.run(recoverCreation)}>{t.recoverAction}</Button>
+                <Button raised disabled={action.pending || denied || !contacts} onClick={() => void action.run(recoverCreation)}>{t.recoverAction}</Button>
               </div>
             )}
             {challenge && (
@@ -213,6 +217,7 @@ export function ContactDetailsPanel() {
                   <>
                     <p>{t.sampleDelivery}</p>
                     <Button
+                      raised
                       onClick={() =>
                         void action.run(async () => {
                           const response = await businessRequest<{
@@ -227,8 +232,8 @@ export function ContactDetailsPanel() {
                       {t.showCode}
                     </Button>
                     {sampleCode && (
-                      <p>
-                        <bdi dir="ltr">{sampleCode}</bdi>
+                      <p role="status">
+                        {t.sampleCodeIs} <bdi dir="ltr">{sampleCode}</bdi>
                       </p>
                     )}
                   </>
@@ -275,7 +280,7 @@ export function ContactDetailsPanel() {
                     });
                   }}
                 >
-                  {verifying && <p>{t.operationHelp} <bdi dir="ltr">{verificationReference}</bdi></p>}
+                  {verifying && !action.pending && <p>{t.operationHelp} <bdi dir="ltr">{verificationReference}</bdi></p>}
                   <fieldset disabled={verifying} className="business-command-fields">
                   <Field
                     name="code"
@@ -285,7 +290,7 @@ export function ContactDetailsPanel() {
                     maxLength={6}
                   />
                   </fieldset>
-                  <Submit pending={action.pending || denied} label={verifying ? t.retry : t.verify} />
+                  <Submit raised pending={action.pending || denied} label={verifying ? t.retry : t.verify} />
                 </form>
               </div>
             )}
