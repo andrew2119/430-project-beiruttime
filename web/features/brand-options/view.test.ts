@@ -111,3 +111,27 @@ describe('canonical option view state without effect mirrors',()=>{
     }
   });
  });
+
+describe('official brands with no published options',()=>{
+  const official=(id:string,public_name:string,kind:'brand'|'dealer',capabilities:string[])=>({id,public_name,kind,capabilities});
+  beforeEach(()=>{state.session=null;state.status='signed-out';state.data={};});
+  it('names them and links the directory instead of saying no brand offers customization',()=>{
+    state.data.official=[official('20000000-0000-4000-8000-000000000002','Synthetic unpublished brand','brand',['customization']),
+      official('20000000-0000-4000-8000-000000000003','Synthetic sales brand','brand',['sales'])];
+    const html=render();
+    expect(html).toContain('Synthetic unpublished brand');
+    expect(html).toContain(en.allBusinesses);
+    expect(html).toContain('href="/en/business"');
+    expect(html).not.toContain('Synthetic sales brand');
+    expect(html).not.toContain(en.noBrands);
+  });
+  it('says no brand offers customization when the official list names none',()=>{
+    state.data.official=[];
+    const html=render();
+    expect(html).toContain(en.noBrands);
+    expect(html).not.toContain(en.allBusinesses);
+  });
+  it('keeps the same translation keys',()=>{
+    expect(Object.keys(en).sort()).toEqual(Object.keys(ar).sort());
+  });
+});
