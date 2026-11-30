@@ -93,6 +93,8 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
   const left=routeDeadline?formatTimeLeft(routeDeadline,now,locale):null;
   const live=!!data&&!paid&&(data.order.state==='awaiting_notification'||data.order.state==='awaiting_payment'||data.order.state==='payment_unknown');
   const canStart=!!quote&&!!data&&!!financial&&movement==='none'&&!paid&&data.payable&&!pending&&(!attempt||attempt.state==='declined');
+  // A payment notice counts only once it reaches a verified contact; until then nothing can be paid.
+  const awaitingNotice=data?.order.state==='awaiting_notification'&&!data.order.notified_at&&data.pricing_commit_state!=='reconciliation';
   const startFailed=!!error&&!pending&&failedStart;
   useEffect(()=>{if(startFailed)payButton.current?.focus();},[startFailed]);
   const amount=quote?formatMinor(quote.payable_minor,quote.currency,locale):'';
@@ -113,7 +115,7 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
     {data?.order.state==='expired_fenced'&&<p className="bt-text">{t.hold}</p>}
     {data&&!financial&&<div className="checkout-outcome"><p className="bt-text">{t.financialUnavailable}</p><Button raised variant="outline" onClick={()=>void detail.refetch()}>{t.reload}</Button></div>}
     {movement&&movement!=='none'&&<div className="checkout-outcome"><p className="bt-text">{t[movement]}</p><Button raised variant="outline" onClick={()=>void detail.refetch()}>{t.reload}</Button></div>}
-    {paid?<p className="bt-text" role="status">{isJob?t.jobHeld:t.paid}</p>:data&&quote&&!attempt&&!data.payable?<p className="bt-text">{t.notPayable}</p>:null}
+    {paid?<p className="bt-text" role="status">{isJob?t.jobHeld:t.paid}</p>:data&&quote&&!attempt&&!data.payable?awaitingNotice?<div className="checkout-outcome"><p className="bt-text">{t.needsContact}</p><div className="checkout-actions"><ButtonLink raised variant="outline" href={`/${locale}/account#contact-details`}>{t.contactDetails}</ButtonLink></div></div>:<p className="bt-text">{t.notPayable}</p>:null}
     {canStart&&<>
       <Segmented label={t.method} locale={locale} value={route} disabled={busy} onValueChange={value=>{if(busy||pending)return;setRoute(value as PaymentRoute);if(data!.order.notified_at)void run(`${root}/orders/${orderId}/payment-method`,{expected_revision:data!.order.revision,route:value});}} options={routes.map(value=>({value,label:t[value]}))}/>
       {needsReview&&<Checkbox id={`payment-accept-${orderId}`} label={fill(t.acceptQuote,{amount})} checked={acceptedTotal} disabled={busy} onCheckedChange={setAcceptedTotal}/>}

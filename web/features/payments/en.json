@@ -40,6 +40,8 @@
   "unpaidReleased":"The time to pay ended, so this reservation was released. Nothing was charged.",
   "hold":"The deadline passed and the payment result is not clear yet. It waits for support to check it, and no new sale is allowed meanwhile.",
   "notPayable":"This reservation cannot be paid right now.",
+  "needsContact":"You can pay once your payment notice reaches a verified contact. Check that your email or phone is verified.",
+  "contactDetails":"Open my contact details",
   "legacy":"This older reservation cannot be paid here. Contact support with your reservation reference.",
   "uncertain":"We could not confirm the payment yet. Do not pay again; check Reservations or contact support with the reference.",
   "support":"Contact support",
