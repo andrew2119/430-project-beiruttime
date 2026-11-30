@@ -161,6 +161,9 @@
       "web/features/custody/view.tsx": {
         "flat-action": 10
       },
+      "web/features/dealer-import/view.tsx": {
+        "flat-action": 6
+      },
       "web/features/discovery/compare.tsx": {
         "flat-action": 3
       },
