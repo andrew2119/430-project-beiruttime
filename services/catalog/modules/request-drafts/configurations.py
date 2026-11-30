@@ -7,8 +7,8 @@ from bt_bulkheads import Unavailable
 from bt_contracts_core.errors import PublicError
 from .dependencies import clients
 
-KINDS = {"color", "material", "dial", "sophistication", "engraving"}
-COMPONENTS = {"case", "bezel", "crystal", "dial", "hands", "markers", "crown", "strap", "bracelet", "package"}
+KINDS = {"color", "material", "dial", "sophistication"}
+COMPONENTS = {"case", "bezel", "dial", "hands", "markers", "strap", "bracelet", "package"}
 
 
 async def snapshot(request, configuration_id, revision):
@@ -65,10 +65,6 @@ async def snapshot(request, configuration_id, revision):
             if not isinstance(references, list) or len(references) > 3 or (references and kind != "dial"):
                 raise ValueError()
             references = [str(UUID(reference)) for reference in references]
-            # The buyer's own case-back words go with an engraving choice and nothing else.
-            text = selection.get("engraving_text")
-            if (kind == "engraving") != isinstance(text, str) or (text is not None and not 1 <= len(text) <= 200):
-                raise ValueError()
             definition = selection["definition"]
             if not isinstance(definition, dict) or set(definition) != {
                 "component",
@@ -92,7 +88,6 @@ async def snapshot(request, configuration_id, revision):
                     "reference_ids": references,
                     "definition": deepcopy(definition),
                     "current": selection["current"],
-                    **({"engraving_text": text} if kind == "engraving" else {}),
                 }
             )
         # Deliberately omit top-level reference_ids: uploaded inventory is not attached evidence.
@@ -121,8 +116,7 @@ def safe_intent(value):
         "caliber": value["caliber"],
         "options": {entry["kind"]: entry["option_id"] for entry in value["selections"]},
         "selection_summary": [
-            {key: entry[key] for key in ("kind", "component", "option_id", "option_revision", "current", "engraving_text")
-             if key in entry}
+            {key: entry[key] for key in ("kind", "component", "option_id", "option_revision", "current")}
             for entry in value["selections"]
         ],
     }

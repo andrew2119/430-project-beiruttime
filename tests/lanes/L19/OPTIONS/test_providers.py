@@ -25,12 +25,11 @@ def definition(kind):
         'dial': dict(dial=TEXT, hands=TEXT, markers=TEXT, provenance='original', source_reference='sample-1'),
         'sophistication': dict(interventions=[TEXT], exclusions=[TEXT], required_tests=[TEXT],
                                price_reference='sample-1', price_minor=12345, currency='USD'),
-        'engraving': dict(position='case_back', max_lines=3, max_line_length=24),
     }[kind]
 
 
 @pytest.mark.parametrize('kind,component', [('color', 'case'), ('material', 'case'), ('dial', 'dial'),
-                                            ('sophistication', 'package'), ('engraving', 'case')])
+                                            ('sophistication', 'package')])
 def test_provider_exact_roundtrip(kind, component):
     value = definition(kind)
     result = load(kind).validate(value, component)
@@ -77,30 +76,6 @@ def test_package_requires_defined_scope(field):
         load('sophistication').validate(value, 'package')
 
 
-@pytest.mark.parametrize('details', [{'position': 'dial'}, {'max_lines': 4}, {'max_line_length': 41},
-                                     {'max_lines': 0}, {'price_change_usd_minor': 100}])
-def test_engraving_stays_on_the_case_back_without_a_price(details):
-    with pytest.raises(ValidationError):
-        load('engraving').validate({**definition('engraving'), **details}, 'case')
-    with pytest.raises(ValueError):
-        load('engraving').validate(definition('engraving'), 'dial')
-
-
-@pytest.mark.parametrize('text,expected', [('  For Rami  ', 'For Rami'), ('Line one\r\nLine two\n', 'Line one\nLine two'),
-                                           ('إلى ريم', 'إلى ريم'), ('e\u0301te', '\u00e9te')])
-def test_engraving_text_as_engraved(text, expected):
-    from bt_contracts.catalog.options import engraving_text
-    assert engraving_text(text, 3, 24) == expected
-
-
-@pytest.mark.parametrize('text', ['', ' \n ', 'one\n\nthree', 'a\nb\nc\nd', 'x' * 25, 'tab\there',
-                                  'right\u202eleft', 'mark\u200f'])
-def test_engraving_text_refused(text):
-    from bt_contracts.catalog.options import engraving_text
-    with pytest.raises(ValueError):
-        engraving_text(text, 3, 24)
-
-
 @pytest.mark.parametrize('input_value,expected', [('0', 0), ('1.01', 101), ('١٢٣٫٤٥', 12345),
                                                  ('9999999999.99', 999999999999)])
 def test_exact_dollar_input(input_value, expected):
@@ -113,7 +88,7 @@ def test_invalid_dollar_input(value):
         load('color', 'offerings').dollar_cents(value)
 
 
-@pytest.mark.parametrize('kind', ['color', 'material', 'dial', 'sophistication', 'engraving'])
+@pytest.mark.parametrize('kind', ['color', 'material', 'dial', 'sophistication'])
 def test_staff_form_contract(kind):
     form = load('color', 'offerings').form(kind)
     assert form['schema_version'] == 'catalog.offering-form.v1'
