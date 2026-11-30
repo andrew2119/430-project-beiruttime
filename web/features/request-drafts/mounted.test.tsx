@@ -81,6 +81,8 @@ vi.mock('@beirut-time/ui', () => {
   };
 });
 vi.mock('@/shell/page-header', () => ({ PageLayout:({children}:{children:ReactNode})=><div>{children}</div>, PageHeader:()=>null }));
+// The sign-in wall draws real design-system links, which this minimal document cannot host.
+vi.mock('@/features/pricing/shared', () => ({ SignInWall:({next}:{next:string})=><div>sign-in wall for {next}</div> }));
 import RequestDrafts from './request-drafts';
 import { changeRequestLocale } from './locale';
 const draft = {id:'draft',revision:1,kind:'customization',brand_id:'brand',configuration_id:'config',configuration_revision:3,watch_context:'owned_watch',watch_reference:'Private watch نص ⌚',scope_intent:'Private scope',notes:'Private notes',options:{},updated_at:'2026-11-16T00:00:00Z'};
@@ -107,7 +109,7 @@ it('keeps the mounted submission and exact retry after save and language query s
   await mount();
   const form=nodes(container).find(node=>node.tagName==='FORM')!;
   await act(async()=>{(props(form).onSubmit as (event:{preventDefault:()=>void})=>void)({preventDefault:()=>{}});});await settle();
-  await click('Review current dimensions');await click('Submit reviewed revision');
+  await click('Review your choices');await click('Send the reviewed request');
   expect(state.commands).toHaveLength(1);
   const mountedForm=nodes(container).find(node=>node.tagName==='FORM');
   class LocaleLink { closest() { return {href:'https://example.test/ar/custom-requests?configuration=config&revision=3'}; } }
@@ -120,7 +122,7 @@ it('keeps the mounted submission and exact retry after save and language query s
   expect(state.commands).toHaveLength(1);
   await render();await settle();
   expect(nodes(container).find(node=>node.tagName==='FORM')).toBe(mountedForm);
-  await click('تسوية نفس عملية الإرسال');
+  await click('إعادة محاولة الطلب نفسه');
   expect(state.commands).toHaveLength(2);expect(state.commands[1]).toEqual(state.commands[0]);
 });
 
@@ -158,6 +160,7 @@ it('clears and rechecks private access on a current access change',async()=>{
 it('restores an authenticated configuration entry without a false denial or losing its source',async()=>{
   await mount(false);
   expect(nodes(container).some(node=>node.tagName==='FORM')).toBe(false);
+  expect(container.textContent).toContain('sign-in wall for /custom-requests');
   state.session=true;
   await act(async()=>accessChanged());await render();await settle();
   expect(nodes(container).some(node=>node.tagName==='FORM')).toBe(true);
@@ -174,11 +177,12 @@ it.each(['history','decision'])('fences all private request content after a deni
   await act(async()=>{(props(form).onSubmit as (event:{preventDefault:()=>void})=>void)({preventDefault:()=>{}});});await settle();
   state.submitted=true;
   await act(async()=>{await cache.invalidateQueries({queryKey:['customization-requests','buyer']});});await settle();
-  expect(container.textContent).toContain(fixture.request.id);
+  expect(container.textContent).toContain('Submitted for assessment');
+  expect(container.textContent).not.toContain(fixture.request.id);
   state.readTarget=target;state.readStatus=403;
   const key=target==='history'?'customization-history':'buyer-brand-decision';
   await act(async()=>{await cache.invalidateQueries({queryKey:[key,'buyer']});});await settle();
-  expect(container.textContent).not.toContain(fixture.request.id);
+  expect(container.textContent).not.toContain('Submitted for assessment');
   expect(container.textContent).not.toContain(draft.watch_reference);
   expect(nodes(container).some(node=>node.tagName==='FORM')).toBe(false);
   expect(recall('buyer')).toBeNull();
@@ -211,7 +215,7 @@ it('opens a selected draft instead of reusing the previous record and revision',
   await mount();
   await navigate('draft=second');
   const second=activeForm();
-  expect(second?.textContent).toContain('second');
+  expect(nodes(second!).some(node=>node.tagName==='INPUT'&&props(node).value==='Watch second')).toBe(true);
   expect(recall('buyer')?.id).toBe('second');
   await navigate('draft=third');
   expect(activeForm()).not.toBe(second);
@@ -224,13 +228,13 @@ it('retains the exact uncertain submission when navigating away and back to its 
   await mount();
   const form=activeForm()!;
   await act(async()=>{(props(form).onSubmit as (event:{preventDefault:()=>void})=>void)({preventDefault:()=>{}});});await settle();
-  await click('Review current dimensions');await click('Submit reviewed revision');
+  await click('Review your choices');await click('Send the reviewed request');
   const operation=state.commands[0];
   await navigate('configuration=second&revision=4');
   expect(activeForm()).not.toBe(form);
   await navigate('draft=draft');
   expect(activeForm()).toBe(form);
-  await click('Reconcile the same submission');
+  await click('Try the same request again');
   expect(state.commands).toHaveLength(2);
   expect(state.commands[1]).toEqual(operation);
 });
@@ -239,14 +243,14 @@ it('reopens the retained pending submission from another configuration resume li
   await mount();
   const form=activeForm()!;
   await act(async()=>{(props(form).onSubmit as (event:{preventDefault:()=>void})=>void)({preventDefault:()=>{}});});await settle();
-  await click('Review current dimensions');await click('Submit reviewed revision');
+  await click('Review your choices');await click('Send the reviewed request');
   const operation=state.commands[0];
   await navigate('configuration=second&revision=4');
   expect(activeForm()).not.toBe(form);
   await click(draft.watch_reference);
   expect(activeForm()).toBe(form);
   expect(new URL(window.location.href).searchParams.get('draft')).toBe('draft');
-  await click('Reconcile the same submission');
+  await click('Try the same request again');
   expect(state.commands).toHaveLength(2);
   expect(state.commands[1]).toEqual(operation);
 });

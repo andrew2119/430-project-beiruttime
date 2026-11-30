@@ -138,6 +138,13 @@ class ProfileTests(unittest.TestCase):
         identity['organization_active'] = False
         self.assertEqual(self.read()['state'],'denied')
 
+    def test_brand_is_a_business_seller(self):
+        identity = self.facts['identity']
+        identity.update(kind='brand', organization_active=True, verification='brand_business_verified')
+        self.assertEqual(self.read()['identity']['kind'], 'brand')
+        identity['organization_active'] = False
+        self.assertEqual(self.read()['state'], 'denied')
+
     def test_route_status_and_no_store(self):
         import sys
         import types

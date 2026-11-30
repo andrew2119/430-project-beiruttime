@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Button, ButtonLink, Card, State } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, State } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState } from '@/features/identity/session';
@@ -74,7 +74,7 @@ function DeviceSettings({scope}:{scope:string}) {
   const unavailable=state==='unavailable'||read.isError;
   const waiting=!unavailable&&(!device||read.isPending);
   const title=unavailable?c.unavailable:read.data?c[read.data.state]:c.loading;
-  return <Card>
+  return (
     <State title={title} body={read.isError?c.unavailable:c[state]} kind={state==='pending'?'loading':state==='unavailable'||read.isError?'error':waiting?'loading':'empty'}>
       {!!device&&!waiting&&!read.isError&&<>
         <Button disabled={busy||!!pending||read.data?.state==='active'} onClick={()=>void change()}>{c.enable}</Button>
@@ -84,11 +84,12 @@ function DeviceSettings({scope}:{scope:string}) {
       {(read.isError||state==='unavailable')&&<Button disabled={busy} onClick={refresh}>{c.refresh}</Button>}
       <ButtonLink href={`/${locale}/inbox`} variant="outline">{c.inbox}</ButtonLink>
     </State>
-  </Card>;
+  );
 }
 export default function NotificationDevices() {
   const locale=useLocale(),c=copy[locale],session=useSession(),status=useSessionState();
   return <PageFrame><PageHeader title={c.title} lead={c.intro}/><PageBody>
+    <p className="bt-description">{c.note}</p>
     {session?<DeviceSettings key={session.access_fingerprint} scope={session.access_fingerprint}/>:<State title={status==='restoring'?c.loading:c.signin} body={status==='unavailable'?c.unavailable:c.ready} kind={status==='restoring'?'loading':'empty'}><ButtonLink href={`/${locale}/account`}>{c.signinaction}</ButtonLink></State>}
   </PageBody></PageFrame>;
 }

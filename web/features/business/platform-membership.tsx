@@ -1,12 +1,14 @@
 "use client";
 import { PageControls, pagedRequest } from "./pagination";
 import { useState } from "react";
-import { useBusinessRead } from "./reads";
+import { useBusinessRead, directoryRead } from "./reads";
 import { Card, StatusBadge } from "@beirut-time/ui/foundation";
 import { Checkbox } from "./checkbox";
-import type { Membership } from "@contracts/contracts-identity/businesses";
+import type { Membership, OfficialBusiness } from "@contracts/contracts-identity/businesses";
 import { useAccessContext } from "@/shell/access-context";
 import { useSession } from "@/features/identity/session";
+import { useLocale } from "@/shell/locale-context";
+import { businessLabel } from "@/shell/business-name";
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands } from "./command-form";
 import {
   BusinessEmpty,
@@ -19,16 +21,18 @@ import {
   text,
   useCopy,
 } from "./components";
+/** Whether this session sees the platform membership tool, which changes any business's access. */
+export function usePlatformMembershipAccess() {
+  return useSession()?.principal.permissions.includes("identity.membership.manage") ?? false;
+}
 export function PlatformMemberships() {
   const t = useCopy(),
+    locale = useLocale(),
     access = useAccessContext(),
     [business, setBusiness] = useState("");
   const [page,setPage]=useState(1);
   const {busy, onPending: setBusy, recovery} = usePendingCommands();
-  const session = useSession();
-  const canManage =
-    session?.principal.permissions.includes("identity.membership.manage") ??
-    false;
+  const canManage = usePlatformMembershipAccess();
   const query = useBusinessRead({
     queryKey: ["business-v2", "memberships", access.fingerprint, business,page],
     queryFn: () =>
@@ -40,21 +44,37 @@ export function PlatformMemberships() {
     query.isError ? undefined : query.data,
     busy, access.fingerprint, accessDenied(query.error),
   );
+  // The business is picked once, from the official list, and every form below acts on it.
+  const [listPage, setListPage] = useState(1);
+  // Kept from the pick, so the grant still names its business after the list turns a page.
+  const [chosenName, setChosenName] = useState("");
+  const list = useBusinessRead({ read: directoryRead(listPage), queryKey: ["business-v2", "businesses", listPage],
+    queryFn: () => pagedRequest<OfficialBusiness>("/v2/businesses", listPage, false), enabled: canManage });
   if (!canManage) return null;
+  // The account reference is shown only where the name alone cannot tell two members apart. A list
+  // longer than one page can hold a namesake out of sight, so every card carries it there.
+  const alike = (name?: string | null) => !name || (!!data && (data.total > data.page_size || data.items.filter((item) => item.display_name === name).length > 1));
   return (
-    <section aria-label={t.platformMembership}><h2>{t.platformMembership}</h2><p>{t.grantHelp}</p>
+    <section aria-label={t.platformMembership}>
       <Card>
-        <form
-          className="business-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (busy) return;
-            setPage(1); setBusiness(text(new FormData(event.currentTarget), "business"));
-          }}
-        >
-          <Field name="business" label={t.businessId} maxLength={36} />
-          <Submit pending={query.isFetching || busy} label={t.reload} />
-        </form>
+        <h2>{t.platformMembership}</h2><p>{t.grantHelp}</p>
+        {list.isPending ? <BusinessLoading /> : list.isError ? <Feedback error={list.error} /> : (
+          <form
+            className="business-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const picked = text(new FormData(event.currentTarget), "business");
+              setPage(1); setBusiness(picked);
+              setChosenName(list.data?.items.find((item) => item.id === picked)?.public_name ?? "");
+            }}
+          >
+            <Select key={listPage} name="business" label={t.chooseBusiness} defaultValue={business}
+              options={list.data.items.map((item) => ({ value: item.id, label: businessLabel(item.public_name, locale) }))} />
+            <Submit pending={query.isFetching || busy} label={t.openStaff} />
+          </form>
+        )}
+        {list.data && list.data.total > list.data.page_size && <PageControls answer={list.data} change={setListPage} disabled={busy} />}
         <Feedback error={query.error} />
       </Card>
       {business && query.isPending && <BusinessLoading />}
@@ -63,8 +83,9 @@ export function PlatformMemberships() {
       {data?.items.map((member) => (
         <Card key={`${member.id}:${member.revision}`}>
           <h2>
-            <bdi dir="ltr">{member.subject_id}</bdi>
+            <bdi>{member.display_name ?? t.unnamedColleague}</bdi>
           </h2>
+          {alike(member.display_name) && <p>{t.accountReference}: <bdi dir="ltr">{member.subject_id}</bdi></p>}
           <p>
             <StatusBadge tone={member.state === "active" ? "success" : "warning"}>{t[member.state]}</StatusBadge> · {t.revision} {member.revision}
           </p>
@@ -92,7 +113,7 @@ export function PlatformMemberships() {
               />
               <Field
                 name="scope"
-                label={t.scope}
+                label={t.scopeNote}
                 minLength={5}
                 maxLength={300}
                 defaultValue={member.intervention_scope}
@@ -129,19 +150,18 @@ export function PlatformMemberships() {
         </Card>
       ))}
       {data && <PageControls answer={data} change={setPage} disabled={busy} />}
-      {canManage && (
-        <Card>
-          <h2>{t.grant}</h2>
+      {canManage && business && (
+        <Card key={`grant:${business}`}>
+          <h2>{t.grant}</h2>{chosenName && <p>{businessLabel(chosenName, locale)}</p>}
           <CommandForm disabled={busy} onPending={setBusy} onComplete={() => void query.refetch()}
             submit={(data, operation) => operation.membership("/v1/memberships", {
-              business_id: text(data, "business"), subject_id: text(data, "subject"),
+              business_id: business, subject_id: text(data, "subject"),
               capabilities: data.getAll("capabilities"),
               qualifications: text(data, "qualifications").split(",").map(item => item.trim()).filter(Boolean),
               intervention_scope: text(data, "scope"), reason: text(data, "reason"),
             })}>
-            <Field name="business" label={t.businessId} maxLength={36} />
             <Field name="subject" label={t.subjectId} maxLength={36} />
-            <Field name="scope" label={t.scope} minLength={5} maxLength={300} />
+            <Field name="scope" label={t.scopeNote} minLength={5} maxLength={300} />
             <Field
               name="qualifications"
               label={t.qualifications}

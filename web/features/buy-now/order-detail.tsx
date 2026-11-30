@@ -42,6 +42,7 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
   const[intakeError,setIntakeError]=useState<unknown>(null), [saved,setSaved]=useState(false), [busy,setBusy]=useState(false), [uncertain,setUncertain]=useState(false);
   const[receiptId,setReceiptId]=useState<string|null>(null), [route,setRoute]=useState<PaymentRoute|null>(null);
   const[historyOpen,setHistoryOpen]=useState(false), [detailsOpen,setDetailsOpen]=useState(false);
+  const[copied,setCopied]=useState<boolean|null>(null);
   const op=useRef<{body:string;key:string}|null>(null), alive=useRef(true);
   useEffect(()=>{alive.current=true;const revoke=()=>{alive.current=false;};window.addEventListener('bt:access-change',revoke);return()=>{alive.current=false;window.removeEventListener('bt:access-change',revoke);};},[]);
   const record=detail.data?.order, principal=session?.principal, buyer=!!record&&principal?.actor.subject_id===record.buyer_id;
@@ -58,6 +59,12 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
   // Until a method is chosen, a passed card window must not read as the end: the others are still open.
   const methodEnd=picked?funds.data?.method_deadlines?.[picked]:card&&Date.parse(card)>now?card:undefined;
   const deadline=clockOrder?deadlineText(clockOrder,methodEnd,now,locale,t):null;
+  // A declined attempt leaves the order marked as being checked; while it can be paid again, it is awaiting payment.
+  // A cached answer stops counting once its refresh fails or its payment time has passed.
+  const extendedEnd=clockOrder?.initiation_extended_until;
+  const payEnd=extendedEnd&&Date.parse(extendedEnd)>now?extendedEnd:methodEnd??clockOrder?.deadline;
+  const stillPayable=!!funds.data?.payable&&!funds.isError&&(!payEnd||Date.parse(payEnd)>now);
+  const shownState=record?.state==='payment_unknown'&&stillPayable?'awaiting_payment':record?.state;
 
   const canIntake=record?.organization_id
     ?principal?.organization_grants?.some(g=>g.organization_id===record.organization_id&&g.permissions.includes('orders.intake'))
@@ -100,13 +107,22 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
     } finally { if(alive.current)setBusy(false); }
   }
 
+  // Support asks for the reservation reference: the buyer copies it, and it is written out only if the browser refuses.
+  async function copyReference(reference:string) {
+    try{await navigator.clipboard.writeText(reference);setCopied(true);}catch{setCopied(false);}
+  }
+
   const name=summary?.name;
   const title=record&&name?fill(t.pageTitle,{watch:name}):t.pageTitlePlain;
   const history:Entry[]=detail.data?.history??[];
   const noticeInHistory=history.some(entry=>entry.action==='payment-notified');
   const time=(value:string)=><time dateTime={value}>{formatBeirutDateTime(value,locale,t.zone)}</time>;
   return <PageFrame>
-    <PageHeader title={title} actions={<ButtonLink raised variant="outline" href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink>}/>
+    <PageHeader title={title} actions={<>
+      {/* Either side of a private sale can talk about it; business sales have no message inbox yet. */}
+      {record&&!record.organization_id&&(buyer||principal?.actor.subject_id===record.seller_id)&&<ButtonLink raised href={`/${locale}/messages?order=${encodeURIComponent(record.id)}`}>{t.messageOrder}</ButtonLink>}
+      <ButtonLink raised variant="outline" href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink>
+    </>}/>
     <PageBody>
       {!valid&&<Card className="checkout-read"><State kind="error" title={t.badLink} body={t.loadFailed}><ButtonLink raised href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink></State></Card>}
       {valid&&!record&&!detail.error&&<Card className="checkout-summary checkout-read"><div className="checkout-wait" role="status" aria-label={t.loading}><Skeleton size="card"/><Skeleton size="title"/><Skeleton/></div></Card>}
@@ -117,10 +133,11 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
             <WatchImage src={summary?.photo?.url} alt={summary?.photo?.alt??name??t.watchFallback} priority/>
             <div className="checkout-watch-copy">
               {name||watch.error||!listing?<h2 className="bt-heading">{name??t.watchFallback}</h2>:<Skeleton size="title"/>}
-              <p><Badge tone={stateTone(record.state)}>{t[record.state]}</Badge></p>
+              <p><Badge tone={stateTone(shownState??record.state)}>{t[shownState??record.state]}</Badge></p>
             </div>
             <div className="checkout-watch-terms">
               <p className="checkout-line"><span className="bt-text">{t.total}</span><span className="bt-number">{formatMinor(record.total_minor,record.currency,locale)}</span></p>
+              {buyer&&<ButtonLink raised variant="outline" href={`/${locale}/orders/${encodeURIComponent(record.id)}`}>{t.progressReceipt}</ButtonLink>}
               {deadline&&<p className="bt-text checkout-deadline" data-deadline="">{deadline}</p>}
             </div>
           </div>
@@ -150,12 +167,13 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
             </li>)}</ol>
           </Fold>
           <Fold label={t.details} open={detailsOpen} onOpenChange={setDetailsOpen}>
-            <dl className="checkout-lines">
-              <div className="checkout-line"><dt className="bt-text">{t.orderReference}</dt><dd className="bt-caption"><bdi dir="ltr">{record.id}</bdi></dd></div>
-              {staff&&<div className="checkout-line"><dt className="bt-text">{t.watchReference}</dt><dd className="bt-caption"><bdi dir="ltr">{record.watch_id}</bdi></dd></div>}
+            {(staff||(!!record.notified_at&&!noticeInHistory))&&<dl className="checkout-lines">
               {staff&&<div className="checkout-line"><dt className="bt-text">{t.version}</dt><dd className="bt-number">{formatNumber(record.revision,locale)}</dd></div>}
               {record.notified_at&&!noticeInHistory&&<div className="checkout-line"><dt className="bt-text">{t.noticeSent}</dt><dd className="bt-caption">{time(record.notified_at)}</dd></div>}
-            </dl>
+            </dl>}
+            <div className="checkout-actions"><Button raised variant="outline" onClick={()=>void copyReference(record.id)}>{t.copyReference}</Button></div>
+            {copied===true&&<p className="bt-caption" role="status">{t.referenceCopied}</p>}
+            {copied===false&&<p className="bt-caption" role="alert">{t.copyFailed} <bdi dir="ltr">{record.id}</bdi></p>}
           </Fold>
         </Card>
       </div>}

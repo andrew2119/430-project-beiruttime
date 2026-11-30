@@ -87,6 +87,17 @@ async def listing_availability(listing_id: UUID, request: Request):
     return watch_view(row)
 
 
+@router.get("/v1/listings/{listing_id}/sale")
+async def listing_sale(listing_id: UUID, request: Request):
+    """Whether the listing's watch has been sold. No party, price or order reference is shown."""
+    sold = await request.app.state.pool.fetchval(
+        "SELECT EXISTS(SELECT 1 FROM l08_orders o WHERE o.watch_id=w.id AND o.state='paid_held') "
+        "FROM l08_watches w WHERE w.listing_id=$1", listing_id)
+    if sold is None:
+        raise HTTPException(404)
+    return {"listing_id": str(listing_id), "sold": sold}
+
+
 @router.get("/internal/v1/watches/{watch_id}/fence")
 async def fence_read(watch_id: UUID, source_id: UUID, request: Request):
     service(request, {"catalog", "auction"})

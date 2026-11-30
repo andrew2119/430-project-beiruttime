@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "L10.public-profile",
+  "dependencies": [
+    "fastapi",
+    "asyncpg"
+  ],
+  "routes": [
+    "routes.py:router"
+  ]
+}

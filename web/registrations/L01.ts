@@ -6,7 +6,7 @@ import consentEn from '../features/consent/en.json';
 import consentAr from '../features/consent/ar.json';
 export default {
   lane:'L01', namespace:'identity',
-  routes:[{path:'/account',roles:['public'],area:'account'},{path:'/seller/verification',roles:['buyer','private_seller'],area:'seller'},{path:'/consent',roles:['buyer'],area:'account'}],
+  routes:[{path:'/account',roles:['public'],area:'account'},{path:'/seller/verification',roles:['buyer','private_seller'],area:'seller'},{path:'/consent',roles:['buyer'],area:'account'},{path:'/account/security',roles:['buyer'],area:'account'}],
   navigation:[
     {id:'account',href:'/account',label:{en:'Account',ar:'حسابي'},order:70,area:'account',roles:['public'],bottom:true},
     {id:'private-verification',href:'/seller/verification',label:{en:'Private selling',ar:'البيع الفردي'},order:72,area:'seller',roles:['buyer','private_seller']},
@@ -18,6 +18,7 @@ export default {
     {service:'identity',path:'/v1/accounts/me',methods:['GET'],roles:['buyer']},
     {service:'identity',path:'/v1/accounts/password',methods:['POST'],roles:['buyer']},
     {service:'identity',path:'/v1/accounts/reauthenticate',methods:['POST'],roles:['buyer']},
+    {service:'identity',path:'/v1/two-factor',methods:['GET','POST'],roles:['buyer']},
     {service:'identity',path:'/v1/private-seller/applications',methods:['POST'],roles:['buyer'],maxBodyBytes:900000},
     {service:'identity',path:'/v1/private-seller/applications/me',methods:['GET'],roles:['buyer']},
     {service:'identity',path:'/v1/private-seller/applications/:id/evidence/:evidenceId',methods:['GET'],roles:['buyer','operator']},

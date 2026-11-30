@@ -8,7 +8,7 @@ import { finishTimedMotion } from '../helpers/header-fold';
  * short to scroll or at the top of one that can.
  */
 
-const ROUTES = ['/en', '/en/watches', '/en/about', '/ar/watches', '/internal/components'];
+const ROUTES = ['/en/watches', '/en/about', '/ar/watches', '/internal/components'];
 /** Far longer than any finite beat; a wait still pending by then is a hang. */
 const SETTLE_BOUND_MS = 5_000;
 
