@@ -9,7 +9,8 @@ import type { Page } from '@playwright/test';
  * A route keeps its dynamic segments, such as /watches/[id]. openRoute fills
  * them from the first matching link on the parent page, as a person would
  * reach them, and otherwise opens the route with an id nothing holds, so its
- * not-found or empty state is what gets checked.
+ * not-found or empty state is what gets checked. The bare address is judged
+ * where it lands.
  */
 const APP = resolve(__dirname, '../../../app');
 
@@ -32,7 +33,13 @@ const DYNAMIC = /\[[^\]]+\]/g;
 
 /** Opens a route in one language; a dynamic route follows a real link when its parent page offers one. */
 export async function openRoute(page: Page, locale: string, route: string) {
-  if (!route.includes('[')) return page.goto(`/${locale}${route === '/' ? '' : route}`);
+  if (route === '/') {
+    // The bare address has no page of its own: it hands a visitor on to their landing page,
+    // sometimes only once the page has loaded, so the page judged is the one it lands on.
+    await page.goto(`/${locale}`);
+    return page.waitForURL(url => url.pathname.replace(/\/$/, '') !== `/${locale}`, { timeout: 15_000 });
+  }
+  if (!route.includes('[')) return page.goto(`/${locale}${route}`);
   const parent = route.slice(0, route.indexOf('/[')) || '/';
   const escaped = route.split(DYNAMIC).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const shape = new RegExp(`^/${locale}${escaped.join('[^/?#]+')}$`);

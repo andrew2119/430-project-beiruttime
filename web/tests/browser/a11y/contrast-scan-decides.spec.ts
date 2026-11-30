@@ -26,7 +26,8 @@ for (const route of PAGE_ROUTES) for (const locale of LOCALES) for (const theme 
     // reads as low contrast. Endless pulses and scroll-linked effects never finish, so they
     // do not count as drawing in.
     await expect.poll(() => page.evaluate(async () => {
-      if (document.querySelector('[aria-busy="true"], .pg-skeleton, .bt-skeleton')) return -1;
+      // The component board shows loading placeholders as specimens; only real loading counts.
+      if (document.querySelector(':is([aria-busy="true"], .pg-skeleton, .bt-skeleton):not([data-component] *)')) return -1;
       const drawing = () => document.getAnimations().filter(animation => animation.playState === 'running' && animation.timeline === document.timeline && animation.effect?.getTiming().iterations !== Infinity);
       const first = drawing();
       await Promise.all(first.map(animation => animation.finished.catch(() => undefined)));
