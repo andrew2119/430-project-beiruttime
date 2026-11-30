@@ -29,5 +29,6 @@ it.each(['en','ar'] as const)('mounts the declared request and acceptance journe
   expect(html).not.toContain('<main');
 });
 it('declares the owned route and shared-read view with proof still owed',()=>{
-  expect(contract).toEqual({route:'/care/cleaning',file:'web/app/(cleaning)/care/cleaning/page.tsx',view:'web/features/cleaning/view.tsx',kind:'reads',reason:expect.any(String),content:'.bt-page',read:'cleaning.v1',proof:'owed'});
+  expect(contract.map(page=>page.route)).toEqual(['/care/cleaning','/business/cleaning']);
+  expect(contract[0]).toEqual({route:'/care/cleaning',file:'web/app/(cleaning)/care/cleaning/page.tsx',view:'web/features/cleaning/view.tsx',kind:'reads',reason:expect.any(String),content:'.bt-page',read:'cleaning.v1',proof:'owed'});
 });

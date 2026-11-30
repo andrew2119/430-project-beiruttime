@@ -3,11 +3,14 @@ import asyncio
 import hashlib
 import json
 import sqlite3
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID
+
+MIGRATION = Path(__file__).with_name('migrations') / 'L20_0001_browser_push.sql'
+KINDS = frozenset({'outbid', 'win', 'message', 'action_needed'})
 
 
 class Denied(Exception):
@@ -31,13 +34,18 @@ class Identity:
 
 
 class Store:
-    """Module-local durable adapter; use a private persistent file, never a cache."""
+    """Module-local durable adapter over one private file; never a cache.
+
+    The service reaches every store through the same small surface: `session(*keys)`
+    serializes work on the given keys, `begin()` opens one transaction, and each
+    transaction answers `one(sql, *args)` and `run(sql, *args)` with `?` placeholders.
+    """
     _locks = {}
 
     def __init__(self, path):
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.row_factory = sqlite3.Row
-        self.db.executescript((Path(__file__).parent / 'migrations/L20_0001_browser_push.sql').read_text())
+        self.db.executescript(MIGRATION.read_text())
         self.lock = self._locks.setdefault(str(Path(path).resolve()), asyncio.Lock())
 
     @contextmanager
@@ -50,8 +58,38 @@ class Store:
             self.db.execute('ROLLBACK')
             raise
 
+    @asynccontextmanager
+    async def session(self, *keys):
+        # One file has one writer at a time, so every serialized key shares the file's lock.
+        if keys:
+            async with self.lock:
+                yield _FileSession(self)
+        else:
+            yield _FileSession(self)
+
     def close(self):
         self.db.close()
+
+
+class _FileSession:
+    def __init__(self, store):
+        self.store = store
+
+    async def one(self, sql, *args):
+        # Drain the statement so a RETURNING write never stays open into the commit.
+        rows = self.store.db.execute(sql, args).fetchall()
+        return rows[0] if rows else None
+
+    @asynccontextmanager
+    async def begin(self):
+        try:
+            with self.store.transaction():
+                yield self
+        except sqlite3.IntegrityError:
+            raise Conflict() from None
+
+    async def run(self, sql, *args):
+        self.store.db.execute(sql, args)
 
 
 class BrowserPush:
@@ -100,6 +138,16 @@ class BrowserPush:
         return (row and row['capability'] == capability and row['actor'] == identity.actor
                 and row['session'] == identity.session and row['access_revision'] == identity.access_revision)
 
+    @staticmethod
+    def keys(actor, device=None, operation=None):
+        # Every writer takes its keys in this one order: actor, then device, then operation.
+        keys = ['l20-push-actor:' + actor]
+        if device is not None:
+            keys.append('l20-push-device:' + device)
+        if operation is not None:
+            keys.append('l20-push-operation:' + operation)
+        return keys
+
     async def command(self, credential, capability, body):
         identity = await self.identity(credential)
         cap = self.capability(capability)
@@ -111,12 +159,12 @@ class BrowserPush:
                 raise Denied()
             if not self.allowed_endpoint(body.subscription.endpoint):
                 raise Denied()
-        async with self.store.lock:
-            with self.store.transaction() as db:
-                if db.execute('SELECT 1 FROM l20_push_revoked_sessions WHERE actor=? AND session=?', (identity.actor, identity.session)).fetchone():
+        async with self.store.session(*self.keys(identity.actor, device, operation)) as session:
+            async with session.begin() as tx:
+                if await tx.one('SELECT 1 FROM l20_push_revoked_sessions WHERE actor=? AND session=?', identity.actor, identity.session):
                     raise Denied()
-                old = db.execute('SELECT * FROM l20_push_devices WHERE id=?', (device,)).fetchone()
-                prior = db.execute('SELECT * FROM l20_push_receipts WHERE operation=?', (operation,)).fetchone()
+                old = await tx.one('SELECT * FROM l20_push_devices WHERE id=?', device)
+                prior = await tx.one('SELECT * FROM l20_push_receipts WHERE operation=?', operation)
                 if prior:
                     if (prior['actor'], prior['session']) != (identity.actor, identity.session):
                         raise Denied()
@@ -135,27 +183,37 @@ class BrowserPush:
                 active = body.action != 'revoke'
                 revision += 1
                 subscription = self.protect(body.subscription.model_dump_json()) if active else None
-                db.execute('''INSERT INTO l20_push_devices VALUES(?,?,?,?,?,?,?,?)
+                # The write lands only on the revision read above, so a revocation that commits
+                # in between (it holds only its own actor's key) turns this command into a conflict.
+                written = await tx.one('''INSERT INTO l20_push_devices(id,capability,actor,session,access_revision,revision,active,subscription)
+                    VALUES(?,?,?,?,?,?,?,?)
                     ON CONFLICT(id) DO UPDATE SET actor=excluded.actor,session=excluded.session,
                     access_revision=excluded.access_revision,revision=excluded.revision,
-                    active=excluded.active,subscription=excluded.subscription''',
-                    (device, cap, identity.actor, identity.session, identity.access_revision, revision, int(active), subscription))
+                    active=excluded.active,subscription=excluded.subscription
+                    WHERE l20_push_devices.revision=?
+                    RETURNING revision''',
+                    device, cap, identity.actor, identity.session, identity.access_revision, revision, int(active), subscription,
+                    revision - 1)
+                if written is None:
+                    raise Conflict()
                 result = dict(schema_version='browser-push.v1', operation_id=operation, device_id=device,
                               state='active' if active else 'revoked', revision=revision)
-                db.execute('INSERT INTO l20_push_receipts VALUES(?,?,?,?,?)',
-                           (operation, identity.actor, identity.session, fingerprint, json.dumps(result)))
+                await tx.run('INSERT INTO l20_push_receipts(operation,actor,session,fingerprint,result) VALUES(?,?,?,?,?)',
+                             operation, identity.actor, identity.session, fingerprint, json.dumps(result))
                 return result
 
     async def lookup(self, credential, operation):
         identity = await self.identity(credential)
-        row = self.store.db.execute('SELECT * FROM l20_push_receipts WHERE operation=?', (str(operation),)).fetchone()
+        async with self.store.session() as session:
+            row = await session.one('SELECT * FROM l20_push_receipts WHERE operation=?', str(operation))
         if not row or (row['actor'], row['session']) != (identity.actor, identity.session):
             raise Denied()
         return json.loads(row['result'])
 
     async def device(self, credential, capability, device):
         identity = await self.identity(credential)
-        row = self.store.db.execute('SELECT * FROM l20_push_devices WHERE id=?', (str(device),)).fetchone()
+        async with self.store.session() as session:
+            row = await session.one('SELECT * FROM l20_push_devices WHERE id=?', str(device))
         if not row:
             return dict(state='unbound', revision=0)
         if row['capability'] != self.capability(capability):
@@ -166,11 +224,12 @@ class BrowserPush:
 
     async def revoke_session(self, actor, session):
         """Host calls before acknowledging logout or accepting identity change."""
-        async with self.store.lock:
-            with self.store.transaction() as db:
-                db.execute('INSERT OR IGNORE INTO l20_push_revoked_sessions VALUES(?,?)', (actor, session))
-                db.execute('''UPDATE l20_push_devices SET active=0,subscription=NULL,revision=revision+1
-                              WHERE actor=? AND session=? AND active=1''', (actor, session))
+        async with self.store.session(*self.keys(actor)) as held:
+            async with held.begin() as tx:
+                await tx.run('''INSERT INTO l20_push_revoked_sessions(actor,session) VALUES(?,?)
+                    ON CONFLICT(actor,session) DO NOTHING''', actor, session)
+                await tx.run('''UPDATE l20_push_devices SET active=0,subscription=NULL,revision=revision+1
+                    WHERE actor=? AND session=? AND active=1''', actor, session)
 
     async def dispatch(self, credential, notice_id, device_id, now):
         """One worker adapter; stable delivery key, maximum three attempts."""
@@ -179,40 +238,44 @@ class BrowserPush:
         if now.tzinfo is None or now.utcoffset() != timezone.utc.utcoffset(now):
             raise ValueError('UTC required')
         identity = await self.identity(credential)
-        # Serialize delivery with revocation. The delivery port must honor its
-        # idempotency key even when the transport response is lost.
-        async with self.store.lock:
-            with self.store.transaction() as db:
-                if db.execute('SELECT 1 FROM l20_push_revoked_sessions WHERE actor=? AND session=?', (identity.actor, identity.session)).fetchone():
+        # Serialize delivery with revocation: the actor key is held from the first check
+        # to the last write. No transaction stays open across the Inbox read or the delivery
+        # call, and the delivery port must honor its idempotency key when a response is lost.
+        async with self.store.session(*self.keys(identity.actor, device_id)) as session:
+            async with session.begin() as tx:
+                if await tx.one('SELECT 1 FROM l20_push_revoked_sessions WHERE actor=? AND session=?', identity.actor, identity.session):
                     raise Denied()
-                row = db.execute('SELECT * FROM l20_push_devices WHERE id=?', (device_id,)).fetchone()
-                if not row or not row['active'] or (row['actor'], row['session'], row['access_revision']) != (identity.actor, identity.session, identity.access_revision):
-                    raise Denied()
-                notice = await self.current_notice(identity, notice_id)
-                if not notice or notice['kind'] not in {'outbid', 'win', 'message', 'action_needed'}:
-                    raise Denied()
-                if not notice['available'] or notice['recipient_id'] != identity.actor:
-                    raise Denied()
-                expires = notice['expires_at']
-                if expires.tzinfo is None or now >= expires:
-                    return 'expired'
-                key = (notice_id, device_id, row['revision'])
-                prior = db.execute('SELECT * FROM l20_push_deliveries WHERE notice=? AND device=? AND revision=?', key).fetchone()
+                row = await tx.one('SELECT * FROM l20_push_devices WHERE id=?', device_id)
+            if not row or not row['active'] or (row['actor'], row['session'], row['access_revision']) != (identity.actor, identity.session, identity.access_revision):
+                raise Denied()
+            notice = await self.current_notice(identity, notice_id)
+            if not notice or notice['kind'] not in KINDS:
+                raise Denied()
+            if not notice['available'] or notice['recipient_id'] != identity.actor:
+                raise Denied()
+            if now >= notice['expires_at']:
+                return 'expired'
+            key = (notice_id, device_id, row['revision'])
+            async with session.begin() as tx:
+                prior = await tx.one('SELECT * FROM l20_push_deliveries WHERE notice=? AND device=? AND revision=?', *key)
                 if prior and (prior['state'] == 'sent' or prior['attempts'] >= 3):
                     return prior['state']
                 attempts = prior['attempts'] + 1 if prior else 1
-                db.execute('INSERT OR REPLACE INTO l20_push_deliveries VALUES(?,?,?,?,?)', (*key, attempts, 'pending'))
+                await tx.run('''INSERT INTO l20_push_deliveries(notice,device,revision,attempts,state) VALUES(?,?,?,?,?)
+                    ON CONFLICT(notice,device,revision) DO UPDATE SET attempts=excluded.attempts,state=excluded.state''',
+                    *key, attempts, 'pending')
             payload = {'schema_version': 'browser-push.v1', 'kind': 'notice'}
             delivery_key = hashlib.sha256(':'.join(map(str, key)).encode()).hexdigest()
             try:
                 status = await self.bounded(self.delivery(json.loads(self.reveal(row['subscription'])), payload, delivery_key))
             except Pending:
                 status = 'pending'
-            with self.store.transaction() as db:
+            state = 'sent' if status == 'sent' else 'pending' if status == 'pending' else 'failed'
+            async with session.begin() as tx:
                 if status in {'gone', 'denied'}:
-                    db.execute('UPDATE l20_push_devices SET active=0,subscription=NULL,revision=revision+1 WHERE id=? AND revision=? AND actor=? AND session=?', (device_id, row['revision'], identity.actor, identity.session))
-                state = 'sent' if status == 'sent' else 'pending' if status == 'pending' else 'failed'
-                db.execute('UPDATE l20_push_deliveries SET state=? WHERE notice=? AND device=? AND revision=?', (state, *key))
+                    await tx.run('''UPDATE l20_push_devices SET active=0,subscription=NULL,revision=revision+1
+                        WHERE id=? AND revision=? AND actor=? AND session=?''', device_id, row['revision'], identity.actor, identity.session)
+                await tx.run('UPDATE l20_push_deliveries SET state=? WHERE notice=? AND device=? AND revision=?', state, *key)
             return state
 
     async def destination(self, credential, notice_id):
