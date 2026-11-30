@@ -112,7 +112,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['BC'];
+const focus = ['P377'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -670,6 +670,27 @@ for (const mode of ['no-screen', 'virtual-screen']) {
             await lasting.close();
             screen?.kill();
         }
+    });
+}
+
+// Pull 377: the shared toggle and tab row on the pages a visitor reaches.
+for (const name of ['customize', 'business', 'prices', 'help', 'care/reduction', 'settings']) {
+    await journey('P377', name.replace('/', '-'), async (page, facts) => {
+        const status = await go(page, `/${language}/${name}`);
+        await page.waitForTimeout(1500);
+        const rowsSeen = await page.evaluate(() => [...document.querySelectorAll('[role=tablist], [role=radiogroup], .bt-segmented, [data-segmented]')]
+            .map((node) => {
+                const box = node.getBoundingClientRect();
+                const items = [...node.querySelectorAll('[role=tab], [role=radio], button')].map((item) => item.getBoundingClientRect());
+                return {role: node.getAttribute('role') || node.className.slice(0, 40), x: Math.round(box.x), y: Math.round(box.y),
+                    width: Math.round(box.width), height: Math.round(box.height), items: items.length,
+                    tallest: Math.round(Math.max(0, ...items.map((item) => item.height))),
+                    lines: new Set(items.map((item) => Math.round(item.top))).size,
+                    outside: items.filter((item) => item.right > innerWidth + 1 || item.left < -1).length};
+            }));
+        facts[name] = {status, final: page.url().replace(origin, ''), rows: rowsSeen, start: clip(await text(page), 300),
+            overflow: await overflow(page)};
+        await picture(page, 'P377', name.replace('/', '-'));
     });
 }
 
