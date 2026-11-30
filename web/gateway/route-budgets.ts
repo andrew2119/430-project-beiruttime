@@ -64,6 +64,7 @@ const pricingReadMs = standardCallMs + pooledReadMs + localWorkMs;
 const twoFactorMs = 8000;
 // payout-recipients/routes caps each of its pool steps at 2 s.
 const recipientStepMs = 2000;
+const releaseMs = standardCallMs + 2 * pooledReadMs + 4000 + localWorkMs;
 const brandSourceMs = 4000;
 // trust private-inspection and disputes cap each Orders call at 1.2 s.
 const inspectionSourceMs = standardCallMs + pooledReadMs;
@@ -481,6 +482,13 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['orders', 'POST', '/v1/payout-recipients', 2 * standardCallMs + 4 * recipientStepMs + localWorkMs],
   // Its operation lookup reads the operation, then records the lookup.
   ['orders', 'GET', '/v1/payout-recipients/operations/:id', standardCallMs + 2 * recipientStepMs + localWorkMs],
+  // A release call resolves the principal, checks the operator's assignment (two reads),
+  // and releases/service caps the business check and the order transaction at 4 s.
+  // The order pattern is an id, so the buyer's reviewable list keeps its own budget.
+  ['orders', 'GET', /^\/v1\/releases\/[0-9a-fA-F-]{36}$/, releaseMs],
+  ['orders', 'POST', '/v1/releases', releaseMs],
+  ['orders', 'GET', '/v1/releases/operations/:id', releaseMs],
+  ['orders', 'POST', '/v1/releases/operations/:id/recover', releaseMs],
 
   // Communications seller-workspace uses 1.5 s for principal and one parallel
   // wave. Operator-workspace uses 1.2 s for principal and up to two queue reads.
