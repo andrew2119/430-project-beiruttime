@@ -226,7 +226,6 @@
         "root-import": 1
       },
       "web/features/listing-editor/editor.tsx": {
-        "flat-action": 23,
         "root-import": 1
       },
       "web/features/listing-editor/list-view.tsx": {
