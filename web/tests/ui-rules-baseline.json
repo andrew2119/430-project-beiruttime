@@ -343,14 +343,5 @@
       "bt-stack-escape": 9,
       "bt-motion-literal": 13
     }
-  },
-  "web/styles/ui.css": {
-    "sha256": "027a7499ff378a7fb4cf6912cefc6ace80653d075371836f6a5fedbc85b24bd3",
-    "counts": {
-      "bt-timing-detour": 5,
-      "bt-stack-escape": 3,
-      "bt-touch-hover": 1,
-      "bt-reflow-motion": 1
-    }
   }
 }
