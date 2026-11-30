@@ -8,7 +8,7 @@ import { SignInWall, type WallPurpose } from './shared';
 import { ApiError, request } from '@/lib/api/client';
 import { definePageRead } from '@/lib/page-speed/definition';
 import { usePageRead } from '@/lib/page-speed/read';
-import { Button, Radio, RowSkeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Radio, RowSkeleton, State, formatDateTime } from '@beirut-time/ui/foundation';
 import type { Locale } from '@beirut-time/i18n';
 import { validReference } from './money';
 import { unconfirmedWrite } from './quote-commands';
@@ -94,13 +94,16 @@ export function QuoteScope({value,onChange}:{value:string;onChange:(v:string)=>v
  const choices=[{value:'',label:t.personal},...orgs.map((id,index)=>{const name=names?.[id];return {value:id,label:name?businessLabel(name,locale):orgs.length===1?t.business:`${t.business} ${index+1}`};})];
  return <fieldset className="l14-scope"><legend className="bt-text">{t.scope}</legend>{choices.map(choice=><Radio key={choice.value||'personal'} name="quote-scope" value={choice.value} label={choice.label} checked={value===choice.value} onCheckedChange={checked=>{if(checked)onChange(choice.value);}}/>)}</fieldset>;
 }
-/** A chosen business's view of the customers who picked it. The server does not list them yet, so it stays this one sentence. */
-export function ChosenCustomers({organization}:{organization:string}){
- const {locale,t}=useQuoteCopy(),orgs=useSession()?.principal.organizations??[],index=orgs.indexOf(organization);
+/** A chosen business's view of the customers who picked it. Servicing requests are listed in Care jobs, so
+ * `jobs` leads there; the other pages have no list yet and stay this one sentence. */
+export function ChosenCustomers({organization,jobs=false}:{organization:string;jobs?:boolean}){
+ const {locale,t}=useQuoteCopy(),session=useSession(),orgs=session?.principal.organizations??[],index=orgs.indexOf(organization);
  const names=useShopNames(orgs);
+ // Requests are answered by members who work on jobs; others are told who does it.
+ const writes=session?.principal.organization_grants?.some(grant=>grant.organization_id===organization&&grant.permissions.includes('business.jobs.write'))??false;
  // The same name the scope choice shows.
  const name=names?.[organization],business=name?businessLabel(name,locale):orgs.length>1&&index>=0?`${t.business} ${index+1}`:t.yourBusiness;
- return <State title={t.chosenTitle} body={fill(t.chosenEmpty,{business})}/>;
+ return <State title={t.chosenTitle} body={fill(!jobs?t.chosenEmpty:writes?t.chosenJobs:t.chosenReadOnly,{business})}>{jobs&&writes&&<ButtonLink raised href={`/${locale}/business/work?organization_id=${encodeURIComponent(organization)}`}>{t.openJobs}</ButtonLink>}</State>;
 }
 export function SamplePolicy(){const {t}=useQuoteCopy();return <p className="bt-text l14-note">{t.sample}</p>;}
 export const quoteBase='/api/web/v1/pricing/v1';
