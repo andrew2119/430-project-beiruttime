@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createElement, isValidElement, type ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import * as Primitive from '../../packages/ui/node_modules/@radix-ui/react-dialog';
+import { isValidElement, type ReactElement } from 'react';
 import { lockSurfaceScroll } from '../../packages/ui/src/foundation/surface-scroll';
 import { shouldRestoreSurfaceFocus } from '../../packages/ui/src/foundation/surface-focus';
 import { attachToastReach } from '../../packages/ui/src/foundation/toast-reach';
