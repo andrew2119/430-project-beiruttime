@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({ locale: 'en', session: 'authenticated', data: null as unknown, denied: false }));
+const state = vi.hoisted(() => ({ locale: 'en', session: 'authenticated', data: null as unknown, denied: false, grants: ['brand'] }));
 vi.mock('@/shell/locale-context', () => ({ useLocale: () => state.locale }));
 vi.mock('@/shell/access-context', () => ({ useAccessContext: () => ({ fingerprint: 'scope-1' }) }));
-vi.mock('@/features/identity/session', () => ({ useSession: () => null, useSessionState: () => state.session }));
+vi.mock('@/features/identity/session', () => ({ useSessionState: () => state.session,
+  useSession: () => state.session === 'authenticated' ? { principal: { organization_grants: state.grants.map(organization_id => ({ organization_id, permissions: ['business.jobs.write'], roles: [] })) } } : null }));
 vi.mock('@/lib/page-speed/read', () => ({ usePageRead: () => ({ data: state.data, isError: state.denied, error: state.denied ? new ApiError(403, 'denied', '') : null, isLoading: false }) }));
-vi.mock('@/features/brand-assessment/api', () => ({ assessmentRead: vi.fn(), submit: vi.fn(), lookupOperation: vi.fn() }));
+vi.mock('@/features/brand-assessment/api', () => ({ assessmentRead: vi.fn(), submit: vi.fn(), lookupOperation: vi.fn(), jobsRead: vi.fn() }));
 import { ApiError } from '../../../../web/lib/api/client';
 import { AssessmentView, AssessmentForm, SavedAssessment, reconcileAssessment } from '../../../../web/features/brand-assessment/view';
 import { words } from '../../../../web/features/brand-assessment/copy';
@@ -26,11 +27,33 @@ describe('Assessment page', () => {
     const html = renderToStaticMarkup(<AssessmentView/>);
     expect(html).toContain(words.ar.denied);
     expect(html).not.toContain('<input');
+    state.session = 'authenticated';
+  });
+  it('denies a member with no assessment grant in any business', () => {
+    state.locale = 'en'; state.grants = [];
+    const html = renderToStaticMarkup(<AssessmentView/>);
+    expect(html).toContain(words.en.denied);
+    expect(html).not.toContain('<input');
+    state.grants = ['brand'];
+  });
+  it.each(['en', 'ar'] as const)('asks which business when the member works for several in %s', locale => {
+    state.locale = locale; state.grants = ['brand-one', 'brand-two'];
+    const html = renderToStaticMarkup(<AssessmentView/>);
+    expect(html).toContain(words[locale].business);
+    expect(html).toContain('<input');
+    state.grants = ['brand'];
+  });
+  it('embeds a job form without its own page heading or request field', () => {
+    state.locale = 'en';
+    const html = renderToStaticMarkup(<AssessmentForm organizationId="brand" initialSubject="request-1" embedded/>);
+    expect(html).toContain('class="bt-assessment-embedded"');
+    expect(html).not.toContain('<h1');
+    expect(html).not.toContain(words.en.open);
   });
   it('conceals a retained private record when current record access is denied', () => {
     state.data = { state: 'assessed', current_scope: { base_id: 'private-base', caliber_id: 'private-caliber', option_snapshots: [] }, limitations: 'private-findings' };
-    state.denied = true;
-    const html = renderToStaticMarkup(<AssessmentForm/>);
+    state.denied = true; state.locale = 'ar';
+    const html = renderToStaticMarkup(<AssessmentForm organizationId="brand"/>);
     expect(html).toContain(words.ar.denied);
     for (const value of ['private-base', 'private-findings', '<input', '<textarea']) expect(html).not.toContain(value);
     state.denied = false; state.data = null;
@@ -39,8 +62,8 @@ describe('Assessment page', () => {
     state.locale = locale; state.denied = false;
     state.data = { subject_id: 'request', operation_id: 'retained-operation', state: 'correction_pending',
       pending_reason: 'catalog_receipt', next_actor: 'catalog' };
-    const first = renderToStaticMarkup(<AssessmentForm/>);
-    const remounted = renderToStaticMarkup(<AssessmentForm/>);
+    const first = renderToStaticMarkup(<AssessmentForm organizationId="brand"/>);
+    const remounted = renderToStaticMarkup(<AssessmentForm organizationId="brand"/>);
     for (const html of [first, remounted]) {
       expect(html).toContain('retained-operation');
       expect(html).toContain(words[locale].pendingBody);
@@ -53,7 +76,7 @@ describe('Assessment page', () => {
     const responsible = 'r'.repeat(100), operation = 'o'.repeat(100);
     state.data = { subject_id: 'request', operation_id: operation, state: 'correction_pending',
       responsible_operator_id: responsible, pending_reason: 'catalog_receipt', next_actor: 'catalog' };
-    const html = renderToStaticMarkup(<AssessmentForm/>);
+    const html = renderToStaticMarkup(<AssessmentForm organizationId="brand"/>);
     for (const reference of [responsible, operation]) {
       expect(html).toContain(`<p class="bt-text">${words[locale][reference === responsible ? 'next' : 'operation']}: <bdi>${reference}</bdi></p>`);
     }

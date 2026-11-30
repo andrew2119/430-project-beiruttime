@@ -1,9 +1,10 @@
 'use client';
-import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import { Gavel } from 'lucide-react';
 import {usePathname} from 'next/navigation';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {Button,ButtonLink,Card,CardHead,Dialog,DialogContent,Input,RowSkeleton,State} from '@beirut-time/ui/foundation';
+import {Button,ButtonLink,Card,Dialog,DialogContent,DialogTitle,Input,BidiReference} from '@beirut-time/ui';
+import {CardHead,LoadingRows,SectionState} from '@beirut-time/ui';
 import type {SlotContext} from '@/registry-types';
 import {ApiError} from '@/lib/api/client';
 import {amountText,bidMoney,takesBids} from '@/features/auction-management/api';
@@ -51,15 +52,11 @@ type FormProps={auctionId:string;revision:number;currency:'USD'|'LBP';locale:'en
   bare?:boolean;
   footer?:ReactNode};
 /** The refusals that are about the amount itself; each says its reason beside the field. */
-const AMOUNT_REFUSALS=['bid_too_low','maximum_must_increase','bid_amount_limit'] as const;
+const AMOUNT_REFUSALS=['bid_too_low','maximum_must_increase'] as const;
 const amountRefusal=(code?:string)=>AMOUNT_REFUSALS.find(reason=>reason===code);
 /** Milliseconds left until an instant, and not a number for an unreadable one. Read only while answering a submission. */
 const msUntil=(instant:string)=>Date.parse(instant)-Date.now();
 type FormState='idle'|'quoting'|'quoted'|'quoteUnavailable'|'quoteExpired'|'sending'|'acknowledged'|'invalidAmount'|(typeof AMOUNT_REFUSALS)[number]|'denied'|'sampleReserved'|'stale'|'uncertain'|'offline';
-/** Placeholder rows that still say what is being waited for. */
-function Waiting({label}:{label:string}) {
-  return <div role="status" aria-label={label}><RowSkeleton media="none"/><span className="bt-sr-only">{label}</span></div>;
-}
 export function MaximumForm(props:FormProps) {
   const session=useBuyerSession();
   return <MaximumFormForBuyer key={`${session.fingerprint}:${props.auctionId}`} form={props} session={session}/>;
@@ -157,23 +154,21 @@ function MaximumFormForBuyer({form,session}:{form:FormProps;session:ReturnType<t
     }
   }
   const frozen=unsettled||state==='quoting';
-  const open=session.state==='authenticated'&&allowed&&Boolean(getQuote);
-  // A refusal about the amount is said beside the field; every other answer below it.
-  const refused=state==='invalidAmount'||amountRefusal(state)!==undefined;
-  const body=session.state==='restoring'?<Waiting label={t.loading}/>:session.state==='unavailable'?<State headingLevel={3} title={t.unavailable} kind="error"><Button raised onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></State>:!allowed?<State headingLevel={3} title={session.signedIn?t.accessDenied:t.signIn} kind="locked">{!session.signedIn&&<ButtonLink raised href={signInHref(signInNext??'/buyer',locale)}>{t.account}</ButtonLink>}</State>:!getQuote?<State headingLevel={3} title={t.unavailable} kind="error"/>:<form onSubmit={event=>{event.preventDefault();void submit();}}>
-    <Input ref={field} id={`maximum-${auctionId}`} label={`${t.maximumLabel} (\u2066${currency}\u2069)`} hint={t.howItWorks} error={refused?t[state as 'invalidAmount']:undefined}
-      inputMode="decimal" dir="ltr" autoComplete="off" value={value} disabled={frozen} onValueChange={next=>{setValue(next);setQuote(null);setState('idle');}}/>
+  const howId=`proxy-how-${auctionId}`,feedbackId=`proxy-feedback-${auctionId}`;
+  const body=session.state==='restoring'?<LoadingRows label={t.loading}/>:session.state==='unavailable'?<SectionState title={t.unavailable} kind="error"><Button chonk size="sm" onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></SectionState>:!allowed?<SectionState title={session.signedIn?t.accessDenied:t.signIn} kind="locked">{!session.signedIn&&<ButtonLink chonk size="sm" href={signInHref(signInNext??'/buyer',locale)}>{t.account}</ButtonLink>}</SectionState>:!getQuote?<SectionState title={t.unavailable} kind="error"/>:<form onSubmit={event=>{event.preventDefault();void submit();}}>
+    <label htmlFor={`maximum-${auctionId}`}>{t.maximumLabel} <BidiReference>{currency}</BidiReference></label>
+    <Input ref={field} id={`maximum-${auctionId}`} inputMode="decimal" autoComplete="off" type="text" value={value} maxLength={18}
+      disabled={frozen} aria-invalid={state==='invalidAmount'||amountRefusal(state)!==undefined||undefined} aria-describedby={`${howId} ${feedbackId}`} onChange={event=>{setValue(event.target.value);setQuote(null);setState('idle');}}/>
     {quote&&<div className="proxy-quote"><p>{t.sampleFeePolicy}</p><p>{t.quoteBasis}</p><dl>
-      <div><dt>{t.quoteFee}</dt><dd><bdi dir="ltr">{bidMoney(quote.buyer_fee_minor,locale,quote.currency)}</bdi></dd></div>
-      <div><dt>{t.quoteTotal}</dt><dd><bdi dir="ltr">{bidMoney(quote.total_minor,locale,quote.currency)}</bdi></dd></div>
+      <div><dt>{t.quoteFee}</dt><dd><BidiReference>{bidMoney(quote.buyer_fee_minor,locale,quote.currency)}</BidiReference></dd></div>
+      <div><dt>{t.quoteTotal}</dt><dd><BidiReference>{bidMoney(quote.total_minor,locale,quote.currency)}</BidiReference></dd></div>
     </dl></div>}
-    <p role="status" aria-live="polite">{state==='quoted'&&savedQuote&&!quote?t.stale:state==='idle'||refused?'':state==='sending'?t.sending:t[state]}</p>
+    <p id={feedbackId} role="status" aria-live="polite">{state==='quoted'&&savedQuote&&!quote?t.stale:state==='idle'?'':state==='sending'?t.sending:t[state]}</p>
     {paused&&<p role="status">{bidCopy.saleHeld}</p>}
-    <div className="proxy-actions"><Button ref={submitButton} raised type="submit" disabled={paused||sending||state==='quoting'}>{state==='uncertain'?t.retry:state==='sending'?t.sending:quote?t.setMaximum:t.previewMaximum}</Button>
-      {state==='stale'&&<Button variant="outline" raised onClick={onRefresh}>{t.refreshAuction}</Button>}</div>
+    <div className="proxy-actions"><Button ref={submitButton} chonk size="sm" type="submit" disabled={paused||sending||state==='quoting'}>{state==='uncertain'?t.retry:state==='sending'?t.sending:quote?t.setMaximum:t.previewMaximum}</Button>
+      {state==='stale'&&<Button chonk size="sm" variant="outline" type="button" onClick={onRefresh}>{t.refreshAuction}</Button>}</div>
   </form>;
-  // The form says how a maximum works under its field; the other states say it first.
-  const how=open?null:<p>{t.howItWorks}</p>;
+  const how=<p id={howId}>{t.howItWorks}</p>;
   if(bare) return <div className="proxy-panel">{how}{body}</div>;
   return <Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/>{how}{body}{footer}</Card>;
 }
@@ -184,11 +179,11 @@ function AuctionHead({listingId,locale,maximum}:{listingId:string;locale:'en'|'a
   const watch=useQuery({queryKey:['discovery','public','watch',listingId],queryFn:({signal})=>discoveryApi.detail(listingId,signal),retry:false});
   return <Card className="buyer-activity">
     {watch.data?<><PublicPhoto photo={watch.data.photos[0]??null} fallback={discovery.noPhoto} eager/>
-      <div><h2>{watch.data.title}</h2><p className="buyer-note">{watch.data.brand} · <bdi dir="ltr">{watch.data.model}</bdi></p></div></>
-      :watch.isError?<State title={t.watchUnavailable} kind="error"><Button raised onClick={()=>void watch.refetch()}>{t.retry}</Button></State>
-      :<Waiting label={t.watchLoading}/>}
+      <div><h2>{watch.data.title}</h2><p className="buyer-note">{watch.data.brand} · <BidiReference>{watch.data.model}</BidiReference></p></div></>
+      :watch.isError?<SectionState title={t.watchUnavailable} kind="error"><Button chonk size="sm" type="button" onClick={()=>void watch.refetch()}>{t.retry}</Button></SectionState>
+      :<LoadingRows label={t.watchLoading}/>}
     {maximum&&<p><strong>{maximum}</strong></p>}
-    <div className="proxy-actions"><ButtonLink raised variant="outline" href={`/${locale}/watches/${listingId}`}>{t.viewWatch}</ButtonLink></div>
+    <div className="proxy-actions"><ButtonLink chonk size="sm" variant="outline" href={`/${locale}/watches/${listingId}`}>{t.viewWatch}</ButtonLink></div>
   </Card>;
 }
 
@@ -213,10 +208,6 @@ export default function ProxyBidSlot({locale,resourceId}:SlotContext) {
     auction.listing_id===resourceId&&(auction.currency==='USD'||auction.currency==='LBP')&&Number.isSafeInteger(auction.revision)&&auction.revision>0;
   const saved=buyer&&auction&&memory.data?.auctionId===auction.id?memory.data:null;
   const [changing,setChanging]=useState<{value:string}|null>(null),[sending,setSending]=useState(false);
-  // The auction and buyer a maximum was sent for: the form stays so its answer is read, even after the end.
-  const [answering,setAnswering]=useState('');
-  const asked=`${auction?.id}:${session.fingerprint}`;
-  const onSending=useCallback((value:boolean)=>{setSending(value);if(value) setAnswering(asked);},[asked]);
   // A change the service has not confirmed outlives its dialog, for the same buyer and auction only.
   const [unconfirmed,setUnconfirmed]=useState<Unconfirmed|null>(null);
   const unconfirmedChange=unconfirmed&&unconfirmed.auctionId===auction?.id&&unconfirmed.intent.owner===session.fingerprint?unconfirmed:null;
@@ -230,16 +221,15 @@ export default function ProxyBidSlot({locale,resourceId}:SlotContext) {
     return ()=>window.removeEventListener(BID_AGAIN,open);
   },[reopens,resourceId]);
   if(!resourceId||(!ownPage&&!auction&&query.isSuccess&&validPage)) return null;
-  const pageLink=!ownPage&&buyer&&canonical?<ButtonLink raised variant="outline" href={`/${locale}/buyer/auctions/${resourceId}`}>{t.openAuctionPage}</ButtonLink>:null;
+  const pageLink=!ownPage&&buyer&&canonical?<ButtonLink chonk size="sm" variant="outline" href={`/${locale}/buyer/auctions/${resourceId}`}>{t.openAuctionPage}</ButtonLink>:null;
   let maximum:ReactNode=null;
-  // A maximum sent or still waiting for its answer keeps the form, even once the auction has ended.
-  if(canonical&&(auction.status==='live'||answering===asked||unconfirmedChange)) {
+  if(canonical&&auction.status==='live') {
     const refresh=()=>{void query.refetch();void cache.invalidateQueries({queryKey:['L06','buyer-workspace']});};
     const form=(inDialog:boolean)=><MaximumForm auctionId={auction.id} revision={auction.revision} currency={auction.currency} locale={locale}
       signInNext={`/buyer/auctions/${resourceId}`} getQuote={(amount,signal)=>previewMaximum(auction,amount,{subjectId:session.subjectId!,accessFingerprint:session.fingerprint!},signal)}
-      sequence={auction.accepted_sequence} held={auction.status!=='live'||!takesBids(auction)}
-      onRefresh={refresh} bare={inDialog} initialValue={inDialog?changing?.value:undefined} onSendingChange={onSending}
-      unconfirmed={unconfirmedChange} onUnconfirmed={setUnconfirmed}
+      sequence={auction.accepted_sequence} held={!takesBids(auction)}
+      onRefresh={refresh} bare={inDialog} initialValue={inDialog?changing?.value:undefined} onSendingChange={inDialog?setSending:undefined}
+      unconfirmed={inDialog?unconfirmedChange:undefined} onUnconfirmed={inDialog?setUnconfirmed:undefined}
       bidAgainFor={ownPage&&!inDialog?resourceId:undefined}
       footer={pageLink&&<div className="proxy-actions">{pageLink}</div>}
       onSaved={(amount,price,receipts)=>{
@@ -252,18 +242,14 @@ export default function ProxyBidSlot({locale,resourceId}:SlotContext) {
     maximum=!saved?form(false):<><Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/><p>{t.howItWorks}</p>
       <div tabIndex={-1} aria-describedby={noteId} ref={node=>{if(node&&focusSaved.current){focusSaved.current=false;node.focus();}}}><strong>{t.yourMaximum.replace('{amount}',bidMoney(saved.amount_minor,locale,saved.currency))}</strong></div>
       <p id={noteId} role="status">{unconfirmedChange?t.uncertain:saved.price_minor>saved.amount_minor?t.passed:auction.current_minor>saved.amount_minor?t.priceAbove:t.acknowledged}</p>
-      <div className="proxy-actions">{auction.status==='live'&&<Button raised variant="outline" onClick={()=>setChanging({value:''})}>{t.change}</Button>}{pageLink}</div>
+      <div className="proxy-actions"><Button chonk size="sm" variant="outline" type="button" onClick={()=>setChanging({value:''})}>{t.change}</Button>{pageLink}</div>
     </Card>
     <Dialog open={Boolean(changing)} onOpenChange={open=>{if(!open&&!sending) setChanging(null);}}>
-      <DialogContent title={t.changeTitle} closeLabel={t.close} size="form" onOpenAutoFocus={event=>{
-        // The buyer opened this to type an amount, so typing starts at once.
-        const amount=(event.target as HTMLElement).querySelector('input');
-        if(amount&&!amount.disabled){event.preventDefault();amount.focus();}
-      }}>{form(true)}</DialogContent>
+      <DialogContent closeLabel={t.close} aria-describedby={undefined}><DialogTitle>{t.changeTitle}</DialogTitle>{form(true)}</DialogContent>
     </Dialog></>;
   } else if(query.isPending||auction||!query.isSuccess||!validPage) {
     const message=query.isPending?t.loading:canonical&&auction.status==='scheduled'?t.auctionScheduled:canonical&&auction.status==='ended'?t.auctionEnded:t.unavailable;
-    maximum=<Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/><p>{t.privacy}</p>{query.isPending?<Waiting label={message}/>:<State headingLevel={3} title={message} kind={query.isError?'error':'empty'} icon={Gavel}>{query.isError&&<Button raised onClick={()=>void query.refetch()}>{t.retry}</Button>}</State>}{pageLink&&<div className="proxy-actions">{pageLink}</div>}</Card>;
+    maximum=<Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/><p>{t.privacy}</p>{query.isPending?<LoadingRows label={message}/>:<SectionState title={message} kind={query.isError?'error':'empty'} icon={Gavel}>{query.isError&&<Button chonk size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button>}</SectionState>}{pageLink&&<div className="proxy-actions">{pageLink}</div>}</Card>;
   }
   if(!ownPage) return maximum;
   const headMaximum=!buyer?null:saved?t.headMaximum.replace('{amount}',bidMoney(saved.amount_minor,locale,saved.currency)):t.headMaximumUnknown;
