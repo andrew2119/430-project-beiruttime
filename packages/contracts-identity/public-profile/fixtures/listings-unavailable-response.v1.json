@@ -1,0 +1,20 @@
+{
+  "schema_version": "public-profile.v1",
+  "operation_id": "sample-read-1",
+  "subject_id": "seller-1",
+  "revision": 1,
+  "state": "ready",
+  "identity": {
+    "name": "Sample seller بائع ⌚",
+    "kind": "private",
+    "member_since": "2026-01-01T00:00:00+00:00",
+    "verification": "private_seller_approved"
+  },
+  "listings": {
+    "state": "unavailable",
+    "items": [],
+    "total": null,
+    "page": 1,
+    "page_size": 20
+  }
+}

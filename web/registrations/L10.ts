@@ -1,14 +1,12 @@
 import en from '../features/brand-options/en.json';
 import ar from '../features/brand-options/ar.json';
 import '../features/brand-options/styles.css';
-import '../features/seller-profile/styles.css';
 export default {
   lane: 'L10', namespace: 'brand-options',
   routes: [{ path: '/customize', roles: ['public'], area: 'storefront' }],
   navigation: [{ id: 'brand-options', href: '/customize', label: { en: 'Personalize', ar: 'خصّص ساعتك' }, order: 40, area: 'storefront', roles: ['public'] }],
   dictionaries: { en, ar },
   gateway: [
-    {service:'identity',path:'/v1/public-profiles/:id',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/brand-options/brands',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/brand-options/brands/:brand',methods:['GET'],roles:['public']},
     {service:'catalog',path:'/v1/brand-options/brands/:brand/:kind/:option',methods:['PUT'],roles:['brand']},
