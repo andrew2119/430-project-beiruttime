@@ -270,13 +270,26 @@ await journey('F13', 'compare', async (page, facts) => {
     await page.waitForTimeout(1500);
     facts.dialog = clip(await dialog.innerText(), 1500);
     await picture(page, 'F13', '2-side-by-side', {screen: true});
-    await dialog.locator('.discovery-compare-table').evaluate((table) => {
-        let node = table;
-        while (node && node.scrollWidth <= node.clientWidth + 1) node = node.parentElement;
-        if (node) node.scrollLeft = document.dir === 'rtl' ? -node.scrollWidth : node.scrollWidth;
-    }).catch(() => {});
+    // Down first, then across: bringing a whole row into view moves it sideways again.
     await dialog.locator('tbody tr').last().scrollIntoViewIfNeeded().catch(() => {});
+    // Only areas a visitor can scroll themselves are moved.
+    facts.scrollers = await dialog.locator('.discovery-compare-table').evaluate((table) => {
+        const seen = [];
+        const end = document.documentElement.dir === 'rtl' ? -1e6 : 1e6;
+        for (let node = table; node; node = node.parentElement) {
+            if (node.scrollWidth <= node.clientWidth + 1) continue;
+            const across = getComputedStyle(node).overflowX;
+            if (across === 'auto' || across === 'scroll') node.scrollLeft = end;
+            seen.push({node: String(node.className || node.tagName).slice(0, 80), across, wide: node.scrollWidth,
+                room: node.clientWidth, moved: node.scrollLeft});
+        }
+        return seen;
+    }).catch((error) => String(error).slice(0, 200));
     await page.waitForTimeout(500);
+    const box = await dialog.boundingBox();
+    const last = await dialog.locator('.discovery-compare-table thead tr > *').last().boundingBox().catch(() => null);
+    facts.lastColumn = last && box ? {left: Math.round(last.x), right: Math.round(last.x + last.width),
+        dialogLeft: Math.round(box.x), dialogRight: Math.round(box.x + box.width)} : null;
     await picture(page, 'F13', '3-side-by-side-end', {screen: true});
 });
 // One watch answers "not found" inside this browser only, standing in for a watch that disappeared.
@@ -395,6 +408,18 @@ await journey('F62', 'watches', async (page, facts) => {
         tray: clip(await page.locator('.discovery-compare-tray').innerText({timeout: 4000}).catch(() => 'no tray'))};
     await picture(page, 'F62', '2-watches-after', {screen: true});
     await top('2b-search-after');
+});
+await journey('F62', 'filters', async (page, facts) => {
+    await go(page, `/${language}/watches?min_price=200&max_price=3000&sort=price_desc`);
+    const ids = async () => (await cards(page)).map((card) => card.href.split('/').pop());
+    const before = await ids();
+    facts.filtersBefore = {address: page.url().replace(origin, ''), watches: before.length};
+    await picture(page, 'F62', '5-filters-before', {screen: true});
+    await switchLanguage(page, facts);
+    const after = await ids();
+    facts.filtersAfter = {address: page.url().replace(origin, ''), watches: after.length,
+        sameOrder: JSON.stringify(before) === JSON.stringify(after)};
+    await picture(page, 'F62', '6-filters-after', {screen: true});
 });
 await journey('F62', 'sign-in', async (page, facts) => {
     await go(page, `/${language}/account`);
