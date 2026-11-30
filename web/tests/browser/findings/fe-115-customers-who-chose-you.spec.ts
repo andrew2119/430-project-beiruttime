@@ -38,6 +38,11 @@ const CHOSEN={
  en:{own:'When a customer chooses your business for servicing, the request appears here.',second:'When a customer chooses Business 2 for servicing, the request appears here.'},
  ar:{own:'عندما يختار عميل عملك للصيانة، يظهر الطلب هنا.',second:'عندما يختار عميل عمل رسمي 2 للصيانة، يظهر الطلب هنا.'},
 };
+/* Repair quotes lists a business's servicing requests in Care jobs, so its section leads there. */
+const JOBS={
+ en:(business:string)=>en.chosenJobs.replace('{business}',business),
+ ar:(business:string)=>ar.chosenJobs.replace('{business}',business),
+};
 const SECOND='92a3b4c5-d6e7-4f80-9102-b3c4d5e6f708';
 const amounts={parts_minor:20000,labor_minor:0,assessment_fee_minor:0,platform_fee_minor:1000,seller_commission_minor:1000,seller_net_minor:19000,payable_minor:20000};
 /** A quote the second business has already issued to one customer. */
@@ -58,8 +63,14 @@ for(const {locale,theme} of PREFERENCES){
    await desk.getByRole('radio',{name:t.business}).check();
    const chosen=desk.locator('.bt-state').filter({has:page.getByRole('heading',{name:t.chosenTitle})});
    await expect(chosen).toBeVisible();
-   await expect(chosen.getByText(sentence.own,{exact:true})).toBeVisible();
-   await expect(chosen.locator('a,button'),'a business is not invited to ask itself for a quote').toHaveCount(0);
+   if(route==='repair-quotes'){
+    await expect(chosen.getByText(JOBS[locale==='ar'?'ar':'en'](locale==='ar'?'عملك':'your business'),{exact:true})).toBeVisible();
+    await expect(chosen.locator('a,button'),'the one action opens the requests').toHaveCount(1);
+    await expect(chosen.getByRole('link',{name:t.openJobs})).toHaveAttribute('href',`/${locale}/business/work?organization_id=${ORG}`);
+   }else{
+    await expect(chosen.getByText(sentence.own,{exact:true})).toBeVisible();
+    await expect(chosen.locator('a,button'),'a business is not invited to ask itself for a quote').toHaveCount(0);
+   }
    await expect(desk.getByRole('link',{name:personalAction})).toHaveCount(0);
    await expect(desk.getByRole('button',{name:t.refresh}),'nothing listed, nothing to refresh').toHaveCount(0);
    await expect(page).toHaveURL(new RegExp(`organization_id=${ORG}`));
@@ -85,7 +96,8 @@ for(const {locale,theme} of PREFERENCES){
    const desk=page.locator('.l14-desk');
    await desk.getByRole('radio',{name:`${t.business} 2`}).check();
    const chosen=desk.locator('.bt-state').filter({has:page.getByRole('heading',{name:t.chosenTitle})});
-   await expect(chosen.getByText(sentence.second,{exact:true})).toBeVisible();
+   const named=route==='repair-quotes'?JOBS[locale==='ar'?'ar':'en'](locale==='ar'?'عمل رسمي 2':'Business 2'):sentence.second;
+   await expect(chosen.getByText(named,{exact:true})).toBeVisible();
    await expect(desk.getByText('Crystal replacement',{exact:true})).toBeVisible();
    await expect(desk.getByRole('button',{name:t.refresh}),'records can be read again').toHaveCount(1);
   });
