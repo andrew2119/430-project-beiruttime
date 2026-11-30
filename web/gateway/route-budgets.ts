@@ -432,6 +432,10 @@ export const routeBudgets: readonly RouteBudget[] = [
   // command and unit_of_work add the advisory lock, replay read and result write.
   // Intake adds a clock read and custody insert.
   ['orders', 'POST', '/v1/orders/:id/transitions', standardCallMs + pooledReadMs + transactionMs(8) + localWorkMs],
+  ['orders', 'GET', '/v1/orders/:id/changes', standardCallMs + 2 * pooledReadMs + localWorkMs],
+  ['orders', 'POST', '/v1/orders/:id/changes', standardCallMs + pooledReadMs + transactionMs(9) + localWorkMs],
+  ['orders', 'GET', '/v1/order-changes', standardCallMs + pooledReadMs + localWorkMs],
+  ['orders', 'POST', '/v1/order-changes/:id/answer', standardCallMs + pooledReadMs + transactionMs(9) + localWorkMs],
   ['orders', 'POST', '/v1/orders/:id/intake', standardCallMs + pooledReadMs + transactionMs(10) + localWorkMs],
   // payout-recipients/routes change resolves the principal (1.2 s), reads the
   // operation and revision, spends the proof at Identity (1.2 s) and saves the

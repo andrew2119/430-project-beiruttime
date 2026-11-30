@@ -15,6 +15,7 @@ export function OrderLinks({session}:{session:Session}) {
     {href:'/returns',label:a.returns,shown:true},
     {href:'/receipts',label:a.receipts,shown:true},
     {href:'/refunds',label:a.refunds,shown:roles.includes('buyer')&&!session.principal.actor.organization_id},
+    {href:'/business/job-changes',label:a.jobChanges,shown:true},
     {href:'/seller/payouts',label:a.payouts,shown:records||roles.some(role=>SELLERS.includes(role))},
   ];
   return <nav className="orders-links" aria-label={a.orderLinks}>

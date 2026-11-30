@@ -19,7 +19,7 @@ const en={
   invalid:'Fill in the watch, condition, place, and a real date and time.',future:'Check the date and time. They cannot be in the future or before the handover.',
   operator:'No one is assigned to help with this order yet. Nothing was recorded.',
   assurance:'The business check is not available or not confirmed. Nothing was recorded.',stale:'This order changed. Check the details above, then save again.',failed:'The record is not confirmed. Try again; it will not be saved twice.',
-  orderLinks:'More about your orders',newest:'Only the newest records are shown.',
+  orderLinks:'More about your orders',jobChanges:'Job changes',newest:'Only the newest records are shown.',
 };
 const ar:typeof en={
   receipts:'الإيصالات',receiptsLead:'افتح إيصال أي طلب سُجّلت له دفعة.',openReceipt:'عرض الإيصال',noReceipts:'لا إيصالات بعد',noReceiptsBody:'يظهر الإيصال بعد تأكيد الدفع.',
@@ -42,6 +42,6 @@ const ar:typeof en={
   invalid:'أدخل الساعة والحالة والمكان وتاريخًا ووقتًا صحيحين.',future:'تحقق من التاريخ والوقت. لا يمكن أن يكونا في المستقبل أو قبل التسليم.',
   operator:'لم يُكلَّف أحد بمساعدة هذا الطلب بعد. لم يُسجّل شيء.',
   assurance:'التحقق من النشاط التجاري غير متاح أو غير مؤكد. لم يُسجّل شيء.',stale:'تغيّر هذا الطلب. راجع التفاصيل أعلاه ثم احفظ مجددًا.',failed:'لم يتأكد التسجيل. حاول مجددًا؛ لن يُحفظ مرتين.',
-  orderLinks:'المزيد عن طلباتك',newest:'تُعرض أحدث السجلات فقط.',
+  orderLinks:'المزيد عن طلباتك',jobChanges:'تغييرات العمل',newest:'تُعرض أحدث السجلات فقط.',
 };
 export const afterCopy={en,ar};
