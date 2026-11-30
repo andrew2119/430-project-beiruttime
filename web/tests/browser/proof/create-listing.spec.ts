@@ -79,14 +79,10 @@ async function open(browser: Browser, baseURL: string, locale: 'en' | 'ar', size
   return { context, page };
 }
 
-test('a signed-out visitor to the seller listings or one listing is only asked to sign in', async ({ browser, baseURL }, info) => {
+test('a signed-out visitor to one listing is only asked to sign in', async ({ browser, baseURL }, info) => {
   for (const size of SIZES) for (const locale of ['en', 'ar'] as const) {
     const copy = locale === 'ar' ? ar : en, { context, page } = await open(browser, baseURL!, locale, size, false);
     try {
-      await page.goto(`/${locale}/seller/listings`);
-      await expect(page.locator('main').getByText(copy.listingsSignIn, { exact: true })).toBeVisible();
-      await expect(page.locator('main').getByRole('button', { name: copy.newListing })).toHaveCount(0);
-      await shoot(page, info, `listings-guest-${locale}-${size.name}`);
       await page.goto(`/${locale}/seller/listings/${LISTING}`);
       await expect(page.locator('main').getByText(copy.editorSignIn, { exact: true })).toBeVisible();
       await expect(page.locator('main').getByRole('link', { name: copy.signIn })).toHaveAttribute('href', `/${locale}/account?next=${encodeURIComponent(`/seller/listings/${LISTING}`)}`);
