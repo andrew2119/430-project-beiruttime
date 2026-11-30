@@ -2,4 +2,6 @@ services:
   communications:
     environment:
       AUCTION_API_URL: http://auction:8000
+      CATALOG_API_URL: http://catalog:8000
+      ORDERS_API_URL: http://orders:8000
       TRUST_API_URL: http://trust:8000
