@@ -86,5 +86,10 @@
   "engravingLine": "Engraving can be added to an order.",
   "engravingOpen": "Add an engraving",
   "engravingLimits": "Up to {lines} lines of {length} characters, engraved on the case back.",
-  "engravingInvalid": "Check the engraving: too many lines, a line too long, or an empty line between lines."
+  "engravingInvalid": "Check the engraving: too many lines, a line too long, or an empty line between lines.",
+  "outTitle": "Brand personalization is not available right now",
+  "outBody": "You can still open your private requests or Official care.",
+  "supportReference": "Support reference",
+  "privateRequests": "Private requests",
+  "officialCare": "Official care"
 }

@@ -3,7 +3,7 @@ import { PageHeader, PageLayout } from '@/shell/page-header';
 import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Segmented, Radio, Skeleton, AnimatedList, Textarea } from '@beirut-time/ui';
+import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Segmented, Radio, Skeleton, AnimatedList, Textarea, State } from '@beirut-time/ui';
 import { formatUsd } from '@beirut-time/ui/foundation';
 import type { Brand, Component, Configuration, EngravingDetails, Kind, Localized, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
@@ -209,6 +209,20 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(caliber)returnQuery.set('caliber',caliber);
   if(configurationId)returnQuery.set('configuration',configurationId);
   const header=<PageHeader lead={t.eyebrow} title={t.title} status={<p className="pd-lede">{t.intro}</p>}/>;
+  const retry=()=>{void brandQuery.refetch();if(brand)void catalogQuery.refetch();};
+  const listFailed=brandQuery.isError&&!brandQuery.data;
+  const failedRead=listFailed?brandQuery:brand&&catalogQuery.isError&&!catalogQuery.data?catalogQuery:null;
+  const unread=failedRead?.error??null;
+  const reference=unread instanceof ApiError?unread.requestId:'';
+  // After a retry that fails again, say so, keep the retry and offer the pages that are open.
+  const outage=failedRead&&failedRead.errorUpdateCount>1?<div role="alert"><State kind="error" title={t.outTitle} body={t.outBody}>
+    {reference&&<p>{t.supportReference}: <BidiReference>{reference}</BidiReference></p>}
+    <Button variant="outline" onClick={retry}>{t.retry}</Button>
+    {hasRoute('/custom-requests')&&<ButtonLink variant="outline" href={`/${locale}/custom-requests`}>{t.privateRequests}</ButtonLink>}
+    <ButtonLink variant="outline" href={`/${locale}/services`}>{t.officialCare}</ButtonLink>
+  </State></div>:null;
+  // With no brand to choose and no saved design, the form below would have nothing to work with.
+  if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} appearance={appearance} engraving={engraving} back={engravingStep||engravingBrand}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
@@ -249,7 +263,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           {brandQuery.hasNextPage&&<Button variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
           {catalogQuery.data?.brand.sample&&!engravingBrand&&<p className="notice">{t.sample}</p>}
           {(brandQuery.isLoading||catalogQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
-          {(brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>{void brandQuery.refetch();void catalogQuery.refetch();}}>{t.retry}</Button></div>}
+          {outage??((brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
           {noBrandOffers&&<p className="notice">{t.noBrands}</p>}
           {!base||!caliber?((!!brand||!!listedBrands.length)&&<p className="bo-empty">{t.noSelection}</p>):!activePart?(!catalogQuery.isLoading&&<p className="bo-empty">{t.empty}</p>):<>
             <div className="bo-categories" inert={busy}><Segmented compact aria-label={t.chooseCategory} value={activePart} onChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>

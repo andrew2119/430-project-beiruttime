@@ -1,5 +1,10 @@
 /* Shared page header, settings section cards and list/detail layout. No feature palette. */
+/* The tabs and the note stay inside the header card's padding. */
+.hx-head[data-opt="A"]:has(> .hx-tools-row > .directory-note) > .hx-navrow{margin-inline:0;padding-block-end:var(--ds-pad-header-block);box-shadow:none}
+.directory-note{flex:1 1 100%;min-inline-size:0;color:var(--muted-foreground);font-size:0.75rem;line-height:1.625}
 .directory-restored{padding-block:var(--ds-space-3);font-size:0.8125rem}
+.directory-business .bt-button-label{display:inline-flex;align-items:center;justify-content:center;gap:var(--ds-space-2)}
+.directory-own{display:grid;gap:var(--ds-space-3);justify-items:start;border-block-start:0.0625rem solid var(--border);padding-block-start:var(--ds-space-4)}
 .directory-columns{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:var(--ds-space-4);margin-block-start:var(--ds-gap-content);align-items:start}
 .directory-list,.directory-detail{display:grid;gap:var(--ds-space-4);min-inline-size:0}
 .directory-list-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--ds-space-3);color:var(--muted-foreground);font-size:0.75rem}

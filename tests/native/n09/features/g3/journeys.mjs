@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { requireValue, signedIn, read, click, fill, visible, observe, response, receipt, finish, deferred, prepareDevice } from './browser.mjs';
+import { requireValue, signedIn, read, control, click, fill, visible, observe, response, receipt, finish, deferred, prepareDevice } from './browser.mjs';
 
 import { pending, disconnectedPage, runPending } from './pending-scenarios.mjs';
 
@@ -106,21 +106,26 @@ export async function inbox(ctx, mode) {
 export async function savedWatches(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer');
   const current = await read(ctx, 'communications', '/v1/saved-watches?offset=0&limit=20');
-  const existing = current.items[0];
+  // A sold row offers no alert choices.
+  const existing = current.items.find(row => row.status !== 'sold');
   const item = existing || await watch(ctx);
-  await start(ctx, '/saved');
+  // A first save is made on the watch page; alert choices are changed on the saved list.
+  await start(ctx, existing ? '/saved' : `/watches/${encodeURIComponent(item.id)}`);
   if (existing) {
     // The row submits its current revision, including after an earlier save.
     await visible(ctx, existing.title || language(ctx, 'Watch details unavailable', 'تفاصيل الساعة غير متاحة'));
     await arm(ctx, '/communications/v1/saved-watches/[^/]+$', mode);
     await click(ctx, language(ctx, 'Save alert choices', 'حفظ خيارات التنبيهات'));
   } else {
-    await fill(ctx, language(ctx, 'Public watch reference', 'مرجع الساعة المنشورة'), item.id);
-    await click(ctx, language(ctx, 'Price changes', 'تغيّر السعر'), 'switch');
     await arm(ctx, '/communications/v1/saved-watches/[^/]+$', mode);
     await click(ctx, language(ctx, 'Save watch', 'حفظ الساعة'));
   }
-  return finish(ctx, actor, mode, ['saved'], item.title);
+  const outcome = await finish(ctx, actor, mode, ['saved'], item.title);
+  if (!existing && mode !== 'negative') {
+    await start(ctx, '/saved');
+    await visible(ctx, item.title);
+  }
+  return outcome;
 }
 
 export async function savedSearches(ctx, mode) {
@@ -149,17 +154,27 @@ export async function follows(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer'), item = await watch(ctx);
   requireValue(item.seller?.id, 'published seller identity');
   assert.notEqual(item.seller.id, actor.actor_id);
-  await start(ctx, '/following');
-  await fill(ctx, language(ctx, 'Seller reference', 'مرجع البائع'), item.seller.id);
-  await click(ctx, language(ctx, 'New-publication alerts', 'تنبيهات المنشورات الجديدة'), 'switch');
+  const current = await read(ctx, 'communications', `/v1/seller-follows/sellers/${encodeURIComponent(item.seller.id)}`);
+  await start(ctx, `/watches/${encodeURIComponent(item.id)}`);
+  const alerts = language(ctx, 'New listing alerts', 'تنبيهات الإعلانات الجديدة');
+  // Leave the seller followed with alerts off, so the proven command turns them on.
+  if (!current.following) await click(ctx, language(ctx, 'Follow seller', 'متابعة البائع'));
+  else if (current.alerts_enabled) await click(ctx, alerts, 'switch');
+  // The switch only resolves once any earlier change is confirmed and it is enabled again.
+  await control(ctx, alerts, 'switch');
   await arm(ctx, '/communications/v1/seller-follows$', mode);
-  await click(ctx, language(ctx, 'Follow seller', 'متابعة البائع'));
+  await click(ctx, alerts, 'switch');
   if (mode !== 'negative') {
     const result = (await response(ctx)).json.result;
     assert.equal(result.following, true);
     assert.equal(result.alerts_enabled, true);
   }
-  return finish(ctx, actor, mode, ['accepted'], item.seller.id);
+  const outcome = await finish(ctx, actor, mode, ['accepted'], language(ctx, 'Unfollow', 'إلغاء المتابعة'));
+  if (mode !== 'negative') {
+    await start(ctx, '/following');
+    await visible(ctx, item.seller.display_name);
+  }
+  return outcome;
 }
 
 export async function questions(ctx, mode) {
@@ -260,10 +275,10 @@ export async function requests(ctx, mode) {
   await fill(ctx, (await words(ctx, 'request-drafts')).notes, ctx.uniq('test-private-request'));
   await click(ctx, (await words(ctx, 'request-drafts')).save);
   await visible(ctx, (await words(ctx, 'request-drafts')).saved);
-  await click(ctx, language(ctx, 'Review current dimensions', 'مراجعة الأبعاد الحالية'));
+  await click(ctx, language(ctx, 'Review your choices', 'مراجعة اختياراتك'));
   await visible(ctx, [language(ctx, 'Supported for review', 'مدعوم للمراجعة'), language(ctx, 'Manual assessment required', 'يتطلب تقييماً يدوياً')]);
   await arm(ctx, '/catalog/v1/request-drafts/[^/]+/submit$', mode);
-  await click(ctx, language(ctx, 'Submit reviewed revision', 'إرسال النسخة المراجعة'));
+  await click(ctx, language(ctx, 'Send the reviewed request', 'إرسال الطلب بعد مراجعته'));
   if (mode !== 'negative') {
     const value = (await response(ctx)).json;
     assert.equal(value.request.buyer_id, actor.actor_id);

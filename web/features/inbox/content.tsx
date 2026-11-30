@@ -43,6 +43,7 @@ export function InboxContent({locale,scope,status,data,preferences,preferencesUn
   if(unavailable&&!data&&!hasPrevious) return unavailable;
   return <div className="l22-inbox">
     <Card><Switch label={copy.optionalNotices} hint={preferencesUnavailable?copy.preferencesUnavailable:copy.preferencesInfo} checked={preferences?.optional_enabled??false} disabled={!preferences||preferencesUnavailable||blocked} onCheckedChange={onPreference}/></Card>
+    <div className="l22-inbox-actions"><ButtonLink href={`/${locale}/notification-devices`} variant="outline">{copy.deviceNotices}</ButtonLink></div>
     {unavailable}
     {refused&&<State kind="error" title={copy.actionRefused} body={copy.actionRefusedBody}><Button onClick={onRefresh}>{copy.refreshInbox}</Button></State>}
     {failed&&<State kind="error" title={copy.actionUncertain} body={copy.actionUncertainBody}><Button disabled={pending} onClick={onRetry}>{copy.retrySameAction}</Button></State>}
