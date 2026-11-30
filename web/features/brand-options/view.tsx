@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BidiReference, Button, ButtonLink, Card, Input, Select, Label, Radio, Skeleton, AnimatedList, Textarea, State } from '@beirut-time/ui';
 import { formatUsd, Segmented } from '@beirut-time/ui/foundation';
+import { CircleDot, Gem, Layers, Palette } from 'lucide-react';
 import type { Brand, Component, Configuration, EngravingDetails, Kind, Localized, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
@@ -26,6 +27,12 @@ import { LISTS } from './lists';
 
 // The parts a buyer can personalize, shown while no brand offers them yet.
 const EXPLAINED_PARTS: Component[] = ['case','bezel','crystal','dial','markers','hands','crown','strap'];
+// The four kinds of choice, one word per tab so the row fits a phone; Finishing also holds the engraving.
+const TABS = ['color','material','dial','sophistication'] as const;
+type Tab = typeof TABS[number];
+const TAB_LABELS = {color:'tabColor',material:'tabMaterial',dial:'tabDial',sophistication:'tabFinishing'} as const;
+const TAB_ICONS = {color:<Palette/>,material:<Layers/>,dial:<CircleDot/>,sophistication:<Gem/>};
+const TAB_KINDS: Record<Tab,Kind[]> = {color:['color'],material:['material'],dial:['dial'],sophistication:['sophistication','engraving']};
 type Copy = typeof en;
 type Line = PreviewChoice & {label:Localized;revision:number;saved:boolean;current:boolean;text?:string};
 const choiceKey = (choice:{kind:Kind;component:Component}) => `${choice.kind}:${choice.component}`;
@@ -68,7 +75,7 @@ type IdentityState = {fingerprint:string|null;identityPending:boolean;identityEr
 function Configurator({fingerprint,identityPending,identityError,retryIdentity,initialBrand='',initialConfiguration='',initialBase='',initialCaliber=''}: InitialState & IdentityState) {
   const locale = useLocale(), t = locale === 'ar' ? ar : en, l = LISTS[locale], queryClient = useQueryClient();
   const [draftBrand,setBrand] = useState(initialBrand), [draftBase,setBase] = useState(initialBase), [draftCaliber,setCaliber] = useState(initialCaliber);
-  const [part,setPart] = useState<Component|''>(''), [picks,setPicks] = useState<Record<string,string>>({});
+  const [tab,setTab] = useState<Tab|''>(''), [part,setPart] = useState<Component|''>(''), [picks,setPicks] = useState<Record<string,string>>({});
   const [typed,setTyped] = useState<Record<string,string>>({});
   const [configurationId,setConfigurationId] = useState(initialConfiguration);
   const [pending,setPending] = useState(false);
@@ -108,9 +115,12 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const calibers = [...new Set(items.filter(o=>o.base_models.includes(base)).flatMap(o=>o.calibers))];
   const caliber=ack?.caliber??(draftCaliber||(calibers.length===1?calibers[0]:''));
   const fitting = items.filter(o=>o.base_models.includes(base)&&o.calibers.includes(caliber));
-  const parts = COMPONENT_ORDER.filter(component=>fitting.some(o=>o.component===component));
+  // Until the buyer picks a tab, start on the first one this watch has choices for.
+  const activeTab:Tab = tab||(TABS.find(value=>fitting.some(o=>TAB_KINDS[value].includes(o.kind)))??'color');
+  const inTab = fitting.filter(o=>TAB_KINDS[activeTab].includes(o.kind));
+  const parts = COMPONENT_ORDER.filter(component=>inTab.some(o=>o.component===component));
   const activePart = part&&parts.includes(part)?part:parts[0];
-  const groups = KIND_ORDER.map(kind=>({kind,options:fitting.filter(o=>o.component===activePart&&o.kind===kind)})).filter(group=>group.options.length);
+  const groups = KIND_ORDER.filter(kind=>TAB_KINDS[activeTab].includes(kind)).map(kind=>({kind,options:fitting.filter(o=>o.component===activePart&&o.kind===kind)})).filter(group=>group.options.length);
   const saved = new Map((ack?.selections??[]).map(selection=>[choiceKey(selection),selection]));
   // The engraving as typed, checked against the brand's line limits; null while empty or over a limit.
   const engravingText = (o:Option) => o.kind==='engraving'&&typed[choiceKey(o)]!==undefined?engravingLines(typed[choiceKey(o)],o.details.max_lines,o.details.max_line_length):null;
@@ -236,13 +246,14 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   // With no brand to choose and no saved design, the form below would have nothing to work with.
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} appearance={appearance} engraving={engraving} back={engravingStep||engravingBrand}/></div>;
+  const tabRow=<div className="bo-categories" inert={busy}><Segmented label={t.chooseKind} value={activeTab} locale={locale} onValueChange={value=>{setTab(value as Tab);setPart('');setMessage('');}} options={TABS.map(value=>({value,label:t[TAB_LABELS[value]],icon:TAB_ICONS[value]}))}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
     <div className="bo-layout">
       <div className="bo-showcase">{stage}<p className="bo-note">{t.illustration}</p></div>
       <Card className="bo-explain">
         <p className="eyebrow">{t.emptyEyebrow}</p><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p>
-        <h3>{t.emptyPartsTitle}</h3><ul className="bo-parts">{EXPLAINED_PARTS.map(component=><li key={component}>{l.parts[component]}</li>)}</ul>
+        {tabRow}<h3>{t.emptyPartsTitle}</h3><ul className="bo-parts">{EXPLAINED_PARTS.map(component=><li key={component}>{l.parts[component]}</li>)}</ul>
         <h3>{t.emptyStepsTitle}</h3><ol>{l.emptySteps.map(step=><li key={step}>{step}</li>)}</ol>
         <div className="bo-actions"><ButtonLink chonk href={`/${locale}/watches`}>{t.browse}</ButtonLink></div>
       </Card>
@@ -281,8 +292,9 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
             {awaiting.map(item=><p key={item.id} className="notice"><span>{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</span></p>)}
             <ButtonLink chonk variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
           </div>}
+          {tabRow}
           {!base||!caliber?((!!brand||!!listedBrands.length)&&<p className="bo-empty">{t.noSelection}</p>):!activePart?(!catalogQuery.isLoading&&<p className="bo-empty">{t.empty}</p>):<>
-            <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={activePart} locale={locale} onValueChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
+            <div className="bo-part-row" inert={busy}><Segmented label={t.chooseCategory} value={activePart} locale={locale} onValueChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
             {groups.map(group=>group.kind==='engraving'?<fieldset key={`${activePart}:${group.kind}`} className="bo-options" disabled={busy}><legend>{l.groups[group.kind]}</legend>
               {group.options.map(option=>option.kind==='engraving'&&<EngravingField key={option.id} option={option} locale={locale} t={t}
                 value={typed[choiceKey(option)]??saved.get(choiceKey(option))?.engraving_text??''} typed={typed[choiceKey(option)]!==undefined}
