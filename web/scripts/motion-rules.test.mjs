@@ -236,12 +236,17 @@ test('the owner migration keeps debt exact through the one reviewed main cleanup
 
 test('a page body never plays an entrance on arrival: route changes are frequent, so the content is simply there', () => {
   const sheets=execFileSync('git',['ls-files','web/*.css','packages/*.css'],{cwd:ROOT,encoding:'utf8'}).split('\n').filter(file=>file && !file.includes('node_modules/'));
+  // The element a rule styles is the last compound of each selector; what :not() and :has() name is only a condition.
   const pageBody=/\.[a-z][\w-]*-(?:page|content|body|main|view)(?![\w-])/;
+  const subjects=selector=>selector.replace(/:(?:not|has)\((?:[^()]|\([^()]*\))*\)/g,'').split(',').map(part=>part.trim().split(/\s*[\s>+~]\s*/).at(-1));
   const moving=entry=>/^animation(?:-name)?$/.test(entry.prop) && !/^none\b/i.test(entry.value.trim());
-  const found=sheets.flatMap(file=>cssDeclarations(readFileSync(join(ROOT,file),'utf8'))
-    .filter(entry=>moving(entry) && pageBody.test(entry.context.at(-1) ?? ''))
-    .map(entry=>`${file}: ${entry.context.at(-1)}`));
+  const entrances=source=>cssDeclarations(source).filter(entry=>moving(entry) && subjects(entry.context.at(-1) ?? '').some(subject=>pageBody.test(subject)));
+  const found=sheets.flatMap(file=>entrances(readFileSync(join(ROOT,file),'utf8')).map(entry=>`${file}: ${entry.context.at(-1)}`));
   assert.deepEqual(found,[]);
-  assert.equal(cssDeclarations('.shop-content { animation: rise 1s; }').filter(entry=>moving(entry) && pageBody.test(entry.context.at(-1))).length,1);
-  assert.equal(cssDeclarations('.shop-content-card { animation: rise 1s; }').filter(entry=>moving(entry) && pageBody.test(entry.context.at(-1))).length,0);
+  assert.equal(entrances('.shop-content { animation: rise 1s; }').length,1);
+  assert.equal(entrances('.shop .shop-page, .x { animation: rise 1s; }').length,1);
+  assert.equal(entrances('.shop-content-card { animation: rise 1s; }').length,0);
+  assert.equal(entrances('.shop-content > .card { animation: rise 1s; }').length,0);
+  assert.equal(entrances('.bar > :not(.bar-body) { animation: rise 1s; }').length,0);
+  assert.equal(entrances('.shop-content { animation: none; }').length,0);
 });

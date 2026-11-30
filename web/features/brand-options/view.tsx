@@ -82,6 +82,8 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const awaiting = allListed&&roster
     ? offering(roster,'customization').filter(item=>!listedBrands.some(listed=>listed.organization_id===item.id)) : [];
   const [beforeName,afterName] = t.awaitingBrand.split('{name}');
+  // Several waiting brands share one notice, named as a list, so the part tabs stay on a phone's first screen.
+  const [beforeNames,afterNames] = t.awaitingBrands.split('{names}');
   const selectedBrand=listedBrands.some(item=>item.organization_id===brand)?null:brand;
   const catalogQuery = useQuery({queryKey:['brand-options','catalog',brand],queryFn:({signal})=>optionsApi.catalog(brand,signal),enabled:!!brand});
   const savedQuery = useQuery({queryKey:['brand-options','saved',fingerprint],queryFn:({signal})=>optionsApi.configurations(signal),enabled:!!fingerprint});
@@ -175,12 +177,16 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
     {hasRoute('/custom-requests')&&<ButtonLink raised variant="outline" href={`/${locale}/custom-requests`}>{t.privateRequests}</ButtonLink>}
     <ButtonLink raised variant="outline" href={`/${locale}/services`}>{t.officialCare}</ButtonLink>
   </State></div>:null;
+  // One column puts the part tabs right under the watch, before the pickers; two columns keep them in the card under the pickers.
+  // Each place renders its own copy and the other is display:none, so reading and keyboard order always follow what is seen.
+  const categories=(place:'stacked'|'wide')=><div className={`bo-categories bo-categories-${place}`} inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>;
   // With no brand to choose and no saved design, the form below would have nothing to work with.
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   return <PageLayout className="bo-page">
     {header}
     <div className="bo-layout">
       <figure className="bo-showcase"><div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} turnHint={t.turnHint} appearance={appearance}/></div><figcaption className="bo-note">{t.illustration}</figcaption></figure>
+      {categories('stacked')}
       <div className="bo-main">
       <Card className="bo-workbench">
         <section className="bo-binding" aria-label={t.brand}>
@@ -198,10 +204,11 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={retry}>{t.retry}</Button></div>)}
         {allListed&&roster&&!listedBrands.length&&!awaiting.length&&<p className="notice">{t.noBrands}</p>}
         {awaiting.length>0&&<div className="bo-awaiting">
-          {awaiting.map(item=><p key={item.id} className="notice"><span>{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</span></p>)}
+          {awaiting.length===1?<p className="notice"><span>{beforeName}<bdi>{businessLabel(awaiting[0].public_name,locale)}</bdi>{afterName}</span></p>
+            :<p className="notice"><span>{beforeNames}{new Intl.ListFormat(locale,{type:'conjunction'}).formatToParts(awaiting.map(item=>businessLabel(item.public_name,locale))).map((part,index)=>part.type==='element'?<bdi key={index}>{part.value}</bdi>:part.value)}{afterNames}</span></p>}
           <ButtonLink raised variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
         </div>}
-        <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>
+        {categories('wide')}
         {!base||!caliber?<p className="bo-empty">{t.noSelection}</p>:<fieldset className="bo-options" disabled={busy}><legend className="sr-only">{t[kind]}</legend>
           {supported.length?<AnimatedList items={supported} getKey={option=>option.id}>{option=><div className="bo-option" data-selected={chosen===option.id} onClick={event=>{if(!busy&&option.available){setChosen(option.id);setMessage('');event.currentTarget.querySelector('input')?.focus();}}}>
             <Radio className="bo-option-title" name="brand-option" value={option.id} checked={chosen===option.id} disabled={!option.available} onChange={()=>{setChosen(option.id);setMessage('');}}>{option.label[locale]}</Radio>

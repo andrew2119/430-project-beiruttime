@@ -13,7 +13,8 @@ import { test, expect, type Page } from '@playwright/test';
  *
  * Left out on purpose: links inside running text (they answer with their
  * underline and colour), fields and select triggers (drawn as fields, they take
- * no press), disabled controls and controls that open a menu on press-down.
+ * no press), disabled controls, controls that open a menu on press-down, and
+ * the option already chosen (pressing it changes nothing).
  */
 
 test.skip(({ isMobile }) => isMobile, 'Pressed and held with a mouse');
@@ -49,8 +50,10 @@ async function tagControls(page: Page): Promise<string[]> {
       if (element.closest('.bt-select-trigger, [data-select-trigger]')) return true;
       return false;
     };
+    // Pressing the option already chosen changes nothing, so one not chosen stands for its kind.
+    const chosen = '[data-on], [role="radio"][aria-checked="true"], [role="tab"][aria-selected="true"], [role="option"][aria-selected="true"], [aria-current="page"]';
     for (const element of document.querySelectorAll(selector)) {
-      if (skip(element)) continue;
+      if (skip(element) || element.matches(chosen)) continue;
       const kind = `${element.tagName.toLowerCase()}${element.getAttribute('role') ? `[${element.getAttribute('role')}]` : ''}.${[...element.classList].sort().join('.')}`;
       if (!kinds.has(kind)) kinds.set(kind, element);
     }

@@ -125,6 +125,14 @@ describe('official brands with no published options',()=>{
     expect(html).not.toContain('Synthetic sales brand');
     expect(html).not.toContain(en.noBrands);
   });
+  it('names several waiting brands as one list in one notice',()=>{
+    state.data.official=['Synthetic first brand','Synthetic second brand','Synthetic third brand']
+      .map((name,index)=>official(`20000000-0000-4000-8000-00000000001${index}`,name,'brand',['customization']));
+    const html=render();
+    expect(html).not.toContain(en.awaitingBrand.split('{name}')[1]);
+    expect(html).toContain('<bdi>Synthetic first brand</bdi>, <bdi>Synthetic second brand</bdi>, and <bdi>Synthetic third brand</bdi>');
+    expect(html).toContain(en.awaitingBrands.split('{names}')[1]);
+  });
   it('offers retry instead of showing stale names or a false empty state when the official roster fails',()=>{
     state.officialError=true;
     state.data.official=[official('20000000-0000-4000-8000-000000000002','Stale unpublished brand','brand',['customization'])];
