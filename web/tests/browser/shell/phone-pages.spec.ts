@@ -135,7 +135,9 @@ test.describe('installed', () => {
     await worker.evaluate(() => { globalThis.fetch = () => Promise.reject(new TypeError('offline')); });
     await context.setOffline(true);
     await page.goto(`/${locale}/help`);
-    await expect(page).toHaveTitle(/Offline/);
+    // The offline page speaks the language of the address it stands in for.
+    await expect(page).toHaveTitle(locale === 'ar' ? 'أنت غير متصل · بيروت تايم' : "You're offline · Beirut Time");
+    await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
     await page.screenshot({ path: test.info().outputPath(`phone-${locale}-offline.png`) });
   });
 });
