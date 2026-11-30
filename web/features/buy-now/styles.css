@@ -62,3 +62,9 @@
 .checkout-result dd { margin:0; overflow-wrap:anywhere; font-weight:var(--ds-weight-strong); }
 .checkout-result dt { color:var(--muted-foreground); }
 @media(max-width:850px) { .checkout-result dl { grid-template-columns:minmax(0,1fr); gap:var(--ds-space-1); } .checkout-result dd { margin-block-end:var(--ds-space-3); } }
+
+/* The watch name makes this page's title long: on a phone it wraps instead of running off the screen. */
+@container hx (max-width: 30rem) {
+  .bt-page:has(.checkout-order) .hx-titlerow:not([data-media]) .hx-title { white-space:normal; overflow-wrap:break-word; }
+  .bt-page:has(.checkout-order) .hx-head[data-opt] > .hx-titlerow[data-fit="squeeze"]:not([data-media]) { grid-template-columns:minmax(0,1fr) auto; }
+}

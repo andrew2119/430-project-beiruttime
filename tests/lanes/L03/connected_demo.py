@@ -103,6 +103,7 @@ def approve_private_seller(operator, reviewer, applicant, assignment_key, approv
             },
             key=approval_key,
         )
+        applicant.login()  # The verdict changes this account's access, so earlier tokens are refused.
     case = applicant.request("GET", "/v1/private-seller/applications/me")["application"]
     assert case["status"] == "approved"
     return case, review

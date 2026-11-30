@@ -186,7 +186,7 @@
   "copyDone": "Search link copied",
   "copyDoneBody": "Paste it anywhere to come back to these exact filters.",
   "copyFailedTitle": "The link could not be copied",
-  "reservedByYou": "Reserved by you · pay by {date} (Beirut)",
+  "reservedByYou": "Reserved by you · held until {date} (Beirut)",
   "heldWatch": "Your reserved watch",
   "choosePhoto": "Choose a photograph",
   "photoNumber": "Photograph {index} of {count}",

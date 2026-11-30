@@ -1,7 +1,7 @@
 'use client';
 
 import { useLinkStatus } from 'next/link';
-import { Watch, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ShoppingBag, Inbox, CheckCheck, Settings, MessageSquare, type LucideIcon } from 'lucide-react';
+import { Watch, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ShoppingBag, Inbox, CheckCheck, Settings, Bookmark, MessageSquare, CalendarDays, Sparkles, type LucideIcon } from 'lucide-react';
 
 export type NavigationMotion = 'greet' | 'notice' | 'adjust' | 'wind' | 'reveal' | 'arrive' | 'hands' | 'strike' | 'lift' | 'balance' | 'confirm';
 export const navigationIcons = {
@@ -17,8 +17,11 @@ export const navigationIcons = {
   'l13-withdrawals': {icon:ClipboardList, motion:'notice'},
   'brand-quotes': {icon:CircleDollarSign, motion:'balance'},
   offers: {icon:ShoppingBag, motion:'balance'},
+  'saved-watches': {icon:Bookmark, motion:'lift'},
   'repair-quotes': {icon:Wrench, motion:'adjust'},
   'brand-customizations': {icon:Wrench, motion:'adjust'},
+  visits: {icon:CalendarDays, motion:'notice'}, 'business-visits': {icon:CalendarDays, motion:'notice'},
+  cleaning: {icon:Sparkles, motion:'notice'}, 'bracelet-fit': {icon:Watch, motion:'adjust'}, 'business-cleaning': {icon:Sparkles, motion:'notice'},
   'operations-verification': {icon:CheckCheck, motion:'confirm'}, 'operations-inspections': {icon:Watch, motion:'adjust'},
   'operations-auction-exceptions': {icon:Gavel, motion:'strike'}, 'operations-audit': {icon:ClipboardList, motion:'notice'},
   'business-work': {icon:ClipboardList, motion:'notice'},
