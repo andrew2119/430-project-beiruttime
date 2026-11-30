@@ -55,7 +55,18 @@
 .checkout-slot .buyer-card-head { margin:0; }
 .checkout-slot > p { color:var(--muted-foreground); font-size:.75rem; }
 .checkout-slot .ui-btn { justify-self:start; }
+.auction-result > .auction-result-line { color:var(--bt-foreground); font-size:var(--bt-text-body); overflow-wrap:anywhere; }
+.auction-result > .bt-button { justify-self:start; }
+#discovery-live-auction { display:grid; gap:var(--ds-gap-content); }
 .checkout-result dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--ds-space-3) var(--ds-space-4); margin-block:var(--ds-space-4); font-size:.8125rem; }
 .checkout-result dd { margin:0; overflow-wrap:anywhere; font-weight:var(--ds-weight-strong); }
 .checkout-result dt { color:var(--muted-foreground); }
 @media(max-width:850px) { .checkout-result dl { grid-template-columns:minmax(0,1fr); gap:var(--ds-space-1); } .checkout-result dd { margin-block-end:var(--ds-space-3); } }
+
+/* The watch name makes this page's title long: on a phone the title takes the whole line and wraps,
+   and the actions sit under it, so no number of actions can squeeze the title away. */
+@container hx (max-width: 30rem) {
+  .bt-page:has(.checkout-order) .hx-head[data-opt] > .hx-titlerow:not([data-media]) { grid-template-columns:minmax(0,1fr); grid-template-areas:"title" "actions" "count" "pmode"; row-gap:var(--bt-gap-group); }
+  .bt-page:has(.checkout-order) .hx-titlerow:not([data-media]) .hx-title { white-space:normal; overflow-wrap:break-word; }
+  .bt-page:has(.checkout-order) .hx-titlerow:not([data-media]) .hx-actions { flex-wrap:wrap; justify-content:flex-start; margin-block:0; }
+}

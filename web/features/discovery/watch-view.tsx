@@ -38,8 +38,8 @@ export default function WatchView({id}:{id:string}) {
       <Card className="discovery-detail-section"><WatchHistory key={`${watch.id}:${watch.revision}:${watch.history_revision}`} watch={watch}/>{watch.seller.review_distribution&&<><h3>{t.reviews}</h3><ul>{watch.seller.review_distribution.map((count,index)=><li key={index}>{new Intl.NumberFormat(locale).format(index+1)} / 5 · {new Intl.NumberFormat(locale).format(count)}</li>)}</ul></>}</Card>
       <Card className="discovery-detail-section"><p className="discovery-help">{t.assurance}</p><h2>{assuranceTitle}</h2><p>{assurance.kind==='official_business'?(assurance.status==='onboarded'?t.officialBody:t.officialUnknownBody):t.privateBody}</p></Card>
     </div></div>
-    {watch.sale_mode==='auction'&&<div id="discovery-live-auction"><LiveAuction key={watch.id} listingId={watch.id}/></div>}
+    {watch.sale_mode==='auction'&&<div id="discovery-live-auction"><WatchSlots key={`result:${watch.id}`} id={watch.id} locale={locale} outcome/><LiveAuction key={watch.id} listingId={watch.id}/></div>}
     <SimilarWatches id={watch.id} brand={watch.brand}/>
-    <section className="discovery-actions">{watch.sale_state==='available'?<WatchSlots key={watch.id} id={watch.id} locale={locale}/>:null}<p className="discovery-help">{t.actionsUnavailable}</p></section>
+    <section className="discovery-actions"><WatchSlots key={watch.id} id={watch.id} locale={locale} sellable={watch.sale_state==='available'}/><p className="discovery-help">{t.actionsUnavailable}</p><p className="discovery-help"><Link href={`/${locale}/operations/moderation?target_kind=listing&target_id=${encodeURIComponent(watch.id)}`}>{locale==='ar'?'أبلغ عن هذا الإعلان':'Report this listing'}</Link></p></section>
   </PageLayout>;
 }

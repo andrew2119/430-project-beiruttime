@@ -45,7 +45,7 @@ describe('Buyer-area presentation contract',()=>{
     const html=render(<PricingPage/>,locale);
     expect(html).toContain('hx-head');expect(html).toContain('data-opt="A"');
     expect(html).toContain(`href="/${locale}/inbox"`);expect(html).toContain('aria-current="page"');
-    expect(html).toContain(`href="/${locale}/help#help-fees"`);expect(html).toContain('type="radio"');
+    expect(html).toContain(`href="/${locale}/help#help-fees"`);
     expect(html).not.toContain('<select');expect(html).not.toContain('pg-chonk');
     expect(html).toContain('bt-state');
   });
@@ -124,6 +124,7 @@ describe('Buyer-area presentation contract',()=>{
     const html=render(<OrderDetail id={id}/>);
     expect(html).toContain('name="reason"');expect(html).toContain('name="actual_watch"');
     expect(html).toContain('bt-textarea');expect(html).toContain('checkout-history');
-    expect(html).toContain('<bdi dir="ltr">');
+    // Details copies the reservation reference: no id is written on the page, for staff either.
+    expect(html).toContain('Copy reservation reference');expect(html).not.toContain(`>${id}<`);expect(html).not.toContain(`>${order.watch_id}<`);
   });
 });

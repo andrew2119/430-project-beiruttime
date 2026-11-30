@@ -50,7 +50,7 @@ export function Workspace({
   const operating = pathname.startsWith("/operations/") && !!session?.principal.roles.includes("operator");
   return (
     <PageFrame>
-      <PageHeader title={title} lead={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <Segmented className="business-tabs" label={t.private} locale={locale} value={pathname}
+      <PageHeader title={title} count={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <Segmented className="business-tabs" label={t.private} locale={locale} value={pathname}
         options={entries.map(({ id, label, icon: Icon, href }) => ({ value: id, label, icon: <Icon />, href }))} />} />
       <PageBody><div className="business-content">{children}</div></PageBody>
     </PageFrame>
@@ -114,6 +114,7 @@ export function Feedback({
     const api = error instanceof ApiError ? error : null;
     const message =
       api?.code === "private_evidence_required" ? t.photoRequired :
+      api?.code === "decision_required" ? t.decisionRequired :
       api?.status === 413 || api?.status === 415 ? t.photoRequired :
       api?.code === "invalid_credentials" ||
       api?.code === "reauthentication_required"
@@ -126,6 +127,8 @@ export function Feedback({
               ? t.evidenceIncomplete
               : api?.code === "invalid_contact"
                 ? t.invalidContact
+              : api?.code === "try_later"
+                ? t.tooManySearches
                 : api?.status === 422
                   ? t.checkFields
                   : api?.status === 401
@@ -145,7 +148,6 @@ export function Feedback({
         {api?.status === 401 && api.code !== "invalid_credentials" && (
           <ButtonLink href={`/${locale}/account`}>{t.signin}</ButtonLink>
         )}
-        {api?.requestId && <bdi dir="ltr">{api.requestId}</bdi>}
         </State>
       </div>
     );
@@ -186,14 +188,21 @@ export function useAction() {
 export function Submit({
   pending,
   label,
+  raised,
 }: {
   pending: boolean;
   label: string;
+  raised?: boolean;
 }) {
   const t = useCopy();
-  return (
+  const text = pending ? t.loading : label;
+  return raised ? (
+    <Button raised type="submit" disabled={pending} aria-busy={pending}>
+      {text}
+    </Button>
+  ) : (
     <Button type="submit" disabled={pending} aria-busy={pending}>
-      {pending ? t.loading : label}
+      {text}
     </Button>
   );
 }

@@ -1,9 +1,10 @@
 """Repair-only decisions over the retained Pricing journal and outbox."""
 import json
+import logging
 from datetime import datetime
 from contextlib import asynccontextmanager
 from importlib import import_module
-from uuid import UUID
+from uuid import UUID, uuid4
 from fastapi import Depends, Query, Request
 from bt_contracts.pricing.quotes.assessed import AcceptQuote, DeclineQuote
 from bt_contracts_core.errors import AccessDenied, PublicError
@@ -12,7 +13,7 @@ from bt_contracts_core.models import EventEnvelope
 from bt_events import enqueue
 from bt_runtime.principal import require_scope
 from service_app import peers
-from service_app.assessed import access, build_router, current_source, load, project, event
+from service_app.assessed import access, build_router, current_source, load, project, event, work_names
 from service_app.current import amounts, buyer, decoded, digest, replay, remember, require_usd
 from service_app.security import idempotency
 
@@ -20,6 +21,7 @@ policy = import_module('bt_contracts.pricing.repair_quotes.policy')
 current_scope, decision_binding = policy.current_scope, policy.decision_binding
 recovery = import_module('bt_contracts.pricing.repair_quotes.recovery')
 
+log = logging.getLogger(__name__)
 router = build_router('repair')
 router.routes = [route for route in router.routes if not (
     ('POST' in route.methods and route.path.endswith(('/accept', '/decline')))
@@ -29,10 +31,21 @@ router.routes = [route for route in router.routes if not (
 
 @asynccontextmanager
 async def source_authorization(request, principal, snapshot, operation_key):
-    """Require a source-owned fence held through decision commit before accepting."""
-    raise PublicError('dependency_unavailable',
-                      'Current repair authorization is unavailable; retry the same operation.', status=503)
-    yield  # The source-owned serialized boundary is not available yet.
+    """Service Operations holds the diagnosis unchanged until the acceptance is committed."""
+    case = f"/internal/v1/service-cases/{snapshot['source_id']}"
+    # Each attempt holds under its own reference, so ending one never frees the diagnosis under another.
+    operation = digest([str(snapshot['id']), operation_key, str(uuid4())])
+    await peers.call(request, 'service-operations', 'POST', case + '/hold', internal=True, json={
+        'operation': operation, 'assessment_id': snapshot['assessment_id'], 'revision': snapshot['assessment_revision']})
+    try:
+        yield await current_source(request, 'repair', snapshot)
+    finally:
+        try:
+            await peers.call(request, 'service-operations', 'POST', case + '/release', internal=True,
+                             json={'operation': operation})
+        except Exception:
+            # A committed decision stands; the hold also ends by itself.
+            log.warning('diagnosis hold not released quote=%s', snapshot['id'])
 
 
 @asynccontextmanager
@@ -184,6 +197,9 @@ async def listing(request: Request, page: int = Query(1, ge=1, le=1000000),
 async def read(quote_id: UUID, request: Request, p=Depends(peers.principal)):
     async with request.app.state.pool.acquire() as tx:
         row = await load(tx, quote_id, 'repair')
-        access(row, p)
+        try:
+            access(row, p)
+        except AccessDenied:
+            return work_names(row, p)
         decision = await tx.fetchrow('SELECT * FROM l14_quote_decisions WHERE quote_id=$1', quote_id)
     return repair_projection(row, decision)

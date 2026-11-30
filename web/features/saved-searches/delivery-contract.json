@@ -1,0 +1,10 @@
+{
+  "route": "/saved-searches",
+  "file": "web/app/(saved-searches)/saved-searches/page.tsx",
+  "view": "web/features/saved-searches/view.tsx",
+  "kind": "reads",
+  "reason": "Saved searches and match notices are private to the signed-in buyer; saving needs an explicit command.",
+  "content": "[data-page-answer]",
+  "read": "searchesRead",
+  "proof": "owed"
+}

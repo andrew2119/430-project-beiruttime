@@ -489,6 +489,46 @@ async def queue_v2(request: Request, actor: CurrentPrincipal = Depends(principal
     return await review_page(request, actor, page, page_size, own=False)
 
 
+@router.get("/v2/private-review-choices")
+async def choices(request: Request, actor: CurrentPrincipal = Depends(principal)):
+    """Names and pick-lists for the verification desk: reviewers see who they
+    review; coordinators also see what waits, what is assigned and who can review."""
+    held = [permission for permission in ("identity.private-seller.review", "identity.private-seller.assign")
+            if permission in actor.permissions]
+    if not held:
+        raise AccessDenied("A current verification permission is required")
+    answer = {"assigned": [], "waiting": [], "reviews": [], "reviewers": []}
+    async with unit_of_work(request.app.state.pool) as tx:
+        await tx.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        await live_actor(tx, request, lock=True)
+        for permission in held:
+            await require_current(tx, request, permission, actor.actor.subject_id)
+        if "identity.private-seller.review" in held:
+            answer["assigned"] = await tx.fetch(
+                """SELECT r.id AS review_id, a.display_name AS applicant_name FROM l02_private_reviews r
+                JOIN identity_accounts a ON a.id=r.applicant_id WHERE r.reviewer_id=$1
+                ORDER BY r.updated_at DESC,r.id LIMIT 200""", actor.actor.subject_id)
+        if "identity.private-seller.assign" in held:
+            answer["waiting"] = await tx.fetch(
+                """SELECT p.id AS application_id, a.display_name AS applicant_name, p.created_at AS submitted_at
+                FROM identity_private_applications p JOIN identity_accounts a ON a.id=p.subject_id
+                WHERE p.status='pending'
+                AND NOT EXISTS(SELECT 1 FROM l02_private_reviews r WHERE r.application_id=p.id)
+                ORDER BY p.created_at,p.id LIMIT 100""")
+            answer["reviews"] = await tx.fetch(
+                """SELECT r.id AS review_id, r.revision, r.state, r.reviewer_id,
+                a.display_name AS applicant_name, v.display_name AS reviewer_name
+                FROM l02_private_reviews r JOIN identity_accounts a ON a.id=r.applicant_id
+                JOIN identity_accounts v ON v.id=r.reviewer_id ORDER BY r.updated_at DESC,r.id LIMIT 100""")
+            answer["reviewers"] = await tx.fetch(
+                """SELECT a.id AS reviewer_id, a.display_name AS name FROM identity_accounts a
+                WHERE a.status='active' AND EXISTS(SELECT 1 FROM identity_access_grants g
+                WHERE g.subject_id=a.id AND g.organization_id IS NULL AND g.revoked_at IS NULL
+                AND 'identity.private-seller.review'=ANY(g.permissions))
+                ORDER BY a.display_name,a.id LIMIT 100""")
+    return {name: [dict(row) for row in rows] for name, rows in answer.items()}
+
+
 @router.get("/v2/private-reviews/mine")
 async def mine_v2(request: Request, actor: CurrentPrincipal = Depends(principal),
                   page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=25)):

@@ -2,3 +2,24 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+.bt-jobs-list ul {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: 0;
+  list-style: none;
+}
+.bt-job dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--ds-space-1) var(--ds-space-3);
+}
+.bt-job dd {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bt-jobs-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}

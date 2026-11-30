@@ -41,7 +41,7 @@ function askFrom(value:unknown,request:string):Ask|null {
 /** Every consent answer, in the ask card and in a saved record's row. */
 function Choices({actions,busy,disabled,onWithdraw}:{actions:Action[];busy?:Choice;disabled:boolean;onWithdraw?:(record:PrivateConsent)=>void}) {
   const {t}=useCopy();
-  return <div className="account-actions">{actions.map(({value,label,primary,record})=><Button key={value} type={record?'button':'submit'} name={record?undefined:'decision'} value={record?undefined:value} variant={primary?'default':'outline'} disabled={disabled} busy={busy===value} onClick={record?()=>onWithdraw?.(record):undefined}>{busy===value?t.working:label}</Button>)}</div>;
+  return <div className="account-actions">{actions.map(({value,label,primary,record})=><Button raised key={value} type={record?'button':'submit'} name={record?undefined:'decision'} value={record?undefined:value} variant={primary?'default':'outline'} disabled={disabled} busy={busy===value} onClick={record?()=>onWithdraw?.(record):undefined}>{busy===value?t.working:label}</Button>)}</div>;
 }
 function Problem({reason}:{reason:unknown}) {
   const {t}=useCopy();
@@ -132,7 +132,7 @@ function ConsentContent({fingerprint,request}:{fingerprint:string;request?:strin
         {error&&!error.row&&<Problem reason={error.reason}/>}
       </>}
     </Card>}
-    {failure&&<State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button onClick={retry}>{t.retry}</Button></State>}
+    {failure&&<State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button raised onClick={retry}>{t.retry}</Button></State>}
     {!records.error&&<Card><h2>{t.saved}</h2>{records.isPending?<Skeleton/>:!records.data?.consents.length?<p>{t.empty}</p>
       :<ul className="consent-records" aria-label={t.saved}>{records.data.consents.map(record=><li key={record.id} className="consent-record">
         <p id={`consent-${record.id}`} tabIndex={-1}><StatusBadge tone={tones[record.status]}>{t[record.status]}</StatusBadge></p>

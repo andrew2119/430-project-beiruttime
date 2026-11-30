@@ -30,6 +30,8 @@ ACCOUNTS = ['operator', 'seller', 'dealer', 'brand', 'colleague', 'buyer-a', 'bu
 # Bidders on DEMO-WATCH-01, a labelled sample lot that takes bids from sample bidders only.
 SAMPLE_BIDDERS = ['buyer-a', 'buyer-b']
 SAMPLE_BIDDER = 'sample_bidder'
+# The sample business owner manages staff; the colleague holds ordinary permissions only.
+COLLEAGUE = ['business.stock.write', 'business.jobs.write', 'business.records.read']
 
 
 PUBLICATION_FAILURE_PREFIX = b'BT_PUBLICATION_FAILURE_V1 '
@@ -314,8 +316,8 @@ class Walkthrough:
         if phase == 'onboard':
             operator = self.state['accounts']['operator']
             assert 'identity.businesses.manage' in operator['principal']['permissions']
-            required = {'business.stock.write', 'business.jobs.write',
-                        'business.records.read', 'business.staff.manage'}
+            colleague = set(COLLEAGUE)
+            owner = colleague | {'business.staff.manage'}
             for kind in ('dealer', 'brand'):
                 identifier = self.state['businesses'][kind]['id']
                 business = self.call('identity', 'GET', '/v1/businesses/' + identifier)
@@ -325,7 +327,9 @@ class Walkthrough:
                 for name in [kind] + (['colleague'] if kind == 'dealer' else []):
                     subject = self.state['accounts'][name]['account']['id']
                     member = next(row for row in members['items'] if row['subject_id'] == subject)
-                    assert member['state'] == 'active' and required <= set(member['capabilities'])
+                    required = colleague if name == 'colleague' else owner
+                    assert member['state'] == 'active' and set(member['capabilities']) >= required
+                    assert name != 'colleague' or 'business.staff.manage' not in member['capabilities']
             application = self.call('identity', 'GET', '/v1/private-seller/applications/me', 'seller')['application']
             assert application['id'] == self.state['application']['id']
             assert application['status'] == 'approved'
@@ -486,7 +490,7 @@ class Walkthrough:
             for name in [kind]+(['colleague'] if kind=='dealer' else []):
                 self.call('identity','POST','/v1/memberships','operator',{
                     'business_id':business['id'],'subject_id':self.state['accounts'][name]['account']['id'],
-                    'capabilities':['business.stock.write','business.jobs.write','business.records.read','business.staff.manage'],
+                    'capabilities':COLLEAGUE+([] if name=='colleague' else ['business.staff.manage']),
                     'qualifications':['Sample authorized course colleague'],'intervention_scope':'Synthetic demonstration records only',
                     'reason':'Authorize sample business colleague for course demonstration'}, operation='membership:' + kind + ':' + name)
             self.login(kind)
@@ -897,13 +901,14 @@ class Walkthrough:
         for name in ['seller','dealer']:
             org='?organization_id='+self.state['businesses']['dealer']['id'] if name=='dealer' else ''
             listings.extend(item for item in self.call('catalog','GET','/v1/seller/listings'+org,name)['items'] if item['is_demo'])
-        assert len(listings)==8 and all(item['status']=='published' for item in listings)
+        expected=len(json.loads((ROOT / 'demo/listings.json').read_text())['listings'])
+        assert len(listings)==expected and all(item['status']=='published' for item in listings)
         self.verify_reviewed_publication(listings)
         self.state['listings']=listings
         discovery=self.call('catalog','GET','/v1/discovery/watches')
         assert discovery['items'] and all(item['demo'] for item in discovery['items'])
         self.save()
-        print('Eight labeled sample listings published; auctions enter browse after scheduling.')
+        print(f'{len(listings)} labeled sample listings published; auctions enter browse after scheduling.')
 
 
 def main():

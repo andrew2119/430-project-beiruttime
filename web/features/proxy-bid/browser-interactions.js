@@ -8,7 +8,7 @@ const check=async(name,fn)=>{try{const detail=await fn();results.push({name,pass
 for(const locale of [await page.eval(()=>document.documentElement.lang)]) {
  await fetch('http://127.0.0.1:33516/__proof?reset=1');
  await check(`${locale}: menu-backed currency select keyboard and focus return`,async()=>{
-  await page.open(`${origin}/${locale}/prices`);await page.wait('input[name="subject"]');
+  await page.open(`${origin}/${locale}/prices`);await page.wait('.l14-grid');
   await page.eval(()=>document.querySelector('button.ui-select[data-value="USD"]').focus());await page.press('Enter');await page.wait('[role="menu"][data-state="open"]');await page.press('Home');await page.press('ArrowDown');await page.press('Enter');
   await until(`!!document.querySelector('button.ui-select[data-value="LBP"]')`);
   await page.wait(100);const focusReturned=await page.eval(()=>document.activeElement.matches('.ui-select'));
@@ -18,7 +18,7 @@ for(const locale of [await page.eval(()=>document.documentElement.lang)]) {
   return {focusReturned,currencyKeyboard:true};
  });
  await check(`${locale}: retained quote creation and exact review`,async()=>{
-  await page.open(`${origin}/${locale}/prices?proof=review`);await page.wait('input[name="subject"]');
+  await page.open(`${origin}/${locale}/prices?proof=review`);await page.wait('.l14-grid');
   await enter('input[name="subject"]',reference);await page.click('.l07-form button[type="submit"]');await page.wait('.l07-fees');await page.wait(300);
   await page.click('.l07-grid > section:nth-child(2) button');
   await until(`document.querySelector('.l07-grid > section:nth-child(2) [role="status"]')?.textContent.includes(${JSON.stringify(locale==='ar'?'تم':'acknowledged')})`);
@@ -41,7 +41,7 @@ for(const locale of [await page.eval(()=>document.documentElement.lang)]) {
   await page.click('.l07-inbox-list > .pg-list-item:first-child .l07-actions button:first-child');await page.wait(50);
   const exitObserved=await page.eval(()=>!!document.querySelector('[data-list-exit]'));
   await until(`document.querySelectorAll('.l07-inbox-row').length===1`);
-  await page.click('.l07-inbox-row .l07-actions button:last-child');await page.wait('input[name="subject"]');
+  await page.click('.l07-inbox-row .l07-actions button:last-child');await page.wait('.l14-grid');
   const destination=await page.eval(()=>location.pathname);if(destination!==`/${locale}/prices`)throw new Error('Notice destination changed');return {switchKeyboard:true,read:true,exitObserved,destination};
  });
  await check(`${locale}: maximum quote, review and explicit acknowledgement`,async()=>{

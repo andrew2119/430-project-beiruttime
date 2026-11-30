@@ -1,19 +1,78 @@
 'use client';
 import {useQuery} from '@tanstack/react-query';
-import {Button,ButtonLink,Card,LoadingRows,SectionState} from '@beirut-time/ui';
+import {Button,ButtonLink,Card,CardHead,Facts,State} from '@beirut-time/ui/foundation';
 import {request} from '@/lib/api/client';
+import {bidMoney} from '@/features/auction-management/api';
 import {authenticatedRequest,useSession} from '@/features/identity/session';
 import type {SlotContext} from '@/registry-types';
 
+type Result={status:string;reason?:string|null;winner?:string|null;closing_minor?:number|null;currency?:string|null};
+
+const copy={
+  en:{title:'Auction result',checking:'Checking the result…',failed:'Result unavailable',stale:'This result could not be refreshed',retry:'Reload',
+    legacy:'The auction ended at its scheduled time. An earlier purchase of this watch is under review, and any payment hold stays in place.',
+    noBids:'No sale. No bids were placed, so there is no winner and no order.',
+    reserve:'No sale. The highest bid did not reach the reserve price, so there is no winner and no order.',
+    noSale:'No sale. This auction has no winner and no order.',
+    pending:'Bidding is decided. The order for the winner is still being set up.',closed:'Auction closed',
+    denied:'Bidding ended, and the result is under review before an order can be made.',open:'Auction not closed yet',
+    winner:'Winner',winning:'Winning bid',highest:'Highest bid',
+    mineFailed:'We could not check whether you won',won:'You won this auction.',pay:'Continue to simulated payment'},
+  ar:{title:'نتيجة المزاد',checking:'جارٍ التحقق من النتيجة…',failed:'النتيجة غير متاحة',stale:'تعذّر تحديث هذه النتيجة',retry:'أعد التحميل',
+    legacy:'انتهى المزاد في موعده المحدد. هناك شراء سابق لهذه الساعة قيد المراجعة، وأي مبلغ محجوز يبقى محجوزًا.',
+    noBids:'لم يتم البيع. لم تُقدَّم أي مزايدة، فلا فائز ولا طلب.',
+    reserve:'لم يتم البيع. أعلى مزايدة لم تبلغ السعر الاحتياطي، فلا فائز ولا طلب.',
+    noSale:'لم يتم البيع. لا فائز ولا طلب في هذا المزاد.',
+    pending:'حُسمت المزايدة. لا يزال طلب الفائز قيد الإعداد.',closed:'أُغلق المزاد',
+    denied:'انتهت المزايدة، والنتيجة قيد المراجعة قبل إنشاء الطلب.',open:'لم يُغلق المزاد بعد',
+    winner:'الفائز',winning:'المزايدة الفائزة',highest:'أعلى مزايدة',
+    mineFailed:'تعذّر التحقق مما إذا كنت الفائز',won:'فزت بهذا المزاد.',pay:'تابع إلى الدفع التجريبي'},
+} as const;
+
+function sentence(result:Result|undefined,t:typeof copy['en'|'ar']){
+  switch(result?.status){
+    case 'ended_legacy_review':return t.legacy;
+    case 'no_sale':return result.reason==='no_bids'?t.noBids:result.reason==='reserve_not_met'?t.reserve:t.noSale;
+    case 'allocation_pending':return t.pending;
+    case 'closed':return t.closed;
+    case 'allocation_denied':return t.denied;
+    default:return t.open;
+  }
+}
+
+// Who won and at what price, once that is settled. A reserve that was not reached names the highest bid and nobody
+// as winner; a result under review names neither.
+function facts(result:Result|undefined,locale:'en'|'ar',t:typeof copy['en'|'ar']){
+  if(!result)return [];
+  const price=typeof result.closing_minor==='number'&&result.currency?bidMoney(result.closing_minor,locale,result.currency):null;
+  if(result.status==='closed'||result.status==='allocation_pending')return [
+    ...(result.winner?[{key:'winner',label:t.winner,value:<bdi dir="ltr">{result.winner}</bdi>}]:[]),
+    ...(price?[{key:'price',label:t.winning,value:price}]:[]),
+  ];
+  return result.status==='no_sale'&&result.reason==='reserve_not_met'&&price?[{key:'price',label:t.highest,value:price}]:[];
+}
+
 export default function WinnerSlot({resourceId,locale}:SlotContext){
-  const session=useSession(),ar=locale==='ar';
+  const session=useSession(),t=copy[locale];
   const auction=useQuery({queryKey:['l13-close-lot',resourceId],queryFn:({signal})=>request<{items:{id:string;status?:'scheduled'|'live'|'ended'}[]}>('/api/web/v1/auction/v1/auctions?listing_id='+encodeURIComponent(resourceId!),{signal}),enabled:!!resourceId,retry:false,refetchInterval:10000});
   const lot=auction.data?.items[0],id=lot?.id,running=lot?.status==='live'||lot?.status==='scheduled';
-  const result=useQuery({queryKey:['l13-close',id],queryFn:({signal})=>request<{status:string}>('/api/web/v1/auction/v1/auctions/'+id+'/fixed-end-result',{signal}),enabled:!!id&&!running,retry:false,refetchInterval:10000});
+  const result=useQuery({queryKey:['l13-close',id],queryFn:({signal})=>request<Result>('/api/web/v1/auction/v1/auctions/'+id+'/fixed-end-result',{signal}),enabled:!!id&&!running,retry:false,refetchInterval:10000});
   const mine=useQuery({queryKey:['l13-own-close',session?.access_fingerprint,id,result.data?.status],queryFn:({signal})=>authenticatedRequest<{won:boolean;order_id:string|null}>('/api/web/v1/auction/v1/auctions/'+id+'/my-fixed-end-result',{signal,accessFingerprint:session!.access_fingerprint}),enabled:!!id&&!running&&!!session&&session.principal.roles.includes('buyer')&&!session.principal.actor.organization_id,retry:false});
   // The block appears once the auction has closed. An ended auction with no result yet shows nothing; a result
-  // that cannot be read says so, with a way to try again.
+  // that cannot be read says so, with a way to try again. A settled result stays when a later refresh fails.
   const closed=!!result.data&&result.data.status!=='not_closed';
   if(!id||running||!closed&&!result.error)return null;
-  return <Card className="checkout-slot"><h3>{ar?'نتيجة المزاد':'Auction result'}</h3>{result.isFetching&&!result.data?<LoadingRows label={ar?'جارٍ التحقق من النتيجة…':'Checking the result…'}/>:result.error||auction.error?<SectionState title={ar?'النتيجة غير متاحة':'Result unavailable'} kind="error"><Button chonk size="sm" onClick={()=>{void auction.refetch();if(id)void result.refetch();}}>{ar?'أعد التحميل':'Reload'}</Button></SectionState>:<p>{result.data?.status==='ended_legacy_review'?(ar?'انتهى المزاد في موعده المحدد. هناك شراء سابق لهذه الساعة قيد المراجعة، وأي مبلغ محجوز يبقى محجوزًا.':'The auction ended at its scheduled time. An earlier purchase of this watch is under review, and any payment hold stays in place.'):result.data?.status==='no_sale'?(ar?'لم يتم البيع. لا فائز ولا طلب في هذا المزاد.':'No sale. This auction has no winner and no order.'):result.data?.status==='allocation_pending'?(ar?'حُسمت المزايدة. لا يزال طلب الفائز قيد الإعداد.':'Bidding is decided. The order for the winner is still being set up.'):result.data?.status==='closed'?(ar?'أُغلق المزاد':'Auction closed'):result.data?.status==='allocation_denied'?(ar?'انتهت المزايدة، والنتيجة قيد المراجعة قبل إنشاء الطلب.':'Bidding ended, and the result is under review before an order can be made.'):(ar?'لم يُغلق المزاد بعد':'Auction not closed yet')}</p>}{mine.error&&<SectionState title={ar?'تعذّر التحقق مما إذا كنت الفائز':'We could not check whether you won'} kind="error"><Button chonk size="sm" onClick={()=>void mine.refetch()}>{ar?'أعد التحميل':'Reload'}</Button></SectionState>}{mine.data?.won&&<p>{ar?'فزت بهذا المزاد.':'You won this auction.'}</p>}{mine.data?.won&&mine.data.order_id&&<ButtonLink chonk size="sm" href={`/${locale}/checkout/${mine.data.order_id}`}>{ar?'تابع إلى الدفع التجريبي':'Continue to simulated payment'}</ButtonLink>}</Card>;
+  const rows=facts(result.data,locale,t),failure=!!result.error||!!auction.error;
+  // A buyer is told they won only while the result names a winner: never while it is under review.
+  const decided=result.data?.status==='closed'||result.data?.status==='allocation_pending';
+  const again=<Button raised onClick={()=>{void auction.refetch();if(id)void result.refetch();}}>{t.retry}</Button>;
+  return <Card as="section" className="checkout-slot auction-result"><CardHead title={t.title}/>
+    {result.isFetching&&!result.data?<State kind="loading" headingLevel={3} title={t.checking}/>
+    :!closed?<State kind="error" headingLevel={3} title={t.failed}>{again}</State>
+    :<><p className="auction-result-line">{sentence(result.data,t)}</p>{rows.length>0&&<Facts items={rows}/>}
+      {failure&&<State kind="error" headingLevel={3} title={t.stale}>{again}</State>}</>}
+    {decided&&mine.error&&!mine.data&&<State kind="error" headingLevel={3} title={t.mineFailed}><Button raised onClick={()=>void mine.refetch()}>{t.retry}</Button></State>}
+    {decided&&mine.data?.won&&<p className="auction-result-line">{t.won}</p>}
+    {decided&&mine.data?.won&&mine.data.order_id&&<ButtonLink raised href={`/${locale}/checkout/${mine.data.order_id}`}>{t.pay}</ButtonLink>}
+  </Card>;
 }

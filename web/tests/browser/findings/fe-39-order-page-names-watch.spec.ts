@@ -5,7 +5,8 @@ import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
  * FE-39: the order page is named after the watch.
  * The heading reads "Your reservation: <watch>" with the photo, state, total and
  * deadline at the top. The history sits lower in a collapsed section. Details
- * holds the reservation reference; watch ids and versions are shown to staff only.
+ * copies the reservation reference for support; no id is written on the buyer's
+ * screen unless the browser refuses the copy. Versions are shown to staff only.
  */
 
 const NOW=new Date('2026-11-28T02:50:00Z');
@@ -40,10 +41,10 @@ const orderPage:Answers={
 };
 
 const words={
-  en:{title:'Your reservation: Seiko 5 Automatic',state:'Awaiting payment',total:'226.60 USD',deadline:'Pay by Sun 29 Nov, 4:50 AM (Beirut) - 24 hours left',history:'History',details:'Details',
-    reference:'Reservation reference',version:'Version',failed:'This reservation could not load.',retry:'Try again',loading:'Checking current state…'},
-  ar:{title:'حجزك: Seiko 5 Automatic',state:'بانتظار الدفع',total:'٢٢٦٫٦٠ دولار أمريكي',deadline:'ادفع بحلول الأحد ٢٩ نوفمبر، ٤:٥٠ ص (بيروت) - يتبقى ٢٤ ساعة',history:'السجل',details:'التفاصيل',
-    reference:'مرجع الحجز',version:'النسخة',failed:'تعذّر تحميل هذا الحجز.',retry:'حاول مرة أخرى',loading:'جارٍ التحقق من الحالة الحالية…'},
+  en:{title:'Your reservation: Seiko 5 Automatic',state:'Awaiting payment',total:'226.60 USD',deadline:'Pay by Sun 29 Nov, 4:50 AM (Beirut) - 24 hours left',history:'History',details:'Details',job:'Service job',
+    copy:'Copy reservation reference',copied:'Reservation reference copied.',refused:'Copying did not work. Reservation reference:',version:'Version',failed:'This reservation could not load.',retry:'Try again',loading:'Checking current state…'},
+  ar:{title:'حجزك: Seiko 5 Automatic',state:'بانتظار الدفع',total:'٢٢٦٫٦٠ دولار أمريكي',deadline:'ادفع بحلول الأحد ٢٩ نوفمبر، ٤:٥٠ ص (بيروت) - يتبقى ٢٤ ساعة',history:'السجل',details:'التفاصيل',job:'طلب خدمة',
+    copy:'انسخ مرجع الحجز',copied:'نُسخ مرجع الحجز.',refused:'تعذّر النسخ. مرجع الحجز:',version:'النسخة',failed:'تعذّر تحميل هذا الحجز.',retry:'حاول مرة أخرى',loading:'جارٍ التحقق من الحالة الحالية…'},
 } as const;
 
 for(const {locale,theme} of PREFERENCES){
@@ -73,7 +74,7 @@ for(const {locale,theme} of PREFERENCES){
         expect((await region.boundingBox())?.height??0).toBeLessThanOrEqual(1);
       }
 
-      // Versions and references live only under Details.
+      // No id and no version is written on the cards above Details.
       for(const card of await cards.all()){
         if(await card.evaluate(node=>node.classList.contains('checkout-more')))continue;
         const text=await card.innerText();
@@ -82,6 +83,22 @@ for(const {locale,theme} of PREFERENCES){
         expect(text).not.toContain(w.version);
         expect(text).not.toMatch(/revision/i);
       }
+    });
+
+    test('a care job order with no public watch page is named by its kind',async({page})=>{
+      const job={...order,order_kind:'service_job',state:'paid_held',total_minor:18000};
+      await serve(page,{
+        [`GET ${orders}/orders`]:()=>({body:{items:[job]}}),
+        [detail]:()=>({body:{order:job,history:[]}}),
+        [`GET ${orders}/receipts`]:()=>({body:{items:[{order_id:ORDER,listing_id:LISTING,buying:true,total_minor:18000,paid_at:NOW.toISOString()}]}}),
+        [`GET ${api}/catalog/v1/discovery/watches/${LISTING}`]:()=>({status:404,body:{error:{code:'not_found',request_id:'support-test'}}}),
+      });
+      for(const path of ['orders','receipts']){
+        await page.goto(`/${locale}/${path}`);
+        await expect(page.locator('.orders-row').getByRole('heading',{level:2})).toHaveText(w.job);
+      }
+      await page.goto(`/${locale}/checkout/${ORDER}`);
+      await expect(page.locator('.checkout-summary').getByRole('heading',{name:w.job,exact:true})).toBeVisible();
     });
 
     test('the folded sections open from the keyboard and keep focus on their button',async({page})=>{
@@ -93,9 +110,9 @@ for(const {locale,theme} of PREFERENCES){
       await expect(details).toHaveAttribute('aria-expanded','true');
       await expect(details).toBeFocused();
       const region=page.locator(`#${await details.getAttribute('aria-controls')}`);
-      await expect(region.getByText(ORDER)).toBeVisible();
-      await expect(region.getByText(w.reference)).toBeVisible();
-      // Raw watch ids and record versions are for staff only; the buyer gets the one reference support asks for.
+      // The buyer copies the reference for support and never has to read it.
+      await expect(region.getByRole('button',{name:w.copy,exact:true})).toBeVisible();
+      await expect(region.getByText(ORDER)).toHaveCount(0);
       await expect(region.getByText(WATCH)).toHaveCount(0);
       await expect(region.getByText(w.version)).toHaveCount(0);
       await page.keyboard.press('Space');
@@ -107,6 +124,36 @@ for(const {locale,theme} of PREFERENCES){
       await historyButton.click();
       const entries=page.locator(`#${await historyButton.getAttribute('aria-controls')} li`);
       await expect(entries).toHaveCount(2);
+    });
+
+    test('Details copies the reservation reference without writing it out',async({page})=>{
+      await page.addInitScript(()=>{
+        const written:string[]=[];
+        Object.assign(window,{written});
+        Object.defineProperty(navigator,'clipboard',{value:{writeText:async(value:string)=>{written.push(value);}}});
+      });
+      await serve(page,orderPage);
+      await page.goto(`/${locale}/checkout/${ORDER}`);
+      const details=page.getByRole('button',{name:w.details,exact:true});
+      await details.click();
+      const region=page.locator(`#${await details.getAttribute('aria-controls')}`);
+      await region.getByRole('button',{name:w.copy,exact:true}).click();
+      await expect(region.getByRole('status')).toHaveText(w.copied);
+      expect(await page.evaluate(()=>(window as unknown as {written:string[]}).written)).toEqual([ORDER]);
+      await expect(region.getByText(ORDER)).toHaveCount(0);
+    });
+
+    test('a copy the browser refuses writes the reference out',async({page})=>{
+      await page.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('denied'))}});});
+      await serve(page,orderPage);
+      await page.goto(`/${locale}/checkout/${ORDER}`);
+      const details=page.getByRole('button',{name:w.details,exact:true});
+      await details.click();
+      const region=page.locator(`#${await details.getAttribute('aria-controls')}`);
+      await region.getByRole('button',{name:w.copy,exact:true}).click();
+      const alert=region.getByRole('alert');
+      await expect(alert).toContainText(w.refused);
+      await expect(alert).toContainText(ORDER);
     });
 
     test('loading and a failed read keep the top card in its place',async({page})=>{

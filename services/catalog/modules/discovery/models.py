@@ -58,6 +58,8 @@ class WatchSummary(PublicModel):
 
 class Seller(PublicModel):
     id: str | None = None
+    # The public seller page: the business for a dealer (`id` names the listing person). A brand has none.
+    profile_id: str | None = None
     city: str | None = Field(default=None, max_length=160)
     display_name: str = Field(min_length=1, max_length=160)
     kind: Literal['private', 'dealer', 'brand']
@@ -139,6 +141,20 @@ class SearchPage(PublicModel):
     total: StrictInt | None = Field(default=None, ge=0, le=MAX_MINOR)
     items: list[WatchSummary]
     next_cursor: str | None
+    server_time: AwareDatetime
+
+class SellerListing(PublicModel):
+    id: str = Field(pattern=r'^[a-zA-Z0-9-]{1,80}$')
+    title: str = Field(min_length=1, max_length=300)
+
+class SellerListings(PublicModel):
+    """One seller's currently available listings: exact total, 20-row pages."""
+    seller_kind: Literal['private', 'dealer']
+    seller_id: str
+    page: StrictInt = Field(ge=1, le=100000)
+    page_size: Literal[20] = 20
+    total: StrictInt = Field(ge=0)
+    items: list[SellerListing] = Field(max_length=20)
     server_time: AwareDatetime
 
 class PublicBid(PublicModel):

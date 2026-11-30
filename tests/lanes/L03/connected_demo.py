@@ -103,6 +103,7 @@ def approve_private_seller(operator, reviewer, applicant, assignment_key, approv
             },
             key=approval_key,
         )
+        applicant.login()  # The verdict changes this account's access, so earlier tokens are refused.
     case = applicant.request("GET", "/v1/private-seller/applications/me")["application"]
     assert case["status"] == "approved"
     return case, review
@@ -290,7 +291,8 @@ def main():
                 "items"
             ]
             rows = [row for row in personal + dealer if row["is_demo"]]
-            assert len(rows) == 8 and all(row["status"] == "published" and row["photo_ids"] for row in rows)
+            expected = len(json.loads((ROOT / "demo/listings.json").read_text())["listings"])
+            assert len(rows) == expected and all(row["status"] == "published" and row["photo_ids"] for row in rows)
             snapshots.append(sorted(row["id"] for row in rows))
         assert snapshots[0] == snapshots[1]
         for listing_id in snapshots[0]:

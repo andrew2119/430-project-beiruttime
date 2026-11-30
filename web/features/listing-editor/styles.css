@@ -59,7 +59,7 @@
 .le-components { display:flex; flex-direction:column; gap:var(--ds-space-4); margin-block:var(--ds-space-6); }
 .le-component { padding:var(--ds-space-4); border-radius:var(--radius-xl); background:var(--muted); box-shadow:var(--ds-shadow-border); }
 .le-component > .ui-btn { margin-block-start:var(--ds-space-3); }
-.le-panel label.le-upload { position:relative; display:inline-flex; flex-direction:row; align-items:center; justify-content:center; min-block-size:var(--ds-hit-target); padding:var(--ds-space-3) var(--ds-space-5); margin-block:var(--ds-space-3) var(--ds-space-5); border:.0625rem dashed var(--border); border-radius:var(--radius-xl); background:var(--muted); color:var(--foreground); cursor:pointer; }
+.le-panel label.le-upload { position:relative; display:flex; inline-size:fit-content; flex-direction:row; align-items:center; justify-content:center; min-block-size:var(--ds-hit-target); padding:var(--ds-space-3) var(--ds-space-5); margin-block:var(--ds-space-3) var(--ds-space-5); border:.0625rem dashed var(--border); border-radius:var(--radius-xl); background:var(--muted); color:var(--foreground); cursor:pointer; }
 .le-upload:focus-within { outline:.125rem solid var(--ring); outline-offset:.125rem; }
 .le-upload input { position:absolute; inset:0; opacity:0; inline-size:100%; block-size:100%; cursor:pointer; }
 .le-disabled { opacity:.5; cursor:not-allowed; }
@@ -111,7 +111,14 @@
 @container (max-width:40rem) {
   .le-watch-row { min-block-size:4.875rem; gap:.625rem; padding:var(--ds-space-3); }
   .le-row-cover { inline-size:2.75rem; block-size:2.75rem; border-radius:var(--radius-lg); }
-  .le-row-price, .le-row-status { display:none; }
+  /* A phone row keeps price and status, each on its own line under the name so they cannot collide. */
+  .le-watch-row { display:grid; grid-template-columns:auto auto minmax(0,1fr); grid-template-areas:"lead cover info" "lead cover price" "lead cover status"; row-gap:var(--ds-space-2); }
+  .le-row-chevron-spacer { grid-area:lead; }
+  .le-row-cover { grid-area:cover; }
+  .le-row-info { grid-area:info; }
+  .le-row-price { grid-area:price; }
+  .le-row-status { grid-area:status; justify-content:flex-start; }
+  .le-wallet { display:none; }
   .le-form-grid, .le-photo-grid, .le-credits-grid { grid-template-columns:minmax(0,1fr); }
 }
 @container hx (max-width:30rem) {

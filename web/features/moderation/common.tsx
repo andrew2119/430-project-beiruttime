@@ -1,14 +1,13 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { LayoutDashboard, ShieldCheck, Wrench } from 'lucide-react';
+import { LayoutDashboard, RefreshCw, ShieldCheck, Wrench } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useSession } from '@/features/identity/session';
-import { PageHeader, PageLayout, type HeaderAction } from '@/shell/page-header';
+import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
-import { Button, ButtonLink, Skeleton, State } from '@beirut-time/ui';
-import { Segmented } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, RowSkeleton, Segmented, Select, State } from '@beirut-time/ui/foundation';
 import en from './en.json';
 import ar from './ar.json';
 import { operationsRequest } from './api';
@@ -17,7 +16,16 @@ import { OperationsTabs } from '@/shell/foundation/operations-tabs';
 
 export function useCopy() { const locale=useLocale(); const dictionary:Record<string,string>=locale==='ar'?ar:en; return {locale,t:(key:string)=>dictionary[key]??dictionary.unknownState}; }
 
-export function FeatureFrame({title,intro,children,actions}:{title:string;intro:string;children:React.ReactNode;actions?:HeaderAction[]}) {
+/** True for marketplace staff, who review reports; everyone else only sends them. */
+export function useStaff() { return (useSession()?.principal.roles??[]).includes('operator'); }
+
+/** The page's one reload, in the header. */
+export function Reload({busy,onSelect}:{busy:boolean;onSelect:()=>void}) {
+  const {t}=useCopy();
+  return <Button raised type="button" size="sm" variant="outline" busy={busy} onClick={onSelect}><RefreshCw aria-hidden="true"/>{t('refresh')}</Button>;
+}
+
+export function FeatureFrame({title,intro,children,actions}:{title:string;intro:string;children:ReactNode;actions?:ReactNode}) {
   const {locale,t}=useCopy();
   const pathname=usePathname().replace(/^\/(en|ar)(?=\/|$)/,'');
   const roles=useSession()?.principal.roles??[];
@@ -25,19 +33,30 @@ export function FeatureFrame({title,intro,children,actions}:{title:string;intro:
   const operating=pathname.startsWith('/operations/')&&roles.includes('operator');
   const visibleEntries=entries.filter(item=>item.roles.some(role=>roles.includes(role))).map(item=>({...item,label:t(item.key),href:`/${locale}${item.id}`}));
   const active=visibleEntries.find(item=>pathname===item.id||pathname.startsWith(item.id+'/'))?.id??pathname;
-  return <PageLayout className="ops-page"><PageHeader title={t(title)} count={t(intro)} actions={actions} lead={<p className="ops-muted">{t('eyebrow')}</p>}
-    nav={operating?<OperationsTabs locale={locale} path={pathname}/>:visibleEntries.length?<Segmented label={t('eyebrow')} value={active} locale={locale==='ar'?'ar':'en'} options={visibleEntries.map(({id,label,icon:Icon,href})=>({value:id,label,icon:<Icon/>,href}))}/>:undefined}/><div className="ops-content">{children}</div></PageLayout>;
+  return <PageFrame><PageHeader title={t(title)} actions={actions}
+    tabs={operating?<OperationsTabs locale={locale} path={pathname}/>:visibleEntries.length?<Segmented label={t('eyebrow')} value={active} locale={locale==='ar'?'ar':'en'} options={visibleEntries.map(({id,label,icon:Icon,href})=>({value:id,label,icon:<Icon/>,href}))}/>:undefined}/>
+    <PageBody><div className="ops-content"><p className="ops-muted">{t(intro)}</p>{children}</div></PageBody></PageFrame>;
 }
 
+/** The single-choice menu every operations form uses. */
+export function Choice({label,value,options,onChange,required,error}:{label:string;value:string|null;options:{value:string;label:string}[];onChange:(value:string)=>void;required?:boolean;error?:string}) {
+  const {t}=useCopy();
+  return <Select label={label} value={value} onValueChange={onChange} options={options} required={required} error={error}
+    messages={{placeholder:t('choose'),filter:t('filter'),emptyTitle:t('noChoices'),emptyBody:t('noChoices'),close:t('close'),loading:t('loading'),errorTitle:t('unavailable'),errorBody:t('unavailableBody'),retry:t('retry')}}/>;
+}
+
+const KNOWN=['independent_review_required','intake_exists','immutable_custody','custody_unconfirmed','custody_scope_mismatch','report_limit','decision_required','idempotency_conflict','invalid_evidence','evidence_limit','evidence_exists','assignment_required'];
+
+/** A refusal says why and who can help; only a failure that may pass offers to try again. */
 export function ErrorNotice({error,retry}:{error:unknown;retry?:()=>void}) {
   const {t,locale}=useCopy();
-  if(error instanceof ApiError&&error.status===401)return <State title={t('signIn')} body={t('signInBody')}><ButtonLink href={`/${locale}/account`}>{t('account')}</ButtonLink></State>;
+  if(error instanceof ApiError&&error.status===401)return <State title={t('signIn')} body={t('signInBody')}><ButtonLink raised href={`/${locale}/account`}>{t('account')}</ButtonLink></State>;
   const code=error instanceof ApiError?error.code:'unavailable';
-  const denied=error instanceof ApiError && error.status===403;
-  const known=['independent_review_required','intake_exists','immutable_custody','custody_unconfirmed','custody_scope_mismatch','report_limit','decision_required','idempotency_conflict','invalid_evidence','evidence_limit','evidence_exists','assignment_required'];
+  const denied=error instanceof ApiError&&error.status===403&&!KNOWN.includes(code);
   const correction=error instanceof ApiError&&[400,409,422,428,429].includes(error.status);
-  const text=code==='stale_revision'?t('stale'):known.includes(code)?t(code):correction?t('invalid'):denied?t('deniedBody'):t('unavailableBody');
-  return <div className="ops-notice" role="alert"><State kind="error" title={t(denied?'denied':correction?'correctionNeeded':'unavailable')} body={text}>{error instanceof ApiError&&error.requestId&&<bdi dir="ltr">{error.requestId}</bdi>}{retry&&<Button chonk type="button" variant="outline" onClick={retry}>{t('retry')}</Button>}</State></div>;
+  const text=code==='stale_revision'?t('stale'):KNOWN.includes(code)?t(code):correction?t('invalid'):denied?t('deniedBody'):t('unavailableBody');
+  const passing=!denied&&!correction&&!KNOWN.includes(code);
+  return <div className="ops-notice"><State kind="error" title={t(denied?'denied':correction||KNOWN.includes(code)?'correctionNeeded':'unavailable')} body={text}>{retry&&passing&&<Button raised type="button" variant="outline" onClick={retry}>{t('retry')}</Button>}</State></div>;
 }
 
 export function useResource<T>(accessFingerprint:string,service:'trust'|'communications'|'service-operations',path:string,enabled=true) {
@@ -81,9 +100,9 @@ export function useCommand() {
 
 export function LoadState({loading,error,empty,refresh}:{loading:boolean;error?:unknown;empty?:boolean;refresh:()=>void}) {
   const {t}=useCopy();
-  if(loading) return <div className="ops-loading" aria-busy="true" role="status" aria-label={t('loading')}><span className="sr-only">{t('loading')}</span>{[0,1,2].map(row=><Skeleton key={row} className="ops-row-skeleton"/>)}</div>;
+  if(loading) return <div className="ops-loading" aria-busy="true" role="status" aria-label={t('loading')}><span className="sr-only">{t('loading')}</span><RowSkeleton/><RowSkeleton/><RowSkeleton/></div>;
   if(error) return <ErrorNotice error={error} retry={refresh}/>;
-  if(empty) return <State title={t('empty')} body={t('emptyBody')}/>;
+  if(empty) return <State title={t('empty')} body={t('emptyBody')} headingLevel={3}/>;
   return null;
 }
 

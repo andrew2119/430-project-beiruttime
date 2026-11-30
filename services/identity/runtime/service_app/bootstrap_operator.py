@@ -9,11 +9,14 @@ from bt_runtime.app.settings import Settings
 
 # Exact released platform capabilities, not business membership or a wildcard.
 PERMISSIONS = (
+    'private-inspection.perform', 'disputes.review', 'authentication.review',
     'identity.businesses.manage', 'identity.membership.manage',
     'identity.private-seller.assign', 'identity.private-seller.review',
     'identity.demo-mail.read',
     'moderation.review', 'moderation.assign', 'moderation.decide',
     'audit.references.read',
+    'listing-questions.moderate',
+    'quality.review',
 )
 
 

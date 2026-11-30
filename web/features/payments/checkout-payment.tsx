@@ -96,6 +96,8 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
   const left=routeDeadline?formatTimeLeft(routeDeadline,now,locale):null;
   const live=!!data&&!paid&&(data.order.state==='awaiting_notification'||data.order.state==='awaiting_payment'||data.order.state==='payment_unknown');
   const canStart=!!quote&&!!data&&!!financial&&movement==='none'&&!paid&&data.payable&&!pending&&(!attempt||attempt.state==='declined');
+  // Until the payment notice reaches a verified contact nothing can be paid, whatever else holds the order.
+  const awaitingNotice=data?.order.state==='awaiting_notification'&&!data.order.notified_at;
   const startFailed=!!error&&!pending&&failedStart;
   useEffect(()=>{if(startFailed)payButton.current?.focus();},[startFailed]);
   const amount=quote?formatMinor(quote.payable_minor,quote.currency,locale):'';
@@ -109,7 +111,6 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
     {!data&&!detail.error&&<div className="checkout-wait" role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>}
     {detail.error&&<State kind="error" headingLevel={3} title={t.loadFailed} body={detail.error instanceof ApiError&&detail.error.status===403?t.deniedRead:t.unavailable}><Button raised onClick={()=>void detail.refetch()}>{t.retry}</Button></State>}
     {data&&!quote&&<div className="checkout-outcome"><p className="bt-text">{t.legacy}</p><div className="checkout-actions"><ButtonLink raised variant="outline" href={supportHref(locale,orderId)}>{t.support}</ButtonLink></div></div>}
-    {data?.pricing_commit_state==='pending'&&<p className="bt-text" role="status">{t.sourceSync}</p>}
     {data?.pricing_commit_state==='reconciliation'&&<p className="bt-text">{t.sourceHold}</p>}
     {quote&&<p className="bt-caption">{isJob?t.jobFeeTerms:t.feeTerms} <Link className="checkout-link" href={feesHref(locale)}>{t.feesLink}</Link></p>}
     {live&&<p className="bt-caption">{t.clockTerms}</p>}
@@ -117,7 +118,7 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
     {data?.order.state==='expired_fenced'&&<p className="bt-text">{t.hold}</p>}
     {data&&!financial&&<div className="checkout-outcome"><p className="bt-text">{t.financialUnavailable}</p><Button raised variant="outline" onClick={()=>void detail.refetch()}>{t.reload}</Button></div>}
     {movement&&movement!=='none'&&<div className="checkout-outcome"><p className="bt-text">{t[movement]}</p><Button raised variant="outline" onClick={()=>void detail.refetch()}>{t.reload}</Button></div>}
-    {paid?<p className="bt-text" role="status">{isJob?t.jobHeld:t.paid}</p>:data&&quote&&!attempt&&!data.payable?<p className="bt-text">{t.notPayable}</p>:null}
+    {paid?<p className="bt-text" role="status">{isJob?t.jobHeld:t.paid}</p>:data&&quote&&!attempt&&!data.payable?awaitingNotice?<div className="checkout-outcome"><p className="bt-text">{t.needsContact}</p><div className="checkout-actions"><ButtonLink raised variant="outline" href={`/${locale}/account#contact-details`}>{t.contactDetails}</ButtonLink></div></div>:<p className="bt-text">{t.notPayable}</p>:null}
     {canStart&&<>
       <Segmented label={t.method} locale={locale} value={route} disabled={busy} onValueChange={value=>{if(busy||pending)return;setRoute(value as PaymentRoute);if(data!.order.notified_at)void run(`${root}/orders/${orderId}/payment-method`,{expected_revision:data!.order.revision,route:value});}} options={routes.map(value=>({value,label:t[value],icon:ROUTE_ICONS[value]}))}/>
       {needsReview&&<Checkbox id={`payment-accept-${orderId}`} label={fill(t.acceptQuote,{amount})} checked={acceptedTotal} disabled={busy} onCheckedChange={setAcceptedTotal}/>}
@@ -132,7 +133,6 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
     </div>}
     {attempt&&<div className="checkout-outcome">
       <p><Badge tone={attempt.state==='confirmed'?'success':attempt.state==='declined'?'error':'warning'}>{t[attempt.state]}</Badge></p>
-      <p className="bt-caption">{t.reference}: <bdi dir="ltr">{attempt.reference}</bdi></p>
       {financial&&movement==='none'&&!paid&&!pending&&attempt.state==='pending'&&<div className="checkout-actions">{(['confirmed','declined','pending'] as const).map(outcome=><Button raised key={outcome} variant={outcome==='confirmed'?'default':'outline'} busy={busy} onClick={()=>void run(`${root}/payment-attempts/${attempt.id}/simulate`,{outcome})}>{outcome==='confirmed'?t.pay:outcome==='declined'?t.decline:t.leavePending}</Button>)}</div>}
     </div>}
     {pending&&<div className="checkout-outcome">
