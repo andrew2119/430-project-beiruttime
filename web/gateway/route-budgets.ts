@@ -537,11 +537,22 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['pricing', 'POST', '/v1/quotes/:id/review', 2 * standardCallMs + pooledReadMs + transactionMs(7) + localWorkMs],
 
   // Offers reads load one scoped result; make checks the listing and physical watch,
-  // then stores the offer, receipt and notice. Block rechecks party even on replay.
+  // then counts earlier declines, reads the seller's minimum and stores the offer,
+  // receipt and notice (plus the decline when the offer is below that minimum).
+  // Block and unblock recheck the party even on replay.
   ['pricing', 'GET', '/v1/offers', pricingReadMs],
   ['pricing', 'GET', '/v1/offers/:id', pricingReadMs],
-  ['pricing', 'POST', '/v1/offers', 3 * standardCallMs + transactionMs(2) + transactionMs(11) + localWorkMs],
+  ['pricing', 'POST', '/v1/offers', 3 * standardCallMs + transactionMs(2) + transactionMs(14) + localWorkMs],
   ['pricing', 'POST', '/v1/offers/:id/block', standardCallMs + transactionMs(6) + localWorkMs],
+  ['pricing', 'POST', '/v1/offers/:id/unblock', standardCallMs + transactionMs(6) + localWorkMs],
+  // A counter offer checks the listing; both answers first prove the person's side
+  // and look for a saved receipt. Accepting asks Orders to reserve the watch.
+  ['pricing', 'POST', '/v1/offers/:id/counter', 2 * standardCallMs + transactionMs(3) + transactionMs(11) + localWorkMs],
+  ['pricing', 'POST', '/v1/offers/:id/counter/decline', standardCallMs + transactionMs(3) + transactionMs(11) + localWorkMs],
+  ['pricing', 'POST', '/v1/offers/:id/counter/accept', maxRouteBudgetMs],
+  // The private minimum belongs to the listing's seller: one listing check, then its own row.
+  ['pricing', 'GET', '/v1/offers/minimum/:id', 2 * standardCallMs + pooledReadMs + localWorkMs],
+  ['pricing', 'PUT', '/v1/offers/minimum/:id', 2 * standardCallMs + transactionMs(5) + localWorkMs],
   // A confirmed acceptance writes one notice per competing offer, with no row cap.
   // Use the transport ceiling; the operation can be read separately after timeout.
   ['pricing', 'POST', '/v1/offers/:id/answer', maxRouteBudgetMs],
