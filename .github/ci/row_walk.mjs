@@ -5,6 +5,7 @@
 //
 // Usage: node .github/ci/row_walk.mjs <desktop|phone> <en|ar> <out-dir>   (SITE_ORIGIN is the site)
 import {createRequire} from 'node:module';
+import {spawn} from 'node:child_process';
 import {mkdir, mkdtemp, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -575,49 +576,72 @@ await journey('F63', 'install-offline', async (page, facts, context) => {
 });
 
 // Whether the browser would offer to install the demo site, as the browser itself judges it. A
-// lasting profile is used because a throwaway one is never installable.
-await journey('F63', 'installability', async (_page, facts) => {
-    const demo = 'https://web-production-fbffc537.up.railway.app';
-    const profile = await mkdtemp(join(tmpdir(), 'profile-'));
-    const lasting = await chromium.launchPersistentContext(profile, {...visitor, channel: 'chromium'});
-    try {
-        await lasting.route('**/*', (route) => {
-            const request = route.request();
-            const target = new URL(request.url());
-            const renewal = request.method() === 'POST' && target.pathname === RENEWAL;
-            if (target.origin === demo && !renewal && !['GET', 'HEAD'].includes(request.method())) {
-                blocked.push(`${request.method()} ${target.pathname}`);
-                return route.abort();
+// lasting profile is used because a throwaway one is never installable. The same call is made on two
+// made-up pages that cannot be installed, so an empty answer is only trusted where those are refused.
+// It is asked twice: without a screen, and with a virtual screen.
+for (const mode of ['no-screen', 'virtual-screen']) {
+    await journey('F63', `installability-${mode}`, async (_page, facts) => {
+        const demo = 'https://web-production-fbffc537.up.railway.app';
+        const result = facts[mode] = {};
+        let screen;
+        if (mode === 'virtual-screen') {
+            screen = spawn('Xvfb', [':99', '-screen', '0', '1600x1000x24'], {stdio: 'ignore'});
+            screen.on('error', (error) => { result.screenError = error.message; });
+            await new Promise((done) => setTimeout(done, 3000));
+        }
+        const profile = await mkdtemp(join(tmpdir(), 'profile-'));
+        const lasting = await chromium.launchPersistentContext(profile, {...visitor, channel: 'chromium',
+            ...(screen ? {headless: false, env: {...process.env, DISPLAY: ':99'}} : {})});
+        try {
+            await lasting.route('**/*', (route) => {
+                const request = route.request();
+                const target = new URL(request.url());
+                const renewal = request.method() === 'POST' && target.pathname === RENEWAL;
+                if (target.origin === demo && !renewal && !['GET', 'HEAD'].includes(request.method())) {
+                    blocked.push(`${request.method()} ${target.pathname}`);
+                    return route.abort();
+                }
+                return route.continue();
+            });
+            const page = lasting.pages()[0] || await lasting.newPage();
+            const session = await lasting.newCDPSession(page);
+            await session.send('Page.enable');
+            const errors = async () => (await session.send('Page.getInstallabilityErrors')).installabilityErrors;
+            const response = await page.goto(`${demo}/${language}`, {waitUntil: 'load', timeout: 30000});
+            await settle(page);
+            result.worker = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => ({
+                script: r.active?.scriptURL, state: r.active?.state, scope: r.scope})),
+            new Promise((done) => setTimeout(() => done(null), 15000))]));
+            await page.reload({waitUntil: 'load'});
+            await settle(page);
+            result.controlled = await page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+            const manifest = await session.send('Page.getAppManifest');
+            result.manifest = {url: manifest.url, errors: manifest.errors};
+            result.installabilityErrors = await errors();
+            result.home = {code: response?.status(), final: page.url().replace(demo, ''),
+                overflow: await overflow(page), browser: lasting.browser()?.version(), at: new Date().toISOString()};
+            await picture(page, 'F63', `demo-home-${mode}`, {screen: true});
+            const made = 'https://made-up.example';
+            await page.route(`${made}/**`, (route) => {
+                const path = new URL(route.request().url()).pathname;
+                if (path === '/bare.webmanifest') {
+                    return route.fulfill({contentType: 'application/manifest+json', body: '{"name":"Bare"}'});
+                }
+                const link = path === '/bare' ? '<link rel="manifest" href="/bare.webmanifest">' : '';
+                return route.fulfill({contentType: 'text/html', body: `<!doctype html><title>plain</title>${link}<p>plain</p>`});
+            });
+            for (const name of ['plain', 'bare']) {
+                await page.goto(`${made}/${name}`, {waitUntil: 'load'});
+                await page.waitForTimeout(2000);
+                result[`${name}Errors`] = await errors();
+                result[`${name}Address`] = page.url();
             }
-            return route.continue();
-        });
-        const page = lasting.pages()[0] || await lasting.newPage();
-        const session = await lasting.newCDPSession(page);
-        await session.send('Page.enable');
-        const response = await page.goto(`${demo}/${language}`, {waitUntil: 'load', timeout: 30000});
-        await settle(page);
-        facts.worker = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => ({
-            script: r.active?.scriptURL, state: r.active?.state, scope: r.scope})),
-        new Promise((done) => setTimeout(() => done(null), 20000))]));
-        await page.reload({waitUntil: 'load'});
-        await settle(page);
-        facts.controlled = await page.evaluate(() => Boolean(navigator.serviceWorker.controller));
-        const manifest = await session.send('Page.getAppManifest');
-        facts.manifest = {url: manifest.url, errors: manifest.errors, data: clip(manifest.data, 900)};
-        facts.installabilityErrors = (await session.send('Page.getInstallabilityErrors')).installabilityErrors;
-        facts.home = {status: response?.status(), final: page.url().replace(demo, ''),
-            overflow: await overflow(page), browser: lasting.browser()?.version(), at: new Date().toISOString()};
-        await picture(page, 'F63', 'demo-home', {screen: true});
-        // A page with no install details must be reported by the same call, or an empty list means nothing.
-        await page.route(`${demo}/no-install-details`, (route) => route.fulfill({contentType: 'text/html',
-            body: '<!doctype html><title>plain</title><p>plain page</p>'}));
-        await page.goto(`${demo}/no-install-details`, {waitUntil: 'load'});
-        await page.waitForTimeout(1500);
-        facts.controlErrors = (await session.send('Page.getInstallabilityErrors')).installabilityErrors;
-    } finally {
-        await lasting.close();
-    }
-});
+        } finally {
+            await lasting.close();
+            screen?.kill();
+        }
+    });
+}
 
 await browser.close();
 await writeFile(join(out, 'rows.json'), JSON.stringify({origin, size, language, taken: new Date().toISOString(),
