@@ -8,7 +8,8 @@ import { ESLint } from 'eslint';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import { SEMANTIC_PLUGIN, SEMANTIC_RULES } from './ui-source.mjs';
 import { cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
-import { INTERFACE_CHECKS, LEDGER, ROOT, census, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, measureReference, metadataIssues, motionTokenMs, regressions, rulebookIssues, sourceFiles, verifyMeasurements } from './check-ui-rules.mjs';
+import { scratchHistory } from './lint-design/scratch-history.mjs';
+import { INTERFACE_CHECKS, LEDGER, RATCHETS, RATCHET_CHECKS, ROOT, RULE_COUNT, acceptedRatchets, census, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, measureReference, metadataIssues, motionTokenMs, ratchetIssues, regressions, rulebookIssues, sourceFiles, verifyMeasurements } from './check-ui-rules.mjs';
 
 const layers = new Set(['--z-skip-link']);
 const css = (source, file = 'web/features/review/styles.css') => inspectSource(file, source, { layers });
@@ -37,6 +38,10 @@ const validCurve = ':root { --bt-ease-response: cubic-bezier(.23,1,.32,1); } @la
  * Each record is physically measured as both a new file and a changed legacy file;
  * these are not merely direct regular-expression assertions. */
 const probes = [
+  ['palette step in a declaration', 'css', '.review { color: var(--bt-burgundy-700); }', 'bt-palette-step'],
+  ['palette step behind a fallback', 'tsx', view('<div style={{borderColor: "var(--color-sand-200, var(--border))"}} />'), 'bt-palette-step'],
+  ['palette step utility', 'tsx', view('<div className="hover:bg-bordeaux-700/40" />'), 'bt-palette-step'],
+  ['palette step through apply', 'css', '.review { @apply text-camel-300; }', 'bt-palette-step'],
   ['spaced priority', 'css', '.review { color: var(--foreground) ! IMPORTANT; }', 'bt-force-priority'],
   ['rendered priority', 'tsx', view('<style>{".review { color: var(--foreground) !important; }"}</style>'), 'bt-force-priority'],
   ['private layer', 'css', '.review { --bt-layer-invented: 999; z-index: var(--bt-layer-invented); }', 'bt-stack-escape'],
@@ -350,6 +355,8 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
   assert.ok(pair && pair.before !== pair.after);
   const history = committedHistory(), ledger = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
   const initial = {[file]:history.initial[file]}, accepted = {[file]:history.accepted[file]}, active = {[file]:ledger[file]};
+  // The file's palette steps are ratchet debt, held by its own ceiling and not by the hash ledger.
+  const ceilings = {'bt-palette-step': {[file]: JSON.parse(readFileSync(join(ROOT,RATCHETS),'utf8')).checks['bt-palette-step'][file]}};
   assert.deepEqual(cleanupLedgerHashes(initial),active);
   assert.deepEqual(ledgerRegressions(active,initial),[]);
   assert.ok(ledgerRegressions(active,{}).length,'A deleted file cannot return through the cleanup');
@@ -363,9 +370,9 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
   const write = (path,text)=>{mkdirSync(dirname(join(directory,path)),{recursive:true});writeFileSync(join(directory,path),text);};
   try {
     const source = readFileSync(join(ROOT,file),'utf8');assert.equal(hashSource(source),pair.after);
-    write(file,source);assert.deepEqual(verifyMeasurements(await measure(directory),active,{initial,accepted}),[]);
+    write(file,source);assert.deepEqual(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings),[]);
     write(file,source+'\n/* later edit */');
-    assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted}).some(line=>line.includes('changed file must be clean')));
+    assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings).some(line=>line.includes('changed file must be clean')));
     const forged = {[file]:record(source+'\n/* later edit */',active[file].counts)};
     assert.ok(ledgerRegressions(forged,initial).length,'Rehashing the later edit is refused');
     write('web/features/review/copied.css',source);
@@ -377,18 +384,72 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
 test('rulebook synchronization is bidirectional, including advertised bare names and every emitted key', () => {
   const law = readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8');
   assert.deepEqual(rulebookIssues(law, Object.keys(INTERFACE_CHECKS)), []);
+  assert.equal(RULE_COUNT, 94);
+  assert.ok(rulebookIssues(law.replace(/^\| BT-UI-94 \|.*\n/m, '')).some(line => line.includes(`retain ${RULE_COUNT} distinct rules`)));
   const fake = law.replace('`bt-fold-detour`', '`bt-fold-detour`; gate missing-rule-check');
   assert.ok(rulebookIssues(fake).some(line => line.includes('missing-rule-check')));
   assert.ok(rulebookIssues(law.replace('`bt-fold-detour`', '`nonexistent-check`')).length);
   assert.ok(rulebookIssues(law, ['invented-check']).length);
 });
 
+test('a ratchet ceiling holds edited files to their count and only goes down', () => {
+  assert.deepEqual(RATCHET_CHECKS, ['bt-palette-step']);
+  const step = (sha256, count) => ({sha256, counts: count ? {'bt-palette-step': count} : {}});
+  const file = 'web/styles/review.css', ceilings = {'bt-palette-step': {[file]: 2}};
+  assert.deepEqual(regressions({[file]: step('edited', 2)}, {}, false, ceilings), [], 'an edit keeps the ceiling, unlike the hash ledger');
+  assert.ok(regressions({[file]: step('edited', 3)}, {}, false, ceilings).some(line => line.startsWith(`${file}: bt-palette-step 3 > 2`)));
+  assert.ok(regressions({[file]: step('edited', 1)}, {}, false, ceilings).some(line => line.includes('lower the bt-palette-step ceiling') && line.endsWith(' to 1')));
+  assert.ok(regressions({[file]: step('edited', 0)}, {}, false, ceilings).some(line => line.includes('by removing the entry')));
+  assert.ok(regressions({[file]: step('edited', 2)}, {}, true, ceilings).length, 'strict mode allows no ceiling');
+  assert.ok(regressions({'web/styles/other.css': step('new', 1)}, {}, false, ceilings).length, 'a file without a ceiling must be clean');
+  assert.ok(ledgerRegressions({[file]: step('same', 1)}, {[file]: step('same', 1)}).length, 'the hash ledger never carries ratchet debt');
+  const accepted = {'bt-palette-step': {[file]: 2}};
+  assert.deepEqual(ratchetIssues({checks: ceilings}, accepted), []);
+  assert.deepEqual(ratchetIssues({checks: {'bt-palette-step': {[file]: 1}}}, accepted), []);
+  assert.ok(ratchetIssues({checks: {'bt-palette-step': {[file]: 3}}}, accepted).some(line => line.includes('cannot grow past 2')));
+  assert.ok(ratchetIssues({checks: {'bt-palette-step': {'web/styles/other.css': 1}}}, accepted).some(line => line.includes('cannot grow past 0')));
+  assert.ok(ratchetIssues({checks: {'bt-palette-step': {[file]: 0}}}, accepted).some(line => line.includes('positive whole number')));
+  assert.ok(ratchetIssues({checks: {'bt-motion-literal': {}}}, accepted).some(line => line.includes('not a ratchet check')));
+});
+
+test('a ratchet ceiling raised in a commit stays held to the anchored ceiling', t => {
+  const file = 'web/styles/review.css';
+  const steps = count => ['.review { color: var(--color-bordeaux-700); }', '.other { color: var(--color-bordeaux-400); }'].slice(0, count).join('\n') + '\n';
+  const ratchets = count => ({checks: {'bt-palette-step': {[file]: count}}});
+
+  const branch = scratchHistory(t);
+  branch.commit({[file]: steps(1), [RATCHETS]: ratchets(1)});
+  branch.branch('feature');
+  branch.commit({[file]: steps(2), [RATCHETS]: ratchets(2)});
+  assert.deepEqual(acceptedRatchets(ratchets(2), branch.root), {'bt-palette-step': {[file]: 1}});
+  assert.ok(ratchetIssues(ratchets(2), acceptedRatchets(ratchets(2), branch.root)).some(line => line.includes('cannot grow past 1')));
+
+  const merged = scratchHistory(t);
+  merged.commit({[file]: steps(1), [RATCHETS]: ratchets(1)});
+  merged.commit({[file]: steps(2), [RATCHETS]: ratchets(2)});
+  assert.deepEqual(acceptedRatchets(ratchets(2), merged.root), {'bt-palette-step': {[file]: 1}}, 'the first copy stays a ceiling on main');
+
+  const fresh = scratchHistory(t);
+  fresh.commit({[file]: steps(1)});
+  fresh.branch('feature');
+  fresh.commit({[file]: steps(2), [RATCHETS]: ratchets(2)});
+  assert.deepEqual(acceptedRatchets(ratchets(2), fresh.root), {'bt-palette-step': {[file]: 1}}, 'a new ceiling starts at the count main measures');
+});
+
+test('the role tokens and the status hues are not palette steps', () => {
+  assert.equal(css('.review { color: var(--bt-burgundy-700); }', 'web/styles/tokens.css')['bt-palette-step'], undefined);
+  assert.equal(css('.review { color: var(--bt-status-red-500); background: var(--primary); }')['bt-palette-step'], undefined);
+  assert.equal(jsx(view('<div className="bg-bordeaux text-sand" />'))['bt-palette-step'], undefined);
+});
+
 test('main-derived bootstrap and both committed ceilings agree with the real measured tree', async () => {
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER), 'utf8'));
+  const ratchets = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8'));
   const initial = await measureReference();
   assert.deepEqual(ledgerRegressions(ledger, initial), []);
   const history = committedHistory() ?? {initial, accepted:initial};
-  assert.deepEqual(verifyMeasurements(await measure(), ledger, history), []);
+  assert.deepEqual(verifyMeasurements(await measure(), ledger, history, false, ratchets.checks), []);
+  assert.deepEqual(ratchetIssues(ratchets, acceptedRatchets(ratchets)), []);
   const files = sourceFiles();
   for (const file of ['packages/ui/src/image-frame.tsx', 'web/shell/shell.tsx', 'web/lib/brand.ts', 'web/features/discovery/styles.css']) assert.ok(files.includes(file));
   assert.ok(!files.some(file => /node_modules|\.test\.|\/fixtures\//.test(file)));

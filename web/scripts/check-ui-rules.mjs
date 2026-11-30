@@ -5,12 +5,19 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { cleanupBoundaryHash, isCleanupBlob, legacyUiIssues } from './check-foundation-boundary.mjs';
-import { INTERFACE_CHECKS, SEMANTIC_PLUGIN, SEMANTIC_RULES, TOKEN_OWNER, LEGACY_MOTION_OWNER, declaredLayers, inspectSource } from './ui-source.mjs';
-export { INTERFACE_CHECKS, LONG_TIMES, LAYER_SLOTS, MOTION_OWNER, LEGACY_MOTION_OWNER, LEGACY_MOTION_HASH, cssDeclarations, declaredLayers, inspectSource } from './ui-source.mjs';
+import { acceptedOneSystem, audit, oneSystemIssues } from './one-system.mjs';
+import { componentDocsIssues } from './component-docs.mjs';
+import { acceptedCeilings, anchoredCopies, sourcesAt } from './lint-design/anchors.mjs';
+import { acceptedRecord, recordCeilingIssues } from './lint-design/census.mjs';
+import { readRecorded } from './lint-design/index.mjs';
+import { INTERFACE_CHECKS, RATCHET_CHECKS, SEMANTIC_PLUGIN, SEMANTIC_RULES, TOKEN_OWNER, LEGACY_MOTION_OWNER, declaredLayers, inspectSource } from './ui-source.mjs';
+export { INTERFACE_CHECKS, RATCHET_CHECKS, LONG_TIMES, LAYER_SLOTS, MOTION_OWNER, LEGACY_MOTION_OWNER, LEGACY_MOTION_HASH, cssDeclarations, declaredLayers, inspectSource } from './ui-source.mjs';
 export { metadataIssues, motionTokenMs } from './ui-syntax.mjs';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const LEDGER = 'web/tests/ui-rules-baseline.json';
+/** Per-file count ceilings for checks whose debt survives edits to the same file. */
+export const RATCHETS = 'web/scripts/lint-design/ratchets.json';
 export const hashSource = source => createHash('sha256').update(source).digest('hex');
 const production = path => /\.(?:[cm]?[jt]sx?|css)$/.test(path) && !/\.(?:test|spec|d)\.[^.]+$|(?:^|\/)vitest\.config\.|\.generated\./.test(path) && !path.split('/').some(part => ['node_modules', '.next', 'tests', 'scripts', 'public'].includes(part));
 export function sourceFiles(root = ROOT) {
@@ -92,24 +99,58 @@ export async function measureReference(ref = 'main', root = ROOT) {
   }
   return result;
 }
-export function regressions(current, ledger = {}, strict = false) {
+/** Hash-ledger debt lapses on any edit; ratchet debt is a per-file ceiling that only goes down. */
+export function regressions(current, ledger = {}, strict = false, ratchets = {}) {
   const failures = [];
   for (const [file, { sha256, counts }] of Object.entries(current)) {
     const before = ledger[file], allowed = !strict && before?.sha256 === sha256 ? before.counts : {};
     for (const [check, count] of Object.entries(counts)) {
       if (!(check in INTERFACE_CHECKS)) failures.push(`${file}: unregistered interface check ${check}`);
+      if (RATCHET_CHECKS.includes(check)) {
+        const ceiling = strict ? 0 : ratchets[check]?.[file] ?? 0;
+        if (count > ceiling) failures.push(`${file}: ${check} ${count} > ${ceiling} (the ratchet ceiling only goes down)`);
+        continue;
+      }
       if (count > (allowed?.[check] ?? 0)) failures.push(`${file}: ${check} ${count} > ${allowed?.[check] ?? 0}${check === 'bt-style-opaque' ? ' (unreadable indirection requires line-by-line review)' : ''}${before && before.sha256 !== sha256 ? ' (changed file must be clean)' : ''}`);
     }
   }
   for (const [file, entry] of Object.entries(ledger)) for (const [check, count] of Object.entries(entry.counts)) if ((current[file]?.counts[check] ?? 0) < count) failures.push(`${file}: lower the recorded ${check} count to ${current[file]?.counts[check] ?? 0}`);
+  for (const check of RATCHET_CHECKS) for (const [file, ceiling] of Object.entries(ratchets[check] ?? {})) if ((current[file]?.counts[check] ?? 0) < ceiling) failures.push(`${file}: lower the ${check} ceiling in ${RATCHETS} to ${current[file]?.counts[check] ?? 0}${current[file]?.counts[check] ? '' : ' by removing the entry'}`);
   return failures;
+}
+/** A ceiling may be lowered or removed, never raised or added beyond the last accepted copy. */
+export function ratchetIssues(ratchets, accepted) {
+  const failures = [];
+  for (const check of Object.keys(ratchets.checks ?? {})) if (!RATCHET_CHECKS.includes(check)) failures.push(`${RATCHETS}: ${check} is not a ratchet check`);
+  for (const check of RATCHET_CHECKS) for (const [file, ceiling] of Object.entries(ratchets.checks?.[check] ?? {})) {
+    if (!Number.isSafeInteger(ceiling) || ceiling < 1) failures.push(`${RATCHETS}: ${check} ceiling for ${file} must be a positive whole number`);
+    else if (ceiling > (accepted[check]?.[file] ?? 0)) failures.push(`${RATCHETS}: ${check} ceiling for ${file} cannot grow past ${accepted[check]?.[file] ?? 0}`);
+  }
+  return failures;
+}
+/**
+ * The accepted ceilings: per check, no more than any anchored copy of the ratchet file allows,
+ * and, for a check main's copy does not hold, no more than main's bytes measure.
+ */
+export function acceptedRatchets(ratchets, root = ROOT) {
+  const listed = new Set(RATCHET_CHECKS.flatMap(check => Object.keys(ratchets.checks?.[check] ?? {})));
+  const read = (data, check) => { const bound = data.checks?.[check]; return bound && typeof bound === 'object' ? bound : null; };
+  const measure = base => {
+    const counts = Object.fromEntries(RATCHET_CHECKS.map(check => [check, {}]));
+    for (const [file, source] of sourcesAt(root, base, ['web', 'packages/ui/src'], file => listed.has(file))) {
+      const found = inspectSource(file, source, { legacyMotionAllowed:true });
+      for (const check of RATCHET_CHECKS) if (found[check]) counts[check][file] = found[check];
+    }
+    return counts;
+  };
+  return acceptedCeilings(anchoredCopies(root, RATCHETS), RATCHET_CHECKS, read, measure);
 }
 export function ledgerRegressions(candidate, accepted) {
   const failures = [];
   for (const [file, entry] of Object.entries(candidate)) {
     if (!accepted[file] || cleanupBoundaryHash(file,accepted[file].sha256) !== entry.sha256) failures.push(`${file}: baseline file/hash cannot be added or replaced`);
     if (!entry.counts || !Object.keys(entry.counts).length) failures.push(`${file}: remove an empty baseline entry`);
-    for (const [check, count] of Object.entries(entry.counts ?? {})) if (!(check in INTERFACE_CHECKS) || !Number.isSafeInteger(count) || count < 1 || count > (accepted[file]?.counts[check] ?? 0)) failures.push(`${file}: baseline ${check} cannot grow or return`);
+    for (const [check, count] of Object.entries(entry.counts ?? {})) if (!(check in INTERFACE_CHECKS) || RATCHET_CHECKS.includes(check) || !Number.isSafeInteger(count) || count < 1 || count > (accepted[file]?.counts[check] ?? 0)) failures.push(`${file}: baseline ${check} cannot grow or return`);
   }
   return failures;
 }
@@ -120,15 +161,16 @@ export function committedHistory(root = ROOT) {
   try { accepted = JSON.parse(git(root, ['show', `HEAD:${LEDGER}`])); } catch { /* A committed deletion is an empty ceiling, never a reset. */ }
   return { initial: JSON.parse(git(root, ['show', `${initial}:${LEDGER}`])), accepted };
 }
-export function verifyMeasurements(current, ledger, { initial, accepted }, strict = false) {
-  return [...regressions(current, ledger, strict), ...ledgerRegressions(ledger, initial), ...ledgerRegressions(ledger, accepted)];
+export function verifyMeasurements(current, ledger, { initial, accepted }, strict = false, ratchets = {}) {
+  return [...regressions(current, ledger, strict, ratchets), ...ledgerRegressions(ledger, initial), ...ledgerRegressions(ledger, accepted)];
 }
+export const RULE_COUNT = 94;
 /** Check both advertised-check directions and reject any unregistered emitted key.
  * This parser is also used by mutation tests, not just by a snapshot of today's law. */
 export function rulebookIssues(law, emitted = []) {
   const rows = [...law.matchAll(/^\| (BT-UI-\d\d) \|(.+)\|$/gm)].map(([, id, rest]) => ({ id, check: rest.split('|').at(-1).trim() }));
   const problems = [], advertised = new Map();
-  if (rows.length !== 66 || new Set(rows.map(row => row.id)).size !== 66) problems.push('The rulebook must retain 66 distinct rules.');
+  if (rows.length !== RULE_COUNT || new Set(rows.map(row => row.id)).size !== RULE_COUNT) problems.push(`The rulebook must retain ${RULE_COUNT} distinct rules.`);
   for (const row of rows) {
     const names = [...row.check.matchAll(/\b(?:checks?|gates?)\s+((?:`[\w-]+`|[a-z]+(?:-[\w]+)+)(?:(?:,\s*|\s+and\s+)(?:`[\w-]+`|[a-z]+(?:-[\w]+)+))*)/gi)].flatMap(([, group]) => group.replace(/`/g, '').split(/,\s*|\s+and\s+/));
     advertised.set(row.id, names);
@@ -156,7 +198,12 @@ export async function run(args = process.argv.slice(2)) {
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER), 'utf8'));
   // Before the first commit, main is the only permitted bootstrap source.
   const history = committedHistory() ?? await measureReference().then(initial => ({ initial, accepted: initial }));
-  const failures = verifyMeasurements(current, ledger, history, args.includes('--strict'));
+  const ratchets = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8'));
+  const failures = verifyMeasurements(current, ledger, history, args.includes('--strict'), ratchets.checks);
+  failures.push(...ratchetIssues(ratchets, acceptedRatchets(ratchets)));
+  failures.push(...oneSystemIssues(audit(), ratchets.oneSystem, acceptedOneSystem()));
+  failures.push(...recordCeilingIssues(readRecorded(), await acceptedRecord()));
+  failures.push(...componentDocsIssues());
   failures.push(...motionRetirementIssues(), ...legacyUiIssues(ROOT));
   failures.push(...rulebookIssues(readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8'), Object.values(current).flatMap(entry => Object.keys(entry.counts))));
   for (const file of ['web/package.json', 'packages/ui/package.json']) {
@@ -164,7 +211,8 @@ export async function run(args = process.argv.slice(2)) {
     for (const name of Object.keys(manifest.dependencies ?? {})) if (/^(?:chart\.js|three|gsap|material-symbols)$/.test(name)) failures.push(`${file}: bt-runtime-weight ${name}`);
   }
   if (failures.length) { console.error(failures.join('\n')); return 1; }
-  console.log(`Interface checks passed; ${Object.keys(ledger).length} unchanged Sprint 1 files retain recorded debt. New and changed files are clean.`);
+  const ceilings = RATCHET_CHECKS.reduce((sum, check) => sum + Object.keys(ratchets.checks?.[check] ?? {}).length, 0);
+  console.log(`Interface checks passed; ${Object.keys(ledger).length} unchanged files retain recorded debt and ${ceilings} files hold ratchet ceilings. New and changed files are clean.`);
   return 0;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
