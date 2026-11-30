@@ -4,12 +4,12 @@ import { useLocale } from '@/shell/locale-context';
 import { businessLabel } from '@/shell/business-name';
 import { usePageRead } from '@/lib/page-speed/read';
 import { businessNamesRead } from './read';
-import { copyFor } from './words';
+import { chooserCopy } from './business-select-copy';
 
 /** The member's businesses, each by its public name; hidden when there is nothing to choose. */
 export default function BusinessSelect({ id, organizations, value, onValueChange, disabled = false }: {
   id: string; organizations: string[]; value: string; onValueChange: (organization: string) => void; disabled?: boolean }) {
-  const locale = useLocale(); const t = copyFor(locale);
+  const locale = useLocale(); const t = chooserCopy[locale];
   const names = usePageRead(organizations.length > 1 ? businessNamesRead(organizations.join(',')) : null).data;
   if (organizations.length < 2) return null;
   // Until a name is read, or if it cannot be, the business goes by its place in the list. Its reference is never shown.

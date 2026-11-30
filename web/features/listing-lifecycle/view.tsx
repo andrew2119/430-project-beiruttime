@@ -28,7 +28,7 @@ export default function LifecyclePage() {
           <Button raised onClick={() => void refreshSession().catch(() => {})}>{t.sessionRetry}</Button>
         </State>
         : <State kind="empty" title={t.title} body={t.signIn}>
-          <ButtonLink raised href={signInHref('/seller/lifecycle', locale)}>{t.signInAction}</ButtonLink>
+          <ButtonLink raised href={signInHref(`/seller/lifecycle${typeof window === 'undefined' ? '' : window.location.search}`, locale)}>{t.signInAction}</ButtonLink>
         </State>}</PageBody></PageFrame>;
 }
 

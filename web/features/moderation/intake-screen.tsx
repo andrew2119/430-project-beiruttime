@@ -22,17 +22,17 @@ const textFields=['serial','reference','movement','received_condition','accessor
 const checkFields=['diagnostic_opening_permission','no_polish_acknowledged','fee_acknowledged'] as const;
 const businessCopy=(locale:string)=>locale==='ar'?businessAr:businessEn;
 
-export default function IntakeScreen({token,organizations}:{token:string;organizations:string[]}) {
+export default function IntakeScreen({token,organizations,writers=[]}:{token:string;organizations:string[];writers?:string[]}) {
   const {t,locale}=useCopy();
   const [organizationId,setOrganizationId]=useState(()=>organizationChoice(token,organizations));
   useEffect(()=>saveOrganizationChoice(token,organizationId),[token,organizationId]);
   const names=usePageRead(organizations.length?businessNamesRead(organizations.join(',')):null).data;
   // Workshop intake belongs to the teams of onboarded brands and dealers; anyone else is told the site has no business sign-up.
   if(!organizations.length){const copy=businessCopy(locale);return <FeatureFrame title="intake" intro="intakeIntro"><State title={copy.intakeMembersOnly} body={copy.intakeMembersOnlyBody}><p>{copy.joinAsk}</p></State></FeatureFrame>;}
-  return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{organizations.map((id,index)=><option key={id} value={id}>{names?.[id]?businessLabel(names[id],locale):`${t('organization')} ${formatNumber(index+1,locale)}`}</option>)}</FormSelect></label></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
+  return <FeatureFrame title="intake" intro="intakeIntro"><Card><label className="ops-form">{t('organization')}<FormSelect value={organizationId} onChange={event=>setOrganizationId(event.target.value)}><option value="">{t('chooseOrganization')}</option>{organizations.map((id,index)=><option key={id} value={id}>{names?.[id]?businessLabel(names[id],locale):`${t('organization')} ${formatNumber(index+1,locale)}`}</option>)}</FormSelect></label></Card>{organizationId?<OrganizationIntake key={organizationId} token={token} organizationId={organizationId} writes={writers.includes(organizationId)}/>:<Card><p>{t('chooseOrganization')}</p></Card>}</FeatureFrame>;
 }
 
-function OrganizationIntake({token,organizationId}:{token:string;organizationId:string}) {
+function OrganizationIntake({token,organizationId,writes}:{token:string;organizationId:string;writes:boolean}) {
   const {t,locale}=useCopy(),copy=businessCopy(locale);
   const query='?organization_id='+encodeURIComponent(organizationId);
   const [offset,setOffset]=useState(0);
@@ -40,9 +40,15 @@ function OrganizationIntake({token,organizationId}:{token:string;organizationId:
   const [selected,setSelected]=useState<string|null>(()=>intakeSelection(token,organizationId));
   useEffect(()=>saveIntakeSelection(token,organizationId,selected),[token,organizationId,selected]);
   const [sequence,setSequence]=useState(0);
+  const [recorded,setRecorded]=useState(false);
   const jobs=useIntakeJobs(token,query);
+  const unread=records.error instanceof ApiError&&records.error.status===403;
   // A business without a published service profile, or a member without the permission, gets one answer and no form.
-  if(records.error instanceof ApiError&&records.error.status===403)return <Card><State title={t('intakeNotSetUp')} body={t('intakeNotSetUpBody')}/></Card>;
+  if(unread&&!writes)return <Card><State title={t('intakeNotSetUp')} body={t('intakeNotSetUpBody')}/></Card>;
+  // Working jobs allows recording an intake; reading the saved ones is a separate permission, so none is opened.
+  if(unread)return <><p className="ops-policy">{t('noPass')}</p><div className="ops-stack"><p className="ops-muted">{t('intakeRecordsHidden')}</p>
+    <p className="ops-status" role="status">{recorded?t('saved'):''}</p>
+    <IntakeEditor key={`new:${sequence}`} token={token} query={query} id={null} jobs={jobs} onSave={()=>{setRecorded(true);setSequence(value=>value+1);}}/></div></>;
   const named=(record:IntakeSummary)=>{const job=jobs.items.find(row=>row.id===record.order_id);
     return job?jobLabel(job,locale,t):record.created_at?`${t('intakeFrom')} ${formatDateTime(record.created_at,locale)}`:t('intake');};
   return <><p className="ops-policy">{t('noPass')}</p><div className="ops-columns"><div className="ops-stack"><Card><div className="ops-card-heading"><h2>{copy.intakeList}</h2><Button type="button" variant="outline" onClick={records.refresh}>{t('refresh')}</Button></div><Button type="button" onClick={()=>{setSelected(null);setSequence(v=>v+1);}}>{t('newIntake')}</Button><LoadState loading={records.loading} error={records.error} refresh={records.refresh}/>{offset===0&&!records.loading&&!records.error&&records.data?.items.length===0&&<State title={copy.intakeEmpty} body={copy.intakeEmptyBody}/>}<ul className="ops-records">{records.data?.items.map(record=><li key={record.id}><div><p><strong><bdi>{named(record)}</bdi></strong></p><p><StatusBadge>{t(record.state)}</StatusBadge> · {t('revision')} {record.revision}</p></div><Button type="button" variant="outline" aria-pressed={selected===record.id} onClick={()=>{setSelected(record.id);setSequence(value=>value+1);records.refresh();}}>{t('open')}</Button></li>)}</ul><div className="ops-actions">{offset>0&&<Button type="button" variant="outline" onClick={()=>setOffset(value=>Math.max(0,value-50))}>{t('previousPage')}</Button>}{records.data?.next_offset!=null&&records.data.next_offset<=10000&&<Button type="button" variant="outline" onClick={()=>setOffset(records.data!.next_offset!)}>{t('nextPage')}</Button>}</div></Card></div>

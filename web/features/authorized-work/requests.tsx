@@ -15,7 +15,8 @@ export default function CustomerRequests({ fingerprint, organization }: { finger
   const page = usePageRead(requestsRead(fingerprint, organization, cursors.at(-1) ?? null));
   const asked = (page.data?.items ?? []).filter(row => row.purpose !== 'customization').map(row => row.id).join(',');
   const diagnoses = usePageRead(asked ? diagnosesRead(fingerprint, organization, asked) : null);
-  if (isAccessDenied(page.error)) return null;
+  // Either refusal wins over whatever was loaded or being written.
+  if (isAccessDenied(page.error) || isAccessDenied(diagnoses.error)) return null;
   if (page.isPending && !page.data) return <State kind="loading" title={t.requests} body={t.requestsLoading}/>;
   if (page.isError || !page.data) return <State kind="error" title={t.requests} body={t.requestsUnavailable}><Button raised onClick={() => void page.refetch()}>{t.retry}</Button></State>;
   return <section aria-label={t.requests} className="bt-work-jobs">
@@ -27,7 +28,8 @@ export default function CustomerRequests({ fingerprint, organization }: { finger
         <p className="bt-text">{t.reference}: <bdi>{requestReference(request.id)}</bdi></p>
         {request.purpose === 'customization' ? <p className="bt-text">{t.requestPersonalNext}</p>
           : diagnoses.data ? <RequestDiagnosis fingerprint={fingerprint} organization={organization} request={request.id}
-              saved={diagnoses.data.items.find(row => row.case_id === request.id)} onSaved={() => void diagnoses.refetch()}/>
+              revision={request.revision} saved={diagnoses.data.items.find(row => row.case_id === request.id)}
+              onSaved={() => { void page.refetch(); void diagnoses.refetch(); }}/>
           : diagnoses.isError ? <State kind="error" title={t.diagnosisText} body={t.requestsUnavailable} headingLevel={3}><Button raised onClick={() => void diagnoses.refetch()}>{t.retry}</Button></State>
           : <Skeleton/>}
       </Card></li>)}

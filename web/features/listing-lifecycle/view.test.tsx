@@ -65,6 +65,10 @@ describe.each(['en', 'ar'] as const)('the seller listings in %s', locale => {
     const html = renderToStaticMarkup(createElement(LifecyclePage));
     expect(html).toContain(t.coming);
     expect(html).toContain(t.renewal);
+    if (locale === 'en') {
+      expect(html).toContain('Pause and relist are coming in the next update');
+      expect(html).toContain('Listings stay up until sold or withdrawn, so there is nothing to renew');
+    }
     expect(html).not.toContain('<input');
     expect(html).not.toContain('<form');
   });
@@ -89,9 +93,4 @@ describe.each(['en', 'ar'] as const)('the seller listings in %s', locale => {
     expect(html).toContain(t.needsApproval);
     expect(html).toContain(`href="/${locale}/seller/verification"`);
   });
-});
-
-it('uses the agreed wording for what is not offered yet', () => {
-  expect(copy.en.coming).toBe('Pause and relist are coming in the next update');
-  expect(copy.en.renewal).toBe('Listings stay up until sold or withdrawn, so there is nothing to renew');
 });

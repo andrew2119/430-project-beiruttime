@@ -5,7 +5,7 @@ import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import type { QualityCheck, QualityStanding } from '@contracts/contracts-service/authorized-work/v1';
 import { sendCheck } from './read';
-import { copyFor, refusal } from './words';
+import { copyFor, isAccessDenied, refusal } from './words';
 
 const AREAS = ['condition', 'fit', 'returned_parts'] as const;
 type Verdict = '' | 'passed' | 'failed';
@@ -22,6 +22,8 @@ export default function Quality({ fingerprint, organization, job, standing, disa
   const locale = useLocale(); const t = copyFor(locale);
   const word = (key: string) => String(t[key as keyof typeof t] ?? t.unavailable);
   const [entry, setEntry] = useState(blank);
+  // The job as it stood when this check was started: more recorded since is looked at before the check is sent.
+  const [started, setStarted] = useState<number | null>(null);
   // An unconfirmed check is kept as it was sent, so sending it again can never record it twice.
   const [attempt, setAttempt] = useState('');
   const [problem, setProblem] = useState('');
@@ -29,20 +31,25 @@ export default function Quality({ fingerprint, organization, job, standing, disa
   const data = standing.data;
   const complete = entry.tests.every(row => row.name.trim() && row.result.trim() && row.verdict)
     && AREAS.every(area => entry[area].note.trim() && entry[area].verdict);
+  const write = (next: typeof blank) => {
+    if (data) setStarted(current => current ?? data.revision);
+    setEntry(next);
+  };
   const setTest = (index: number, change: Partial<Test>) =>
-    setEntry({ ...entry, tests: entry.tests.map((row, at) => at === index ? { ...row, ...change } : row) });
+    write({ ...entry, tests: entry.tests.map((row, at) => at === index ? { ...row, ...change } : row) });
+  const moved = !attempt && started !== null && data !== undefined && data.revision !== started;
   const verdicts = [{ value: 'passed', label: t.checkPassed }, { value: 'failed', label: t.checkFailed }];
   const submit = async () => {
-    if (!data || busy || disabled) return;
+    if (!data || busy || disabled || moved) return;
     const finding = (area: typeof AREAS[number]) => ({ note: entry[area].note, passed: entry[area].verdict === 'passed' });
     const body = attempt || JSON.stringify({ schema_version: 'authorized-work.v1', operation_id: crypto.randomUUID(),
-      expected_revision: data.revision,
+      expected_revision: started ?? data.revision,
       tests: entry.tests.map(row => ({ name: row.name, result: row.result, passed: row.verdict === 'passed' })),
       condition: finding('condition'), fit: finding('fit'), returned_parts: finding('returned_parts') } satisfies QualityCheck);
     setAttempt(body); setBusy(true); setProblem('');
     try {
       await sendCheck(fingerprint, organization, job, body);
-      setAttempt(''); setEntry(blank);
+      setAttempt(''); setEntry(blank); setStarted(null);
     } catch (error) {
       // A refusal ends this check with nothing recorded; a lost or failed answer keeps it for another try.
       if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429) {
@@ -56,6 +63,12 @@ export default function Quality({ fingerprint, organization, job, standing, disa
   };
   // A kept check stays on show until it is answered, whatever the job now says: sending it again is how it is settled.
   const open = data && (Boolean(attempt) || data.blocked === null);
+  // A refusal wins over anything already loaded or typed.
+  if (isAccessDenied(standing.error)) return <section aria-label={t.qualityTitle} className="bt-work-quality">
+    <h2 className="bt-heading">{t.qualityTitle}</h2>
+    <State title={t.qualityTitle} headingLevel={3} kind="error" body={word(refusal(standing.error) ?? 'denied')}>
+      <Button raised onClick={() => void standing.refetch()}>{t.retry}</Button></State>
+  </section>;
   return <section aria-label={t.qualityTitle} className="bt-work-quality">
     <h2 className="bt-heading">{t.qualityTitle}</h2>
     <p className="bt-text">{t.qualityAbout}</p>
@@ -82,20 +95,22 @@ export default function Quality({ fingerprint, organization, job, standing, disa
               <Segmented label={`${title}: ${t.qualityVerdict}`} locale={locale} value={row.verdict || null} options={verdicts} disabled={busy || disabled || Boolean(attempt)}
                 onValueChange={verdict => setTest(index, { verdict: verdict as Verdict })}/>
               {entry.tests.length > 1 && <Button raised variant="outline" aria-label={`${t.qualityRemove}: ${title}`}
-                onClick={() => setEntry({ ...entry, tests: entry.tests.filter((_, at) => at !== index) })}>{t.qualityRemove}</Button>}
+                onClick={() => write({ ...entry, tests: entry.tests.filter((_, at) => at !== index) })}>{t.qualityRemove}</Button>}
             </fieldset>;
           })}
-          {entry.tests.length < 20 && <Button raised variant="outline" onClick={() => setEntry({ ...entry, tests: [...entry.tests, test] })}>{t.qualityAdd}</Button>}
+          {entry.tests.length < 20 && <Button raised variant="outline" onClick={() => write({ ...entry, tests: [...entry.tests, test] })}>{t.qualityAdd}</Button>}
           {AREAS.map(area => <fieldset key={area}>
             <legend className="bt-text">{word(`area_${area}`)}</legend>
             <Textarea id={`quality-${area}`} label={word(`note_${area}`)} value={entry[area].note}
-              onValueChange={note => setEntry({ ...entry, [area]: { ...entry[area], note: note.slice(0, 2000) } })}/>
+              onValueChange={note => write({ ...entry, [area]: { ...entry[area], note: note.slice(0, 2000) } })}/>
             <Segmented label={`${word(`area_${area}`)}: ${t.qualityVerdict}`} locale={locale} value={entry[area].verdict || null} options={verdicts} disabled={busy || disabled || Boolean(attempt)}
-              onValueChange={verdict => setEntry({ ...entry, [area]: { ...entry[area], verdict: verdict as Verdict } })}/>
+              onValueChange={verdict => write({ ...entry, [area]: { ...entry[area], verdict: verdict as Verdict } })}/>
           </fieldset>)}
         </fieldset>
         <p className="bt-text">{t.qualityEffect}</p>
-        <Button raised disabled={busy || disabled || (!attempt && !complete)} onClick={() => void submit()}>{attempt && !busy ? t.retry : t.qualitySave}</Button>
+        {moved && <State title={t.qualityMoved} headingLevel={3} kind="error" body={t.qualityMovedBody}>
+          <Button raised variant="outline" onClick={() => setStarted(data.revision)}>{t.qualityReviewed}</Button></State>}
+        <Button raised disabled={busy || disabled || (!attempt && (!complete || moved))} onClick={() => void submit()}>{attempt && !busy ? t.retry : t.qualitySave}</Button>
       </>}
     </>}
     {problem && <State title={t.notSaved} headingLevel={3} kind="error" body={word(problem)}/>}

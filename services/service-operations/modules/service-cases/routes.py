@@ -18,6 +18,11 @@ LIST_LIMIT = 50
 # The request as its customer has it saved now: the same business, at the same revision.
 CURRENT = '''LEFT JOIN directory_choices c ON c.id=d.case_id AND c.organization_id=d.organization_id
     AND c.revision=d.case_revision AND c.purpose='servicing' '''
+# Each business keeps its own. This is the one of the business that has the request now; when that business has
+# written none, the newest, which never reads as current.
+SOURCE = f'''SELECT d.*,c.id IS NOT NULL AS current FROM service_case_diagnoses d {CURRENT}
+    LEFT JOIN directory_choices h ON h.id=d.case_id AND h.organization_id=d.organization_id AND h.purpose='servicing'
+    WHERE d.case_id=$1 ORDER BY h.id IS NULL,d.updated_at DESC LIMIT 1'''
 
 router = APIRouter(prefix='/v1/service-cases', tags=['service cases'])
 internal = APIRouter(prefix='/internal/v1/service-cases', tags=['internal'], dependencies=[Depends(pricing_service)])
@@ -32,6 +37,7 @@ class Line(BaseModel):
 
 class Diagnosis(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    case_revision: int = Field(ge=1, strict=True)
     expected_revision: int = Field(ge=0, strict=True)
     diagnosis: str = Field(min_length=1, max_length=2000)
     lines: list[Line] = Field(min_length=1, max_length=40)
@@ -100,25 +106,29 @@ async def diagnose(case_id: UUID, organization_id: UUID, body: Diagnosis, reques
             raise HTTPException(404)
         if choice['actor_id'] == actor:
             raise AccessDenied('A customer never writes the diagnosis of their own request')
-        row = await tx.fetchrow('''SELECT *,held_until > clock_timestamp() AS held FROM service_case_diagnoses
-            WHERE case_id=$1 FOR UPDATE''', case_id)
-        # A business the customer has since left keeps nothing here: the next one starts its own diagnosis.
-        own = row if row and row['organization_id'] == organization_id else None
+        # It is saved against the request its writer saw, never one the customer has changed since.
+        if body.case_revision != choice['revision']:
+            raise changed()
+        own = await tx.fetchrow('''SELECT *,held_until > clock_timestamp() AS held FROM service_case_diagnoses
+            WHERE case_id=$1 AND organization_id=$2 FOR UPDATE''', case_id, organization_id)
         current = own['revision'] if own else 0
+        stands = bool(own and own['case_revision'] == choice['revision']
+                      and own['diagnosis'] == body.diagnosis and content(json.loads(own['lines'])) == lines)
         if body.expected_revision != current:
             # The same entry sent again answers with what it saved.
-            if (own and current == body.expected_revision + 1 and own['author_id'] == actor
-                    and own['case_revision'] == choice['revision']
-                    and own['diagnosis'] == body.diagnosis and content(json.loads(own['lines'])) == lines):
+            if stands and current == body.expected_revision + 1 and own['author_id'] == actor:
                 return record(own)
             raise changed()
-        if row and row['held']:
+        # Nothing differs from what stands, so it stays as it is: a new revision would read as new work.
+        if stands:
+            return record(own)
+        if own and own['held']:
             raise held()
         assessment = own['assessment_id'] if own else uuid4()
         numbered = [{'id': str(uuid5(assessment, f'{current + 1}:{index}')), **line} for index, line in enumerate(lines)]
         saved = await tx.fetchrow('''INSERT INTO service_case_diagnoses(case_id,case_revision,assessment_id,revision,
             organization_id,buyer_id,author_id,diagnosis,lines) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)
-            ON CONFLICT(case_id) DO UPDATE SET case_revision=$2,assessment_id=$3,revision=$4,organization_id=$5,
+            ON CONFLICT(case_id,organization_id) DO UPDATE SET case_revision=$2,assessment_id=$3,revision=$4,
             buyer_id=$6,author_id=$7,diagnosis=$8,lines=$9::jsonb,held_operation=NULL,held_until=NULL,updated_at=clock_timestamp()
             RETURNING *''', case_id, choice['revision'], assessment, current + 1, organization_id, choice['actor_id'],
             actor, body.diagnosis, json.dumps(numbered))
@@ -128,8 +138,7 @@ async def diagnose(case_id: UUID, organization_id: UUID, body: Diagnosis, reques
 @internal.get('/{case_id}/diagnosis')
 async def priced_source(case_id: UUID, request: Request):
     async with request.app.state.pool.acquire() as tx:
-        row = await tx.fetchrow(f'''SELECT d.*,c.id IS NOT NULL AS current FROM service_case_diagnoses d {CURRENT}
-            WHERE d.case_id=$1''', case_id)
+        row = await tx.fetchrow(SOURCE, case_id)
     if not row:
         raise HTTPException(404)
     lines = json.loads(row['lines'])
@@ -144,17 +153,17 @@ async def priced_source(case_id: UUID, request: Request):
 async def hold(case_id: UUID, body: Hold, request: Request):
     async with unit_of_work(request.app.state.pool) as tx:
         row = await tx.fetchrow('''SELECT *,held_until > clock_timestamp() AS held FROM service_case_diagnoses
-            WHERE case_id=$1 FOR UPDATE''', case_id)
-        if not row or (row['assessment_id'], row['revision']) != (body.assessment_id, body.revision):
+            WHERE case_id=$1 AND assessment_id=$2 FOR UPDATE''', case_id, body.assessment_id)
+        if not row or row['revision'] != body.revision:
             raise changed()
         if not await tx.fetchval(f'''SELECT c.id IS NOT NULL FROM service_case_diagnoses d {CURRENT}
-                WHERE d.case_id=$1''', case_id):
+                WHERE d.assessment_id=$1''', body.assessment_id):
             raise changed()
         if row['held'] and row['held_operation'] != body.operation:
             raise held()
         until = await tx.fetchval('''UPDATE service_case_diagnoses SET held_operation=$2,
-            held_until=clock_timestamp()+make_interval(secs=>$3) WHERE case_id=$1 RETURNING held_until''',
-            case_id, body.operation, float(HOLD_SECONDS))
+            held_until=clock_timestamp()+make_interval(secs=>$3) WHERE assessment_id=$1 RETURNING held_until''',
+            body.assessment_id, body.operation, float(HOLD_SECONDS))
     return {'case_id': str(case_id), 'held_until': until.isoformat()}
 
 
