@@ -1,0 +1,10 @@
+{
+  "route": "/buyer/auctions/[listingId]",
+  "file": "web/app/(buyer)/buyer/auctions/[listingId]/page.tsx",
+  "view": "web/features/proxy-bid/auction-page.tsx",
+  "kind": "static",
+  "reason": "The frame itself reads no record: it draws the shared header, with the one way back to My buying, around the canonical watch slot, which keeps its own watch and auction reads on the shared read definition.",
+  "content": ".proxy-panel",
+  "read": "none",
+  "proof": "owed"
+}
