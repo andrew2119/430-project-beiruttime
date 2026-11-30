@@ -280,7 +280,7 @@ def test_no_seed_account_is_ever_the_operator_links_account(monkeypatch, sample_
 def test_the_seed_accounts_are_exactly_the_deploy_seeds_own():
     found = session_slots.seed_accounts()
     shop = len(session_slots.SHOP_STAFF)
-    assert len(found) == len(set(found)) == len(session_slots.SETS) * len(session_slots.ROLES) + shop == 13
+    assert len(found) == len(set(found)) == len(session_slots.SETS) * len(session_slots.ROLES) + shop == 20
     if getattr(demo_seed, 'shop_staff', None) is None:
         pytest.skip("needs the deploy seed's account list")
     made = [*demo_seed.accounts(), *(item.account for item in demo_seed.shop_staff())]

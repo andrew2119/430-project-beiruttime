@@ -257,9 +257,10 @@ async def test_refusal_expired(live):
 @pytest.mark.asyncio
 async def test_refusal_unpaid(live):
     client, app, orders = live
+    body = command()  # one request sent twice: a second build could land on the next second and differ
     for state in ('pending', 'unpaid'):
         orders.payment = state
-        error = await refused(client, app, command(), 409, 'unpaid')
+        error = await refused(client, app, body, 409, 'unpaid')
         assert error['message'] == "Work on this job waits until the customer's payment is held."
         assert error['details'] == {'not_applied': True}
     assert await count(app, REJECTIONS) == 1

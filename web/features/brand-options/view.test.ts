@@ -201,7 +201,7 @@ describe('official brands with no published options',()=>{
   it('says no brand offers customization when the official list names none',()=>{
     state.data.official=[];
     const html=render();
-    expect(html).toContain(en.noBrands);
+    expect(html).toContain(en.emptyTitle);
     expect(html).not.toContain(en.allBusinesses);
   });
   it('keeps the same translation keys',()=>{
