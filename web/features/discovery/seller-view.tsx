@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, ButtonLink, Card, State } from '@beirut-time/ui/foundation';
+import { Badge, Button, ButtonLink, Card, State, placeName as placeInLocale } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { BusinessNote } from '@/shell/business-name';
 import { discoveryApi } from './api';
@@ -28,14 +28,14 @@ export default function SellerView({id}:{id:string}) {
   const heading=<h2 id="discovery-seller-title" className="discovery-section-title">{t.seller}</h2>;
   if(detail.isPending)return <section className="discovery-seller" aria-labelledby="discovery-seller-title">{heading}<State kind="loading" headingLevel={3} title={t.seller} body={t.loading}/></section>;
   if(detail.isError||!seller)return <section className="discovery-seller" aria-labelledby="discovery-seller-title">{heading}<State kind="error" headingLevel={3} title={t.unavailable} body={t.sellerUnavailable}><Button variant="outline" size="sm" onClick={()=>void detail.refetch()}>{t.retry}</Button></State></section>;
-  const city=placeName(seller.city);
+  const city=placeInLocale(placeName(seller.city),locale,'');
   const more=!listings.isPending&&!listings.isError&&!!listings.data?.items.length&&!!listings.data.next_cursor;
   return <section className="discovery-seller" aria-labelledby="discovery-seller-title">{heading}
     <Card className="discovery-seller-card">
       <p className="discovery-seller-name">{seller.kind==='private'?<strong>{t.private}</strong>:<><strong dir="auto">{seller.display_name}</strong> <Badge>{seller.kind==='dealer'?t.dealer:t.brandSeller}</Badge></>}</p>
       {seller.kind!=='private'&&<BusinessNote name={seller.display_name}/>}
       {(city||seller.joined_at||seller.completed_sales!=null)&&<dl className="discovery-facts">
-        {city&&<div><dt>{t.city}</dt><dd dir="auto">{city}</dd></div>}
+        {city&&<div><dt>{t.city}</dt><dd><bdi>{city}</bdi></dd></div>}
         {seller.joined_at&&<div><dt>{t.joined}</dt><dd>{new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(seller.joined_at))}</dd></div>}
         {seller.completed_sales!=null&&<div><dt>{t.sales}</dt><dd>{new Intl.NumberFormat(locale).format(seller.completed_sales)}</dd></div>}
       </dl>}

@@ -2,10 +2,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import source from '../../../../packages/contracts-identity/public-profile/fixtures/success-response.v1.json';
 import { validateProfile } from '../../../../web/features/seller-profile/validate';
-const mounted=vi.hoisted(()=>({locale:'en',query:{data:undefined as unknown,error:undefined as unknown,isPending:false,isFetching:false,isError:false,refetch:()=>{}}}));
+import { copy } from '../../../../web/features/seller-profile/copy';
+const mounted=vi.hoisted(()=>({locale:'en',cases:[] as {id:string}[],target:undefined as unknown,query:{data:undefined as unknown,error:undefined as unknown,isPending:false,isFetching:false,isError:false,refetch:()=>{}}}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>mounted.locale}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>mounted.query}));
-vi.mock('@/features/seller-profile/read',()=>({useSellerRefresh:()=>{},useSellerRead:()=>mounted.query}));
+vi.mock('@/features/seller-profile/read',()=>({useSellerRefresh:()=>{},useSellerRead:()=>mounted.query,useOpenCases:(target:unknown)=>{mounted.target=target;return target?mounted.cases:[];}}));
 vi.mock('../../../../web/features/seller-profile/stock',()=>({SellerStock:({id}:{id:string})=><section data-stock={id}/>}));
 import SellerProfile from '../../../../web/features/seller-profile/view';
 import { ApiError } from '../../../../web/lib/api/client';
@@ -44,6 +45,26 @@ describe('public seller response boundary',()=>{
   expect(html).toContain(locale==='ar'?'بائع فردي':'Private seller');
   expect(html).not.toContain('Mouawad');
   expect(html).not.toContain('Zahle');
+ });
+ it.each(['en','ar'] as const)('shows staff the first open case on this seller, and nothing without one, in %s',locale=>{
+  mounted.locale=locale;
+  mounted.query={...mounted.query,data:source,error:undefined,isError:false,isPending:false,isFetching:false};
+  const render=()=>renderToStaticMarkup(<SellerProfile id="seller-1"/>);
+  const written=(words:string)=>words.replaceAll('&','&amp;');
+  mounted.cases=[];
+  expect(render()).not.toContain('discovery-case-strip');
+  expect(mounted.target).toEqual({kind:'user',id:'seller-1'});
+  mounted.cases=[{id:'case-1'}];
+  const one=render();
+  expect(one).toContain(`href="/${locale}/operations/moderation?case=case-1"`);
+  expect(one).toContain(written(copy[locale].caseStripOne));
+  mounted.cases=[{id:'case-1'},{id:'case-2'}];
+  expect(render()).toContain(written(copy[locale].caseStripMany.split('{n}')[0]!));
+  // A seller that cannot be read is not looked up, so no strip shows.
+  mounted.query={...mounted.query,data:undefined,error:new ApiError(503,'unavailable','read-1'),isError:true};
+  expect(render()).not.toContain('discovery-case-strip');
+  expect(mounted.target).toBeNull();
+  mounted.cases=[];
  });
  it('accepts a brand business',()=>{
   const brand={...source,identity:{...source.identity,kind:'brand',verification:'brand_business_verified'}};
