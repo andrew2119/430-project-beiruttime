@@ -23,6 +23,8 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 const phone = () => matchMedia('(pointer: coarse) and (max-width: 640px)').matches;
 /** On a phone or under reduced motion the watch moves only when a person or a choice moves it. */
 const calm = () => phone() || reducedMotion();
+/** This many idle frames in a row, each slower than this, mean the machine cannot turn the watch smoothly. */
+const SLOW_FRAME_MS = 50, SLOW_FRAMES = 5;
 
 const subscribe = () => () => {};
 /** Phones and reduced motion keep the still until the person asks for the live model or makes a choice it cannot show. */
@@ -36,7 +38,7 @@ function startMode(interactive: boolean): 'still' | 'ask' | 'live' {
  * It starts as a still picture and turns into the live model where it can: a drag (with a gentle glide when let go)
  * or the arrow keys turn it, a slow idle turn stops at the first touch, and a new `angle` turns it there smoothly.
  * Phones and reduced motion load the model when asked, or at the first choice the still cannot show,
- * and never idle-turn or glide.
+ * and never idle-turn or glide. A machine too slow to turn it smoothly rests the idle turn.
  * Without WebGL or on a slow connection the still stays.
  */
 export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '/watch3d/watch-three-quarter.png', angle = 'three-quarter', interactive = true, className }: {
@@ -127,11 +129,11 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
       renderer.domElement.className = 'bt-watch3d-canvas';
 
       // One motion loop: an idle turn, a glide after a drag, or an eased turn to a new angle. Any touch stops it.
-      let idle = interactive && !calm(), loop = 0, last = 0;
+      let idle = interactive && !calm(), loop = 0, last = 0, slow = 0;
       let glide = { x: 0, y: 0 }, toward: { from: { x: number; y: number }; to: { x: number; y: number }; at: number } | null = null;
       const tick = (now: number) => {
         loop = 0;
-        const step = Math.min(now - (last || now), 50); last = now;
+        const gap = now - (last || now), step = Math.min(gap, 50); last = now;
         let moving = false;
         if (toward) {
           const progress = Math.min((now - toward.at) / 700, 1), eased = 1 - Math.pow(1 - progress, 4);
@@ -142,7 +144,10 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
           turn.rotation.y += glide.y * step; turn.rotation.x = clampTilt(turn.rotation.x + glide.x * step);
           const decay = Math.pow(0.994, step); glide = { x: glide.x * decay, y: glide.y * decay }; moving = true;
         } else if (idle) {
-          turn.rotation.y += step * 0.00025; moving = true;
+          // Redrawing without end on such a machine leaves the rest of the page waiting, so the watch rests.
+          slow = gap > SLOW_FRAME_MS ? slow + 1 : 0;
+          if (slow >= SLOW_FRAMES) idle = false;
+          else { turn.rotation.y += step * 0.00025; moving = true; }
         }
         draw();
         if (moving && !disposed) loop = requestAnimationFrame(tick); else last = 0;
