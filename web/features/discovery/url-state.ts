@@ -137,3 +137,12 @@ export function sellerLine(seller: {kind:string; display_name:string}, t: Record
   if (seller.kind === 'brand') return fill(t.sellerBrand, {name:seller.display_name});
   return t.sellerPrivate;
 }
+
+/**
+ * One plain line on what was checked: the independent inspection for a private seller, the onboarding for a business.
+ * A private watch with no recorded result says so plainly; it never reads as a pass or as a broken page.
+ */
+export function assuranceLine(assurance: {kind:'private_inspection'|'official_business'; status:string}, t: Record<string,string>): string {
+  if (assurance.kind === 'official_business') return assurance.status === 'onboarded' ? t.official : t.assuranceUnavailable;
+  return ({pending:t.pending, passed:t.passed, failed:t.failed, inconclusive:t.inconclusive} as Record<string,string>)[assurance.status] ?? t.inspectionNone;
+}
