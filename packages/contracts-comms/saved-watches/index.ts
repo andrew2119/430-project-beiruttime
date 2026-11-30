@@ -1,10 +1,5 @@
 export type AlertKind = 'price' | 'bid' | 'ending' | 'sold';
-export type SavedWatch = {watch_id:string; revision:number; saved:boolean; alerts:AlertKind[]; status:'available'|'sold'|'unavailable'; title:string|null; price_minor:number|null;
-  currency?:'USD'; sale_mode?:string|null; sale_state?:string|null; ends_at?:string|null; image?:{url:string;alt:string|null;alt_ar:string|null}|null; seller?:string|null; demo?:boolean; current?:boolean};
-export type SavedAlert = {id:string;watch_id:string;kind:AlertKind;title:string|null;detail:{from_minor?:number|null;to_minor?:number|null;ends_at?:string};sample:boolean;event_time:string;read:boolean;revision:number};
-export type SavedAlertList = {items:SavedAlert[];total:number;unread:number;offset:number;limit:number};
-export type AlertCommand = {schema_version:'communications.saved-watches.v1';operation_id:string;expected_revision:number;action:'read'|'clear'};
-export type AlertReceipt = {schema_version:'communications.saved-watches.v1';operation_id:string;alert_id:string;state:'read'|'cleared';revision:number};
+export type SavedWatch = {watch_id:string; revision:number; saved:boolean; alerts:AlertKind[]; status:'available'|'sold'|'unavailable'; title:string|null; price_minor:number|null};
 export type SavedList = {items:SavedWatch[];total:number;offset:number;limit:number};
 export type SaveCommand = {schema_version:'communications.saved-watches.v1';operation_id:string;expected_revision:number;saved:boolean;alerts:AlertKind[]};
 export type SaveResult = {schema_version:'communications.saved-watches.v1';operation_id:string;subject_id:string;watch_id:string;actor_id:string;organization_id:null;expected_revision:number;source_revision:number|null;state:'saved'|'removed';revision:number;pending_reason:null;next_actor:null;next_review_at:null};

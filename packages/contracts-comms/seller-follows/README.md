@@ -50,12 +50,3 @@ paginated list and total but retain their durable receipt and deduplication key.
 Both timestamps can coexist. Opening a destination changes neither timestamp.
 Stale revisions and changed retries conflict; current scope is checked even for
 retained receipts. An uncertain response retries the identical command.
-
-## In the running service
-
-Follows, receipts and notices are kept in the communications database.
-A pass reads each followed seller's newest public listings and raises one notice for each publication after the follow epoch.
-A follow row also carries the seller's public name and kind; a notice carries the watch title and seller name, and the notice page carries the unread count.
-At most 500 sellers can be followed.
-A pass looks at the newest 24 listings of each followed seller; a later price edit of a published listing raises no second notice.
-A seller name that Identity no longer makes public, with no watch on sale naming it, is left out of follow rows and notices.

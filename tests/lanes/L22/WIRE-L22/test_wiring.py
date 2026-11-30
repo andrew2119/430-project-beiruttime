@@ -89,6 +89,9 @@ def test_manifest_preserves_existing_public_ownership():
     manifest = json.loads((ROOT / 'contracts/registrations/L22.json').read_text())
     assert (manifest['version'], manifest['lane']) == (1, 'L22')
     assert all(item['path'].startswith('packages/contracts-comms/') for item in manifest['contracts'])
+    registration = (ROOT / 'web/registrations/L22.ts').read_text()
+    for field in ('routes', 'navigation', 'gateway', 'slots'):
+        assert f'{field}: []' in registration
     assert destinations(frozenset(), frozenset()) == ()
     with pytest.raises(ValueError, match='subscribed receiver'):
         destinations(frozenset(), frozenset(OPERATIONS))
