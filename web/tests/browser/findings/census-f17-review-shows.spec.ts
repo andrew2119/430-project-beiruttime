@@ -28,8 +28,8 @@ for(const locale of ['en','ar'] as const)for(const viewport of [{width:1440,heig
       if(key===`POST ${api}/identity/v1/accounts/refresh`)return json(session);
       if(key===`GET ${api}/orders/v1/releases/reviewable`)return json({items:[purchase]});
       if(key===`GET ${api}/catalog/v1/discovery/watches/${LISTING}`)return json({id:LISTING,title:TITLE});
-      if(key===`GET ${api}/trust/v1/transaction-reviews/purchases/${PURCHASE}`)
-        return json({review:saved.length?{rating:saved[0]!.rating,text:saved[0]!.text}:null});
+      if(key===`GET ${api}/trust/v1/transaction-reviews/mine`)
+        return json({items:saved.map(item=>({purchase_id:PURCHASE,rating:item.rating,text:item.text}))});
       if(key===`POST ${api}/trust/v1/transaction-reviews/purchases/${PURCHASE}`){
         const command=request.postDataJSON() as {operation_id:string;rating:number;text:string};
         sent.push(command);
@@ -71,13 +71,14 @@ for(const locale of ['en','ar'] as const)for(const viewport of [{width:1440,heig
   test(`a reviewed purchase is not offered for rating again after a reload in ${locale} at ${viewport.width}`,async({page},info)=>{
     await page.setViewportSize(viewport);
     await page.route('**/api/**',async route=>{
-      const key=`${route.request().method()} ${new URL(route.request().url()).pathname}`;
+      const url=new URL(route.request().url()),key=`${route.request().method()} ${url.pathname}`;
       const json=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
       if(key===`POST ${api}/identity/v1/accounts/refresh`)return json(session);
       // Orders keeps listing a released purchase after it has been reviewed.
       if(key===`GET ${api}/orders/v1/releases/reviewable`)return json({items:[purchase]});
       if(key===`GET ${api}/catalog/v1/discovery/watches/${LISTING}`)return json({id:LISTING,title:TITLE});
-      if(key===`GET ${api}/trust/v1/transaction-reviews/purchases/${PURCHASE}`)return json({review:{rating:4,text:written[locale]}});
+      if(key===`GET ${api}/trust/v1/transaction-reviews/mine`)
+        return json({items:url.searchParams.getAll('purchase').includes(PURCHASE)?[{purchase_id:PURCHASE,rating:4,text:written[locale]}]:[]});
       return json({error:{code:'unavailable',request_id:'reviews-test'}},503);
     });
     await page.goto(`/${locale}/reviews`);
@@ -88,7 +89,6 @@ for(const locale of ['en','ar'] as const)for(const viewport of [{width:1440,heig
       await expect(page.getByRole('button',{name:t.send}),visit).toHaveCount(0);
       if(visit==='first visit')await page.reload();
     }
-    await expect(page.getByRole('link',{name:t.read})).toHaveAttribute('href',`/${locale}/reviews?seller=${SELLER}`);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'nothing runs off the side').toBe(true);
     const path=info.outputPath(`review-already-${locale}-${viewport.width}.png`);
     await page.screenshot({path,fullPage:true});

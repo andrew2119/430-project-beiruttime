@@ -29,12 +29,12 @@ export const releasedPurchasesRead=definePageRead({
   }),
   warm:'open-only',fresh:0,
 });
-export type OwnReview = {rating:number;text:string};
-/** The signed-in buyer's own saved review of one purchase, or null when there is none. */
-export const ownReviewRead=definePageRead({
-  key:(accessFingerprint:string,purchaseId:string)=>['transaction-reviews.v1','own',accessFingerprint,purchaseId],
-  ask:(signal,accessFingerprint:string,purchaseId:string)=>authenticatedRequest<{review:OwnReview|null}>(`${root}/purchases/${encodeURIComponent(purchaseId)}`,{signal,cache:'no-store',accessFingerprint}).then(value=>{
-    if(!value||value.review===undefined||(value.review!==null&&(!count(value.review.rating)||typeof value.review.text!=='string')))throw new Error('invalid_review');
+export type OwnReview = {purchase_id:string;rating:number;text:string};
+/** The signed-in buyer's own saved reviews among these purchases, asked in one read. */
+export const ownReviewsRead=definePageRead({
+  key:(accessFingerprint:string,purchases:string[])=>['transaction-reviews.v1','own',accessFingerprint,purchases],
+  ask:(signal,accessFingerprint:string,purchases:string[])=>authenticatedRequest<{items:OwnReview[]}>(`${root}/mine?${new URLSearchParams(purchases.map(id=>['purchase',id]))}`,{signal,cache:'no-store',accessFingerprint}).then(value=>{
+    if(!value||!Array.isArray(value.items)||!value.items.every(item=>typeof item?.purchase_id==='string'&&count(item.rating)&&typeof item.text==='string'))throw new Error('invalid_reviews');
     return value;
   }),
   warm:'open-only',fresh:0,

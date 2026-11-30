@@ -16,6 +16,8 @@ from .model import REQUIRED, Refused, check_command
 router = APIRouter(prefix='/v1/transaction-reviews', tags=['transaction reviews'])
 FIELDS = set(REQUIRED) | {'rating', 'text'}
 LAST_PAGE = 1_000_000
+# Orders lists at most a hundred released purchases; the page may still hold some it stopped listing.
+OWN_LIMIT = 200
 
 
 def clients(app):
@@ -119,15 +121,18 @@ def reference(value):
         raise HTTPException(422, detail='invalid_reference')
 
 
-@router.get('/purchases/{subject_id}')
-async def own_review(subject_id: str, request: Request, response: Response):
-    reference(subject_id)
+@router.get('/mine')
+async def own_reviews(request: Request, response: Response, purchase: list[str] = Query(...)):
+    if len(purchase) > OWN_LIMIT:
+        raise HTTPException(422, detail='too_many_references')
+    for value in purchase:
+        reference(value)
     response.headers['Cache-Control'] = 'no-store'
     try:
         principal = await current(request)
     except Refused:
         raise HTTPException(503, detail='unavailable') from None
-    return {'review': await store.own(request.app.state.pool, subject_id, str(principal.actor.subject_id))}
+    return {'items': await store.own(request.app.state.pool, purchase, str(principal.actor.subject_id))}
 
 
 @router.get('/sellers/{seller_id}')
