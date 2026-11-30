@@ -43,7 +43,7 @@ export function Gallery({photos,unavailable=false}:{photos:Photo[];unavailable?:
   const choose=(value:string)=>setSelected(Number(value));
   return <section className="discovery-gallery" aria-label={t.photo}>
     <div className="discovery-hero-photo"><PublicPhoto key={photo?.id} photo={photo} fallback={unavailable?t.photoUnavailable:t.noPhoto} eager/>
-      {photo&&<div className="discovery-zoom-control"><Button ref={trigger} variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{t.zoom}</Button></div>}
+      {photo&&<div className="discovery-zoom-control"><Button raised ref={trigger} variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{t.zoom}</Button></div>}
     </div>
     {count>1&&<Segmented className="discovery-thumbnails" label={t.choosePhoto} value={String(current)} onValueChange={choose} options={choices} locale={locale}/>}
     {photo?.credit&&<p className="discovery-help">{photo.credit}</p>}

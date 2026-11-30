@@ -76,8 +76,8 @@ function PrivateView({operation, transport}: Props) {
       <State title={busy ? t.checking : t[state][0]} body={t[state][1]}
         kind={busy ? 'loading' : state === 'denied' || state === 'stale' ? 'error' : 'empty'}>
         {current && <p className="bt-text l22-external-reference">{t.reference}: <bdi>{current.operation_id}</bdi></p>}
-        {current && transport && ['pending','unavailable'].includes(state) && <Button busy={busy} onClick={() => { void retry(); }}>{t.retry}</Button>}
-        <ButtonLink href={`/account?lang=${locale}`}>{success ? t.continue : t.account}</ButtonLink>
+        {current && transport && ['pending','unavailable'].includes(state) && <Button raised busy={busy} onClick={() => { void retry(); }}>{t.retry}</Button>}
+        <ButtonLink raised href={`/account?lang=${locale}`}>{success ? t.continue : t.account}</ButtonLink>
       </State>
     </PageBody>
   </PageFrame>;

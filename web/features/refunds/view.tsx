@@ -51,13 +51,13 @@ function RefundForm({fingerprint,port}:{fingerprint:string;port:RefundPort}) {
   const terminal=operation?.state==='confirmed' || operation?.state==='declined';
   if (accessDenied || (read.error instanceof RefundFailure && read.error.code==='denied'))
     return <State kind="error" title={t.title} body={t.denied}>
-      <Button disabled={read.isFetching} onClick={()=>{
+      <Button raised disabled={read.isFetching} onClick={()=>{
         void read.refetch().then(result=>{if (result.data && !result.error) setAccessDenied(false);});
       }}>{t.load}</Button>
     </State>;
   if (!read.data) return <State title={t.title} kind={read.isPending?'loading':'error'}
     body={read.isPending?t.loading:read.error instanceof RefundFailure ? t[read.error.code] : t.unavailable}>
-    {!read.isPending && <Button onClick={()=>void read.refetch()}>{t.load}</Button>}
+    {!read.isPending && <Button raised onClick={()=>void read.refetch()}>{t.load}</Button>}
   </State>;
   const data=read.data;
   if (!Number.isSafeInteger(data.remaining_minor) || data.remaining_minor<0 || data.remaining_minor>9000000000000000)
@@ -71,16 +71,16 @@ function RefundForm({fingerprint,port}:{fingerprint:string;port:RefundPort}) {
       <Input label={t.amount} hint={t.hint} value={draft.amount} inputMode="decimal" required
         disabled={!!draft.command || draft.busy} error={invalid?t.invalid:undefined}
         onValueChange={value=>{store.setAmount(value);setInvalid(false);}}/>
-      {!terminal && <Button type="submit" disabled={draft.busy || draft.rejected || !!read.error || read.isFetching}>
+      {!terminal && <Button raised type="submit" disabled={draft.busy || draft.rejected || !!read.error || read.isFetching}>
         {draft.busy?t.working:draft.command?t.retry:t.submit}</Button>}
     </form>}
     {draft.command && <p>{t.reference}: <bdi>{draft.command.operation_id}</bdi></p>}
     {(draft.code || operation) && <State title={t.title} kind={draft.code && draft.code!=='pending'?'error':'empty'}
       body={draft.code?t[draft.code]:operation?.state==='confirmed'?t.confirmed:operation?.state==='declined'?t.declined:t.pending}/>}
     {operation?.state==='pending' && <p>{t.review}: <bdi>{operation.next_review_at}</bdi></p>}
-    {draft.command && !terminal && !draft.rejected && <Button disabled={draft.busy || !!read.error} onClick={()=>void act(true)}>{t.lookup}</Button>}
-    {draft.rejected && <Button disabled={draft.busy || read.isFetching} onClick={()=>{void read.refetch().then(result=>{if (result.data && !result.error) store.reviewRejected();});}}>{t.load}</Button>}
-    {terminal && <Button disabled={read.isFetching} onClick={()=>{store.reset();void read.refetch();}}>{t.newRequest}</Button>}
-    {(!draft.command || (!!read.error && !draft.rejected)) && <Button disabled={read.isFetching} onClick={()=>void read.refetch()}>{t.load}</Button>}
+    {draft.command && !terminal && !draft.rejected && <Button raised disabled={draft.busy || !!read.error} onClick={()=>void act(true)}>{t.lookup}</Button>}
+    {draft.rejected && <Button raised disabled={draft.busy || read.isFetching} onClick={()=>{void read.refetch().then(result=>{if (result.data && !result.error) store.reviewRejected();});}}>{t.load}</Button>}
+    {terminal && <Button raised disabled={read.isFetching} onClick={()=>{store.reset();void read.refetch();}}>{t.newRequest}</Button>}
+    {(!draft.command || (!!read.error && !draft.rejected)) && <Button raised disabled={read.isFetching} onClick={()=>void read.refetch()}>{t.load}</Button>}
   </Card>;
 }

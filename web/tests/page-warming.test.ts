@@ -13,7 +13,7 @@ class LinkPart extends EventTarget {
   contains(node:unknown) {return node === this;}
 }
 class Doc extends EventTarget {
-  hidden = false; location = {origin:'https://example.test',pathname:'/en/internal/page',search:''}; documentElement = {}; activeElement:LinkPart|null = null; links:LinkPart[] = [];
+  hidden = false; readyState = 'complete'; location = {origin:'https://example.test',pathname:'/en/internal/page',search:''}; documentElement = {}; activeElement:LinkPart|null = null; links:LinkPart[] = [];
   querySelectorAll(selector:string) {return selector === ':hover' ? [] : this.links;}
 }
 let intersection:(entries:{isIntersecting:boolean;target:LinkPart}[])=>void, mutation:(records:unknown[])=>void;

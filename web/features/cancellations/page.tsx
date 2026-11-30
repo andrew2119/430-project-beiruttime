@@ -123,7 +123,7 @@ function Workspace({owner,buyer,locale,t}:{owner:string;buyer:string;locale:Loca
    </div>}
    {!operation&&<Fold label={t.lookup} open={lookupOpen} onOpenChange={setLookupOpen}>
     <div className="checkout-form">
-     <Input name="reference" label={t.reference} hint={t.lookupHint} value={saved} autoComplete="off" error={error==='reference'?t.badReference:error==='pick'?t.pickFirst:undefined} onValueChange={value=>{setSaved(value);setError(null);}}/>
+     <Input identifier name="reference" label={t.reference} hint={t.lookupHint} value={saved} autoComplete="off" error={error==='reference'?t.badReference:error==='pick'?t.pickFirst:undefined} onValueChange={value=>{setSaved(value);setError(null);}}/>
      <div className="checkout-actions"><Button raised variant="outline" busy={busy} onClick={()=>void send(true,saved)}>{t.lookupButton}</Button></div>
     </div>
    </Fold>}

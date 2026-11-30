@@ -33,14 +33,14 @@ export function MovementOffering({brandId,selected,onSaved,onLockChange}:{brandI
   useEffect(()=>{onLockChange?.(locked);return()=>onLockChange?.(false);},[locked,onLockChange]);
   if(!permitted)return null;
   // The panel already has a heading, so a failed read is a plain notice with one action.
-  const notice=(message:string)=><div role="alert"><p className="bt-text">{message}</p><Button type="button" variant="outline" onClick={()=>void offerings.refetch()}>{t.retryEditing}</Button></div>;
+  const notice=(message:string)=><div role="alert"><p className="bt-text">{message}</p><Button raised type="button" variant="outline" onClick={()=>void offerings.refetch()}>{t.retryEditing}</Button></div>;
   if(blocked)return notice(t.editUnavailable);
   return <Fold open={open} onOpenChange={setOpen} label={t.maintain}>
     <p className="bt-text">{t.offeringNotice}</p>
     {offerings.isError&&!offerings.data?notice(t.editUnavailable):offerings.isPending&&open?<State kind="loading" title={t.option} body={t.loading}/>:<>
       <Select disabled={locked} label={t.option} value={current?.id??null} messages={selectMessages(locale)} onValueChange={setOptionId} options={(offerings.data?.items??[]).map(item=>({value:item.id,label:locale==='ar'?item.label_ar:item.label_en}))}/>
-      {cursor&&<Button disabled={locked} type="button" onClick={()=>setCursor(null)}>{t.firstPage}</Button>}
-      {offerings.data?.next_after&&<Button disabled={locked} type="button" onClick={()=>setCursor(offerings.data?.next_after??null)}>{t.more}</Button>}
+      {cursor&&<Button raised disabled={locked} type="button" onClick={()=>setCursor(null)}>{t.firstPage}</Button>}
+      {offerings.data?.next_after&&<Button raised disabled={locked} type="button" onClick={()=>setCursor(offerings.data?.next_after??null)}>{t.more}</Button>}
       <Checkbox disabled={locked} label={t.newOption} checked={create} onCheckedChange={setCreate}/>
       <OfferingForm key={create?'new':current?.id??'first'} brandId={brandId} selected={create?undefined:current} onLock={setLocked} onSaved={()=>{void offerings.refetch();onSaved();}}/>
     </>}
@@ -71,18 +71,18 @@ export function OfferingForm({brandId,selected,onSaved,onLock}:{brandId:string;s
       {(['case','dial','hands'] as const).map(field=><Input key={field} label={t[field]} required value={rule[field]} disabled={save.isPending||save.needsRecovery} onValueChange={value=>setRules(rows=>rows.map((row,i)=>i===index?{...row,[field]:value}:row))}/>)}
       <Input label={t.functions} value={rule.functions} disabled={save.isPending||save.needsRecovery} onValueChange={value=>setRules(rows=>rows.map((row,i)=>i===index?{...row,functions:value}:row))}/>
       <Select label={t.ruleState} value={rule.state} disabled={save.isPending||save.needsRecovery} messages={selectMessages(locale)} onValueChange={value=>setRules(rows=>rows.map((row,i)=>i===index?{...row,state:value as CompatibilityRule['state']}:row))} options={(['supported_for_review','incompatible','parts_unavailable'] as const).map(value=>({value,label:t[value==='supported_for_review'?'ruleSupported':value==='incompatible'?'ruleIncompatible':'rulePartsUnavailable']}))}/>
-      <Button type="button" variant="outline" disabled={save.isPending||save.needsRecovery} onClick={()=>setRules(rows=>rows.filter((_,i)=>i!==index))}>{t.removeRule}</Button>
+      <Button raised type="button" variant="outline" disabled={save.isPending||save.needsRecovery} onClick={()=>setRules(rows=>rows.filter((_,i)=>i!==index))}>{t.removeRule}</Button>
     </fieldset>)}
-    <Button type="button" variant="outline" disabled={save.isPending||save.needsRecovery||rules.length>=100} onClick={()=>setRules(rows=>[...rows,{case:'',dial:'',hands:'',functions:'',state:'supported_for_review'}])}>{t.addRule}</Button>
+    <Button raised type="button" variant="outline" disabled={save.isPending||save.needsRecovery||rules.length>=100} onClick={()=>setRules(rows=>[...rows,{case:'',dial:'',hands:'',functions:'',state:'supported_for_review'}])}>{t.addRule}</Button>
     <Checkbox label={t.active} checked={active} disabled={save.isPending||save.needsRecovery} onCheckedChange={setActive}/>
     {stale&&<p role="alert">{t.stale}</p>}
-    {stale&&<Button type="button" disabled={save.isPending||save.needsRecovery} onClick={()=>{
+    {stale&&<Button raised type="button" disabled={save.isPending||save.needsRecovery} onClick={()=>{
       setRevision(selected?.revision??0);
       setFields({label_en:selected?.label_en??'',label_ar:selected?.label_ar??'',caliber:selected?.caliber??'',cases:selected?.cases.join(', ')??'',dials:selected?.dials.join(', ')??'',hands:selected?.hands.join(', ')??'',functions:selected?.functions.join(', ')??'',dollars:selected?`${Math.floor(selected.quote_minor/100)}.${String(selected.quote_minor%100).padStart(2,'0')}`:''});
       setRules(ruleDrafts(selected?.compatibility_rules??[]));setActive(selected?.active??true);
     }}>{t.retry}</Button>}
     {save.isError&&<p role="alert">{t.saveError}</p>}{save.isSuccess&&<p role="status">{t.offeringSaved}</p>}
-    <Button type="submit" disabled={save.isPending||(stale&&!save.needsRecovery)} aria-busy={save.isPending}>{save.isPending?t.saving:save.needsRecovery?t.retryOriginal:t.saveOffering}</Button>
+    <Button raised type="submit" disabled={save.isPending||(stale&&!save.needsRecovery)} aria-busy={save.isPending}>{save.isPending?t.saving:save.needsRecovery?t.retryOriginal:t.saveOffering}</Button>
   </form>;
 }
 export function usdCents(text:string):number {

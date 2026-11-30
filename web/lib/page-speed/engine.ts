@@ -1,6 +1,8 @@
 import type { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { pageFor, warmPageAnswers } from './pages';
 import type { ReadScope } from './scope';
+import { startSettle } from './settle';
+import { GLANCE_LINKS, byArea, inGlanceArea } from './areas';
 import { IDLE_BATCH, IDLE_TIMEOUT_MS, IDLE_FALLBACK_MS, PAGE_REQUEST_HELD_MS, POINTER_REST_MS, VISIBLE_CHECK_MS } from './policy';
 export type PageRouter = {prefetch:(href:string,options:{kind:PrefetchKind;onInvalidate:()=>void})=>void};
 export function warmingAddress(element:Element,origin:string):string|null {
@@ -27,21 +29,23 @@ const idle = (run:()=>void)=>{
   if (typeof requestIdleCallback === 'function') {const id = requestIdleCallback(run,{timeout:IDLE_TIMEOUT_MS});return()=>cancelIdleCallback(id);}
   const id = setTimeout(run,IDLE_FALLBACK_MS);return()=>clearTimeout(id);
 };
-/** One adoption-only listener set, installed lazily after the real shell paints. */
+/** One adoption-only listener set, installed lazily after the real shell paints. Links merely in view
+ * are prepared only once the page has settled, first areas first; a person's intent never waits. */
 export function startPageWarming(router:PageRouter,scope:ReadScope,doc:Document = document) {
-  const warmer = createPageWarmer(router,scope), origin = doc.location.origin;
+  const warmer = createPageWarmer(router,scope), origin = doc.location.origin, settle = startSettle(scope,doc);
   let live = true, rest:ReturnType<typeof setTimeout>|undefined, resting:Element|null = null, cancelIdle:(()=>void)|null = null;
   const visible = new Set<Element>(), queued = new Map<Element,boolean>(), observed = new Set<Element>();
   const cancelRest = ()=>{clearTimeout(rest);rest = undefined;resting = null;};
   const destination = (target:EventTarget|null)=>target instanceof Element ? target.closest('a[href]') : null;
   const warm = (element:Element,reads=true)=>{const address = warmingAddress(element,origin);if (live && address && element.isConnected && address !== doc.location.pathname+doc.location.search) warmer.warm(address,reads);};
-  const drain = ()=>{cancelIdle = null;if (!live || doc.hidden) {queued.clear();return;}for (const [element,reads] of [...queued].slice(0,IDLE_BATCH)) {queued.delete(element);if (visible.has(element)) warm(element,reads);}if (queued.size) cancelIdle = idle(drain);};
-  const enqueue = (elements:Iterable<Element>,reads:boolean)=>{for (const element of elements) if (visible.has(element)) queued.set(element,(queued.get(element) ?? false) || reads);if (queued.size && !cancelIdle) cancelIdle = idle(drain);};
+  const later = ()=>{let quietIdle:(()=>void)|null = null;const withdraw = settle.after(()=>{if (live) quietIdle = idle(drain);});return ()=>{withdraw();quietIdle?.();};};
+  const drain = ()=>{cancelIdle = null;if (!live || doc.hidden) {queued.clear();return;}for (const element of byArea(queued.keys()).slice(0,IDLE_BATCH)) {const reads = queued.get(element)!;queued.delete(element);if (visible.has(element)) warm(element,reads);}if (queued.size) cancelIdle = later();};
+  const enqueue = (elements:Iterable<Element>,reads:boolean)=>{for (const element of elements) if (visible.has(element)) queued.set(element,(queued.get(element) ?? false) || reads);if (queued.size && !cancelIdle) cancelIdle = later();};
   const queue = (reads:boolean)=>enqueue(visible,reads);
   const seen = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries=>{for (const entry of entries) {if (entry.isIntersecting) visible.add(entry.target);else {visible.delete(entry.target);queued.delete(entry.target);}}enqueue(entries.filter(entry=>entry.isIntersecting).map(entry=>entry.target),true);});
   const look = ()=>{
-    for (const element of observed) if (!element.isConnected || !element.closest('[data-bt-glance]')) {seen?.unobserve(element);observed.delete(element);visible.delete(element);queued.delete(element);}
-    doc.querySelectorAll('[data-bt-glance] a[href]').forEach(element=>{if (!observed.has(element) && warmingAddress(element,origin)) {observed.add(element);seen?.observe(element);}});
+    for (const element of observed) if (!element.isConnected || !inGlanceArea(element)) {seen?.unobserve(element);observed.delete(element);visible.delete(element);queued.delete(element);}
+    doc.querySelectorAll(GLANCE_LINKS).forEach(element=>{if (!observed.has(element) && warmingAddress(element,origin)) {observed.add(element);seen?.observe(element);}});
   };
   const changes = typeof MutationObserver === 'undefined' ? null : new MutationObserver(records=>{look();enqueue(records.filter(record=>record.type === 'attributes').map(record=>record.target as Element),true);});
   changes?.observe(doc.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['href','data-bt-glance','aria-disabled','target','download']});look();
@@ -54,5 +58,5 @@ export function startPageWarming(router:PageRouter,scope:ReadScope,doc:Document 
   const focused = destination(doc.activeElement);if (focused && !doc.hidden) warm(focused);
   const hovered = destination([...doc.querySelectorAll(':hover')].at(-1) ?? null);if (hovered && hovered !== focused && !doc.hidden) warm(hovered);
   const timer = setInterval(keep,VISIBLE_CHECK_MS);
-  return {ownsGlance:!!seen && !!changes,look(){look();queue(true);},stop(){live = false;cancelRest();cancelIdle?.();clearInterval(timer);changes?.disconnect();seen?.disconnect();warmer.stop();visible.clear();queued.clear();observed.clear();doc.removeEventListener('pointerover',over);doc.removeEventListener('pointerout',out);doc.removeEventListener('pointerdown',intent);doc.removeEventListener('focusin',intent);doc.removeEventListener('visibilitychange',keep);}};
+  return {ownsGlance:!!seen && !!changes,look(){look();queue(true);},stop(){live = false;cancelRest();cancelIdle?.();settle.stop();clearInterval(timer);changes?.disconnect();seen?.disconnect();warmer.stop();visible.clear();queued.clear();observed.clear();doc.removeEventListener('pointerover',over);doc.removeEventListener('pointerout',out);doc.removeEventListener('pointerdown',intent);doc.removeEventListener('focusin',intent);doc.removeEventListener('visibilitychange',keep);}};
 }

@@ -1,12 +1,11 @@
 'use client';
 import { useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Bookmark } from 'lucide-react';
 import { Button, ButtonLink, Card, CardHead, StatusChip } from '@beirut-time/ui/foundation';
 import type { SaveCommand, SavedRecord } from '@contracts/contracts-comms/saved-watches';
 import type { Session } from '@contracts/contracts-identity/accounts';
 import { authenticatedRequest, signInHref, useSession, useSessionState } from '@/features/identity/session';
-import { discoveryApi } from '@/features/discovery/api';
+import { watchRead } from '@/features/discovery/reads';
 import { FollowButton } from '@/features/seller-follows/follow-button';
 import { usePageRead } from '@/lib/page-speed/read';
 import { ApiError } from '@/lib/api/client';
@@ -20,7 +19,7 @@ function Keep({watch,session,locale}:{watch:string;session:Session;locale:Locale
   const c=copy[locale],access=session.access_fingerprint;
   const read=usePageRead(savedRecordRead(access,watch));
   // The watch page's own cached answer names the seller; this card never asks for it again.
-  const listing=useQuery({queryKey:['discovery','public','watch',watch],queryFn:({signal})=>discoveryApi.detail(watch,signal),enabled:false});
+  const listing=usePageRead(watchRead(watch),{held:true});
   const seller=listing.data?.seller.id;
   const [pending,setPending]=useState<SaveCommand|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState<'pending'|'stale'|'slotError'|null>(null);
   const flight=useRef(false);

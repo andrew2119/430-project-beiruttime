@@ -1,11 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { usePageRead } from '@/lib/page-speed/read';
 import { Badge, Button, Card, Skeleton, State } from '@beirut-time/ui/foundation';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
+import { BackControl } from '@/shell/foundation/back';
+import { LANDING_PAGES } from '@/shell/foundation/landing';
 import { ApiError } from '@/lib/api/client';
-import { discoveryApi } from './api';
+import { watchRead } from './reads';
 import { exactMoney, saleStateLabel } from './url-state';
 import { WatchHistory } from './history';
 import { SimilarWatches } from './similar';
@@ -18,17 +20,17 @@ import en from './en.json';
 import ar from './ar.json';
 export default function WatchView({id}:{id:string}) {
   const locale=useLocale(),t=locale==='ar'?ar:en;
-  const query=useQuery({queryKey:['discovery','public','watch',id],queryFn:({signal})=>discoveryApi.detail(id,signal),retry:false,refetchInterval:15000,refetchOnWindowFocus:true,staleTime:0});
+  const query=usePageRead(watchRead(id),{follow:'live'});
   if(query.isPending)return <PageLayout className="discovery-page"><div role="status"><span className="sr-only">{t.loading}</span><Skeleton size="title"/></div><div className="discovery-detail-grid" aria-hidden="true"><Skeleton size="card"/><Skeleton size="card"/></div></PageLayout>;
   const denied=query.error instanceof ApiError&&query.error.status===403;
   const watch=query.data,notFound=query.error instanceof ApiError&&query.error.status===404;
   // A failed availability refresh must not retain a purchase affordance.
-  if(query.isError||!watch)return <PageLayout><div role="alert"><State kind="error" title={denied?t.denied:notFound?t.listingUnavailable:t.unavailable} body={denied?t.deniedBody:notFound?t.listingUnavailableBody:t.unavailableBody}><Button size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button><Link className="discovery-text-link" href={`/${locale}/watches`}>{t.back}</Link></State></div></PageLayout>;
+  if(query.isError||!watch)return <PageLayout><div role="alert"><State kind="error" title={denied?t.denied:notFound?t.listingUnavailable:t.unavailable} body={denied?t.deniedBody:notFound?t.listingUnavailableBody:t.unavailableBody}><Button raised size="sm" onClick={()=>void query.refetch()}>{t.retry}</Button><Link className="discovery-text-link" href={`/${locale}/watches`}>{t.back}</Link></State></div></PageLayout>;
   const assurance=watch.assurance;
   const includedLabels:Record<string,string>={box:t.box,papers:t.papers,links:t.links};
   const assuranceTitle=assurance.kind==='official_business'?(assurance.status==='onboarded'?t.official:t.assuranceUnavailable):({pending:t.pending,passed:t.passed,failed:t.failed,inconclusive:t.inconclusive,unavailable:t.assuranceUnavailable,onboarded:t.assuranceUnavailable}[assurance.status]);
   return <PageLayout className="discovery-page">
-    <PageHeader title={watch.title} count={<>{watch.brand} · <bdi dir="ltr">{watch.model}</bdi> · {watch.location}</>} lead={<Link className="discovery-text-link" href={`/${locale}/watches`}><span className="direction-arrow" aria-hidden="true">←</span>{t.back}</Link>} tag={<span className="discovery-header-tags"><Badge>{t[watch.sale_mode==='fixed'?'fixed':watch.sale_mode==='offer'?'offer':'auction']} · {saleStateLabel(watch.sale_state,t)}</Badge>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</span>}/>
+    <PageHeader title={watch.title} count={<>{watch.brand} · <bdi dir="ltr">{watch.model}</bdi> · {watch.location}</>} lead={<BackControl locale={locale} href={`/${locale}/watches`} place={LANDING_PAGES.watches.name[locale]}/>} tag={<span className="discovery-header-tags"><Badge>{t[watch.sale_mode==='fixed'?'fixed':watch.sale_mode==='offer'?'offer':'auction']} · {saleStateLabel(watch.sale_state,t)}</Badge>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</span>}/>
     <div className="discovery-detail-grid"><Gallery photos={watch.photos} unavailable={watch.media_state==='unavailable'}/><div className="discovery-detail-copy">
       <Card className="discovery-sale">{watch.sale_mode==='auction'?<AuctionSummary id={watch.id} className="discovery-sale-line" bidHref="#discovery-live-auction"/>:<><p className="discovery-help">{t.listingPrice}</p><strong>{watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):t.listingPriceUnstated}</strong></>}</Card>
       <Card className="discovery-detail-section"><h2>{t.details}</h2>{watch.description&&<p>{watch.description}</p>}<dl>{watch.reference&&<div><dt>{t.reference}</dt><dd><bdi dir="ltr">{watch.reference}</bdi></dd></div>}{watch.year&&<div><dt>{t.year}</dt><dd>{new Intl.NumberFormat(locale,{useGrouping:false}).format(watch.year)}</dd></div>}<div><dt>{t.condition}</dt><dd>{watch.condition||t.notStated}</dd></div>{Object.entries(watch.component_wear??{}).map(([component,wear])=><div key={component}><dt>{t[component as 'case'|'dial'|'crystal'|'bracelet'|'movement']}</dt><dd>{wear||t.notStated}</dd></div>)}<div><dt>{t.included}</dt><dd>{watch.included_items.length?watch.included_items.map(item=>(includedLabels[item]??item)).join(' · '):t.notStated}</dd></div></dl></Card>
