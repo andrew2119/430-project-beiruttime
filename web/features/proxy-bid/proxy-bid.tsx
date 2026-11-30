@@ -11,7 +11,8 @@ import {amountText,bidMoney,takesBids} from '@/features/auction-management/api';
 import {BID_AGAIN,listingAuctionQuery,rememberSentBid,type BidAgain} from '@/features/auction-management/bid-slot';
 import bidEn from '@/features/auction-management/en.json';
 import bidAr from '@/features/auction-management/ar.json';
-import {discoveryApi} from '@/features/discovery/api';
+import {watchRead} from '@/features/discovery/reads';
+import {usePageRead} from '@/lib/page-speed/read';
 import {PublicPhoto} from '@/features/discovery/photo';
 import discoveryEn from '@/features/discovery/en.json';
 import discoveryAr from '@/features/discovery/ar.json';
@@ -183,7 +184,7 @@ function MaximumFormForBuyer({form,session}:{form:FormProps;session:ReturnType<t
 /** Names the watch at the top of the buyer's own auction page. */
 function AuctionHead({listingId,locale,maximum}:{listingId:string;locale:'en'|'ar';maximum:string|null}) {
   const t=locale==='ar'?ar:en,discovery=locale==='ar'?discoveryAr:discoveryEn;
-  const watch=useQuery({queryKey:['discovery','public','watch',listingId],queryFn:({signal})=>discoveryApi.detail(listingId,signal),retry:false});
+  const watch=usePageRead(watchRead(listingId));
   return <Card className="buyer-activity">
     {watch.data?<><PublicPhoto photo={watch.data.photos[0]??null} fallback={discovery.noPhoto} eager/>
       <div><h2>{watch.data.title}</h2><p className="buyer-note">{watch.data.brand} · <bdi dir="ltr">{watch.data.model}</bdi></p></div></>

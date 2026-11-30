@@ -12,7 +12,7 @@ import type { Locale } from '@beirut-time/i18n';
 import { ApiError } from '@/lib/api/client';
 import { usePageRead } from '@/lib/page-speed/read';
 import { inboxBase, inboxRead } from '@/features/inbox/reads';
-import { discoveryApi } from '@/features/discovery/api';
+import { watchRead } from '@/features/discovery/reads';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest,refreshSession,signInHref,useBuyerSession } from './session';
@@ -61,7 +61,7 @@ export function resultState({won,status,order_id}:CloseResult):{text:keyof Copy;
 /** The watch's public name, linked to its page where the row has no other way there. */
 function WatchName({listingId,locale,linked=true}:{listingId:string;locale:'en'|'ar';linked?:boolean}) {
   const t=locale==='ar'?ar:en;
-  const watch=useQuery({queryKey:['discovery','public','watch',listingId],queryFn:({signal})=>discoveryApi.detail(listingId,signal),retry:false});
+  const watch=usePageRead(watchRead(listingId));
   const name=watch.data?<bdi>{watch.data.title}</bdi>:watch.isError?(linked?t.viewWatch:t.watchUnavailable):<><Skeleton size="title"/><span className="bt-sr-only">{t.watchLoading}</span></>;
   return <h3 className="buyer-watch">{linked?<Link href={`/${locale}/watches/${encodeURIComponent(listingId)}`}>{name}</Link>:name}</h3>;
 }
