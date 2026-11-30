@@ -7,7 +7,7 @@ import './styles.css';
 
 export const words = {
   en: {
-    title: 'Changes to a job', heading: 'Changing the scope of a job is not available yet',
+    title: 'Changes to a job', heading: 'Job scope changes are not available yet',
     guest: 'Sign in as business staff to see your jobs on the Care jobs page.',
     staff: 'Business jobs and their progress are on the Care jobs page.',
     signIn: 'Sign in', jobs: 'Care jobs',
