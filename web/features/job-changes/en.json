@@ -1,6 +1,7 @@
 {
  "title":"Review a change to a job","intro":"Work on a changed job stays paused until the pause is recorded and the new work and price are accepted.",
- "loading":"Loading the current change…","empty":"Choose a change from one of your jobs.",
+ "loading":"Loading the current change…","empty":"Changes open from a job on the Care jobs page.",
+ "jobsIntro":"Jobs your business has accepted. Open one to review a change to its agreed work.","guest":"Sign in as staff to see your business's jobs","signIn":"Sign in","restoring":"Checking your sign-in","listUnavailable":"Open a change from one of your jobs","find":"Go to care jobs",
  "unavailable":"This change cannot be shown right now. Check again; work stays paused until it is confirmed.",
  "denied":"This account cannot open this change. Go back to your jobs.",
  "retry":"Check again","pending_hold":"Waiting for the pause to be recorded. The agreed work stays paused. Check again shortly.",

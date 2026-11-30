@@ -47,6 +47,9 @@ DEMO_WINDOW = timedelta(hours=24)
 ROLES = ('buyer', 'seller', 'staff', 'operator', 'rival')
 # The roles the sample list may name; the Operator link is bound by OPERATOR_SETTING instead.
 LISTED_ROLES = ('buyer', 'seller', 'staff', 'rival')
+# The demo set's made-up shop staff accounts (decision 307), by set and role: seed accounts, never listed, so
+# neither a sample tab nor the Operator link opens them.
+SHOP_STAFF = (('demo', 'service-staff'), ('demo', 'sales-staff'))
 SETS = ('demo', 'click-test')
 OPERATOR_SETTING = 'BT_DEMO_OPERATOR_EMAIL'
 SAMPLE_EMAIL = re.compile(r'[a-z0-9._+-]+@example\.test')
@@ -79,8 +82,10 @@ def seed_account(sample_set: str, role: str) -> tuple[UUID, str]:
 
 
 def seed_accounts() -> tuple[tuple[UUID, str], ...]:
-    """The pinned id and address of every account the deploy seed makes, its two Operator accounts included."""
-    return tuple(seed_account(sample_set, role) for sample_set in SETS for role in ROLES)
+    """The pinned id and address of every account the deploy seed makes, its two Operator accounts and its shop
+    staff included."""
+    return (tuple(seed_account(sample_set, role) for sample_set in SETS for role in ROLES)
+            + tuple(seed_account(sample_set, role) for sample_set, role in SHOP_STAFF))
 
 
 def is_seed_account(account) -> bool:
