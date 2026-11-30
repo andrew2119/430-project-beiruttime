@@ -10,8 +10,8 @@ import { copy } from '../../../features/seller-profile/copy';
 const SHOP = '5a39864f-1ad9-5383-9a7b-d4f2e2425f0e';
 const NAME = 'Watch Me Lebanon';
 const SOLD = listing(1, { title: 'Rolex Datejust 36', sale_state: 'sold' });
-const sales = [
-  { listing_id: SOLD.id, released_at: '2026-11-29T15:20:00Z' },
+const sales: { listing_id: string; released_at: string }[] = [
+  { listing_id: String(SOLD.id), released_at: '2026-11-29T15:20:00Z' },
   { listing_id: 'watch-gone', released_at: '2026-11-20T09:00:00Z' },
 ];
 
@@ -29,7 +29,7 @@ for (const [locale, t] of [['en', copy.en], ['ar', copy.ar]] as const) {
       await expect(history.getByRole('heading', { level: 3, name: new RegExp(t.sales) })).toBeVisible();
       const lines = history.locator('.seller-sale');
       await expect(lines).toHaveCount(2);
-      await expect(lines.nth(0).getByRole('link', { name: SOLD.title })).toHaveAttribute('href', `/${locale}/watches/${SOLD.id}`);
+      await expect(lines.nth(0).getByRole('link', { name: String(SOLD.title) })).toHaveAttribute('href', `/${locale}/watches/${SOLD.id}`);
       await expect(lines.nth(0).locator('time')).toHaveAttribute('datetime', sales[0].released_at);
       await expect(lines.nth(1)).toContainText(t.saleUnnamed);
       await expect(lines.nth(1).getByRole('link')).toHaveCount(0);
