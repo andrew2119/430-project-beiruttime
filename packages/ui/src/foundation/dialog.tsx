@@ -69,10 +69,10 @@ export function DialogActions({children}: {children:ReactNode}) {return <div cla
 type NativeContent = ComponentProps<typeof Primitive.Content>;
 /** The window scale: a yes-or-no question, a short form, reading, and wide work. */
 export type WindowSize = 'confirm'|'form'|'read'|'wide';
-type Guards = {onOpenAutoFocus?:NativeContent['onOpenAutoFocus']; onCloseAutoFocus?:NativeContent['onCloseAutoFocus']; onPointerDownOutside?:NativeContent['onPointerDownOutside']; onInteractOutside?:NativeContent['onInteractOutside']; onEscapeKeyDown?:NativeContent['onEscapeKeyDown']};
-export type SurfaceContentProps = Guards & {title:string; description?:string; closeLabel:string; children:ReactNode; size?:WindowSize; className?:string; role?:'dialog'|'alertdialog'};
+export type SurfaceGuards = {onOpenAutoFocus?:NativeContent['onOpenAutoFocus']; onCloseAutoFocus?:NativeContent['onCloseAutoFocus']; onPointerDownOutside?:NativeContent['onPointerDownOutside']; onInteractOutside?:NativeContent['onInteractOutside']; onEscapeKeyDown?:NativeContent['onEscapeKeyDown']};
+export type SurfaceContentProps = SurfaceGuards & {title:string; description?:string; closeLabel:string; children:ReactNode; size?:WindowSize; className?:string; role?:'dialog'|'alertdialog'};
 export type SheetForm = 'bottom'|'end'|'responsive'|'phone';
-type FrameProps = Guards & {children:ReactNode; form?:SheetForm; size?:WindowSize; className?:string; role?:'dialog'|'alertdialog'; describedBy:string|undefined; free?:boolean; id?:string};
+type FrameProps = SurfaceGuards & {children:ReactNode; form?:SheetForm; size?:WindowSize; className?:string; role?:'dialog'|'alertdialog'; describedBy:string|undefined; free?:boolean; id?:string};
 
 /** Only a given role or id is passed on: an empty one would erase the window's own
  * dialog role and the id its trigger points at. */

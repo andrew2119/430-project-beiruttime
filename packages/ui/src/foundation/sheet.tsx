@@ -1,7 +1,12 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Dialog, SurfaceContent, type SheetForm, type SurfaceContentProps, type WindowAddress } from './dialog';
-export { DialogClose as SheetClose, DialogTitle as SheetTitle, DialogDescription as SheetDescription, DialogTrigger as SheetTrigger } from './dialog';
+import { Dialog, SurfaceFrame, type SheetForm, type SurfaceGuards, type WindowAddress } from './dialog';
+export { DialogClose as SheetClose, DialogTitle as SheetTitle, DialogDescription as SheetDescription, DialogTrigger as SheetTrigger, SurfaceCloseX as SheetCloseX } from './dialog';
 export function Sheet({open,onOpenChange,address,children}: {open:boolean; onOpenChange:(open:boolean)=>void; address?:WindowAddress; children:ReactNode}) {return <Dialog open={open} onOpenChange={onOpenChange} address={address}>{children}</Dialog>;}
-export function SheetContent({form = 'responsive',...props}: SurfaceContentProps & {form?:SheetForm}) {return <SurfaceContent form={form} {...props}/>;}
+/** A sheet in one of the four shared forms, over the same shade as every window.
+ * It draws only its grip: the caller draws its own SheetTitle, its close and its
+ * body, so each sheet lays out its own parts. */
+export function SheetContent({form = 'responsive',className,children,...guards}: SurfaceGuards & {form?:SheetForm; className?:string; children:ReactNode}) {
+  return <SurfaceFrame {...guards} form={form} className={className} describedBy={undefined}>{children}</SurfaceFrame>;
+}
