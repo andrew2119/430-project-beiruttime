@@ -1,0 +1,1 @@
+{"version":1,"id":"L15.customization-watches","dependencies":["fastapi","asyncpg","httpx","PyJWT"],"routes":["routes.py:router"],"migrations":["migrations/L15_0001_customization_watches.sql"],"workers":["relay.py:run"]}
