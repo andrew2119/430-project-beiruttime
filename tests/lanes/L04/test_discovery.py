@@ -220,6 +220,18 @@ async def test_publication_is_not_stock_and_media_failure_does_not_invent_absenc
 
 
 @pytest.mark.asyncio
+async def test_a_photo_credited_without_an_author_link_still_shows_on_the_watch_page(database_url,database_owner_url):
+    # Media projects a stored credit with no author page as a null author_url; the gallery stays, credited, and a
+    # long dash an older stored credit still holds is written as a plain dash.
+    row=source_row();change_mode(row,'fixed_price')
+    async with environment(database_url,database_owner_url,rows=[row])as(owner,pool,state,reads):
+        state.credit_changes={'author_url':None,'credit':'Credited by name alone \u2014 CC BY-SA 3.0 \u2013 2014'}
+        detail=await service.view(pool,reads,listing_id())
+        assert detail.media_state=='available'and len(detail.photos)==2
+        assert all(photo.credit and photo.credit.startswith('Credited by name alone - CC BY-SA 3.0 - 2014 · ')for photo in detail.photos)
+
+
+@pytest.mark.asyncio
 async def test_business_assurance_is_current_and_not_an_independent_pass(database_url,database_owner_url):
     row=source_row();change_mode(row,'fixed_price');row.update(seller_type='dealer',seller_label='Sample business',organization_id=reference('3'))
     async with environment(database_url,database_owner_url,rows=[row])as(owner,pool,state,reads):

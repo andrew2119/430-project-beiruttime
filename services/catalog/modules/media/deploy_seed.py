@@ -10,6 +10,10 @@ commit, so a withdrawal cannot arrive in between. Such a draft whose handoff doe
 counted by the reason and gets no photo.
 A complete earlier run, or a draft its seller has already edited, is left as it is; a run after a
 failed photo step attaches the photo it missed.
+A photo the seed attached earlier whose credited file or credit has since changed in the repository is replaced
+in place on the next run (refreshed): the same media id and gallery, the new bytes, sizes and credit, so a
+corrected photo or credit reaches a demo that is already seeded. Only the seed's own media row and variants, still
+the ones it wrote, are rewritten; any other row is left as it is.
 Photos are decoded in a worker thread outside any transaction, within the seed's time budget: at most
 PREPARE_SECONDS of decoding per run, so a large catalogue gets the rest of its photos on the next deploy and says
 so (photos_waiting) instead of running out of time.
@@ -72,11 +76,26 @@ def manifests(root: Path, catalogue: bool) -> dict:
     return assets
 
 
-def prepare(ids, seconds: float = PREPARE_SECONDS):
+def credits(ids) -> dict:
+    """Every credit the asset ids need, read from the demo root's manifests."""
+    return manifests(demo_root(), any(item not in PHOTOS.values() for item in ids))
+
+
+def demo_root() -> Path:
+    return Path(os.getenv("BT_DEMO_ROOT", "/app/demo"))
+
+
+def outdated(asset: dict, stored) -> bool:
+    """Whether a photo the seed stored no longer matches its credited file: the file or its credit changed."""
+    credit = json.loads(stored["credit"]) if isinstance(stored["credit"], str) else stored["credit"]
+    return stored["content_hash"] != asset["local_sha256"] or credit != asset
+
+
+def prepare(ids, seconds: float = PREPARE_SECONDS, assets: dict | None = None):
     """The credits and the checked, normalized photos for the asset ids, in order, until `seconds` have passed:
     ids left over are prepared on a later run."""
-    root = Path(os.getenv("BT_DEMO_ROOT", "/app/demo"))
-    assets = manifests(root, any(item not in PHOTOS.values() for item in ids))
+    root = demo_root()
+    assets = credits(ids) if assets is None else assets
     prepared, stop = {}, time.monotonic() + seconds
     for item in ids:
         if prepared and time.monotonic() >= stop:
@@ -100,17 +119,19 @@ async def apply(settings):
     if not demo_seed.enabled():
         return {"skipped": "switch"}
     # Every run reports the same counts, so a rerun is comparable with the run before it.
-    counts = {"attached": 0, "unchanged": 0, "photos_waiting": 0, "published": 0, "orders_waiting": 0,
-              **dict.fromkeys(REASONS, 0)}
-    pending = []
+    counts = {"attached": 0, "refreshed": 0, "unchanged": 0, "photos_waiting": 0, "published": 0,
+              "orders_waiting": 0, **dict.fromkeys(REASONS, 0)}
+    pending, held = [], []
     async with demo_seed.transaction(settings.database_url, "catalog-media") as tx:
         for listing in demo_seed.listings():
             need = await needs_photo(tx, listing)
             if need == "attach":
                 pending.append(listing)
+            elif need is None and (stored := await stored_photo(tx, listing)):
+                held.append((listing, stored))
             else:
                 counts[need or "unchanged"] += 1
-    results = [await attach(settings, pending)] if pending else []
+    results = [await attach(settings, pending, held)] if pending or held else []
     catalogue = [listing for listing in demo_seed.listings() if listing.catalogue]
     if catalogue:
         results.append(await publish(settings, catalogue))
@@ -120,13 +141,37 @@ async def apply(settings):
     return counts
 
 
-async def attach(settings, pending) -> dict:
-    counts = {"attached": 0, "unchanged": 0, "photos_waiting": 0}
-    # Decoded in the loop's executor, outside any transaction, so no lock is held meanwhile and the seed's
-    # total budget still bounds it.
-    assets, prepared = await asyncio.get_running_loop().run_in_executor(
-        None, prepare, list(dict.fromkeys(asset_id(entry) for entry in pending)))
+async def stored_photo(tx, listing):
+    """The hash and credit of the photo the seed attached to this listing, while its media row is still the seed's
+    own; else None."""
+    if not await demo_seed.owned(tx, "catalog_media", {"id": listing.photo_id}, listing.key):
+        return None
+    return await tx.fetchrow(
+        "SELECT content_hash,credit FROM catalog_media WHERE id=$1 AND listing_id=$2 AND kind='public_photo'",
+        listing.photo_id,
+        listing.id,
+    )
+
+
+async def attach(settings, pending, held=()) -> dict:
+    counts = {"attached": 0, "refreshed": 0, "unchanged": 0, "photos_waiting": 0}
+    loop = asyncio.get_running_loop()
+    # Read and decoded in the loop's executor, outside any transaction, so no lock is held meanwhile and the
+    # seed's total budget still bounds it.
+    assets = await loop.run_in_executor(
+        None, credits, [asset_id(entry) for entry in [*pending, *(listing for listing, _ in held)]])
+    stale = [listing for listing, stored in held if outdated(assets[asset_id(listing)], stored)]
+    counts["unchanged"] += len(held) - len(stale)
+    if not pending and not stale:
+        return counts
+    assets, prepared = await loop.run_in_executor(
+        None, prepare, list(dict.fromkeys(asset_id(entry) for entry in [*pending, *stale])), PREPARE_SECONDS, assets)
     async with demo_seed.transaction(settings.database_url, "catalog-media") as tx:
+        for listing in stale:
+            if asset_id(listing) not in prepared:
+                counts["photos_waiting"] += 1
+                continue
+            counts["refreshed" if await refresh(tx, listing, assets, prepared) else "unchanged"] += 1
         for listing in pending:
             if asset_id(listing) not in prepared:
                 counts["photos_waiting"] += 1
@@ -169,3 +214,37 @@ async def attach(settings, pending) -> dict:
                 await emit(tx, demo_seed.REQUEST, row, "media-updated")
             counts["attached"] += 1
     return counts
+
+
+async def refresh(tx, listing, assets, prepared) -> bool:
+    """Rewrite the seed's own stored photo for this listing with the prepared file and its credit, in place.
+
+    Only while the media row and every variant are still the ones the seed wrote, each locked without waiting;
+    the rewritten rows are entered in the ownership record again as the seed's newest writes."""
+    if not await demo_seed.locked_owned(tx, "catalog_media", {"id": listing.photo_id}, listing.key,
+                                        "t.listing_id=$4 AND t.kind='public_photo'", (listing.id,), "FOR UPDATE"):
+        return False
+    content, variants = prepared[asset_id(listing)]
+    for name in variants:
+        if not await demo_seed.locked_owned(tx, "catalog_media_variants", {"media_id": listing.photo_id,
+                                                                           "variant": name}, listing.key,
+                                            lock="FOR UPDATE"):
+            return False
+    detail = variants["detail"]
+    await tx.execute(
+        "UPDATE catalog_media SET content_hash=$2,source_bytes=$3,width=$4,height=$5,credit=$6::jsonb WHERE id=$1",
+        listing.photo_id,
+        hashlib.sha256(content).hexdigest(),
+        len(content),
+        detail["width"],
+        detail["height"],
+        json.dumps(assets[asset_id(listing)]),
+    )
+    await demo_seed.record(tx, listing.key, "catalog_media", {"id": listing.photo_id})
+    for name, value in variants.items():
+        await tx.execute(
+            "UPDATE catalog_media_variants SET width=$3,height=$4,content=$5 WHERE media_id=$1 AND variant=$2",
+            listing.photo_id, name, value["width"], value["height"], value["content"])
+        await demo_seed.record(tx, listing.key, "catalog_media_variants",
+                               {"media_id": listing.photo_id, "variant": name})
+    return True

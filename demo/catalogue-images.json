@@ -1729,7 +1729,7 @@
       "checked_on": "2026-11-30",
       "source_repository": "Wikimedia Commons",
       "planned_local_path": "web/public/demo/watches/catalogue/longines-legend-diver-bronze.jpg",
-      "changes": "Oriented, metadata removed, aspect-preserving resize to at most 1200 pixels; JPEG re-encoded.",
+      "changes": "Cropped below the watch to leave out the box's printed logo, oriented, metadata removed, aspect-preserving resize to at most 1200 pixels; JPEG re-encoded.",
       "credit": "Longines Legend Diver Bronze - Minzoblate, CC BY-SA 4.0, via Wikimedia Commons",
       "source_evidence": "Exact Wikimedia Commons file-page author and license checked 2026-11-30; demo/catalogue-license-evidence.json.",
       "share_alike_required": true,
@@ -1737,11 +1737,11 @@
       "resolved_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Wikipedia-DE-Longines-Legend-Diver-Bronze-1024.jpg/960px-Wikipedia-DE-Longines-Legend-Diver-Bronze-1024.jpg",
       "source_sha256": "57aac0e7d5ee643c7c9a081efb60a2275f77cca0d3e36129f2ed9fa1dfa42161",
       "source_bytes": 227225,
-      "local_sha256": "4f0aca36c63ea39754ef741e5bed1e88de5709ba1fdb4e47c187ac7f0f845688",
-      "local_bytes": 192181,
+      "local_sha256": "daff9984aa6184a00cc9f78a4fb468551db0e480d476f7d207ced9b22ba724a8",
+      "local_bytes": 167025,
       "local_dimensions": [
-        840,
-        1200
+        960,
+        1000
       ],
       "local_url": "/demo/watches/catalogue/longines-legend-diver-bronze.jpg",
       "derivative_license": "CC BY-SA 4.0",

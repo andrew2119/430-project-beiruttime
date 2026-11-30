@@ -12,6 +12,8 @@ class State:
         self.auctions={}
         self.histories={}
         self.orders_unavailable=False;self.auction_unavailable=False;self.identity_unavailable=False;self.credits_unavailable=False
+        # Fields each credit leaves out or changes, as Media's projection of a stored credit can.
+        self.credit_changes={}
         self.order_states={};self.revoked_businesses=set();self.business_capabilities={}
         for index,row in enumerate(rows):
             if row['facts']['sale_mode']!='auction':continue
@@ -49,7 +51,7 @@ class State:
         parts=request.url.path.split('/')
         row=self.rows.get(parts[3])if len(parts)==5 and parts[1:3]==['v1','listings']and parts[4]=='photo-credits'else None
         if row is None:return httpx.Response(404)
-        return httpx.Response(200,json={'items':[{'asset_id':asset,'credit':credit()}for asset in row['photo_ids']]})
+        return httpx.Response(200,json={'items':[{'asset_id':asset,'credit':{**credit(),**self.credit_changes}}for asset in row['photo_ids']]})
 
     def auction(self, request):
         if self.auction_unavailable:return httpx.Response(503)

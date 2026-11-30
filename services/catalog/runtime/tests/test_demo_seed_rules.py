@@ -25,6 +25,8 @@ from modules.listings import deploy_seed as drafts
 from modules.listings.handoff import REASONS, Handoff, admitted, fields, receive
 from modules.media import deploy_seed as photos
 from modules.media.images import attribution_matches, embed_attribution, normalize
+from modules.media.routes import credit_projection
+from modules.discovery.dependencies import Credit
 
 LISTINGS = Path(__file__).resolve().parents[2] / "modules" / "listings"
 RECEIPT = LISTINGS / "migrations" / "L03_0003_demo_seed.sql"
@@ -577,3 +579,14 @@ def test_the_catalogue_is_exactly_the_published_list_and_every_watch_is_complete
         shown = " ".join([watch["brand"], watch["model"], watch["reference"], value.condition])
         assert not re.search(r"\b(sample|demo|course)\b", shown, re.IGNORECASE), watch["item"]
     assert len({watch["item"] for watch in demo_catalogue.WATCHES}) == len(demo_catalogue.WATCHES)
+
+
+def test_every_demo_photo_credit_reads_on_the_watch_page_in_plain_dashes():
+    # The watch page reads each photo's credit as Media projects it; one it cannot read hides the whole gallery.
+    root = Path(__file__).resolve().parents[4]
+    for name in ("images-manifest.json", "catalogue-images.json"):
+        for asset in json.loads((root / "demo" / name).read_text(encoding="utf-8"))["assets"]:
+            Credit.model_validate(credit_projection(asset))
+            for field in ("title", "author", "credit", "changes", "alt_en", "alt_ar"):
+                assert "\u2013" not in asset[field] and "\u2014" not in asset[field], (asset["id"], field)
+

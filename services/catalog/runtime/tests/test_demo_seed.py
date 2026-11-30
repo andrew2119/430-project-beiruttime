@@ -91,6 +91,7 @@ def drafts_counts(**counts):
 def photo_counts(**counts):
     return {
         "attached": 0,
+        "refreshed": 0,
         "unchanged": 0,
         "photos_waiting": 0,
         "published": 0,
@@ -1196,7 +1197,7 @@ async def test_a_hung_photo_step_never_holds_up_the_pre_deploy_step(database_own
     assert step.returncode == 0, step.stderr
     assert (
         "DEMO SEED L03.media: attached=6 busy=0 invalid=0 mismatched=0 orders_waiting=0 photos_waiting=0 published=0 "
-        "stale=0 unchanged=0 unkeyed=0 waiting=0 withdrawn=0\n"
+        "refreshed=0 stale=0 unchanged=0 unkeyed=0 waiting=0 withdrawn=0\n"
     ) in step.stderr
     assert "DEMO SEED seed: complete\n" in step.stderr
 
@@ -1369,4 +1370,62 @@ async def test_a_catalogue_watch_is_published_only_once_orders_registers_it_and_
     after = await contents(database_owner_url)
     assert set(after) == set(seeded) - set(record)
     assert unchanged(after, seeded)
+    assert await ledger(database_owner_url) == {}
+
+
+async def test_a_corrected_catalogue_photo_or_credit_replaces_the_stored_one_on_the_next_deploy(
+    database_owner_url, catalogued, orders, monkeypatch
+):
+    settings = seed_settings(database_owner_url)
+    offer, buy_now = catalogued["c001"], catalogued["c002"]
+    assert (await demo_seed.apply(settings))["L03.media"] == photo_counts(attached=8, orders_waiting=2)
+    async with owner_connection(database_owner_url) as conn:
+        born = dict(await conn.fetch("SELECT id,created_at FROM catalog_media"))
+    # In the repository, one credit line loses a long dash and the other watch's photo is swapped for another
+    # credited file.
+    root = Path(os.environ["BT_DEMO_ROOT"])
+    manifest = root / "catalogue-images.json"
+    corrected, swapped = json.loads(manifest.read_text())["assets"]
+    corrected["credit"] = "Synthetic catalogue fixture - corrected, CC0 1.0"
+    swapped.update(file="catalogue/swapped.jpg", source_url="https://example.test/swapped")
+    output = io.BytesIO()
+    Image.new("RGB", (480, 640), (200, 60, 60)).save(output, "JPEG")
+    text = (
+        f"Author: {swapped['author']}\nSource: {swapped['source_url']}\n"
+        f"License: {swapped['license_url']}\nLicense name: {swapped['license']}\n"
+    ).encode()
+    content = output.getvalue()
+    content = content[:2] + b"\xff\xfe" + (len(text) + 2).to_bytes(2, "big") + text + content[2:]
+    (root / "watches" / swapped["file"]).write_bytes(content)
+    swapped["local_sha256"] = hashlib.sha256(content).hexdigest()
+    manifest.write_text(json.dumps({"assets": [corrected, swapped]}))
+    # The next deploy rewrites exactly those two stored photos in place and leaves the other six.
+    assert await demo_seed.apply(settings) == {
+        "L03.listings": drafts_counts(kept=8),
+        "L03.media": photo_counts(refreshed=2, unchanged=6, orders_waiting=2),
+    }
+    async with owner_connection(database_owner_url) as conn:
+        assert dict(await conn.fetch("SELECT id,created_at FROM catalog_media")) == born
+        for listing, asset in ((offer, corrected), (buy_now, swapped)):
+            media = await conn.fetchrow("SELECT * FROM catalog_media WHERE id=$1", listing.photo_id)
+            assert (json.loads(media["credit"]), media["content_hash"]) == (asset, asset["local_sha256"])
+            gallery = await conn.fetchrow("SELECT photo_ids,cover_id FROM catalog_listings WHERE id=$1", listing.id)
+            assert (gallery["photo_ids"], gallery["cover_id"]) == ([listing.photo_id], listing.photo_id)
+            variants = await conn.fetch(
+                "SELECT variant,width,height,content FROM catalog_media_variants WHERE media_id=$1", listing.photo_id
+            )
+            assert {row["variant"] for row in variants} == {"thumb", "card", "detail"}
+            assert all(asset["credit"].encode() in row["content"] for row in variants)
+        detail = await conn.fetchrow(
+            "SELECT width,height FROM catalog_media_variants WHERE media_id=$1 AND variant='detail'", buy_now.photo_id
+        )
+        assert (detail["width"], detail["height"]) == (480, 640)
+    # A rerun finds nothing more to change, and removal still takes every row the seed wrote.
+    assert await demo_seed.apply(settings) == {
+        "L03.listings": drafts_counts(kept=8),
+        "L03.media": photo_counts(unchanged=8, orders_waiting=2),
+    }
+    record = await ledger(database_owner_url)
+    monkeypatch.setenv(demo_seed.SWITCH, demo_seed.REMOVE_VALUE)
+    assert await demo_seed.apply(settings) == {"remove": {"removed": len(record), "kept": 0}}
     assert await ledger(database_owner_url) == {}

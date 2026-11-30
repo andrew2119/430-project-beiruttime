@@ -62,6 +62,8 @@ def photo(source, asset, variant, credit=None):
     caption=None
     if credit:
         caption=' · '.join(part for part in (credit.credit,credit.source_url,credit.license,credit.license_url,credit.changes)if part)
+        # Credits stored before the plain-dash rule may still join a title and its author with a long dash.
+        caption=caption.replace('\u2014','-').replace('\u2013','-')
     return Photo(id=str(asset),url=f'/api/web/v1/catalog/v1/listings/{source.id}/photos/{asset}/{variant}',alt=(credit.alt_en if credit and credit.alt_en else title(source)),alt_ar=(credit.alt_ar if credit and credit.alt_ar else title(source)),credit=caption)
 
 
