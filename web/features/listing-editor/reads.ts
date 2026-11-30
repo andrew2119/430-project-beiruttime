@@ -4,7 +4,8 @@ import { listingApiFor } from "./api";
 
 /**
  * A seller's own listings, newest first, asked one page at a time. Private, so only the open page asks;
- * every later page continues from the cursor the previous page returned.
+ * every later page continues from the cursor the previous page returned. Fresh "now": the seller creates,
+ * edits, publishes and removes listings on other pages, so coming back to the list always asks again.
  */
 export const sellerListingsPagesRead = definePagedRead({
   key: (fingerprint: string | null, organization: string | null) => ["listing-editor.listings.v1", fingerprint, organization],
@@ -13,5 +14,5 @@ export const sellerListingsPagesRead = definePagedRead({
   first: undefined as string | undefined,
   next: (last: Page) => last.next_cursor ?? undefined,
   warm: "open-only",
-  fresh: "list",
+  fresh: "now",
 });
