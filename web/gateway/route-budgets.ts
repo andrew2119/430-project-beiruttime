@@ -207,6 +207,10 @@ export const routeBudgets: readonly RouteBudget[] = [
   // in a read-only transaction. Detail reads the listing in one pool command.
   ['catalog', 'GET', '/v1/seller/listings', catalogCallMs + transactionMs(2) + localWorkMs],
   ['catalog', 'GET', '/v1/seller/listings/:id', catalogCallMs + pooledReadMs + localWorkMs],
+  // dealer-import/routes checks the dealer four times (principal and official
+  // business each) and writes up to 1,000 drafts in one transaction.
+  ['catalog', 'POST', '/v1/seller/imports', 8 * catalogCallMs + 60_000 + localWorkMs],
+  ['catalog', 'GET', '/v1/seller/imports/:id', 2 * catalogCallMs + pooledReadMs + localWorkMs],
   // listings/routes save resolves Identity, then takes the advisory and listing
   // locks, checks replay, updates the draft, emits one outbox row and saves replay.
   ['catalog', 'PUT', '/v1/seller/listings/:id', catalogCallMs + transactionMs(6) + localWorkMs],
