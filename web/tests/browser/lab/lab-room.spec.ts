@@ -2,7 +2,7 @@ import {expect,test,type Page} from '@playwright/test';
 
 /*
  * The demo Lab never sits on the page. With the Lab on (the demo copy, BT_DEMO_LAB=on), neither
- * the how to try it panel nor the Lab's launch row may cover a menu item, a card, a link or button
+ * the how to try it panel nor the Lab's launch row, nor the Lab tools bar once opened, may cover a menu item, a card, a link or button
  * of the page, or the footer line, at the top of a page or scrolled to its end, at 1440 and 390,
  * in English and Arabic. The pages are the two the class starts on: the watches list and the
  * kit page the professor's link opens.
@@ -73,27 +73,41 @@ async function checkBothEnds(page:Page){
  expect(await covers(page),'nothing at the end of the page sits under the Lab').toEqual([]);
 }
 
+/** Opens the Lab tools bar from the Lab button, as the presenter does. */
+async function openTools(page:Page){
+ await page.locator('.lab-launcher').click();
+ await expect(page.locator('.lab-bar'),'the Lab tools bar shows').toBeVisible();
+}
+
 const WIDTHS=[1440,390] as const;
 for(const locale of ['en','ar'] as const)for(const width of WIDTHS){
  const size={width,height:width===390?844:900};
 
- test(`the Lab covers nothing on the watches list in ${locale} at ${width}`,async({page},info)=>{
-  await page.setViewportSize(size);
-  await serve(page);
-  await page.goto(`/${locale}/watches`);
-  await expect(page.locator('.discovery-listing').first()).toBeVisible();
-  await checkBothEnds(page);
-  await page.screenshot({path:info.outputPath(`lab-room-watches-${locale}-${width}.png`),animations:'disabled'});
- });
+ // Closed, then with the Lab tools bar opened from the Lab button: on first load, before any
+ // scroll, and at the end of the page.
+ for(const tools of [false,true]){
+  const named=tools?' with the Lab tools open':'',file=tools?'-tools':'';
 
- test(`the Lab covers nothing on the kit page in ${locale} at ${width}`,async({page},info)=>{
-  await page.setViewportSize(size);
-  await serve(page);
-  await page.goto(`/${locale}/sample-tabs#set=demo`);
-  await expect(page.locator('[data-sample-kit="demo"] .bt-card').first()).toBeVisible();
-  await checkBothEnds(page);
-  await page.screenshot({path:info.outputPath(`lab-room-kit-${locale}-${width}.png`),animations:'disabled'});
- });
+  test(`the Lab covers nothing on the watches list${named} in ${locale} at ${width}`,async({page},info)=>{
+   await page.setViewportSize(size);
+   await serve(page);
+   await page.goto(`/${locale}/watches`);
+   await expect(page.locator('.discovery-listing').first()).toBeVisible();
+   if(tools)await openTools(page);
+   await checkBothEnds(page);
+   await page.screenshot({path:info.outputPath(`lab-room-watches${file}-${locale}-${width}.png`),animations:'disabled'});
+  });
+
+  test(`the Lab covers nothing on the kit page${named} in ${locale} at ${width}`,async({page},info)=>{
+   await page.setViewportSize(size);
+   await serve(page);
+   await page.goto(`/${locale}/sample-tabs#set=demo`);
+   await expect(page.locator('[data-sample-kit="demo"] .bt-card').first()).toBeVisible();
+   if(tools)await openTools(page);
+   await checkBothEnds(page);
+   await page.screenshot({path:info.outputPath(`lab-room-kit${file}-${locale}-${width}.png`),animations:'disabled'});
+  });
+ }
 
  test(`the how to try it panel shrinks and opens again in one click in ${locale} at ${width}`,async({page})=>{
   await page.setViewportSize(size);
