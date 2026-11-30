@@ -23,6 +23,8 @@ for (const locale of ['en', 'ar'] as const) {
       const words = WORDS[locale];
       await page.setViewportSize(size);
       await serveCatalog(page, [listing(1), listing(2), listing(3)]);
+      // No route is fetched ahead of the click, so following the link while offline always falls back to a full page load.
+      await page.route('**/*', (route) => route.request().headers()['next-router-prefetch'] ? route.abort() : route.fallback());
       await page.goto(`/${locale}/help`);
       await page.evaluate(async () => {
         const workers = navigator.serviceWorker; await workers.ready;
