@@ -48,13 +48,9 @@
 .le-panel > p { margin-block-end:var(--ds-space-4); }
 .le-panel fieldset { padding:0; margin:0; border:0; min-inline-size:0; }
 .le-panel label:not(.ui-check) { display:flex; min-inline-size:0; flex-direction:column; gap:var(--bt-space-2); color:var(--bt-foreground); font-size:var(--bt-text-small); font-weight:var(--bt-weight-strong); line-height:var(--bt-leading-body); overflow-wrap:anywhere; }
-/* Calm field variant of the shared controls. */
-.le-panel :is(.ui-input,.ui-textarea,.ui-select) { inline-size:100%; min-inline-size:0; border:var(--bt-border-width) solid var(--bt-input); border-radius:var(--bt-radius-lg); background:var(--bt-card); color:var(--bt-card-foreground); font-size:var(--bt-text-body); font-weight:400; line-height:var(--bt-leading-body); }
-.le-panel .ui-input { block-size:auto; min-block-size:var(--bt-hit-target); }
-/* Editable text keeps the phone zoom floor on narrow OR coarse-primary input, like the shared field. */
-@media (max-width:48rem),(pointer:coarse) { .le-panel :is(.ui-input,.ui-textarea,.ui-select) { font-size:max(1rem,16px); } }
-.le-panel :is(.ui-input,.ui-textarea):hover { border-color:color-mix(in oklab,var(--ring) 50%,var(--input)); }
-.le-panel :is(.ui-input,.ui-textarea):focus-visible { border-color:var(--ring); }
+/* Text fields come from the shared field; the older select still drawn here gets the same edge, size and 16px floor. */
+.le-panel .ui-select { inline-size:100%; min-inline-size:0; border:var(--bt-border-width) solid var(--bt-input); border-radius:var(--bt-radius-lg); background:var(--bt-card); color:var(--bt-card-foreground); font-size:var(--bt-text-body); font-weight:400; line-height:var(--bt-leading-body); }
+@media (max-width:48rem),(pointer:coarse) { .le-panel .ui-select { font-size:max(1rem,16px); } }
 .le-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-space-4) var(--ds-space-3); }
 .le-full { grid-column:1/-1; }
 .le-panel .le-check { margin-block:var(--ds-space-2); }

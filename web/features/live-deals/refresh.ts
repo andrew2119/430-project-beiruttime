@@ -11,8 +11,7 @@ const own = (key: ReadKey): ReadKey => {
 
 /** The page reads that show a watch, whichever page is open. */
 const showsWatch = (key: ReadKey, listingId: string) =>
-  (key[0] === 'discovery' && key[1] === 'public' && key[3] === listingId)
-  || (['discovery.watch.v1', 'discovery.auction.v1'].includes(String(key[0])) && key[1] === listingId)
+  (['discovery.watch.v1', 'discovery.auction.v1'].includes(String(key[0])) && key[1] === listingId)
   || (['l08-watch', 'l08-listing-availability', 'listing-auction'].includes(String(key[0])) && key[1] === listingId)
   || (key[0] === 'l14' && ['offer-source', 'offer-availability', 'watch-offer'].includes(String(key[1])) && key[2] === listingId);
 

@@ -19,6 +19,12 @@ function useSellerRead(id:string,page:number) {
  return {...query,refetch:()=>{void query.refetch();}};
 }
 afterEach(()=>vi.unstubAllGlobals());
+/** The tab's session storage, where the read reference is kept instead of the address. */
+function tabStorage() {
+ const store=new Map<string,string>();
+ vi.stubGlobal('sessionStorage',{getItem:(key:string)=>store.get(key)??null,setItem:(key:string,value:string)=>{store.set(key,value);},removeItem:(key:string)=>{store.delete(key);}});
+ return store;
+}
 it('keeps the same pending read across an in-place locale change and retries, then clears changed scope',async()=>{
  const scope=createReadScope('test-public');
  shared.scope=scope;
@@ -27,6 +33,7 @@ it('keeps the same pending read across an in-place locale change and retries, th
  vi.stubGlobal('document',document);
  vi.stubGlobal('window',{...document.defaultView,addEventListener:(name:string,callback:()=>void)=>listeners.set(name,callback),removeEventListener:(name:string)=>listeners.delete(name)});
  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const kept=tabStorage();
  const replies:((value:unknown)=>void)[]=[];
  transport.request.mockReset();
  transport.request.mockImplementation(()=>new Promise(resolve=>replies.push(resolve)));
@@ -43,7 +50,9 @@ it('keeps the same pending read across an in-place locale change and retries, th
  expect(operation).toMatch(/^[a-zA-Z0-9-]{1,80}$/);
  await act(async()=>root.render(<QueryClientProvider client={scope.client}><Read locale="ar"/></QueryClientProvider>));
  expect(transport.request).toHaveBeenCalledTimes(1);
- expect(new URL(window.location.href).searchParams.get('profile_read')).toBe(operation);
+ // The reference is kept for the tab; the address is left exactly as it was.
+ expect(window.location.href).toBe('https://example.test/en/sellers/seller-1?filter=watch#listings');
+ expect(kept.get('bt:profile-read:seller-1:1')).toBe(operation);
  expect(options.signal.aborted).toBe(false);
  expect(current!.isPending).toBe(true);
  await act(async()=>{replies[0]({...source,operation_id:operation});await new Promise(resolve=>setTimeout(resolve,10));});
@@ -70,10 +79,12 @@ it('reuses the public read reference after a document remount',async()=>{
  const scope=createReadScope('test-public');
  shared.scope=scope;
  const document=new DocumentHost();
+ // An old address still carrying the reference: it is read once, then the address is cleaned.
  document.defaultView.location.href='https://example.test/ar/sellers/seller-1?profile_read=read-retained';
  vi.stubGlobal('document',document);
  vi.stubGlobal('window',{...document.defaultView,addEventListener:()=>{},removeEventListener:()=>{}});
  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ tabStorage();
  transport.request.mockReset();
  transport.request.mockImplementation(()=>new Promise(()=>{}));
  function Read() {useSellerRead('seller-1',1);return null;}
@@ -81,7 +92,29 @@ it('reuses the public read reference after a document remount',async()=>{
   const root=createRoot(new Element('div',document) as unknown as HTMLElement);
   await act(async()=>root.render(<QueryClientProvider client={scope.client}><Read/></QueryClientProvider>));
   expect(new URL(transport.request.mock.calls[visit][0],'https://example.test').searchParams.get('operation_id')).toBe('read-retained');
+  expect(window.location.href).toBe('https://example.test/ar/sellers/seller-1');
   await act(async()=>root.unmount());
  }
+ scope.clear();
+});
+
+it('never writes the read reference into a bare seller address',async()=>{
+ const scope=createReadScope('test-public');
+ shared.scope=scope;
+ const document=new DocumentHost();
+ document.defaultView.location.href='https://example.test/en/sellers/seller-1';
+ vi.stubGlobal('document',document);
+ vi.stubGlobal('window',{...document.defaultView,addEventListener:()=>{},removeEventListener:()=>{}});
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ tabStorage();
+ transport.request.mockReset();
+ transport.request.mockImplementation(()=>new Promise(()=>{}));
+ function Read() {useSellerRead('seller-1',1);return null;}
+ const root=createRoot(new Element('div',document) as unknown as HTMLElement);
+ await act(async()=>root.render(<QueryClientProvider client={scope.client}><Read/></QueryClientProvider>));
+ expect(transport.request).toHaveBeenCalledTimes(1);
+ expect(window.location.href).toBe('https://example.test/en/sellers/seller-1');
+ expect(document.defaultView.history.replaceState).not.toHaveBeenCalled();
+ await act(async()=>root.unmount());
  scope.clear();
 });
