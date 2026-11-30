@@ -5,10 +5,11 @@ import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
 
 /**
  * A shop's seller page is published under the business on some records and under the listing account on others.
- * Every link to a seller page asks which one exists, so it never opens "This seller has no public page".
+ * Every link to a seller page asks Identity which one exists, so it never opens "This seller has no public page".
+ * The one question always answers, so the page never makes a read it expects to be refused.
  * No answer, or no page under either, means no link.
  */
-/** The watch states both ids, so the stated page is asked first and the listing account's page second. */
+/** The watch states both ids, so one question names whichever has a page, the stated one first. */
 export function useWatchSellerPage(seller: WatchDetail['seller']|undefined, enabled: boolean) {
   const stated=seller?.profile_id??(seller?.kind==='private'?seller.id:null);
   const account=stated&&seller?.id&&seller.id!==stated?seller.id:null;

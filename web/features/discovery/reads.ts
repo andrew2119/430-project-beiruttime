@@ -1,4 +1,3 @@
-import { ApiError } from '@/lib/api/client';
 import { authenticatedRequest } from '@/features/identity/session';
 import { definePageRead } from '@/lib/page-speed/definition';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
@@ -32,25 +31,24 @@ export const historyRead = definePageRead({
   ask:(signal,id:string,listingRevision:number,revision:number,cursor:string)=>discoveryApi.history(id,cursor,listingRevision,revision,signal),
 });
 
-/** A refusal is Identity's answer that there is no page; any other failure is no answer at all. */
-async function published(id:string,signal:AbortSignal) {
-  try {return (await discoveryApi.sellerPage(id,signal)).state === 'ready';}
-  catch (error) {if (error instanceof ApiError && error.status === 403) return false;throw error;}
+/** Identity answers which of the given ids has a public seller page, or none; an id it has no page for is never refused. */
+async function pageOf(ids:{business?:string;account?:string},signal:AbortSignal) {
+  return (await discoveryApi.sellerPage(ids,signal)).id;
 }
-/** Which of a watch's two seller ids has a public page: the stated one first, the listing account second. */
+/** Which of a watch's two seller ids has a public page, in one question: the stated one first, the listing account second. */
 export const sellerPageRead = definePageRead({
-  key:(stated:string,account:string)=>['discovery.seller-page.v1',stated,account], warm:'safe', fresh:'now',
-  ask:async(signal,stated:string,account:string)=>{for (const id of [stated,account]) if (await published(id,signal)) return id;return null;},
+  key:(stated:string,account:string)=>['discovery.seller-page.v2',stated,account], warm:'safe', fresh:'now',
+  ask:(signal,stated:string,account:string)=>pageOf({business:stated,account},signal),
 });
 /** A follow keeps only the listing account, so the business is read from one of that account's watches on sale. */
 export const followedSellerPageRead = definePageRead({
-  key:(account:string)=>['discovery.followed-seller-page.v1',account], warm:'safe', fresh:'now',
+  key:(account:string)=>['discovery.followed-seller-page.v2',account], warm:'safe', fresh:'now',
   ask:async(signal,account:string):Promise<string|null>=>{
-    if (await published(account,signal)) return account;
+    if (await pageOf({account},signal)) return account;
     const listing = (await discoveryApi.sellerListings(account,'',signal,1)).items[0];
     if (!listing) return null;
     const business = (await discoveryApi.detail(listing.id,signal)).seller.profile_id;
-    return business && business !== account && await published(business,signal) ? business : null;
+    return business && business !== account ? await pageOf({business},signal) : null;
   },
 });
 /** The signed-in buyer's own workspace. Private, so it is asked only when a page that shows it opens. */
