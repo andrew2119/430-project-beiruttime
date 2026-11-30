@@ -811,8 +811,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L408';
-const LPAGES = [['watch', null], ['watches', '/watches']];
+const LANDING = 'L410';
+const LPAGES = [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']];
 for (const [name, path] of LPAGES) {
     await journey('L', name, async (page, all) => {
         const facts = all[name] = {};
@@ -850,6 +850,39 @@ for (const [name, path] of LPAGES) {
                 inHtml: document.documentElement.outerHTML.includes('lab-launcher')};
         });
         await picture(page, 'L', `${LANDING.toLowerCase()}-${name}`);
+        if (LANDING === 'L410') {
+            await page.locator('.live-auction').first().waitFor({timeout: 15000}).catch(() => {});
+            await page.waitForTimeout(1500);
+            facts.auction = await page.evaluate(() => {
+                const card = document.querySelector('.live-auction');
+                if (!card) return null;
+                const word = card.querySelector('.bt-status-word');
+                const ws = word ? getComputedStyle(word) : null;
+                const rest = card.querySelector('.bt-growing-list-rest');
+                const more = card.querySelector('.bt-growing-list-more');
+                const r = card.getBoundingClientRect();
+                return {word: word ? word.innerText : null, wordHue: word && word.dataset.hue, wordBg: ws && ws.backgroundColor, wordBorder: ws && ws.borderRadius,
+                    dot: !!card.querySelector('.bt-status-word-dot'), pills: card.querySelectorAll('.live-auction-stats [class*=badge]').length,
+                    shown: [...card.querySelectorAll('.bt-growing-list > .bt-growing-list-entries .live-auction-history-row')].map((row) => row.innerText.replace(/\s+/g, ' ')),
+                    restCount: card.querySelectorAll('.bt-growing-list-rest .live-auction-history-row').length,
+                    more: more ? more.innerText : null, rows: card.querySelectorAll('.live-auction-history-row').length,
+                    history: (card.querySelector('.live-auction-history') || {}).innerText?.slice(0, 400), stats: (card.querySelector('.live-auction-stats') || {}).innerText,
+                    width: Math.round(r.width), right: Math.round(r.right), left: Math.round(r.left), vw: innerWidth};
+            });
+            if (facts.auction) {
+                const card = page.locator('.live-auction').first();
+                await card.scrollIntoViewIfNeeded().catch(() => {});
+                await card.screenshot({path: join(out, `shots/L-${LANDING.toLowerCase()}-${name}-card.jpg`), type: 'jpeg', quality: 80}).then(() => rows.L.shots.push(`shots/L-${LANDING.toLowerCase()}-${name}-card.jpg`)).catch((e) => { facts.cardShot = String(e).slice(0, 120); });
+                const more = card.locator('.bt-growing-list-more');
+                if (await more.count()) {
+                    await more.click(); await page.waitForTimeout(800);
+                    facts.opened = await page.evaluate(() => { const rest = document.querySelector('.bt-growing-list-rest'); const st = rest && getComputedStyle(rest);
+                        return rest ? {h: rest.clientHeight, sh: rest.scrollHeight, overflowY: st.overflowY, maxH: st.maxHeight, rows: rest.querySelectorAll('.live-auction-history-row').length} : null; });
+                    await card.screenshot({path: join(out, `shots/L-${LANDING.toLowerCase()}-${name}-open.jpg`), type: 'jpeg', quality: 80}).then(() => rows.L.shots.push(`shots/L-${LANDING.toLowerCase()}-${name}-open.jpg`)).catch(() => {});
+                }
+            }
+            facts.overflow = await overflow(page);
+        }
         if (name === 'watch' && LANDING === 'L408') {
             facts.profileReads = bad.filter((line) => line.includes('public-profiles'));
             const link = page.locator('a').filter({hasText: /see this seller|view seller|seller page|صفحة البائع/i}).first();
