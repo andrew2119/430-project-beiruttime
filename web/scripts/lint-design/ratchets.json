@@ -214,9 +214,6 @@
       "web/features/fraud-signals/view.tsx": {
         "flat-action": 4
       },
-      "web/features/help-policies/view.tsx": {
-        "flat-action": 2
-      },
       "web/features/identity/account-view.tsx": {
         "flat-action": 7
       },
@@ -309,12 +306,6 @@
       "web/features/movement-option/view.tsx": {
         "flat-action": 10
       },
-      "web/features/offers/page.tsx": {
-        "flat-action": 10
-      },
-      "web/features/offers/watch-slot.tsx": {
-        "flat-action": 1
-      },
       "web/features/order-timeline/view.tsx": {
         "flat-action": 8
       },
@@ -328,9 +319,6 @@
       "web/features/pricing/assessed-page.tsx": {
         "flat-action": 5,
         "root-import": 1
-      },
-      "web/features/pricing/quote-shared.tsx": {
-        "flat-action": 2
       },
       "web/features/private-inspection/view.tsx": {
         "flat-action": 11
