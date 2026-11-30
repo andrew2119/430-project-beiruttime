@@ -10,7 +10,7 @@ import { usePageRead } from '@/lib/page-speed/read';
 import type { ImportResult } from '@contracts/contracts-catalog/dealer-import';
 import { copy } from './copy';
 import { ApiError } from '@/lib/api/client';
-import { namesRead } from './read';
+import { businessNamesRead } from '../authorized-work/read';
 import { recovery } from './recovery';
 
 const HEADINGS='brand,model,reference,year,condition,location,price_usd,serial';
@@ -22,9 +22,9 @@ export function DealerImport() {
  // Only the dealer businesses this person belongs to, and a linked one only when it is one of them.
  const businesses=session?.principal.organization_grants.filter(grant=>grant.roles.includes('dealer')).map(grant=>grant.organization_id) ?? [];
  const organization=businesses.includes(asked)?asked:businesses.length===1?businesses[0]:'';
- const names=usePageRead(businesses.length?namesRead(businesses.join(',')):null);
+ const names=usePageRead(businesses.length?businessNamesRead(businesses.join(',')):null);
  // A business goes by its public name, or by its place in the list; its reference is never shown.
- const name=(id:string)=>{const found=names.data?.find(item=>item?.id===id)?.public_name;return found?businessLabel(found,locale):`${t.business} ${formatNumber(businesses.indexOf(id)+1,locale)}`;};
+ const name=(id:string)=>{const found=names.data?.[id];return found?businessLabel(found,locale):`${t.business} ${formatNumber(businesses.indexOf(id)+1,locale)}`;};
  const returnTo='/seller/import'+(asked?'?organization_id='+encodeURIComponent(asked):'');
  return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
  {!session

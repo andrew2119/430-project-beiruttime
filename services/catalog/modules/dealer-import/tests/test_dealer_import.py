@@ -1,4 +1,5 @@
 """A dealer's pasted list becomes private drafts, on an isolated Catalog database."""
+import asyncio
 from pathlib import Path
 from uuid import uuid4
 
@@ -85,6 +86,37 @@ async def test_a_dealers_list_becomes_private_drafts_once(database_access):
             await value.aclose()
         await pool.close()
         await owner.close()
+
+
+@pytest.mark.asyncio
+async def test_going_back_waits_on_listings_before_it_touches_the_import_tables(database_owner_url):
+    publisher = await asyncpg.connect(database_owner_url)
+    remover = await asyncpg.connect(database_owner_url)
+    removal = None
+    try:
+        transaction = publisher.transaction()
+        await transaction.start()
+        await publisher.execute('LOCK TABLE catalog_listings IN ROW EXCLUSIVE MODE')
+        removal = asyncio.create_task(
+            remover.execute((MODULE / 'downgrade/L20_0001_dealer_import.sql').read_text()))
+        for _ in range(100):
+            if await publisher.fetchval(
+                    "SELECT count(*) FROM pg_locks WHERE NOT granted AND relation='catalog_listings'::regclass"):
+                break
+            await asyncio.sleep(0.05)
+        else:
+            pytest.fail('removal never waited for listings')
+        # Publishing still reads the serials, so neither side waits on the other.
+        await publisher.execute("SET LOCAL lock_timeout='2s'")
+        assert await publisher.fetchval('SELECT count(*) FROM catalog_dealer_import_serials') == 0
+        await transaction.commit()
+        await removal
+        assert await publisher.fetchval("SELECT to_regclass('catalog_dealer_import_serials')") is None
+    finally:
+        if removal and not removal.done():
+            removal.cancel()
+        await publisher.close()
+        await remover.close()
 
 
 @pytest.mark.asyncio

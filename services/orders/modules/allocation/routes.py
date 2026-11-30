@@ -281,13 +281,16 @@ async def orders(request: Request, actor=Depends(principal)):
     selected = actor.actor.organization_id
     if selected is not None:
         require_order_read(actor, selected)
+    # A reader that wants one kind asks for it, so the newest 100 are not filled by the others.
     rows = await request.app.state.pool.fetch(
         """SELECT * FROM l08_orders WHERE currency='USD' AND (
         ($2::uuid IS NULL AND (buyer_id=$1 OR (seller_id=$1 AND organization_id IS NULL)))
         OR ($2::uuid IS NOT NULL AND organization_id=$2))
+        AND ($3::text IS NULL OR order_kind=$3)
         ORDER BY created_at DESC,id LIMIT 100""",
         actor.actor.subject_id,
         selected,
+        request.query_params.get("order_kind"),
     )
     return {"items": [order_view(row) for row in rows]}
 
@@ -418,7 +421,8 @@ async def custody_receipt(receipt_id: UUID, request: Request, actor=Depends(prin
     if selected.actor.subject_id != actor.actor.subject_id:
         raise AccessDenied("Identity scope changed")
     allowed = False
-    for permission in ("orders.intake", "intake.read", "intake.write", "business.records.read"):
+    # A member who works jobs records the arrival, so the same member can name its receipt on an intake.
+    for permission in ("orders.intake", "intake.read", "intake.write", "business.records.read", "business.jobs.write"):
         try:
             require_scope(selected, permission, fact["organization_id"])
             allowed = True

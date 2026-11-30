@@ -1,8 +1,14 @@
 -- Removes dealer import while no watch has been imported. Once drafts exist the
 -- tables and the private guard stay: switch the module off instead.
--- One block, so the tables are locked from the check until they are gone.
+-- One block, so the tables are locked from the check until they are gone. It
+-- takes the migration runner's lock, then the tables in the order publishing and
+-- importing take them: listings first.
 DO $$
 BEGIN
+ PERFORM pg_advisory_xact_lock(1920261104);
+ IF to_regclass('catalog_listings') IS NOT NULL THEN
+   LOCK TABLE catalog_listings IN ACCESS EXCLUSIVE MODE;
+ END IF;
  IF to_regclass('catalog_dealer_imports') IS NOT NULL THEN
    LOCK TABLE catalog_dealer_imports IN ACCESS EXCLUSIVE MODE;
  END IF;
