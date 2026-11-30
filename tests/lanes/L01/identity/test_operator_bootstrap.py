@@ -67,3 +67,16 @@ async def test_the_first_operator_may_read_audit_references_at_platform_level(da
         assert 'audit.references.read' in grants[0]['permissions']
     finally:
         await pool.close()
+
+
+@pytest.mark.asyncio
+async def test_the_first_operator_may_review_and_hide_listing_questions(database_url):
+    pool = await asyncpg.create_pool(database_url, min_size=1, max_size=1)
+    try:
+        subject = await account(pool, 'first@example.test')
+        await bootstrap(pool, 'first@example.test', 'Initial local operator authorization')
+        grants = await pool.fetch('SELECT organization_id, role, permissions FROM identity_access_grants WHERE subject_id=$1', subject)
+        assert [(grant['organization_id'], grant['role']) for grant in grants] == [(None, 'operator')]
+        assert 'listing-questions.moderate' in grants[0]['permissions']
+    finally:
+        await pool.close()

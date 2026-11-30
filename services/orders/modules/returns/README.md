@@ -19,3 +19,18 @@ refund status bound to the received operation, using the single financial journa
 and its cumulative reserved/confirmed refund ceiling. This module cannot execute
 money or infer confirmation from a refund decision. Private reasons/receipts never
 enter its handoff. Apply access-controlled retention to this private database.
+
+## Registered return record
+
+`routes.py` and its migration serve a business sale whose watch the shop has handed to the buyer.
+The buyer asks with a reason.
+The operator assigned to the order, never its buyer, permits or declines it with a recorded reason.
+A return is asked or permitted only while the payment is still fully held, because nothing here recovers money already sent.
+Someone other than the buyer records the watch coming back.
+Business staff who handle stock record the watch coming back.
+A wrong watch, a missing accessory or a condition problem leaves the return unresolved until a complete receipt is recorded.
+A complete receipt marks the custody record returned.
+No money moves, and no transfer to the seller is accepted while a return is open or complete.
+Settling charges alone, which pays the seller nothing, is unaffected.
+No return period is applied, because none is published, so the assigned operator decides each request.
+The store above is not registered and keeps no live record.
