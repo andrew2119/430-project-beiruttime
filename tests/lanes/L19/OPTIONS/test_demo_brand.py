@@ -95,3 +95,58 @@ def test_refuses_a_database_that_is_not_local():
     manifest['services']['catalog']['env']['BT_DATABASE_OWNER_URL'] = 'postgresql://owner:secret@db.internal:5432/db'
     with pytest.raises(SystemExit):
         seed.owner_urls(manifest)
+
+
+class Untouched:
+    """Stands in for the identity and directory databases, so only the catalog writes are checked."""
+
+    def transaction(self):
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def execute(self, *args):
+        return 'OK'
+
+    async def close(self):
+        pass
+
+
+@pytest.mark.asyncio
+async def test_seeding_again_republishes_only_the_options_that_changed(database_owner_url):
+    import asyncpg
+    from bt_runtime.app import db
+
+    await db.migrate(database_owner_url, ROOT / 'services/catalog/modules')
+    urls = {'identity': 'identity', 'catalog': database_owner_url, 'service-operations': 'directory'}
+
+    async def connect(url):
+        return await asyncpg.connect(url) if url == database_owner_url else Untouched()
+
+    async def revisions(conn, brand_id):
+        rows = await conn.fetch('SELECT option_id,max(revision) AS latest FROM l10_options WHERE brand_id=$1 GROUP BY option_id',
+                                brand_id)
+        return {row['option_id']: row['latest'] for row in rows}
+
+    brand, rows = seed.plan(DATA)
+    older = [(kind, option_id, {**definition, 'details': {key: value for key, value in definition['details'].items()
+                                                         if key != 'case_finish'}}) for kind, option_id, definition in rows]
+    await seed.apply(brand, older, urls, connect)
+    await seed.apply(brand, older, urls, connect)
+    await seed.apply(brand, rows, urls, connect)
+    await seed.apply(brand, rows, urls, connect)
+    conn = await asyncpg.connect(database_owner_url)
+    try:
+        latest = await revisions(conn, brand['id'])
+        finished = {option_id for kind, option_id, d in rows if 'case_finish' in d['details']}
+        assert finished and latest == {option_id: 2 if option_id in finished else 1 for _, option_id, _ in rows}
+        for kind, option_id, definition in rows:
+            stored = await conn.fetchval('SELECT definition FROM l10_options WHERE brand_id=$1 AND kind=$2 AND option_id=$3 '
+                                         'ORDER BY revision DESC LIMIT 1', brand['id'], kind, option_id)
+            assert json.loads(stored) == definition
+    finally:
+        await conn.close()
