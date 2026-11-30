@@ -1,4 +1,4 @@
-"""A buyer saves one review of a released purchase; anyone reads a seller's reviews.
+"""A buyer saves one review of a released purchase and reads it back; anyone reads a seller's reviews.
 
 Reply, report and decision commands are not offered here."""
 import os
@@ -16,6 +16,8 @@ from .model import REQUIRED, Refused, check_command
 router = APIRouter(prefix='/v1/transaction-reviews', tags=['transaction reviews'])
 FIELDS = set(REQUIRED) | {'rating', 'text'}
 LAST_PAGE = 1_000_000
+# Orders lists at most a hundred released purchases; the page may still hold some it stopped listing.
+OWN_LIMIT = 200
 
 
 def clients(app):
@@ -114,10 +116,27 @@ async def create(subject_id: str, request: Request, response: Response, body: di
         return refusal(echo(body), actor, str(error))
 
 
+def reference(value):
+    if not 1 <= len(value) <= 128 or not value.isascii() or not value.isprintable():
+        raise HTTPException(422, detail='invalid_reference')
+
+
+@router.get('/mine')
+async def own_reviews(request: Request, purchase: list[str] = Query(...)):
+    if len(purchase) > OWN_LIMIT:
+        raise HTTPException(422, detail='too_many_references')
+    for value in purchase:
+        reference(value)
+    try:
+        principal = await current(request)
+    except Refused:
+        raise HTTPException(503, detail='unavailable') from None
+    return {'items': await store.own(request.app.state.pool, purchase, str(principal.actor.subject_id))}
+
+
 @router.get('/sellers/{seller_id}')
 async def seller_reviews(seller_id: str, request: Request, page: int = Query(1, ge=1, le=LAST_PAGE)):
-    if not 1 <= len(seller_id) <= 128 or not seller_id.isascii() or not seller_id.isprintable():
-        raise HTTPException(422, detail='invalid_reference')
+    reference(seller_id)
     return await store.public(request.app.state.pool, seller_id, page)
 
 

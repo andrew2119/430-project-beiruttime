@@ -222,6 +222,9 @@ export const routeBudgets: readonly RouteBudget[] = [
   // an 850 ms composition window after the listing read.
   ['catalog', 'GET', '/v1/discovery/watches/:id', discoveryListingReadMs + 850 + localWorkMs],
   ['catalog', 'GET', '/v1/discovery/watches/:id/auction', discoveryListingReadMs + 850 + localWorkMs],
+  // discovery/service.seller_listings caps the listing read and its availability
+  // checks at 950 ms overall. Allow the local window for response and transport.
+  ['catalog', 'GET', '/v1/discovery/sellers/dealer/:id/listings', 950 + localWorkMs],
   // discovery/service.canonical follows the listing read with up to 500 ms
   // for the business eligibility lookup on organization listings.
   ['catalog', 'GET', '/v1/listings/:id', discoveryListingReadMs + 500 + localWorkMs],
@@ -577,6 +580,8 @@ export const routeBudgets: readonly RouteBudget[] = [
   // purchase. store takes both advisory locks, reads the receipt and the
   // review, and inserts the review, receipt and outbox row.
   ['trust', 'POST', '/v1/transaction-reviews/purchases/:purchase', 2 * standardCallMs + transactionMs(7) + localWorkMs],
+  // transaction-reviews/api reads the principal; store reads the buyer's own reviews in one query.
+  ['trust', 'GET', '/v1/transaction-reviews/mine', standardCallMs + pooledReadMs + localWorkMs],
   // transaction-reviews/store counts and reads one page in one snapshot.
   ['trust', 'GET', '/v1/transaction-reviews/sellers/:seller', transactionMs(2) + localWorkMs],
 

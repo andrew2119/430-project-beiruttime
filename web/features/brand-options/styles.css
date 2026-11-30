@@ -1,12 +1,16 @@
 /* Shared settings panel rhythm and appearance selection recipe; layout only otherwise. */
-.bo-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--ds-space-4);align-items:start;margin-block-start:var(--ds-gap-content)}
+.bo-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--ds-space-4);align-items:start;margin-block-start:var(--ds-gap-content)}
 .bo-five-review{display:grid;gap:var(--ds-gap-content);margin-block-start:var(--ds-gap-content);min-inline-size:0}.bo-validation{display:grid;gap:var(--ds-gap-row);min-inline-size:0;overflow-wrap:anywhere}.bo-validation>div{display:flex;gap:var(--ds-gap-group);flex-wrap:wrap}
+.bo-showcase{position:sticky;inset-block-start:var(--ds-space-4);display:grid;gap:var(--ds-space-3);min-inline-size:0;margin:0}
+.bo-stage{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:var(--ds-space-4);border-radius:var(--radius-xl);background:var(--muted)}
+.bo-watch{inline-size:100%;max-inline-size:min(100%,34rem,72vh);margin-inline:auto}
+.bo-note{margin:0;font-size:0.75rem;line-height:1.45;color:var(--muted-foreground);text-align:start}
+.bo-main{display:grid;gap:var(--ds-space-4);min-inline-size:0;align-content:start}
 .bo-workbench{display:grid;gap:var(--ds-space-4);min-inline-size:0}
 .bo-binding{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ds-space-4)}
 .bo-binding>div{display:grid;gap:var(--ds-space-2);min-inline-size:0}
 .bo-binding>div:first-child{grid-column:1/-1}
 .bo-categories{min-inline-size:0}
-.bo-categories .pg-toggle{display:flex;flex-wrap:wrap;max-inline-size:100%}
 .bo-options{border:0;margin:0;padding:0;min-inline-size:0}
 .bo-options [data-animated-list]{display:grid;gap:var(--ds-space-3)}
 .bo-option{cursor:pointer;padding:var(--ds-space-4);margin-block-end:var(--ds-space-3);border-radius:var(--radius-xl);background:var(--card);box-shadow:var(--ds-shadow-border);transition:box-shadow var(--ds-motion-popover) var(--ease-standard),transform var(--ds-motion-fast) var(--ease-settle)}
@@ -26,12 +30,9 @@
 .bo-package ul{padding-inline-start:var(--ds-space-4);margin-block:var(--ds-space-2)}
 .bo-package>p{font-size:0.6875rem;color:var(--muted-foreground);overflow-wrap:anywhere}
 .bo-package strong{display:block;font-size:0.9375rem;margin-block:var(--ds-space-2)}
-.bo-summary{position:sticky;inset-block-start:var(--ds-space-4);min-inline-size:0;display:grid;gap:var(--ds-space-4)}
+.bo-summary{min-inline-size:0;display:grid;gap:var(--ds-space-4)}
 .bo-summary h2{margin-block:var(--ds-space-3)}
 .bo-summary section>p:not(.eyebrow){font-size:0.75rem;color:var(--muted-foreground)}
-.bo-illustration{text-align:center;margin:0}
-.bo-illustration svg{inline-size:min(100%,17.5rem);block-size:auto}
-.bo-illustration figcaption{font-size:0.6875rem;line-height:1.45;color:var(--muted-foreground);max-inline-size:20rem;margin-inline:auto}
 .bo-saved{margin:var(--ds-space-4) 0}
 .bo-saved>div{padding-block:var(--ds-space-3);border-block-start:0.0625rem solid var(--border)}
 .bo-saved dt{font-size:0.6875rem;color:var(--muted-foreground)}
@@ -42,6 +43,7 @@
 .bo-feedback{color:var(--green-ink);font-size:0.75rem}
 .bo-feedback:empty{display:none}
 .bo-empty{padding:var(--ds-space-8) var(--ds-space-4);color:var(--muted-foreground);font-size:0.8125rem;text-align:center;background:var(--muted);border-radius:var(--radius-xl)}
+.bo-awaiting{display:grid;gap:var(--ds-space-2);justify-items:start}
 .bo-signin p{font-size:0.75rem;color:var(--muted-foreground);margin-block-start:var(--ds-space-2)}
 .bo-reference{padding-block-start:var(--ds-space-4);border-block-start:0.0625rem solid var(--border)}
 .bo-reference p{font-size:0.75rem;color:var(--muted-foreground);margin-block:var(--ds-space-2)}
@@ -51,5 +53,7 @@
 .bo-private-images{display:flex;gap:var(--ds-space-3);flex-wrap:wrap}
 .bo-private-images img,.bo-private-images>.ui-skeleton{inline-size:7.5rem;block-size:7.5rem;object-fit:contain;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border)}
 @media(hover:hover) and (pointer:fine){.bo-option:hover{transform:translateY(-0.0625rem)}.bo-option:not([data-selected=true]):hover{box-shadow:var(--ds-shadow-medium)}}
-@container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-summary{position:static}.bo-binding{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-showcase{position:static}.bo-binding{grid-template-columns:minmax(0,1fr)}}
+/* On a phone the watch sits beside its note, so the part tabs stay on the first screen. */
+@container(max-width:30rem){.bo-layout{gap:var(--ds-space-3)}.bo-showcase{grid-template-columns:8rem minmax(0,1fr);align-items:center}.bo-stage{padding:var(--ds-space-1)}}
 @media(prefers-reduced-motion:reduce){.bo-option{transition:none}.bo-option:hover{transform:none}}

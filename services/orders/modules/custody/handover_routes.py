@@ -5,18 +5,20 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID, uuid4
 
-from bt_bulkheads import Unavailable
+from bt_bulkheads import DependencyClient, Unavailable
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import require_scope
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, field_validator
-from service_app.orders_dependencies import clients, principal, require_order_read
+from service_app.orders_dependencies import address, clients, delivery_headers, principal, require_order_read
 from service_app.orders_kernel import audit, command, lock_order
 
 from .received import custody_current
 
 router = APIRouter()
 BUSINESS_WINDOW_HOURS = 168
+PRIVATE_WINDOW_HOURS = 72
+PERFORM = "private-inspection.perform"
 LISTED = 100
 # Where a sale still waits for a handover record.
 OPEN = ("awaiting_handover", "handed_to_buyer")
@@ -45,6 +47,14 @@ class Handover(BaseModel):
 
 class Receipt(Handover):
     matches: Literal["yes", "wrong_watch", "missing_accessories", "condition"]
+
+
+class ExpertReceipt(Receipt):
+    assignment_id: UUID
+
+
+class ExpertHandover(Handover):
+    assignment_id: UUID
 
 
 def deny(code, message, status=409):
@@ -105,10 +115,10 @@ async def hold(tx, order_id):
     return None
 
 
-async def checked_order(tx, order_id, body, moves=True):
+async def checked_order(tx, order_id, body, moves=True, private=False):
     """A watch moves only on money still held and no open cancellation. A problem can always be reported."""
     order = await lock_order(tx, order_id, body.expected_revision, require_paid=True)
-    if order["order_kind"] != "sale" or order["organization_id"] is None:
+    if order["order_kind"] != "sale" or (order["organization_id"] is None) != private:
         deny("handover_unavailable", "This handover cannot be recorded here yet.")
     if moves and (reason := await hold(tx, order_id)):
         deny(reason, HOLDS[reason])
@@ -117,15 +127,16 @@ async def checked_order(tx, order_id, body, moves=True):
     return order
 
 
-async def save(tx, order, kind, body, actor_id, from_id, to_id, revision):
+async def save(tx, order, kind, body, actor_id, from_id, to_id, revision, assignment_id=None):
     receipt_id = uuid4()
     watch_revision = await tx.fetchval("SELECT revision FROM l08_watches WHERE id=$1", order["watch_id"])
     await tx.execute(
         """INSERT INTO l24_handovers(id,order_id,kind,actor_id,from_id,to_id,actual_watch,accessories,condition,
-        location,occurred_at,revision,watch_revision)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13)""",
+        location,occurred_at,revision,watch_revision,assignment_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14)""",
         receipt_id, order["id"], kind, actor_id, from_id, to_id, body.actual_watch,
         json.dumps(body.accessories), body.condition, body.location, body.occurred_at, revision, watch_revision,
+        assignment_id,
     )
     await tx.execute("UPDATE l08_orders SET revision=$2 WHERE id=$1", order["id"], revision)
     return receipt_id
@@ -137,6 +148,75 @@ async def keep_assurance(tx, order, business):
         VALUES($1,$2,$3,$4,$5)""",
         uuid4(), order["id"], order["organization_id"], business["kind"], business["revision"],
     )
+
+
+def trust(app):
+    if not hasattr(app.state, "custody_trust"):
+        app.state.custody_trust = DependencyClient("trust", address("trust"), timeout=1.2, concurrency=4)
+    return app.state.custody_trust
+
+
+async def inspection_answer(request, assignment_id):
+    """Trust's result for one assignment, asked before the order lock. Anything unreadable is no pass."""
+    try:
+        headers = {**delivery_headers("trust"), "X-Request-ID": request.state.request_id}
+    except RuntimeError:
+        return None
+    answer = await trust(request.app).request(
+        "GET", f"/internal/v1/private-inspections/{assignment_id}/result", headers=headers)
+    if isinstance(answer, Unavailable) or answer.status_code != 200:
+        return None
+    try:
+        value = answer.json()
+        return value if isinstance(value, dict) else None
+    except ValueError:
+        return None
+
+
+async def open_assignment(tx, order_id, lock=False):
+    return await tx.fetchrow(
+        "SELECT * FROM l24_expert_assignments WHERE order_id=$1 AND ended_at IS NULL" + (" FOR UPDATE" if lock else ""),
+        order_id)
+
+
+async def expert_receipt_of(tx, assignment_id):
+    return await tx.fetchrow(
+        """SELECT h.id,h.watch_revision FROM l24_handovers h JOIN l24_expert_assignments a ON a.id=h.assignment_id
+        WHERE h.assignment_id=$1 AND h.kind='expert_receipt' AND h.actor_id=a.expert_id AND h.to_id=a.expert_id""",
+        assignment_id)
+
+
+async def require_pass(tx, order, assignment, result):
+    """A current pass bound to this assignment, the expert's own receipt and the watch as it is now."""
+    receipt = await expert_receipt_of(tx, assignment["id"])
+    watch_revision = await tx.fetchval("SELECT revision FROM l08_watches WHERE id=$1", order["watch_id"])
+    now = await tx.fetchval("SELECT clock_timestamp()")
+    try:
+        current = (
+            receipt is not None and result is not None and result.get("result") == "passed"
+            and result.get("subject_id") == str(assignment["id"]) and result.get("order_id") == str(order["id"])
+            and result.get("expert_id") == str(assignment["expert_id"])
+            and result.get("assignment_revision") == assignment["revision"]
+            and result.get("custody_receipt_id") == str(receipt["id"])
+            and result.get("watch_revision") == watch_revision == receipt["watch_revision"]
+            and datetime.fromisoformat(result["valid_until"]) > now
+        )
+    except (KeyError, TypeError, ValueError):
+        current = False
+    if not current:
+        deny("inspection_required", "A current inspection pass is needed first. Nothing was recorded.")
+
+
+def expert_of(actor, before_assignment):
+    """The signed-in assigned expert, or a refusal. The write checks the assignment again under the lock."""
+    if PERFORM not in actor.permissions or before_assignment is None or (
+            actor.actor.subject_id != before_assignment["expert_id"]):
+        raise AccessDenied("Only the assigned expert can record this")
+
+
+def same_assignment(actor, assignment, body):
+    if assignment is None or assignment["id"] != body.assignment_id or assignment["expert_id"] != actor.actor.subject_id:
+        deny("binding_changed", "The expert assignment changed. Reload the order.")
 
 
 async def unlocked(request, order_id):
@@ -197,21 +277,30 @@ async def buyer_receipt(order_id: UUID, body: Receipt, request: Request, actor=D
     before = await unlocked(request, order_id)
     if actor.actor.organization_id is not None or actor.actor.subject_id != before["buyer_id"]:
         raise AccessDenied("Only the buyer can confirm receipt")
-    if before["organization_id"] is None:
-        deny("inspection_required", "A current inspection pass is needed before receipt.")
-    # A problem can be reported even when the business is no longer confirmed.
+    private = before["organization_id"] is None
+    # A problem can be reported even when the business is no longer confirmed or the pass has lapsed.
     received = body.matches == "yes"
-    business, refusal = (await business_answer(request, before["organization_id"])) if received else (None, None)
+    business, refusal, result = None, None, None
+    if received and private:
+        assignment = await open_assignment(request.app.state.pool, order_id)
+        result = await inspection_answer(request, assignment["id"]) if assignment else None
+    elif received:
+        business, refusal = await business_answer(request, before["organization_id"])
 
     async def apply(tx):
         if refusal:
             raise refusal
-        order = await checked_order(tx, order_id, body, moves=received)
+        order = await checked_order(tx, order_id, body, moves=received, private=private)
         if actor.actor.subject_id != order["buyer_id"] or order["organization_id"] != before["organization_id"]:
             deny("binding_changed", "Reload the current order.")
         custody = await custody_current(tx, order_id)
         if custody is None or custody["state"] != "handed_to_buyer":
-            deny("handover_required", "The business must record its handover first.")
+            deny("handover_required", "The watch must be handed over first.")
+        if received and private:
+            assignment = await open_assignment(tx, order_id, lock=True)
+            if assignment is None:
+                deny("inspection_required", "A current inspection pass is needed first. Nothing was recorded.")
+            await require_pass(tx, order, assignment, result)
         sent = await tx.fetchval(
             "SELECT occurred_at FROM l24_handovers WHERE order_id=$1 AND kind='to_buyer' ORDER BY revision DESC LIMIT 1",
             order_id,
@@ -221,17 +310,17 @@ async def buyer_receipt(order_id: UUID, body: Receipt, request: Request, actor=D
         if business and business["kind"] != custody["route"]:
             deny("binding_changed", "The business details changed. Reload the order.")
         revision = order["revision"] + 1
-        if received:
+        if business:
             await keep_assurance(tx, order, business)
         receipt_id = await save(tx, order, "buyer_receipt" if received else "problem", body,
                                 order["buyer_id"], custody["holder_id"], order["buyer_id"], revision)
         if received:
             now: datetime = await tx.fetchval("SELECT clock_timestamp()")
-            closes_at = now + timedelta(hours=BUSINESS_WINDOW_HOURS)
+            hours = PRIVATE_WINDOW_HOURS if private else BUSINESS_WINDOW_HOURS
             await tx.execute(
                 """UPDATE l24_custody SET state='received',holder_id=$2,buyer_receipt_id=$3,buyer_received_at=$4,
                 window_hours=$5,closes_at=$6,revision=revision+1,updated_at=$4 WHERE order_id=$1""",
-                order_id, order["buyer_id"], receipt_id, now, BUSINESS_WINDOW_HOURS, closes_at,
+                order_id, order["buyer_id"], receipt_id, now, hours, now + timedelta(hours=hours),
             )
         else:
             await tx.execute(
@@ -245,6 +334,82 @@ async def buyer_receipt(order_id: UUID, body: Receipt, request: Request, actor=D
                 "handover_id": str(receipt_id), "revision": revision}
 
     return await command(request.app.state.pool, key(actor), idempotency_key, "custody-buyer-receipt",
+                         {"order_id": order_id, **body.model_dump()}, apply,
+                         request_id=request.state.request_id)
+
+
+@router.post("/v1/order-handovers/{order_id}/expert-receipts")
+async def expert_receipt(order_id: UUID, body: ExpertReceipt, request: Request, actor=Depends(principal),
+                         idempotency_key: str = Header(default="")):
+    """The assigned expert signs for the watch the private seller handed over, or reports what is wrong."""
+    before = await unlocked(request, order_id)
+    expert_of(actor, await open_assignment(request.app.state.pool, order_id))
+    if before["organization_id"] is not None:
+        deny("handover_unavailable", "This handover cannot be recorded here.")
+    received = body.matches == "yes"
+
+    async def apply(tx):
+        order = await checked_order(tx, order_id, body, moves=received, private=True)
+        assignment = await open_assignment(tx, order_id, lock=True)
+        same_assignment(actor, assignment, body)
+        if assignment["expert_id"] in (order["buyer_id"], order["seller_id"]):
+            raise AccessDenied("The expert cannot be the buyer or the seller")
+        custody = await custody_current(tx, order_id)
+        if custody is not None and custody["state"] != "handed_to_expert":
+            deny("handover_recorded", "This handover is already recorded.")
+        revision = order["revision"] + 1
+        me = actor.actor.subject_id
+        receipt_id = await save(tx, order, "expert_receipt" if received else "problem", body, me,
+                                order["seller_id"], me, revision, assignment["id"] if received else None)
+        # A wrong watch is no receipt: the order waits with the responsible operator.
+        await tx.execute(
+            """INSERT INTO l24_custody(order_id,watch_id,route,state,holder_id,operator_id,problem)
+            VALUES($1,$2,'private',$3,$4,$5,$6)
+            ON CONFLICT(order_id) DO UPDATE SET state=excluded.state,holder_id=excluded.holder_id,
+            problem=excluded.problem,revision=l24_custody.revision+1,updated_at=clock_timestamp()""",
+            order_id, order["watch_id"], "with_expert" if received else "held", me if received else order["seller_id"],
+            assignment["assigned_by"], None if received else body.matches,
+        )
+        await audit(tx, order_id, audit_key(actor), "expert-receipt" if received else "handover-problem",
+                    "Expert confirmed receipt" if received else "Expert reported a problem", revision)
+        return {"status": "succeeded", "state": "with_expert" if received else "held",
+                "handover_id": str(receipt_id), "revision": revision}
+
+    return await command(request.app.state.pool, key(actor), idempotency_key, "custody-expert-receipt",
+                         {"order_id": order_id, **body.model_dump()}, apply,
+                         request_id=request.state.request_id)
+
+
+@router.post("/v1/order-handovers/{order_id}/expert-handovers")
+async def expert_handover(order_id: UUID, body: ExpertHandover, request: Request, actor=Depends(principal),
+                          idempotency_key: str = Header(default="")):
+    """The assigned expert hands the watch on to the buyer, only after a current pass."""
+    before = await unlocked(request, order_id)
+    expert_of(actor, await open_assignment(request.app.state.pool, order_id))
+    if before["organization_id"] is not None:
+        deny("handover_unavailable", "This handover cannot be recorded here.")
+    result = await inspection_answer(request, body.assignment_id)
+
+    async def apply(tx):
+        order = await checked_order(tx, order_id, body, private=True)
+        assignment = await open_assignment(tx, order_id, lock=True)
+        same_assignment(actor, assignment, body)
+        custody = await custody_current(tx, order_id)
+        me = actor.actor.subject_id
+        if custody is None or custody["state"] != "with_expert" or custody["holder_id"] != me:
+            deny("handover_required", "Record that you received the watch first.")
+        await require_pass(tx, order, assignment, result)
+        revision = order["revision"] + 1
+        receipt_id = await save(tx, order, "to_buyer", body, me, me, order["buyer_id"], revision)
+        # The expert stays the holder until the buyer confirms.
+        await tx.execute(
+            """UPDATE l24_custody SET state='handed_to_buyer',revision=revision+1,updated_at=clock_timestamp()
+            WHERE order_id=$1""", order_id)
+        await audit(tx, order_id, audit_key(actor), "handover-to-buyer", "Expert recorded the handover", revision)
+        return {"status": "succeeded", "state": "handed_to_buyer", "handover_id": str(receipt_id),
+                "revision": revision}
+
+    return await command(request.app.state.pool, key(actor), idempotency_key, "custody-expert-handover",
                          {"order_id": order_id, **body.model_dump()}, apply,
                          request_id=request.state.request_id)
 
@@ -265,9 +430,18 @@ def reads_orders(actor, organization_id):
     return True
 
 
-def next_record(actor, order, state, held):
+def next_record(actor, order, state, held, expert=False):
     """What this viewer can record now. The write checks it all again."""
-    if order["state"] != "paid_held" or order["order_kind"] != "sale" or order["organization_id"] is None:
+    if order["state"] != "paid_held" or order["order_kind"] != "sale":
+        return None
+    if order["organization_id"] is None:
+        # A private watch goes through the assigned expert before it reaches the buyer.
+        if expert and state in ("awaiting_handover", "handed_to_expert"):
+            return "expert_receipt"
+        if expert and state == "with_expert" and held is None:
+            return "expert_handover"
+        if state == "handed_to_buyer" and actor.actor.subject_id == order["buyer_id"] and not expert:
+            return "receipt"
         return None
     # A held order takes no handover. The buyer can still report a problem.
     if state == "awaiting_handover" and held is None and may(
@@ -320,13 +494,17 @@ async def read(order_id: UUID, request: Request, response: Response, actor=Depen
         )
         custody = await custody_current(tx, order_id)
         state = custody["state"] if custody else "awaiting_handover"
+        assignment = await open_assignment(tx, order_id) if order["organization_id"] is None else None
+        # The assigned expert reads the private sale they are handling, nothing more.
+        expert = bool(assignment and PERFORM in actor.permissions and actor.actor.subject_id == assignment["expert_id"]
+                      and actor.actor.subject_id not in (order["buyer_id"], order["seller_id"]))
         # Staff who record handovers can open a sale while it waits on one.
         records = (
             order["state"] == "paid_held" and order["order_kind"] == "sale" and state in OPEN
             and order["organization_id"] is not None
             and may(actor, "business.stock.write", order["organization_id"])
         )
-        if not personal and not records:
+        if not personal and not records and not expert:
             require_order_read(actor, order["organization_id"])
         held = await hold(tx, order_id)
         listing = await tx.fetchval("SELECT listing_id FROM l08_watches WHERE id=$1", order["watch_id"])
@@ -337,5 +515,6 @@ async def read(order_id: UUID, request: Request, response: Response, actor=Depen
         "received_at": custody["buyer_received_at"] if custody else None,
         "closes_at": custody["closes_at"] if custody else None,
         "paid": order["state"] == "paid_held", "private": order["organization_id"] is None,
-        "action": next_record(actor, order, state, held), "hold": held,
+        "action": next_record(actor, order, state, held, expert), "hold": held,
+        "assignment_id": str(assignment["id"]) if expert else None,
     }

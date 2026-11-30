@@ -4,6 +4,10 @@ const base = '/api/web/v1/communications/v1/browser-push';
 export async function deviceRead(device:string,scope:string,signal:AbortSignal) {
   return authenticatedRequest<Device>(`${base}/devices/${device}`,{signal,accessFingerprint:scope});
 }
+export type PushConfig = {application_server_key:string; delivery?:'on'|'off'};
+export async function configRead(scope:string,signal:AbortSignal) {
+  return authenticatedRequest<PushConfig>(`${base}/config`,{signal,accessFingerprint:scope});
+}
 export async function submit(body:PushCommand,scope:string):Promise<PushResult> {
   return authenticatedRequest<PushResult>(`${base}/devices`,{method:'POST',accessFingerprint:scope,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 }

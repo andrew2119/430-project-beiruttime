@@ -11,6 +11,9 @@ import { useSession, useSessionState, refreshSession } from '@/features/identity
 import { watchSummary } from '@/features/buy-now/api';
 import { usePageRead } from '@/lib/page-speed/read';
 import { ApiError } from '@/lib/api/client';
+import '@/features/orders/styles.css';
+import { HandoverForm } from '@/features/orders/handover-form';
+import { deliveryRead } from '@/features/orders/read';
 import { copy } from './copy';
 import { assignedRead, deriveResult, downloadEvidence, inspectionRead, inspectionWatchRead, MAX_FILE_BYTES, MAX_FILES, MEDIA_TYPES, onlyEvidenceAdded, outcomeRead, PERMISSION, sameWorkspace, submitInspection, uploadEvidence, type Assignment, type Command, type Receipt, type Verdict, type Workspace } from './api';
 
@@ -40,18 +43,23 @@ export default function InspectionView() {
 function Inspections({access}:{access:string}) {
   const t = copy[useLocale()], cache = useQueryClient();
   const [offsets,setOffsets] = useState([0]), [chosen,setChosen] = useState<Assignment|null>(null), [denied,setDenied] = useState(false);
+  const [receiving,setReceiving] = useState<Assignment|null>(null);
   const offset = offsets[offsets.length - 1];
-  const deny = useCallback(()=>{setDenied(true);setChosen(null);setOffsets([0]);},[]);
+  const deny = useCallback(()=>{setDenied(true);setChosen(null);setReceiving(null);setOffsets([0]);},[]);
   // Once refused, nothing private stays on the page or in memory: drafts leave with the screens, answers with this.
   useEffect(()=>{
     if (!denied) return;
-    const filters = {predicate:(query:{queryKey:readonly unknown[]})=>query.queryKey[2] === 'private-inspection.v1'};
+    const filters = {predicate:(query:{queryKey:readonly unknown[]})=>['private-inspection.v1','order-delivery.v1'].includes(query.queryKey[2] as string)};
     void cache.cancelQueries(filters);cache.removeQueries(filters);
   },[denied,cache]);
   if (denied) return <State kind="locked" title={t.denied} body={t.deniedBody}><Button raised onClick={()=>setDenied(false)}>{t.retry}</Button></State>;
   return <div className="inspection-stack">{chosen ?
-    <Assessment key={chosen.subject_id} access={access} item={chosen} back={()=>setChosen(null)} deny={deny}/> :
-    <AssignedList access={access} offset={offset} open={setChosen} deny={deny}
+    <Assessment key={chosen.subject_id} access={access} item={chosen} back={()=>setChosen(null)} deny={deny}/> : receiving ? <>
+      <Button className="inspection-back" raised variant="outline" size="sm" onClick={()=>setReceiving(null)}>{t.back}</Button>
+      <h2><WatchName item={receiving}/></h2>
+      <CustodyRecord key={receiving.subject_id} access={access} item={receiving} want="expert_receipt" deny={deny}/>
+    </> :
+    <AssignedList access={access} offset={offset} open={setChosen} receive={setReceiving} deny={deny}
       previous={offsets.length > 1 ? ()=>setOffsets(list=>list.slice(0,-1)) : undefined}
       next={value=>setOffsets(list=>[...list,value])}/>}
   </div>;
@@ -70,7 +78,7 @@ function WatchName({item}:{item:Assignment}) {
   return <bdi>{item.watch_title || (listing && read.data ? watchSummary(read.data,locale).name : copy[locale].watch)}</bdi>;
 }
 
-export function AssignedList({access,offset,open,deny,previous,next}:{access:string;offset:number;open:(item:Assignment)=>void;deny:()=>void;previous?:()=>void;next:(offset:number)=>void}) {
+export function AssignedList({access,offset,open,receive,deny,previous,next}:{access:string;offset:number;open:(item:Assignment)=>void;receive?:(item:Assignment)=>void;deny:()=>void;previous?:()=>void;next:(offset:number)=>void}) {
   const locale = useLocale(), t = copy[locale];
   const read = usePageRead(assignedRead(access,offset));
   useDenial(read.error,deny);
@@ -91,6 +99,7 @@ export function AssignedList({access,offset,open,deny,previous,next}:{access:str
       ]}/>
       {item.custody_state === 'with_expert' ? <CardActions main={<Button raised onClick={()=>open(item)}>{t.open}</Button>}/> :
         <p>{item.custody_state === 'awaiting_handover' ? t.opensAfter : t.closed}</p>}
+      {item.custody_state === 'awaiting_handover' && receive && <CardActions main={<Button raised onClick={()=>receive(item)}>{t.signReceipt}</Button>}/>}
     </Card>)}
     {(previous || next_offset !== null) && <div className="inspection-actions">
       {previous && <Button raised variant="outline" onClick={previous}>{t.previous}</Button>}
@@ -118,12 +127,26 @@ function Assessment({access,item,back,deny}:{access:string;item:Assignment;back:
       {saved && <State live title={t.saved}/>}
       {data && recorded && <OutcomeCard access={access} subject={data.subject_id} revision={data.expected_revision} state={recorded} deny={deny}/>}
       {data && !recorded && data.expected_revision > 0 && <p role="status">{t.earlier}</p>}
+      {data && recorded === 'passed' && !again && <CustodyRecord access={access} item={item} want="expert_handover" deny={deny}/>}
       {data && recorded && recorded !== 'failed' && !again && <div className="inspection-actions"><Button raised variant="outline" onClick={()=>{setSaved(undefined);setAgain(true);}}>{t.newResult}</Button></div>}
       {data && <EvidenceCard access={access} workspace={data} canUpload={form && !frozen && !read.error} changed={retry} deny={deny}/>}
       {data && form && <InspectionForm access={access} workspace={data} available={!read.error && !read.isFetching} refresh={retry} deny={deny} freeze={setFrozen}
         done={receipt=>{setSaved(receipt);setAgain(false);setFrozen(false);retry();}}/>}
     </>}
   </>;
+}
+
+/** The one custody record the expert makes here, offered only when the order says it is theirs to make now. */
+export function CustodyRecord({access,item,want,deny}:{access:string;item:Assignment;want:'expert_receipt'|'expert_handover';deny:()=>void}) {
+  const t = copy[useLocale()];
+  const read = usePageRead(deliveryRead(access,item.order_id,''));
+  useDenial(read.error,deny);
+  const retry = ()=>{void read.refetch();};
+  const current = read.data;
+  if (!current) return read.error ? <Failed error={read.error} retry={retry}/> : <PageLoading label={t.loading}/>;
+  if (current.action === want) return <HandoverForm key={want} scope={access} organization="" current={current} kind={want} refresh={retry}/>;
+  const done = want === 'expert_receipt' ? current.state === 'with_expert' : ['handed_to_buyer','received'].includes(current.state);
+  return <State live title={current.state === 'held' ? t.problemRecorded : done ? (want === 'expert_receipt' ? t.receiptRecorded : t.handedOver) : t.nothingToRecord}/>;
 }
 
 export function OutcomeCard({access,subject,revision,state,deny}:{access:string;subject:string;revision:number;state:Verdict;deny:()=>void}) {

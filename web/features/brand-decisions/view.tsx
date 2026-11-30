@@ -9,6 +9,7 @@ import { useAccessContext } from '@/shell/access-context';
 import { selectMessages } from '@/features/service-directory/select-messages';
 import { usePageRead } from '@/lib/page-speed/read';
 import { workspaceNamesRead } from './read';
+import { Inbox, ListChecks, Palette } from 'lucide-react';
 import { Requests } from './requests';
 import { RulesTab } from './rules';
 import { OptionsTab } from './options';
@@ -17,6 +18,7 @@ import ar from './ar.json';
 
 const views=['requests','rules','options'] as const;
 type View=typeof views[number];
+const viewIcons={requests:Inbox,rules:ListChecks,options:Palette};
 export default function BrandDecisions(){
  const locale=useLocale(),t=locale==='ar'?ar:en,session=useSession(),access=useAccessContext(),router=useRouter(),params=useSearchParams();
  // Only the brand workspaces the person belongs to, and a linked workspace only when it is one of them.
@@ -34,7 +36,7 @@ export default function BrandDecisions(){
  return <PageFrame>
   <PageHeader title={t.title} count={brand?{requests:t.intro,rules:t.rulesIntro,options:t.optionsIntro}[view]:undefined}
    tools={brand&&organizations.length>1?<div className="bd-org"><Select id="bd-workspace" label={t.organization} value={org||null} messages={{...selectMessages(locale),placeholder:t.chooseOrganization}} options={organizations.map(id=>({value:id,label:organizationLabel(id)}))} onValueChange={id=>router.push(address(id,view))}/></div>:undefined}
-   tabs={brand&&org?<Segmented label={t.views} locale={locale} value={view} options={views.map(value=>({value,label:t[`${value}Tab`]}))} onValueChange={value=>router.replace(address(org,value as View))}/>:undefined}/>
+   tabs={brand&&org?<Segmented label={t.views} locale={locale} value={view} options={views.map(value=>{const Icon=viewIcons[value];return {value,label:t[`${value}Tab`],icon:<Icon/>};})} onValueChange={value=>router.replace(address(org,value as View))}/>:undefined}/>
   <PageBody>
    {!session?<State title={t.brandsOnly} body={t.signInBody}><ButtonLink raised href={signInHref('/business/customizations',locale)}>{t.signIn}</ButtonLink></State>
     :!brand?<State title={t.brandsOnly} body={t.brandsOnlyBody}/>

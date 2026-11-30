@@ -2,9 +2,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
-import { HeaderTabs, PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
+import { CreditCard, Inbox, ReceiptText } from 'lucide-react';
+import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
-import { Button, ButtonLink, Card, ImageFrame, RowSkeleton, State, formatAmount } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, ImageFrame, RowSkeleton, Segmented, State, formatAmount } from '@beirut-time/ui/foundation';
 import { discoveryApi } from '@/features/discovery/api';
 import identityEn from '@/features/identity/en.json';
 import identityAr from '@/features/identity/ar.json';
@@ -17,7 +18,8 @@ export function Loading() {
 }
 export function Desk({children,title,intro,current,before}:{children:ReactNode;title:string;intro:string;current:'prices'|'inbox'|'buying';before?:ReactNode}) {
   const {locale,t}=useCopy(),labels={prices:t.allQuotes,inbox:t.inbox,buying:t.buying};
-  const tabs=<HeaderTabs nav label={t.eyebrow} value={current} onChange={()=>{}} items={(['prices','inbox','buying'] as const).map(path=>({id:path,label:labels[path],href:`/${locale}/${path}`}))}/>;
+  const icons={prices:ReceiptText,inbox:Inbox,buying:CreditCard};
+  const tabs=<Segmented label={t.eyebrow} value={current} locale={locale} options={(['prices','inbox','buying'] as const).map(path=>{const Icon=icons[path];return {value:path,label:labels[path],icon:<Icon/>,href:`/${locale}/${path}`};})}/>;
   return <PageFrame><PageHeader title={title} lead={intro} tabs={tabs}/><PageBody><div className="l14-desk">{before}{children}</div></PageBody></PageFrame>;
 }
 /** Restores the session once, then shows the sign-in wall or the private desk. */
@@ -62,7 +64,7 @@ export function SignInWall({next,purpose,listing}:{next:string;purpose:WallPurpo
     <ChosenWatch listing={listing}/>
     <h2 id="sign-in-wall-title" className="bt-heading">{t.wallTitle}</h2>
     <p className="bt-text">{t[wallBody[purpose]]}</p>{listing&&<p className="bt-text">{t.wallWatch}</p>}
-    <div className="flex flex-wrap gap-2">{choices.map(choice=><ButtonLink key={choice.variant} raised variant={choice.variant} href={choice.href}>{choice.label}</ButtonLink>)}{(purpose==='prices'||purpose==='buying')&&<ButtonLink variant="ghost" href={`/${locale}/help#help-buyer`}>{pricing.buyingHelp}</ButtonLink>}</div>
+    <div className="flex flex-wrap gap-2">{choices.map(choice=><ButtonLink key={choice.variant} raised variant={choice.variant} href={choice.href}>{choice.label}</ButtonLink>)}{(purpose==='prices'||purpose==='buying')&&<ButtonLink raised variant="ghost" href={`/${locale}/help#help-buyer`}>{pricing.buyingHelp}</ButtonLink>}</div>
   </section></Card>;
 }
 /** The wall once the visitor is known to be signed out. While the session is still being restored,

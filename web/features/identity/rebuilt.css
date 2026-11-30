@@ -6,12 +6,4 @@
 .account-feedback{display:grid;gap:var(--ds-space-2);overflow-wrap:anywhere}
 .account-file{display:grid;gap:var(--ds-space-2);min-inline-size:0}
 .account-file input{max-inline-size:100%;min-block-size:var(--ds-hit-target);font-size:1rem;color:var(--foreground)}
-.account-lookup{display:flex;flex-wrap:wrap;gap:var(--ds-space-2);align-items:end}
-.account-lookup>:first-child{flex:1 1 14rem;min-inline-size:0}
-.account-grid .identity-feedback:is([data-tone=correction],[data-tone=rejected],[data-tone=suspended]){padding:var(--ds-space-3) var(--ds-space-4);border-inline-start:0.1875rem solid var(--bt-status-orange);background:color-mix(in oklab,var(--bt-status-orange) 8%,var(--card));font-size:0.875rem;line-height:1.5}
-.account-grid .identity-feedback strong{font-weight:var(--ds-weight-strong)}
-.identity-file{font-size:0.8125rem;font-weight:var(--ds-weight-strong)}
-.identity-file input{font-weight:400}
-.account-grid .identity-status-block+.account-form{margin-block-start:var(--ds-space-4)}
-.identity-code{font-variant-numeric:tabular-nums;letter-spacing:0.08em;font-weight:var(--ds-weight-strong)}
 @media(max-width:850px){.account-grid{grid-template-columns:minmax(0,1fr)}}
