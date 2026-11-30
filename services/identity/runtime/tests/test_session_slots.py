@@ -389,6 +389,26 @@ async def test_a_link_access_token_never_outlives_the_demo_end_time(environment,
 
 
 @pytest.mark.asyncio
+async def test_an_end_time_days_ahead_keeps_every_link_on_until_it(environment, sample, monkeypatch):
+    """The captain's 1 Dec ruling: one end time set on Tuesday keeps the sample links and the
+    Operator link on for days, up to the end of Sunday in Beirut, not only for one day."""
+    app, client = environment
+    await seeded(app, sample, 'buyer')
+    await standin_operator(app, client, monkeypatch)
+    until = datetime.now(timezone.utc) + timedelta(days=3)
+    # The Operator link's cutoff is the same end of Sunday as every link's, so it is past this end time.
+    monkeypatch.setattr(session_slots, 'OPERATOR_LINK_CUTOFF', until + timedelta(hours=1))
+    key, _ = switch_on(monkeypatch, until=until)
+    buyer, operator = await enter(client, 'buyer', key), await enter(client, 'operator', key)
+    assert buyer.status_code == operator.status_code == 200, (buyer.text, operator.text)
+    async with app.state.pool.acquire() as tx:
+        ends = [await tx.fetchval('SELECT expires_at FROM identity_sessions WHERE id=$1', session_id(response))
+                for response in (buyer, operator)]
+    assert all(datetime.now(timezone.utc) + timedelta(days=2) < end <= until for end in ends)
+    assert await principal(client, buyer) == await principal(client, operator) == 200
+
+
+@pytest.mark.asyncio
 async def test_slot_cookie_is_secure_outside_local_http(environment, sample, monkeypatch):
     app, client = environment
     await seeded(app, sample, 'buyer')
