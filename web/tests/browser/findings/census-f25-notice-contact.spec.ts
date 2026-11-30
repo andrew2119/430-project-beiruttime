@@ -3,7 +3,8 @@ import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 
 /**
  * Census F25, Checkout: while the payment notice has not reached a verified
- * contact, the reservation page says so and links to contact details. A notified
+ * contact, the reservation page says a verified contact is needed and links to
+ * contact details, also while support holds the reservation. A notified
  * reservation that cannot be paid keeps its own sentence.
  */
 
@@ -51,8 +52,8 @@ const answers=(record:unknown,context:unknown):Answers=>({
 });
 
 const words={
-  en:{starts:'Your time to pay starts once your payment notice reaches a verified contact.',needs:'You can pay once your payment notice reaches a verified contact. Check that your email or phone is verified.',link:'Open my contact details',refused:'This reservation cannot be paid right now.'},
-  ar:{starts:'تبدأ مهلة الدفع عندما يصل إشعار الدفع إلى جهة اتصال موثّقة.',needs:'يمكنك الدفع بعد أن يصل إشعار الدفع إلى جهة اتصال موثّقة. تأكّد من توثيق بريدك الإلكتروني أو هاتفك.',link:'فتح بيانات الاتصال الخاصة بي',refused:'لا يمكن دفع هذا الحجز الآن.'},
+  en:{starts:'Your time to pay is counted from the payment notice in your inbox.',needs:'To pay, you need a verified contact: an email or phone that your payment notice can reach.',link:'Open my contact details',refused:'This reservation cannot be paid right now.',hold:'Support needs to check this reservation before you can pay. Nothing was charged.'},
+  ar:{starts:'تُحتسب مهلة الدفع من وقت وصول إشعار الدفع إلى صندوق رسائلك.',needs:'للدفع تحتاج إلى جهة اتصال موثّقة: بريد إلكتروني أو هاتف يصل إليه إشعار الدفع.',link:'فتح بيانات الاتصال الخاصة بي',refused:'لا يمكن دفع هذا الحجز الآن.',hold:'يحتاج الدعم إلى مراجعة هذا الحجز قبل أن تدفع. لم يُخصم أي مبلغ.'},
 } as const;
 
 for(const {locale,theme} of PREFERENCES)for(const width of WIDTHS){
@@ -73,6 +74,17 @@ for(const {locale,theme} of PREFERENCES)for(const width of WIDTHS){
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/${locale}/account#contact-details$`));
     await expect(page.locator('#contact-details')).toBeVisible();
+  });
+
+  test(`a held reservation still awaiting its notice also asks for a verified contact in ${locale} ${theme} at ${width}`,async({page,context,baseURL})=>{
+    await page.setViewportSize(size(width));
+    await chooseTheme(context,baseURL!,theme);
+    await serve(page,answers({...order,...unnotified},{...waiting,pricing_commit_state:'reconciliation'}));
+    await page.goto(`/${locale}/checkout/${ORDER}`);
+    const card=page.locator('.checkout-payment');
+    await expect(card.getByText(w.hold,{exact:true})).toBeVisible();
+    await expect(card.getByText(w.needs,{exact:true})).toBeVisible();
+    await expect(card.getByRole('link',{name:w.link,exact:true})).toHaveAttribute('href',`/${locale}/account#contact-details`);
   });
 
   test(`a notified reservation that cannot be paid keeps its own sentence in ${locale} ${theme} at ${width}`,async({page,context,baseURL})=>{
