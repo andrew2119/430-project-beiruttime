@@ -81,6 +81,8 @@ for (const locale of ['en', 'ar'] as const) {
       });
       expect(covered, `${await tab.innerText()} is fully above the bottom bar`).toBe(0);
     }
+    // The phone's first screen, before any scroll.
+    await page.screenshot({ path: info.outputPath(`demo-personalize-phone-${locale}-390-first-screen.png`), animations: 'disabled' });
     const layout = await page.evaluate(() => {
       const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
       const content = document.querySelector('.bo-layout')!, style = getComputedStyle(content);
@@ -109,7 +111,5 @@ for (const locale of ['en', 'ar'] as const) {
     await expect(page.locator('.bo-engraving textarea')).toBeVisible();
     await option.locator('.bo-option-head').click();
     await expect(page.locator('.bo-showcase .bo-total')).toContainText(t.priceChange);
-    await page.screenshot({ path: info.outputPath(`demo-personalize-phone-${locale}-390.png`), animations: 'disabled' });
-    await page.screenshot({ path: info.outputPath(`demo-personalize-phone-${locale}-390-full.png`), animations: 'disabled', fullPage: true });
   });
 }
