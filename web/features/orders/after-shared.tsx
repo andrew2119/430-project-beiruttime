@@ -6,6 +6,7 @@ import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
 import { businessesRead } from '@/features/audit-references/read';
 import { watchSummary } from '@/features/buy-now/api';
+import { formatNumber } from '../../../packages/ui/src/foundation/numbers';
 import { afterCopy } from './after-copy';
 import { copy } from './copy';
 import { SignedIn, type Session } from './gate';
@@ -28,7 +29,9 @@ export function useBusinessView(session:Session,permissions:string[]) {
   const [organization,setOrganization]=useState('');
   const names=usePageRead(businesses.length?businessesRead(session.access_fingerprint):null);
   const messages={placeholder:t.select,filter:t.filter,emptyTitle:t.noOptions,emptyBody:t.noOptionsBody,close:t.close,loading:t.loading,errorTitle:t.unavailable,errorBody:t.unavailableBody,retry:t.retry};
-  const options=[{value:'',label:t.personal},...businesses.map(id=>({value:id,label:names.data?.find(item=>item.id===id)?.public_name??t.business}))];
+  const options=[{value:'',label:t.personal},...businesses.map((id,index)=>({value:id,label:names.data?.find(item=>item.id===id)?.public_name
+    // Without names, the choices still have to be told apart.
+    ??(businesses.length>1?`${t.business} ${formatNumber(index+1,locale)}`:t.business)}))];
   const picker=businesses.length>0?<Select label={t.view} value={organization} onValueChange={setOrganization} options={options} messages={messages}/>:null;
   return {organization,picker};
 }

@@ -60,82 +60,28 @@
 .discovery-photo { block-size:13rem; background:var(--muted); display:grid; place-items:center; overflow:hidden; position:relative; min-inline-size:0; }
 .discovery-photo img { inline-size:100%; block-size:100%; object-fit:contain; position:absolute; inset:0; opacity:0; transition:opacity var(--ds-motion-image-reveal) var(--ease-out-soft),transform var(--ds-motion-popover) var(--ease-standard); }
 .discovery-photo[data-decoded="true"] img { opacity:1; }
-@media (hover:hover) and (pointer:fine) { .discovery-card-link:hover .discovery-photo img { transform:scale(1.03); } .discovery-card-link:hover h3 { color:var(--primary-ink); } .discovery-text-link:hover { text-decoration:underline; } }
 .discovery-photo span { color:var(--muted-foreground); text-align:center; padding:var(--ds-space-4); font-size:var(--ds-control-text); }
 .discovery-pagination { display:flex; justify-content:end; gap:var(--ds-gap-group); margin-block:var(--ds-gap-content); flex-wrap:wrap; }
+.discovery-detail-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:var(--ds-space-6); align-items:start; }
+.discovery-detail-copy { display:grid; gap:var(--ds-gap-content); min-inline-size:0; }
+.discovery-gallery { min-inline-size:0; }
 .discovery-gallery>.discovery-help { overflow-wrap:anywhere; white-space:pre-line; }
+.discovery-sale { display:grid; gap:var(--ds-gap-title); }
+.discovery-sale>strong { font-size:var(--ds-title-size); font-weight:var(--ds-weight-heavy); overflow-wrap:anywhere; }
 .discovery-detail-section { display:grid; gap:var(--ds-gap-group); }
 .discovery-detail-section h2 { font-size:1rem; }
 .discovery-detail-section h3 { font-size:0.875rem; }
 .discovery-detail-section p { font-size:0.8125rem; white-space:pre-line; }
-.discovery-detail-section>ul { list-style:disc; padding-inline-start:var(--ds-space-5); font-size:0.8125rem; }
-.discovery-facts { margin:0; font-size:var(--ds-control-text); }
-.discovery-facts>div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:var(--ds-gap-group); padding-block:var(--ds-space-2); border-block-end:1px solid var(--border); }
-.discovery-facts dt { color:var(--muted-foreground); }
-.discovery-facts dd { margin:0; overflow-wrap:anywhere; }
-/* One watch: the photo, then price, key facts and the way to buy, then what the
-   seller states. Above 850px the buy box holds the right column and, unless it
-   carries an auction, stays in view while the details scroll; on a phone it
-   follows the photo and a slim bar keeps the price and the main action at the
-   bottom of the screen. The last row takes any extra height of a tall buy box,
-   so the photo and what follows it stay together. */
-.discovery-watch { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,24rem); grid-template-rows:auto auto 1fr; gap:var(--ds-space-6); align-items:start; }
-.discovery-watch>* { grid-column:1; min-inline-size:0; }
-.discovery-watch>.discovery-buy { grid-column:2; grid-row:1 / span 3; }
-.discovery-watch:not(:has(>.discovery-watch-auction)) { grid-template-rows:auto 1fr; }
-.discovery-watch:not(:has(>.discovery-watch-auction))>.discovery-buy { grid-row:1 / span 2; }
-.discovery-watch-info { display:grid; gap:var(--ds-gap-content); }
-.discovery-buy { display:grid; gap:var(--ds-gap-content); position:sticky; inset-block-start:calc(var(--sx-gap, 0px) + var(--sx-lift, 0px) + var(--sx-hs, 0px) + var(--sx-tb-h, 0px) + var(--ds-space-4)); }
-.discovery-buy-summary { display:grid; gap:var(--ds-gap-title); }
-.discovery-buy-summary > .discovery-buy-state { justify-self:start; }
-.discovery-buy-price { font-size:var(--ds-title-size); font-weight:var(--ds-weight-heavy); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.discovery-watch>.discovery-buy[data-sale="auction"] { position:static; }
-.discovery-buy-checked,.discovery-buy-ways { display:grid; gap:var(--ds-gap-title); }
-.discovery-buy-checked>p { margin:0; }
-.discovery-buy-ways { margin:0; padding:0; list-style:none; font-size:var(--ds-control-text); }
-.discovery-buy-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-gap-group); margin:0; padding-block-start:var(--ds-space-3); border-block-start:1px solid var(--border); font-size:var(--ds-control-text); }
-.discovery-buy-facts>div { display:grid; align-content:start; gap:var(--ds-gap-title); min-inline-size:0; }
-.discovery-buy-facts dt { color:var(--muted-foreground); }
-.discovery-buy-facts dd { margin:0; font-weight:var(--ds-weight-strong); overflow-wrap:anywhere; }
-/* The condition is a sentence, not a value: it takes the whole card width in regular weight. */
-.discovery-buy-facts>.discovery-buy-fact-wide { grid-column:1 / -1; }
-.discovery-buy-facts>.discovery-buy-fact-wide dd { font-weight:inherit; }
-/* The way to buy spans the column, so it reads as the next step. */
-.discovery-buy .checkout-slot .ui-btn { justify-self:stretch; }
-.discovery-buy-bar { display:none; }
-.discovery-buy-bar-price { display:grid; min-inline-size:0; }
-.discovery-buy-bar-price>strong { font-weight:var(--ds-weight-heavy); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.discovery-section-title { font-size:1rem; font-weight:var(--ds-weight-heavy); }
-.discovery-subtitle { font-size:0.875rem; font-weight:var(--ds-weight-strong); }
-/* A heading reached by a link or by keyboard lands below the pinned page header. */
-.discovery-section-title,.discovery-buy,.discovery-page h2 { scroll-margin-block-start:calc(var(--sx-gap, 0px) + var(--sx-lift, 0px) + var(--sx-hs, 0px) + var(--sx-tb-h, 0px) + var(--ds-space-4)); }
-/* The way back sits in the header's lead slot, above the title, so the pinned header never covers it. */
-.discovery-back { display:inline-flex; align-items:center; gap:var(--ds-space-2); font-size:var(--ds-control-text); }
-.discovery-gallery { display:grid; gap:var(--ds-gap-group); min-inline-size:0; }
-.discovery-hero-frame { border-radius:var(--radius-2xl); overflow:hidden; background:var(--muted); }
-.discovery-hero-frame .ui-image-frame,.discovery-zoom-frame .ui-image-frame { display:block; inline-size:100%; }
-.discovery-hero-frame .ui-image-frame-img,.discovery-zoom-frame .ui-image-frame-img { object-fit:contain; }
-.discovery-zoom-frame { display:grid; place-items:center; }
-.discovery-zoom-frame .ui-image-frame { max-block-size:70dvh; }
-.discovery-frame-note { display:grid; place-items:center; block-size:100%; padding:var(--ds-space-4); color:var(--muted-foreground); font-size:var(--ds-control-text); text-align:center; }
-.discovery-gallery-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--ds-gap-group); }
-.discovery-credit { overflow-wrap:anywhere; }
-.discovery-seller,.discovery-history,.discovery-similar,.discovery-seller-listings { display:grid; gap:var(--ds-gap-group); min-inline-size:0; }
-.discovery-seller-card { display:grid; gap:var(--ds-gap-group); }
-.discovery-seller-name { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-gap-group); overflow-wrap:anywhere; }
-.discovery-reviews { display:flex; flex-wrap:wrap; gap:var(--ds-gap-group); margin:0; padding:0; list-style:none; font-size:var(--ds-control-text); }
-.discovery-history-list { display:grid; gap:var(--ds-gap-group); margin:0; padding:0; list-style:none; font-size:0.8125rem; }
-.discovery-history-list time { color:var(--muted-foreground); }
-.discovery-similar-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(14rem,100%),1fr)); gap:var(--ds-gap-group); margin:0; padding:0; list-style:none; }
-.discovery-similar-item { display:grid; align-content:start; gap:var(--ds-gap-title); block-size:100%; }
-.discovery-similar-link { font-weight:var(--ds-weight-strong); overflow-wrap:anywhere; }
-.discovery-similar-price { font-weight:var(--ds-weight-heavy); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.live-auction-history-list { display:grid; }
+.discovery-detail-section dl { margin:0; font-size:var(--ds-control-text); }
+.discovery-detail-section dl>div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:var(--ds-gap-group); padding-block:var(--ds-space-2); border-block-end:1px solid var(--border); }
+.discovery-detail-section dt { color:var(--muted-foreground); }
+.discovery-detail-section dd { margin:0; overflow-wrap:anywhere; }
+.discovery-detail-section ul { list-style:disc; padding-inline-start:var(--ds-space-5); font-size:0.8125rem; }
+.discovery-actions { border-block-start:1px solid var(--border); padding-block:var(--ds-space-4); display:grid; gap:var(--ds-gap-content); }
 .discovery-text-link { color:var(--primary-ink); }
-/* A link standing on its own keeps a full touch target; a link inside a sentence stays inline. */
-.discovery-link-target { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); min-inline-size:var(--ds-hit-target); }
-/* The credits link stands alone under the results, so it keeps a full touch target; the photo credit keeps its link inline in the sentence. */
-.discovery-help:not(.discovery-credit)>.discovery-text-link { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); }
+.discovery-text-link:hover { text-decoration:underline; }
+/* The credits link stands alone under the results, so it keeps a full touch target. */
+.discovery-help>.discovery-text-link { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); }
 .live-auction-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-space-4); }
 .live-auction-heading h2 { font-size:1rem; }
 .live-auction-stats { display:flex; flex-wrap:wrap; gap:var(--ds-space-6); align-items:center; margin-block:var(--ds-space-4); }
@@ -171,19 +117,13 @@
  /* Two watches fit side by side on a phone; a third scrolls sideways. */
  .discovery-compare-table { --compare-label:6rem; min-inline-size:calc(var(--compare-label) + var(--compare-columns, 3) * 6.25rem); }
  .discovery-compare-table th,.discovery-compare-table td { padding-inline:var(--ds-space-2); }
- .discovery-header-links .discovery-text-link { display:inline-flex; align-items:center; min-block-size:2.75rem; }
  .discovery-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .discovery-results-head { flex-direction:column; gap:var(--ds-gap-group); }
- .discovery-dashboard-grid { grid-template-columns:minmax(0,1fr); gap:var(--ds-gap-content); }
+ .discovery-detail-grid,.discovery-dashboard-grid { grid-template-columns:minmax(0,1fr); gap:var(--ds-gap-content); }
  .discovery-service-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .live-auction-history-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-gap-group); }
  .live-auction-history time { grid-column:1/-1; }
- .discovery-watch,.discovery-watch:not(:has(>.discovery-watch-auction)) { grid-template-columns:minmax(0,1fr); grid-template-rows:none; gap:var(--ds-gap-content); }
- .discovery-watch>.discovery-buy,.discovery-watch:not(:has(>.discovery-watch-auction))>.discovery-buy { grid-column:1; grid-row:auto; position:static; }
- .discovery-buy-bar { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-gap-group); position:sticky; inset-block-end:0; z-index:var(--bt-layer-pinned); padding-block:var(--ds-space-3); padding-inline:var(--ds-space-4); background:var(--card); border-block-start:1px solid var(--border); box-shadow:var(--bt-shadow-bar-up); }
- .discovery-buy-bar[data-buy-in-view] { display:none; }
 }
 @media (prefers-reduced-motion:reduce) { .discovery-photo img { transition:none; } }
 
 .discovery-watch-card:has(>.discovery-card-copy) { display:flex; flex-direction:column; }
-.discovery-similar-item .bt-badge { justify-self:start; }
