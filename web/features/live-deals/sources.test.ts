@@ -104,6 +104,10 @@ describe('which records are worth a pop-up', () => {
     expect(notice('bid_accepted')).toBeUndefined();
     expect(notice('outbid', '2026-11-29T10:00:00Z')).toBeUndefined();
   });
+  it('leaves offer notices to the offer lists, so one offer change pops once', () => {
+    const notice = (kind: Notice['kind']) => noticeRows([{ id: 'n', kind, cleared_at: null, resource_revision: 1, event_time: 't' } as Notice])[0].deal;
+    for (const kind of ['offer_received', 'offer_accepted', 'offer_declined', 'offer_countered'] as const) expect(notice(kind)).toBeUndefined();
+  });
   it('tells a private seller of a new reservation once, whatever its payment state', () => {
     const [first] = saleRows([order({ state: 'awaiting_notification' })], 'me');
     expect(first).toMatchObject({ key: 'r', state: 'held', deal: { kind: 'watch-reserved', listingId: 'w', order: { id: 'r', buyerId: 'other' } } });

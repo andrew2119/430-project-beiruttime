@@ -150,6 +150,16 @@ describe('notice destinations and the first failed read',()=>{
       expect(noticeAction('case_update',copy)).toBe(copy.openRecord);
     }
   });
+  it('opens offer notices on the offers page, a shop\'s own offers for a shop seller',()=>{
+    expect(noticePath('/offers')).toBe('/offers');
+    expect(noticePath('/offers?organization_id=4c000000-0000-4000-8000-00000000004c')).toBe('/offers?organization_id=4c000000-0000-4000-8000-00000000004c');
+    for(const url of ['/offers?organization_id=not-a-shop','/offers?listing=4c000000-0000-4000-8000-00000000004c','/offers/4c000000-0000-4000-8000-00000000004c'])expect(noticePath(url)).toBeNull();
+    for(const copy of [en,ar])for(const kind of ['offer_received','offer_accepted','offer_declined','offer_countered'] as const){
+      expect(noticeAction(kind,copy)).toBe(copy.openOffers);
+      expect(copy[kind]).toBeTruthy();
+    }
+    expect(new Set(['offer_received','offer_accepted','offer_declined','offer_countered'].map(kind=>ar[kind as keyof typeof ar])).size).toBe(4);
+  });
   it('holds the switch while its settings cannot load, even after an earlier answer',()=>{
     for(const locale of ['en','ar'] as const){
       const copy=locale==='ar'?ar:en;
