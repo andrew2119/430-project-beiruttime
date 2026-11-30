@@ -6,7 +6,7 @@ import * as Primitive from '@radix-ui/react-popover';
 import { cn } from '../utils';
 import { ScrollRegion } from './layout';
 import { SurfaceCloseX, SurfaceFrame } from './dialog';
-import { Popover, PopoverContent, popoverTriggerAttributes, type PopoverContentProps, type PopoverTriggerProps } from './popover';
+import { Popover, PopoverContent, usePopoverTriggerPress, type PopoverContentProps, type PopoverTriggerProps } from './popover';
 import { SurfaceProvider, useSurface, type SurfaceInput } from './surface-context';
 
 /** At 640px and under the pop-up rises as a bottom sheet instead. */
@@ -31,9 +31,9 @@ export function PopoverSheet({open,onOpenChange,children,initialInput}: {open:bo
   return <OnPhone value={true}><SurfaceProvider open={open} onOpenChange={onOpenChange} initialInput={initialInput}><SheetRoot>{children}</SheetRoot></SurfaceProvider></OnPhone>;
 }
 
-export function PopoverSheetTrigger({children,...props}:PopoverTriggerProps) {
-  const phone = useContext(OnPhone), a = popoverTriggerAttributes(props,useSurface());
-  return phone ? <Sheet.Trigger ref={a.ref} id={a.id} type={a.type} disabled={a.disabled} aria-label={a['aria-label']} role={a.role} aria-required={a['aria-required']} aria-invalid={a['aria-invalid']} aria-describedby={a['aria-describedby']} aria-controls={a['aria-controls']} className={a.className} data-variant={a['data-variant']} onPointerDown={a.onPointerDown} onKeyDown={a.onKeyDown}>{children}</Sheet.Trigger> : <Primitive.Trigger ref={a.ref} id={a.id} type={a.type} disabled={a.disabled} aria-label={a['aria-label']} role={a.role} aria-required={a['aria-required']} aria-invalid={a['aria-invalid']} aria-describedby={a['aria-describedby']} aria-controls={a['aria-controls']} className={a.className} data-variant={a['data-variant']} onPointerDown={a.onPointerDown} onKeyDown={a.onKeyDown}>{children}</Primitive.Trigger>;
+export function PopoverSheetTrigger({children,label,disabled,ref,id,className,role,required,invalid,describedBy,controls,onKeyDown}:PopoverTriggerProps) {
+  const phone = useContext(OnPhone), {state,press,key} = usePopoverTriggerPress(onKeyDown);
+  return phone ? <Sheet.Trigger ref={ref} id={id ?? state.triggerId} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={controls ?? state.contentId} className={cn('bt-button bt-pressable',className)} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Sheet.Trigger> : <Primitive.Trigger ref={ref} id={id ?? state.triggerId} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={controls ?? state.contentId} className={cn('bt-button bt-pressable',className)} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Primitive.Trigger>;
 }
 
 /** On a phone the same content rises as a floating sheet with its grip, its

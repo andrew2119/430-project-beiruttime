@@ -14,18 +14,18 @@ import { usePopupFrame } from './use-popup-frame';
 function Root({children}: {children:ReactNode}) {const state = useSurface(); return <Primitive.Root open={state.open} onOpenChange={state.change}>{children}</Primitive.Root>;}
 export function Popover({open,onOpenChange,children,initialInput}: {open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode; initialInput?:SurfaceInput}) {return <SurfaceProvider open={open} onOpenChange={onOpenChange} initialInput={initialInput}><Root>{children}</Root></SurfaceProvider>;}
 export type PopoverTriggerProps = {children:ReactNode; label?:string; disabled?:boolean; ref?:Ref<HTMLButtonElement>; id?:string; className?:string; role?:'combobox'; required?:boolean; invalid?:boolean; describedBy?:string; controls?:string; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
-type TriggerSurface = Pick<ReturnType<typeof useSurface>,'triggerId'|'contentId'|'mark'>;
-/** The trigger's own button attributes, shared by every form the pop-up takes. */
-export function popoverTriggerAttributes({label,disabled,ref,id,className,role,required,invalid,describedBy,controls,onKeyDown}:Omit<PopoverTriggerProps,'children'>,state:TriggerSurface) {
-  return {ref,id:id ?? state.triggerId,type:'button' as const,disabled,'aria-label':label,role,'aria-required':required,'aria-invalid':invalid,'aria-describedby':describedBy,'aria-controls':controls ?? state.contentId,className:cn('bt-button bt-pressable',className),'data-variant':'outline',
-    onPointerDown:(event:PointerEvent<HTMLButtonElement>)=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');},
-    onKeyDown:(event:KeyboardEvent<HTMLButtonElement>)=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}};
+/** The trigger's press handlers, shared by every form the pop-up takes: they
+ * record whether a pointer or a key opened it. */
+export function usePopoverTriggerPress(onKeyDown?:KeyboardEventHandler<HTMLButtonElement>) {
+  const state = useSurface();
+  return {state,
+    press:(event:PointerEvent<HTMLButtonElement>)=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');},
+    key:(event:KeyboardEvent<HTMLButtonElement>)=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}};
 }
-export function PopoverTrigger({children,...props}:PopoverTriggerProps) {
-  const a = popoverTriggerAttributes(props,useSurface());
-  return <Primitive.Trigger ref={a.ref} id={a.id} type={a.type} disabled={a.disabled} aria-label={a['aria-label']} role={a.role} aria-required={a['aria-required']} aria-invalid={a['aria-invalid']} aria-describedby={a['aria-describedby']} aria-controls={a['aria-controls']} className={a.className} data-variant={a['data-variant']} onPointerDown={a.onPointerDown} onKeyDown={a.onKeyDown}>{children}</Primitive.Trigger>;
+export function PopoverTrigger({children,label,disabled,ref,id,className,role,required,invalid,describedBy,controls,onKeyDown}:PopoverTriggerProps) {
+  const {state,press,key} = usePopoverTriggerPress(onKeyDown);
+  return <Primitive.Trigger ref={ref} id={id ?? state.triggerId} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={controls ?? state.contentId} className={cn('bt-button bt-pressable',className)} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Primitive.Trigger>;
 }
-type BareTriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
 /** A trigger with no look of its own, for a caller's own child: it only records
  * whether a pointer or a key opened the pop-up. */
 export function PopoverBareTrigger({asChild,children,disabled,className,'aria-label':label,onPointerDown,onKeyDown}: BareTriggerProps) {

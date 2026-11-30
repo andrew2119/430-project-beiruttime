@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createElement, isValidElement, type ReactElement } from 'react';
+import { createElement, isValidElement, type ComponentProps, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as Primitive from '../../packages/ui/node_modules/@radix-ui/react-dialog';
 import { lockSurfaceScroll } from '../../packages/ui/src/foundation/surface-scroll';
@@ -160,7 +160,7 @@ describe('a window has its own address',()=>{
 describe('a window keeps its own role and id',()=>{
   const read = (path:string)=>readFileSync(new URL(`../../packages/ui/src/${path}`,import.meta.url),'utf8');
   const panel = (role:'dialog'|'alertdialog',id:string)=>renderToStaticMarkup(createElement(Primitive.Root,{open:true},
-    createElement(Primitive.Trigger,{'aria-controls':id},'Open'),
+    createElement(Primitive.Trigger,{'aria-controls':id,children:'Open'} satisfies ComponentProps<typeof Primitive.Trigger>),
     createElement(Primitive.Content,{forceMount:true,'aria-describedby':undefined,role,id},createElement(Primitive.Title,null,'Edit name'))));
   it('a named role and id replace the library defaults on the window and its trigger',()=>{
     const markup = panel('alertdialog','bt-question');
