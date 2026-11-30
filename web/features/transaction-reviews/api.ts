@@ -29,6 +29,16 @@ export const releasedPurchasesRead=definePageRead({
   }),
   warm:'open-only',fresh:0,
 });
+export type OwnReview = {purchase_id:string;rating:number;text:string};
+/** The signed-in buyer's own saved reviews among these purchases, asked in one read. */
+export const ownReviewsRead=definePageRead({
+  key:(accessFingerprint:string,purchases:string[])=>['transaction-reviews.v1','own',accessFingerprint,purchases],
+  ask:(signal,accessFingerprint:string,purchases:string[])=>authenticatedRequest<{items:OwnReview[]}>(`${root}/mine?${new URLSearchParams(purchases.map(id=>['purchase',id]))}`,{signal,accessFingerprint}).then(value=>{
+    if(!value||!Array.isArray(value.items)||!value.items.every(item=>typeof item?.purchase_id==='string'&&count(item.rating)&&typeof item.text==='string'))throw new Error('invalid_reviews');
+    return value;
+  }),
+  warm:'open-only',fresh:0,
+});
 /** The public name of the watch that labels one purchase. */
 export const releasedWatchRead=definePageRead({
   key:(listingId:string)=>['transaction-reviews.v1','watch',listingId],
