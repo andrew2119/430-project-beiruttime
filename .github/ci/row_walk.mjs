@@ -409,7 +409,14 @@ for (const path of ['/orders', '/checkout', '/buying']) {
 // Browser notices as a visitor.
 await journey('F42', 'devices', async (page, facts) => {
     const status = await go(page, `/${language}/notification-devices`);
-    facts.devices = {status, final: page.url().replace(origin, ''), text: clip(await text(page), 700), overflow: await overflow(page)};
+    await page.waitForTimeout(1500);
+    const config = await page.request.get(`${origin}/api/web/v1/communications/v1/browser-push/config`, {timeout: 20000})
+        .then(async (response) => {
+            const body = await response.json().catch(() => ({}));
+            return {status: response.status(), delivery: body.delivery ?? null, key: typeof body.application_server_key === 'string' ? body.application_server_key.length : null,
+                code: body.error?.code ?? body.detail?.code ?? null};
+        }).catch((error) => ({error: error.message}));
+    facts.devices = {status, final: page.url().replace(origin, ''), text: clip(await text(page), 700), overflow: await overflow(page), config};
     await picture(page, 'F42', 'devices');
 });
 // F16 on the demo: the shop of released sale bf3919a1 (Watch Me Lebanon) lists its completed sales, read only.
