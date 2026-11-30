@@ -28,7 +28,7 @@ const counts = (n:number) => Array.from({length:n}, (_, i) => i);
 /** Shared shapes reserve the same title/body slots, never a blank replacement. */
 export function PageLoading({label, shape = 'list'}: {label:string; shape?:PageShape}) {
   return <section className="bt-page bt-page-wait" data-shape={shape} role="status" aria-label={label} aria-busy="true"><div className="bt-page-header"><Skeleton size="title"/><Skeleton/></div><div className="bt-page-body" aria-hidden="true">
-    {shape === 'list' && counts(4).map(i => <RowSkeleton key={i}/>)}
+    {shape === 'list' && counts(3).map(i => <RowSkeleton key={i}/>)}
     {shape === 'grid' && <div className="bt-page-wait-grid">{counts(6).map(i => <div key={i} className="bt-page-wait-tile"><Skeleton size="card" className="bt-page-wait-picture"/><Skeleton size="title"/><Skeleton/></div>)}</div>}
     {shape === 'detail' && <div className="bt-page-wait-split"><Skeleton size="card" className="bt-page-wait-picture"/><div className="bt-page-wait-facts"><Skeleton size="title"/>{counts(4).map(i => <Skeleton key={i}/>)}<Skeleton className="bt-page-wait-field"/></div></div>}
     {shape === 'form' && <Card kind="form" className="bt-page-wait-sheet">{counts(4).map(i => <div key={i} className="bt-page-wait-row"><Skeleton className="bt-page-wait-label"/><Skeleton className="bt-page-wait-field"/></div>)}</Card>}
