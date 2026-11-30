@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Watch } from 'lucide-react';
 import { cn } from '../utils';
 import { initialsOf, usableImageSource } from './initials';
@@ -43,9 +43,10 @@ function FrameSource({src:source,alt,width,height,fill,placeholder,fallback,prio
     <span className="bt-image-placeholder" aria-hidden="true" data-hidden={ready ? '' : undefined} data-instant={ready && answer?.instant ? '' : undefined}>{failed ? fallback ?? placeholder : placeholder}</span>
   </span>;
 }
-export function Avatar({name, label, src, size = 'default'}: {name:string; label:string; src?:string|null; size?:'compact'|'default'|'large'}) {
-  const initials = initialsOf(name), pixels = size === 'compact' ? 24 : size === 'large' ? 64 : 40;
-  return <span className="bt-avatar" data-size={size}><ImageFrame src={src} alt={label} width={pixels} height={pixels}
+/** `size` is the avatar's rendered size in CSS pixels (any size; 40 by default); it also bounds the photo's pixels. */
+export function Avatar({name, label, src, size = 40}: {name:string; label:string; src?:string|null; size?:number}) {
+  const initials = initialsOf(name);
+  return <span className="bt-avatar" style={{'--bt-avatar-size':`${size}px`} as CSSProperties}><ImageFrame src={src} alt={label} width={size} height={size}
     placeholder={<span className="bt-avatar-initials"><span>{initials[0] ?? '–'}{initials[1] && <span className="bt-avatar-last">{initials[1]}</span>}</span></span>} /></span>;
 }
 export function WatchImage({src, alt, priority = false}: {src?:string|null; alt:string; priority?:boolean}) {
