@@ -17,6 +17,10 @@ class Denied(Exception):
     code = 'denied'
 
 
+class UnsupportedPushService(Denied):
+    code = 'unsupported_push_service'
+
+
 class Conflict(Exception):
     code = 'stale_revision'
 
@@ -158,7 +162,7 @@ class BrowserPush:
             if body.permission != 'granted' or body.subscription is None:
                 raise Denied()
             if not self.allowed_endpoint(body.subscription.endpoint):
-                raise Denied()
+                raise UnsupportedPushService()
         async with self.store.session(*self.keys(identity.actor, device, operation)) as session:
             async with session.begin() as tx:
                 if await tx.one('SELECT 1 FROM l20_push_revoked_sessions WHERE actor=? AND session=?', identity.actor, identity.session):

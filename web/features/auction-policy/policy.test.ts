@@ -18,6 +18,16 @@ it.each(['en','ar'] as const)('renders the seller-only reserve comparison in %s'
  const html=renderToStaticMarkup(createElement(PolicyFacts,{locale,policy:{...policy,reserve_met:false,cancellation_eligible:false}}));
  expect(html).toContain((locale==='ar'?ar:en).reserveNotMet);
 });
+it.each(['en','ar'] as const)('compares no reserve in %s before anyone has bid',locale=>{
+ const t=locale==='ar'?ar:en;
+ const html=(changes:Partial<SellerPolicySnapshot>)=>renderToStaticMarkup(createElement(PolicyFacts,{locale,policy:{...policy,mode:'bidding',schedule_state:'live',frozen:false,reserve_met:false,cancellation_eligible:true,...changes} as SellerPolicySnapshot}));
+ // An open auction nobody has bid on, and a finished one the service reports as having no bid.
+ for(const quiet of [html({}),html({frozen:true,mode:'closed_no_sale',schedule_state:'ended',bid_placed:false})]){
+  expect(quiet).toContain(t.reserveNoBid);expect(quiet).not.toContain(t.reserveNotMet);expect(quiet).not.toContain(t.reserveMet);
+ }
+ const bid=html({frozen:true,bid_placed:true});
+ expect(bid).toContain(t.reserveNotMet);expect(bid).not.toContain(t.reserveNoBid);
+});
 it('keeps dictionary keys equal',()=>expect(Object.keys(en).sort()).toEqual(Object.keys(ar).sort()));
 it.each(['en','ar'] as const)('heads each auction with the watch name and a formatted Beirut end time in %s',locale=>{
  const t=locale==='ar'?ar:en;

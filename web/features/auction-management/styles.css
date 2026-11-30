@@ -39,6 +39,7 @@
 .auction-span { grid-column:1/-1; }
 .auction-studio-review { display:grid; gap:var(--ds-space-3); }
 .auction-studio-review p, .auction-studio-message { margin:0; }
+.auction-studio-offset { white-space:nowrap; }
 .auction-studio-message { margin-block-start:var(--ds-space-3); }
 .auction-studio-message:empty { display:none; }
 .auction-studio-step { display:block; }

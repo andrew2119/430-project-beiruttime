@@ -7,7 +7,7 @@ const state=vi.hoisted(()=>({
   session:null as Session|null,
   status:'signed-out',
   data:{} as Record<string,unknown>,
-  reads:vi.fn(),refresh:vi.fn(),
+  reads:vi.fn(),refresh:vi.fn(),officialError:false,
 }));
 vi.mock('@/features/identity/session',()=>({
   useSession:()=>state.session,useSessionState:()=>state.status,
@@ -22,7 +22,7 @@ vi.mock('@tanstack/react-query',()=>({
   useInfiniteQuery:()=>({data:{pages:[{items:[]}]},isSuccess:true,hasNextPage:false}),
   useQuery:({queryKey}:{queryKey:unknown[]})=>{
     state.reads(queryKey);
-    return {data:state.data[String(queryKey[1])],error:null,isLoading:false};
+    return {data:state.data[String(queryKey[1])],error:null,isLoading:false,isError:queryKey[1]==='official'&&state.officialError};
   },
 }));
 import BrandOptions, { OptionDetails } from './view';
@@ -111,3 +111,36 @@ describe('canonical option view state without effect mirrors',()=>{
     }
   });
  });
+
+describe('official brands with no published options',()=>{
+  const official=(id:string,public_name:string,kind:'brand'|'dealer',capabilities:string[])=>({id,public_name,kind,capabilities});
+  beforeEach(()=>{state.session=null;state.status='signed-out';state.data={};state.officialError=false;});
+  it('names them and links the directory instead of saying no brand offers customization',()=>{
+    state.data.official=[official('20000000-0000-4000-8000-000000000002','Synthetic unpublished brand','brand',['customization']),
+      official('20000000-0000-4000-8000-000000000003','Synthetic sales brand','brand',['sales'])];
+    const html=render();
+    expect(html).toContain('Synthetic unpublished brand');
+    expect(html).toContain(en.allBusinesses);
+    expect(html).toContain('href="/en/business"');
+    expect(html).not.toContain('Synthetic sales brand');
+    expect(html).not.toContain(en.noBrands);
+  });
+  it('offers retry instead of showing stale names or a false empty state when the official roster fails',()=>{
+    state.officialError=true;
+    state.data.official=[official('20000000-0000-4000-8000-000000000002','Stale unpublished brand','brand',['customization'])];
+    const html=render();
+    expect(html).toContain(en.unavailable);
+    expect(html).toContain(en.retry);
+    expect(html).not.toContain('Stale unpublished brand');
+    expect(html).not.toContain(en.noBrands);
+  });
+  it('says no brand offers customization when the official list names none',()=>{
+    state.data.official=[];
+    const html=render();
+    expect(html).toContain(en.noBrands);
+    expect(html).not.toContain(en.allBusinesses);
+  });
+  it('keeps the same translation keys',()=>{
+    expect(Object.keys(en).sort()).toEqual(Object.keys(ar).sort());
+  });
+});

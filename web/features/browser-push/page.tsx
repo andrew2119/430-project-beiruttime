@@ -22,7 +22,7 @@ async function bounded<T>(promise:Promise<T>):Promise<T> {
 function DeviceSettings({scope}:{scope:string}) {
   const locale=useLocale(), c=copy[locale], [device,setDevice]=useState<string|null>(null);
   const [attempt]=useState(()=>new PendingOperation(body=>submit(body,scope)));
-  const [state,setState]=useState<'ready'|'pending'|'denied'|'unavailable'|'saved'>('ready');
+  const [state,setState]=useState<'ready'|'pending'|'denied'|'refused'|'unsupported'|'unavailable'|'saved'>('ready');
   const [busy,setBusy]=useState(false), [pending,setPending]=useState<PushCommand|null>(null), alive=useRef(true);
   useEffect(()=>{alive.current=true;queueMicrotask(()=>{if(!alive.current)return;const result=initializeDevice(installation);setDevice(result.device);setState(result.state);});return()=>{alive.current=false;};},[]);
   const read=usePageRead(device?pushDeviceRead(device,scope):null);
@@ -61,7 +61,8 @@ function DeviceSettings({scope}:{scope:string}) {
     } catch(error) {
       if (!alive.current) return;
       if (error instanceof ApiError && [400,401,403,409,422].includes(error.status)) {
-        attempt.clear();setPending(null);setState(error.status===403?'denied':'unavailable');void read.refetch();
+        attempt.clear();setPending(null);// A refusal by the site is not the browser's permission answer, which is read above.
+        setState(error.status!==403?'unavailable':error.code==='unsupported_push_service'?'unsupported':'refused');void read.refetch();
       } else setState(operation?'pending':'unavailable');
     } finally {if(alive.current)setBusy(false);}
   }

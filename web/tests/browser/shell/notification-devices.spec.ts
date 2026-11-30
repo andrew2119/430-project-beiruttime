@@ -30,7 +30,7 @@ type Sent = { operation_id: string; device_id: string; action: 'opt_in' | 'revok
 
 /** Signs the buyer in, answers the inbox and keeps one device; `fail` turns saving into an outage. */
 async function serve(page: Page) {
-  const kept = { state: 'unbound', revision: 0, fail: false, sent: [] as Sent[] };
+  const kept = { state: 'unbound', revision: 0, fail: false, refuse: '', sent: [] as Sent[] };
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url()), key = `${request.method()} ${url.pathname}`;
     let body: unknown = key === `POST ${api}/identity/v1/accounts/refresh` ? session
@@ -42,6 +42,7 @@ async function serve(page: Page) {
     if (key === `POST ${push}/devices`) {
       const sent = request.postDataJSON() as Sent;
       kept.sent.push(sent);
+      if (kept.refuse) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: kept.refuse, request_id: 'device-test' } }) });
       if (!kept.fail) {
         kept.state = sent.action === 'revoke' ? 'revoked' : 'active';
         kept.revision += 1;
@@ -121,6 +122,23 @@ for (const viewport of SCREENS) for (const { locale, theme } of PREFERENCES) tes
     await main.getByRole('link', { name: device.inbox, exact: true }).click();
     await expect(page.getByRole('heading', { level: 2, name: words.outbid, exact: true })).toBeVisible();
   });
+
+  for (const [answer, line] of [['forbidden', 'refused'], ['unsupported_push_service', 'unsupported']] as const)
+    test(`a site refusal (${answer}) is not shown as a refused permission in ${locale} ${theme}`, async ({ page, context, baseURL }, testInfo) => {
+      await chooseTheme(context, baseURL!, theme);
+      await browserAnswers(page, 'granted');
+      const kept = await serve(page);
+      kept.refuse = answer;
+      await page.goto(`/${locale}/notification-devices`);
+      const main = page.getByRole('main');
+      const enable = main.getByRole('button', { name: device.enable, exact: true });
+      await enable.click();
+      await expect(main.getByText(device[line], { exact: true })).toBeVisible();
+      await expect(main.getByText(device.denied, { exact: true })).toHaveCount(0);
+      await expect(enable).toBeEnabled();
+      expect(kept.sent).toHaveLength(1);
+      await picture(page, testInfo, `device-notices-site-${line}-${tag}`);
+    });
 
   test(`a failed save keeps the same action and the inbox notice in ${locale} ${theme}`, async ({ page, context, baseURL }, testInfo) => {
     await chooseTheme(context, baseURL!, theme);
