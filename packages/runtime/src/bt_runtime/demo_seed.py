@@ -119,20 +119,25 @@ CUSTOMIZATION_NAMES = ('Atelier Arz demonstration brand', 'Atelier Arz')
 CUSTOMIZATION_FILE = 'customization.json'
 # What that staff membership may do: save, open and publish the business's stock and read its records.
 STAFF_CAPABILITIES = ('business.stock.write', 'business.records.read')
-# The demo set's made-up shop staff (decision 307): each is a member of one profile business only, by role key
-# item, made-up name, that business's key item and what the membership may do. Maya Haddad looks after Maison
-# Cadrans's care jobs and stock; Dana Khalil looks after Boutique961's stock. Neither is on the sample list, so no
-# sample tab enters them; a short staff sign-in for one of them holds only that one shop's grant.
+# The demo set's made-up shop staff (decision 307): each is a member of one business only, a profile business or
+# the made-up customization brand, by role key item, made-up name, that business's key item and what the
+# membership may do. Maya Haddad looks after Maison Cadrans's care jobs and stock; Dana Khalil looks after
+# Boutique961's stock; Nadim Azar moves Atelier Arz's personal-order jobs on and reads its records, with no stock.
+# None is on the sample list, so no sample tab enters them; a short staff sign-in for one of them holds only that
+# one business's grant.
 SHOP_STAFF = {
     'demo': (
         ('service-staff', 'Maya Haddad', 'maisoncadrans',
          ('business.stock.write', 'business.jobs.write', 'business.records.read')),
         ('sales-staff', 'Dana Khalil', 'boutique961', STAFF_CAPABILITIES),
+        ('brand-staff', 'Nadim Azar', CUSTOMIZATION_ITEM, ('business.jobs.write', 'business.records.read')),
     ),
     'click-test': (),
 }
-# Shop staff scopes, by whether the membership may also act on the shop's jobs.
-SHOP_SCOPES = {False: 'Sample business stock and records only', True: 'Sample business stock, jobs and records only'}
+# Shop staff scopes, by whether the membership may act on the business's stock and on its jobs.
+SHOP_SCOPES = {(True, False): 'Sample business stock and records only',
+               (True, True): 'Sample business stock, jobs and records only',
+               (False, True): 'Sample business jobs and records only'}
 # The sample roles that pay: each set's account for them gets a verified sample email contact at its own sample
 # address, so a payment notice can reach it (a sample account cannot add one: that step asks for a password).
 CONTACT_ROLES = ('buyer', 'rival')
@@ -253,14 +258,14 @@ class Listing:
 @dataclass(frozen=True)
 class ShopStaff:
     account: Account
-    business: Profile
+    business: Profile | MadeUpBrand
     membership_key: str
     membership_id: UUID
     capabilities: tuple[str, ...]
 
     @property
     def scope(self) -> str:
-        return SHOP_SCOPES['business.jobs.write' in self.capabilities]
+        return SHOP_SCOPES[('business.stock.write' in self.capabilities, 'business.jobs.write' in self.capabilities)]
 
 
 def accounts(role: str | None = None) -> list[Account]:
@@ -290,7 +295,7 @@ def businesses() -> list[Business]:
 
 def profiles() -> list[Profile]:
     """The profile-only businesses: no handoff or stock of the seed's, and no member but a made-up shop staff
-    member (shop_staff) at the two shops that have one."""
+    member (shop_staff) at the shops that have one."""
     found = []
     for sample_set in SETS:
         for item, public_name, kind, capabilities in PROFILES[sample_set]:
@@ -303,17 +308,20 @@ def profiles() -> list[Profile]:
 
 
 def shop_staff() -> list[ShopStaff]:
-    """The made-up shop staff: each one's account, and its membership of its one profile business."""
-    shops = {item.key: item for item in profiles()}
+    """The made-up shop staff: each one's account, and its membership of its one business (a profile business or the
+    made-up customization brand)."""
+    shops = {item.key: item for item in [*profiles(), customization_brand()]}
     found = []
     for sample_set in SETS:
         for role, name, item, capabilities in SHOP_STAFF[sample_set]:
             key = demo_key(sample_set, 'account', role)
             shop = shops[demo_key(sample_set, 'business', item)]
             # The app's own membership grant accepts the jobs permission only for a business that services or
-            # customizes, and stock only for one that sells; the seed keeps the same rules.
-            if ('business.jobs.write' in capabilities and not {'servicing', 'customization'} & set(shop.capabilities)
-                    or 'sales' not in shop.capabilities or role in ROLES):
+            # customizes, and stock only for one that sells; the seed keeps the same rules, and every member may at
+            # least do one of the two.
+            jobs, stock = 'business.jobs.write' in capabilities, 'business.stock.write' in capabilities
+            if (jobs and not {'servicing', 'customization'} & set(shop.capabilities)
+                    or stock and 'sales' not in shop.capabilities or not (jobs or stock) or role in ROLES):
                 raise ValueError('A shop staff member has an unsupported role, business or capability')
             membership = demo_key(sample_set, 'membership', role)
             found.append(ShopStaff(Account(sample_set, role, key, seed_id(key), f'{role}.{sample_set}@example.test',
