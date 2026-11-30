@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQueries } from '@tanstack/react-query';
 import { Badge, Button, Card, Dialog, DialogContent, ScrollRegion, formatNumber } from '@beirut-time/ui/foundation';
@@ -7,7 +7,8 @@ import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
 import { useLocale } from '@/shell/locale-context';
 import { BusinessNote } from '@/shell/business-name';
 import { discoveryApi } from './api';
-import { fill, sellerLine } from './url-state';
+import { ApiError } from '@/lib/api/client';
+import { exactMoney, fill, saleStateLabel, sellerLine } from './url-state';
 import en from './en.json';
 import ar from './ar.json';
 
@@ -17,6 +18,9 @@ export function toggleComparison(ids: string[], id: string): string[] {
 
 type Copy = typeof en;
 const rows:{label:(t:Copy)=>string; value:(watch:WatchDetail,t:Copy,locale:'en'|'ar')=>ReactNode}[] = [
+  // Price and sale type first: they are what a buyer compares before anything else.
+  {label:t=>t.comparePrice, value:(watch,t,locale)=>watch.sale_mode==='auction'?t.compareAuctionPrice:watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):t.listingPriceUnstated},
+  {label:t=>t.mode, value:(watch,t)=>t[watch.sale_mode]},
   {label:t=>t.year, value:(watch,t,locale)=>watch.year!=null?formatNumber(watch.year,locale,{useGrouping:false}):t.notStated},
   {label:t=>t.reference, value:(watch,t)=>watch.reference||t.notStated},
   {label:t=>t.condition, value:(watch,t)=>watch.condition||t.notStated},
@@ -33,8 +37,16 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
   const queries=useQueries({queries:chosen.map(id=>({queryKey:['discovery','public','watch',id],queryFn:({signal}:{signal:AbortSignal})=>discoveryApi.detail(id,signal),retry:false,staleTime:0,refetchInterval:open?15000:false as const}))});
   if(!chosen.length)return null;
   const count=formatNumber(chosen.length,locale);
+  // A chosen watch that sold, was reserved or left the collection is named, never left blank.
+  // Only the collection's own "not found" means a watch has gone; any other failure is a check that did not happen.
+  const columns=queries.map(query=>{
+    if(query.isError)return {watch:undefined,state:query.error instanceof ApiError&&query.error.status===404?'gone' as const:'unchecked' as const};
+    const watch=query.data;
+    return {watch,state:!watch?'loading' as const:watch.sale_state==='available'?'forSale' as const:'gone' as const};
+  });
+  const gone=columns.filter(column=>column.state==='gone').length;
   return <section className="discovery-compare-dock" aria-label={t.compare}><Card className="discovery-compare-tray">
-    <p role="status">{fill(t.compareCount,{count})}</p>
+    <p role="status">{fill(t.compareCount,{count})}{gone>0&&<> <Badge tone="warning">{fill(t.compareGoneCount,{count:formatNumber(gone,locale)})}</Badge></>}</p>
     <div className="discovery-compare-actions">
       <Button ref={compareButton} aria-haspopup="dialog" aria-expanded={open} disabled={chosen.length<2} onClick={()=>setOpen(true)}>{t.compareOpen}</Button>
       <Button ref={clearButton} variant="ghost" size="sm" onClick={clear}>{t.compareClear}</Button>
@@ -43,13 +55,16 @@ export function Comparison({ids,remove,clear}:{ids:string[];remove:(id:string)=>
       // Removing down to one watch disables Compare, which cannot take focus.
       event.preventDefault();(compareButton.current?.disabled?clearButton.current:compareButton.current)?.focus({preventScroll:true});}}>
       <ScrollRegion axis="horizontal" label={t.compareTable}>
-        <table className="discovery-compare-table">
-          <thead><tr><th scope="col">{t.compareWatch}</th>{queries.map((query,index)=>{const watch=query.isError?undefined:query.data;return <th scope="col" key={chosen[index]}>
-            {watch?<><Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>{watch.title}</Link>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</>:query.isPending?t.loading:t.listingUnavailable}
+        <table className="discovery-compare-table" style={{'--compare-columns':chosen.length} as CSSProperties}>
+          <thead><tr><th scope="col">{t.compareWatch}</th>{columns.map(({watch,state},index)=>{return <th scope="col" key={chosen[index]}>
+            {watch?<><Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>{watch.title}</Link>{watch.sale_state!=='available'&&<Badge tone="warning">{saleStateLabel(watch.sale_state,t)}</Badge>}{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</>:state==='loading'?t.loading:state==='unchecked'?t.compareUnchecked:t.listingUnavailable}
           </th>;})}</tr></thead>
-          <tbody>{rows.map(row=><tr key={row.label(t)}><th scope="row">{row.label(t)}</th>{queries.map((query,index)=>{const watch=query.isError?undefined:query.data;return <td key={chosen[index]}>
-            {watch&&watch.sale_state==='available'?row.value(watch,t,locale):<span className="sr-only">{query.isPending?t.loading:t.listingUnavailable}</span>}
-          </td>;})}</tr>)}</tbody>
+          <tbody>{rows.map((row,rowIndex)=><tr key={row.label(t)}><th scope="row">{row.label(t)}</th>{columns.map(({watch,state},index)=>{
+            if(watch&&state==='forSale')return <td key={chosen[index]}>{row.value(watch,t,locale)}</td>;
+            if(state==='loading')return <td key={chosen[index]}><span className="sr-only">{t.loading}</span></td>;
+            // One note spans the column: facts that are no longer for sale, or could not be checked, are not compared.
+            return rowIndex===0?<td key={chosen[index]} rowSpan={rows.length} className="discovery-compare-gone"><p className="notice">{state==='unchecked'?t.compareUncheckedNote:t.compareGone}</p></td>:null;
+          })}</tr>)}</tbody>
           <tfoot><tr><td/>{chosen.map(id=><td key={id}><Button variant="outline" size="sm" onClick={()=>{remove(id);if(chosen.length<=2)setOpen(false);}}>{t.removeComparison}</Button></td>)}</tr></tfoot>
         </table>
       </ScrollRegion>
