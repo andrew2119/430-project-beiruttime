@@ -811,8 +811,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L415';
-const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LANDING = 'L417';
+const LPAGES = LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -881,6 +881,18 @@ for (const [name, path] of LPAGES) {
                 inHtml: document.documentElement.outerHTML.includes('lab-launcher')};
         });
         await picture(page, 'L', `${LANDING.toLowerCase()}-${name}`);
+        if (LANDING === 'L417') {
+            await page.locator('.live-auction').first().waitFor({timeout: 15000}).catch(() => {});
+            await page.waitForTimeout(1500);
+            facts.digits = await page.evaluate(() => {
+                const runs = (text) => ({latin: (text.match(/[0-9][0-9.,:\/]*/g) || []).slice(0, 20), arabic: (text.match(/[\u0660-\u0669][\u0660-\u0669\u066B\u066C.,:\/]*/g) || []).slice(0, 20)});
+                const card = document.querySelector('.live-auction');
+                const pick = (sel) => [...(card || document).querySelectorAll(sel)].map((n) => n.innerText.replace(/\s+/g, ' ')).slice(0, 6);
+                return {card: !!card, cardRuns: card ? runs(card.innerText) : null, stats: pick('.live-auction-stats'), rows: pick('.live-auction-history-row'),
+                    times: [...(card || document).querySelectorAll('time')].map((n) => n.innerText).slice(0, 8), page: runs((document.querySelector('main') || document.body).innerText)};
+            });
+            await page.locator('.live-auction').first().screenshot({path: join(out, `shots/L-l417-${name}-card.jpg`), type: 'jpeg', quality: 80}).then(() => rows.L.shots.push(`shots/L-l417-${name}-card.jpg`)).catch(() => {});
+        }
         if (LANDING === 'L410') {
             await page.locator('.live-auction').first().waitFor({timeout: 15000}).catch(() => {});
             await page.waitForTimeout(1500);
