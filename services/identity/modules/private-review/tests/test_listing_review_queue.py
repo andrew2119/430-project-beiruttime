@@ -58,7 +58,8 @@ async def desk(database_url):
         return jwt.encode(dict(claims, iss='beirut-time-identity', iat=now, exp=now + timedelta(minutes=5)), key, algorithm='RS256')
 
     def person(account, operation=None):
-        headers = {'Authorization': 'Bearer ' + token(sub=str(account), sid=str(sessions[account]), type='access', aud='beirut-time')}
+        # The sample accounts keep their first access revision; no step here changes their access.
+        headers = {'Authorization': 'Bearer ' + token(sub=str(account), sid=str(sessions[account]), type='access', aud='beirut-time', access_revision=1)}
         return headers | ({'Idempotency-Key': operation} if operation else {})
 
     async def listing(index):

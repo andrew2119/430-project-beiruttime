@@ -23,3 +23,15 @@ Every enabled category has an owner-private `alert_subscriptions` entry with `si
 Canonical price, bid and sold activity is read through the retained occurrence operation in `contract.json`. Each occurrence carries its own immutable identity, source revision, UTC event time and sample marker. A complete bounded batch includes all activity after the observation revision through the requested revision, including changes that later reverse. An unavailable or incomplete batch leaves observation unchanged. The latest public snapshot only controls current compatibility; it cannot supply occurrence metadata. Ending occurrences continue to use the canonical fixed scheduled end.
 
 Held notices retain a responsible operator identifier, escalation operator identifier, next action, hold time, 24-hour response deadline and 48-hour escalation deadline. Current scoped permission governs recovery reads and reconciliation. A reconciliation response uses a stable operation reference and expected recovery revision and authorizes a bounded retry cycle of the original notice, never a replacement notice. Unresolved cases escalate at equality with the escalation deadline. Assignment and escalation scheduling are required composition dependencies, not connected proof.
+
+## In the running service
+
+Saves, receipts and raised alerts are kept in the communications database.
+A pass reads the public listing of each saved watch that has alerts, and raises each chosen change once.
+A pass compares the listing with what the last pass saw: a change undone between two passes raises nothing, and several bids between two passes raise one alert.
+A choice saved while a pass is reading starts afresh, and that older reading is dropped.
+A bid alert follows published bids only, so a private maximum raise raises nothing.
+A card carries the public title, price, sale state, fixed end, picture, seller name and sample marker; `current` is false when the listing or a confirmed sale could not be read again, and the last known facts are shown.
+A confirmed sale stays shown while it cannot be read, and a seller is named only from a listing read now.
+`GET /v1/saved-watches/alerts` lists the owner's alerts that are not cleared, newest first, with the unread count.
+`POST /v1/saved-watches/alerts/{alert_id}` marks one alert read or cleared at its expected revision.

@@ -21,7 +21,7 @@ export function SensitiveProofForm(props: Props) {
 }
 function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string}) {
   const locale = useLocale(), t = COPY[locale];
-  const [code, setCode] = useState(''), [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState(''), [code, setCode] = useState(''), [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<FactorCommand | null>(null);
   const [message, setMessage] = useState<keyof typeof COPY.en | null>(null);
   const flight = useRef(false), live = useRef(true);
@@ -32,7 +32,7 @@ function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string})
     if (denied || flight.current || message === 'verified') return;
     const command: FactorCommand = pending ?? {
       schema_version: 1, operation_id: crypto.randomUUID(), kind: 'prove',
-      expected_revision: scope.factor_revision, proof: code, action: scope.action,
+      expected_revision: scope.factor_revision, proof: code, current_password: password, action: scope.action,
       record_id: scope.record_id, record_revision: scope.record_revision, organization_id: scope.organization_id,
     };
     flight.current = true; setBusy(true); setPending(command); setMessage(null);
@@ -40,14 +40,14 @@ function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string})
       const result = await submitFactor(command, fingerprint);
       if (!live.current) return;
       if (result.state === 'proved' && result.proof_id && result.expires_at) {
-        setCode(''); setPending(null); setMessage('verified');
+        setPassword(''); setCode(''); setPending(null); setMessage('verified');
         onProof({proof_id: result.proof_id, expires_at: result.expires_at, revision: result.revision});
       } else setMessage('pending');
     } catch (error) {
       if (!live.current) return;
       if (error instanceof ApiError && [401,403].includes(error.status)) {
         live.current = false;
-        setCode(''); setPending(null); setMessage(null); setBusy(false); setDenied(true);
+        setPassword(''); setCode(''); setPending(null); setMessage(null); setBusy(false); setDenied(true);
       } else if (error instanceof ApiError && [409,422,429].includes(error.status)) {
         if (error.status !== 429) setPending(null);
         setMessage(error.status === 409 ? 'stale' : error.status === 422 ? 'invalid' : error.status === 429 ? 'limited' : 'denied');
@@ -56,6 +56,7 @@ function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string})
   }
   if (denied) return <State kind="error" title={t.prove} body={t.denied}/>;
   return <form onSubmit={event=>void send(event)}>
+    <Input label={t.password} value={password} onValueChange={setPassword} type="password" autoComplete="current-password" required disabled={busy || !!pending || message === 'verified'}/>
     <Input label={t.code} value={code} onValueChange={setCode} autoComplete="one-time-code" required disabled={busy || !!pending || message === 'verified'}/>
     {message && <p role="status">{t[message]}</p>}
     <Button type="submit" busy={busy} disabled={message === 'verified'}>{pending ? t.retry : t.prove}</Button>
