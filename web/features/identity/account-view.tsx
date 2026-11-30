@@ -13,8 +13,6 @@ import { usePageRead } from '@/lib/page-speed/read';
 import { beginSession, accountApi, landingPath, refreshSession, safeReturnPath, signOut, useSession, useSessionState } from './session';
 import type { Session } from '@contracts/contracts-identity/accounts';
 import { ErrorNotice, useIdentityCopy } from './shared';
-import { useHeldSampleTab } from './sample-accounts';
-import { SampleTabSignedOut } from './sample-tabs';
 
 type Mode = 'signin' | 'register' | 'recovery' | 'reset';
 /** A watch or checkout return address: `listing` names the public listing when the address carries one. */
@@ -82,9 +80,6 @@ export default function AccountView({ initialMode = 'signin' }: { initialMode?: 
 
 function AccountContent({initialMode, session, sessionState, revokeFailed, revoking, revoke, authenticated, reserve}: {initialMode:Mode; session:ReturnType<typeof useSession>; sessionState:ReturnType<typeof useSessionState>; revokeFailed:boolean; revoking:boolean; revoke:()=>Promise<void>; authenticated:(signed:Session|null)=>void; reserve?:{watch:string|null}}) {
   const { locale, t } = useIdentityCopy();
-  // A sample tab signs in only from its link and Identity refuses a typed sign-in there,
-  // so signed out it shows its own status instead of the password form.
-  const sample = useHeldSampleTab();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -174,10 +169,10 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
 
   return <PageFrame><noscript><p className="identity-demo">{t.javascriptRequired}</p></noscript><PageHeader title={title} count={reserving ? t.reserveIntro : t.intro}/>
     <PageBody><div className="account-grid"><div className="account-stack">
-      <Card><h2 ref={heading} tabIndex={-1}>{session ? t.profile : sample ? t[`sample_${sample.role}`] : t[mode]}</h2><div className="account-stack">
+      <Card><h2 ref={heading} tabIndex={-1}>{session ? t.profile : t[mode]}</h2><div className="account-stack">
         {sessionState === 'restoring' && <p role="status">{t.loading}</p>}
         {sessionState === 'unavailable' && <div className="account-feedback" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={()=>{setError(null);void refreshSession().catch(setError);}}>{t.retry}</Button></div>}
-        {session ? <div className="account-stack"><p>{session.account.display_name}</p><p><bdi>{session.account.email}</bdi></p><div className="account-actions"><SellerOffer key={session.access_fingerprint} fingerprint={session.access_fingerprint}/></div><p><Link className={textLink} href={`/${locale}/consent`}>{t.consentLink}</Link></p><Button raised variant="outline" disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div> : sample ? sessionState === 'signed-out' && <SampleTabSignedOut set={sample.set} role={sample.role}/> : <>
+        {session ? <div className="account-stack"><p>{session.account.display_name}</p><p><bdi>{session.account.email}</bdi></p><div className="account-actions"><SellerOffer key={session.access_fingerprint} fingerprint={session.access_fingerprint}/></div><p><Link className={textLink} href={`/${locale}/consent`}>{t.consentLink}</Link></p><Button raised variant="outline" disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div> : <>
           <div className="identity-tabs" inert={pending}><Segmented locale={locale} disabled={pending} value={mode} label={t.profile} options={(['signin','register','recovery'] as const).map(value=>({value,label:t[value]}))} onValueChange={value=>{setMode(value as Mode);setError(null);setMessage('');}}/></div>
           {mode==='recovery' && <p className="identity-muted">{t.recoveryIntro}</p>}
           <form key={mode} method="post" onSubmit={submit} className="account-form" aria-busy={pending}>
@@ -192,8 +187,8 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
         <ErrorNotice error={error}/>{unresolved&&<Button raised disabled={pending} onClick={()=>void send()}>{t.retry}</Button>}{message&&<p className="account-feedback" role="status">{t[message]}</p>}
         {revokeFailed&&<div className="account-feedback" role="alert"><p>{t.logoutFailed}</p><Button raised disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div>}
       </div></Card>
-      {session&&!sample&&<SecurityCard><form method="post" onSubmit={password} className="account-form"><input type="hidden" autoComplete="username" value={session.account.email} readOnly/><Input label={t.currentPassword} type="password" name="current_password" autoComplete="current-password" required/><Input label={t.newPassword} type="password" name="new_password" autoComplete="new-password" hint={t.passwordHint} required/><Button raised type="submit" disabled={pending}>{pending?t.working:t.resetSubmit}</Button></form></SecurityCard>}
-      {session&&!sample&&<section id="contact-details" aria-labelledby="contact-details-title" className="account-stack"><h2 id="contact-details-title">{t.contactsTitle}</h2><p className="identity-muted">{t.contactsIntro}</p><ContactDetailsPanel/></section>}
+      {session&&<SecurityCard><form method="post" onSubmit={password} className="account-form"><input type="hidden" autoComplete="username" value={session.account.email} readOnly/><Input label={t.currentPassword} type="password" name="current_password" autoComplete="current-password" required/><Input label={t.newPassword} type="password" name="new_password" autoComplete="new-password" hint={t.passwordHint} required/><Button raised type="submit" disabled={pending}>{pending?t.working:t.resetSubmit}</Button></form></SecurityCard>}
+      {session&&<section id="contact-details" aria-labelledby="contact-details-title" className="account-stack"><h2 id="contact-details-title">{t.contactsTitle}</h2><p className="identity-muted">{t.contactsIntro}</p><ContactDetailsPanel/></section>}
     </div><aside className="account-stack">{session&&<Card><p className="eyebrow">{t.privacy}</p><h2>{t.privateSelling}</h2><p>{t.privateIntro}</p><p>{t.privacyBody}</p></Card>}{!session&&<p><Link className={textLink} href={`/${locale}/account/data`}>{t.yourData}</Link></p>}<div className="identity-demo">{t.demo}</div></aside></div>
   </PageBody></PageFrame>;
 }
@@ -218,7 +213,9 @@ function SecurityCard({ children }: { children: ReactNode }) {
     // The form is drawn after the session is restored, later than the browser's own jump to the address.
     queueMicrotask(()=>{
       if(!alive) return;
-      setOpen(true); document.getElementById('change-password')?.scrollIntoView?.();
+      setOpen(true);
+      // A reader who acted while this page was arriving keeps their place.
+      if(!document.documentElement?.hasAttribute('data-reader-moved')) document.getElementById('change-password')?.scrollIntoView?.();
     });
     return ()=>{alive = false;};
   },[]);

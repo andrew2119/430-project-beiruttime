@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, ButtonLink, Card, RowSkeleton, State } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
@@ -10,10 +10,9 @@ import { usePageRead } from '@/lib/page-speed/read';
 import BusinessSelect from '../authorized-work/business-select';
 import { scopedHref } from '../listing-editor/api';
 import { copy as listingCopy } from '../listing-editor/copy';
-import type { Listing } from '@contracts/contracts-catalog/listings/v1';
 import { copy } from './copy';
 import { retainLocaleNavigation } from './locale';
-import { changeListing, ownListingsRead, type Change } from './read';
+import { ownListingsRead } from './read';
 import './styles.css';
 
 export default function LifecyclePage() {
@@ -41,21 +40,11 @@ function Seller({ fingerprint, organizations }: { fingerprint: string; organizat
   const selected = organizations.includes(business) ? business : organizations.length > 1 ? organizations[0] : '';
   return <>
     <p className="bt-text">{t.about}</p>
+    <p className="bt-text">{t.coming}</p>
     <p className="bt-text">{t.renewal}</p>
     <BusinessSelect id="lifecycle-business" organizations={organizations} value={selected} onValueChange={setBusiness}/>
     <OwnListings key={selected} fingerprint={fingerprint} organization={selected}/>
   </>;
-}
-
-/** The one change each state offers beside editing and withdrawing. */
-const offered: Partial<Record<Listing['status'], Change>> = { published: 'pause', paused: 'resume', withdrawn: 'relist' };
-
-function refusal(error: unknown, t: (typeof copy)['en' | 'ar']) {
-  const code = error instanceof ApiError ? error.code : '';
-  if (code === 'listing_committed') return t.committed;
-  if (code === 'stale_revision' || code === 'listing_not_available') return t.changedElsewhere;
-  if (code === 'listing_moderated') return t.moderated;
-  return t.unconfirmed;
 }
 
 export function OwnListings({ fingerprint, organization }: { fingerprint: string; organization: string }) {
@@ -64,27 +53,6 @@ export function OwnListings({ fingerprint, organization }: { fingerprint: string
   const [trail, setTrail] = useState<string[]>([]);
   const listings = usePageRead(ownListingsRead(fingerprint, organization, trail[trail.length - 1] ?? ''), { keep: true });
   const page = listings.data;
-  // A key stays with its listing, change and revision until that change is confirmed or refused for good.
-  const operations = useRef(new Map<string, string>()), flight = useRef(false);
-  const [working, setWorking] = useState('');
-  const [outcome, setOutcome] = useState<{ id: string; text: string; failed: boolean } | null>(null);
-  async function perform(row: Listing, change: Change) {
-    if (flight.current) return;
-    flight.current = true;
-    const name = `${change}:${row.id}:${row.revision}`;
-    const operation = operations.current.get(name) ?? crypto.randomUUID();
-    operations.current.set(name, operation);
-    setWorking(row.id); setOutcome(null);
-    try {
-      await changeListing(fingerprint, organization, row, change, operation);
-      operations.current.delete(name);
-      await listings.refetch();
-      setOutcome({ id: row.id, text: t.done[change], failed: false });
-    } catch (error) {
-      await listings.refetch();
-      setOutcome({ id: row.id, text: refusal(error, t), failed: true });
-    } finally { flight.current = false; setWorking(''); }
-  }
   if (listings.error instanceof ApiError && listings.error.status === 403) {
     return organization
       ? <State kind="error" title={t.businessDenied}/>
@@ -101,20 +69,15 @@ export function OwnListings({ fingerprint, organization }: { fingerprint: string
   return <Card>
     <ul className="l12-list">{page.items.map(row => {
       const name = `${row.facts.brand} ${row.facts.model}`.trim() || t.untitled;
-      const change = row.is_hidden && row.status === 'paused' ? undefined : offered[row.status];
       return <li key={row.id}>
         <div className="l12-name"><strong><bdi>{name}</bdi></strong>
-          <span>{statuses[row.status]}{row.is_demo ? ` · ${t.sample}` : ''}</span>
-          {row.status === 'paused' && <span>{t.pausedNote}</span>}</div>
+          <span>{statuses[row.status]}{row.is_demo ? ` · ${t.sample}` : ''}</span></div>
         <div className="l12-actions">
-          {row.status !== 'paused' && row.status !== 'withdrawn' && <ButtonLink raised variant="outline" aria-label={`${t.edit}: ${name}`}
-            href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization || null)}>{t.edit}</ButtonLink>}
-          {change && <Button raised variant="outline" aria-label={`${t[change]}: ${name}`} disabled={!!working || listings.isPlaceholderData}
-            onClick={() => void perform(row, change)}>{working === row.id ? t.working : t[change]}</Button>}
+          <ButtonLink raised variant="outline" aria-label={`${t.edit}: ${name}`}
+            href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization || null)}>{t.edit}</ButtonLink>
           {row.status === 'published' && <ButtonLink raised variant="outline" aria-label={`${t.withdraw}: ${name}`}
             href={scopedHref(`/${locale}/seller/withdrawals?listing=${row.id}`, organization || null)}>{t.withdraw}</ButtonLink>}
         </div>
-        {outcome?.id === row.id && <p className="bt-text l12-outcome" role={outcome.failed ? 'alert' : 'status'}>{outcome.text}</p>}
       </li>;
     })}</ul>
     {(trail.length > 0 || next) && <nav className="l12-actions" aria-label={t.pages}>

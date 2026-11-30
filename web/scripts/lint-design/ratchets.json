@@ -59,6 +59,9 @@
         "hand-built-card": 1,
         "root-import": 1
       },
+      "web/app/(inspections)/operations/inspections/error.tsx": {
+        "flat-action": 2
+      },
       "web/app/(reduction)/care/reduction/error.tsx": {
         "flat-action": 2
       },
@@ -152,6 +155,9 @@
       "web/features/custody/view.tsx": {
         "flat-action": 10
       },
+      "web/features/dealer-import/view.tsx": {
+        "flat-action": 6
+      },
       "web/features/discovery/compare.tsx": {
         "flat-action": 3
       },
@@ -178,6 +184,12 @@
       "web/features/discovery/watch-view.tsx": {
         "flat-action": 1
       },
+      "web/features/disputes/fields.tsx": {
+        "flat-action": 1
+      },
+      "web/features/disputes/screen.tsx": {
+        "flat-action": 10
+      },
       "web/features/enlargement/actions.tsx": {
         "flat-action": 1
       },
@@ -192,6 +204,9 @@
       },
       "web/features/fit-measurement/view.tsx": {
         "flat-action": 3
+      },
+      "web/features/fraud-signals/view.tsx": {
+        "flat-action": 4
       },
       "web/features/inbox/canonical.tsx": {
         "flat-action": 2
@@ -211,7 +226,6 @@
         "root-import": 1
       },
       "web/features/listing-editor/editor.tsx": {
-        "flat-action": 23,
         "root-import": 1
       },
       "web/features/listing-editor/list-view.tsx": {
@@ -223,9 +237,6 @@
       },
       "web/features/listing-editor/styles.css": {
         "dashed-button": 1
-      },
-      "web/features/listing-questions/view.tsx": {
-        "flat-action": 18
       },
       "web/features/live-bids/live-auction.tsx": {
         "root-import": 1
@@ -265,6 +276,12 @@
       },
       "web/features/movement-option/view.tsx": {
         "flat-action": 10
+      },
+      "web/features/offers/page.tsx": {
+        "flat-action": 10
+      },
+      "web/features/offers/watch-slot.tsx": {
+        "flat-action": 1
       },
       "web/features/order-timeline/view.tsx": {
         "flat-action": 8
@@ -338,12 +355,6 @@
       },
       "web/features/transaction-email/record.tsx": {
         "flat-action": 1
-      },
-      "web/features/transaction-reviews/public.tsx": {
-        "flat-action": 3
-      },
-      "web/features/transaction-reviews/screen.tsx": {
-        "flat-action": 2
       },
       "web/features/withdrawal/page.tsx": {
         "flat-action": 12,

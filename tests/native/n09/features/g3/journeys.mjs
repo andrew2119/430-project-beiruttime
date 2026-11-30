@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { requireValue, signedIn, read, control, click, fill, visible, observe, response, receipt, finish, deferred, prepareDevice } from './browser.mjs';
 
 import { pending, disconnectedPage, runPending } from './pending-scenarios.mjs';
+import { pickWatch } from '../pick-watch.mjs';
 
 async function pendingScenario(ctx, mode, feature) {
   const actor = await signedIn(ctx, pending[feature].role);
@@ -28,11 +29,11 @@ async function watch(ctx, fixed = false) {
 async function preview(ctx, actor) {
   const item = await watch(ctx, true), t = await words(ctx, 'pricing');
   await start(ctx, '/prices');
-  await click(ctx, t.source, 'field');
+  await click(ctx, t.chooseWatch);
+  await fill(ctx, t.searchWatches, item.title);
+  await click(ctx, t.search);
+  await pickWatch(ctx.page, item.id);
   await click(ctx, t.listingSource, 'choice');
-  await fill(ctx, t.subject, item.id);
-  await fill(ctx, t.subjectRevision, String(item.revision));
-  await fill(ctx, t.price, requireValue(item.price?.amount, 'published USD price'));
   await observe(ctx, '/pricing/v1/quotes$');
   await click(ctx, t.createQuote);
   const result = await response(ctx);
@@ -179,15 +180,13 @@ export async function follows(ctx, mode) {
 
 export async function questions(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer'), item = await watch(ctx);
-  await start(ctx, '/questions');
-  await fill(ctx, language(ctx, 'Listing reference', 'مرجع الإعلان'), item.id);
-  await click(ctx, language(ctx, 'Open questions', 'فتح الأسئلة'));
+  await start(ctx, `/questions?listing=${encodeURIComponent(item.id)}`);
   const question = `${ctx.uniq('test-question')} Which items are included with this watch?`;
-  await fill(ctx, language(ctx, 'Your public question', 'سؤالك العلني'), question);
-  await click(ctx, language(ctx, 'Find matching answers', 'البحث عن إجابات مطابقة'));
-  await visible(ctx, language(ctx, 'Matching previous answers', 'إجابات سابقة مطابقة'));
+  await fill(ctx, language(ctx, 'Your question', 'سؤالك'), question);
+  await click(ctx, language(ctx, 'See if it was already answered', 'هل أُجيب عنه من قبل؟'));
+  await visible(ctx, language(ctx, 'Earlier answers', 'الإجابات السابقة'));
   await arm(ctx, '/communications/v1/listing-questions/[^/]+/commands$', mode);
-  await click(ctx, language(ctx, 'Send question anyway', 'إرسال السؤال على أي حال'));
+  await click(ctx, language(ctx, 'Send my question', 'إرسال سؤالي'));
   return finish(ctx, actor, mode, ['published'], question);
 }
 
@@ -246,7 +245,7 @@ export async function options(ctx, mode) {
   for (const kind of ['color', 'material', 'dial', 'sophistication']) {
     const item = requireValue(catalog.items.find(item => item.kind === kind && item.available &&
       item.base_models.includes(base) && item.calibers.includes(caliber)), `supported ${kind} option`);
-    await click(ctx, t.parts[item.component]);
+    await click(ctx, t[kind]);
     await click(ctx, item.label[ctx.cell.locale], 'choice');
     await arm(ctx, `/catalog/v1/brand-options/configurations/[^/]+/${kind}$`, mode);
     await click(ctx, t.save);

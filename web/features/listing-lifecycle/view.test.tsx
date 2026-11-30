@@ -2,7 +2,6 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
-import registration from '@/registrations/L13';
 import { copy } from './copy';
 
 const current = vi.hoisted(() => ({ state: 'restoring', locale: 'en' as 'en' | 'ar', session: null as unknown, read: {} as unknown }));
@@ -22,7 +21,7 @@ vi.mock('@/shell/foundation/page', () => ({
 }));
 vi.mock('@beirut-time/ui/foundation', () => ({
   State: ({title, body, children, kind = 'empty'}: {title: string; body?: string; children?: ReactNode; kind?: string}) => createElement('div', {'data-state': kind}, title, body, children),
-  Button: ({children, onClick, 'aria-label': label}: {children: ReactNode; onClick?: () => void; 'aria-label'?: string}) => createElement('button', {onClick, 'aria-label': label}, children),
+  Button: ({children, onClick}: {children: ReactNode; onClick?: () => void}) => createElement('button', {onClick}, children),
   ButtonLink: ({children, href}: {children: ReactNode; href: string}) => createElement('a', {href}, children),
   Card: ({children}: {children: ReactNode}) => createElement('section', null, children),
   RowSkeleton: () => createElement('i'),
@@ -59,13 +58,15 @@ const row = (id: string, status: string, model: string) => ({ id, status, is_dem
 describe.each(['en', 'ar'] as const)('the seller listings in %s', locale => {
   const t = copy[locale];
 
-  it('says why nothing is renewed and asks nobody to type a reference', () => {
+  it('says what is coming and asks nobody to type a reference', () => {
     current.locale = locale;
     current.session = { access_fingerprint: 'seller', principal: { organization_grants: [] } };
     current.read = {};
     const html = renderToStaticMarkup(createElement(LifecyclePage));
+    expect(html).toContain(t.coming);
     expect(html).toContain(t.renewal);
     if (locale === 'en') {
+      expect(html).toContain('Pause and relist are coming in the next update');
       expect(html).toContain('Listings stay up until sold or withdrawn, so there is nothing to renew');
     }
     expect(html).not.toContain('<input');
@@ -85,19 +86,6 @@ describe.each(['en', 'ar'] as const)('the seller listings in %s', locale => {
     expect(html.replace(/<[^>]*>/g, ' ')).not.toContain(published);
   });
 
-  it('offers each state its one change', () => {
-    current.locale = locale;
-    current.read = { data: { items: [row(published, 'published', 'Speedmaster'), row(draft, 'draft', 'Seamaster'),
-      row('00000000-0000-4000-8000-000000000003', 'paused', 'Railmaster'), row('00000000-0000-4000-8000-000000000004', 'withdrawn', 'Constellation')], next_cursor: null } };
-    const html = renderToStaticMarkup(createElement(OwnListings, { fingerprint: 'seller', organization: '' }));
-    const offered = [...html.matchAll(/<button aria-label="([^"]+)"/g)].map(match => match[1]);
-    expect(offered).toEqual([`${t.pause}: Omega Speedmaster`, `${t.resume}: Omega Railmaster`, `${t.relist}: Omega Constellation`]);
-    expect(html).toContain(t.pausedNote);
-    // A paused or withdrawn listing is changed here first, then edited.
-    expect(html).not.toContain('/seller/listings/00000000-0000-4000-8000-000000000003');
-    expect(html).not.toContain('/seller/listings/00000000-0000-4000-8000-000000000004');
-  });
-
   it('says what opens the listings to a seller who is not approved yet', () => {
     current.locale = locale;
     current.read = { error: new ApiError(403, 'access_denied', '') };
@@ -105,24 +93,4 @@ describe.each(['en', 'ar'] as const)('the seller listings in %s', locale => {
     expect(html).toContain(t.needsApproval);
     expect(html).toContain(`href="/${locale}/seller/verification"`);
   });
-});
-
-it.each([
-  ['en', 'Listings stay up until sold or withdrawn, so there is nothing to renew', 'Renew'],
-  ['ar', 'تبقى الإعلانات منشورة حتى بيعها أو سحبها، فلا حاجة إلى تجديدها', 'تجديد'],
-] as const)('tells a seller in %s that nothing is renewed and offers no renewal', (locale, sentence, renew) => {
-  current.locale = locale;
-  current.session = { access_fingerprint: 'seller', principal: { organization_grants: [] } };
-  current.read = { data: { items: [row(published, 'published', 'Speedmaster')], next_cursor: null } };
-  const html = renderToStaticMarkup(createElement(LifecyclePage));
-  expect(html).toContain(sentence);
-  expect(html).not.toMatch(new RegExp(`<button[^>]*>[^<]*${renew}`));
-});
-
-// A button the gateway does not carry answers "not found".
-it.each(['pause', 'resume', 'relist'])('lets a seller reach the %s change through the gateway', change => {
-  expect(registration.gateway).toContainEqual(expect.objectContaining({
-    service: 'catalog', path: `/v1/seller/listings/:id/${change}`, methods: ['POST'],
-    roles: ['private_seller', 'dealer', 'brand'],
-  }));
 });

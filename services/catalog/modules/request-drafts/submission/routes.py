@@ -256,13 +256,7 @@ async def requests(
         items = []
         for item in rows[:limit]:
             row, rev = await current(tx, item["id"])
-            bound = {}
-            if org:
-                # The brand's list needs the current assignment and watch to tell a stale assessment from a live one.
-                bound["bound_watch_id"] = str(row["watch_id"]) if row["watch_id"] else None
-                if row["assessor_id"]:
-                    bound["assessor_id"] = str(row["assessor_id"])
-            items.append(view(row, rev) | bound)
+            items.append(view(row, rev))
     return {
         "items": items,
         "next_cursor": str(rows[limit - 1]["id"]) if len(rows) > limit else None,
@@ -368,7 +362,6 @@ async def correct(request_id: UUID, body: Correction, request: Request):
             },
             mounting=old["movement_mounting"],
             reference_ids=old["reference_ids"],
-            kept_engraving=old.get("engraving"),
         )
         if validated["status"] in ("incompatible", "parts_unavailable"):
             raise PublicError(

@@ -40,27 +40,6 @@ async def register(body: RegisterWatch, request: Request, idempotency_key: str =
         await tx.execute("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", "l08-listing:" + str(body.listing_id))
         existing = await tx.fetchrow("SELECT * FROM l08_watches WHERE id=$1 FOR UPDATE", body.watch_id)
         if existing:
-            # A relisted watch: its seller withdrew it, and the same listing publishes it again at a later
-            # revision. Nothing else about the watch may differ, and no other held state is reopened.
-            if (
-                existing["status"] == "withdrawn"
-                and existing["source_kind"] == "withdraw"
-                and body.listing_revision > existing["listing_revision"]
-                and all(
-                    existing[k] == v
-                    for k, v in body.model_dump().items()
-                    if k not in ("watch_id", "listing_revision")
-                )
-            ):
-                row = await tx.fetchrow(
-                    """UPDATE l08_watches SET status='available',source_id=NULL,source_kind=NULL,
-                    listing_revision=$2,revision=revision+1 WHERE id=$1 RETURNING *""",
-                    body.watch_id,
-                    body.listing_revision,
-                )
-                await audit(tx, body.watch_id, "service:catalog", "relist", "Listing published again", row["revision"])
-                await event(tx, request, "watch-registered", body.watch_id, row["revision"])
-                return {"status": "succeeded", "resource_id": str(body.watch_id), "watch": watch_view(row)}
             if any(existing[k] != v for k, v in body.model_dump().items() if k != "watch_id"):
                 return denied("watch_already_registered")
             return {"status": "succeeded", "resource_id": str(body.watch_id), "watch": watch_view(existing)}
@@ -92,14 +71,9 @@ async def register(body: RegisterWatch, request: Request, idempotency_key: str =
     )
 
 
-# A customer's own watch under a care job is private. Only watches offered for sale are answered here.
-PUBLIC_WATCH = """SELECT * FROM l08_watches w WHERE {}=$1 AND NOT EXISTS(
-    SELECT 1 FROM l08_orders o WHERE o.watch_id=w.id AND o.order_kind='service_job')"""
-
-
 @router.get("/v1/watches/{watch_id}/availability")
 async def availability(watch_id: UUID, request: Request):
-    row = await request.app.state.pool.fetchrow(PUBLIC_WATCH.format("w.id"), watch_id)
+    row = await request.app.state.pool.fetchrow("SELECT * FROM l08_watches WHERE id=$1", watch_id)
     if not row:
         raise HTTPException(404)
     return watch_view(row)
@@ -107,7 +81,7 @@ async def availability(watch_id: UUID, request: Request):
 
 @router.get("/v1/listings/{listing_id}/availability")
 async def listing_availability(listing_id: UUID, request: Request):
-    row = await request.app.state.pool.fetchrow(PUBLIC_WATCH.format("w.listing_id"), listing_id)
+    row = await request.app.state.pool.fetchrow("SELECT * FROM l08_watches WHERE listing_id=$1", listing_id)
     if not row:
         raise HTTPException(404)
     return watch_view(row)
@@ -336,7 +310,7 @@ async def order(order_id: UUID, request: Request, actor=Depends(principal)):
     if row["currency"] != "USD":
         raise PublicError("legacy_currency_reconciliation_required", "This archived order needs recorded reconciliation.", status=409)
     records = await request.app.state.pool.fetch(
-        "SELECT action,reason,revision,occurred_at FROM l08_audit WHERE resource_id=$1 AND action IN ('reserve','allocate','allocate-job','payment-attempt','payment-confirmed','payment-notified','payment-hold','expiry-fence','expiry-release','pre-release-intake') ORDER BY id",
+        "SELECT action,reason,revision,occurred_at FROM l08_audit WHERE resource_id=$1 AND action IN ('reserve','allocate','payment-attempt','payment-confirmed','payment-notified','payment-hold','expiry-fence','expiry-release','pre-release-intake') ORDER BY id",
         order_id,
     )
     return {"order": order_view(row), "history": [dict(r) for r in records]}
@@ -439,7 +413,7 @@ async def intake(
 @router.get("/v1/custody/receipts/{receipt_id}")
 async def custody_receipt(receipt_id: UUID, request: Request, actor=Depends(principal)):
     fact = await request.app.state.pool.fetchrow(
-        """SELECT i.*,o.organization_id,o.order_kind FROM l08_intake i
+        """SELECT i.*,o.organization_id FROM l08_intake i
         JOIN l08_orders o ON o.id=i.order_id WHERE i.id=$1""",
         receipt_id,
     )
@@ -453,11 +427,7 @@ async def custody_receipt(receipt_id: UUID, request: Request, actor=Depends(prin
     if selected.actor.subject_id != actor.actor.subject_id:
         raise AccessDenied("Identity scope changed")
     allowed = False
-    permissions = ("orders.intake", "intake.read", "intake.write", "business.records.read")
-    if fact["order_kind"] in ("service_job", "customization_job"):
-        # A member who works jobs records the arrival, so the same member can name its receipt on an intake.
-        permissions += ("business.jobs.write",)
-    for permission in permissions:
+    for permission in ("orders.intake", "intake.read", "intake.write", "business.records.read"):
         try:
             require_scope(selected, permission, fact["organization_id"])
             allowed = True

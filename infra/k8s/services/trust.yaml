@@ -107,23 +107,12 @@ spec:
               value: "beirut-time"
             - name: BT_AUTH_ISSUER
               value: "beirut-time-identity"
-            - name: BT_AUCTION_URL
-              value: "http://auction:8000"
             - name: BT_CATALOG_URL
               value: "http://catalog:8000"
             - name: BT_COMMUNICATIONS_URL
               value: "http://communications:8000"
             - name: BT_IDENTITY_URL
               value: "http://identity:8000"
-            # Optional: a cluster whose keys predate passports still starts; only passport reads wait for it.
-            - name: BT_PASSPORT_PRIVATE_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: signing-keys
-                  key: passport-private-key
-                  optional: true
-            - name: BT_REQUEST_BODY_LIMIT
-              value: "5500000"
             - name: BT_SERVICE_AUTH_PUBLIC_KEY
               valueFrom:
                 secretKeyRef:

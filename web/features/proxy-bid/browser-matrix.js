@@ -3,7 +3,7 @@
 const base='http://127.0.0.1:33517';
 const width=await page.eval(()=>innerWidth);
 if(![390,1440].includes(width))throw new Error(`Real explicit viewport required, got ${width}`);
-const routes={buyer:['buyer','.buyer-activity-row'],bidding:['buyer/auctions/00000000-0000-4000-8000-000000000003','.proxy-panel input'],checkout:['checkout?watch=00000000-0000-4000-8000-000000000006&quote=00000000-0000-4000-8000-000000000004','input[name="watch_id"]'],order:['checkout/00000000-0000-4000-8000-000000000005','.checkout-result'],prices:['prices?quote_id=00000000-0000-4000-8000-000000000004','input[name="subject"]'],buying:['buying?reservation_id=00000000-0000-4000-8000-000000000005&quote_id=00000000-0000-4000-8000-000000000004','input[name="draft_subject"]'],inbox:['inbox','.l07-inbox-row']};
+const routes={buyer:['buyer','.buyer-activity-row'],bidding:['buyer/auctions/00000000-0000-4000-8000-000000000003','.proxy-panel input'],checkout:['checkout?watch=00000000-0000-4000-8000-000000000006&quote=00000000-0000-4000-8000-000000000004','input[name="watch_id"]'],order:['checkout/00000000-0000-4000-8000-000000000005','.checkout-result'],prices:['prices?quote_id=00000000-0000-4000-8000-000000000004','.l14-grid'],buying:['buying?reservation_id=00000000-0000-4000-8000-000000000005&quote_id=00000000-0000-4000-8000-000000000004','input[name="draft_subject"]'],inbox:['inbox','.l07-inbox-row']};
 const cases=[];
 for(const locale of ['en','ar'])for(const theme of ['light','dark'])for(const [route,[path,selector]] of Object.entries(routes)) {
   await page.eval(`document.cookie='bt-theme=${theme}; Path=/'`);

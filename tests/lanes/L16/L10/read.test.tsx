@@ -2,7 +2,7 @@ import { act, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import source from '../../../../packages/contracts-identity/public-profile/fixtures/success-response.v1.json';
-import { Element, DocumentHost } from '../../../../web/tests/native-host';
+import { Element, DocumentHost } from './native-host';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createReadScope } from '../../../../web/lib/page-speed/scope';
 const shared=vi.hoisted(()=>({scope:null as unknown}));
