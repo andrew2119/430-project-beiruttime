@@ -2,12 +2,13 @@ import { test, expect, type Page } from '@playwright/test';
 import { TRAY } from '../helpers/header-fold';
 
 /**
- * Census F63: every page at 390 wide, in both languages, as a visitor meets it.
+ * Census F63: every page at 390 wide, and again at 360 for the narrowest common phones,
+ * in both languages, as a visitor meets it.
  * A page fails when it scrolls sideways, draws something past the screen edge,
+ * cuts off text without an ellipsis, shows a control under the 44px tap size,
  * or shows its heading cut off or under the heading's buttons.
- * Cut text, sideways rows and controls under the 44px tap size are printed for
- * reading. The last cases check that a shrunk heading gives its folded line's
- * room back, and that the site installs and answers offline.
+ * Sideways rows are printed for reading. The last cases check that a shrunk heading
+ * gives its folded line's room back, and that the site installs and answers offline.
  */
 const PAGES = ['/watches', '/about', '/account', '/account/security', '/auction-policy', '/brand-quotes', '/business', '/business-intake', '/business/contacts', '/business/customizations',
   '/business/job-changes', '/business/membership', '/business/review-history', '/business/work', '/buyer', '/buying', '/cancellations', '/care/cleaning', '/care/fit', '/care/reduction',
@@ -70,18 +71,20 @@ function measure() {
   return { sideways, headings: first(headings), past: first(past), rows: first(rows), cut: first(cut), small: first(small), wide: first(wide) };
 }
 
-async function walk(page: Page, locale: string, path: string) {
+async function walk(page: Page, locale: string, path: string, width = 390) {
   await page.goto(`/${locale}${path}`);
   await expect.soft(page.locator('h1:visible').first(), 'the page shows its title').toBeVisible({ timeout: 15_000 });
   await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {});
   await page.waitForTimeout(600);
   await expect.soft(page.locator('[role="alert"] h1:visible'), 'the page did not fail').toHaveCount(0);
   const found = await page.evaluate(measure);
-  console.log(`PHONE ${JSON.stringify({ locale, path, ...found })}`);
-  await page.screenshot({ path: test.info().outputPath(`phone-${locale}-${path.slice(1).replaceAll('/', '-')}.png`) });
+  console.log(`PHONE ${JSON.stringify({ locale, path, width, ...found })}`);
+  await page.screenshot({ path: test.info().outputPath(`phone-${width}-${locale}-${path.slice(1).replaceAll('/', '-')}.png`) });
   expect.soft(found.sideways, 'the page does not scroll sideways').toBe(false);
   expect.soft(found.past, 'nothing is drawn past the screen edge').toEqual([]);
   expect.soft(found.headings, 'the heading is whole and clear of its buttons').toEqual([]);
+  expect.soft(found.cut, 'no text is cut off without an ellipsis').toEqual([]);
+  expect.soft(found.small, 'every control is at least 44px tall to tap').toEqual([]);
 }
 
 for (const locale of ['en', 'ar'] as const) {
@@ -93,6 +96,13 @@ for (const locale of ['en', 'ar'] as const) {
     await walk(page, locale, (await watch.getAttribute('href'))!.slice(locale.length + 1));
   });
 }
+
+test.describe('the narrowest phones', () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+  for (const locale of ['en', 'ar'] as const) {
+    for (const path of PAGES) test(`${locale} ${path} fits a 360 wide phone`, async ({ page }) => { await walk(page, locale, path, 360); });
+  }
+});
 
 for (const locale of ['en', 'ar'] as const) test(`${locale} a shrunk heading keeps no room for its folded line`, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
