@@ -6,7 +6,7 @@ import { toast } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { authenticatedRequest, useSession } from '@/features/identity/session';
 import type { Session } from '@contracts/contracts-identity/accounts';
-import { refreshPageReads } from '@/lib/page-speed/memory';
+import { refreshReadsMatching } from '@/lib/page-speed/memory';
 import { popupFor, type Popup } from './messages';
 import { listsAbout } from './refresh';
 import { shelvesFor, sourcesFor, viewerOf, type Get } from './sources';
@@ -45,7 +45,7 @@ function watchDeals(session: Session, here: () => Here) {
     if (signal.aborted) return;
     written.forEach((popup, at) => show(fresh[at], popup));
     // The list each pop-up is about catches up with it, on the same pass.
-    for (const { deal } of fresh) refreshPageReads(listsAbout(deal));
+    for (const { deal } of fresh) refreshReadsMatching(listsAbout(deal));
   };
   const watch = createWatch({
     sources: sourcesFor(viewer, get), shelves: shelvesFor(viewer, get), seen, signal,

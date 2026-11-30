@@ -1,10 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Offer } from '@contracts/contracts-pricing/offers';
-import { clearPageReadMemory, pageReadMemory, refreshPageReads } from '@/lib/page-speed/memory';
+import type { Notice } from '@contracts/contracts-comms/inbox';
+import type { ReadScope } from '@/lib/page-speed/scope';
+import { clearPageReadMemory, pageReadMemory, refreshReadsMatching } from '@/lib/page-speed/memory';
+import { optionsFor, type PageRead } from '@/lib/page-speed/definition';
+import { businessInboxRead, inboxRead } from '@/features/inbox/reads';
+import { ordersRead } from '@/features/orders/read';
 import { listsAbout } from './refresh';
 import type { Deal } from './tracking';
 
 const offer = { id: 'o1', listing_id: 'w1' } as Offer;
+const scope = { key: 'member:s' } as ReadScope;
+/** The key a page read is really held under in the cache. */
+const held = (read: PageRead<unknown>) => [...optionsFor(scope, read).queryKey];
 const stale = (keys: unknown[][], deal: Deal) => keys.filter(listsAbout(deal));
 
 describe('the lists a live deal pop-up is about', () => {
@@ -17,12 +25,17 @@ describe('the lists a live deal pop-up is about', () => {
   });
   it('names the watch, the orders and the seller lists for a reservation', () => {
     const keys = [['discovery', 'public', 'watch', 'w1'], ['l08-watch', 'w1'], ['l08-listing-availability', 'w1'], ['l08-orders', 'seller'],
-      ['seller-listings', 'seller', null], ['discovery', 'public', 'watch', 'w2'], ['l14', 'buyer', 'offers']];
-    expect(stale(keys, { kind: 'watch-reserved', listingId: 'w1' })).toEqual(keys.slice(0, 5));
+      ['seller-listings', 'seller', null], ['listing-editor', 'seller', null], held(ordersRead('seller', '')),
+      ['discovery', 'public', 'watch', 'w2'], ['l14', 'buyer', 'offers']];
+    expect(stale(keys, { kind: 'watch-reserved', listingId: 'w1' })).toEqual(keys.slice(0, 7));
   });
-  it('names only the business inbox of the business with the job', () => {
-    const keys = [['inbox', 's', 'business', 'b1', null], ['inbox', 's', 'business', 'b2', null], ['inbox', 's', 'notices', null]];
+  it('names only the business inbox of the business with the job, as the cache holds it', () => {
+    const keys = [held(businessInboxRead('s', 'b1', null)), held(businessInboxRead('s', 'b2', null)), held(inboxRead('s', null))];
     expect(stale(keys, { kind: 'job', businessId: 'b1' })).toEqual(keys.slice(0, 1));
+  });
+  it('names the account inbox for a notice, as the cache holds it', () => {
+    const keys = [held(inboxRead('s', null)), held(businessInboxRead('s', 'b1', null)), ['bid-notices', 's']];
+    expect(stale(keys, { kind: 'notice', notice: {} as Notice })).toEqual([keys[0], keys[2]]);
   });
 });
 
@@ -33,11 +46,11 @@ describe('story step 12: the list under a pop-up refreshes itself', () => {
     const { client } = pageReadMemory('member:staff');
     client.setQueryData(['l14', 'staff:shop', 'offers'], { items: [] });
     client.setQueryData(['l14', 'staff:shop', 'repair', 1], { items: [] });
-    refreshPageReads(listsAbout({ kind: 'offer-made', offer }));
+    refreshReadsMatching(listsAbout({ kind: 'offer-made', offer }));
     expect(client.getQueryState(['l14', 'staff:shop', 'offers'])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['l14', 'staff:shop', 'repair', 1])?.isInvalidated).toBe(false);
   });
   it('does nothing before any page has opened its reads', () => {
-    expect(() => refreshPageReads(() => true)).not.toThrow();
+    expect(() => refreshReadsMatching(() => true)).not.toThrow();
   });
 });
