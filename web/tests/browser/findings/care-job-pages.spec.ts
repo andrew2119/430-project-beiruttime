@@ -1,6 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 import {shot} from '../visual/shot';
+import {phoneShot} from '../helpers/phone-shot';
 import en from '../../../features/pricing/quote-en.json';
 import ar from '../../../features/pricing/quote-ar.json';
 import workEn from '../../../features/authorized-work/en.json';
@@ -119,6 +120,7 @@ for(const {locale,theme} of PREFERENCES){
    await records(page,id,locale);
    expect(await fits(page),'nothing runs off the side').toBe(true);
    await shot(page,name(id),{fullPage:true});
+   await phoneShot(page,name(id));
   });
  }
 
@@ -131,6 +133,7 @@ for(const {locale,theme} of PREFERENCES){
   await expect(desk.getByRole('link',{name:t.seeJobs})).toHaveAttribute('href',`/${locale}/care/jobs`);
   expect(await fits(page),'nothing runs off the side').toBe(true);
   await shot(page,name('agreed-price'),{fullPage:true});
+  await phoneShot(page,name('agreed-price'));
  });
 
  test(`a shop on repair quotes is led to its requests in ${locale} ${theme}`,async({page,context,baseURL})=>{
@@ -140,6 +143,7 @@ for(const {locale,theme} of PREFERENCES){
   await expect(page.locator('.l14-desk').getByRole('link',{name:t.openJobs})).toHaveAttribute('href',`/${locale}/business/work?organization_id=${SHOP}`);
   expect(await fits(page),'nothing runs off the side').toBe(true);
   await shot(page,name('shop-prices'),{fullPage:true});
+  await phoneShot(page,name('shop-prices'));
  });
 }
 
@@ -177,6 +181,7 @@ test('a member who only works jobs can record an intake without opening saved re
  await expect(page.getByText(opsEn.intakeNotSetUp,{exact:true})).toHaveCount(0);
  expect(await fits(page),'nothing runs off the side').toBe(true);
  await shot(page,'care-intake-jobs-only',{fullPage:true});
+ await phoneShot(page,'care-intake-jobs-only');
 });
 
 const qualityPath=`${api}/service-operations/v1/authorized-work/subjects/${JOB}/quality`;

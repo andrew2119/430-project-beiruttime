@@ -1,6 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 import {shot} from '../visual/shot';
+import {phoneShot} from '../helpers/phone-shot';
 import {copy} from '../../../features/dealer-import/copy';
 
 /* Dealer stock import: what a visitor is told, and a dealer's list becoming drafts. Sample data only. */
@@ -56,6 +57,7 @@ for(const {locale,theme} of PREFERENCES){
   await expect(main.getByText(t.empty,{exact:true})).toBeVisible();
   expect(await fits(page),'nothing runs off the side').toBe(true);
   await shot(page,name('form'),{fullPage:true});
+  await phoneShot(page,name('form'));
   await main.getByRole('textbox',{name:t.table}).fill(list);
   await main.getByRole('button',{name:t.send}).click();
   await expect(main.getByText(t.registration,{exact:true})).toBeVisible();
@@ -64,5 +66,6 @@ for(const {locale,theme} of PREFERENCES){
   expect(sent).toEqual([list]);
   expect(await fits(page),'nothing runs off the side').toBe(true);
   await shot(page,name('results'),{fullPage:true});
+  await phoneShot(page,name('results'));
  });
 }

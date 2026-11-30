@@ -1,6 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 import {shot} from '../visual/shot';
+import {phoneShot} from '../helpers/phone-shot';
 import listingEn from '../../../features/listing-editor/en.json';
 import listingAr from '../../../features/listing-editor/ar.json';
 import withdrawEn from '../../../features/withdrawal/en.json';
@@ -97,6 +98,7 @@ for(const {locale,theme} of PREFERENCES){
    if(id==='listings')expect(await titleClear(page),'the title can be read').toBe(true);
    expect(await fits(page),'nothing runs off the side').toBe(true);
    await shot(page,name(id),{fullPage:true});
+   await phoneShot(page,name(id));
   });
  }
 }
