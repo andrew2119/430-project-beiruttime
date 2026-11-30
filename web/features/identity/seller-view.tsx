@@ -80,7 +80,7 @@ function SellerForm({ fingerprint }: { fingerprint: string }) {
       {editable&&<SellerApplicationForm application={application} pending={pending} onSubmit={submit}/>}
     </AnswerArrival>}{answer && !!readError && <><ErrorNotice error={readError}/>{retry}</>}<ErrorNotice error={error}/>
   </Card>{application?.status==='approved'&&<PossessionForm fingerprint={fingerprint}/>}</div>
-  <aside className="account-stack"><Card><CardHead title={t.privacy} description={t.noEvidencePublic}/></Card><Card><CardHead title={t.contactsTitle}/><p><Link className="font-semibold text-primary-ink underline underline-offset-4" href={`/${locale}/account#contact-details`}>{t.verifyContact}</Link></p></Card><div className="identity-demo">{t.demo}</div><p className="identity-demo">{t.demo}</p></aside></div>;
+  <aside className="account-stack"><Card><CardHead title={t.privacy} description={t.noEvidencePublic}/></Card><Card><CardHead title={t.contactsTitle}/><p className="identity-contact-line"><Link className="font-semibold text-primary-ink underline underline-offset-4" href={`/${locale}/account#contact-details`}>{t.verifyContact}</Link></p></Card><div className="identity-demo">{t.demo}</div></aside></div>;
 }
 
 export function SellerApplicationForm({application,pending,onSubmit}: {application?:PrivateApplication|null;pending:boolean;onSubmit:(event:React.FormEvent<HTMLFormElement>)=>void}) {
@@ -89,8 +89,8 @@ export function SellerApplicationForm({application,pending,onSubmit}: {applicati
         <Input label={t.identityName} name="identity_name" required defaultValue={application?.identity_name}/>
         <Input label={t.contact} name="contact" required defaultValue={application?.contact}/>
         <Input label={t.payout} name="payout_reference" required placeholder="DEMO-RECIPIENT" defaultValue={application?.payout_reference}/>
-        <label className="account-file">{t.identityProof}<input type="file" name="identity_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
-        <label className="account-file">{t.possessionProof}<input type="file" name="possession_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
+        <label className="account-file identity-file">{t.identityProof}<input type="file" name="identity_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
+        <label className="account-file identity-file">{t.possessionProof}<input type="file" name="possession_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
         <p id="proof-hint" className="identity-muted">{t.proofHint}</p><div className="account-actions"><Button raised type="submit" busy={pending}>{pending?t.working:t.sendApplication}</Button></div>
       </form>;
 }

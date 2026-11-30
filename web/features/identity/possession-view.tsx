@@ -118,7 +118,7 @@ export function PossessionForm({ fingerprint }: { fingerprint:string }) {
     </div>)}
     {step?.can_issue&&<div className="account-actions"><Button raised busy={pending} disabled={!!retryKind && retryKind!=='issue'} onClick={()=>void run('issue')}>{t.issueProof}</Button></div>}
     {step?.can_submit&&code&&<form method="post" className="account-form" onSubmit={event=>{event.preventDefault();void run('submit');}}>
-      <label className="account-file">{t.privatePhoto}<input ref={file} type="file" accept="image/png,.png" required disabled={pending || !!retryKind}/></label>
+      <label className="account-file identity-file">{t.privatePhoto}<input ref={file} type="file" accept="image/png,.png" required disabled={pending || !!retryKind}/></label>
       <Checkbox label={t.safePhoto} checked={safe} onCheckedChange={setSafe} required disabled={pending || !!retryKind}/>
       <Checkbox label={t.syntheticPhoto} checked={synthetic} onCheckedChange={setSynthetic} required disabled={pending || !!retryKind}/>
       <div className="account-actions"><Button raised type="submit" busy={pending}>{pending?t.working:t.submitProof}</Button></div>
