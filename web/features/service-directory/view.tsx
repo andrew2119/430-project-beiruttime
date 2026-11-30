@@ -30,8 +30,6 @@ export default function ServiceDirectory() {
 }
 function DirectoryContent() {
   const detail = useRef<HTMLElement>(null);
-  const session = useSession();
-  const [maintained,setMaintained]=useState('');
   const router = useRouter();
   const locale = useLocale(); const t = locale==='ar'?ar:en; const params = useSearchParams();
   const purpose:Purpose = params.get('purpose')==='customization'?'customization':'servicing';
@@ -42,15 +40,6 @@ function DirectoryContent() {
   const [movementLocked,setMovementLocked]=useState(false);
   const [cursors,setCursors]=useState<(string|null)[]>([null]);
   const [listedEarlier,setListedEarlier]=useState(false);
-  const [shownPurpose,setShownPurpose]=useState(purpose);
-  // The open business and the page reached belong to the tab they were chosen on.
-  if (shownPurpose!==purpose) {
-    setShownPurpose(purpose);
-    setBusinessId(params.get('business') ?? '');
-    setCapability(null);
-    setCursors([null]);
-    setListedEarlier(false);
-  }
   const directory = usePageRead(directoryRead(purpose,cursors.at(-1)??null));
   const businesses = directory.data?.items ?? [];
   const nothingShown = !directory.isPending && !directory.isError && businesses.length===0;
@@ -70,15 +59,12 @@ function DirectoryContent() {
   }
   const privateBlocked = denied || accessDenied || !signedIn;
   const savedChoice = privateBlocked ? null : saved.data?.choice;
-  const restorable = savedChoice?.purpose===purpose ? savedChoice : null;
-  if (!businessId && restorable) setBusinessId(restorable.organization_id);
-  const selectedId = businessId || restorable?.organization_id || '';
+  if (!businessId && savedChoice) setBusinessId(savedChoice.organization_id);
+  const selectedId = businessId || savedChoice?.organization_id || '';
   const selectedDetail = usePageRead(/^[0-9a-f-]{36}$/i.test(selectedId) ? businessRead(selectedId):null);
   const selected = businesses.find(item=>item.organization_id===selectedId) ?? (selectedDetail.isError?undefined:selectedDetail.data);
-  // The saved choice keeps its name while another business is open.
-  const savedElsewhere = usePageRead(restorable && restorable.organization_id!==selectedId ? businessRead(restorable.organization_id):null);
-  const savedBusiness = businesses.find(item=>item.organization_id===restorable?.organization_id)
-    ?? (restorable && selected?.organization_id===restorable.organization_id?selected:savedElsewhere.data);
+  const savedBusiness = businesses.find(item=>item.organization_id===savedChoice?.organization_id)
+    ?? (selected?.organization_id===savedChoice?.organization_id?selected:undefined);
   const capabilityOptions = selected?.capabilities.filter(item=>purpose==='customization'?item==='customization':item!=='customization') ?? [];
   const restoredCapability = savedChoice && savedChoice.organization_id===selected?.organization_id && savedChoice.purpose===purpose ? savedChoice.capability : null;
   const preferredCapability = capability ?? restoredCapability;
@@ -92,25 +78,15 @@ function DirectoryContent() {
     router.replace(url.pathname+url.search,{scroll:false});
     requestAnimationFrame(()=>{detail.current?.focus({preventScroll:true});detail.current?.scrollIntoView({block:'nearest',behavior:'instant'});});
   };
-  const membership = session?.principal.organization_grants?.find(grant=>grant.organization_id===selected?.organization_id);
-  const editOwn = (id:string) => {
-    setMaintained(id);
-    requestAnimationFrame(()=>{const heading=document.getElementById('directory-maintenance');heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'center',behavior:'instant'});});
-  };
-  // The server total also counts listings that are filtered out, so only a fully loaded list is counted.
-  const complete = !!directory.data && !directory.data.next_after && cursors.length===1;
-  const total = nothingOffered ? 0 : complete ? businesses.length : undefined;
-  const listHeading = total===undefined ? t.businesses
-    : t[`${purpose==='customization'?'countCustomization':'countServicing'}_${new Intl.PluralRules(locale).select(total)}` as const].replace('{count}',formatNumber(total,locale));
   return <PageFrame>
-    <PageHeader lead={t.eyebrow} title={t.title} count={t.intro} tabs={<Segmented disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} value={purpose} locale={locale} onValueChange={value=>{if(value===purpose)return;const url=new URL(window.location.href);mutation.reset();url.searchParams.set('purpose',value);url.searchParams.delete('business');router.replace(url.pathname+url.search,{scroll:false});}} options={[{value:'servicing',label:t.servicing},{value:'customization',label:t.customization}]}/> } tools={<p className="bt-text directory-note">{t.notice}</p>}/><PageBody>
-    <OfferingMaintenance business={maintained} onBusinessChange={setMaintained} onLockChange={setProfileLocked}/>
+    <PageHeader lead={t.eyebrow} title={t.title} count={t.intro} tabs={<Segmented disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} value={purpose} locale={locale} onValueChange={value=>{const url=new URL(window.location.href);setCursors([null]);setListedEarlier(false);url.searchParams.set('purpose',value);router.replace(url.pathname+url.search,{scroll:false});}} options={[{value:'servicing',label:t.servicing},{value:'customization',label:t.customization}]}/> } notice={<p className="bt-text">{t.notice}</p>}/><PageBody>
+    <OfferingMaintenance onLockChange={setProfileLocked}/>
     {privateBlocked && signedIn && <State kind="error" title={t.restored} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State>}
-    {restorable && <p className="directory-restored"><span>{t.restored} · {t[restorable.capability]}</span>{savedBusiness&&<> · <bdi>{savedBusiness.display_name}</bdi></>}</p>}
-    {restorable && <BusinessNote name={savedBusiness?.display_name}/>}
+    {savedChoice && <p className="directory-restored"><span>{t.restored} · {t[savedChoice.capability]}</span>{savedBusiness&&<> · <bdi>{savedBusiness.display_name}</bdi></>}</p>}
+    {savedChoice && <BusinessNote name={savedBusiness?.display_name}/>}
     {selectedDetail.isError && <div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={()=>void selectedDetail.refetch()}>{t.retry}</Button></div>}
     <AnswerArrival view="service-directory"><div className="directory-columns">
-      <section aria-label={t.all} className="directory-list"><div className="directory-list-heading"><p>{listHeading}</p><Button variant="outline" onClick={()=>void directory.refetch()}>{t.refresh}</Button></div>
+      <section aria-label={t.all} className="directory-list"><div className="directory-list-heading"><p>{t.businesses} · {formatNumber(nothingOffered?0:directory.data?.total??0,locale)}</p><Button variant="outline" onClick={()=>void directory.refetch()}>{t.refresh}</Button></div>
         {directory.isPending && !directory.data && <State kind="loading" title={t.title} body={t.loading}/>}
         {nothingShown && (nothingOffered
           ? <State title={purpose==='customization'?t.noneCustomization:t.noneServicing} body={t.noneBody}><ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink></State>
@@ -129,8 +105,7 @@ function DirectoryContent() {
       <aside ref={detail} tabIndex={-1} className="directory-detail" aria-label={t.scope}>{!selected?(!nothingOffered&&<State title={t.select} body={t.selectBody}/>):<>
         <Card><p className="eyebrow">{t.scope}</p><BusinessName name={selected.display_name}/><p>{locale==='ar'?selected.scope_ar:selected.scope_en}</p>
           <h3>{t.visit}</h3><p><bdi dir="auto">{selected.contact}</bdi></p><p>{locale==='ar'?selected.visit_ar:selected.visit_en}</p>
-          {membership ? <div className="directory-own"><p>{t.ownBusiness}</p>{membership.permissions.includes('business.jobs.write')&&<Button variant="outline" disabled={profileLocked} onClick={()=>editOwn(membership.organization_id)}>{t.editEntry}</Button>}</div>
-          : privateBlocked && signedIn ? <State kind="error" title={t.restored} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State> : <form onSubmit={event=>{event.preventDefault();mutation.mutate();}}><Select disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} messages={selectMessages(locale)} value={selectedCapability??null} onValueChange={value=>{setCapability(value as Capability);mutation.reset();}} options={capabilityOptions.map(item=>({value:item,label:t[item]}))}/>
+          {privateBlocked && signedIn ? <State kind="error" title={t.restored} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State> : <form onSubmit={event=>{event.preventDefault();mutation.mutate();}}><Select disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} messages={selectMessages(locale)} value={selectedCapability??null} onValueChange={value=>{setCapability(value as Capability);mutation.reset();}} options={capabilityOptions.map(item=>({value:item,label:t[item]}))}/>
             {!hideResult&&mutation.isSuccess&&<p className="notice" role="status">{t.saved}</p>}
             {mutation.isError&&<p role="alert">{mutation.error instanceof ApiError&&mutation.error.code==='stale_revision'?t.stale:t.error}</p>}
             {saved.isError&&<p role="alert">{t.savedUnavailable}<Button type="button" variant="outline" onClick={()=>void saved.refetch()}>{t.retry}</Button></p>}

@@ -261,10 +261,10 @@ export async function requests(ctx, mode) {
   await fill(ctx, (await words(ctx, 'request-drafts')).notes, ctx.uniq('test-private-request'));
   await click(ctx, (await words(ctx, 'request-drafts')).save);
   await visible(ctx, (await words(ctx, 'request-drafts')).saved);
-  await click(ctx, language(ctx, 'Review your choices', 'مراجعة اختياراتك'));
+  await click(ctx, language(ctx, 'Review current dimensions', 'مراجعة الأبعاد الحالية'));
   await visible(ctx, [language(ctx, 'Supported for review', 'مدعوم للمراجعة'), language(ctx, 'Manual assessment required', 'يتطلب تقييماً يدوياً')]);
   await arm(ctx, '/catalog/v1/request-drafts/[^/]+/submit$', mode);
-  await click(ctx, language(ctx, 'Send the reviewed request', 'إرسال الطلب بعد مراجعته'));
+  await click(ctx, language(ctx, 'Submit reviewed revision', 'إرسال النسخة المراجعة'));
   if (mode !== 'negative') {
     const value = (await response(ctx)).json;
     assert.equal(value.request.buyer_id, actor.actor_id);

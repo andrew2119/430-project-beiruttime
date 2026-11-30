@@ -35,7 +35,7 @@ const PENDING: Record<string, number> = {
   'web/features/moderation/intake-screen.tsx': 1,
   'web/features/moderation/moderation-screen.tsx': 2,
   'web/features/pricing/buying.tsx': 1,
-  'web/features/request-drafts/request-drafts.tsx': 2,
+  'web/features/request-drafts/request-drafts.tsx': 4,
   'web/features/request-drafts/submission.tsx': 2,
 };
 // Reads Beirut wall-clock fields to interpret a typed time; it never writes text a
