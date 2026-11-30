@@ -38,7 +38,7 @@ async function ratios(page: Page) {
 
 for (const theme of THEMES) test(`${theme}: muted text reads 4.5:1 on every ground`, async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: 'bt-theme', value: theme, url: baseURL! }]);
-  await page.goto('/en');
+  await page.goto('/en/watches');
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   const measured = await ratios(page);
   for (const ground of GROUNDS) expect(measured[ground], `${theme} muted text on ${ground}`).toBeGreaterThanOrEqual(4.5);
