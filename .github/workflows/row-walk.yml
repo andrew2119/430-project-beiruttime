@@ -1,0 +1,51 @@
+name: Visitor journeys
+
+# Uses the live site's visitor journeys, read only, and keeps pictures of each outcome. Runs when
+# the script is pushed, and again by re-running the run.
+on:
+  push:
+    branches: [bt/live-walk]
+    paths: ['.github/ci/row_walk.mjs']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visitor-journeys
+  cancel-in-progress: false
+
+jobs:
+  journeys:
+    name: journeys (${{ matrix.size }}, ${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [desktop, phone]
+        language: [en, ar]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-env
+      - name: Restore the browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install the browser
+        run: pnpm --filter beirut-time-web exec playwright install --with-deps chromium
+      - name: Use the journeys
+        env:
+          SITE_ORIGIN: https://web-production-9ed5e.up.railway.app
+        run: node .github/ci/row_walk.mjs "${{ matrix.size }}" "${{ matrix.language }}" "$RUNNER_TEMP/journeys"
+      - name: Keep the answers and pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: journeys-${{ matrix.size }}-${{ matrix.language }}
+          path: ${{ runner.temp }}/journeys
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: warn

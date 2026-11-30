@@ -5,6 +5,7 @@ name: Site walk
 on:
   push:
     branches: [bt/live-walk]
+    paths: ['.github/ci/site_walk.mjs']
 
 permissions:
   contents: read

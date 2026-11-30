@@ -1,0 +1,406 @@
+// Use the guest journeys of the live site as a signed-out visitor, one journey per row of the
+// feature list, and keep pictures and what the page showed. Read only: every request to the site
+// other than GET or HEAD is stopped in the browser and listed.
+//
+// Usage: node .github/ci/row_walk.mjs <desktop|phone> <en|ar> <out-dir>   (SITE_ORIGIN is the site)
+import {createRequire} from 'node:module';
+import {mkdir, writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+
+const require = createRequire(new URL('../../web/package.json', import.meta.url));
+const {chromium} = require('@playwright/test');
+
+const [size, language, out] = process.argv.slice(2);
+const origin = new URL(process.env.SITE_ORIGIN || '').origin;
+const SIZES = {
+    desktop: {viewport: {width: 1440, height: 900}},
+    phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true},
+};
+if (!SIZES[size] || !['en', 'ar'].includes(language) || !out) {
+    throw new Error('usage: row_walk.mjs <desktop|phone> <en|ar> <out-dir>');
+}
+const SELLER = '3f9e86ec-faab-4c1f-bd2b-d6e275749799';
+const WORDS = {
+    en: {compare: 'Compare', more: 'More filters', refine: 'Refine your search', show: 'Show watches',
+        apply: 'Explore watches', min: 'Minimum price (USD)', max: 'Maximum price (USD)', sort: 'Sort by',
+        high: 'Price: high to low', next: 'Next watches', dialog: 'Watches side by side', similar: 'Similar watches'},
+    ar: {compare: 'قارن', more: 'فلاتر إضافية', show: 'اعرض الساعات', dialog: 'الساعات جنباً إلى جنب',
+        similar: 'ساعات مشابهة'},
+}[language];
+
+const clip = (text, length = 300) => (text || '').replace(/\s+/g, ' ').trim().slice(0, length);
+const rows = {};
+const blocked = [];
+const visitor = {...SIZES[size], locale: language === 'ar' ? 'ar-LB' : 'en-US', timezoneId: 'Asia/Beirut',
+    colorScheme: 'light', reducedMotion: 'reduce'};
+
+await mkdir(join(out, 'shots'), {recursive: true});
+const browser = await chromium.launch();
+
+async function open(options = {}) {
+    const context = await browser.newContext({...visitor, ...options});
+    await context.route('**/*', (route) => {
+        const request = route.request();
+        if (new URL(request.url()).origin === origin && !['GET', 'HEAD'].includes(request.method())) {
+            blocked.push(`${request.method()} ${new URL(request.url()).pathname}`);
+            return route.abort();
+        }
+        return route.continue();
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    return {context, page};
+}
+
+const settle = async (page) => {
+    await page.waitForLoadState('networkidle', {timeout: 10000}).catch(() => {});
+    await page.waitForTimeout(1500);
+};
+const go = async (page, path) => {
+    const response = await page.goto(origin + path, {waitUntil: 'domcontentloaded', timeout: 30000});
+    await settle(page);
+    return response?.status();
+};
+const text = (page) => page.evaluate(() => (document.querySelector('main') || document.body).innerText);
+const lines = async (page, pattern, count = 12) => [...new Set((await text(page)).split('\n')
+    .map((line) => line.trim()).filter((line) => pattern.test(line)))].slice(0, count).map((line) => clip(line, 200));
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+// The whole page: the app scrolls inside its own panel, so the window is made tall for the picture.
+async function picture(page, row, name, {screen = false} = {}) {
+    const before = page.viewportSize();
+    if (!screen) {
+        const extra = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('body *')]
+            .filter((node) => node.scrollHeight > node.clientHeight + 1 && node.clientHeight > innerHeight / 2
+                && /auto|scroll/.test(getComputedStyle(node).overflowY))
+            .map((node) => node.scrollHeight - node.clientHeight)));
+        if (extra) {
+            await page.setViewportSize({width: before.width, height: Math.min(before.height + extra, 5000)});
+            await page.waitForTimeout(600);
+        }
+    }
+    const file = `shots/${row}-${name}.jpg`;
+    await page.screenshot({path: join(out, file), fullPage: !screen, type: 'jpeg', quality: 70});
+    rows[row].shots.push(file);
+    if (!screen) await page.setViewportSize(before);
+}
+
+async function step(row, name, work) {
+    const record = rows[row] ||= {facts: {}, shots: [], problems: []};
+    let timer;
+    try {
+        await Promise.race([work(record.facts), new Promise((_, fail) => {
+            timer = setTimeout(() => fail(new Error('step took more than 100 seconds')), 100000);
+        })]);
+    } catch (error) {
+        record.problems.push(`${name}: ${clip(error.message, 400)}`);
+    } finally {
+        clearTimeout(timer);
+    }
+    console.log(row, name, JSON.stringify(record).slice(0, 700));
+    await writeFile(join(out, 'rows.json'), JSON.stringify({origin, size, language,
+        taken: new Date().toISOString(), blocked: [...new Set(blocked)], rows}, null, 1));
+}
+
+// One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
+async function journey(row, name, work, options) {
+    const {context, page} = await open(options);
+    await step(row, name, async (facts) => {
+        try {
+            await work(page, facts, context);
+        } catch (error) {
+            await picture(page, row, `${name}-stopped`, {screen: true}).catch(() => {});
+            throw error;
+        }
+    });
+    await context.close().catch(() => {});
+}
+
+const cards = (page) => page.locator('.discovery-listing').evaluateAll((nodes) => nodes.map((node) => ({
+    text: node.innerText.replace(/\s+/g, ' ').trim().slice(0, 240),
+    href: node.querySelector('a[href*="/watches/"]')?.getAttribute('href') || null,
+    photo: [...node.querySelectorAll('img')].some((image) => image.naturalWidth > 0),
+})));
+
+let watches = [];
+await journey('F11', 'all', async (page, facts) => {
+    facts.status = await go(page, `/${language}/watches`);
+    watches = await cards(page);
+    facts.total = await lines(page, /(Total matching|إجمالي)/);
+    facts.cards = watches.map((card) => card.text);
+    facts.overflow = await overflow(page);
+    await picture(page, 'F11', '1-all');
+});
+
+if (language === 'en') {
+    await journey('F11', 'search', async (page, facts) => {
+        await go(page, '/en/watches');
+        await page.locator('input[name=q]').first().fill('Seiko');
+        await page.getByRole('button', {name: WORDS.apply}).first().click();
+        await settle(page);
+        facts.searchAddress = page.url().replace(origin, '');
+        facts.searchCards = (await cards(page)).map((card) => card.text.slice(0, 80));
+        await picture(page, 'F11', '2-search');
+    });
+    await journey('F11', 'filters', async (page, facts) => {
+        await go(page, '/en/watches');
+        if (size === 'phone') {
+            await page.getByRole('button', {name: WORDS.refine}).click();
+        } else {
+            await page.getByRole('button', {name: WORDS.more}).click();
+        }
+        await page.locator('input[name=min_price]:visible').first().fill('200');
+        await page.locator('input[name=max_price]:visible').first().fill('3000');
+        await page.getByRole('combobox', {name: WORDS.sort}).locator('visible=true').first().click();
+        await page.getByRole('option', {name: WORDS.high}).click();
+        await page.waitForTimeout(500);
+        await picture(page, 'F11', '3-filters-typed', {screen: true});
+        await page.getByRole('button', {name: size === 'phone' ? WORDS.show : WORDS.apply}).first().click();
+        await settle(page);
+        facts.filterAddress = page.url().replace(origin, '');
+        facts.filterCards = (await cards(page)).map((card) => card.text);
+        await picture(page, 'F11', '4-filtered');
+    });
+    await journey('F11', 'shared', async (page, facts) => {
+        await go(page, '/en/watches?min_price=200&max_price=3000&sort=price_desc');
+        facts.sharedCards = (await cards(page)).map((card) => card.text);
+        const next = page.getByRole('link', {name: WORDS.next});
+        facts.hasNextPage = (await next.count()) > 0;
+        await go(page, '/en/watches');
+        const more = page.getByRole('link', {name: WORDS.next});
+        if (await more.count()) {
+            await more.click();
+            await settle(page);
+            facts.pageTwoAddress = page.url().replace(origin, '');
+            facts.pageTwoCards = (await cards(page)).map((card) => card.text.slice(0, 80));
+            await picture(page, 'F11', '5-page-two');
+        }
+    });
+}
+
+// Watch pages: the first of each distinct kind among the listed watches.
+const pick = [];
+const kinds = new Set();
+for (const card of watches.filter((card) => card.href)) {
+    const kind = [/Sample listing|إعلان تجريبي/.test(card.text), /Auction|مزاد/.test(card.text),
+        /Ended|Sold|انتهى|بيعت|مباع/.test(card.text), /Dealer|تاجر|Private|خاص/.exec(card.text)?.[0],
+        card.text.split(' ')[0]].join('|');
+    if (!kinds.has(kind) && pick.length < 7) {
+        kinds.add(kind);
+        pick.push(card);
+    }
+}
+let number = 0;
+for (const card of pick) {
+    number += 1;
+    await journey('F12', `watch-${number}`, async (page, facts) => {
+        await go(page, card.href);
+        const seen = facts[`watch${number}`] = {address: card.href, card: card.text.slice(0, 120)};
+        seen.heading = clip(await page.locator('h1').first().innerText());
+        seen.lines = await lines(page, /(photo|illustrat|disclos|modif|seller|dealer|inspect|verif|assurance|onboard|sale|sold|ended|auction|reserve|winner|unavailable|similar|matching|passport|صور|بائع|تاجر|فحص|تحقق|مزاد|انتهى|بيع|احتياطي|مشابه|جواز|غير متاح)/i, 40);
+        seen.links = await page.locator('main a[href]').evaluateAll((nodes) => [...new Set(nodes.map((n) => n.getAttribute('href')))].slice(0, 25));
+        seen.brokenImages = await page.evaluate(() => [...document.images].filter((i) => i.getClientRects().length && i.complete && !i.naturalWidth).length);
+        seen.overflow = await overflow(page);
+        await picture(page, 'F12', `watch-${number}`);
+        if (number <= 3) {
+            const similar = page.getByRole('region', {name: WORDS.similar});
+            if (await similar.count()) {
+                await similar.first().scrollIntoViewIfNeeded();
+                await page.waitForTimeout(800);
+                rows.F14 ||= {facts: {}, shots: [], problems: []};
+                rows.F14.facts[`watch${number}`] = {text: clip(await similar.first().innerText(), 500),
+                    links: await similar.first().locator('a[href]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href')))};
+                await picture(page, 'F14', `similar-${number}`, {screen: true});
+                const all = similar.first().locator('a[href*="/watches?"], a[href*="/search"]');
+                if (await all.count()) {
+                    await all.first().click();
+                    await settle(page);
+                    rows.F14.facts[`watch${number}`].brandLink = page.url().replace(origin, '');
+                    rows.F14.facts[`watch${number}`].brandCards = (await cards(page)).map((c) => c.text.slice(0, 60));
+                    await picture(page, 'F14', `brand-${number}`);
+                }
+            }
+        }
+    });
+}
+
+await journey('F13', 'compare', async (page, facts) => {
+    await go(page, `/${language}/watches`);
+    const listed = page.locator('.discovery-listing');
+    const texts = (await cards(page)).map((card) => card.text);
+    // A watch that is no longer for sale comes first when one is listed.
+    const gone = texts.findIndex((line) => /(Ended|Sold|Reserved|انتهى|مباع|محجوز)/.test(line));
+    const chosen = [...new Set([gone, 0, 1, 2, 3].filter((index) => index >= 0 && index < texts.length))].slice(0, 3);
+    for (const index of chosen) await listed.nth(index).getByRole('checkbox').click();
+    facts.chosen = chosen.map((index) => texts[index].slice(0, 100));
+    facts.fourthDisabled = await listed.nth([0, 1, 2, 3, 4].find((i) => !chosen.includes(i))).getByRole('checkbox').isDisabled().catch(() => null);
+    facts.tray = clip(await page.locator('.discovery-compare-tray').innerText());
+    await picture(page, 'F13', '1-tray', {screen: true});
+    await page.locator('.discovery-compare-tray button').first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await page.waitForTimeout(1500);
+    facts.dialog = clip(await dialog.innerText(), 1500);
+    await picture(page, 'F13', '2-side-by-side', {screen: true});
+    await dialog.locator('.discovery-compare-table').evaluate((table) => {
+        let node = table;
+        while (node && node.scrollWidth <= node.clientWidth + 1) node = node.parentElement;
+        if (node) node.scrollLeft = document.dir === 'rtl' ? -node.scrollWidth : node.scrollWidth;
+    }).catch(() => {});
+    await dialog.locator('tbody tr').last().scrollIntoViewIfNeeded().catch(() => {});
+    await page.waitForTimeout(500);
+    await picture(page, 'F13', '3-side-by-side-end', {screen: true});
+});
+// One watch answers "not found" inside this browser only, standing in for a watch that disappeared.
+await journey('F13', 'disappeared', async (page, facts) => {
+    await go(page, `/${language}/watches`);
+    const listed = page.locator('.discovery-listing');
+    const hrefs = (await cards(page)).map((card) => card.href);
+    const id = hrefs[1]?.split('/').pop();
+    let stood = 0;
+    await page.route((url) => url.pathname.startsWith('/api/') && url.pathname.endsWith(`/${id}`), (route) => {
+        stood += 1;
+        return route.fulfill({status: 404, contentType: 'application/json', body: '{"error":{"code":"not_found"}}'});
+    });
+    for (const index of [0, 1]) await listed.nth(index).getByRole('checkbox').click();
+    await page.waitForTimeout(2500);
+    await page.locator('.discovery-compare-tray button').first().click();
+    await page.getByRole('dialog').waitFor();
+    await page.waitForTimeout(2000);
+    facts.standIns = stood;
+    facts.dialog = clip(await page.getByRole('dialog').innerText(), 900);
+    await picture(page, 'F13', '4-one-gone', {screen: true});
+});
+
+const plain = {
+    F16: [`/sellers/${SELLER}`], F17: ['/reviews'], F20: ['/auction-policy'], F43: ['/customize'],
+    F49: ['/services'], F60: ['/seller/records'], F64: ['/help', '/about', '/questions'],
+};
+for (const [row, paths] of Object.entries(plain)) {
+    for (const path of paths) {
+        const name = path.split('/')[1];
+        await journey(row, name, async (page, facts) => {
+            const status = await go(page, `/${language}${path}`);
+            const body = await text(page);
+            facts[name] = {status, final: page.url().replace(origin, ''), characters: body.length,
+                headings: await page.locator('main h1, main h2').allInnerTexts().then((h) => h.map((t) => clip(t, 100)).slice(0, 30)),
+                start: clip(body, 700), codes: body.match(/\b[A-Z]{1,3}-?\d{2,3}\b/g)?.slice(0, 10) || [],
+                trouble: await lines(page, /(unavailable|not found|could not|synthetic|sample|cannot|contact|غير متاح|تعذ)/i),
+                overflow: await overflow(page)};
+            await picture(page, row, name);
+        });
+    }
+}
+// The seller page reached the way a buyer reaches it.
+for (const card of pick.slice(0, 4)) {
+    await journey('F16', `from-watch-${pick.indexOf(card) + 1}`, async (page, facts) => {
+        await go(page, card.href);
+        const link = page.locator('main a[href*="/sellers/"]');
+        const key = `from${pick.indexOf(card) + 1}`;
+        facts[key] = {watch: card.href, link: (await link.count()) ? await link.first().getAttribute('href') : null};
+        if (!facts[key].link) return;
+        await link.first().click();
+        await settle(page);
+        facts[key].address = page.url().replace(origin, '');
+        facts[key].text = clip(await text(page), 900);
+        await picture(page, 'F16', `from-watch-${pick.indexOf(card) + 1}`);
+    });
+}
+await journey('F49', 'choose', async (page, facts) => {
+    await go(page, `/${language}/services`);
+    facts.controls = await page.locator('main button:visible, main [role=combobox]:visible, main [role=radio]:visible, main a[href]:visible')
+        .evaluateAll((nodes) => nodes.map((n) => (n.innerText || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 60)).slice(0, 40));
+    const choice = page.locator('main button, main [role=radio], main a').filter({hasText: /Sample Dealer|تاجر/});
+    if (await choice.count()) {
+        await choice.first().click();
+        await settle(page);
+        facts.after = clip(await text(page), 900);
+        facts.address = page.url().replace(origin, '');
+        await picture(page, 'F49', 'chosen');
+    }
+});
+
+// Language switch: what was typed and chosen must still be there.
+async function switchLanguage(page, facts) {
+    let control = page.locator('.bt-locale-control:visible');
+    if (!(await control.count())) {
+        const openers = page.locator('header button:visible, nav button:visible, button[aria-haspopup]:visible');
+        const total = await openers.count();
+        for (let index = 0; index < total && !(await control.count()); index += 1) {
+            facts.openedMenu = clip(await openers.nth(index).getAttribute('aria-label') || await openers.nth(index).innerText(), 60);
+            await openers.nth(index).click().catch(() => {});
+            await page.waitForTimeout(600);
+            control = page.locator('.bt-locale-control:visible');
+            if (!(await control.count())) await page.keyboard.press('Escape');
+        }
+    }
+    await control.first().click();
+    await settle(page);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(600);
+}
+await journey('F62', 'watches', async (page, facts) => {
+    await go(page, `/${language}/watches`);
+    await page.locator('input[name=q]').first().fill('Seiko 5');
+    const listed = page.locator('.discovery-listing');
+    for (const index of [0, 1]) await listed.nth(index).getByRole('checkbox').click();
+    facts.before = {address: page.url().replace(origin, ''), search: await page.locator('input[name=q]').first().inputValue(),
+        tray: clip(await page.locator('.discovery-compare-tray').innerText())};
+    await picture(page, 'F62', '1-watches-before', {screen: true});
+    await switchLanguage(page, facts);
+    facts.after = {address: page.url().replace(origin, ''), dir: await page.evaluate(() => document.documentElement.dir),
+        search: await page.locator('input[name=q]').first().inputValue(),
+        tray: clip(await page.locator('.discovery-compare-tray').innerText({timeout: 4000}).catch(() => 'no tray'))};
+    await picture(page, 'F62', '2-watches-after', {screen: true});
+});
+await journey('F62', 'sign-in', async (page, facts) => {
+    await go(page, `/${language}/account`);
+    const secret = page.locator('input[type=password]:visible');
+    const first = page.locator('main input:visible:not([type=password]):not([type=checkbox])');
+    if (!(await secret.count())) {
+        facts.noPasswordField = clip(await text(page), 400);
+        await picture(page, 'F62', '3-sign-in-before');
+        return;
+    }
+    // Made-up text that is typed and never sent.
+    if (await first.count()) await first.first().fill('typed-only-never-sent');
+    await secret.first().fill('typed-only-never-sent');
+    await picture(page, 'F62', '3-sign-in-before', {screen: true});
+    await switchLanguage(page, facts);
+    facts.after = {address: page.url().replace(origin, ''), dir: await page.evaluate(() => document.documentElement.dir),
+        password: (await secret.count()) ? await secret.first().inputValue() : null,
+        name: (await first.count()) ? await first.first().inputValue() : null};
+    await picture(page, 'F62', '4-sign-in-after', {screen: true});
+});
+
+// Install details and what shows with no connection.
+await journey('F63', 'install-offline', async (page, facts, context) => {
+    await go(page, `/${language}/watches`);
+    facts.manifest = await page.evaluate(async () => {
+        const link = document.querySelector('link[rel=manifest]')?.getAttribute('href');
+        if (!link) return null;
+        const body = await (await fetch(link)).json();
+        const icons = await Promise.all((body.icons || []).map(async (icon) => `${icon.sizes} ${(await fetch(icon.src)).status}`));
+        return {link, name: body.name, display: body.display, start: body.start_url, icons};
+    });
+    facts.worker = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => r.active?.scriptURL),
+        new Promise((done) => setTimeout(() => done(null), 15000))]));
+    await page.reload({waitUntil: 'domcontentloaded'});
+    await settle(page);
+    facts.controlled = await page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+    await picture(page, 'F63', '1-online', {screen: true});
+    await context.setOffline(true);
+    await page.waitForTimeout(2500);
+    facts.openPageOffline = await lines(page, /(offline|دون اتصال|غير متصل)/i);
+    await picture(page, 'F63', '2-open-page-offline', {screen: true});
+    await page.goto(`${origin}/${language}/auction-policy`, {waitUntil: 'domcontentloaded', timeout: 20000});
+    await page.waitForTimeout(1500);
+    facts.newPageOffline = clip(await page.locator('body').innerText(), 500);
+    await picture(page, 'F63', '3-new-page-offline', {screen: true});
+});
+
+await browser.close();
+await writeFile(join(out, 'rows.json'), JSON.stringify({origin, size, language, taken: new Date().toISOString(),
+    blocked: [...new Set(blocked)], rows}, null, 1));
+console.log('stopped requests:', [...new Set(blocked)].join(', ') || 'none');
+setTimeout(() => process.exit(0), 3000).unref();
