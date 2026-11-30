@@ -2,8 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authenticatedRequest, useSession } from '@/features/identity/session';
-import { BidiReference, Button, Card, Checkbox, LoadingRows, SectionState, StatusBadge } from '@beirut-time/ui';
-import { Input, Textarea } from '@beirut-time/ui/foundation';
+import { BidiReference, Button, Card, Checkbox, Input, LoadingRows, SectionState, StatusBadge, Textarea } from '@beirut-time/ui';
 import { normalizeDigits } from '@beirut-time/i18n';
 import type { AssessedQuote, Amounts, QuoteContext } from '@contracts/contracts-pricing/quotes/assessed';
 import { money, parseMinor } from './money';
@@ -39,7 +38,7 @@ function Issue({kind,contextQuery,suffix,onSaved}:{kind:Kind;contextQuery:string
   // Locale changes preserve both the typed fields and the original operation.
   return authenticatedRequest(`${quoteBase}/${kind}-quotes${suffix}`,post(body,stableOperation(keys.current,body)));
  },onSuccess:onSaved});
- const field=(id:string,label:string,area=false)=>area?<Textarea key={id} label={label} required maxLength={id==='basis'?1000:2000} value={fields[id]??''} onValueChange={value=>setFields(current=>({...current,[id]:value}))}/>:<Input key={id} label={label} required maxLength={20} inputMode="decimal" dir="ltr" value={fields[id]??''} onValueChange={value=>setFields(current=>({...current,[id]:value}))}/>;
+ const field=(id:string,label:string,area=false)=><label key={id}>{label}{area?<Textarea required maxLength={id==='basis'?1000:2000} value={fields[id]??''} onChange={event=>setFields(current=>({...current,[id]:event.target.value}))}/>:<Input required maxLength={20} inputMode="decimal" dir="ltr" value={fields[id]??''} onChange={event=>setFields(current=>({...current,[id]:event.target.value}))}/>}</label>;
  return <Card className="l14-stack"><h2>{t.issue}</h2>{context.isPending?<LoadingRows label={t.loading}/>:context.data&&<form className="l14-form" onSubmit={event=>{event.preventDefault();save.mutate();}}><p className="l14-terms"><bdi>{context.data.diagnosis}</bdi></p><p>{t.usdAmount} · {t.validFor}</p>{context.data.lines.map(line=>field(line.id,line.label))}<div className="l14-pair">{field('assessment',t.assessment)}{field('returnFee',t.returnFee)}{field('min',t.indicative+' · '+t.minimum)}{field('max',t.indicative+' · '+t.maximum)}{field('lead',t.days)}</div>{field('warranty',t.warranty,true)}{field('modifications',t.modifications,true)}{field('basis',t.indicative,true)}<Button chonk type="submit" disabled={save.isPending}>{save.isPending?t.working:t.issue}</Button><Button chonk type="button" variant="outline" disabled={!save.isSuccess||save.isPending} onClick={()=>{keys.current.clear();save.reset();}}>{t.freshPreview}</Button></form>}{save.isSuccess&&<p role="status">{t.quoteSaved}</p>}<QuoteFailure error={context.error||save.error}/></Card>;
 }
 function Workspace({kind,contextQuery}:{kind:Kind;contextQuery?:string}){

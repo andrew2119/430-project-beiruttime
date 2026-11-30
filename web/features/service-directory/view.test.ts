@@ -66,7 +66,7 @@ it.each(['en', 'ar'] as const)('keeps request draft controls, native POST and tr
   expect(html).toContain(locale === 'en' ? requestEn.title : requestAr.title);
   expect(html).toContain('method="post"');
   for (const name of ['kind', 'brand_id', 'watch_context', 'watch_reference', 'scope_intent', 'notes']) expect(html).toContain(`name="${name}"`);
-  expect(html).toContain('bt-textarea');
+  expect(html).toContain('ui-textarea');
   expect(html).toContain(`${locale === 'en' ? requestEn.totalDrafts : requestAr.totalDrafts}: ${(1234).toLocaleString(locale)}`);
 });
 

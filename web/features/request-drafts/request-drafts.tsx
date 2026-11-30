@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, AnimatedList, Select } from '@beirut-time/ui';
-import { Input, Segmented, State, Textarea } from '@beirut-time/ui/foundation';
+import { BidiReference, Button, ButtonLink, Card, Input, Textarea, AnimatedList, Select } from '@beirut-time/ui';
+import { Segmented, State } from '@beirut-time/ui/foundation';
 import { Palette, Wrench } from 'lucide-react';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
@@ -161,10 +161,10 @@ function Editor({owner,initial,onDenied,onReferenceChange,onOpenDraft}:{owner:st
     {directoryUnavailable&&<div className="request-notice"><p>{t.brandUnavailable}</p><Button chonk type="button" variant="outline" disabled={catalogue.isFetching} onClick={()=>void catalogue.refetch()}>{t.directoryReload}</Button></div>}
     {catalogue.hasNextPage&&<Button chonk type="button" variant="outline" disabled={busy||uncertain||catalogue.isFetchingNextPage} onClick={()=>void catalogue.fetchNextPage()}>{t.moreBusinesses}</Button>}
     <label>{t.watchContext}<input type="hidden" name="watch_context" value={form.watch_context}/><Select aria-label={t.watchContext} value={form.watch_context} disabled={busy||uncertain} options={(['undecided','owned_watch','seller_base']as const).map(context=>({value:context,label:t[context]}))} onValueChange={value=>{change('watch_context',value as DraftInput['watch_context']);change('watch_reference','');}}/></label>
-    <Input identifier label={t.watch} name="watch_reference" value={form.watch_reference} maxLength={300} disabled={busy||uncertain} onValueChange={value=>change('watch_reference',value)}/>
+    <label>{t.watch}<Input identifier name="watch_reference" value={form.watch_reference} maxLength={300} disabled={busy||uncertain} onChange={e=>change('watch_reference',e.target.value)}/></label>
     {form.watch_context==='seller_base'&&<p role="note">{t.baseIntent}</p>}
-    <Textarea label={t.scope} name="scope_intent" value={form.scope_intent} maxLength={1000} disabled={busy||uncertain} onValueChange={value=>change('scope_intent',value)}/>
-    <Textarea label={t.notes} hint={t.notesHelp} name="notes" value={form.notes} maxLength={4000} disabled={busy||uncertain} onValueChange={value=>change('notes',value)}/>
+    <label>{t.scope}<Textarea name="scope_intent" value={form.scope_intent} maxLength={1000} disabled={busy||uncertain} onChange={e=>change('scope_intent',e.target.value)}/></label>
+    <label>{t.notes}<Textarea name="notes" value={form.notes} maxLength={4000} disabled={busy||uncertain} onChange={e=>change('notes',e.target.value)}/><small>{t.notesHelp}</small></label>
     <fieldset><legend>{t.options}</legend>{optionsFailed?<div className="request-notice" role="alert"><p>{t.optionsFailed}</p><Button chonk type="button" variant="outline" disabled={readiness.isFetching} onClick={()=>void readiness.refetch()}>{t.optionsRetry}</Button></div>:<p role="status">{optionsNote}</p>}<div className="request-option-grid">{dimensions.map(dimension=><label key={dimension}>{t[dimension]}<input type="hidden" name={'option_'+dimension} value={form.options[dimension]??''}/><Select aria-label={t[dimension]} value={form.options[dimension]??''} disabled={busy||uncertain||!!form.configuration_id||!menusUsable||!options.some(o=>o.dimension===dimension)} options={[{value:'',label:t.notSelected},...(form.options[dimension]&&!(menusUsable&&options.some(o=>o.id===form.options[dimension]))?[{value:form.options[dimension]!,label:t.savedChoice}]:[]),...(menusUsable?options.filter(o=>o.dimension===dimension).map(o=>({value:o.id,label:typeof o.label==='string'?o.label:o.label[locale]})):[])]} onValueChange={value=>change('options',{...form.options,[dimension]:value})}/></label>)}</div></fieldset>
     {!!error&&<div className="request-notice" role="alert"><p>{message(error,t)}</p>{error instanceof ApiError&&error.requestId&&<small className="request-support">{t.support}: <BidiReference>{error.requestId}</BidiReference></small>}</div>}
     {uncertain&&<p role="status">{t.uncertain}</p>}{saved&&<p role="status">{t.saved}</p>}

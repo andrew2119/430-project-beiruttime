@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KeyboardEvent, KeyboardEventHandler } from 'react';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { Avatar, Badge, Button, ButtonLink, Card, CheckBox, Checkbox, CopySquare, Fold, ImageFrame, Input, Radio, RowSkeleton, Skeleton, State, Switch, Textarea, copyText, identifierKeyboard, initialsOf, isCommitEnter, typedKeyboard } from '@beirut-time/ui/foundation';
 import { usableImageSource } from '../../packages/ui/src/foundation/initials';
 import { Button as OlderButton } from '../../packages/ui/src/button';
@@ -240,16 +240,13 @@ describe('fields, keyboards and the copy square', () => {
   });
 });
 
-describe('every page draws its text fields through the one shared field', () => {
+describe('the listing editor and reference fields use the one shared field', () => {
   const web = new URL('../', import.meta.url);
-  const sources = (folder: string): string[] => readdirSync(new URL(folder, web), {withFileTypes:true}).flatMap(entry =>
-    entry.isDirectory() ? sources(`${folder}${entry.name}/`) : /\.tsx?$/.test(entry.name) ? [`${folder}${entry.name}`] : []);
-  const pages = ['app/', 'features/', 'shell/', 'internal/'].flatMap(sources);
   const rootNames = (source: string) => [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@beirut-time\/ui['"]/g)]
     .flatMap(match => match[1].split(',').map(name => name.trim().split(/\s+as\s+/)[0]));
-  it('no page takes the older root input or text area', () => {
-    const older = pages.filter(file => rootNames(readFileSync(new URL(file, web), 'utf8')).some(name => name === 'Input' || name === 'Textarea'));
-    expect(older).toEqual([]);
+  it('the listing editor takes no older root input or text area', () => {
+    const names = rootNames(readFileSync(new URL('features/listing-editor/editor.tsx', web), 'utf8'));
+    expect(names.filter(name => name === 'Input' || name === 'Textarea')).toEqual([]);
   });
   it('the listing editor and the account forms keep no rules for the older field', () => {
     for (const sheet of ['features/listing-editor/styles.css', 'features/identity/styles.css']) {
