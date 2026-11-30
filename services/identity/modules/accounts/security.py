@@ -113,8 +113,20 @@ async def attempts(tx, scope: str, *, seconds=900) -> int:
 
 
 async def limit(tx, scope: str, *, maximum=12, seconds=900):
-    if await attempts(tx, scope, seconds=seconds) > maximum:
+    row = await tx.fetchrow('''INSERT INTO identity_auth_limits(scope,attempts,resets_at)
+        VALUES($1,1,now()+$2*interval '1 second') ON CONFLICT(scope) DO UPDATE
+        SET attempts=CASE WHEN identity_auth_limits.resets_at<=now() THEN 1 ELSE identity_auth_limits.attempts+1 END,
+        resets_at=CASE WHEN identity_auth_limits.resets_at<=now() THEN excluded.resets_at ELSE identity_auth_limits.resets_at END
+        RETURNING attempts,resets_at''', digest(scope), seconds)
+    if row['attempts'] > maximum:
         raise PublicError('try_later', 'Try again later.', status=429)
+    return row['resets_at']
+
+
+async def give_back(tx, scope: str, resets_at):
+    """Stops counting one admitted attempt, only in the window that counted it."""
+    await tx.execute('''UPDATE identity_auth_limits SET attempts=attempts-1
+        WHERE scope=$1 AND resets_at=$2 AND attempts>0''', digest(scope), resets_at)
 
 
 async def seed_only(tx, account_id) -> bool:
