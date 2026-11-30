@@ -59,7 +59,8 @@ export function Questions({listing,signedIn,business=false}:{listing:string;sign
    setPending(null);
    // The receipt says whether this account may appeal: only the question's author or its seller may.
    setReceipt({...result,about:about.current});if(body.kind==='appeal')setAppeal({question:'',reason:''});
-   setReason('');setStatus(result.state==='held'?'held':'done');setSelected(null);setReview(null);
+   // Only a new question is told it was not published: an appeal leaves it held on purpose and is saved.
+   setReason('');setStatus(result.state==='held'&&body.kind==='ask'?'held':'done');setSelected(null);setReview(null);
    if(kind==='ask'){setText('');setMatches(null);setChecked('');}
    void data.refetch();
   }catch(error){
@@ -92,7 +93,7 @@ export function Questions({listing,signedIn,business=false}:{listing:string;sign
   {data.isError&&data.error instanceof ApiError&&data.error.status===401&&<State title={c.signedOut} body={c.sign}><ButtonLink raised href={signInHref(`/questions?listing=${encodeURIComponent(listing)}`,locale)}>{c.signin}</ButtonLink></State>}
   {data.isError&&!accessDenied&&!closed&&<State kind="error" title={c.unavailable} body={c.loadFailed}><Button raised variant="outline" size="sm" disabled={busy} onClick={()=>void data.refetch()}>{c.retry}</Button></State>}
   {data.data&&!accessDenied&&<>
-   {data.data.total===0&&page===0?<div data-page-answer><State title={c.empty} body={seller?c.emptySeller:personalAsk?c.askPersonal:c.emptyBody}/></div>:<Card as="section">
+   {data.data.total===0&&page===0?<div data-page-answer><State title={c.empty} body={seller?c.emptySeller:personalAsk?c.askPersonal:asker?c.emptyBody:undefined}/></div>:<Card as="section">
     <CardHead title={c.listTitle}/>
     <p className="bt-description" data-page-answer>{c.count}: {formatNumber(data.data.total,locale)}</p>
     {data.data.items.length>0&&<ul className="grid gap-4">{data.data.items.map(row=><li key={row.id} className="grid gap-2">

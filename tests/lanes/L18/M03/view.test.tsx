@@ -88,7 +88,9 @@ describe('Listing questions page',()=>{
  });
  it('draws no ask form and no refusal to ask until the service says whether this account may ask',()=>{
   state.seller=false;state.unasked=true;
-  const html=render();expect(html).not.toContain(copy.en.askPersonal);expect(html).not.toContain(copy.en.send);
+  let html=render();expect(html).not.toContain(copy.en.askPersonal);expect(html).not.toContain(copy.en.send);
+  state.total=0;html=render();expect(html).toContain(copy.en.empty);
+  expect(html).not.toContain(copy.en.emptyBody);expect(html).not.toContain(copy.en.askPersonal);
  });
  it('retains private review while current permission allows it',()=>{
   state.seedPrivate=true;

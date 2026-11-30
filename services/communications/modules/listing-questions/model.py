@@ -175,7 +175,7 @@ class Questions:
                         f"ORDER BY {order}(q.state IN ('held', 'reported')) DESC, q.created_at DESC, q.id LIMIT 1000) AS picked "
                         "ORDER BY (picked.state IN ('held', 'reported')) DESC, picked.created_at DESC, picked.id",
                         listing, scope['watch_id'], actor, *first)]
-                elif assigned and match is None:
+                elif assigned:
                     # The same rule for an assigned moderator: only a question on this listing that the service opens for
                     # them, never their own, their listing's or one they reported.
                     assigned = [r['id'] for r in await conn.fetch(

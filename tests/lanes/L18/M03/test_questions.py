@@ -358,4 +358,6 @@ async def test_current_assignments_change_without_losing_moderation(store):
     after = await store.listing('moderator', None, 'listing')
     assert after['can_moderate'] is True
     assert after['assigned_question_ids'] == ['another']
+    checked = await store.listing('moderator', None, 'listing', match='no earlier question')
+    assert checked['assigned_question_ids'] == ['another']
     assert (await store.listing(None, None, 'listing'))['assigned_question_ids'] == []
