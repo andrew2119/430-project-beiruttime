@@ -810,9 +810,37 @@ await journey('C1', 'search', async (page, facts) => {
     await picture(page, 'C1', 'search');
 }, {serviceWorkers: 'block'});
 
+for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
+    await journey('L', `offline-${when}`, async (page, all, context) => {
+        const facts = all[`offline-${when}`] = {};
+        const errors = [], after = [];
+        let online = false;
+        page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 200)));
+        page.on('request', (request) => { if (online) after.push(request.url().replace(origin, '').split('?')[0].slice(0, 90)); });
+        await page.goto(`${origin}/${language}/watches`, {waitUntil: when}).catch((error) => { facts.goto = clip(error.message, 160); });
+        await context.setOffline(true);
+        facts.offlineAt = when;
+        await page.waitForTimeout(6000);
+        const look = () => page.evaluate(() => ({len: document.body.innerText.length, h1: document.querySelector('h1')?.innerText || null,
+            crash: /application error|something went wrong|client-side exception|حدث خطأ/i.test(document.body.innerText), cards: document.querySelectorAll('.discovery-listing').length,
+            start: document.body.innerText.replace(/\s+/g, ' ').slice(0, 200)}));
+        facts.offline = await look();
+        facts.offlineErrors = [...new Set(errors)].slice(0, 8);
+        await picture(page, 'L', `${LANDING.toLowerCase()}-offline-${when}`);
+        online = true;
+        await context.setOffline(false);
+        await page.waitForTimeout(8000);
+        facts.back = await look();
+        facts.afterRequests = [...new Set(after)].slice(0, 20);
+        facts.afterScripts = after.filter((url) => url.includes('/_next/static/')).length;
+        facts.errors = [...new Set(errors)].slice(0, 8);
+        facts.overflow = await overflow(page);
+        await picture(page, 'L', `${LANDING.toLowerCase()}-online-${when}`);
+    });
+}
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L410';
-const LPAGES = [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']];
+const LANDING = 'L413';
+const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['customize', '/customize'], ['offers', '/offers'], ['help', '/help'], ['sell', '/sell'], ['policy', '/auction-policy'], ['businesses', '/businesses'], ['signin', '/sign-in']];
 for (const [name, path] of LPAGES) {
     await journey('L', name, async (page, all) => {
         const facts = all[name] = {};
