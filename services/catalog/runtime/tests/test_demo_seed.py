@@ -39,6 +39,7 @@ from bt_events import consume
 from bt_runtime import demo_seed
 from bt_runtime.app.main import create_app
 from bt_runtime.app.settings import Settings
+from bt_runtime.modules import discover as discover_modules
 from modules.listings.handoff import REASONS, fields as signed_fields, receive
 
 # What saving a draft and attaching its photo write, and nothing publishing, quoting or auctioning writes.
@@ -70,6 +71,18 @@ def key_pair():
 # Identity's disposable handoff key pair for these tests, and Identity's order for every handoff they send.
 HANDOFF_PRIVATE, HANDOFF_PUBLIC = key_pair()
 ORDER = itertools.count(1)
+
+
+ENGRAVING = "L10.options-engraving"
+
+
+@pytest.fixture(autouse=True)
+def without_the_engraving_step(monkeypatch):
+    # The Chronaq engraving step is proven by its own test below and by the pre-deploy tests, so the in-process
+    # runs here leave it out and count only the drafts, photos and the made-up brand's options.
+    monkeypatch.setattr(
+        demo_seed, "discover", lambda root: [item for item in discover_modules(root) if item.id != ENGRAVING]
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -1265,7 +1278,9 @@ async def test_a_hung_photo_step_never_holds_up_the_pre_deploy_step(database_own
         "waiting=0 withdrawn=0\n"
     ) in step.stderr
     assert "DEMO SEED L03.media: failed=timeout\n" in step.stderr
-    assert "DEMO SEED seed: partial; not finished: L03.media L10.options-color\n" in step.stderr
+    # The engraving step after them waits for the next deploy, as nothing of the budget is left.
+    assert f"DEMO SEED {ENGRAVING}: skipped=time\n" in step.stderr
+    assert f"DEMO SEED seed: partial; not finished: L03.media L10.options-color {ENGRAVING}\n" in step.stderr
     secret = urlparse(database_owner_url).password
     for output in (step.stdout, step.stderr):
         assert database_owner_url not in output and secret not in output and unquote(secret) not in output
@@ -1279,6 +1294,7 @@ async def test_a_hung_photo_step_never_holds_up_the_pre_deploy_step(database_own
         "DEMO SEED L03.media: attached=6 busy=0 invalid=0 mismatched=0 stale=0 unchanged=0 unkeyed=0 waiting=0 "
         "withdrawn=0\n"
     ) in step.stderr
+    assert f"DEMO SEED {ENGRAVING}: created=1 foreign=0 kept=0\n" in step.stderr
     assert "DEMO SEED seed: complete\n" in step.stderr
 
 
@@ -1304,3 +1320,27 @@ async def test_a_failed_photo_step_heals_on_the_next_deploy(database_owner_url, 
             "L10.options-color": FIRST_RUN["L10.options-color"],
         }
         assert await conn.fetchval("SELECT cardinality(photo_ids) FROM catalog_listings WHERE id=$1", started.id) == 0
+
+
+async def test_the_chronaq_engraving_option_is_written_once_recorded_and_removed(
+    database_owner_url, seeding, monkeypatch
+):
+    monkeypatch.setattr(
+        demo_seed, "discover", lambda root: [item for item in discover_modules(root) if item.id == ENGRAVING]
+    )
+    before = await contents(database_owner_url, options=True)
+    assert await demo_seed.apply(seed_settings(database_owner_url)) == {ENGRAVING: options_counts(created=1)}
+    seeded = await contents(database_owner_url, options=True)
+    record = await ledger(database_owner_url)
+    # One option row, and exactly that row is in the record under its demo key.
+    assert set(seeded) - set(before) == set(record) == set(options_only(record)) and len(record) == 1
+    assert set(record.values()) == {demo_seed.demo_key("demo", "option", "chronaq-engraving")}
+    assert unchanged(before, seeded)
+    # The next deploy keeps it as it is.
+    assert await demo_seed.apply(seed_settings(database_owner_url)) == {ENGRAVING: options_counts(kept=1)}
+    assert await contents(database_owner_url, options=True) == seeded
+    # The sample removal step takes it away and leaves everything else.
+    monkeypatch.setenv(demo_seed.SWITCH, demo_seed.REMOVE_VALUE)
+    assert await demo_seed.apply(seed_settings(database_owner_url)) == {"remove": {"removed": 1, "kept": 0}}
+    assert await contents(database_owner_url, options=True) == before
+    assert await ledger(database_owner_url) == {}

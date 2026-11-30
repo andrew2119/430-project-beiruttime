@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, ButtonLink, Card, Select, State, StatusBadge } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, formatDateTime, Select, State, StatusBadge } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
 import { useSession } from '@/features/identity/session';
@@ -34,7 +34,7 @@ export function JobsList({ fingerprint, business }: { fingerprint: string; busin
   const [opened, setOpened] = useState<string | null>(null);
   const page = usePageRead(jobsRead(fingerprint, business, cursors.at(-1) ?? null));
   const denied = page.error instanceof ApiError && [401, 403].includes(page.error.status);
-  const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Beirut' }).format(new Date(value));
+  const date = (value: string) => formatDateTime(value, locale);
   const label = (job: Job) => String(t[job.status as keyof typeof t] ?? t.missing);
   const move = (next: (string | null)[]) => { setOpened(null); setCursors(next); };
   if (denied) return <State kind="error" title={t.jobsDenied} body={t.jobsDeniedBody}/>;
