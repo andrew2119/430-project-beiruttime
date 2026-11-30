@@ -19,7 +19,7 @@ from conftest import PASSWORD
     reason="Opt-in owning-runtime Compose proof",
 )
 async def test_owning_identity_runtime_compose(api, database_url):
-    _, state, pool, app = api
+    _, state, _, app = api
     root = Path(__file__).resolve().parents[3]
     parsed = urlparse(database_url)
     runtime = urlunparse(
@@ -40,10 +40,6 @@ async def test_owning_identity_runtime_compose(api, database_url):
         "-f",
         str(root / "tests/lanes/L02/compose.runtime-proof.yaml"),
     ]
-    async with pool.acquire() as tx:
-        revision = await tx.fetchval(
-            "SELECT access_revision FROM identity_accounts WHERE id=$1", state["actor"]
-        )
     now = datetime.now(timezone.utc)
     operator = jwt.encode(
         {
@@ -54,7 +50,6 @@ async def test_owning_identity_runtime_compose(api, database_url):
             "iat": now,
             "exp": now + timedelta(minutes=5),
             "type": "access",
-            "access_revision": revision,
         },
         os.environ["BT_AUTH_PRIVATE_KEY"],
         algorithm="RS256",

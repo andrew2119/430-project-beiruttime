@@ -15,7 +15,6 @@ export type Membership = {
   id: string;
   business_id: string;
   subject_id: string;
-  display_name?: string | null;
   capabilities: string[];
   qualifications: string[];
   intervention_scope: string;

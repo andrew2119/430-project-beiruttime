@@ -1056,13 +1056,6 @@ class Execution:
         finally:
             connection.close()
 
-    def renewed_headers(self, auth, headers, status):
-        """Headers with a new token for a refused participant, or None when there is nothing to renew."""
-        if status != 401 or not (isinstance(auth, dict) and set(auth) == {'$bearer'}):
-            return None
-        self.refresh_participant(auth['$bearer'])
-        return {**headers, 'Authorization': 'Bearer ' + self.participants[auth['$bearer']][1]}
-
     def bootstrap_operator(self, participant, reason):
         need(isinstance(participant, str) and participant in self.participants,
              'first-operator-registration')
@@ -1105,7 +1098,6 @@ class Execution:
              and sum(key.lower() == 'authorization' for key in step['headers']) == 1,
              'payable-order-buyer')
         headers = self.product_headers(step['headers'])
-        renewed = False
         deadline = time.monotonic() + 30
         while (remaining := deadline - time.monotonic()) > 0:
             connection = http.client.HTTPConnection(
@@ -1113,15 +1105,6 @@ class Execution:
             try:
                 connection.request('GET', path, headers=headers)
                 response = connection.getresponse()
-                fresh = None if renewed else self.renewed_headers(auth, headers, response.status)
-                if fresh:
-                    # Resend now: renewing must not use up the wait before the read is repeated.
-                    headers, renewed = fresh, True
-                    connection.close()
-                    connection = http.client.HTTPConnection(
-                        '127.0.0.1', self.services['orders']['port'], timeout=5)
-                    connection.request('GET', path, headers=headers)
-                    response = connection.getresponse()
                 need(response.status == 200, 'payable-order-read')
                 raw = response.read(1048577)
                 need(len(raw) <= 1048576, 'bounded-payable-order')
@@ -1150,19 +1133,12 @@ class Execution:
         except ValueError:
             raise Unavailable('contact-simulator-challenge') from None
         path = '/v1/contacts/challenges/' + challenge_id
-        headers = {'Authorization': 'Bearer ' + account[1]}
         connection = http.client.HTTPConnection(
             '127.0.0.1', self.services['identity']['port'], timeout=10)
         try:
-            connection.request('GET', path + '/sample-code', headers=headers)
+            connection.request('GET', path + '/sample-code',
+                               headers={'Authorization': 'Bearer ' + account[1]})
             response = connection.getresponse()
-            renewed = self.renewed_headers({'$bearer': participant}, headers, response.status)
-            if renewed:
-                connection.close()
-                connection = http.client.HTTPConnection(
-                    '127.0.0.1', self.services['identity']['port'], timeout=10)
-                connection.request('GET', path + '/sample-code', headers=renewed)
-                response = connection.getresponse()
             need(response.status == 200, 'contact-simulator-read')
             raw = response.read(4097)
             need(len(raw) <= 4096, 'bounded-contact-simulator-result')
@@ -1265,16 +1241,6 @@ class Execution:
             try:
                 connection.request(method, target, payload, headers)
                 response = connection.getresponse()
-                # An approval or grant earlier in the journey ends that account's earlier access tokens.
-                renewed = self.renewed_headers(
-                    scoped_headers.get('Authorization'), headers, response.status)
-                if renewed:
-                    headers = renewed
-                    connection.close()
-                    connection = http.client.HTTPConnection(
-                        '127.0.0.1', self.services[service]['port'], timeout=10)
-                    connection.request(method, target, payload, headers)
-                    response = connection.getresponse()
                 if payment and response.status == 503:
                     raw = response.read(1048577)
                     need(len(raw) <= 1048576, 'bounded-product-result')

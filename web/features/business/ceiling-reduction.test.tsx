@@ -20,7 +20,7 @@ const workspace: StaffWorkspace = {
   organization_id: 'business', actor_id: 'administrator', can_manage: true,
   ceiling_revision: 2, ceiling: ['business.records.read'], responsibilities_current: true,
   jobs: [{ job_id: 'job', responsible_id: 'colleague', revision: 4 }],
-  replacements: [{ subject_id: 'replacement', display_name: 'Sample Replacement Nour', revision: 1 }],
+  replacements: [{ subject_id: 'replacement', revision: 1 }],
   items: [], page: 1, page_size: 25, total: 1,
 };
 const policy = `
@@ -42,7 +42,7 @@ except s.AdministrationDenied as error:
 `;
 
 it.each(['grant', 'suspend', 'remove'] as const)('submits a lowered-ceiling %s from the form through the policy with replacement', async kind => {
-  renderToStaticMarkup(<StaffEditor data={workspace} member={{ subject_id: 'colleague', display_name: 'Sample Colleague Karim', email: 'karim@example.test', revision: 3, state: 'active', ordinary: true,
+  renderToStaticMarkup(<StaffEditor data={workspace} member={{ subject_id: 'colleague', revision: 3, state: 'active', ordinary: true,
     permissions: ['business.stock.write', 'business.jobs.write', 'business.records.read'] }} refresh={vi.fn()} />);
   const form = new FormData();
   form.set('kind', kind); form.set('reason', 'Current ordinary staff change'); form.set('replacement', 'replacement');

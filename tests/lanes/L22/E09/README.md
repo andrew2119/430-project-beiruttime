@@ -507,11 +507,6 @@ token with the Bearer scheme. The callback body uses the same mechanism. Preserv
 idempotency keys in request headers; rehearsal step identifiers are never used
 as product references.
 
-An approval or grant ends the affected account's earlier access tokens.
-When a `$bearer` step, checkout wait or contact code read is refused with 401,
-the launcher refreshes that participant's session once and sends the identical request again.
-A request that is refused again fails the journey.
-
 Before placing an order, verify the buyer's contact through Identity's local
 contact simulator. Enable `BT_CONTACT_SIMULATOR=1` in Identity's service environment.
 Use the buyer's reauthentication proof to create a contact challenge. If the

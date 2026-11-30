@@ -15,12 +15,6 @@ from service_app.bootstrap_operator import PERMISSIONS, bootstrap
 from service_app.main import create_app
 
 
-async def access_revision(pool, subject):
-    """The account's current access revision, which every access token carries."""
-    async with pool.acquire() as tx:
-        return await tx.fetchval('SELECT access_revision FROM identity_accounts WHERE id=$1', subject)
-
-
 def test_privilege_reason_length_is_checked_after_trimming():
     app = create_app(Settings(database_url='postgresql://unused/unused', service_name='identity'))
     membership = next(module for module in app.state.modules if module.id == 'L02.membership')
@@ -79,8 +73,7 @@ async def test_initial_operator_delegates_and_revokes_individual_privilege(datab
         else:
             await bootstrap(pool, 'test-operator@example.invalid', 'Authorize the first operator')
         token = jwt.encode(dict(sub=str(actor), sid=str(session), type='access', iat=now, exp=expiry,
-                                iss=settings.auth_issuer, aud=settings.auth_audience,
-                                access_revision=await access_revision(pool, actor)), key, algorithm='RS256')
+                                iss=settings.auth_issuer, aud=settings.auth_audience), key, algorithm='RS256')
         body = dict(operation_id=str(uuid4()), subject_id=str(recipient), permission=permission,
                     reason='Delegate independent case assignment')
         path = '/v1/memberships/eligibility-privileges'
@@ -99,14 +92,11 @@ async def test_initial_operator_delegates_and_revokes_individual_privilege(datab
                     WHERE id=$1 AND subject_id=$2 AND revoked_at IS NULL''',
                     UUID(granted.json()['grant_id']), recipient)
                 assert grant['organization_id'] is None and grant['permissions'] == [permission]
-            async def reader():
+            if bundled_review:
                 reader_token = jwt.encode(dict(sub=str(recipient), sid=str(reader_session), type='access',
                                                iat=now, exp=expiry, iss=settings.auth_issuer,
-                                               aud=settings.auth_audience,
-                                               access_revision=await access_revision(pool, recipient)), key, algorithm='RS256')
-                return {'Authorization': 'Bearer ' + reader_token}
-            if bundled_review:
-                reader_headers = await reader()
+                                               aud=settings.auth_audience), key, algorithm='RS256')
+                reader_headers = {'Authorization': 'Bearer ' + reader_token}
                 evidence = f'/v1/data-requests/possession-reviews/{photo}/evidence'
                 assert (await client.get(evidence, headers=reader_headers)).content == b'test-photo'
             revocation = {**body, 'operation_id': str(uuid4()), 'revoke': True}
@@ -118,10 +108,7 @@ async def test_initial_operator_delegates_and_revokes_individual_privilege(datab
             assert revoked.status_code == 200
             assert (await client.post(path, json=revocation)).json() == revoked.json()
             if bundled_review:
-                # The revoke changed the reader's access, so the old token must refresh first.
-                stale = await client.get(evidence, headers=reader_headers)
-                assert stale.status_code == 401 and stale.json()['error']['code'] == 'access_changed'
-                assert (await client.get(evidence, headers=await reader())).status_code == 403
+                assert (await client.get(evidence, headers=reader_headers)).status_code == 403
         async with unit_of_work(pool) as tx:
             assert not await tx.fetchval("""SELECT 1 FROM identity_access_grants
                 WHERE subject_id=$1 AND organization_id IS NULL AND revoked_at IS NULL
@@ -154,10 +141,9 @@ async def test_business_privileges_require_explicit_grants_in_selected_scope(dat
     now = datetime.now(timezone.utc)
     expiry = now + timedelta(minutes=5)
 
-    async def headers(subject, session):
+    def headers(subject, session):
         token = jwt.encode(dict(sub=str(subject), sid=str(session), type='access', iat=now, exp=expiry,
-                                iss=settings.auth_issuer, aud=settings.auth_audience,
-                                access_revision=await access_revision(pool, subject)), key, algorithm='RS256')
+                                iss=settings.auth_issuer, aud=settings.auth_audience), key, algorithm='RS256')
         return {'Authorization': 'Bearer ' + token}
 
     try:
@@ -187,13 +173,13 @@ async def test_business_privileges_require_explicit_grants_in_selected_scope(dat
         async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
             async def principal(organization=None):
                 params = {'organization_id': str(organization)} if organization else {}
-                response = await client.get('/internal/v1/principal', params=params, headers=await headers(member, member_session))
+                response = await client.get('/internal/v1/principal', params=params, headers=headers(member, member_session))
                 assert response.status_code == 200
                 return CurrentPrincipal.model_validate(response.json())
 
             before = await principal(business)
             privilege_path = '/v1/memberships/eligibility-privileges'
-            admin_headers = await headers(administrator, admin_session)
+            admin_headers = headers(administrator, admin_session)
             receipts = []
             for command in commands:
                 with pytest.raises(AccessDenied):

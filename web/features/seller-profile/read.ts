@@ -7,7 +7,7 @@ import { useAccessContext } from '@/shell/access-context';
 import { replacePageQuery } from '@/lib/page-speed/address';
 export const sellerRead = definePageRead({
  key:(id:string,page:number,operation:string)=>['public-profile.v1',id,page,operation],
- ask:(signal,id,page,operation)=>request<unknown>(`/api/web/v1/identity/public-profiles/${encodeURIComponent(id)}?page=${page}&operation_id=${encodeURIComponent(operation)}`,{signal}).then(value=>validateProfile(value,id,page,operation)),
+ ask:(signal,id,page,operation)=>request<unknown>(`/api/web/v1/identity/v1/public-profiles/${encodeURIComponent(id)}?page=${page}&operation_id=${encodeURIComponent(operation)}`,{signal}).then(value=>validateProfile(value,id,page,operation)),
  warm:'open-only', fresh:0,
 });
 /** The shared scope owns cancellation and access-bound answers. */
