@@ -45,9 +45,13 @@ describe('Assessment page', () => {
   it('embeds a job form without its own page heading or request field', () => {
     state.locale = 'en'; state.denied = false;
     state.data = { state: 'assessed', current_scope: { base_id: 'job-base', caliber_id: 'job-caliber', option_snapshots: [] },
-      limitations: 'job-findings' };
+      assessment_id: 'job-record', assessment_revision: 1, assessor_id: 'job-assessor', limitations: 'job-findings',
+      next_actor: 'job-actor', responsible_operator_id: 'job-operator', operation_id: 'job-action', pending_reason: 'catalog_receipt',
+      next_review_at: '2026-11-20T10:00:00+00:00', escalation_at: '2026-11-21T10:00:00+00:00' };
     const html = renderToStaticMarkup(<AssessmentForm organizationId="brand" initialSubject="request-1" embedded/>);
     expect(html).toContain('job-findings');
+    for (const stored of ['job-base', 'job-caliber', 'job-record', 'job-assessor', 'job-actor', 'job-operator', 'job-action',
+      '2026-11-20T10', '2026-11-21T10']) expect(html).not.toContain(stored);
     expect(html).not.toContain('<h1');
     expect(html).not.toContain(words.en.open);
     state.data = null;

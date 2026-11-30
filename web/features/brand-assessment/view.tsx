@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Input, Textarea, State, Select } from '@beirut-time/ui/foundation';
+import { Button, Input, Textarea, State, Select, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
@@ -126,13 +126,13 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
     {read.isError && <State kind="error" title={readDenied ? t.denied : t.unavailable} body={readDenied ? t.deniedBody : t.recovery}><Button onClick={() => void read.refetch()}>{t.retry}</Button></State>}
     {current && !read.isError && <>
       <p>{t.status}: {t[current.state as keyof typeof t] ?? t.missing}</p>
-      {current.next_review_at && <p>{t.review}: <bdi>{current.next_review_at}</bdi></p>}
-      {scope && <dl className="bt-assessment-scope"><dt>{t.base}</dt><dd><bdi>{scope.base_id}</bdi></dd><dt>{t.caliber}</dt><dd><bdi>{scope.caliber_id}</bdi></dd>{scope.option_snapshots.map(option => <Fragment key={option.dimension}><dt>{t[option.dimension as keyof typeof t] ?? t.missing}</dt><dd><bdi>{option.option_id}</bdi></dd></Fragment>)}</dl>}
-      <p className="bt-text">{t.next}: <bdi>{current.responsible_operator_id ?? current.next_actor}</bdi></p>
+      {current.next_review_at && <p>{t.review}: <bdi>{formatDateTime(current.next_review_at, locale)}</bdi></p>}
+      {scope && !embedded && <dl className="bt-assessment-scope"><dt>{t.base}</dt><dd><bdi>{scope.base_id}</bdi></dd><dt>{t.caliber}</dt><dd><bdi>{scope.caliber_id}</bdi></dd>{scope.option_snapshots.map(option => <Fragment key={option.dimension}><dt>{t[option.dimension as keyof typeof t] ?? t.missing}</dt><dd><bdi>{option.option_id}</bdi></dd></Fragment>)}</dl>}
+      {!embedded && <p className="bt-text">{t.next}: <bdi>{current.responsible_operator_id ?? current.next_actor}</bdi></p>}
       {current.next_action && <p>{t.nextAction}: {current.next_action === 'recover_catalog_receipt' ? t.recoverCatalog : t.assignmentPending}</p>}
-      {current.escalation_at && <p>{t.escalation}: <bdi>{current.escalation_at}</bdi></p>}
+      {current.escalation_at && <p>{t.escalation}: <bdi>{formatDateTime(current.escalation_at, locale)}</bdi></p>}
       {current.pending_reason && current.operation_id && <State title={t.pending} body={t.pendingBody}>
-        <p className="bt-text">{t.operation}: <bdi>{current.operation_id}</bdi></p>
+        {!embedded && <p className="bt-text">{t.operation}: <bdi>{current.operation_id}</bdi></p>}
         <Button disabled={busy} onClick={() => void recoverOperation()}>{t.retry}</Button>
       </State>}
       <SavedAssessment current={current} embedded={embedded}/>
@@ -142,7 +142,7 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
       {(['parts', 'limitations', 'basis', 'reason'] as const).map(key => <Textarea key={key} label={t[key]} value={draft[key]} onValueChange={value => setDraft({ ...draft, [key]: value })}/>)}
       {(['claim', 'assess', 'release'] as const).map(kind => <Button key={kind} disabled={blocked} onClick={() => act(kind)}>{t[kind]}</Button>)}
     </>}
-    {operation && <p className="bt-text">{t.operation}: <bdi>{operation.operation_id}</bdi></p>}
+    {operation && !embedded && <p className="bt-text">{t.operation}: <bdi>{operation.operation_id}</bdi></p>}
     {status !== 'idle' && <State kind={status === 'stale' ? 'error' : 'empty'} title={t[status]} body={status === 'saved' ? t.savedBody : status === 'pending' ? t.pendingBody : status === 'stale' ? t.staleBody : status === 'invalid' ? t.invalidBody : t.recovery}>
       {(status === 'pending' || status === 'unavailable') && operation && <Button disabled={busy} onClick={() => void send(operation)}>{t.retry}</Button>}
       {(status === 'stale' || status === 'saved') && <Button onClick={() => { setResult(null); setStatus('idle'); void read.refetch(); }}>{t.reload}</Button>}
@@ -166,8 +166,8 @@ export function SavedAssessment({ current, embedded = false }: { current: Curren
   if (!current.assessment_id) return null;
   const Heading = embedded ? 'h4' : 'h2';
   return <section className="bt-assessment-scope" aria-label={t.saved}><Heading>{t.saved}</Heading><dl>
-    <dt>{t.assessment}</dt><dd><bdi>{current.assessment_id}</bdi> · {current.assessment_revision}</dd>
-    <dt>{t.assessor}</dt><dd><bdi>{current.assessor_id}</bdi></dd>
+    {!embedded && <><dt>{t.assessment}</dt><dd><bdi>{current.assessment_id}</bdi> · {current.assessment_revision}</dd>
+    <dt>{t.assessor}</dt><dd><bdi>{current.assessor_id}</bdi></dd></>}
     <dt>{t.feasibility}</dt><dd>{current.feasibility ? t[current.feasibility] : t.missing}</dd>
     <dt>{t.parts}</dt><dd>{current.parts?.length ? current.parts.map((part, index) => <p key={index}><bdi>{part}</bdi></p>) : t.noParts}</dd>
     <dt>{t.limitations}</dt><dd><bdi>{current.limitations || t.missing}</bdi></dd>
