@@ -15,8 +15,6 @@ export function CanonicalSelect({ children, value, defaultValue, id, label, ...p
     const option = child as ReactElement<ComponentProps<"option">>;
     return { value: String(option.props.value ?? ""), label: String(option.props.children ?? ""), disabled: option.props.disabled };
   });
-  // An option with no value is the prompt: the menu starts empty and shows its words.
-  const prompt = options.find(option => option.value === "");
   const [local, setLocal] = useState(String(defaultValue ?? options[0]?.value ?? ""));
   const native = useRef<HTMLSelectElement>(null);
   useEffect(() => {
@@ -29,7 +27,7 @@ export function CanonicalSelect({ children, value, defaultValue, id, label, ...p
     return () => { node.removeEventListener("change", sync); node.form?.removeEventListener("reset", reset); };
   }, []);
   return <span className="business-select-control" dir={props.dir}>
-    <Select label={label ?? props["aria-label"] ?? ""} messages={{placeholder:prompt?.label || t.choose,filter:t.scope,emptyTitle:t.empty,emptyBody:t.empty,close:t.close,loading:t.loading,errorTitle:t.retry,errorBody:t.unavailable,retry:t.retry}} id={id} value={String(value ?? local) || null} disabled={props.disabled} required={props.required} options={options.filter(option => option.value !== "")}
+    <Select label={label ?? props["aria-label"] ?? ""} messages={{placeholder:t.choose,filter:t.scope,emptyTitle:t.empty,emptyBody:t.empty,close:t.close,loading:t.loading,errorTitle:t.retry,errorBody:t.unavailable,retry:t.retry}} id={id} value={String(value ?? local)} disabled={props.disabled} options={options}
       onValueChange={next => {
         const node = native.current;
         if (!node) return;

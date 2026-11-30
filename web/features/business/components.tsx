@@ -58,8 +58,8 @@ export function Workspace({
   }, [pathname, shown]);
   return (
     <PageFrame>
-      <PageHeader title={title} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <nav ref={row} className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
-      <PageBody><div className="business-content"><p className="business-intro">{intro}</p>{children}</div></PageBody>
+      <PageHeader title={title} lead={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <nav ref={row} className="business-tabs" aria-label={t.private}>{entries.map(entry => <ButtonLink key={entry.id} href={entry.href} variant={pathname === entry.id ? "default" : "outline"}><span aria-current={pathname === entry.id ? "page" : undefined}>{entry.label}</span></ButtonLink>)}</nav>} />
+      <PageBody><div className="business-content">{children}</div></PageBody>
     </PageFrame>
   );
 }
@@ -121,7 +121,6 @@ export function Feedback({
     const api = error instanceof ApiError ? error : null;
     const message =
       api?.code === "private_evidence_required" ? t.photoRequired :
-      api?.code === "decision_required" ? t.decisionRequired :
       api?.status === 413 || api?.status === 415 ? t.photoRequired :
       api?.code === "invalid_credentials" ||
       api?.code === "reauthentication_required"
@@ -134,6 +133,8 @@ export function Feedback({
               ? t.evidenceIncomplete
               : api?.code === "invalid_contact"
                 ? t.invalidContact
+              : api?.code === "try_later"
+                ? t.tooManySearches
                 : api?.status === 422
                   ? t.checkFields
                   : api?.status === 401
@@ -153,6 +154,7 @@ export function Feedback({
         {api?.status === 401 && api.code !== "invalid_credentials" && (
           <ButtonLink href={`/${locale}/account`}>{t.signin}</ButtonLink>
         )}
+        {api?.requestId && <bdi dir="ltr">{api.requestId}</bdi>}
         </State>
       </div>
     );

@@ -8,7 +8,7 @@ Historical integration checks used the shared foundation. The application now su
 
 ### Primitive promotion
 
-No unpromoted visual primitive remains. The shared lazy single-choice Select was initially ported locally; v4 centralized it, so the duplicate was deleted. The former `form-select.tsx` adapter is deleted: these pages and the moderation/intake pages use the shared Select directly.
+No unpromoted visual primitive remains. The shared lazy single-choice Select was initially ported locally; v4 centralized it, so the duplicate was deleted. `form-select.tsx` is only a native form adapter around the shared Select: it preserves FormData, native change handlers, reset, draft recovery and explicit direction. It is also used by the moderation/intake pages.
 
 ## Checks
 
@@ -60,6 +60,7 @@ web/features/business/controls.test.tsx
 web/features/business/directory.tsx
 web/features/business/drafts.ts
 web/features/business/en.json
+web/features/business/form-select.tsx
 web/features/business/history.tsx
 web/features/business/membership.tsx
 web/features/business/proof/.gitignore

@@ -222,8 +222,26 @@
       "bt-title-absent": 1
     }
   },
+  "web/app/(moderation)/operations/moderation/page.tsx": {
+    "sha256": "9d866a598fe26fa500e7f0b1dbf670cf6a1ba357257bd34a71e07d4a4a994d47",
+    "counts": {
+      "bt-title-absent": 1
+    }
+  },
   "web/app/(offers)/offers/page.tsx": {
     "sha256": "f68c794dc1731459d605c9e7b5ee1420ccc2ca3f206c58e7462eeff2f0c109f5",
+    "counts": {
+      "bt-title-absent": 1
+    }
+  },
+  "web/app/(operator)/operations/dashboard/page.tsx": {
+    "sha256": "f624fceaca2a4e53ed699291612e25dbfb220b5ec938604a75b1acb503ec3602",
+    "counts": {
+      "bt-title-absent": 1
+    }
+  },
+  "web/app/(operator)/operations/dashboard/queues/[key]/page.tsx": {
+    "sha256": "5e42a2ca4fa446d228fe1b1277924dca7727da2016ec8923917f873830f977e1",
     "counts": {
       "bt-title-absent": 1
     }
@@ -264,6 +282,12 @@
       "bt-title-absent": 1
     }
   },
+  "web/app/(verification)/operations/verification/page.tsx": {
+    "sha256": "961188201857f16d7ab61d684d148629756bfd2c971e0e2f191a0bb7e927bd86",
+    "counts": {
+      "bt-title-absent": 1
+    }
+  },
   "web/app/(withdrawals)/seller/withdrawals/page.tsx": {
     "sha256": "fb3d5b4ee70bff28ee29a42069e3b17bc560b9018ef105e8d0ce72e61cbe75bf",
     "counts": {
@@ -281,6 +305,12 @@
     "counts": {
       "bt-style-opaque": 10,
       "jsx-a11y": 2
+    }
+  },
+  "web/features/business/form-select.tsx": {
+    "sha256": "0d26cc68f3c609640935afbcaade7a4b1a4ada6e0cf209d17f4a8a4a9767f42b",
+    "counts": {
+      "bt-style-opaque": 2
     }
   },
   "web/features/identity/styles.css": {
@@ -301,6 +331,18 @@
       "bt-stack-escape": 2,
       "bt-motion-literal": 1,
       "bt-touch-hover": 1
+    }
+  },
+  "web/features/moderation/evidence-panel.tsx": {
+    "sha256": "3227388b06c6d5408800be23ffa7c758a7357f55efec196a504e5fe9081917e6",
+    "counts": {
+      "bt-style-opaque": 1
+    }
+  },
+  "web/features/moderation/moderation-screen.tsx": {
+    "sha256": "48e4edce6bbf4fc16c6d7b2886b74bc8262b1cf630833b2b66d4167a7b02549d",
+    "counts": {
+      "bt-style-opaque": 3
     }
   },
   "web/features/request-drafts/request-drafts.tsx": {

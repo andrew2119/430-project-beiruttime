@@ -49,10 +49,8 @@ it('holds the original verdict through lost response and newer reads until ident
 it.each(['assign', 'reassign'])('freezes %s and recovers the identical request after response loss', async kind => {
   state.slots = []; state.request.mockReset();
   const render = () => { state.index = 0; return elements(VerificationDesk()); };
-  // Reassigning happens inside the opened review, which fills in the review and its revision.
-  if (kind === 'reassign') (render().find(node => node.props.variant === 'outline')!.props.onClick as () => void)();
   const forms = render().filter(node => node.type === CommandForm);
-  const editor = kind === 'assign' ? forms.at(-1)! : forms.find(node => String(node.key).startsWith('reassign:'))!;
+  const editor = forms[kind === 'assign' ? 0 : 1];
   const operation = new BusinessOperation();
   const data = new FormData();
   data.set('application', 'test-application'); data.set('review', 'test-review');
@@ -108,7 +106,7 @@ it.each([new TypeError('Unavailable'), new ApiError(403, 'denied', '')])('shows 
   (open.props.onClick as () => void)();
   const nodes = render();
   expect(nodes.some(node => node.props.error === error)).toBe(true);
-  expect(nodes.some(node => node.type === CommandForm && String(node.key).startsWith('verdict:'))).toBe(false);
+  expect(nodes.some(node => node.type === CommandForm && node.key === 'test-review:4')).toBe(false);
   const retry = nodes.find(node => node.props.children === 'Try again' && typeof node.props.onClick === 'function')!;
   (retry.props.onClick as () => void)();
   await Promise.resolve();

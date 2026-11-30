@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from bt_contracts_core.errors import PublicError
 from . import search as repository
 from .dependencies import Reads
-from .models import Assurance, HistoryPage, Photo, SearchPage, Seller, WatchDetail, WatchSummary
+from .models import Assurance, HistoryPage, Photo, SearchPage, Seller, SellerListing, SellerListings, WatchDetail, WatchSummary
 from .upstream import money
 
 
@@ -147,6 +147,25 @@ async def _ending_search(pool, reads, filters, cursor):
     return SearchPage(items=items,next_cursor=next_cursor,server_time=now)
 
 
+SELLER_LISTING_BUDGET=100
+
+
+async def seller_listings(pool, reads, kind, seller_id, page):
+    """Exact count of what a shopper can act on now; any unknown authority fails the whole page."""
+    try:
+        async with asyncio.timeout(.95):
+            async with pool.acquire(timeout=.2)as conn:sources,now=await repository.seller_sources(conn,kind,seller_id,SELLER_LISTING_BUDGET)
+            if len(sources)>SELLER_LISTING_BUDGET:raise unavailable()
+            timings,missing=await reads.timing_batch([source.id for source in sources if source.facts.sale_mode=='auction'])
+            cache={};available=[]
+            for start in range(0,len(sources),8):
+                for result in await resolve(sources[start:start+8],reads,timings,missing,cache):
+                    if not result.authority_known:raise unavailable()
+                    if result.state=='available':available.append(result.source)
+    except(TimeoutError,OSError,*repository.UNAVAILABLE_SOURCE):raise unavailable()from None
+    rows=available[(page-1)*20:page*20]
+    return SellerListings(seller_kind=kind,seller_id=str(seller_id),page=page,total=len(available),items=[SellerListing(id=str(source.id),title=title(source))for source in rows],server_time=now)
+
 async def raw_detail(pool, identifier):
     try:
         async with pool.acquire(timeout=.2)as conn:return await repository.detail(conn,identifier)
@@ -183,7 +202,7 @@ async def view(pool, reads, identifier):
     return WatchDetail(**base,history_next_cursor=public_facts.history_next_cursor if public_facts else None,history_revision=public_facts.revision if public_facts else None,no_documents=facts.no_documents,history=public_facts.history if public_facts else None,reference=facts.reference or None,year=facts.year,component_wear=facts.component_wear,description='',condition=facts.condition,
         included_items=facts.included,modified=facts.modified,modified_parts=parts,
         photos=[photo(source,asset,'detail',credits[asset])for asset in source.photo_ids]if credits is not None else [],media_state='available'if credits is not None else'unavailable',
-        seller=Seller(id=str(source.seller_id),city=public_facts.city if public_facts else None,display_name=result.business.public_name if result.business else source.seller_label,kind=source.seller_type,completed_sales=public_facts.released_sales if public_facts else None,joined_at=public_facts.joined_at if public_facts else None,review_distribution=public_facts.review_distribution if public_facts else None),
+        seller=Seller(id=str(source.seller_id),profile_id=None if source.seller_type=='brand' else str(source.organization_id or source.seller_id),city=public_facts.city if public_facts else None,display_name=result.business.public_name if result.business else source.seller_label,kind=source.seller_type,completed_sales=public_facts.released_sales if public_facts else None,joined_at=public_facts.joined_at if public_facts else None,review_distribution=public_facts.review_distribution if public_facts else None),
         assurance=Assurance(kind='official_business'if official else'private_inspection',status=('onboarded'if verified else'unavailable')if official else(public_facts.inspection if public_facts and public_facts.inspection else'unavailable')))
 
 
