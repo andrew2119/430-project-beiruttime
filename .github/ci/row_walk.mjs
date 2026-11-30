@@ -109,7 +109,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F27'];
+const focus = ['F42'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -360,6 +360,12 @@ for (const path of ['/orders', '/checkout', '/buying']) {
         await picture(page, 'F27', name);
     });
 }
+// Browser notices as a visitor.
+await journey('F42', 'devices', async (page, facts) => {
+    const status = await go(page, `/${language}/notification-devices`);
+    facts.devices = {status, final: page.url().replace(origin, ''), text: clip(await text(page), 700), overflow: await overflow(page)};
+    await picture(page, 'F42', 'devices');
+});
 // Pages the next releases change, as a visitor with no sign-in reaches them.
 const changed = ['/orders', '/deliveries', '/returns', '/receipts', '/seller/payout-recipient', '', '/sell', '/account', '/account/security', '/account/data', '/account/external', '/inbox', '/inbox/email', '/seller/lifecycle', '/seller/payouts', '/seller/verification', '/seller/dashboard', '/business/contacts', '/consent', '/repair-quotes', '/notification-devices', '/care/reduction', '/settings', '/buyer', '/business/membership', '/prices', '/business', '/offers', '/operations/dashboard', '/buying', '/brand-quotes', '/business-intake', '/business/customizations', '/business/job-changes', '/business/work', '/cancellations', '/care/cleaning', '/care/fit', '/checkout', '/custom-requests', '/image-credits', '/operations/auction-exceptions', '/operations/inspections', '/operations/moderation', '/care/enlargement'];
 for (const path of changed) {
