@@ -268,12 +268,22 @@ test('reduced motion is decided in one block: the old motion sheet keeps no redu
   const oldClasses=source=>new Set([...source.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/\.((?:pg|ui)-[\w-]+)/g)].map(match=>match[1]));
   const before=oldClasses(execFileSync('git',['show',`main:${LEGACY_MOTION_OWNER}`],{cwd:ROOT,encoding:'utf8'}));
   assert.deepEqual([...oldClasses(readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8'))].filter(name=>!before.has(name)),[]);
-  // No old name has an allowance anywhere: each one the checker knows still fails inside the one block, after it, and in another sheet.
+  // No old name has an allowance anywhere. Each one the checker knows, planted in three places, still fails:
+  // inside the one block in bt-motion.css (and after it), in the frozen older sheet (its hash no longer matches),
+  // and in another sheet this change edits.
   const flagged=(file,source)=>(inspectSource(file,source)['bt-motion-legacy']??0)>0;
   const known=[...before].filter(name=>flagged('web/styles/probe.css',`.${name} { opacity: 1; }`));
   assert.ok(known.length>=20,`the checker knows the old names (${known.length})`);
+  const legacy=readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8');
+  const OTHER='web/styles/patterns.css';
+  const other=readFileSync(join(ROOT,OTHER),'utf8');
+  assert.equal(flagged(LEGACY_MOTION_OWNER,legacy),false,'the frozen older sheet passes at its recorded content');
+  assert.equal(flagged(OTHER,other),false,`${OTHER} names no old class before the plant`);
   for (const name of known) {
-    assert.ok(flagged(MOTION_OWNER,css.replace('@media (prefers-reduced-motion: reduce) {',`@media (prefers-reduced-motion: reduce) {\n  .${name} { opacity: 1; }`)),`${name} inside the one block`);
-    assert.ok(flagged(MOTION_OWNER,`${css}\n.${name} { opacity: 1; }\n`),`${name} outside the one block`);
+    const plant=`\n.${name} { opacity: 1; }\n`;
+    assert.ok(flagged(MOTION_OWNER,css.replace('@media (prefers-reduced-motion: reduce) {',`@media (prefers-reduced-motion: reduce) {${plant}`)),`${name} inside the one block`);
+    assert.ok(flagged(MOTION_OWNER,`${css}${plant}`),`${name} outside the one block`);
+    assert.ok(flagged(LEGACY_MOTION_OWNER,`${legacy}${plant}`),`${name} added to the frozen older sheet`);
+    assert.ok(flagged(OTHER,`${other}${plant}`),`${name} added to ${OTHER}`);
   }
 });
