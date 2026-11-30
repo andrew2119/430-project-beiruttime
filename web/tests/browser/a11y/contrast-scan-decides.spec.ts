@@ -50,7 +50,7 @@ async function scan(page: Page, where: string, include?: string) {
 }
 
 /** What an opener can open, when it does not name it. */
-const POPUP = ':is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]):visible';
+const POPUP = ':is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"])';
 
 /**
  * Opens every closed fold, as a person does before using what it holds: a
@@ -81,8 +81,9 @@ async function scanPopups(page: Page, where: string) {
   // A typing field opens its suggestions only once something is typed, so a click cannot open it.
   const openers = await page.locator(`${OPENER}:not(input, textarea):visible`).evaluateAll(elements => elements
     .filter(element => !element.closest('[inert], [aria-hidden="true"]') && !element.matches(':disabled, [aria-disabled="true"]'))
-    .map(element => {
-      element.setAttribute('data-contrast-opener', '');
+    .map((element, index) => {
+      // Each opener keeps its own number, since a control swapped out on use takes its mark with it.
+      element.setAttribute('data-contrast-opener', String(index));
       return `${element.getAttribute('aria-haspopup')}|${element.getAttribute('aria-label') ?? element.textContent?.trim() ?? ''}`;
     }));
   const seen = new Set<string>();
@@ -91,11 +92,12 @@ async function scanPopups(page: Page, where: string) {
   for (const [index, key] of openers.entries()) {
     if (seen.has(key)) continue;
     seen.add(key);
-    const opener = page.locator('[data-contrast-opener]').nth(index);
+    const opener = page.locator(`[data-contrast-opener="${index}"]`);
+    await expect(opener, `${where}: ${key} is still on the page`).toHaveCount(1);
     // A light stand-in may swap in the full control on first use, so wait for what opens, not for the control.
     const named = await opener.getAttribute('aria-controls');
     await opener.click();
-    let opened = named ? `[id="${named}"]` : POPUP;
+    let opened = named ? `[id="${named}"]` : `${POPUP}:not([hidden])`;
     if (!named) {
       const expanded = page.locator(`${OPENER}[aria-expanded="true"]`).first();
       if (await expanded.count()) {
