@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { copy } from './copy';
 const current = vi.hoisted(() => ({ state: 'restoring', locale: 'en' as 'en' | 'ar' }));
-vi.mock('@/features/identity/session', () => ({
+vi.mock('@/features/identity/session', async importOriginal => ({
+  ...await importOriginal<typeof import('@/features/identity/session')>(),
   useSession: () => null, useSessionState: () => current.state,
   refreshSession: vi.fn(), authenticatedRequest: vi.fn(),
 }));
@@ -37,7 +38,7 @@ describe.each(['en', 'ar'] as const)('session recovery in %s', locale => {
       expect(html).not.toContain('href=');
     } else {
       expect(html).toContain(t.signIn);
-      expect(html).toContain(`href="/${locale}/account"`);
+      expect(html).toContain(`href="/${locale}/account?next=%2Fseller%2Flifecycle"`);
       expect(html).toContain(t.signInAction);
     }
   });

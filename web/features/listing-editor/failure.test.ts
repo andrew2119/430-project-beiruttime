@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { formatDateTime } from '@beirut-time/ui/foundation';
 import { ApiError } from '@/lib/api/client';
 vi.mock('next/navigation',()=>({usePathname:()=>'/en/seller/listings/sample',useSearchParams:()=>new URLSearchParams()}));
 import { Failure } from './components';
@@ -50,7 +51,7 @@ it.each(['en','ar'] as const)('says the seller acts next on a listing waiting fo
 
 it.each(['en','ar'] as const)('says who reviews next and when in %s', locale => {
   const t = copy(locale);
-  const time = new Date('2026-11-17T12:00:00Z').toLocaleString(locale, {timeZone:'Asia/Beirut', dateStyle:'medium', timeStyle:'short'});
+  const time = formatDateTime('2026-11-17T12:00:00Z', locale);
   for (const [actor, step] of [['operator', t.waitingForAssignment], ['assigned_reviewer', t.waitingForReviewer]]) {
     const html = renderToStaticMarkup(createElement(Failure,{locale,t,error:waiting(actor,'possession_review_required')}));
     expect(html).toContain(step);
