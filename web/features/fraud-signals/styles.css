@@ -1,6 +1,0 @@
-.fraud-stack { display: grid; gap: var(--space-4); align-content: start; min-inline-size: 0; }
-.fraud-columns { min-inline-size: 0; }
-.fraud-columns { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; }
-.fraud-list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; min-inline-size: 0; }
-.fraud-row { display: grid; gap: var(--space-3); min-inline-size: 0; overflow-wrap: anywhere; }
-.fraud-list > li + li { border-block-start: var(--bt-border-width) solid var(--bt-border); padding-block-start: var(--space-4); }

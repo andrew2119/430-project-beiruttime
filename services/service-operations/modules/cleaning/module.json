@@ -1,0 +1,1 @@
+{"version":1,"id":"L21.cleaning","dependencies":["fastapi","asyncpg","httpx","PyJWT","pydantic"],"routes":["entry.py:router"],"migrations":["migrations/L21_0001_cleaning.sql","migrations/L21_0002_cleaning_quotes.sql"],"migration_dependencies":["L11.directory"]}
