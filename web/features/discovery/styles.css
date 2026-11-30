@@ -48,11 +48,9 @@
 .discovery-header-tags { display:inline-flex; flex-wrap:wrap; gap:var(--ds-gap-title); }
 .discovery-sale-line { font-size:var(--ds-title-size); font-weight:var(--ds-weight-heavy); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .discovery-offer-slot { display:grid; justify-items:start; gap:var(--ds-gap-title); }
-.discovery-hero-photo { position:relative; border-radius:var(--radius-2xl); overflow:hidden; }
-.discovery-hero-photo .discovery-photo { block-size:auto; aspect-ratio:1; }
 .discovery-zoom-control { position:absolute; inset-block-end:var(--ds-space-3); inset-inline-end:var(--ds-space-3); z-index:1; }
 .discovery-gallery { display:grid; justify-items:start; gap:var(--ds-gap-group); }
-.discovery-gallery>.discovery-hero-photo { justify-self:stretch; }
+.discovery-gallery>.discovery-hero-frame,.discovery-gallery>.discovery-gallery-tools { justify-self:stretch; }
 .discovery-thumbnails { max-inline-size:100%; overflow-x:auto; }
 .discovery-thumbnails .discovery-photo { inline-size:4rem; block-size:3rem; }
 .discovery-zoom-scroll .bt-scroll-region { max-block-size:calc(100dvh - 14rem); }
@@ -75,7 +73,8 @@
 .discovery-facts dd { margin:0; overflow-wrap:anywhere; }
 /* One watch: the photo, then price, key facts and the way to buy, then what the
    seller states. Above 850px the buy box holds the right column and, unless it
-   carries an auction, stays in view while the details scroll; on a phone it
+   carries an auction, stays in view while the details scroll,
+   scrolling inside itself when it is taller than the screen; on a phone it
    follows the photo and a slim bar keeps the price and the main action at the
    bottom of the screen. The last row takes any extra height of a tall buy box,
    so the photo and what follows it stay together. */
@@ -90,6 +89,7 @@
 .discovery-buy-summary > .discovery-buy-state { justify-self:start; }
 .discovery-buy-price { font-size:var(--ds-title-size); font-weight:var(--ds-weight-heavy); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .discovery-watch>.discovery-buy[data-sale="auction"] { position:static; }
+.discovery-watch>.discovery-buy:not([data-sale="auction"]) { max-block-size:calc(100dvh - (var(--sx-gap, 0px) + var(--sx-lift, 0px) + var(--sx-hs, 0px) + var(--sx-tb-h, 0px) + var(--ds-space-4)) - var(--ds-space-8)); overflow-y:auto; grid-auto-rows:max-content; align-content:start; scrollbar-width:thin; }
 .discovery-buy-checked,.discovery-buy-ways { display:grid; gap:var(--ds-gap-title); }
 .discovery-buy-checked>p { margin:0; }
 .discovery-buy-ways { margin:0; padding:0; list-style:none; font-size:var(--ds-control-text); }
@@ -180,6 +180,7 @@
  .live-auction-history time { grid-column:1/-1; }
  .discovery-watch,.discovery-watch:not(:has(>.discovery-watch-auction)) { grid-template-columns:minmax(0,1fr); grid-template-rows:none; gap:var(--ds-gap-content); }
  .discovery-watch>.discovery-buy,.discovery-watch:not(:has(>.discovery-watch-auction))>.discovery-buy { grid-column:1; grid-row:auto; position:static; }
+ .discovery-watch>.discovery-buy:not([data-sale="auction"]) { max-block-size:none; overflow-y:visible; }
  .discovery-buy-bar { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-gap-group); position:sticky; inset-block-end:0; z-index:var(--bt-layer-pinned); padding-block:var(--ds-space-3); padding-inline:var(--ds-space-4); background:var(--card); border-block-start:1px solid var(--border); box-shadow:var(--bt-shadow-bar-up); }
  .discovery-buy-bar[data-buy-in-view] { display:none; }
 }
