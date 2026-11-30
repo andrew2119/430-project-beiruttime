@@ -37,11 +37,16 @@ function setup() {
 export function acceptSession(session: Session) {
   generation++; leaving = false; restored = true; setup(); publish(session); channel?.postMessage('session-changed');
 }
-export async function refreshSession(): Promise<Session | null> {
+/**
+ * A quiet refresh retries in the background: while the restore is unavailable it leaves that state
+ * on screen until an answer arrives, so a screen mounting later cannot make the recovery notice flicker.
+ * An explicit retry is not quiet and shows the restore starting again.
+ */
+export async function refreshSession({ quiet = false }: { quiet?: boolean } = {}): Promise<Session | null> {
   if (leaving) return null;
   setup();
   if (!refreshFlight) {
-    if (!current) { restoreState = 'restoring'; listeners.forEach(callback => callback()); }
+    if (!current && !(quiet && restoreState === 'unavailable')) { restoreState = 'restoring'; listeners.forEach(callback => callback()); }
     const expected = generation;
     const refresh = async () => {
       if (leaving || generation !== expected) return current;
@@ -80,21 +85,50 @@ export async function beginSession(action: 'login' | 'register', body: string, k
   signInFlight = admitted().finally(() => { signInFlight = null; });
   return signInFlight;
 }
+/** How long sign-out waits for the worker to confirm the public cache is gone. */
+export const PURGE_WAIT_MS = 400;
+/** Asks the page's worker to drop its public cache and settles on 'purged' or after a bounded wait.
+ * A worker that is only found after the wait still receives the request. */
+export function purgePublicCache(limit = PURGE_WAIT_MS): Promise<void> {
+  if (typeof navigator === 'undefined' || !navigator.serviceWorker || typeof MessageChannel === 'undefined') return Promise.resolve();
+  const workers = navigator.serviceWorker;
+  return new Promise(resolve => {
+    let settled = false;
+    let pipe: MessageChannel | null = null;
+    const timer = setTimeout(() => finish(), limit);
+    function finish() { if (settled) return; settled = true; clearTimeout(timer); pipe?.port1.close(); resolve(); }
+    function send(worker: ServiceWorker | null | undefined) {
+      if (!worker) return finish();
+      pipe = new MessageChannel();
+      pipe.port1.onmessage = event => { if (event.data === 'purged') finish(); };
+      try { worker.postMessage('PURGE_PUBLIC_CACHE', [pipe.port2]); } catch { finish(); }
+      if (settled) pipe.port1.close();
+    }
+    if (workers.controller) send(workers.controller);
+    else workers.getRegistration().then(registration => send(registration?.active), finish);
+  });
+}
 export async function signOut() {
   generation++; leaving = true; publish(null); broadcast();
+  // The signed-out page is already published; the purge runs beside the revocation and is bounded.
+  const purged = purgePublicCache();
   const revoke = () => request(`${base}/logout`, { method: 'POST' });
-  // A prior refresh must finish before logout reads the cookie. Its answer cannot publish.
-  await refreshFlight?.catch(() => null);
-  await signInFlight?.catch(() => null);
-  if (navigator.locks) await navigator.locks.request('bt-refresh-v1', revoke); else await revoke();
+  try {
+    // A prior refresh must finish before logout reads the cookie. Its answer cannot publish.
+    await refreshFlight?.catch(() => null);
+    await signInFlight?.catch(() => null);
+    if (navigator.locks) await navigator.locks.request('bt-refresh-v1', revoke); else await revoke();
+  } finally { await purged; }
 }
 export function useSession() {
   const session = useSyncExternalStore(callback => { listeners.add(callback); return () => listeners.delete(callback); }, () => current, () => null);
-  useEffect(() => { if (!restored && !leaving) void refreshSession().catch(() => { /* Feature renders explicit unavailable recovery. */ }); }, []);
+  useEffect(() => { if (!restored && !leaving) void refreshSession({ quiet: true }).catch(() => { /* Feature renders explicit unavailable recovery. */ }); }, []);
   return session;
 }
+/** Where restoring the session stands right now. */
+export function sessionRestoreState() { return restoreState; }
 export function useSessionState() {
-  return useSyncExternalStore(callback => { listeners.add(callback); return () => listeners.delete(callback); }, () => restoreState, () => 'restoring' as const);
+  return useSyncExternalStore(callback => { listeners.add(callback); return () => listeners.delete(callback); }, sessionRestoreState, () => 'restoring' as const);
 }
 export type AuthenticatedRequestInit = RequestInit & { accessFingerprint?: string };
 export async function authenticatedRequest<T>(path: string, options: AuthenticatedRequestInit = {}): Promise<T> {
@@ -127,9 +161,9 @@ export function safeReturnPath(value: string | null): string {
   try { parsed = new URL(value, 'https://beirut-time.invalid'); } catch { return '/account'; }
   if (parsed.origin !== 'https://beirut-time.invalid' || /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(parsed.pathname)) return '/account';
   const path = (parsed.pathname.replace(/^\/(en|ar)(?=\/|$)/, '') || '/') + parsed.search;
-  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/cancellations','/custom-requests','/care','/consent','/account','/inbox','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
+  const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/orders','/cancellations','/custom-requests','/care','/consent','/account','/inbox','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation'];
   // Single pages: they come back with their query, and nothing exists below them.
-  const pages = ['/offers','/brand-quotes','/repair-quotes'];
+  const pages = ['/offers','/brand-quotes','/repair-quotes','/receipts','/refunds'];
   return pages.includes(path.split('?')[0]) || allowed.some(prefix => path === prefix || path.startsWith(prefix + '/') || path.startsWith(prefix + '?')) ? path : '/account';
 }
 export function signInHref(next: string, locale: 'en' | 'ar' = 'en') { return `/${locale}/account?next=${encodeURIComponent(safeReturnPath(next))}`; }

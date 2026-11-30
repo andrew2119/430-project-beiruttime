@@ -1,17 +1,17 @@
 "use client";
 
-import * as React from "react";
+import type { ReactNode } from "react";
 import { X } from "lucide-react";
-import { AnimatedList } from "./animated-list";
+import { AnimatedList } from "./foundation/animated-list";
+import { Button } from "./button";
 import { cn } from "./utils";
 
 /**
- * FilterChips - the line above a filtered list, from the Studio's Posts filter
- * design: the count, one chip per active filter (each with its own remove),
+ * FilterChips - the line above a filtered list: the count, one chip per active filter (each with its own remove),
  * and Clear all, on one fixed-height line (two fixed rows on a phone), so the
  * list below never jumps as filters come and go. Chips enter and leave through
- * the shared AnimatedList; Clear all keeps its place and only fades in while
- * anything narrows the list.
+ * the foundation list; Clear all is a raised neutral small button that keeps
+ * its place and only fades in while anything narrows the list.
  */
 
 export type FilterChip = { key: string; label: string };
@@ -41,7 +41,7 @@ export function FilterChips({
   onRemove: (key: string) => void;
   onClearAll: () => void;
   /** The count on the left, announced politely as it changes. */
-  count: React.ReactNode;
+  count: ReactNode;
   /** Something without a chip (a search box) also narrows the list. */
   alsoNarrowed?: boolean;
   /** A new result is loading while the previous one stays on screen. */
@@ -59,8 +59,12 @@ export function FilterChips({
         {count}
       </p>
       <AnimatedList
+        scopeKey="filter-chips"
         items={chips}
         getKey={(chip) => chip.key}
+        enters={() => true}
+        flow="inline"
+        semantics="none"
         className="ui-filter-chips"
         role="group"
         aria-label={labels.activeFilters}
@@ -79,16 +83,11 @@ export function FilterChips({
           </span>
         )}
       </AnimatedList>
-      <button
-        type="button"
-        className="ui-filter-link ui-filter-clear"
-        data-show={narrowed ? "" : undefined}
-        tabIndex={narrowed ? 0 : -1}
-        aria-hidden={!narrowed}
-        onClick={onClearAll}
-      >
-        {labels.clearAll}
-      </button>
+      <span className="ui-filter-clear bt-filter-clear" data-show={narrowed ? "" : undefined} aria-hidden={narrowed ? undefined : true} inert={narrowed ? undefined : true}>
+        <Button type="button" chonk variant="outline" size="sm" onClick={onClearAll}>
+          {labels.clearAll}
+        </Button>
+      </span>
     </div>
   );
 }

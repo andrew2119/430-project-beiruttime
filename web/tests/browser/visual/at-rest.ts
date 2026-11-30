@@ -10,7 +10,7 @@ import { finishTimedMotion, settleHeaderFold } from '../helpers/header-fold';
  * - the shell's frame is drawn: the page heading inside the main region, the
  *   desktop rail or the phone menu button for the screen's width, and the
  *   fonts loaded (the same frame tests/foundation/browser-matrix.js waits for);
- * - no page is still loading: no `.bt-page-wait` and no visible `.bt-skeleton`;
+ * - no page is still loading: no `.bt-page-wait` and no visible `.bt-placeholder` (every Skeleton and RowSkeleton bar carries it);
  * - every finite time-based motion has ended (a page's arrival, a section's
  *   arrival and a row's entrance all run on the document timeline);
  * - the pinned header's fold matches the tray's scroll.
@@ -19,9 +19,16 @@ import { finishTimedMotion, settleHeaderFold } from '../helpers/header-fold';
 /** The shell's breakpoint: at or under this width the phone frame is drawn. */
 export const PHONE_WIDTH = 850;
 
+/**
+ * The page heading inside the main region, which every page draws once it has
+ * arrived: the foundation frame's title, or the shared page header's title on
+ * pages that lay themselves out without that frame (Watches, watch detail).
+ */
+export const PAGE_HEADING = '#main-content :is(.bt-page h1, h1.hx-title)';
+
 /** Waits for the shell's frame, the way the foundation browser matrix does. */
 export async function waitForFrame(page: Page) {
-  await expect(page.locator('#main-content .bt-page h1').first()).toBeVisible();
+  await expect(page.locator(PAGE_HEADING).first()).toBeVisible();
   await expect
     .poll(
       () =>
@@ -39,7 +46,7 @@ export async function waitForFrame(page: Page) {
 /** Waits until the page has finished loading and moving. */
 export async function settleAtRest(page: Page) {
   await expect(page.locator('.bt-page-wait')).toHaveCount(0);
-  await expect(page.locator('.bt-skeleton:visible')).toHaveCount(0);
+  await expect(page.locator('.bt-placeholder:visible')).toHaveCount(0);
   await finishTimedMotion(page);
   await settleHeaderFold(page);
 }
