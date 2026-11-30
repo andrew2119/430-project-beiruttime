@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-const state=vi.hoisted(()=>({locale:'en',signedIn:true,mode:'success',total:1000,composed:true,moderate:true,assigned:['private'] as string[],seedPrivate:false,seller:true,error:undefined as unknown,hookIndex:0,clears:[] as unknown[],seeded:[] as number[],restore:'signed-out'}));
+const state=vi.hoisted(()=>({locale:'en',signedIn:true,mode:'success',total:1000,composed:true,moderate:true,assigned:['private'] as string[],seedPrivate:false,seller:true,error:undefined as unknown,hookIndex:0,clears:[] as unknown[],seeded:[] as number[]}));
 vi.mock('@/shell/foundation/path',()=>({usesFoundationShell:()=>state.composed}));
 vi.mock('react',async importOriginal=>{
  const actual=await importOriginal<typeof import('react')>();
@@ -15,23 +15,20 @@ vi.mock('react',async importOriginal=>{
 
 });
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
-vi.mock('@/features/identity/session',()=>({useSession:()=>state.signedIn?{access_fingerprint:'current'}:null,useSessionState:()=>state.signedIn?'authenticated':state.restore,refreshSession:vi.fn(),authenticatedRequest:vi.fn(),signInHref:()=>'/login'}));
+vi.mock('@/features/identity/session',()=>({useSession:()=>state.signedIn?{access_fingerprint:'current'}:null,authenticatedRequest:vi.fn(),signInHref:()=>'/login'}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({isPending:state.mode==='loading',isError:state.mode==='error',error:state.mode==='error'?state.error:null,refetch:vi.fn(),data:state.mode==='success'?{items:Array.from({length:state.total===0?0:20},(_,i)=>({id:`question-${i}`,question:'الساعة ABC 😀 '.repeat(30),answer:i?'Yes نعم':null,seller:'seller',revision:1})),page:0,total:state.total,watch_id:'watch',source_revision:1,can_answer:state.seller,can_moderate:state.moderate,assigned_question_ids:state.assigned}:undefined})}));
 import ListingQuestionsPage, {Questions} from '../../../../web/features/listing-questions/view';
 import { copy } from '../../../../web/features/listing-questions/copy';
 import { ApiError } from '../../../../web/lib/api/client';
-import identityEn from '../../../../web/features/identity/en.json';
-import identityAr from '../../../../web/features/identity/ar.json';
-const outage=[copy.en.unavailable,copy.en.loadFailed,copy.en.composition,copy.ar.unavailable,copy.ar.loadFailed,copy.ar.composition];
-const render=()=>renderToStaticMarkup(<ListingQuestionsPage initialListing="listing"/>);
+const outage=['Questions unavailable','Sign in or check current access','temporarily unavailable','الأسئلة غير متاحة مؤقتاً','تحقق من صلاحيتك الحالية'];
+const render=()=>renderToStaticMarkup(<ListingQuestionsPage/>);
 describe('Listing questions page',()=>{
- beforeEach(()=>{state.locale='en';state.signedIn=true;state.mode='success';state.total=1000;state.composed=true;state.moderate=true;state.assigned=['private'];state.seedPrivate=false;state.seller=true;state.error=undefined;state.restore='signed-out';state.hookIndex=0;state.clears=[];state.seeded=[];});
+ beforeEach(()=>{state.locale='en';state.signedIn=true;state.mode='success';state.total=1000;state.composed=true;state.moderate=true;state.assigned=['private'];state.seedPrivate=false;state.seller=true;state.error=undefined;state.hookIndex=0;state.clears=[];state.seeded=[];});
  for(const locale of ['en','ar']) it(`renders canonical controls and server total in ${locale}`,()=>{
   state.locale=locale;
-  const html=render();
+  const html=renderToStaticMarkup(<ListingQuestionsPage/>);
   expect(html).toContain('bt-page-header');
-  expect(html).toContain(copy[locale as 'en'|'ar'].title);
-  expect(html).toContain(`href="/${locale}/watches/listing"`);
+  expect(html).toContain(locale==='ar'?'أسئلة الإعلان':'Listing questions');
   expect(html).toContain('question-19');expect(html).not.toContain('question-20');
   expect(html).toContain(locale==='ar'?'١٬٠٠٠':'1,000');
   expect(html).toContain('dir="auto"');expect(html).not.toContain('<main');
@@ -39,25 +36,14 @@ describe('Listing questions page',()=>{
  for(const locale of ['en','ar']) it(`shows a plain empty state to buyers and to the seller in ${locale}`,()=>{
   state.locale=locale;state.total=0;state.seller=false;const t=copy[locale as 'en'|'ar'];
   let html=render();expect(html).toContain(t.empty);expect(html).toContain(t.emptyBody);expect(html).toContain(t.question);
-  expect(html).toContain(t.askHint);
-  state.seller=true;html=render();expect(html).toContain(t.emptySeller);expect(html).not.toContain(t.emptyBody);expect(html).not.toContain(t.askHint);expect(html).not.toContain(t.send);
+  state.seller=true;html=render();expect(html).toContain(t.emptySeller);expect(html).not.toContain(t.emptyBody);
   for(const text of outage)expect(html).not.toContain(text);
  });
  for(const locale of ['en','ar']) it(`asks visitors to sign in and shows no questions in ${locale}`,()=>{
-  state.locale=locale;state.signedIn=false;const t=copy[locale as 'en'|'ar'],wall=locale==='ar'?identityAr:identityEn;const html=render();
-  expect(html).toContain(wall.wallTitle);expect(html).toContain(wall.wallQuestions);expect(html).toContain('href="/login"');
-  expect(html).not.toContain('question-0');expect(html).not.toContain(t.question);expect(html).not.toContain(t.listTitle);
+  state.locale=locale;state.signedIn=false;const t=copy[locale as 'en'|'ar'];const html=render();
+  expect(html).toContain(t.signInTitle);expect(html).toContain(t.sign);expect(html).toContain('href="/login"');
+  expect(html).not.toContain('question-0');expect(html).not.toContain(t.question);expect(html).not.toContain(t.listing);
   for(const text of outage)expect(html).not.toContain(text);
- });
- for(const locale of ['en','ar']) it(`waits for the session, then offers a retry, before asking anyone to sign in in ${locale}`,()=>{
-  state.locale=locale;state.signedIn=false;const t=copy[locale as 'en'|'ar'],wall=locale==='ar'?identityAr:identityEn;
-  state.restore='restoring';let html=render();expect(html).toContain(t.loading);expect(html).not.toContain(wall.wallQuestions);
-  state.restore='unavailable';html=render();expect(html).toContain(t.loadFailed);expect(html).toContain(t.retry);expect(html).not.toContain(wall.wallQuestions);
- });
- for(const locale of ['en','ar']) it(`sends a visitor with no chosen watch to the watches in ${locale}`,()=>{
-  state.locale=locale;const t=copy[locale as 'en'|'ar'];const html=renderToStaticMarkup(<ListingQuestionsPage/>);
-  expect(html).toContain(t.pick);expect(html).toContain(`href="/${locale}/watches"`);
-  expect(html).not.toContain('question-0');expect(html).not.toContain(t.question);
  });
  for(const locale of ['en','ar']) it(`shows a listing that is not open for questions plainly in ${locale}`,()=>{
   state.locale=locale;state.mode='error';const t=copy[locale as 'en'|'ar'];
@@ -80,7 +66,7 @@ describe('Listing questions page',()=>{
  for(const locale of ['en','ar']) it(`offers a retry when questions could not be loaded in ${locale}`,()=>{
   state.locale=locale;state.mode='error';state.error=new ApiError(503,'unavailable','read-1');const t=copy[locale as 'en'|'ar'];const html=render();
   expect(html).toContain(t.loadFailed);expect(html).toContain(t.retry);expect(html).not.toContain(t.closed);
-  expect(html).not.toContain(t.denied);
+  expect(html).not.toContain(locale==='ar'?'تحقق من صلاحيتك الحالية':'Sign in or check current access');
  });
  it('tells the asker plainly why a question was not published, in English and Arabic',()=>{
   expect(copy.en.held).toBe('Not published: questions and answers cannot include phone numbers, email addresses, links or ID details.');

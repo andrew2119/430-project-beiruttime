@@ -1,0 +1,22 @@
+[
+  {
+    "route": "/appointments",
+    "file": "web/app/(appointments)/appointments/page.tsx",
+    "view": "web/features/appointments/view.tsx",
+    "kind": "reads",
+    "reason": "Private customer visits; the chosen business and the person's access are checked on every read and write.",
+    "content": "[data-page-answer]",
+    "read": "appointments.v1",
+    "proof": "owed"
+  },
+  {
+    "route": "/business/appointments",
+    "file": "web/app/(appointments)/business/appointments/page.tsx",
+    "view": "web/features/appointments/business.tsx",
+    "kind": "reads",
+    "reason": "Business staff read and answer only visit requests addressed to their own business.",
+    "content": "[data-page-answer]",
+    "read": "appointments.v1",
+    "proof": "owed"
+  }
+]

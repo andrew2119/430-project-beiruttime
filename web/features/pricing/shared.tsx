@@ -28,13 +28,14 @@ export function PrivateGate({children,next,purpose}:{children:ReactNode;next:str
   if(state==='unavailable') return <State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button raised variant="outline" onClick={()=>void refreshSession().catch(()=>null)}>{t.retry}</Button></State>;
   return <SignInWall next={next} purpose={purpose}/>;
 }
-export type WallPurpose='prices'|'buying'|'offers'|'quotes'|'consent'|'seller'|'requests'|'questions';
-const wallBody={prices:'wallPrices',buying:'wallBuying',offers:'wallOffers',quotes:'wallQuotes',consent:'wallConsent',seller:'wallSeller',requests:'wallRequests',questions:'wallQuestions'} as const;
+export type WallPurpose='prices'|'buying'|'offers'|'quotes'|'consent'|'seller'|'requests';
+const wallBody={prices:'wallPrices',buying:'wallBuying',offers:'wallOffers',quotes:'wallQuotes',consent:'wallConsent',seller:'wallSeller',requests:'wallRequests'} as const;
 const listingId=/^[A-Za-z0-9_-]{1,64}$/;
 type WallWatch={name:string;price:string|null;photo:{url:string;alt:string}|null};
-/** The chosen watch's photo, name and price; nothing until the watch answers. */
-export function ChosenWatch({listing}:{listing?:string}) {
-  const locale=useLocale();
+/** The one sign-in wall. It names the chosen watch when there is one, says the account is free,
+ * and both choices keep the return path. */
+export function SignInWall({next,purpose,listing}:{next:string;purpose:WallPurpose;listing?:string}) {
+  const locale=useLocale(),t=locale==='ar'?identityAr:identityEn;
   const [watch,setWatch]=useState<WallWatch|null>(null);
   useEffect(()=>{
     if(!listing||!listingId.test(listing))return;
@@ -45,16 +46,10 @@ export function ChosenWatch({listing}:{listing?:string}) {
     },()=>undefined);
     return ()=>abort.abort();
   },[listing,locale]);
-  return watch&&<div className="flex items-center gap-4"><ImageFrame src={watch.photo?.url} alt={watch.photo?.alt??''} width={96} height={96} placeholder={<span aria-hidden="true"/>}/><div className="grid gap-1 min-w-0"><p className="bt-text font-semibold"><bdi>{watch.name}</bdi></p>{watch.price&&<p className="bt-text"><bdi>{watch.price}</bdi></p>}</div></div>;
-}
-/** The one sign-in wall. It names the chosen watch when there is one, says the account is free,
- * and both choices keep the return path. */
-export function SignInWall({next,purpose,listing}:{next:string;purpose:WallPurpose;listing?:string}) {
-  const locale=useLocale(),t=locale==='ar'?identityAr:identityEn;
   const signIn=signInHref(next,locale);
   const choices=[{href:signIn.replace('/account?','/account?mode=register&'),label:t.register,variant:'default'},{href:signIn,label:t.signin,variant:'outline'}] as const;
   return <Card><section className="grid gap-4" aria-labelledby="sign-in-wall-title">
-    <ChosenWatch listing={listing}/>
+    {watch&&<div className="flex items-center gap-4"><ImageFrame src={watch.photo?.url} alt={watch.photo?.alt??''} width={96} height={96} placeholder={<span aria-hidden="true"/>}/><div className="grid gap-1 min-w-0"><p className="bt-text font-semibold"><bdi>{watch.name}</bdi></p>{watch.price&&<p className="bt-text"><bdi>{watch.price}</bdi></p>}</div></div>}
     <h2 id="sign-in-wall-title" className="bt-heading">{t.wallTitle}</h2>
     <p className="bt-text">{t[wallBody[purpose]]}</p>{listing&&<p className="bt-text">{t.wallWatch}</p>}
     <div className="flex flex-wrap gap-2">{choices.map(choice=><ButtonLink key={choice.variant} raised variant={choice.variant} href={choice.href}>{choice.label}</ButtonLink>)}</div>

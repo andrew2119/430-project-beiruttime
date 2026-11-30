@@ -1,5 +1,12 @@
-from bt_runtime.app.main import create_app as foundation_app
+from bt_runtime.app.main import create_app as runtime_app
 from bt_runtime.app.settings import Settings
+from .caller_address import CallerAddress
+
+
+def foundation_app(settings):
+    app = runtime_app(settings)
+    app.add_middleware(CallerAddress)
+    return app
 
 
 def create_app(settings=None):

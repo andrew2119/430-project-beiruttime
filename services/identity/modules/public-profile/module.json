@@ -1,1 +1,11 @@
-{"version":1,"id":"L16.public-profile","dependencies":["fastapi","asyncpg","httpx"],"routes":["routes.py:router"],"migrations":[],"workers":["facts.py:lifecycle"]}
+{
+  "version": 1,
+  "id": "L10.public-profile",
+  "dependencies": [
+    "fastapi",
+    "asyncpg"
+  ],
+  "routes": [
+    "routes.py:router"
+  ]
+}

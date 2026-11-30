@@ -23,7 +23,7 @@ function RecipientForm({owner,subject,organization,sessionState}:{owner?:string;
  const locale=useLocale(),t=copy[locale];
  const scope:RecipientScope|null=owner&&subject?{owner,subject,organization}:null;
  const read=usePageRead(scope?recipientRead(scope):null);
- // The page's own saved answer, newer than any read it started with.
+ // The page's own saved answer, shown until a read catches up with it.
  const [saved,setSaved]=useState<Result|null>(null);
  const [reference,setReference]=useState(''),[method,setMethod]=useState<Draft['method']>('bank');
  const [change,setChange]=useState<Operation&{factor:number}|null>(null);
@@ -32,7 +32,9 @@ function RecipientForm({owner,subject,organization,sessionState}:{owner?:string;
  const [busy,setBusy]=useState(false),[pending,setPending]=useState(false),[denied,setDenied]=useState(false);
  const active=useRef(true),inflight=useRef(false);
  useEffect(()=>{active.current=true;const clear=()=>{active.current=false;setReference('');setChange(null);setSent(null);setSaved(null);setDenied(true);};window.addEventListener('bt:access-change',clear);return()=>{clear();window.removeEventListener('bt:access-change',clear);};},[]);
- const answer=saved??read.data??null;
+ // A denial, or a read at the same or a newer revision, replaces the saved answer.
+ const caughtUp=read.data?.state==='denied'||(read.data?.state==='succeeded'&&(!saved||read.data.revision>=saved.revision));
+ const answer=saved&&!caughtUp?saved:read.data??saved;
  const readDenied=answer?.state==='denied'||(read.error instanceof ApiError&&[401,403].includes(read.error.status));
  const current=answer?.state==='succeeded'?answer:null;
  function reset(next:Message|null){setChange(null);setSent(null);setPending(false);setMessage(next);}

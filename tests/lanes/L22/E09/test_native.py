@@ -383,6 +383,74 @@ class ExecutionTests(unittest.TestCase):
                     execution.prepare_products()
             self.assertEqual(execution.product_results, {})
 
+    @staticmethod
+    def reply(status, body, cookie=''):
+        return Mock(status=status, read=Mock(return_value=json.dumps(body).encode()),
+                    getheader=Mock(return_value=cookie))
+
+    def renewal(self):
+        return self.reply(200, dict(account={'id': 'test-buyer'}, access_token='test-current-token'),
+                          'bt_refresh=' + 'test-successor-' * 3)
+
+    def test_journey_renews_a_session_ended_by_an_access_change_and_resends_once(self):
+        accepted = {'status': 'succeeded'}
+        for service, replies, failure in (
+            ('orders', [self.reply(401, {}), self.renewal(), self.reply(200, accepted)], False),
+            ('orders', [self.reply(403, {})], True),
+            ('orders', [self.reply(401, {}), self.renewal(), self.reply(401, {})], True),
+        ):
+            with self.subTest(service=service, failure=failure, requests=len(replies)), \
+                    tempfile.TemporaryDirectory() as folder:
+                execution = self.execution(Path(folder))
+                execution.participants['buyer'] = ('test-buyer', 'test-token', 'test-refresh', 'test-origin')
+                execution.settings['e09_journey'] = [dict(
+                    id='command', service=service, path=['/v1/test-commands'], body={},
+                    headers={'Authorization': {'$bearer': 'buyer'}, 'Idempotency-Key': 'test-command'},
+                    expect=accepted)]
+                connection = Mock()
+                connection.getresponse.side_effect = replies
+                with patch('native.http.client.HTTPConnection', return_value=connection):
+                    if failure:
+                        with self.assertRaisesRegex(Unavailable, 'product-preparation-accepted'):
+                            execution.prepare_products()
+                    else:
+                        execution.prepare_products()
+                        self.assertEqual(execution.product_results['command'], accepted)
+                sent = connection.request.call_args_list
+                self.assertEqual(len(sent), len(replies))
+                self.assertEqual(connection.close.call_count, len(replies))
+                self.assertEqual(sent[0].args[3]['Authorization'], 'Bearer test-token')
+                if len(sent) == 3:
+                    self.assertEqual(sent[1].args, ('POST', '/v1/accounts/refresh'))
+                    self.assertEqual(sent[2].args[:3], sent[0].args[:3])
+                    self.assertEqual(sent[2].args[3], {
+                        **sent[0].args[3], 'Authorization': 'Bearer test-current-token'})
+
+    def test_payable_wait_and_contact_code_read_renew_an_ended_session(self):
+        record = '00000000-0000-4000-8000-000000000001'
+        checkout = {'order': {'id': record, 'state': 'awaiting_payment', 'revision': 2}, 'payable': True}
+        challenge = {'id': record, 'state': 'pending', 'delivery_mode': 'sample_simulator'}
+        with tempfile.TemporaryDirectory() as folder:
+            execution = self.execution(Path(folder))
+            for read, body in (
+                (lambda: execution.wait_for_payable_order(dict(
+                    path=['/v1/orders/' + record + '/checkout'],
+                    headers={'Authorization': {'$bearer': 'buyer'}})), checkout),
+                (lambda: execution.read_contact_code(challenge, 'buyer'), {'sample': True, 'code': '012345'}),
+            ):
+                execution.participants['buyer'] = ('test-buyer', 'test-token', 'test-refresh', 'test-origin')
+                connection = Mock()
+                connection.getresponse.side_effect = [
+                    self.reply(401, {}), self.renewal(), self.reply(200, body)]
+                # The refused checkout read arrives as its wait runs out; it is still sent again.
+                with patch('native.http.client.HTTPConnection', return_value=connection), \
+                        patch('native.time.monotonic', side_effect=[0, 29.9, 31]):
+                    read()
+                sent = connection.request.call_args_list
+                self.assertEqual([call.kwargs['headers'].get('Authorization') for call in sent],
+                                 ['Bearer test-token', None, 'Bearer test-current-token'])
+                self.assertEqual(connection.close.call_count, 3)
+
     def test_dead_leader_still_terminates_owned_group(self):
         with tempfile.TemporaryDirectory() as folder:
             execution = self.execution(Path(folder))

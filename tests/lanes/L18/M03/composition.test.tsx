@@ -2,14 +2,13 @@ import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 vi.mock('@/shell/locale-context',()=>({useLocale:()=> 'en'}));
-vi.mock('@/features/identity/session',()=>({useSession:()=>({access_fingerprint:'current'}),useSessionState:()=>'authenticated',refreshSession:vi.fn(),signInHref:()=>'/account',authenticatedRequest:vi.fn()}));
+vi.mock('@/features/identity/session',()=>({useSession:()=>({access_fingerprint:'current'}),signInHref:()=>'/account',authenticatedRequest:vi.fn()}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({isPending:true})}));
 import QuestionsRoute from '../../../../web/app/(questions)/questions/page';
 import { Questions } from '../../../../web/features/listing-questions/view';
-it('mounts the route and read adapter without an internal shell or extra provider',async()=>{
- const html=renderToStaticMarkup(await QuestionsRoute({searchParams:Promise.resolve({listing:'11111111-1111-4111-8111-111111111111'})}));
- expect(html).toContain('Watch questions');expect(html).toContain('Loading questions');
- expect(renderToStaticMarkup(await QuestionsRoute({searchParams:Promise.resolve({listing:'not-a-watch'})}))).toContain('Pick a watch first');
+it('mounts the route and read adapter without an internal shell or extra provider',()=>{
+ const html=renderToStaticMarkup(<QuestionsRoute/>);
+ expect(html).toContain('Open questions');
  expect(html).not.toContain('temporarily unavailable');
  expect(html).not.toContain('<main');
  const opened=renderToStaticMarkup(<Questions listing="listing" signedIn onPending={()=>{}}/>);

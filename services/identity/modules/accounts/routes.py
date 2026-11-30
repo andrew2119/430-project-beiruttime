@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from bt_contracts_core.errors import PublicError
 from bt_runtime.app.db import unit_of_work
 from bt_runtime.app.auth import require_principal
-from .security import (audit, check_password, cookie, digest, event, hash_password, limit, live_actor,
+from .security import (audit, check_password, cookie, digest, event, give_back, hash_password, limit, live_actor,
     DUMMY_PASSWORD_HASH, new_session, password_matches, password_work, private_key, projection, require_origin, session_response)
 
 from .recovery import recovery_payload, recovery_details
@@ -78,7 +78,7 @@ class Reauthenticate(BaseModel):
 async def admission(request, scope, maximum=12):
     # Counters commit independently even if a command is rejected.
     async with request.app.state.pool.acquire() as tx:
-        await limit(tx, scope, maximum=maximum)
+        return scope, await limit(tx, scope, maximum=maximum)
 
 
 @router.post('/v1/accounts/register', status_code=201)
@@ -120,8 +120,9 @@ async def register(body: Register, request: Request, response: Response):
 @router.post('/v1/accounts/login')
 async def login(body: Credentials, request: Request, response: Response):
     require_origin(request)
-    await admission(request, 'login-ip:' + str(request.client.host), 60)
-    await admission(request, 'login-email:' + body.email)
+    # Counted before the password is checked, so guesses sent together stay within the limit.
+    admitted = [await admission(request, 'login-ip:' + str(request.client.host), 60),
+                await admission(request, 'login-email:' + body.email)]
     async with unit_of_work(request.app.state.pool, lock_key='account-login:' + body.email) as tx:
         account = await tx.fetchrow('SELECT * FROM identity_accounts WHERE email=$1 FOR UPDATE', body.email)
         # Same KDF path for unknown accounts, without creating an account.
@@ -136,6 +137,9 @@ async def login(body: Credentials, request: Request, response: Response):
                 await tx.execute('UPDATE identity_accounts SET password_hash=$2 WHERE id=$1',account['id'],upgraded)
             result, refresh = await new_session(tx, request, account)
             await audit(tx, request, account['id'], account['id'], 'account.login', 'accepted')
+            # A sign-in that succeeded stops counting: only the others use up the limit.
+            for scope, resets_at in admitted:
+                await give_back(tx, scope, resets_at)
     if result is None:
         raise PublicError('invalid_credentials', 'Sign in failed. Check your details or recover your account.', status=401)
     cookie(response, refresh)

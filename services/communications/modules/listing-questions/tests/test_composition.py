@@ -131,7 +131,12 @@ PHONES = ('Call me on +961 70 123 456', 'My number is 03 123456', 'Text 70-123-4
           # The word for "number" with "my" or a contact word, an attached "my", other everyday words and an en dash.
           'Phone number 70.123.456 USD', 'My number: 70.123.456 USD', 'Mobile no. 70.123.456 USD',
           'WhatsApp – 70.123.456 USD', 'رقمي 70.123.456 دولار', 'موبايلي 70.123.456 دولار', 'واتس اب 70.123.456 دولار',
-          'خلوي 70.123.456 دولار', 'تلفون 70.123.456 دولار')
+          'خلوي 70.123.456 دولار', 'تلفون 70.123.456 دولار',
+          # Other dashes, Arabic digits, an invisible character and comma groups.
+          'Call me on 70\u2013123\u2013456', 'Call me on 70\u2212123\u2212456', 'اتصل على ٧٠ ١٢٣ ٤٥٦', 'Text 70\u200b123456',
+          'My number is 70,123,456', 'اتصل بي على ٧٠،١٢٣،٤٥٦', 'Reach me (+961) 70,123,456', 'It is 03,123,456', 'It is 70,12,34,56',
+          # A currency that belongs to another number, and a country code beside a currency.
+          'Ring 70123456 $500 cash', 'I have 70123456 $500 cash', 'I pay 500 USD 70123456', 'It is 96170123456 LBP')
 LINKS = ('Message me on instagram.com/watchdealer', 'Write to t.me/watchdealer', 'More at dealer.lb', 'Chat on wa.me/96170123456')
 HELD_QUESTIONS = PHONES + LINKS + ('هل يمكنك إرسال صورة جواز السفر؟',)
 # Ordinary watch questions: sizes, references, abbreviations, years, prices, dates and the watch's own serial number.
@@ -140,7 +145,9 @@ ORDINARY_QUESTIONS = ('Is it 39.5 mm?', 'Ref. 5513 or 5512?', 'Does it come with
                       'Is the price 12.500.000 LBP or 9.000 USD?', 'Was it bought on 12/05/2019?', 'Is the strap 1/2 inch wider?',
                       'Call me about the 1.500.000 LBP price',
                       # The word for "number" on its own is also the everyday word for the final price.
-                      'شو آخر رقم 1.500.000 ليرة؟', 'Final number 1.500.000 LBP?')
+                      'شو آخر رقم 1.500.000 ليرة؟', 'Final number 1.500.000 LBP?',
+                      # Prices without grouping, in Arabic digits or with commas.
+                      'Is the price 1500000 LBP?', 'السعر ١.٥٠٠.٠٠٠ ليرة؟', 'السعر ١٥٠٠٠٠٠ ليرة؟', 'Is 1,500,000 LBP final?')
 
 
 @pytest.mark.asyncio
@@ -193,6 +200,29 @@ async def test_a_platform_moderator_reviews_and_hides_a_reported_question(servic
         assert [tuple(row) for row in await store.fetch('SELECT actor, question, reason FROM l18_question_audit')] == [(MODERATOR, 'question-1', 'Abusive wording')]
     finally:
         await store.close()
+
+
+@pytest.mark.asyncio
+async def test_a_moderator_sees_held_and_reported_questions_first(service):
+    client, _ = service
+    await reported(client)
+    for key, text, state in (('question-2', 'Does it keep time?', 'published'), ('question-3', 'Call me on +961 70 123 456', 'held')):
+        sent = ask(f'ask-{key}', question_id=key, text=text)
+        assert (await client.post(f'/v1/listing-questions/{LISTING}/commands', json=sent, headers=session(BUYER))).json()['state'] == state
+    listing = (await client.get(f'/v1/listing-questions/{LISTING}', headers=session(MODERATOR))).json()
+    assert listing['assigned_question_ids'] == ['question-3', 'question-1', 'question-2']
+
+
+@pytest.mark.asyncio
+async def test_running_the_migration_again_changes_nothing(service, database_owner_url):
+    client, _ = service
+    await reported(client)
+    owner = await asyncpg.connect(database_owner_url)
+    try:
+        await owner.execute(MIGRATION.read_text())
+        assert await owner.fetchval("SELECT state FROM l18_questions WHERE id = 'question-1'") == 'reported'
+    finally:
+        await owner.close()
 
 
 @pytest.mark.asyncio

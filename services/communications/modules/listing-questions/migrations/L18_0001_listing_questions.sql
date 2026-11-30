@@ -1,5 +1,5 @@
 -- Listing questions: new tables only. Nothing here reads, alters or removes an existing table or row.
-CREATE TABLE l18_questions (
+CREATE TABLE IF NOT EXISTS l18_questions (
   id text PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 200),
   listing text NOT NULL CHECK (length(listing) BETWEEN 1 AND 200),
   watch text NOT NULL CHECK (length(watch) BETWEEN 1 AND 200),
@@ -12,35 +12,35 @@ CREATE TABLE l18_questions (
   revision integer NOT NULL CHECK (revision >= 1),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX l18_questions_public ON l18_questions (listing, watch, state, id);
+CREATE INDEX IF NOT EXISTS l18_questions_public ON l18_questions (listing, watch, state, id);
 
-CREATE TABLE l18_question_receipts (
+CREATE TABLE IF NOT EXISTS l18_question_receipts (
   operation text PRIMARY KEY CHECK (length(operation) BETWEEN 1 AND 200),
   binding text NOT NULL,
   result jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE l18_question_reports (
+CREATE TABLE IF NOT EXISTS l18_question_reports (
   operation text PRIMARY KEY CHECK (length(operation) BETWEEN 1 AND 200),
   question text NOT NULL REFERENCES l18_questions (id),
   reporter text NOT NULL,
   reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 2000),
   created_at timestamptz NOT NULL
 );
-CREATE INDEX l18_question_reports_reporter ON l18_question_reports (question, reporter);
-CREATE INDEX l18_question_reports_recent ON l18_question_reports (question, created_at DESC, operation DESC);
+CREATE INDEX IF NOT EXISTS l18_question_reports_reporter ON l18_question_reports (question, reporter);
+CREATE INDEX IF NOT EXISTS l18_question_reports_recent ON l18_question_reports (question, created_at DESC, operation DESC);
 
-CREATE TABLE l18_question_appeals (
+CREATE TABLE IF NOT EXISTS l18_question_appeals (
   operation text PRIMARY KEY CHECK (length(operation) BETWEEN 1 AND 200),
   question text NOT NULL REFERENCES l18_questions (id),
   actor text NOT NULL,
   reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 2000),
   created_at timestamptz NOT NULL
 );
-CREATE INDEX l18_question_appeals_recent ON l18_question_appeals (question, created_at DESC, operation DESC);
+CREATE INDEX IF NOT EXISTS l18_question_appeals_recent ON l18_question_appeals (question, created_at DESC, operation DESC);
 
-CREATE TABLE l18_question_audit (
+CREATE TABLE IF NOT EXISTS l18_question_audit (
   operation text PRIMARY KEY CHECK (length(operation) BETWEEN 1 AND 200),
   actor text NOT NULL,
   question text NOT NULL REFERENCES l18_questions (id),
@@ -48,7 +48,7 @@ CREATE TABLE l18_question_audit (
   created_at timestamptz NOT NULL
 );
 
-CREATE TABLE l18_question_outbox (
+CREATE TABLE IF NOT EXISTS l18_question_outbox (
   operation text PRIMARY KEY CHECK (length(operation) BETWEEN 1 AND 200),
   payload jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
