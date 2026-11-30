@@ -9,6 +9,7 @@ import { getLocale, getPublicPath } from '@/shell/locale';
 import { FoundationProviders } from '@/shell/foundation/providers';
 import { ShellBoundary } from '@/shell/shell-boundary';
 import { navigation } from '@/registry-loader';
+import { DemoLab } from '@/features/lab/demo-lab';
 import './globals.css';
 const lexendDeca = localFont({ src: './fonts/lexend-deca.ttf', variable: '--font-lexend-deca', weight: '100 900', display: 'swap', adjustFontFallback: false, fallback: [] });
 const arabic = localFont({ src: './fonts/noto-sans-arabic.ttf', variable: '--font-arabic', weight: '100 900', display: 'swap', preload: false });
@@ -30,5 +31,5 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const path = await getPublicPath();
-  return <html lang={locale} dir={direction(locale)} data-theme={theme} className={[lexendDeca.variable, arabic.variable].join(' ')}><SiteHead locale={locale} theme={theme}/><body><ThemeProvider initialTheme={theme}><FoundationProviders locale={locale}><ShellBoundary serverPath={path} locale={locale} entries={navigation}>{children}</ShellBoundary></FoundationProviders></ThemeProvider></body></html>;
+  return <html lang={locale} dir={direction(locale)} data-theme={theme} className={[lexendDeca.variable, arabic.variable].join(' ')}><SiteHead locale={locale} theme={theme}/><body><ThemeProvider initialTheme={theme}><FoundationProviders locale={locale}><ShellBoundary serverPath={path} locale={locale} entries={navigation}>{children}</ShellBoundary><DemoLab/></FoundationProviders></ThemeProvider></body></html>;
 }

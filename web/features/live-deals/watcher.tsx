@@ -9,6 +9,7 @@ import type { Session } from '@contracts/contracts-identity/accounts';
 import { popupFor, type Popup } from './messages';
 import { shelvesFor, sourcesFor, viewerOf, type Get } from './sources';
 import { memoryKey, restore, type Fresh } from './tracking';
+import { LIVE_POPUP_SHOWN, type LivePopupShown } from './popup-event';
 import { createWatch, keepWatching } from './watch';
 
 /** The pause between one pass ending and the next beginning. */
@@ -27,16 +28,19 @@ function watchDeals(session: Session, here: () => Here) {
   let saved: string | null = null;
   try { saved = sessionStorage.getItem(memory); } catch { /* No storage: this load starts afresh. */ }
   const seen = restore(saved);
-  const show = ({ key, state }: Fresh, popup: Popup) => shown.add(toast(popup.title, {
-    id: `live-deal:${key}:${state}`, description: popup.description, durationMs: SHOWN_MS,
-    action: {
-      label: popup.action,
-      run: () => {
-        void Promise.resolve(typeof popup.href === 'string' ? popup.href : popup.href())
-          .then(href => { if (!signal.aborted) here().push(`/${here().locale}${href}`); });
+  const show = ({ key, state, deal }: Fresh, popup: Popup) => {
+    window.dispatchEvent(new CustomEvent<LivePopupShown>(LIVE_POPUP_SHOWN, { detail: { kind: deal.kind } }));
+    return shown.add(toast(popup.title, {
+      id: `live-deal:${key}:${state}`, description: popup.description, durationMs: SHOWN_MS,
+      action: {
+        label: popup.action,
+        run: () => {
+          void Promise.resolve(typeof popup.href === 'string' ? popup.href : popup.href())
+            .then(href => { if (!signal.aborted) here().push(`/${here().locale}${href}`); });
+        },
       },
-    },
-  }));
+    }));
+  };
   /** One read's news is written together and shown in its own order. */
   const announce = async (fresh: Fresh[]) => {
     const written = await Promise.all(fresh.map(deal => popupFor(deal.deal, here().locale, get)));

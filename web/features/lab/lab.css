@@ -1,0 +1,86 @@
+@layer components {
+  /* The Lab sits above the page and below pop-up news. Its panel is dark in both themes. */
+  :where(.lab) {
+    --lab-ink: var(--bt-background);
+    --lab-ground: var(--bt-foreground);
+    --lab-soft: color-mix(in oklab, var(--lab-ink) 72%, var(--lab-ground));
+    --lab-edge: color-mix(in oklab, var(--lab-ink) 16%, var(--lab-ground));
+    --lab-gap: var(--bt-space-4);
+  }
+  :where([data-theme="dark"] .lab) {
+    --lab-ink: var(--bt-foreground);
+    --lab-ground: var(--bt-popover);
+  }
+
+  :where(.lab-launcher) {
+    position: fixed; z-index: var(--bt-layer-window);
+    inset-block-end: max(var(--lab-gap), env(safe-area-inset-bottom));
+    inset-inline-start: 50%; translate: -50% 0;
+  }
+  :where([dir="rtl"] .lab-launcher) { translate: 50% 0; }
+
+  :where(.lab-bar) {
+    position: fixed; z-index: var(--bt-layer-window);
+    inset-block-end: calc(max(var(--lab-gap), env(safe-area-inset-bottom)) + var(--bt-space-12));
+    inset-inline: 0; margin-inline: auto;
+    display: grid; gap: var(--bt-space-3);
+    inline-size: min(calc(100% - 2 * var(--lab-gap)), 46rem); max-block-size: 70dvh; overflow: auto;
+    padding: var(--bt-space-3) var(--bt-space-4);
+    border-radius: var(--bt-radius-xl); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-menu);
+  }
+  :where(.lab-bar-row) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bt-space-2); }
+  :where(.lab-bar-row .lab-close) { margin-inline-start: auto; }
+  :where(.lab-key) { display: flex; flex-wrap: wrap; align-items: end; gap: var(--bt-space-2); }
+  :where(.lab-key .bt-field) { flex: 1 1 16rem; }
+  :where(.lab-review) { display: grid; gap: var(--bt-space-3); }
+  :where(.lab-review-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--bt-space-3); margin: 0; padding: 0; list-style: none; }
+  :where(.lab-review-entry) { display: grid; align-content: start; gap: var(--bt-space-2); block-size: 100%; }
+  :where(.lab-review-entry h3) { margin: 0; font-size: var(--bt-text-body); font-weight: var(--bt-weight-strong); }
+
+  :where(.lab-panel) {
+    position: fixed; z-index: var(--bt-layer-window);
+    inset-block-end: max(var(--lab-gap), env(safe-area-inset-bottom)); inset-inline-start: var(--lab-gap);
+    display: grid; gap: var(--bt-space-3);
+    inline-size: min(calc(100% - 2 * var(--lab-gap)), 24rem); max-block-size: min(70dvh, 36rem); overflow: auto;
+    padding: var(--bt-space-4);
+    border-radius: var(--bt-radius-xl); background: var(--lab-ground); color: var(--lab-ink); box-shadow: var(--bt-shadow-dialog);
+  }
+  :where(.lab-panel-head) { display: flex; align-items: center; gap: var(--bt-space-2); }
+  :where(.lab-panel-head h2) { margin: 0; font-size: var(--bt-text-body); font-weight: var(--bt-weight-strong); }
+  :where(.lab-count) { color: var(--lab-soft); font-size: var(--bt-text-caption); font-variant-numeric: tabular-nums; }
+  :where(.lab-panel-head .lab-close) { margin-inline-start: auto; }
+  :where(.lab-line) { margin: 0; color: inherit; font-size: var(--bt-text-caption); line-height: var(--bt-leading-body); }
+  :where(.lab-panel .lab-line) { color: var(--lab-soft); }
+  :where(.lab-note) { margin: 0; font-size: var(--bt-text-caption); }
+  :where(.lab-seat) { margin: 0; font-size: var(--bt-text-caption); opacity: 0.8; }
+  :where(.lab-open) { display: grid; justify-items: start; gap: var(--bt-space-2); }
+
+  :where(.lab-steps) { display: grid; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
+  :where(.lab-step) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--bt-space-3); padding: var(--bt-space-2); border-radius: var(--bt-radius-lg); }
+  :where(.lab-step[data-state="now"]) { background: color-mix(in oklab, var(--lab-ink) 8%, var(--lab-ground)); }
+  :where(.lab-step h3) { margin: 0; font-size: var(--bt-text-caption); font-weight: var(--bt-weight-medium); line-height: var(--bt-leading-body); }
+  :where(.lab-step[data-state="later"] h3) { color: var(--lab-soft); }
+  :where(.lab-step-body) { display: grid; gap: var(--bt-space-2); min-inline-size: 0; }
+  :where(.lab-step-number, .lab-dots li) {
+    display: inline-grid; place-items: center; flex: none;
+    inline-size: var(--bt-space-6); block-size: var(--bt-space-6); border-radius: var(--bt-radius-pill);
+    box-shadow: inset 0 0 0 var(--bt-border-width) var(--lab-edge);
+    font-size: var(--bt-text-caption); font-variant-numeric: tabular-nums; line-height: 1;
+  }
+  :where(.lab-step-number svg) { inline-size: var(--bt-space-4); block-size: var(--bt-space-4); }
+  :where(.lab-step[data-state="now"] .lab-step-number, .lab-dots li[data-state="now"]) { background: var(--lab-ink); color: var(--lab-ground); box-shadow: none; }
+  :where(.lab-step[data-state="done"] .lab-step-number, .lab-dots li[data-state="done"]) { background: var(--bt-status-green); color: var(--bt-primary-foreground); box-shadow: none; }
+  :where(.lab-dots) { display: none; flex-wrap: wrap; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
+  :where(.lab-visually-hidden) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* On a phone the launcher moves to the top, under the bar of the page, and the panel shows
+     numbered dots and only the current step. */
+  @media (max-width: 850px) {
+    :where(.lab-launcher) { inset-block-end: auto; inset-block-start: calc(env(safe-area-inset-top) + var(--bt-space-16) + var(--bt-space-1)); }
+    :where(.lab-bar) { inset-block-end: auto; inset-block-start: calc(env(safe-area-inset-top) + var(--bt-space-16) + var(--bt-space-12)); max-block-size: 60dvh; }
+    :where(.lab-panel) { inset-block-end: calc(env(safe-area-inset-bottom) + var(--bt-space-16) + var(--bt-space-4)); inset-inline: var(--lab-gap); inline-size: auto; max-block-size: 50dvh; }
+    :where(.lab-dots) { display: flex; }
+    :where(.lab-dots li) { inline-size: var(--bt-space-5); block-size: var(--bt-space-5); }
+    :where(.lab-step:not([data-state="now"])) { display: none; }
+  }
+}
