@@ -58,11 +58,13 @@ function startMode(interactive: boolean): 'still' | 'ask' | 'live' {
  * starting it unasked there would hold up the rest of the page for seconds.
  * Without WebGL or on a slow connection the still stays.
  */
-export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '/watch3d/watch-three-quarter.png', angle = 'three-quarter', interactive = true, className }: {
+export function WatchViewer({ label, turnLabel, turnHint, parts, engraving = '', still = '/watch3d/watch-three-quarter.png', angle = 'three-quarter', interactive = true, className }: {
   /** What the picture shows, for screen readers and the still's alt text. */
   label: string;
   /** The phone button that loads the live model, for example "Turn the watch". */
   turnLabel?: string;
+  /** How to turn the live watch from the keyboard, read after the label, for example "use the arrow keys to turn it". */
+  turnHint?: string;
   /** Per-part colour and finish (see CASE_FINISHES for the case); a part with visible false is hidden. Changes apply live. */
   parts?: Partial<Record<WatchPart, PartFinish>>;
   /** Text engraved on the case back, up to three lines; show it with angle "back". Changes apply live. */
@@ -217,10 +219,10 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
   }, [mode, interactive, unasked]);
 
   return <div className={['bt-watch3d', className].filter(Boolean).join(' ')} data-ready={ready ? 'true' : undefined}>
-    <div className="bt-watch3d-view" ref={host} role="img" aria-label={label} tabIndex={mode === 'live' && interactive ? 0 : undefined}>
+    <div className="bt-watch3d-view" ref={host} role="img" aria-label={mode === 'live' && interactive && turnHint ? `${label}, ${turnHint}` : label} tabIndex={mode === 'live' && interactive ? 0 : undefined}>
       {!ready && <div className="bt-watch3d-still"><ImageFrame src={still} alt="" width={1024} height={1024} priority
         placeholder={<Watch className="bt-media-glyph" aria-hidden="true" />} /></div>}
     </div>
-    {mode === 'ask' && turnLabel && <div className="bt-watch3d-turn"><Button type="button" variant="outline" onClick={() => setAsked(true)}>{turnLabel}</Button></div>}
+    {mode === 'ask' && turnLabel && <div className="bt-watch3d-turn"><Button type="button" variant="outline" raised onClick={() => setAsked(true)}>{turnLabel}</Button></div>}
   </div>;
 }

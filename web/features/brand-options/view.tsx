@@ -177,7 +177,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   return <PageLayout className="bo-page">
     {header}
     <div className="bo-layout">
-      <figure className="bo-showcase"><div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} appearance={appearance}/></div><figcaption className="bo-note">{t.illustration}</figcaption></figure>
+      <figure className="bo-showcase"><div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} turnHint={t.turnHint} appearance={appearance}/></div><figcaption className="bo-note">{t.illustration}</figcaption></figure>
       <div className="bo-main">
       <Card className="bo-workbench">
         <section className="bo-binding" aria-label={t.brand}>

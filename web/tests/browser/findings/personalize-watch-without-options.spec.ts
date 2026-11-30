@@ -31,7 +31,7 @@ for(const {locale,theme} of PREFERENCES){
   // The still picture is served straight, without a language redirect in front of it.
   expect((await still).status()).toBe(200);
   const showcase=page.locator('.bo-showcase');
-  await expect(showcase.getByRole('img',{name:t.watchFace,exact:true})).toBeVisible();
+  await expect(showcase.getByRole('img',{name:t.watchFace})).toBeVisible();
   await expect(showcase.getByText(t.illustration,{exact:true})).toBeVisible();
   await expect(page.locator('.bo-options')).toHaveCount(0);
   const note=page.locator('.bo-awaiting .notice').first();
