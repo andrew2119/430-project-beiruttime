@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState, type ReactNode } from "react";
-import { BadgeCheck, Building2, Contact, History, Users } from "lucide-react";
+import { BadgeCheck, Building2, Contact, History, Users, Wallet } from "lucide-react";
 import { Button, ButtonLink, Input, RowSkeleton, Segmented, State } from "@beirut-time/ui/foundation";
 import { usePathname } from "next/navigation";
 import { PageHeader, PageFrame, PageBody } from "@/shell/foundation/page";
@@ -36,25 +36,31 @@ export function Workspace({
   intro: string;
   children: ReactNode;
 }) {
+  return (
+    <PageFrame>
+      <PageHeader title={title} count={intro} tabs={<BusinessTabs />} />
+      <PageBody><div className="business-content">{children}</div></PageBody>
+    </PageFrame>
+  );
+}
+/** The business pages' one tab row, or the operations tabs on an operator's page. */
+export function BusinessTabs() {
   const t = useCopy(),
     locale = useLocale();
   const pathname = usePathname().replace(/^\/(en|ar)(?=\/|$)/, "");
   const session = useSession();
+  const member = !!session?.principal.organization_grants?.some(grant => grant.roles.some(role => role === "dealer" || role === "brand"));
   const entries = [
     { id: "/business", label: t.tabDirectory, icon: Building2, visible: true },
     { id: "/business/contacts", label: t.tabContacts, icon: Contact, visible: !!session },
     { id: "/business/review-history", label: t.tabHistory, icon: History, visible: !!session },
     { id: "/business/membership", label: t.tabMembership, icon: Users, visible: !!session },
+    { id: "/business/payout-account", label: t.tabPayoutAccount, icon: Wallet, visible: member },
     { id: "/operations/verification", label: t.tabVerification, icon: BadgeCheck, visible: session?.principal.roles.includes("operator") || session?.principal.permissions.includes("identity.private-seller.review") },
   ].filter(item => item.visible).map(item => ({ ...item, href: `/${locale}${item.id}` }));
   const operating = pathname.startsWith("/operations/") && !!session?.principal.roles.includes("operator");
-  return (
-    <PageFrame>
-      <PageHeader title={title} count={intro} tabs={operating ? <OperationsTabs locale={locale} path={pathname} /> : <Segmented className="business-tabs" label={t.private} locale={locale} value={pathname}
-        options={entries.map(({ id, label, icon: Icon, href }) => ({ value: id, label, icon: <Icon />, href }))} />} />
-      <PageBody><div className="business-content">{children}</div></PageBody>
-    </PageFrame>
-  );
+  return operating ? <OperationsTabs locale={locale} path={pathname} /> : <Segmented className="business-tabs" label={t.private} locale={locale} value={pathname}
+    options={entries.map(({ id, label, icon: Icon, href }) => ({ value: id, label, icon: <Icon />, href }))} />;
 }
 export function Field({
   label,

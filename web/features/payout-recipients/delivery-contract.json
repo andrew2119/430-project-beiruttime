@@ -1,10 +1,22 @@
-{
-  "route": "/seller/payout-recipient",
-  "file": "web/app/(payout-recipients)/seller/payout-recipient/page.tsx",
-  "view": "web/features/payout-recipients/page.tsx",
-  "kind": "reads",
-  "reason": "A private seller's own payout recipient, read when the page opens; each change needs the current password and a fresh second-factor code.",
-  "content": "Current recipient, a change form with its second-factor step, and bilingual pending, denied and unavailable states.",
-  "read": "web/features/payout-recipients/read.ts#recipientRead",
-  "proof": "owed"
-}
+[
+  {
+    "route": "/seller/payout-recipient",
+    "file": "web/app/(payout-recipients)/seller/payout-recipient/page.tsx",
+    "view": "web/features/payout-recipients/page.tsx",
+    "kind": "reads",
+    "reason": "A private seller's own payout recipient, read when the page opens; each change needs the current password and a fresh second-factor code.",
+    "content": "Current recipient, a change form with its second-factor step, and bilingual pending, denied and unavailable states.",
+    "read": "web/features/payout-recipients/read.ts#recipientRead",
+    "proof": "owed"
+  },
+  {
+    "route": "/business/payout-account",
+    "file": "web/app/(payout-recipients)/business/payout-account/page.tsx",
+    "view": "web/features/payout-recipients/business.tsx",
+    "kind": "reads",
+    "reason": "The selected business's payout account, where its shop sales are released; only its owners read or change it, each change with the current password and a fresh second-factor code.",
+    "content": "Business tabs, a business picker when the person works for several, the current account, a change form with its second-factor step, and bilingual owner-only, pending and unavailable states.",
+    "read": "web/features/payout-recipients/read.ts#recipientRead",
+    "proof": "owed"
+  }
+]

@@ -155,6 +155,20 @@ it('lets a private seller read their own payout recipient', async () => {
   expect(upstream('orders')).toEqual([{ method: 'GET', path: '/v1/payout-recipients', authorization: 'Bearer buyer-session-token', language: null }]);
 });
 
+it('reads and saves a business payout account under the selected business', async () => {
+  principal(['buyer', 'dealer']);
+  const business = { ...saved, organization_id: 'shop-1' };
+  services.orders.mockImplementation(async () => Response.json(business));
+  const answer = await recipientRead({ ...recipientScope, organization: 'shop-1' }).ask(new AbortController().signal);
+  expect(answer).toEqual(business);
+  const headers = { Authorization: 'Bearer buyer-session-token', Origin: 'https://beirut.test', 'Content-Type': 'application/json' };
+  expect((await fetch(`${recipients}?organization_id=shop-1`, { method: 'POST', headers, body: '{}' })).status).toBe(200);
+  expect(upstream('orders')).toEqual([
+    { method: 'GET', path: '/v1/payout-recipients?organization_id=shop-1', authorization: 'Bearer buyer-session-token', language: null },
+    { method: 'POST', path: '/v1/payout-recipients?organization_id=shop-1', authorization: 'Bearer buyer-session-token', language: null },
+  ]);
+});
+
 it('refuses a payout recipient read to a buyer without reaching orders', async () => {
   principal(['buyer']);
   await expect(recipientRead(recipientScope).ask(new AbortController().signal)).rejects.toMatchObject({ status: 403, code: 'forbidden' });
