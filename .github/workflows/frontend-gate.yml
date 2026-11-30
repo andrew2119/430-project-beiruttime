@@ -7,7 +7,7 @@ name: Frontend gate
 # that pull requests are waiting for.
 on:
   push:
-    branches: [main, bt/frontend-gate]
+    branches: [main]
     paths: ['web/**', 'packages/**', 'services/**', 'demo/**', 'pnpm-lock.yaml', '.github/**']
   workflow_dispatch:
 
@@ -70,7 +70,6 @@ jobs:
   browsers:
     name: browser specs (${{ matrix.engine }} ${{ matrix.shard }}/${{ matrix.of }})
     needs: build
-    if: github.ref_name != 'bt/frontend-gate'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     strategy:
