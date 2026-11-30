@@ -50,19 +50,10 @@
       "web/features/buy-now/watch-slot.tsx": {
         "root-import": 1
       },
-      "web/features/discovery/history.tsx": {
-        "root-import": 1
-      },
       "web/features/discovery/seller-view.tsx": {
         "root-import": 1
       },
-      "web/features/discovery/styles.css": {
-        "family-redraw": 4
-      },
       "web/features/listing-editor/components.tsx": {
-        "root-import": 1
-      },
-      "web/features/listing-editor/credits.tsx": {
         "root-import": 1
       },
       "web/features/listing-editor/dashboard.tsx": {
@@ -74,120 +65,23 @@
       "web/features/listing-editor/list-view.tsx": {
         "root-import": 1
       },
-      "web/features/listing-editor/row-skeleton.tsx": {
-        "root-import": 1
-      },
-      "web/features/live-bids/live-auction.tsx": {
-        "root-import": 1
-      },
-      "web/features/message-photos/view.tsx": {
-        "flat-action": 12
-      },
-      "web/features/minimum-offers/view.tsx": {
-        "flat-action": 4
-      },
-      "web/features/movement-option/offering.tsx": {
-        "flat-action": 7
-      },
-      "web/features/movement-option/view.tsx": {
-        "flat-action": 10
-      },
-      "web/features/order-timeline/view.tsx": {
-        "flat-action": 8
-      },
-      "web/features/passports/view.tsx": {
-        "flat-action": 1
-      },
       "web/features/pricing/assessed-page.tsx": {
-        "flat-action": 5,
         "root-import": 1
-      },
-      "web/features/quality/view.tsx": {
-        "flat-action": 7
-      },
-      "web/features/reduction/view.tsx": {
-        "flat-action": 6
-      },
-      "web/features/refunds/view.tsx": {
-        "flat-action": 7
-      },
-      "web/features/releases/view.tsx": {
-        "flat-action": 13
-      },
-      "web/features/repair-quotes/repair-page.tsx": {
-        "flat-action": 8
       },
       "web/features/request-drafts/request-drafts.tsx": {
-        "flat-action": 17,
         "root-import": 1
       },
       "web/features/request-drafts/submission.tsx": {
-        "flat-action": 7,
         "root-import": 1
-      },
-      "web/features/resale-records/view.tsx": {
-        "flat-action": 2
-      },
-      "web/features/returns/returns.tsx": {
-        "flat-action": 2
-      },
-      "web/features/service-directory/auth-action.tsx": {
-        "flat-action": 2
-      },
-      "web/features/service-directory/availability.tsx": {
-        "flat-action": 1
-      },
-      "web/features/service-directory/maintenance.tsx": {
-        "flat-action": 3
-      },
-      "web/features/service-history/view.tsx": {
-        "flat-action": 7
-      },
-      "web/features/similar-watches/view.tsx": {
-        "flat-action": 6
-      },
-      "web/features/transaction-email/page.tsx": {
-        "flat-action": 11
-      },
-      "web/features/transaction-email/record.tsx": {
-        "flat-action": 1
       },
       "web/features/withdrawal/page.tsx": {
-        "flat-action": 12,
         "root-import": 1
       },
-      "web/internal/components/basic-cases.tsx": {
-        "flat-action": 12
-      },
-      "web/internal/components/client.tsx": {
-        "flat-action": 1
-      },
-      "web/internal/components/data-cases.tsx": {
-        "flat-action": 8
-      },
-      "web/internal/components/media-cases.tsx": {
-        "flat-action": 1
-      },
-      "web/internal/components/select-cases.tsx": {
-        "flat-action": 3
-      },
       "web/internal/components/surface-cases.tsx": {
-        "flat-action": 20
-      },
-      "web/internal/page/view.tsx": {
-        "flat-action": 2
-      },
-      "web/shell/foundation/about.tsx": {
-        "flat-action": 1
-      },
-      "web/shell/foundation/profile.tsx": {
-        "flat-action": 1
+        "flat-action": 8
       },
       "web/shell/foundation/shell.tsx": {
         "clickable-box": 1,
-        "flat-action": 1
-      },
-      "web/shell/foundation/updates.tsx": {
         "flat-action": 1
       },
       "web/shell/page-header.tsx": {
@@ -196,12 +90,6 @@
       "web/shell/pwa.tsx": {
         "flat-action": 2,
         "root-import": 1
-      },
-      "web/shell/settings.tsx": {
-        "flat-action": 1
-      },
-      "web/shell/theme-switch.tsx": {
-        "flat-action": 1
       },
       "web/styles/mobile.css": {
         "dashed-button": 1

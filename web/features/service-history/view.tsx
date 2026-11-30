@@ -54,17 +54,17 @@ function HistoryContent({fingerprint}:{fingerprint:string}) {
     <form className="history-form" onSubmit={event=>{event.preventDefault();if(locked)return;const valid=validSelection(watch,revision);setInvalid(!valid);if(valid){setSelected([]);setPublication(null);setSelection({watch,revision:Number(revision),page:0,operation:crypto.randomUUID()});}}}>
       <Input label={t.watch} value={watch} onValueChange={setWatch} required/>
       <Input label={t.revision} inputMode="numeric" value={revision} onValueChange={setRevision} required/>
-      <Button type="submit" disabled={!fingerprint||locked}>{t.open}</Button>
+      <Button raised type="submit" disabled={!fingerprint||locked}>{t.open}</Button>
     </form>
     {invalid&&<p role="alert">{t.invalid}</p>}
     {selection&&<p className="history-reference">{t.reference}: <bdi>{selection.operation}</bdi></p>}
     {selection&&result.isPending&&fingerprint&&<><State kind="loading" title={t.title} body={t.loading}/><RowSkeleton/></>}
     {state&&state!=='ready'&&<State kind={state==='pending'?'loading':'error'} title={t.title} body={t[state]}>
-      {state==='stale'&&data?<Button onClick={()=>{setRevision(String(data.revision));move(0,data.revision);}}>{t.current}</Button>:state!=='denied'&&<Button onClick={()=>void result.refetch()}>{t.retry}</Button>}
+      {state==='stale'&&data?<Button raised onClick={()=>{setRevision(String(data.revision));move(0,data.revision);}}>{t.current}</Button>:state!=='denied'&&<Button raised onClick={()=>void result.refetch()}>{t.retry}</Button>}
       <a href={`/${locale}/account`}>{t.account}</a>
       <a href={`/${locale}/inbox`}>{t.support}</a>
     </State>}
-    {publication&&<State kind={locked?'loading':publication.state==='ready'?'empty':'error'} title={t.publish} body={publication.state==='ready'?t.published:locked?t.publishing:t[publication.state]}><bdi>{publication.operation_id}</bdi><a href={`/${locale}/inbox`}>{t.support}</a>{locked&&<Button onClick={()=>void publish()}>{t.retry}</Button>}</State>}
+    {publication&&<State kind={locked?'loading':publication.state==='ready'?'empty':'error'} title={t.publish} body={publication.state==='ready'?t.published:locked?t.publishing:t[publication.state]}><bdi>{publication.operation_id}</bdi><a href={`/${locale}/inbox`}>{t.support}</a>{locked&&<Button raised onClick={()=>void publish()}>{t.retry}</Button>}</State>}
     {data?.state==='ready'&&<section aria-label={t.title}>
       <p>{t.total}: {formatNumber(data.total,locale)}</p>
       {data.total===0&&<State title={t.title} body={t.empty}/>}
@@ -76,9 +76,9 @@ function HistoryContent({fingerprint}:{fingerprint:string}) {
         <p>{t.aftercare}</p>
       </Card>)}
       <p>{t.withdraw}</p><p>{t.selected}: {formatNumber(selected.length,locale)}</p>
-      <Button onClick={()=>void publish()}>{locked?t.retry:t.publish}</Button>
+      <Button raised onClick={()=>void publish()}>{locked?t.retry:t.publish}</Button>
 
-      <nav className="history-pagination" aria-label={t.title}><Button disabled={data.page===0} onClick={()=>move(data.page-1)}>{t.previous}</Button><Button disabled={(data.page+1)*data.page_size>=data.total} onClick={()=>move(data.page+1)}>{t.next}</Button></nav>
+      <nav className="history-pagination" aria-label={t.title}><Button raised disabled={data.page===0} onClick={()=>move(data.page-1)}>{t.previous}</Button><Button raised disabled={(data.page+1)*data.page_size>=data.total} onClick={()=>move(data.page+1)}>{t.next}</Button></nav>
     </section>}
   </PageFrame>;
 }

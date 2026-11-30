@@ -102,10 +102,10 @@ function QualityContent({context,state,submit,reload,readPage}: QualityPorts) {
   }
   return <PageFrame><PageHeader title={t.title} count={t.intro}/>
     {(state !== 'ready' || !context || !validContext(context)) && <State title={t.title} kind={state==='loading'?'loading':state==='denied'?'error':'empty'} body={t[state==='ready'?'unavailable':state]}>
-      {state!=='loading'&&<Button onClick={reload}>{t.retry}</Button>}
+      {state!=='loading'&&<Button raised onClick={reload}>{t.retry}</Button>}
     </State>}
     {status === 'denied' && <State title={t.title} kind="error" body={t.denied}>
-      <Button onClick={reload}>{t.reload}</Button>
+      <Button raised onClick={reload}>{t.reload}</Button>
     </State>}
     {status !== 'denied' && context && validContext(context) && <form aria-busy={state !== 'ready' || pageBusy} onSubmit={event=>{event.preventDefault();void save();}}>
       <p>{t.actual}</p>
@@ -127,13 +127,13 @@ function QualityContent({context,state,submit,reload,readPage}: QualityPorts) {
         </div>)}
       </Card>)}
       <p>{formatNumber(Math.min(page*5+visibleIds.length,total),locale)} / {formatNumber(total,locale)}</p>
-      <Button type="button" disabled={state!=='ready'||pageBusy||page===0} onClick={()=>void changePage(page-1)}>{t.previous}</Button>
-      <Button type="button" disabled={state!=='ready'||pageBusy||(page+1)*5>=total} onClick={()=>void changePage(page+1)}>{t.next}</Button>
-      {pageError&&<State title={t.title} body={t.unavailable} kind="error"><Button type="button" onClick={()=>void changePage(page+1)}>{t.retry}</Button></State>}
+      <Button raised type="button" disabled={state!=='ready'||pageBusy||page===0} onClick={()=>void changePage(page-1)}>{t.previous}</Button>
+      <Button raised type="button" disabled={state!=='ready'||pageBusy||(page+1)*5>=total} onClick={()=>void changePage(page+1)}>{t.next}</Button>
+      {pageError&&<State title={t.title} body={t.unavailable} kind="error"><Button raised type="button" onClick={()=>void changePage(page+1)}>{t.retry}</Button></State>}
       {status!=='idle'&&<State title={t.title} body={t[status]} kind={status==='pending'?'loading':status==='rejected'?'error':'empty'}/>}
       {operationId&&<p>{t.operation}: <bdi>{operationId}</bdi></p>}
-      {['rework','denied','stale','unavailable'].includes(status)&&<Button type="button" onClick={reload}>{t.reload}</Button>}
-      <Button type="submit" disabled={(status==='unavailable'&&!retryReady)||state!=='ready'||busy||!allComplete||(status!=='idle'&&status!=='pending'&&status!=='unavailable'&&status!=='rejected')} aria-busy={busy}>{status==='pending'||status==='unavailable'?t.retry:t.save}</Button>
+      {['rework','denied','stale','unavailable'].includes(status)&&<Button raised type="button" onClick={reload}>{t.reload}</Button>}
+      <Button raised type="submit" disabled={(status==='unavailable'&&!retryReady)||state!=='ready'||busy||!allComplete||(status!=='idle'&&status!=='pending'&&status!=='unavailable'&&status!=='rejected')} aria-busy={busy}>{status==='pending'||status==='unavailable'?t.retry:t.save}</Button>
     </form>}
   </PageFrame>;
 }
