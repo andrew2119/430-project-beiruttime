@@ -64,7 +64,7 @@ export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{q
  const locked=save.isPending||uncertain;
  return <Card className="l14-stack">
   <div className="l14-row"><h2 className="bt-heading">{quote.kind==='brand'?t.brandQuotes:t.repairQuotes}</h2><Badge tone={tone(status)}>{status==='expired_return_held'?t.repairExpired:t[status]}</Badge></div>
-  <p className="bt-text l14-terms">{quote.diagnosis}</p>
+  <p className="bt-text l14-terms"><bdi>{quote.diagnosis}</bdi></p>
   <ul className="l14-lines">{quote.lines.map(line=><li className="l14-line" key={line.id}>
    <Checkbox label={`${line.label} · ${line.mandatory?t.mandatory:t.optional}`} checked={selected.includes(line.id)} disabled={!canDecide||line.mandatory||locked} onCheckedChange={checked=>{setConsent(false);setSelected(current=>checked?[...current,line.id]:current.filter(id=>id!==line.id));}}/>
    <div className="l14-row"><span className="l14-copy">{line.kind==='part'?t.parts:t.labor}</span><bdi dir="ltr">{money(line.amount_minor,quote.currency,locale)}</bdi></div>
@@ -77,10 +77,10 @@ export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{q
    <p className="l14-copy">{t.assessment}: <bdi dir="ltr">{money(quote.assessment_fee_minor,quote.currency,locale)}</bdi></p>
   </div>:<AmountReview amounts={quote.decision?.amounts&&status==='accepted'?quote.decision.amounts:totals} currency={quote.currency} policyRevision={quote.policy.revision}/>}
   <p className="bt-text">{t.disclosedReturn}: <bdi dir="ltr">{money(quote.return_fee_minor,quote.currency,locale)}</bdi></p>
-  <h3 className="bt-heading">{t.warranty}</h3><p className="bt-text l14-terms">{quote.warranty_terms}</p>
-  <h3 className="bt-heading">{t.modifications}</h3><p className="bt-text l14-terms">{quote.modification_terms}</p>
+  <h3 className="bt-heading">{t.warranty}</h3><p className="bt-text l14-terms"><bdi>{quote.warranty_terms}</bdi></p>
+  <h3 className="bt-heading">{t.modifications}</h3><p className="bt-text l14-terms"><bdi>{quote.modification_terms}</bdi></p>
   <p className="bt-text">{t.indicative}: <bdi dir="ltr">{money(quote.indicative_min_minor,quote.currency,locale)} - {money(quote.indicative_max_minor,quote.currency,locale)}</bdi></p>
-  <p className="bt-text l14-terms">{quote.indicative_basis}</p>
+  <p className="bt-text l14-terms"><bdi>{quote.indicative_basis}</bdi></p>
   <p className="bt-text">{t.days}: <bdi dir="ltr">{quote.lead_time_days}</bdi></p>
   {status==='accepted'?<p className="l14-copy">{t.frozenEconomics}</p>:<p className="l14-copy">{t.expires}: <bdi>{expiry(quote.expires_at,locale)}</bdi></p>}
   <p className="l14-copy">{quote.policy.revision===2?t.jobFeeTerms:t.legacyReadonly}</p>
@@ -120,7 +120,7 @@ export function Issue({kind,contextQuery,suffix,onSaved,commands,commandId}:{kin
  if(context.error instanceof ApiError&&[401,403].includes(context.error.status))return <QuoteFailure error={context.error} retry={()=>void context.refetch()}/>;
  return <Card className="l14-stack"><h2 className="bt-heading">{t.issue}</h2>
   {context.isPending?<QuoteLoading/>:context.data&&<form className="l14-form" onSubmit={event=>{event.preventDefault();save.mutate();}}><fieldset disabled={save.isPending||uncertain} className="l14-fieldset">
-   <p className="bt-text l14-terms">{context.data.diagnosis}</p>
+   <p className="bt-text l14-terms"><bdi>{context.data.diagnosis}</bdi></p>
    <p className="l14-copy">{t.usdAmount} · {t.validFor}</p>
    {context.data.lines.map(line=>amount(line.id,line.label))}
    <div className="l14-pair">{amount('assessment',t.assessment)}{amount('returnFee',t.returnFee)}{amount('min',`${t.indicative} · ${t.minimum}`)}{amount('max',`${t.indicative} · ${t.maximum}`)}<Input name="quote-lead" label={t.days} required inputMode="numeric" autoComplete="off" value={fields.lead??''} onValueChange={set('lead')}/></div>

@@ -1,1 +1,0 @@
-{"version":1,"id":"L18.transaction-reviews","dependencies":["fastapi","asyncpg","httpx","PyJWT"],"routes":["api.py:router"],"workers":["api.py:run"],"migrations":["migrations/L18_0001_transaction_reviews.sql"]}
