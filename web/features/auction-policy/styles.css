@@ -1,14 +1,23 @@
-.auction-policy-page,.auction-policy-panel,.auction-policy-item { min-inline-size:0; }
-.auction-policy-page .pg-list,.auction-policy-item,.auction-policy-form { display:grid; gap:var(--ds-space-3); }
+.auction-policy-panel,.auction-policy-item { min-inline-size:0; }
+.auction-policy-item,.auction-policy-form { display:grid; gap:var(--ds-space-3); }
 .auction-policy-panel { display:grid; gap:var(--ds-space-3); overflow-wrap:anywhere; }
 .auction-policy-row,.auction-policy-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--ds-space-3); flex-wrap:wrap; }
 .auction-policy-actions { justify-content:flex-start; }
-.auction-policy-panel h2,.auction-policy-panel p { margin:0; }
+.auction-policy-item>h2,.auction-policy-item>p,.auction-policy-panel h2,.auction-policy-panel h3,.auction-policy-panel p { margin:0; }
 /* The panel grid already spaces its rows, so the shared card head adds no gap or height of its own. */
 .auction-policy-panel>.bt-card-head { min-block-size:0; margin-block-end:0; }
 .auction-policy-panel dl { display:grid; gap:var(--ds-space-2); }
 .auction-policy-panel dl>div { display:flex; flex-wrap:wrap; gap:var(--ds-space-2); justify-content:space-between; }
 .auction-policy-panel dd { margin:0; }
+/* The shared rules sit side by side where there is room, each title above its text. */
+.auction-policy-how dl { margin:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--bt-window-read) / 2)),1fr)); gap:var(--bt-space-4); }
+.auction-policy-how dt { color:var(--bt-foreground); font-size:var(--bt-text-card-title); font-weight:var(--bt-weight-heavy); letter-spacing:var(--bt-tracking-card-title); line-height:var(--bt-leading-heading); overflow-wrap:anywhere; }
+[lang="ar"] .auction-policy-how dt { letter-spacing:0; }
+.auction-policy-how dl>div { display:grid; gap:var(--bt-space-1); align-content:start; }
+/* Cards in one row share a height, so their actions line up along the bottom. */
+.auction-policy-panel.auction-policy-card { display:flex; flex-direction:column; block-size:100%; }
+.auction-policy-card dl { margin:0; }
+.auction-policy-card .auction-policy-actions { margin-block-start:auto; }
 .auction-policy-form fieldset { border:0; padding:0; margin:0; display:grid; gap:var(--ds-space-3); grid-template-columns:repeat(2,minmax(0,1fr)); }
 .auction-policy-form label { display:grid; min-inline-size:0; gap:var(--ds-space-2); }
 @media(max-width:850px) { .auction-policy-form fieldset { grid-template-columns:minmax(0,1fr); } }

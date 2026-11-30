@@ -2,15 +2,15 @@ import { normalizeDigits } from '@beirut-time/i18n';
 import type { AuctionRead } from '@contracts/contracts-catalog/discovery';
 import { formatAmount, formatNumber } from '@beirut-time/ui/foundation';
 import { displayedPrice } from '../live-bids/projection';
-export const fields = ['q','brand','model','location','min_price','max_price','currency','sale_mode','sort','cursor'] as const;
+export const fields = ['q','brand','model','location','min_price','max_price','currency','sale_mode','sort','view','cursor'] as const;
 export type SearchField = typeof fields[number];
 export type SearchState = Record<SearchField, string>;
-export const defaults: SearchState = { q:'',brand:'',model:'',location:'',min_price:'',max_price:'',currency:'USD',sale_mode:'',sort:'newest',cursor:'' };
+export const defaults: SearchState = { q:'',brand:'',model:'',location:'',min_price:'',max_price:'',currency:'USD',sale_mode:'',sort:'newest',view:'',cursor:'' };
 export const saleModes = ['','fixed','auction','offer'] as const;
 export const sorts = ['newest','ending_soon','price_asc','price_desc'] as const;
 // The server's own bounds, so a typed or linked value never reaches it out of range.
-const choices: Partial<Record<SearchField, readonly string[]>> = { sale_mode:saleModes, sort:sorts, currency:['USD'] };
-export const fieldLengths: Record<SearchField, number> = { q:160,brand:100,model:160,location:160,min_price:200,max_price:200,currency:3,sale_mode:16,sort:16,cursor:1024 };
+const choices: Partial<Record<SearchField, readonly string[]>> = { sale_mode:saleModes, sort:sorts, currency:['USD'], view:['','all'] };
+export const fieldLengths: Record<SearchField, number> = { q:160,brand:100,model:160,location:160,min_price:200,max_price:200,currency:3,sale_mode:16,sort:16,view:3,cursor:1024 };
 const queryWords = 8;
 const tooWordy = (field: SearchField, value: string) => field === 'q' && value.split(/\s+/).filter(Boolean).length > queryWords;
 const usable = (field: SearchField, value: string) => value.length <= fieldLengths[field] && !tooWordy(field, value) && (!choices[field] || choices[field]!.includes(value));
@@ -84,7 +84,8 @@ export function searchRangeError(state: SearchState): boolean {
 export function requestSearch(state: SearchState): string {
   if (searchRangeError(state)) throw new RangeError('Invalid dollar range');
   const params = new URLSearchParams(writeSearch(state));
-  params.delete('min_price'); params.delete('max_price');
+  // `view` only says which face of the page to draw; the server never sees it.
+  params.delete('min_price'); params.delete('max_price'); params.delete('view');
   for (const [field, value] of [['min_minor',state.min_price],['max_minor',state.max_price]]) {
     const minor = dollarsToMinor(value);
     if (minor) params.set(field, minor);
@@ -136,4 +137,13 @@ export function sellerLine(seller: {kind:string; display_name:string}, t: Record
   if (seller.kind === 'dealer') return fill(t.sellerDealer, {name:seller.display_name});
   if (seller.kind === 'brand') return fill(t.sellerBrand, {name:seller.display_name});
   return t.sellerPrivate;
+}
+
+/**
+ * One plain line on what was checked: the independent inspection for a private seller, the onboarding for a business.
+ * A private watch with no recorded result says so plainly; it never reads as a pass or as a broken page.
+ */
+export function assuranceLine(assurance: {kind:'private_inspection'|'official_business'; status:string}, t: Record<string,string>): string {
+  if (assurance.kind === 'official_business') return assurance.status === 'onboarded' ? t.official : t.assuranceUnavailable;
+  return ({pending:t.pending, passed:t.passed, failed:t.failed, inconclusive:t.inconclusive} as Record<string,string>)[assurance.status] ?? t.inspectionNone;
 }
