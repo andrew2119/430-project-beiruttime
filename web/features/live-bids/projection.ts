@@ -1,4 +1,5 @@
 import type { AuctionSnapshot } from '@contracts/contracts-catalog/discovery';
+import { formatNumber } from '@beirut-time/ui/foundation';
 // HTTP snapshots are canonical. Poll gaps never become invented bids.
 export function reconcileSnapshot(current: AuctionSnapshot|null, next: AuctionSnapshot): AuctionSnapshot|null {
   if(!Number.isSafeInteger(next.revision)||!Number.isSafeInteger(next.last_sequence)||!Number.isSafeInteger(next.end_version)||next.revision<1||next.last_sequence<0||next.end_version<1||!Number.isFinite(Date.parse(next.server_time))||!Number.isFinite(Date.parse(next.ends_at))) return null;
@@ -21,7 +22,8 @@ export function secondsRemaining(endsAt: string, clock: ServerClock, monotonicNo
   const authoritativeNow=clock.serverMs+Math.max(0,clock.roundTripMs)/2+Math.max(0,monotonicNow-clock.receivedAt);
   return Math.max(0,Math.ceil((Date.parse(endsAt)-authoritativeNow)/1000));
 }
-export function countdown(seconds: number): string {
+/** Hours, minutes and seconds left, two digits each, in the digits the page's prices use. */
+export function countdown(seconds: number, locale: 'en'|'ar'): string {
   const hours=Math.floor(seconds/3600), minutes=Math.floor((seconds%3600)/60), remainder=seconds%60;
-  return `${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(remainder).padStart(2,'0')}`;
+  return [hours,minutes,remainder].map(part=>formatNumber(part,locale,{minimumIntegerDigits:2,useGrouping:false})).join(':');
 }
