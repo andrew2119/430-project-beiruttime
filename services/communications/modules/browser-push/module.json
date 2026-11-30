@@ -15,7 +15,7 @@
   "migrations": [
     "migrations/L20_0001_browser_push.sql"
   ],
-  "workers": [
-    "workers.py:deliver"
-  ]
+  "hooks": {
+    "browser-push.pass.v1": "workers.py:delivery_pass"
+  }
 }

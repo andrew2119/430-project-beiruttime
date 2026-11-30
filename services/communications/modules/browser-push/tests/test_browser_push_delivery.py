@@ -245,11 +245,10 @@ def test_missing_configuration_stays_off():
                    {**environ, 'BT_PUSH_APPLICATION_SERVER_KEY': foreign['BT_PUSH_APPLICATION_SERVER_KEY']},
                    {**environ, 'BT_PUSH_VAPID_PRIVATE_KEY': 'not-a-key'}):
         assert WebPush.from_environment(allowed, hosts, environ=broken) is None
-    # This process has no sending key, so the host composed no sender and the worker only waits.
+    # This process has no sending key, so the host composed no sender and the pass does nothing.
     assert loaded.load('mount.py:sender') is None
-    stop = asyncio.Event()
-    stop.set()
-    asyncio.run(loaded.load('workers.py:deliver')(None, stop))
+    seconds, work, _log = loaded.load('workers.py:delivery_pass')(None)
+    assert seconds == 3600 and asyncio.run(work()) is None
 
 
 @pytest.mark.asyncio

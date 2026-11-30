@@ -4,11 +4,10 @@ Each notice, device and binding revision is one delivery with a stable key and a
 counted durably by the service. Waits between attempts live only in this process: after a restart a
 waiting delivery may try once sooner, never more than its three times.
 """
-import asyncio
+import logging
 import os
 import time
 from datetime import datetime, timezone
-import asyncpg
 from .mount import ALERT_KINDS, ALERT_WINDOW, Admission, sender, service
 from .postgres import CURRENT_POOL
 from .service import Denied, Pending
@@ -60,19 +59,17 @@ class Schedule:
         return outcomes
 
 
-async def deliver(app, stop):
+def delivery_pass(app):
+    """The device-alert pass, run by the saved lists worker because a service supervises at most eight."""
+    log = logging.getLogger('communications.browser-push')
     # Without the sending key pair, or the service key Identity admits, delivery stays off.
     if sender is None or not os.environ.get('BT_SERVICE_AUTH_PRIVATE_KEY'):
-        await stop.wait()
-        return
+        async def off():
+            return None
+        return 3600, off, log
     schedule = Schedule(service)
-    while not stop.is_set():
-        try:
-            await schedule.once(app)
-        except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError):
-            # The next pass reads the same durable rows again.
-            pass
-        try:
-            await asyncio.wait_for(stop.wait(), timeout=2)
-        except TimeoutError:
-            pass
+
+    async def due():
+        # A failed pass reads the same durable rows again on the next turn.
+        await schedule.once(app)
+    return 2, due, log
