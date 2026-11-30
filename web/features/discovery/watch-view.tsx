@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, ButtonLink, Card, State, formatNumber } from '@beirut-time/ui/foundation';
+import { Badge, Button, ButtonLink, Card, State, formatNumber, placeName as placeInLocale } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
@@ -60,7 +60,7 @@ export default function WatchView({id}:{id:string}) {
   const assuranceTitle=assuranceLine(assurance,t);
   const assuranceBody=assurance.kind!=='official_business'?t.privateBody:assurance.status==='onboarded'?t.officialBody:t.officialUnknownBody;
   const ways=watch.sale_mode==='auction'?[t.wayAuction]:watch.sale_mode==='offer'?[t.wayOffer]:[t.wayBuyNow,t.wayOffer];
-  const city=placeName(watch.location);
+  const city=placeInLocale(placeName(watch.location),locale,'');
   const price=watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):t.listingPriceUnstated;
   const available=watch.sale_state==='available';
   const mode=t[watch.sale_mode];
@@ -86,11 +86,11 @@ export default function WatchView({id}:{id:string}) {
             {available&&<ul className="discovery-buy-ways">{ways.map(way=><li key={way}>{way}</li>)}</ul>}
             {watch.sale_mode==='auction'&&<p><Link className="discovery-text-link discovery-link-target" href={`/${locale}/auction-policy?listing_id=${encodeURIComponent(watch.id)}`}>{t.auctionRules}</Link></p>}
             <dl className="discovery-buy-facts">
-              <div><dt>{t.brand}</dt><dd dir="auto">{watch.brand}</dd></div>
-              <div><dt>{t.modelName}</dt><dd dir="auto">{watch.model}</dd></div>
-              <div className="discovery-buy-fact-wide"><dt>{t.condition}</dt><dd dir="auto">{watch.condition||t.notStated}</dd></div>
+              <div><dt>{t.brand}</dt><dd><bdi>{watch.brand}</bdi></dd></div>
+              <div><dt>{t.modelName}</dt><dd><bdi>{watch.model}</bdi></dd></div>
+              <div className="discovery-buy-fact-wide"><dt>{t.condition}</dt><dd><bdi>{watch.condition||t.notStated}</bdi></dd></div>
               {year&&<div><dt>{t.year}</dt><dd>{year}</dd></div>}
-              {city&&<div><dt>{t.city}</dt><dd dir="auto">{city}</dd></div>}
+              {city&&<div><dt>{t.city}</dt><dd><bdi>{city}</bdi></dd></div>}
               {sellerName&&<div><dt>{t.seller}</dt><dd>{sellerName}</dd></div>}
             </dl>
           </Card>
