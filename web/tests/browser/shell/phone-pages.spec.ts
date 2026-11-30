@@ -10,7 +10,7 @@ import { TRAY } from '../helpers/header-fold';
  * room back, and that the site installs and answers offline.
  */
 const PAGES = ['/watches', '/about', '/account', '/account/security', '/auction-policy', '/brand-quotes', '/business', '/business-intake', '/business/contacts', '/business/customizations',
-  '/business/job-changes', '/business/membership', '/business/review-history', '/business/work', '/buyer', '/buying', '/cancellations', '/care/cleaning', '/care/fit', '/care/reduction',
+  '/business/job-changes', '/business/membership', '/business/payout-account', '/business/review-history', '/business/work', '/buyer', '/buying', '/cancellations', '/care/cleaning', '/care/fit', '/care/reduction',
   '/checkout', '/consent', '/custom-requests', '/customize', '/help', '/image-credits', '/inbox', '/offers', '/operations/auction-exceptions', '/operations/audit',
   '/operations/dashboard', '/operations/inspections', '/operations/moderation', '/operations/verification', '/prices', '/questions', '/repair-quotes', '/sell', '/seller/auctions', '/seller/dashboard',
   '/seller/lifecycle', '/seller/listings', '/seller/payout-recipient', '/seller/verification', '/seller/withdrawals', '/services', '/settings'];
