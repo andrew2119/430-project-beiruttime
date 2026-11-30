@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { DocumentHost, Element } from '../../../tests/lanes/L16/L10/native-host';
+import { DocumentHost, Element } from '../../tests/native-host';
 
 // Only the request is replaced: the query client, its cache and the mounting are real.
 const state=vi.hoisted(()=>({locale:'en',asked:[] as unknown[][],answers:[] as unknown[]}));
