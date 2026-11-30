@@ -290,18 +290,18 @@ def current_view(record, request, binding):
     watch = optional_id(binding['watch_id'])
     buyer = optional_id(request['buyer_id'])
     qualified = optional_id(binding['assessor_id']) == assessor and record['claimant'] == assessor
-    current = (qualified and record['state'] == 'assessed' and request['id'] == record['subject_id']
-               and binding['request_id'] == record['subject_id']
-               and request['revision'] == record['request_revision'] == binding['request_revision']
+    assignment_current = (qualified and request['id'] == binding['request_id'] == record['subject_id']
+                          and request['revision'] == record['request_revision'] == binding['request_revision']
+                          and watch == record['watch_id'])
+    current = (assignment_current and record['state'] == 'assessed'
                and record['capability_revision'] == request['revision']
-               and watch == record['watch_id']
                and optional_id(request['brand_id']) == record['organization_id'])
     lines = scope_lines(record)
     return {'id': record['assessment_id'], 'revision': record['assessment_revision'],
             'request_id': record['subject_id'], 'request_revision': record['request_revision'],
             'organization_id': record['organization_id'], 'buyer_id': buyer, 'watch_id': record['watch_id'],
             'status': record['feasibility'],
-            'current': current, 'qualified': qualified, 'assignment_current': qualified,
+            'current': current, 'qualified': qualified, 'assignment_current': assignment_current,
             'assessor_id': assessor, 'assignment_revision': record['assignment_revision'],
             'capability_revision': record['capability_revision'], 'approver_id': approver,
             'approval_assignment_current': approver is not None and approver not in (assessor, buyer),

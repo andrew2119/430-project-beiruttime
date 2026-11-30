@@ -69,7 +69,7 @@ async def current(assessment_id: UUID, request: Request):
         facts = await request_facts(request, subject)
         async with pool.acquire(timeout=2) as conn:
             record = await record_body(conn, subject)
-        if record is None or record.get('assessment_id') != requested_id or facts is False:
+        if record is None or record.get('assessment_id') != requested_id:
             raise PublicError('not_found', 'No such current assessment.', status=404)
         if facts is None:
             raise rejected('unavailable')

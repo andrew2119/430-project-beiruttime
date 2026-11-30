@@ -22,6 +22,7 @@ ORG = '17000000-0000-4000-8000-000000000001'
 STAFF = '17000000-0000-4000-8000-000000000003'
 NEXT = '17000000-0000-4000-8000-000000000004'
 WATCH = '17000000-0000-4000-8000-000000000005'
+REPLACEMENT_WATCH = '17000000-0000-4000-8000-000000000009'
 APPROVER = '17000000-0000-4000-8000-000000000006'
 QUALITY = '17000000-0000-4000-8000-000000000007'
 BUYER = '17000000-0000-4000-8000-000000000008'
@@ -39,7 +40,9 @@ class Catalog:
         self.revision = 1
         self.assessor = STAFF
         self.approver = APPROVER
+        self.watch = WATCH
         self.down = False
+        self.missing_path = None
         self.invalid_json_path = None
         self.omitted_binding_field = None
         self.before_bindings = None
@@ -63,6 +66,8 @@ class Catalog:
                 return httpx.Response(503)
             claims = jwt.decode(token, KEY.public_key(), algorithms=['RS256'], audience='catalog', issuer=ISSUER)
             assert claims['type'] == 'service' and claims['sub'] == 'service-operations'
+            if path == self.missing_path:
+                return httpx.Response(404)
             if path == self.invalid_json_path:
                 return httpx.Response(200, content=b'{')
             subject = path.split('/')[4]
@@ -71,7 +76,7 @@ class Catalog:
                     before_bindings, self.before_bindings = self.before_bindings, None
                     await before_bindings()
                 body = {'request_id': subject, 'request_revision': self.revision, 'binding_revision': 2,
-                        'watch_id': WATCH, 'recovery_operator_id': None, 'assessor_id': self.assessor,
+                        'watch_id': self.watch, 'recovery_operator_id': None, 'assessor_id': self.assessor,
                         'approver_id': self.approver, 'quality_reviewer_id': QUALITY}
                 return httpx.Response(200, json={key: value for key, value in body.items()
                                                  if key != self.omitted_binding_field})
@@ -188,11 +193,17 @@ async def test_current_assessment_read_is_not_current_after_the_request_or_peopl
     catalog.revision = 2
     body = (await current(client, assessment)).json()
     assert body['current'] is False and body['request_revision'] == 1
+    assert body['assignment_current'] is False and body['qualified'] is True
     catalog.revision = 1
     catalog.assessor = NEXT
     body = (await current(client, assessment)).json()
     assert body['current'] is False and body['qualified'] is False and body['assignment_current'] is False
     catalog.assessor = STAFF
+    catalog.watch = REPLACEMENT_WATCH
+    body = (await current(client, assessment)).json()
+    assert body['watch_id'] == WATCH and body['assessor_id'] == STAFF
+    assert body['current'] is False and body['assignment_current'] is False and body['qualified'] is True
+    catalog.watch = WATCH
     catalog.approver = None
     body = (await current(client, assessment)).json()
     assert body['approver_id'] is None and body['approval_assignment_current'] is False
@@ -223,6 +234,16 @@ async def test_current_assessment_reports_missing_binding_field_as_unavailable(l
     assessment = await assessed(client)
     catalog.omitted_binding_field = field
     assert (await current(client, assessment)).status_code == 503
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('suffix', ['', '/bindings'])
+async def test_current_assessment_reports_missing_catalog_facts_as_unavailable(live, suffix):
+    client, catalog = live
+    assessment = await assessed(client)
+    catalog.missing_path = f'/internal/v2/customization-requests/{REQUEST}{suffix}'
+    for sender in ('catalog', 'pricing'):
+        assert (await current(client, assessment, sender)).status_code == 503
 
 
 @pytest.mark.asyncio
