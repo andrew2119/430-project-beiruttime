@@ -9,7 +9,8 @@ import { expect, type Page } from '@playwright/test';
  * the board and in unit tests, not here. The home address only leads to Watches.
  */
 export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
-  { route: '/about' }, { route: '/account' }, { route: '/account/security' }, { route: '/appointments' },
+  { route: '/about' }, { route: '/account' }, { route: '/account/data' }, { route: '/account/external' }, { route: '/account/security' },
+  { route: '/appointments' },
   { route: '/auction-policy', pending: true }, { route: '/brand-quotes', pending: true }, { route: '/business' },
   { route: '/business/appointments' },
   { route: '/business-intake', pending: true }, { route: '/business/contacts' }, { route: '/business/customizations' },
