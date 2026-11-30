@@ -1,11 +1,12 @@
 import {expect,test,type Page} from '@playwright/test';
 
 /*
- * The demo Lab never sits on the page. With the Lab on (the demo copy, BT_DEMO_LAB=on), neither
- * the how to try it panel nor the Lab's launch row, nor the Lab tools bar once opened, may cover a menu item, a card, a link or button
- * of the page, or the footer line, at the top of a page or scrolled to its end, at 1440 and 390,
- * in English and Arabic. The pages are the two the class starts on: the watches list and the
- * kit page the professor's link opens.
+ * The demo Lab never changes the site. With the Lab on (the demo copy, BT_DEMO_LAB=on), the how to
+ * try it panel floats over the page: the site keeps exactly the size and place it has with the panel
+ * hidden. With the panel hidden, neither the Lab's launch row nor the Lab tools bar once opened may
+ * cover a menu item, a card, a link or button of the page, or the footer line, at the top of a page
+ * or scrolled to its end. All at 1440 and 390, in English and Arabic. The pages are the two the
+ * class starts on: the watches list and the kit page the professor's link opens.
  * Runs only where the Lab is drawn: the Demo Lab look workflow serves the build with the Lab on.
  */
 
@@ -57,7 +58,7 @@ function covers(page:Page){
 
 /** The page at its top and scrolled to its end, where the footer line and the last content are. */
 async function checkBothEnds(page:Page){
- await expect(page.locator('.lab-panel'),'the how to try it panel shows').toBeVisible();
+ await hidePanel(page);
  await expect(page.locator('.lab-launcher'),'the Lab button shows').toBeVisible();
  expect(await covers(page),'nothing at the top of the page sits under the Lab').toEqual([]);
  // Scrolled to its end, the footer line shows whole inside the frame and the screen. The page may
@@ -71,6 +72,24 @@ async function checkBothEnds(page:Page){
   return box.top>=Math.max(edge.top,0)-1&&box.bottom<=Math.min(edge.bottom,innerHeight)+1?'whole':`cut: footer ${Math.round(box.top)} to ${Math.round(box.bottom)}, frame ${Math.round(edge.top)} to ${Math.round(edge.bottom)}`;
  }),{message:'the footer line shows whole at the end of the page'}).toBe('whole');
  expect(await covers(page),'nothing at the end of the page sits under the Lab').toEqual([]);
+}
+
+/** Hides the how to try it panel with its X; it floats over the page by design, so it may cover it. */
+async function hidePanel(page:Page){
+ const panel=page.locator('.lab-panel');
+ await expect(panel,'the how to try it panel shows').toBeVisible();
+ await panel.locator('.lab-panel-head .lab-close').click();
+ await expect(panel,'the X hides the panel').toHaveCount(0);
+}
+
+/** Where the site's frames sit: the content frame and the whole shell, in whole pixels. */
+function frames(page:Page){
+ return page.evaluate(()=>Object.fromEntries(['.bt-shell','.bt-shell-content','.bt-shell-rail','.bt-shell-topbar','.bt-shell-dock'].map(name=>{
+  const node=document.querySelector(name);
+  if(!node||node.getClientRects().length===0)return [name,'not drawn'];
+  const box=node.getBoundingClientRect();
+  return [name,[box.left,box.top,box.width,box.height].map(Math.round).join(' ')];
+ })));
 }
 
 /** Opens the Lab tools bar from the Lab button, as the presenter does. */
@@ -106,6 +125,26 @@ for(const locale of ['en','ar'] as const)for(const width of WIDTHS){
    if(tools)await openTools(page);
    await checkBothEnds(page);
    await page.screenshot({path:info.outputPath(`lab-room-kit${file}-${locale}-${width}.png`),animations:'disabled'});
+  });
+ }
+
+ for(const [name,path,ready] of [['watches list','watches','.discovery-listing'],['kit page','sample-tabs#set=demo','[data-sample-kit="demo"] .bt-card']] as const){
+  test(`the how to try it panel floats over the ${name} and leaves the site its size in ${locale} at ${width}`,async({page},info)=>{
+   await page.setViewportSize(size);
+   await serve(page);
+   await page.goto(`/${locale}/${path}`);
+   await expect(page.locator(ready).first()).toBeVisible();
+   await expect(page.locator('.lab-panel'),'the how to try it panel shows').toBeVisible();
+   const shot=(state:string)=>page.screenshot({path:info.outputPath(`lab-float-${path.split('#')[0]}-${state}-${locale}-${width}.png`),animations:'disabled'});
+   const open=await frames(page);
+   await shot('open');
+   await hidePanel(page);
+   const hidden=await frames(page);
+   await shot('hidden');
+   expect(open,'the site keeps its size and place with the panel open').toEqual(hidden);
+   await page.locator('.lab-reopen').click();
+   await expect(page.locator('.lab-panel'),'the panel opens again in one click').toBeVisible();
+   expect(await frames(page),'and the site still keeps its size').toEqual(hidden);
   });
  }
 
