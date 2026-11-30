@@ -61,9 +61,11 @@ async def test_public_snapshot_has_no_private_reserve_comparison(monkeypatch):
     assert not {'reserve_met', 'reserve_minor', 'buy_now_minor', 'extension_policy'} & public.keys()
     private = await routes(None, lot, private=True)
     assert private['reserve_met'] is False and private['cancellation_eligible'] is False
+    assert private['bid_placed'] is False and 'bid_placed' not in public
     lot.update(mode='bidding', ends_at=now+timedelta(seconds=1))
     assert (await routes(None, lot, private=True))['cancellation_eligible'] is True
     lot['accepted_sequence'] = 1
     assert (await routes(None, lot, private=True))['cancellation_eligible'] is False
+    assert (await routes(None, lot, private=True))['bid_placed'] is True
     lot.update(accepted_sequence=0, scheduled_ends_at=now)
     assert (await routes(None, lot, private=True))['cancellation_eligible'] is False
