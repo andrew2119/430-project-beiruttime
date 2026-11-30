@@ -35,8 +35,10 @@ It returns id, revision, request_id, request_revision, organization_id, buyer_id
 watch_id, status (the recorded feasibility), current, qualified, assignment_current,
 assessor_id, assignment_revision, capability_revision, approver_id,
 approval_assignment_current, currency USD, lines, line_ids and technical_summary.
-Each assessed part is a mandatory part line and one mandatory workshop labor line is
-added; line ids are derived from the assessment id, so every read names them the same.
+Both assignment freshness flags require the current request ID, revision and watch to
+match the recorded scope. Each assessed part is a mandatory part line and one mandatory
+workshop labor line is added. Part line IDs are derived from the assessment ID and part
+position, not the label; the labor line has its own ID derived from the assessment ID.
 technical_summary is the recorded limitations. The read grants no approval or execution.
 
 ## Provider and delivery boundary

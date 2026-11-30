@@ -276,7 +276,7 @@ def optional_id(value):
 def scope_lines(record):
     """Each assessed part is a mandatory part line, plus one mandatory workshop labor line; ids are stable per assessment."""
     root = UUID(record['assessment_id'])
-    lines = [{'id': str(uuid5(root, f'part:{index}:{part}')), 'label': part.strip()[:160], 'kind': 'part',
+    lines = [{'id': str(uuid5(root, f'part:{index}')), 'label': part.strip()[:160], 'kind': 'part',
               'mandatory': True, 'part_reference': None} for index, part in enumerate(record['parts'])]
     lines.append({'id': str(uuid5(root, 'labor')), 'label': LABOR, 'kind': 'labor', 'mandatory': True,
                   'part_reference': None})
@@ -290,9 +290,10 @@ def current_view(record, request, binding):
     watch = optional_id(binding['watch_id'])
     buyer = optional_id(request['buyer_id'])
     qualified = optional_id(binding['assessor_id']) == assessor and record['claimant'] == assessor
-    assignment_current = (qualified and request['id'] == binding['request_id'] == record['subject_id']
-                          and request['revision'] == record['request_revision'] == binding['request_revision']
-                          and watch == record['watch_id'])
+    scope_current = (request['id'] == binding['request_id'] == record['subject_id']
+                     and request['revision'] == record['request_revision'] == binding['request_revision']
+                     and watch == record['watch_id'])
+    assignment_current = scope_current and qualified
     current = (assignment_current and record['state'] == 'assessed'
                and record['capability_revision'] == request['revision']
                and optional_id(request['brand_id']) == record['organization_id'])
@@ -304,6 +305,6 @@ def current_view(record, request, binding):
             'current': current, 'qualified': qualified, 'assignment_current': assignment_current,
             'assessor_id': assessor, 'assignment_revision': record['assignment_revision'],
             'capability_revision': record['capability_revision'], 'approver_id': approver,
-            'approval_assignment_current': approver is not None and approver not in (assessor, buyer),
+            'approval_assignment_current': scope_current and approver is not None and approver not in (assessor, buyer),
             'currency': 'USD', 'lines': lines, 'line_ids': [line['id'] for line in lines],
             'technical_summary': record['limitations'].strip()[:2000]}
