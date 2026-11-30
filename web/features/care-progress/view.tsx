@@ -31,13 +31,13 @@ export function ProgressContent({fingerprint}:{fingerprint:string|null}) {
   const error = query.error instanceof ApiError && [401,403,404].includes(query.error.status) ? t.denied : t.unavailable;
   return <PageLayout><PageHeader title={t.title} lead={t.intro} notice={<p>{t.zone}</p>}/><PageBody>
     <form className="care-progress-search" onSubmit={event=>{event.preventDefault();if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draft.trim())) {setSubject(draft.trim());setOffset(0);setInvalid(false);} else {setInvalid(true);}}}>
-      <Input id="progress-job" label={t.job} error={invalid ? t.invalid : undefined} value={draft} required autoComplete="off" onValueChange={value=>setDraft(value.slice(0,36))}/><Button type="submit">{t.open}</Button>
+      <Input id="progress-job" label={t.job} error={invalid ? t.invalid : undefined} value={draft} required autoComplete="off" onValueChange={value=>setDraft(value.slice(0,36))}/><Button raised type="submit">{t.open}</Button>
     </form>
-    {!fingerprint ? <State kind="error" title={t.title} body={t.denied}/> : !subject ? <State title={t.title} body={t.pending}/> : query.isPending ? <State kind="loading" title={t.title} body={t.loading}/> : query.isError ? <State kind="error" title={t.title} body={error}><Button onClick={()=>void query.refetch()}>{t.retry}</Button></State> : data && <>
+    {!fingerprint ? <State kind="error" title={t.title} body={t.denied}/> : !subject ? <State title={t.title} body={t.pending}/> : query.isPending ? <State kind="loading" title={t.title} body={t.loading}/> : query.isError ? <State kind="error" title={t.title} body={error}><Button raised onClick={()=>void query.refetch()}>{t.retry}</Button></State> : data && <>
       {query.isFetching && <p role="status">{t.refreshing}</p>}
       <p>{t.total}: <span className="bt-number">{formatNumber(data.total,locale)}</span> · {t[data.state]} · {t.quality}: {t[data.quality]}</p>
       <Card><p>{t.responsible}: <bdi>{data.next_actor}</bdi></p><p>{t.follow_up}: {locale === 'ar' ? data.next_action_ar : data.next_action_en}</p><p>{t.review}: {timestamp(data.next_review_at)}</p>{data.review_overdue && <p role="status">{t.overdue}</p>}</Card>
-      <Button onClick={()=>void query.refetch()} disabled={query.isFetching}>{t.retry}</Button>
+      <Button raised onClick={()=>void query.refetch()} disabled={query.isFetching}>{t.retry}</Button>
       {data.total === 0 && <State title={t.title} body={t.empty}/>}
       <ul className="care-progress-lines">{data.items.map(line=><li key={line.line_id}><Card>
         <h2>{locale === 'ar' ? line.title_ar : line.title_en}</h2><p>{line.required ? t.required : t.optional} · {t[line.state]}</p>
@@ -55,7 +55,7 @@ export function ProgressContent({fingerprint}:{fingerprint:string|null}) {
           <dt>{t.follow_up}</dt><dd>{line.report.follow_up === 'review' ? t.review_action : t[line.report.follow_up]}</dd>
         </dl>}
       </Card></li>)}</ul>
-      <nav aria-label={t.total}><Button disabled={offset === 0 || query.isFetching} onClick={()=>setOffset(value=>Math.max(0,value-50))}>{t.previous}</Button><Button disabled={data.next_offset === null || query.isFetching} onClick={()=>{if(data.next_offset !== null) setOffset(data.next_offset);}}>{t.next}</Button></nav>
+      <nav aria-label={t.total}><Button raised disabled={offset === 0 || query.isFetching} onClick={()=>setOffset(value=>Math.max(0,value-50))}>{t.previous}</Button><Button raised disabled={data.next_offset === null || query.isFetching} onClick={()=>{if(data.next_offset !== null) setOffset(data.next_offset);}}>{t.next}</Button></nav>
     </>}
   </PageBody></PageLayout>;
 }

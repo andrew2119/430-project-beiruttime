@@ -12,3 +12,6 @@ export function pageReadMemory(key:string):ReadScope {
   return held;
 }
 export function clearPageReadMemory() {held?.clear();held = null;}
+/** Reads the page's answers that `matches` names again: the ones on screen at once, the rest
+ * when next shown. Nothing happens before a page has opened its reads. */
+export function refreshReadsMatching(matches:(key:readonly unknown[])=>boolean) {if (held?.valid()) void held.client.invalidateQueries({predicate:query=>matches(query.queryKey)}).catch(()=>{});}

@@ -46,7 +46,8 @@ test.beforeEach(async ({ page }) => {
 test('the first theme click after a load is one cross-fade, as later clicks are', async ({ page }) => {
   await countCrossfades(page);
   await page.goto('/en/watches');
-  const toggle = page.locator('.bt-theme-switch').first();
+  // The option that is not current: each click picks the other theme.
+  const toggle = page.locator('.bt-theme-switch').first().locator('.bt-segment-item:not([data-on])');
   await expect(toggle).toBeVisible();
   const still = await reduced(page);
   test.skip(!(await supported(page)) && !still, 'This engine draws no document snapshot');
@@ -68,15 +69,15 @@ test('the first theme click after a load is one cross-fade, as later clicks are'
   expect((await crossfades(page)).started, 'a later click cross-fades the same way').toBe(2);
 });
 
-test('a key press on the switch cross-fades like a click', async ({ page }) => {
+test('an arrow key on the switch cross-fades like a click', async ({ page }) => {
   await countCrossfades(page);
   await page.goto('/en/watches');
   const still = await reduced(page);
   test.skip(still || !(await supported(page)), 'Needs a document snapshot and motion');
-  const toggle = page.locator('.bt-theme-switch').first();
-  await toggle.focus();
+  const current = page.locator('.bt-theme-switch').first().locator('.bt-segment-item[data-on]');
+  await current.focus();
   const before = await theme(page);
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
   await expect.poll(() => theme(page)).not.toBe(before);
   expect((await crossfades(page)).started).toBe(1);
 });

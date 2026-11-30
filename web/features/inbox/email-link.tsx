@@ -6,5 +6,5 @@ import { emailCopy } from './email-copy';
  * the page does not lose the way to retry it. */
 export function EmailNoticesCard({locale,blocked}:{locale:Locale;blocked:boolean}) {
   const words=emailCopy[locale];
-  return <Card><section className="l22-inbox-notice" aria-labelledby="inbox-email"><h2 id="inbox-email" className="bt-heading">{words.title}</h2><p className="bt-text">{words.linkBody}</p><div className="l22-inbox-actions">{blocked?<Button variant="outline" disabled>{words.link}</Button>:<ButtonLink href={`/${locale}/inbox/email`} variant="outline">{words.link}</ButtonLink>}</div></section></Card>;
+  return <Card><section className="l22-inbox-notice" aria-labelledby="inbox-email"><h2 id="inbox-email" className="bt-heading">{words.title}</h2><p className="bt-text">{words.linkBody}</p><div className="l22-inbox-actions">{blocked?<Button raised variant="outline" disabled>{words.link}</Button>:<ButtonLink raised href={`/${locale}/inbox/email`} variant="outline">{words.link}</ButtonLink>}</div></section></Card>;
 }

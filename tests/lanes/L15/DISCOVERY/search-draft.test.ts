@@ -18,6 +18,8 @@ vi.mock('react',async original=>({...await original<typeof import('react')>(),
 }));
 vi.mock('../../../../web/node_modules/next/navigation',()=>({useSearchParams:()=>harness.params,usePathname:()=>harness.pathname,useRouter:()=>({push:(href:string)=>{harness.params=new URL(href,'https://example.test').searchParams;}})}));
 vi.mock('@tanstack/react-query',()=>({useQueryClient:()=>({prefetchQuery:vi.fn()}),useQuery:()=>({data:{items:[],next_cursor:null,total:harness.total},isPending:false,isError:false})}));
+// The search page asks through the shared page reads.
+vi.mock('../../../../web/lib/page-speed/read',()=>({usePageRead:()=>({data:{items:[],next_cursor:null,total:harness.total},isPending:false,isError:false})}));
 vi.mock('../../../../web/registry-loader',()=>({hasRoute:()=>false}));
 vi.mock('../../../../web/features/discovery/compare',()=>({Comparison:()=>null,toggleComparison:vi.fn()}));
 vi.mock('../../../../web/features/discovery/photo',()=>({PublicPhoto:()=>null}));

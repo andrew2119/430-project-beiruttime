@@ -152,7 +152,7 @@ export function Feedback({
       <div className="business-feedback" role="alert">
         <State kind="error" title={t.retry} body={message}>
         {api?.status === 401 && api.code !== "invalid_credentials" && (
-          <ButtonLink href={`/${locale}/account`}>{t.signin}</ButtonLink>
+          <ButtonLink raised href={`/${locale}/account`}>{t.signin}</ButtonLink>
         )}
         </State>
       </div>
@@ -207,7 +207,7 @@ export function Submit({
       {text}
     </Button>
   ) : (
-    <Button type="submit" disabled={pending} aria-busy={pending}>
+    <Button raised type="submit" disabled={pending} aria-busy={pending}>
       {text}
     </Button>
   );

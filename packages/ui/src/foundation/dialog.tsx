@@ -71,7 +71,7 @@ type NativeContent = ComponentProps<typeof Primitive.Content>;
 export type WindowSize = 'confirm'|'form'|'read'|'wide';
 type Guards = {onOpenAutoFocus?:NativeContent['onOpenAutoFocus']; onCloseAutoFocus?:NativeContent['onCloseAutoFocus']; onPointerDownOutside?:NativeContent['onPointerDownOutside']; onInteractOutside?:NativeContent['onInteractOutside']; onEscapeKeyDown?:NativeContent['onEscapeKeyDown']};
 export type SurfaceContentProps = Guards & {title:string; description?:string; closeLabel:string; children:ReactNode; size?:WindowSize; className?:string; role?:'dialog'|'alertdialog'};
-export type SheetForm = 'bottom'|'end'|'responsive'|'phone';
+export type SheetForm = 'bottom'|'start'|'end'|'responsive'|'phone';
 type FrameProps = Guards & {children:ReactNode; form?:SheetForm; size?:WindowSize; className?:string; role?:'dialog'|'alertdialog'; describedBy:string|undefined; free?:boolean; id?:string};
 
 /** Only a given role or id is passed on: an empty one would erase the window's own
@@ -88,7 +88,7 @@ export function SurfaceFrame({children,form,size = 'read',className,role,describ
   const direction = useDirection();
   const attach = useSurfaceGesture(panel,shade,{onPointerDownOutside,onInteractOutside});
   if (!present) return null;
-  const motion = form === 'bottom' ? 'bt-sheet-bottom' : form === 'end' ? 'bt-sheet-end' : form === 'responsive' ? 'bt-sheet-responsive' : form === 'phone' ? 'bt-window bt-sheet-phone' : 'bt-window';
+  const motion = form === 'bottom' ? 'bt-sheet-bottom' : form === 'start' ? 'bt-sheet-start' : form === 'end' ? 'bt-sheet-end' : form === 'responsive' ? 'bt-sheet-responsive' : form === 'phone' ? 'bt-window bt-sheet-phone' : 'bt-window';
   return <Primitive.Portal forceMount><div className="bt-surface-stage" data-form={form} dir={direction.dir} lang={direction.lang}>
     <div ref={shade} aria-hidden="true" inert={state.open ? undefined : true} data-state={state.open ? 'open' : 'closed'} className="bt-shade bt-surface-shade" data-bt-motion-input={state.input}/>
     <Primitive.Content forceMount ref={attach} {...panelIdentity(role,id)} className={cn('bt-surface-panel',motion,className)} data-form={form} data-size={size} data-free={free ? '' : undefined} data-dismiss-side={!form || form === 'bottom' || form === 'phone' ? 'down' : undefined}
@@ -98,7 +98,7 @@ export function SurfaceFrame({children,form,size = 'read',className,role,describ
       onPointerDownOutside={event=>{keepToastPress(event); onPointerDownOutside?.(event);}}
       onInteractOutside={event=>{keepToastPress(event); onInteractOutside?.(event);}}
       onEscapeKeyDown={event=>{state.mark('keyboard'); onEscapeKeyDown?.(event);}}>
-      {form && form !== 'end' && <span className="bt-sheet-handle" data-bt-drag-handle="" aria-hidden="true"/>}
+      {form && form !== 'start' && form !== 'end' && <span className="bt-sheet-handle" data-bt-drag-handle="" aria-hidden="true"/>}
       {children}
     </Primitive.Content>
   </div></Primitive.Portal>;

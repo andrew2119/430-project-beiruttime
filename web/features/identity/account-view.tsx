@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import './rebuilt.css';
 import { useRouter } from 'next/navigation';
-import { Button, ButtonLink, Card, Fold, Input, Segmented, StatusBadge } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Fold, Input, MiddleTruncate, Segmented, StatusBadge, useMountFocus } from '@beirut-time/ui/foundation';
 import { KeyRound, LogIn, UserPlus } from 'lucide-react';
 
-const MODE_ICONS={signin:<LogIn/>,register:<UserPlus/>,recovery:<KeyRound/>};
+const MODE_ICONS={signin:<LogIn className="bt-directional"/>,register:<UserPlus/>,recovery:<KeyRound/>};
 import { request, ApiError } from '@/lib/api/client';
 import { discoveryApi } from '@/features/discovery/api';
 import { ContactDetailsPanel } from '@/features/business/contacts';
@@ -93,7 +93,8 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
   const [error, setError] = useState<unknown>(null);
   const [message, setMessage] = useState<''|'recoverySent'|'passwordChanged'>('');
   const operation = useRef<{ body: string; key: string; endpoint: string; authorization?: string } | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  // A finished sign-in or sign-up draws the heading afresh, and that new heading takes focus.
+  const [arrived,setArrived] = useState(0), focusHeading = useMountFocus<HTMLHeadingElement>(arrived > 0);
   const [unresolved, setUnresolved] = useState(false);
   useEffect(()=>()=>{ operation.current=null; },[]);
   const firstVisit = !!session && !!signedUp && signedUp === sameAddress(session.account.email);
@@ -139,9 +140,7 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
       form?.reset(); operation.current = null;setUnresolved(false);
       if (endpoint === 'recovery') setMessage('recoverySent');
       else if (endpoint === 'reset' || endpoint === 'password') { setMode('signin'); setMessage('passwordChanged'); window.history.replaceState(null,'',window.location.pathname); if(endpoint==='password') await signOut().catch(()=>undefined); }
-      else {
-        requestAnimationFrame(()=>heading.current?.focus());
-      }
+      else setArrived(count=>count+1);
     } catch (failure) {
       if(endpoint === 'login' || endpoint === 'register') signedUp = null;
       if(operation.current !== saved) return;
@@ -177,10 +176,10 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
 
   return <PageFrame><noscript><p className="identity-demo">{t.javascriptRequired}</p></noscript><PageHeader title={title} count={reserving ? t.reserveIntro : t.intro}/>
     <PageBody><div className="account-grid"><div className="account-stack">
-      <Card><h2 ref={heading} tabIndex={-1}>{session ? t.profile : sample ? t[`sample_${sample.role}`] : t[mode]}</h2><div className="account-stack">
+      <Card><h2 key={arrived} ref={focusHeading} tabIndex={-1}>{session ? t.profile : sample ? t[`sample_${sample.role}`] : t[mode]}</h2><div className="account-stack">
         {sessionState === 'restoring' && <p role="status">{t.loading}</p>}
         {sessionState === 'unavailable' && <div className="account-feedback" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={()=>{setError(null);void refreshSession().catch(setError);}}>{t.retry}</Button></div>}
-        {session ? <div className="account-stack"><p>{session.account.display_name}</p><p><bdi>{session.account.email}</bdi></p><div className="account-actions"><SellerOffer key={session.access_fingerprint} fingerprint={session.access_fingerprint}/></div><p><Link className={textLink} href={`/${locale}/consent`}>{t.consentLink}</Link></p><Button raised variant="outline" disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div> : sample ? sessionState === 'signed-out' && <SampleTabSignedOut set={sample.set} role={sample.role}/> : <>
+        {session ? <div className="account-stack"><p>{session.account.display_name}</p><p><MiddleTruncate text={session.account.email} kind="email"/></p><div className="account-actions"><SellerOffer key={session.access_fingerprint} fingerprint={session.access_fingerprint}/></div><p><Link className={textLink} href={`/${locale}/consent`}>{t.consentLink}</Link></p><Button raised variant="outline" disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div> : sample ? sessionState === 'signed-out' && <SampleTabSignedOut set={sample.set} role={sample.role}/> : <>
           <div className="identity-tabs" inert={pending}><Segmented locale={locale} disabled={pending} value={mode} label={t.profile} options={(['signin','register','recovery'] as const).map(value=>({value,label:t[value],icon:MODE_ICONS[value]}))} onValueChange={value=>{setMode(value as Mode);setError(null);setMessage('');}}/></div>
           {mode==='recovery' && <p className="identity-muted">{t.recoveryIntro}</p>}
           <form key={mode} method="post" onSubmit={submit} className="account-form" aria-busy={pending}>
@@ -242,6 +241,6 @@ function SecurityCard({ children }: { children: ReactNode }) {
   useArrival('change-password', ()=>setOpen(true));
   return <section id="security" aria-labelledby="security-title"><Card><h2 id="security-title">{t.security}</h2>
     <p><Link className={textLink} href={`/${locale}/account/security`}>{t.twoFactor}</Link></p>
-    <div id="change-password"><Fold raised label={t.changePassword} open={open} onOpenChange={setOpen}>{children}</Fold></div>
+    <div id="change-password"><Fold label={t.changePassword} open={open} onOpenChange={setOpen}>{children}</Fold></div>
     <p><Link className={textLink} href={`/${locale}/account/data`}>{t.yourData}</Link></p></Card></section>;
 }

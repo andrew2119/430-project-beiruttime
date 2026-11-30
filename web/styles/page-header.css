@@ -231,9 +231,6 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  /* backwards, not both: once it has arrived the header keeps no animation
-     layer (its end state is its natural state). */
-  animation: pg-contentIn var(--ds-motion-overlay) var(--ease-out-soft) backwards;
 }
 .hx-head > .hx-row + .hx-row { margin-block-start: var(--hx-row-gap); }
 .hx-head > .hx-titlerow + .hx-row { margin-block-start: var(--hx-block-gap); }
@@ -457,8 +454,8 @@
   border-radius: 2px;
   background: var(--primary-ink);
   transform: translateX(var(--hx-ind-x, 0));
-  transition: transform var(--ds-motion-popover) var(--ease-settle),
-    inline-size var(--ds-motion-popover) var(--ease-settle);
+  /* It glides along the row; its new width lands at once, since width is layout. */
+  transition: transform var(--bt-motion-popover) var(--bt-ease-settle);
   pointer-events: none;
 }
 .hx-tabs[data-tint] .hx-tab[aria-current="page"] {
@@ -542,8 +539,6 @@
 .hx-panel .pg-form-field { display: grid; gap: 6px; }
 .hx-panel .ui-select { inline-size: 100%; }
 .hx-panel .pg-toggle { inline-size: max-content; max-inline-size: 100%; }
-/* Only-on-a-phone and only-on-desktop pieces (by the header's own width). */
-.hx-phone-only { display: none !important; }
 .hx-pmode { grid-area: pmode; }
 
 /* ---------------------------------------------------------------------------
@@ -598,11 +593,6 @@
     --hx-slop: calc((var(--ds-control-target) - var(--ds-control)) / 2);
     --hx-seg-slop: calc(var(--hx-slop) + 3px);
   }
-  .hx-desk-only { display: none !important; }
-  .hx-row.hx-phone-only,
-  .hx-group.hx-phone-only,
-  .hx-pmode.hx-phone-only { display: flex !important; }
-  .pg-chonk.hx-phone-only { display: inline-flex !important; }
   /* Title line: title and icon actions on one 36 px line, the count line under
      them at full width, the page mode as its own full-width line. */
   .hx-head[data-opt] > .hx-titlerow { display: grid; row-gap: 0; }
@@ -861,49 +851,6 @@
 .hx-touch-note { color: var(--muted-foreground); font-size: 0.75rem; line-height: 1.45; }
 .hx-h { color: var(--muted-foreground); font-size: 0.6875rem; font-variant-numeric: tabular-nums; font-weight: var(--ds-weight-strong); }
 
-/* Spacing redlines ("Show spacing"): row gaps as tinted bands with their
-   value, header padding as a tinted frame, every control's target dashed. */
-.hx-page {
-  --hx-rl: color-mix(in oklab, var(--color-status-pink) 16%, transparent);
-  --hx-rl-ink: var(--color-status-pink);
-}
-[data-theme="dark"] .hx-page { --hx-rl-ink: color-mix(in oklab, var(--color-status-pink) 70%, var(--foreground)); }
-.hx-page[data-redlines] [data-rl] { position: relative; }
-.hx-page[data-redlines] [data-rl]::before {
-  content: attr(data-rl);
-  position: absolute;
-  z-index: 3;
-  inset-inline: 0;
-  inset-block-start: calc(-1 * var(--rl, 12px));
-  display: grid;
-  block-size: var(--rl, 12px);
-  place-items: center;
-  background: var(--hx-rl);
-  color: var(--hx-rl-ink);
-  font-size: 9px;
-  font-weight: var(--ds-weight-heavy);
-  line-height: 1;
-  pointer-events: none;
-  animation: pg-overlayIn var(--ds-motion-fast) var(--ease-standard) both;
-}
-.hx-page[data-redlines] .hx-head[data-opt="A"]::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  border-color: var(--hx-rl);
-  border-style: solid;
-  border-width: var(--ds-pad-header-block) var(--ds-pad-header-inline);
-  border-radius: inherit;
-  pointer-events: none;
-  animation: pg-overlayIn var(--ds-motion-fast) var(--ease-standard) both;
-}
-.hx-page[data-redlines] .hx-head[data-opt="A"][data-nav]::after { border-block-end-width: 0; }
-.hx-page[data-redlines] .hx-sys :is(.pg-filter-pill, .pg-chonk, .ui-select, .pg-toggle, .pg-search-field) {
-  outline: 1px dashed color-mix(in oklab, var(--hx-rl-ink) 55%, transparent);
-  outline-offset: 0;
-}
-
 @container (max-width: 52rem) {
   .hx-sys-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -925,9 +872,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hx-head,
-  .hx-page[data-redlines] [data-rl]::before,
-  .hx-page[data-redlines] .hx-head::after { animation: none; }
   .hx-ind { transition: none; }
 }
 
@@ -1128,7 +1072,7 @@ a.hx-tab { text-decoration: none; }
 }
 .hx-tip {
   position: fixed;
-  z-index: 60;
+  z-index: var(--bt-layer-menu);
   max-inline-size: calc(100vw - 16px);
   padding: 6px 10px;
   border-radius: var(--radius-lg);
@@ -1141,11 +1085,12 @@ a.hx-tab { text-decoration: none; }
   white-space: nowrap;
   pointer-events: none;
   translate: -50% calc(-100% - 4px);
-  animation: pg-slideUpAndFade var(--ds-motion-fast) var(--ease-out-soft) both;
+  animation: bt-row-in var(--bt-motion-fast) var(--bt-ease-out) both;
 }
 .hx-tip[data-below] { translate: -50% 4px; }
+/* Reduced motion keeps the tip's fade and drops its rise. */
 @media (prefers-reduced-motion: reduce) {
-  .hx-tip { animation: none; }
+  .hx-tip { --bt-motion-kept-animation: var(--bt-motion-fast); animation-name: bt-fade-in; }
 }
 
 /* The phone title line stays ONE line while the title fits. When it does not
