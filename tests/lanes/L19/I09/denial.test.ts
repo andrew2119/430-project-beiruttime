@@ -22,10 +22,15 @@ vi.mock('react', async importOriginal => ({
 }));
 vi.mock('@/shell/locale-context', () => ({useLocale: () => harness.locale}));
 vi.mock('@/features/identity/session', () => ({useSession: () => ({access_fingerprint: 'test-scope'})}));
+vi.mock('@/features/identity/shared', () => ({SessionPrompt: 'prompt'}));
+vi.mock('@/features/pricing/shared', () => ({GuestWall: 'wall'}));
 vi.mock('@/lib/page-speed/read', () => ({usePageRead: () => harness.status}));
+vi.mock('@/lib/page-speed/definition', () => ({optionsFor: () => ({queryKey: ['status']})}));
+vi.mock('@/lib/page-speed/provider', () => ({usePageReadScope: () => ({client: {
+  cancelQueries: async () => {}, setQueryData: () => {},
+}})}));
 vi.mock('@/shell/foundation/page', () => ({PageBody: 'body', PageFrame: 'layout', PageHeader: 'header'}));
-vi.mock('@beirut-time/ui/foundation', () => ({Button: 'button', ButtonLink: 'a', Card: 'card', Input: 'input', State: 'state'}));
-vi.mock('next/navigation', () => ({useRouter: () => ({refresh: vi.fn()})}));
+vi.mock('@beirut-time/ui/foundation', () => ({Button: 'button', Card: 'card', Input: 'input', State: 'state', StatusBadge: 'badge'}));
 vi.mock('@/features/two-factor/transport', () => ({statusRead: vi.fn(), submitFactor: harness.submit}));
 import SecurityView from '../../../../web/features/two-factor/view';
 import { SensitiveProofForm } from '../../../../web/features/two-factor/step-up';
@@ -38,7 +43,7 @@ function nodes(value: unknown): Node[] {
   return [node, ...nodes(node.props.children)];
 }
 function mounted(kind: 'security' | 'proof') {
-  const outer = kind === 'security' ? SecurityView({connected: true}) : SensitiveProofForm({
+  const outer = kind === 'security' ? SecurityView() : SensitiveProofForm({
     scope: {action: 'seller_payout', record_id: 'test-record', record_revision: 1, organization_id: null, factor_revision: 2}, onProof: vi.fn(),
   });
   const form = nodes(outer).find(node => typeof node.type === 'function')!;
