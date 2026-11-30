@@ -811,8 +811,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L406';
-const LPAGES = [['offers', '/offers'], ['buyer', '/buyer'], ['inbox', '/inbox'], ['listings', '/seller/listings'], ['inspections', '/operations/inspections'], ['watch', null]];
+const LANDING = 'L380';
+const LPAGES = [['customize', '/customize']];
 for (const [name, path] of LPAGES) {
     await journey('L', name, async (page, all) => {
         const facts = all[name] = {};
@@ -841,6 +841,34 @@ for (const [name, path] of LPAGES) {
         facts.dir = await page.evaluate(() => document.documentElement.dir);
         facts.start = clip(await text(page), 240);
         await picture(page, 'L', `${LANDING.toLowerCase()}-${name}`);
+        if (name === 'customize') {
+            facts.turn = await page.evaluate(() => {
+                const seen = (node) => { const box = node.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
+                return {
+                    canvases: [...document.querySelectorAll('canvas')].filter(seen).map((node) => `${Math.round(node.getBoundingClientRect().width)}x${Math.round(node.getBoundingClientRect().height)}`),
+                    controls: [...document.querySelectorAll('button, [role=slider], input[type=range]')].filter(seen)
+                        .map((node) => (node.getAttribute('aria-label') || node.innerText || '').replace(/\s+/g, ' ').trim())
+                        .filter((label) => /turn|rotat|spin|view|front|back|side|أدر|تدوير|اقلب|الأمام|الخلف|جانب/i.test(label)).slice(0, 12),
+                };
+            });
+            const stage = page.locator('canvas, [role=slider], [aria-roledescription*="turn" i], [aria-label*="turn" i], [aria-label*="rotat" i]').first();
+            const box = await stage.boundingBox().catch(() => null);
+            facts.turnTarget = box ? `${Math.round(box.width)}x${Math.round(box.height)}` : null;
+            if (box) {
+                await stage.scrollIntoViewIfNeeded().catch(() => {});
+                const live = await stage.boundingBox().catch(() => null) || box;
+                await picture(page, 'L', `${LANDING.toLowerCase()}-${name}-before`);
+                await page.mouse.move(live.x + live.width / 2, live.y + live.height / 2);
+                await page.mouse.down();
+                await page.mouse.move(live.x + live.width / 2 + Math.min(160, live.width / 3), live.y + live.height / 2, { steps: 12 });
+                await page.mouse.up();
+                await page.waitForTimeout(800);
+                facts.overflowAfterTurn = await overflow(page);
+                await picture(page, 'L', `${LANDING.toLowerCase()}-${name}-turned`);
+            }
+            facts.errors = [...new Set(errors)].slice(0, 8);
+            facts.bad = [...new Set(bad)].slice(0, 12);
+        }
     });
 }
 
