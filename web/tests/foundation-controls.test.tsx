@@ -159,6 +159,15 @@ describe('whole-character initials and reserved decoded image frames', () => {
     expect(usableImageSource('https://example.com/a.webp')).toBe('https://example.com/a.webp');
     expect(usableImageSource('http://127.0.0.1/a.webp')).toBe('http://127.0.0.1/a.webp');
   });
+  it('shows a private picture the page read into memory, and nothing else from a data address', () => {
+    expect(usableImageSource('data:image/jpeg;base64,/9j/AA==',{inMemory:true})).toBe('data:image/jpeg;base64,/9j/AA==');
+    expect(usableImageSource('data:image/png;base64,AAAA',{inMemory:true})).toBe('data:image/png;base64,AAAA');
+    for (const source of ['data:image/svg+xml;base64,AAAA','data:text/html;base64,AAAA','data:image/png,AAAA','data:image/png;base64,AA AA']) expect(usableImageSource(source,{inMemory:true})).toBeUndefined();
+    expect(usableImageSource('/demo/watches/a.webp',{inMemory:true})).toBe('/demo/watches/a.webp');
+    const html = renderToStaticMarkup(<ImageFrame src="data:image/jpeg;base64,/9j/AA==" alt="Watch" fill inMemory placeholder={<span>Photo</span>} />);
+    expect(html).toContain('src="data:image/jpeg;base64,/9j/AA=="');
+    expect(renderToStaticMarkup(<ImageFrame src="data:image/jpeg;base64,/9j/AA==" alt="Watch" fill placeholder={<span>Photo</span>} />)).not.toContain('<img');
+  });
   it('reserves an aspect box and keeps pixels invisible until decode, with a visible named fallback', () => {
     const html = renderToStaticMarkup(<ImageFrame src="/demo/watches/a.webp" alt="Watch" width={480} height={360} placeholder={<span>Photo</span>} />);
     expect(html).toContain('aspect-ratio:480 / 360');expect(html).toContain('aria-label="Watch"');
