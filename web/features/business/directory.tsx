@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { PageControls, pagedRequest } from "./pagination";
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands } from "./command-form";
 import { Checkbox } from "./checkbox";
@@ -18,6 +19,7 @@ import {
   Workspace,
 } from "./components";
 import { useAccessContext } from "@/shell/access-context";
+import { useLocale } from "@/shell/locale-context";
 import { BusinessName, hasBusinessNote } from "@/shell/business-name";
 import { useSession, useSessionState } from "@/features/identity/session";
 import { usePublicBusinessDraft } from "./drafts";
@@ -28,6 +30,7 @@ const morePages = (answer: Pick<Page<unknown>, "page" | "page_size" | "total">) 
 
 export default function BusinessDirectory() {
   const t = useCopy(),
+    locale = useLocale(),
     access = useAccessContext();
   const { busy, onPending, recovery } = usePendingCommands();
   const [page,setPage]=useState(1),[managedPage,setManagedPage]=useState(1);
@@ -36,8 +39,8 @@ export default function BusinessDirectory() {
   const canManage =
     session?.principal.permissions.includes("identity.businesses.manage") ??
     false;
-  // Anyone who is neither an operator nor a member of a business is told the site has no business sign-up,
-  // once the session is known, so a member never sees that line while it restores.
+  // Anyone who is neither an operator nor a member of a business is told how to join,
+  // once the session is known, so a member never sees the question while it restores.
   const outsider = !canManage && (session ? !session.principal.organizations.length : sessionState === "signed-out");
   const {
     attachForm,
@@ -65,7 +68,7 @@ export default function BusinessDirectory() {
       ) : query.isError ? (
         <>
           <Feedback error={query.error} />
-          <Button raised onClick={() => query.refetch()}>{t.retry}</Button>
+          <Button onClick={() => query.refetch()}>{t.retry}</Button>
         </>
       ) : !query.data.items.length ? (
         <BusinessEmpty text={t.empty} />
@@ -87,7 +90,14 @@ export default function BusinessDirectory() {
         </div>
       )}
       {query.data && !query.isError && morePages(query.data) && <PageControls answer={query.data} change={setPage} />}
-      {outsider && <p>{t.joinAsk}</p>}
+      {outsider && (
+        <p>
+          {t.joinAsk}{" "}
+          <Link className="text-primary-ink underline underline-offset-2" href={`/${locale}/help#help-support`}>
+            {t.joinContact}
+          </Link>
+        </p>
+      )}
     {busy && !records ? <PendingRecovery recovery={recovery} onPending={onPending} refresh={() => void managed.refetch()} /> : null}
       {records?.items.map((business) => (
         <Card key={`${business.id}:${business.revision}`}>

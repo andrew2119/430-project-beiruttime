@@ -5,6 +5,6 @@
   "kind": "reads",
   "reason": "Current private material-change review and stable-operation recovery.",
   "content": "Current scope, retained terms, explicit buyer acceptance and pending recovery in English and Arabic.",
-  "read": "web/features/job-changes/read.ts#changeOperationRead",
+  "read": "web/features/job-changes/page-boundary.ts#usePageRead",
   "proof": "owed"
 }

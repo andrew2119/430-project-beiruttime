@@ -10,7 +10,7 @@ import { finishTimedMotion, settleHeaderFold } from '../helpers/header-fold';
  * - the shell's frame is drawn: the page heading inside the main region, the
  *   desktop rail or the phone menu button for the screen's width, and the
  *   fonts loaded (the same frame tests/foundation/browser-matrix.js waits for);
- * - no page is still loading: no `.bt-page-wait` and no visible `.bt-skeleton`;
+ * - no page is still loading: no `.bt-page-wait` and no visible `.bt-placeholder` (every Skeleton and RowSkeleton bar carries it);
  * - every finite time-based motion has ended (a page's arrival, a section's
  *   arrival and a row's entrance all run on the document timeline);
  * - the pinned header's fold matches the tray's scroll.
@@ -39,7 +39,7 @@ export async function waitForFrame(page: Page) {
 /** Waits until the page has finished loading and moving. */
 export async function settleAtRest(page: Page) {
   await expect(page.locator('.bt-page-wait')).toHaveCount(0);
-  await expect(page.locator('.bt-skeleton:visible')).toHaveCount(0);
+  await expect(page.locator('.bt-placeholder:visible')).toHaveCount(0);
   await finishTimedMotion(page);
   await settleHeaderFold(page);
 }

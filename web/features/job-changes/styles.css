@@ -1,6 +1,0 @@
-.jc-card, .jc-review { display: grid; gap: var(--bt-gap-row); min-inline-size: 0; overflow-wrap: anywhere; }
-.jc-card p, .jc-review p, .jc-facts { margin: 0; }
-.jc-facts { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); column-gap: var(--bt-gap-row); row-gap: var(--bt-gap-group); }
-.jc-facts dt { color: var(--bt-muted-foreground); }
-.jc-facts dd { margin: 0; }
-.jc-actions { display: flex; flex-wrap: wrap; gap: var(--bt-gap-group); }

@@ -1,10 +1,10 @@
 'use client';
 import { useReducer, useState } from 'react';
-import { Button, ButtonLink, Card, Fold, Input, Textarea, State, Skeleton, Select, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, Textarea, State, Skeleton, Select, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
-import { authenticatedRequest, signInHref, useSessionState } from '@/features/identity/session';
+import { authenticatedRequest } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
 import type { WorkContext, WorkOperation } from '@contracts/contracts-service/authorized-work/v1';
 import { usePageRead } from '@/lib/page-speed/read';
@@ -13,16 +13,10 @@ import { formReducer, initialForm, type Fields } from './form';
 import { submitWithRecovery } from './recovery';
 import en from './en.json';
 import ar from './ar.json';
-import './styles.css';
 
 const path = '/api/web/v1/service-operations/internal/v1/authorized-work';
 export default function AuthorizedWork() {
-  const access = useAccessContext(); const session = useSessionState();
-  const locale = useLocale(); const t = locale === 'ar' ? ar : en;
-  // A visitor with no sign-in gets one sentence and a way back here; a session still restoring is not a refusal.
-  if (!access.fingerprint && (session === 'signed-out' || session === 'restoring')) return <PageFrame><PageHeader title={t.title}/><PageBody>
-    {session === 'restoring' ? <State kind="loading" title={t.restoring} body=""/> : <State title={t.guest} body=""><ButtonLink raised href={signInHref('/business/work',locale)}>{t.signIn}</ButtonLink></State>}
-  </PageBody></PageFrame>;
+  const access = useAccessContext();
   return <WorkForm key={access.fingerprint ?? 'denied'} fingerprint={access.fingerprint}/>;
 }
 function WorkForm({ fingerprint }: { fingerprint: string | null }) {
@@ -36,8 +30,6 @@ function WorkForm({ fingerprint }: { fingerprint: string | null }) {
   const context = usePageRead(fingerprint && selected ? workRead(fingerprint,selected) : null);
 
   const [offset,setOffset] = useState(0);
-  // The job list is not served yet, so a typed reference is the only way in; it waits behind its own disclosure.
-  const [finding,setFinding] = useState(false);
   const history = usePageRead(fingerprint && selected ? historyRead(fingerprint,selected,offset) : null);
   const privateDenied = status === 'denied' || [context.error, history.error].some(isAccessDenied);
   const submit = async () => {
@@ -89,16 +81,14 @@ function WorkForm({ fingerprint }: { fingerprint: string | null }) {
       else setStatus(error instanceof ApiError && error.status===403?'denied':error instanceof ApiError && error.status===409?'stale':'unavailable');
     } finally { setBusy(false); }
   };
-  return <PageFrame><PageHeader title={t.title} count={t.intro}/><PageBody>
-    {!fingerprint || privateDenied ? <State title={t.denied} body={t.notice} kind="error"/> : <Card className="aw-card">
-      {!selected && <State title={t.listUnavailable} body={t.listUnavailableBody}/>}
-      <Fold label={t.find} open={finding} onOpenChange={setFinding}><div className="aw-find">
-        <Input id="work-job" label={t.job} value={job} onValueChange={value=>field('job',value.slice(0,36))} disabled={busy || Boolean(attempt)}/>
-        <Button raised disabled={busy || Boolean(attempt)} onClick={()=>{field('selected',job);field('line','');setOffset(0);setResult(null);}}>{t.load}</Button>
-      </div></Fold>
+  return <PageFrame><PageHeader title={t.title} notice={<p>{t.notice}</p>}/><PageBody>
+    {!fingerprint || privateDenied ? <State title={t.denied} body={t.notice} kind="error"/> : <Card>
+      <Input id="work-job" label={t.job} value={job} onValueChange={value=>field('job',value.slice(0,36))} disabled={busy || Boolean(attempt)}/>
+      <Button disabled={busy || Boolean(attempt)} onClick={()=>{field('selected',job);field('line','');setOffset(0);setResult(null);}}>{t.load}</Button>
       {context.isPending && selected && <Skeleton/>}
-      {context.isError && <State title={t.unavailable} body={t.notice} kind="error"><Button raised onClick={()=>void context.refetch()}>{t.retry}</Button></State>}
-      {context.data && !privateDenied && <fieldset className="aw-fields" disabled={busy || Boolean(attempt)}>
+      {context.isError && <State title={t.unavailable} body={t.notice} kind="error"><Button onClick={()=>void context.refetch()}>{t.retry}</Button></State>}
+      {!selected && <State title={t.empty} body={t.notice}/>}
+      {context.data && !privateDenied && <fieldset disabled={busy || Boolean(attempt)}>
         <Select id="work-kind" label={t.kind} value={kind} onValueChange={value=>field('kind',value)} messages={t.select} options={['progress','material_change','loss','damage','waiting_parts','waiting_customer','declined_return'].map(value=>({value,label:String(t[value as keyof typeof t])}))}/>
         <Select id="work-line" label={t.line} value={line} onValueChange={value=>field('line',value)} messages={t.select} options={context.data.accepted_lines.map(row=>({value:row.id,label:row.label}))}/>
         {kind==='progress' && <>
@@ -115,19 +105,17 @@ function WorkForm({ fingerprint }: { fingerprint: string | null }) {
         <Input id="work-actor" label={t.nextActor} value={nextActor} onValueChange={value=>field('nextActor',value.slice(0,36))}/>
         <Textarea id="work-next" label={t.nextAction} value={nextAction} onValueChange={value=>field('nextAction',value.slice(0,500))}/>
       </fieldset>}
-      {context.data && !privateDenied && <div className="aw-actions"><Button raised disabled={busy || !note.trim() || !nextAction.trim() || (kind==='progress'&&!line)} onClick={()=>void submit()}>{attempt?t.retry:t.save}</Button></div>}
+      {context.data && !privateDenied && <Button disabled={busy || !note.trim() || !nextAction.trim() || (kind==='progress'&&!line)} onClick={()=>void submit()}>{attempt?t.retry:t.save}</Button>}
       {status && <State title={String(t[status as keyof typeof t] ?? t.unavailable)} body={t.notice} kind={status==='pending'?'loading':status==='recorded'||status==='paused'?'empty':'error'}/>}
       {!privateDenied && (result || attempt) && <p className="bt-text"><bdi>{attempt?.operation ?? result?.operation_id}</bdi></p>}
-      {history.data && !privateDenied && <section className="aw-history" aria-label={t.history}>
+      {history.data && !privateDenied && <section aria-label={t.history}>
         <h2 className="bt-heading">{t.history} · {formatNumber(history.data.total,locale)}</h2>
         {history.data.items.length===0 && <State title={t.empty} body={t.notice}/>}
-        {history.data.items.map(row=><Card key={row.operation_id} className="aw-entry"><p className="bt-text">{String(t[row.kind as keyof typeof t] ?? t.note)}</p><p className="bt-text" dir="auto">{row.note}</p><p className="bt-text" dir="auto">{row.next_action}</p><time dateTime={row.observed_at}>{formatDateTime(row.observed_at,locale)}</time></Card>)}
-        <div className="aw-actions">
-          <Button raised variant="outline" disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>{t.previous}</Button>
-          <Button raised variant="outline" disabled={history.data.next_offset===null} onClick={()=>setOffset(history.data?.next_offset ?? offset)}>{t.next}</Button>
-        </div>
+        {history.data.items.map(row=><Card key={row.operation_id}><p className="bt-text">{String(t[row.kind as keyof typeof t] ?? t.note)}</p><p className="bt-text" dir="auto">{row.note}</p><p className="bt-text" dir="auto">{row.next_action}</p><time dateTime={row.observed_at}>{formatDateTime(row.observed_at,locale)}</time></Card>)}
+        <Button disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>{t.previous}</Button>
+        <Button disabled={history.data.next_offset===null} onClick={()=>setOffset(history.data?.next_offset ?? offset)}>{t.next}</Button>
       </section>}
-      {history.isError && <State title={t.unavailable} body={t.notice} kind="error"><Button raised onClick={()=>void history.refetch()}>{t.retry}</Button></State>}
+      {history.isError && <State title={t.unavailable} body={t.notice} kind="error"><Button onClick={()=>void history.refetch()}>{t.retry}</Button></State>}
     </Card>}
   </PageBody></PageFrame>;
 }

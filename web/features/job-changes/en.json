@@ -1,7 +1,6 @@
 {
  "title":"Review a material job change","intro":"Changed work stays paused until a durable hold and fresh scope decisions are confirmed.",
- "loading":"Loading the current change…","empty":"Until it is, open a job by its reference on the Authorized work page.",
- "jobsIntro":"Jobs your business has accepted. Open one to review a change to its agreed work.","guest":"Sign in as staff to see your business's jobs","signIn":"Sign in","restoring":"Checking your sign-in","listUnavailable":"Your job list is not available yet","find":"Find a job by reference",
+ "loading":"Loading the current change…","empty":"Choose a job change from your job record.",
  "unavailable":"The current change is unavailable. Retry this same reference; work is not confirmed to resume.",
  "denied":"Access is unavailable for this identity or business. Return to your job record.",
  "retry":"Check again","pending_hold":"Waiting for the durable Orders hold. The old scope remains paused.",
