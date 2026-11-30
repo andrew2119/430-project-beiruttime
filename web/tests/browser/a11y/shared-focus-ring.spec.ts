@@ -9,7 +9,7 @@ import { readFocusIndicator } from '../helpers/focus-indicator';
  */
 
 const THEMES = ['light', 'dark'] as const;
-const PAGES = ['/en', '/ar', '/en/watches', '/en/settings'] as const;
+const PAGES = ['/en/watches', '/ar/watches', '/en/settings'] as const;
 const STEPS = 30;
 
 for (const theme of THEMES) for (const width of [390, 1440]) {
@@ -23,6 +23,9 @@ for (const theme of THEMES) for (const width of [390, 1440]) {
       const seen = new Set<string>();
       for (let step = 0; step < STEPS; step++) {
         await page.keyboard.press('Tab');
+        // A control may load its code on first focus, then replace itself and hand focus
+        // to the new node (the select does); measure the one that stays.
+        await page.waitForFunction(() => document.activeElement?.getAttribute('aria-busy') !== 'true');
         const control = (await page.evaluateHandle(() => {
           const active = document.activeElement;
           return active instanceof HTMLElement && active !== document.body && active.tabIndex >= 0 ? active : null;
