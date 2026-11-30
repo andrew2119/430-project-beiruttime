@@ -28,7 +28,7 @@ mounts=(-v "$PWD/packages:/proof/packages:ro"
   -v "$PWD/tests/foundation:/foundation-tests:ro"
   -v "$PWD/contracts:/contracts:ro"
   -v "$PWD/packages/contracts-catalog/options:/opt/domain-contracts/bt_contracts/catalog/options:ro")
-for kind in color material dial sophistication; do
+for kind in color material dial sophistication engraving; do
   mounts+=(-v "$PWD/services/catalog/modules/options/$kind:/app/modules/options/$kind:ro")
 done
 python_path=/proof/packages/runtime/src:/proof/packages/events/src:/proof/packages/bulkheads/src:/proof/packages/contracts-core/src:/opt/domain-contracts
@@ -42,6 +42,7 @@ docker run --name "$test_container" --memory 256m --cpus .5 --pids-limit 128 --r
 docker run --name "$lint_container" -v "$PWD:/work:ro" "$image" ruff check --no-cache \
   /work/services/catalog/modules/options/color /work/services/catalog/modules/options/material \
   /work/services/catalog/modules/options/dial /work/services/catalog/modules/options/sophistication \
+  /work/services/catalog/modules/options/engraving \
   /work/packages/contracts-catalog/options /work/tests/lanes/L10
 pnpm --filter beirut-time-web lint
 pnpm --filter beirut-time-web typecheck
