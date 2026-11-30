@@ -76,7 +76,8 @@ async def test_an_operator_release_reads_as_completed_even_after_a_late_payment(
     attempt = await pending_attempt(database_url, order_id)
     asked = await command(database_url, order_id)
     held = await client.post("/v1/cancellations", json=asked, headers=buyer)
-    assert (held.json()["state"], held.json()["pending_reason"]) == ("pending", "source_review"), held.text
+    # A payment still in flight is what is being waited for.
+    assert (held.json()["state"], held.json()["pending_reason"]) == ("pending", "payment_review"), held.text
 
     await run(database_url, "UPDATE l13_payment_attempts SET state='declined' WHERE id=$1", attempt)
     waiting = await seen_by(client, buyer, order_id, asked["operation_id"])
