@@ -105,11 +105,11 @@ describe('the one button: raised for every action, flat only where it asks', () 
     const older = (props: Parameters<typeof OlderButton>[0]) => tags(renderToStaticMarkup(<OlderButton {...props} />));
     for (const variant of ['outline','ghost'] as const) {
       const html = older({variant,children:NAMES.long});
-      expect(html).toContain('class="bt-button bt-raised ui-btn"');expect(html).toContain('data-raised=""');expect(html).toContain(`data-variant="${variant}"`);
+      expect(html).toContain('class="bt-button bt-raised"');expect(html).toContain('data-raised=""');expect(html).toContain(`data-variant="${variant}"`);
     }
-    expect(older({children:'Save'})).toContain('class="bt-button bt-raised ui-btn"');
-    expect(older({variant:'destructive',children:'Withdraw'})).toContain('class="bt-button bt-raised ui-btn"');
-    expect(older({size:'sm',variant:'outline',children:'Edit'})).toContain('class="bt-button bt-raised ui-btn"');
+    expect(older({children:'Save'})).toContain('class="bt-button bt-raised"');
+    expect(older({variant:'destructive',children:'Withdraw'})).toContain('class="bt-button bt-raised"');
+    expect(older({size:'sm',variant:'outline',children:'Edit'})).toContain('class="bt-button bt-raised"');
     expect(older({chonk:true,size:'sm',className:'pg-head-action',children:'Watch'})).toContain('class="bt-button bt-raised ui-chonk pg-chonk pg-chonk-primary pg-chonk-sm pg-head-action"');
     expect(older({children:'Save'})).toContain('data-variant="default"');expect(older({children:'Save'})).not.toContain('type=');
     expect(older({variant:'destructive',children:'Withdraw'})).toContain('data-variant="destructive"');
@@ -119,8 +119,8 @@ describe('the one button: raised for every action, flat only where it asks', () 
     expect(chonk).toContain('class="bt-button bt-raised ui-chonk pg-chonk pg-chonk-primary"');expect(older({chonk:true,raised:false,children:'Go'})).toContain('data-raised=""');expect(chonk).toContain('type="submit"');
     const icon = older({size:'icon','aria-label':'Close',children:<svg aria-hidden="true" />});
     expect(icon).toContain('data-raised=""');expect(icon).toContain('data-variant="outline"');expect(icon).toContain('data-size="icon"');expect(icon).toContain('aria-label="Close"');
-    expect(icon).toContain('class="bt-button bt-raised ui-btn"');expect(icon).not.toMatch(/pg-iconbtn|pg-chonk/);
-    expect(older({chonk:true,size:'icon','aria-label':'Close',children:'x'})).toContain('class="bt-button bt-raised ui-btn"');
+    expect(icon).toContain('class="bt-button bt-raised"');expect(icon).not.toMatch(/pg-iconbtn|pg-chonk/);
+    expect(older({chonk:true,size:'icon','aria-label':'Close',children:'x'})).toContain('class="bt-button bt-raised"');
     expect(older({size:'icon',variant:'destructive','aria-label':'Remove',children:'x'})).toContain('data-variant="destructive"');
     const flat = renderToStaticMarkup(<OlderButton raised={false} variant="outline">Back</OlderButton>);
     expect(flat).toBe('<button class="ui-btn ui-btn-outline ui-btn-md">Back</button>');
@@ -134,7 +134,8 @@ describe('the one button: raised for every action, flat only where it asks', () 
     expect(css).toContain('--bt-button-base: oklch(from var(--bt-primary) calc(l - 0.10) c h)');
     expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\n {4}:where\(\.bt-button\[data-raised\]:hover\)::after/);
     expect(css).not.toMatch(/transition|prefers-reduced-motion/);
-    expect(css).toContain(':where(.bt-button[data-raised]):active { scale: none; }');
+    // A press moves the layers, never the whole button: nothing scales a raised button.
+    expect(css).not.toMatch(/data-raised[^{]*:active[^{]*\{[^}]*scale/);
     expect(css).toContain(':where(.bt-button:not([data-raised]):focus-visible, .bt-input:focus-visible, .bt-scroll-region:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }');
     expect(css).toContain(':where(.bt-button[data-raised]:not(.ui-chonk, .ui-btn):focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-border-width); }');
     expect(css).toContain(':where(.bt-button[data-raised]:active)::after');expect(css).toContain('translateY(calc(-1 * var(--bt-raised-lift-press)))');

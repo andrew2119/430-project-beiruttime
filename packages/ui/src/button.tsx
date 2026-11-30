@@ -10,7 +10,7 @@ import { cn } from "./utils";
  * `outline` and `ghost` to the neutral tone and `destructive` stays destructive; the icon size is a
  * neutral square. Each button keeps the older class names it carried before, because page sheets
  * still place and size buttons by them: one that was already raised (`chonk`) keeps `ui-chonk`,
- * `pg-chonk` and its tone and size, and every other button keeps `ui-btn`. Raised and flat are
+ * `pg-chonk` and its tone and size, and every other flat button keeps `ui-btn`; a raised one drops it, so the older recipe's press scale never reaches it. Raised and flat are
  * told apart by `data-raised`, never by those names. A flat button keeps its older look. `chonk`
  * is the old name of the raised look and the page batches remove it with those names. The type
  * stays the browser's own unless the caller sets it.
@@ -37,7 +37,7 @@ function Button({ children, className, variant, size, raised, chonk, type, disab
         older && 'ui-chonk pg-chonk',
         older && (variant === 'destructive' ? 'pg-chonk-destructive' : variant === 'default' ? 'pg-chonk-primary' : 'pg-chonk-neutral'),
         older && size === 'sm' && 'pg-chonk-sm',
-        !older && 'ui-btn',
+        !older && !lifted && 'ui-btn',
         !lifted && (variant === 'outline' ? 'ui-btn-outline' : variant === 'ghost' ? 'ui-btn-ghost' : variant === 'destructive' ? 'ui-btn-destructive' : 'ui-btn-default'),
         !lifted && (size === 'sm' ? 'ui-btn-sm' : size === 'icon' ? 'ui-btn-icon pg-iconbtn' : 'ui-btn-md'),
         className)}

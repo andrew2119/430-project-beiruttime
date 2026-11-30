@@ -37,8 +37,6 @@
     :where(.bt-button[data-raised]:hover)::after, :where(.bt-button[data-raised]:hover :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transform: translateY(calc(-1 * var(--bt-raised-lift-hover))); }
   }
   :where(.bt-button[data-raised]:active)::after, :where(.bt-button[data-raised]:active :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transform: translateY(calc(-1 * var(--bt-raised-lift-press))); }
-  /* A press moves the layers, never the whole button. */
-  :where(.bt-button[data-raised]):active { scale: none; }
   /* On a phone the layers are drawn at the phone control height inside the larger touch box. */
   @media (max-width: 850px) {
     :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised]:not([data-size^="icon"])) { padding-inline: calc(var(--bt-space-3) + var(--bt-space-half)); }
