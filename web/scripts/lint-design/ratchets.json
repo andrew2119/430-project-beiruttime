@@ -152,28 +152,11 @@
       "web/features/discovery/compare.tsx": {
         "flat-action": 3
       },
-      "web/features/discovery/history.tsx": {
-        "root-import": 1
-      },
-      "web/features/discovery/photo.tsx": {
-        "flat-action": 1
-      },
       "web/features/discovery/search-view.tsx": {
         "flat-action": 6
       },
-      "web/features/discovery/seller-view.tsx": {
-        "flat-action": 5,
-        "root-import": 1
-      },
-      "web/features/discovery/similar.tsx": {
-        "flat-action": 3,
-        "root-import": 1
-      },
       "web/features/discovery/styles.css": {
         "family-redraw": 4
-      },
-      "web/features/discovery/watch-view.tsx": {
-        "flat-action": 1
       },
       "web/features/enlargement/actions.tsx": {
         "flat-action": 1
