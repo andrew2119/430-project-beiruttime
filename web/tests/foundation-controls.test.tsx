@@ -159,6 +159,14 @@ describe('whole-character initials and reserved decoded image frames', () => {
     expect(usableImageSource('https://example.com/a.webp')).toBe('https://example.com/a.webp');
     expect(usableImageSource('http://127.0.0.1/a.webp')).toBe('http://127.0.0.1/a.webp');
   });
+  it('a seller photo read into memory shows in its frame, and other data sources stay refused', () => {
+    const photo = 'data:image/jpeg;base64,AAAA';
+    expect(usableImageSource(photo)).toBeUndefined();
+    expect(usableImageSource(photo, true)).toBe(photo);
+    for (const source of ['data:image/svg+xml;base64,AAAA','data:text/html;base64,AAAA','data:image/png,AAAA','javascript:alert(1)']) expect(usableImageSource(source, true)).toBeUndefined();
+    const html = renderToStaticMarkup(<ImageFrame localPreview src={photo} alt="Watch" width={480} height={360} placeholder={<span>Photo</span>} />);
+    expect(html).toContain(`src="${photo}"`);expect(html).toContain('data-image-state="loading"');
+  });
   it('reserves an aspect box and keeps pixels invisible until decode, with a visible named fallback', () => {
     const html = renderToStaticMarkup(<ImageFrame src="/demo/watches/a.webp" alt="Watch" width={480} height={360} placeholder={<span>Photo</span>} />);
     expect(html).toContain('aspect-ratio:480 / 360');expect(html).toContain('aria-label="Watch"');
