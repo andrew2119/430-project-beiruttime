@@ -11,11 +11,11 @@ import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 
 // The promised wording, written out here so a changed catalog cannot move the expectation with it.
 const en={reserveTitle:'Sign in to reserve Rolex Explorer 36',reserveIntro:'Creating an account is free. You return to the watch as soon as you are signed in.',
-  signinSubmit:'Sign in',registerSubmit:'Create account',recoverySubmit:'Send recovery email',register:'Create account',recovery:'Recover access',
+  signinSubmit:'Sign in',registerSubmit:'Create account',recoverySubmit:'Ask for a password link',register:'Create account',recovery:'Recover access',
   passwordHint:'Use a unique password of 12–128 characters.',termsLead:'Before you join, read the',termsLink:'terms and privacy notice',
   checking:'Loading your private records…',email:'Email address'};
 const ar:typeof en={reserveTitle:'سجّل الدخول لحجز Rolex Explorer 36',reserveIntro:'إنشاء الحساب مجاني. تعود إلى الساعة فور تسجيل الدخول.',
-  signinSubmit:'تسجيل الدخول',registerSubmit:'إنشاء حساب',recoverySubmit:'إرسال بريد الاستعادة',register:'إنشاء حساب',recovery:'استعادة الوصول',
+  signinSubmit:'تسجيل الدخول',registerSubmit:'إنشاء حساب',recoverySubmit:'طلب رابط كلمة المرور',register:'إنشاء حساب',recovery:'استعادة الوصول',
   passwordHint:'استخدم كلمة مرور فريدة من ١٢ إلى ١٢٨ حرفاً.',termsLead:'قبل الانضمام، اطّلع على',termsLink:'الشروط وإشعار الخصوصية',
   checking:'جارٍ تحميل سجلاتك الخاصة…',email:'البريد الإلكتروني'};
 
