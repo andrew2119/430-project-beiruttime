@@ -85,7 +85,6 @@
       },
       "web/features/brand-options/view.tsx": {
         "clickable-box": 1,
-        "flat-action": 8,
         "hand-built-card": 1,
         "root-import": 1
       },
@@ -107,9 +106,6 @@
       "web/features/business/history.tsx": {
         "flat-action": 1
       },
-      "web/features/business/membership.tsx": {
-        "flat-action": 2
-      },
       "web/features/business/pagination.tsx": {
         "flat-action": 2
       },
@@ -119,21 +115,12 @@
       "web/features/business/review-history.tsx": {
         "flat-action": 2
       },
-      "web/features/business/styles.css": {
-        "family-redraw": 1
-      },
-      "web/features/business/verification.tsx": {
-        "flat-action": 5
-      },
       "web/features/buy-now/watch-slot.tsx": {
         "flat-action": 1,
         "root-import": 1
       },
       "web/features/care-progress/view.tsx": {
         "flat-action": 5
-      },
-      "web/features/cleaning/view.tsx": {
-        "flat-action": 7
       },
       "web/features/comparison/view.tsx": {
         "flat-action": 5,
@@ -183,17 +170,7 @@
       "web/features/financial-reports/view.tsx": {
         "flat-action": 12
       },
-      "web/features/fit-measurement/view.tsx": {
-        "flat-action": 3
-      },
-      "web/features/inbox/canonical.tsx": {
-        "flat-action": 2
-      },
-      "web/features/inbox/content.tsx": {
-        "flat-action": 10
-      },
       "web/features/listing-editor/components.tsx": {
-        "flat-action": 4,
         "root-import": 1
       },
       "web/features/listing-editor/credits.tsx": {

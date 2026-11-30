@@ -4,7 +4,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useLocale } from "@/shell/locale-context";
 import { signInHref, useSession } from "@/features/identity/session";
 import { ApiError } from "@/lib/api/client";
-import { AnimatedList, Button, ButtonLink, BidiReference, ImageFrame, State, StatusBadge } from "@beirut-time/ui";
+import { AnimatedList, BidiReference, ImageFrame, State, StatusBadge } from "@beirut-time/ui";
+import { Button, ButtonLink } from "@beirut-time/ui/foundation";
 import { Watch, Wallet, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { coverPressLook } from '@/lib/press-look';
@@ -35,9 +36,9 @@ export function ReviewWaiting({ error, t, locale, revision, retry }: {
     <div role="status">
       <State title={key === "waitingForStockReview" ? t.waitingStockTitle : key ? t.waitingTitle : t.waitingReviewTitle} body={body}>
         {actor === "seller" && typeof listing === "string" && (
-          <ButtonLink href={`/${locale}/seller/verification?listing=${encodeURIComponent(listing)}#possession`}>{t.startPossessionProof}</ButtonLink>
+          <ButtonLink raised href={`/${locale}/seller/verification?listing=${encodeURIComponent(listing)}#possession`}>{t.startPossessionProof}</ButtonLink>
         )}
-        {retry && <Button variant="outline" onClick={retry}>{t.checkAgain}</Button>}
+        {retry && <Button raised variant="outline" onClick={retry}>{t.checkAgain}</Button>}
       </State>
     </div>
   );
@@ -98,7 +99,7 @@ export function Failure({
         </ul>
       )}
       {denied ? (
-        <ButtonLink
+        <ButtonLink raised
           href={signInHref(
             pathname + (search ? "?" + search : ""),
             locale === "ar" ? "ar" : "en",
@@ -107,7 +108,7 @@ export function Failure({
           {t.signIn}
         </ButtonLink>
       ) : (
-        retry && businesses.length === 0 && <Button onClick={retry}>{t.retry}</Button>
+        retry && businesses.length === 0 && <Button raised onClick={retry}>{t.retry}</Button>
       )}
       {error instanceof ApiError && error.requestId && (
         <small>
@@ -173,7 +174,7 @@ export function OwnerPhoto({
     <div className="le-photo-frame">
       <Watch aria-hidden="true" />
       {failed && (
-        <Button
+        <Button raised
           variant="outline" className="le-photo-retry" aria-label={t.retry}
           onClick={() => {
             setFailed(false);
@@ -231,7 +232,7 @@ export class SlotBoundary extends Component<
     return this.state.failed ? (
       <div className="le-notice" role="status">
         <p>{this.props.unavailable}</p>
-        <Button
+        <Button raised
           variant="outline"
           onClick={() => window.location.reload()}
         >
