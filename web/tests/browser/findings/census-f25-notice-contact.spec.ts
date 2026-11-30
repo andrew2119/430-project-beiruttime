@@ -70,6 +70,10 @@ for(const {locale,theme} of PREFERENCES)for(const width of WIDTHS){
     await expect(card.locator('.checkout-pay')).toHaveCount(0);
     const link=card.getByRole('link',{name:w.link,exact:true});
     await expect(link).toHaveAttribute('href',`/${locale}/account#contact-details`);
+    // The title keeps its own line: header actions never squeeze it into a tall column on a phone.
+    const heading=page.getByRole('heading',{level:1});
+    await expect(heading).toContainText('Seiko 5 Automatic');
+    expect((await heading.boundingBox())!.height).toBeLessThanOrEqual(90);
     await picture(page,info,`census-f25-notice-contact-${tag}`);
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/${locale}/account#contact-details$`));
