@@ -371,16 +371,21 @@ def listings() -> list[Listing]:
     return found + catalogue()
 
 
-def catalogue() -> list[Listing]:
+def catalogue(now: datetime | None = None) -> list[Listing]:
     """The demo set's catalogue watches (demo_catalogue.WATCHES): a private watch is the set's private seller's;
-    a profile's watch is owned by the staff member who lists that profile's stock, with that business."""
+    a profile's watch is owned by the staff member who lists that profile's stock, with that business.
+    An auction watch too close to its end (demo_catalogue.open_for_seeding) is left out, so every step leaves it
+    as it is; what the seed already wrote for it stays in the ownership record for removal."""
     sample_set = demo_catalogue.CATALOGUE_SET
     kinds = {item.key: item.kind for item in profiles()}
+    now = now or datetime.now(timezone.utc)
     found, seen = [], set()
     for watch in demo_catalogue.WATCHES:
         if watch['item'] in seen or watch['way'] not in demo_catalogue.WAYS:
             raise ValueError('A catalogue watch has a repeated item or an unsupported way to buy')
         seen.add(watch['item'])
+        if not demo_catalogue.open_for_seeding(watch, now):
+            continue
         if watch['seller'] == 'private':
             seller, holder = 'private', HOLDERS['private']
         else:
@@ -902,7 +907,7 @@ async def entry(module, settings):
 
 # Counts that mean a step's rows are in place. Any other nonzero count, a skip or a failure leaves the seed
 # partial: what the steps before it committed stays, and the deploy log says so instead of calling it done.
-COMPLETE_COUNTS = ('created', 'kept', 'attached', 'published', 'unchanged', 'handoff_sent')
+COMPLETE_COUNTS = ('created', 'kept', 'attached', 'published', 'unchanged', 'handoff_sent', 'fenced', 'opened')
 
 
 def complete(result) -> bool:

@@ -287,7 +287,8 @@ def test_a_seed_is_complete_only_when_every_step_put_its_rows_in_place():
                    {"waiting": 2}, {"skipped": "busy"}, {"failed": "timeout"},
                    {"skipped": "switch"}, None, "done"):
         assert not demo_seed.complete(result)
-    assert demo_seed.COMPLETE_COUNTS == ("created", "kept", "attached", "published", "unchanged", "handoff_sent")
+    assert demo_seed.COMPLETE_COUNTS == ("created", "kept", "attached", "published", "unchanged", "handoff_sent",
+                                       "fenced", "opened")
 
 
 def test_the_hard_deadline_bounds_the_whole_optional_seed():
