@@ -364,12 +364,6 @@
       "bt-focus-lost": 1
     }
   },
-  "web/styles/mobile.css": {
-    "sha256": "adf8d846648c2316e380657e605c32aa1423bcfb35c0610629add3e1b6acc423",
-    "counts": {
-      "bt-stack-escape": 1
-    }
-  },
   "web/styles/page-header.css": {
     "sha256": "52eec6b10f486a6cc3ac5eaea6b481230fec50fcc4d3b5565105019f332e2217",
     "counts": {
