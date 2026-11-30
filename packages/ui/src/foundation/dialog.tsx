@@ -108,13 +108,13 @@ export function SurfaceCloseX({label,className}: {label:string; className?:strin
   return <Primitive.Close asChild><Button variant="ghost" size="icon" aria-label={label} className={className}><X aria-hidden="true"/></Button></Primitive.Close>;
 }
 
-export function SurfaceContent({title,description,closeLabel,children,form,...frame}: SurfaceContentProps & {form?:SheetForm}) {
+export function SurfaceContent({title,description,closeLabel,children,form,size,className,role,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside,onEscapeKeyDown}: SurfaceContentProps & {form?:SheetForm}) {
   const descriptionId = useId();
-  return <SurfaceFrame {...frame} form={form} describedBy={description ? descriptionId : undefined}>
+  return <SurfaceFrame size={size} className={className} role={role} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside} onEscapeKeyDown={onEscapeKeyDown} form={form} describedBy={description ? descriptionId : undefined}>
     <header className="bt-surface-header"><div className="bt-surface-heading"><DialogTitle>{title}</DialogTitle>{description && <Primitive.Description id={descriptionId} className="bt-surface-description">{description}</Primitive.Description>}</div>
       <SurfaceCloseX label={closeLabel}/>
     </header>
     <ScrollRegion label={title} className="bt-surface-body">{children}</ScrollRegion>
   </SurfaceFrame>;
 }
-export function DialogContent(props:SurfaceContentProps) {return <SurfaceContent {...props}/>;}
+export function DialogContent({title,description,closeLabel,children,size,className,role,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside,onEscapeKeyDown}:SurfaceContentProps) {return <SurfaceContent title={title} description={description} closeLabel={closeLabel} size={size} className={className} role={role} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside} onEscapeKeyDown={onEscapeKeyDown}>{children}</SurfaceContent>;}
