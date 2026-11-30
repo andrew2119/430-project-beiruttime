@@ -1,0 +1,4 @@
+[
+  {"route":"/orders","file":"web/app/(orders)/orders/page.tsx","view":"web/features/orders/list.tsx","kind":"reads","reason":"Private orders need the current person or selected business on every read.","content":"[data-page-answer]","read":"orders.v1","proof":"owed"},
+  {"route":"/orders/[id]","file":"web/app/(orders)/orders/[id]/page.tsx","view":"web/features/orders/detail.tsx","kind":"reads","reason":"A private order record needs current access to that order on every read.","content":"[data-page-answer]","read":"order-record.v1","proof":"owed"}
+]
