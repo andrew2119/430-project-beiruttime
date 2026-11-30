@@ -179,9 +179,9 @@ export default function SearchView() {
   // Wait for the results before naming a held watch as missing from them.
   const unlisted=query.isPending&&!invalid?[]:reservations.filter(reservation=>!results.some(watch=>watch.id===reservation.listing_id));
   return <PageLayout className="discovery-page">
-    <form id={formId} className="discovery-filter" aria-label={t.searchTitle} onSubmit={event=>{event.preventDefault();setRefine(false);setRefusedKey(null);router.push(href({...draft,cursor:''}));}}>
+    <form id={formId} role="search" className="discovery-filter" aria-label={t.searchTitle} onSubmit={event=>{event.preventDefault();setRefine(false);setRefusedKey(null);router.push(href({...draft,cursor:''}));}}>
       <PageHeader title={t.title} count={t.intro} lead={<span className="discovery-help">{t.eyebrow}</span>} tools={<div className="discovery-filter-content">
-        <div className="discovery-search-row"><Input className="discovery-search" label={t.search} name="q" type="search" value={draft.q} onValueChange={value=>edit('q',value)} placeholder={t.searchPlaceholder}/><Button type="submit">{t.apply}</Button></div>
+        <div className="discovery-search-row"><Input className="discovery-search" label={t.search} name="q" enterKeyHint="search" value={draft.q} onValueChange={value=>edit('q',value)} placeholder={t.searchPlaceholder}/><Button type="submit">{t.apply}</Button></div>
         <div className="discovery-phone-only"><Button ref={refineButton} variant="outline" aria-haspopup="dialog" aria-expanded={refine} onClick={()=>setRefine(true)}>{t.filters}</Button></div>
         <div className="discovery-desktop-only"><Fold label={t.moreFilters} open={more} onOpenChange={setMore}><FilterFields draft={draft} edit={edit} t={t}/></Fold></div>
         <div className="discovery-sort-row discovery-desktop-only"><SaleFields draft={draft} edit={edit} t={t}/><Link className="discovery-text-link" href={pathname} onClick={clearDraft}>{t.reset}</Link></div>
