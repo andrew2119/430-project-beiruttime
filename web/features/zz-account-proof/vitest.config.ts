@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export default defineConfig({
-  root: at('../../../'),
+  root: at('../../'),
   esbuild: { jsx: 'automatic' },
   resolve: { alias: {
     'next/navigation': at('../../node_modules/next/navigation.js'),
@@ -13,5 +13,5 @@ export default defineConfig({
     'react': at('../../node_modules/react'),
     '@': at('../../'),
   } },
-  test: { include: ['tests/lanes/L19/I09/denial.test.ts', 'web/gateway/route-budgets.test.ts'], maxWorkers: 1 },
+  test: { include: ['../tests/lanes/L19/I09/denial.test.ts', 'gateway/route-budgets.test.ts'], maxWorkers: 1 },
 });
