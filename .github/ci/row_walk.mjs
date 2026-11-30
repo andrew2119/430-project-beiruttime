@@ -811,8 +811,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L5103';
-const LPAGES = LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LANDING = 'L426';
+const LPAGES = LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -1066,6 +1066,43 @@ for (const [name, path] of LPAGES) {
         }
     });
 }
+
+// Pull 426: dropping and restoring the connection on watches and help.
+if (LANDING === 'L426') for (const [name, path] of [['watches', '/watches'], ['help', '/help']]) await journey('L', `reconnect-${name}`, async (page, all, context) => {
+    const facts = all[`reconnect-${name}`] = {};
+    const errors = [], fails = [];
+    page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 200)));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(clip(message.text(), 200)); });
+    page.on('requestfailed', (request) => fails.push(`${request.url().replace(origin, '').split('?')[0].slice(0, 80)} ${request.failure()?.errorText || ''}`));
+    facts.status = (await page.goto(`${origin}/${language}${path}`, {waitUntil: 'load', timeout: 30000}).catch(() => null))?.status();
+    await page.waitForTimeout(2500);
+    const look = () => page.evaluate(() => {
+        const seen = (node) => { const box = node.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
+        const notes = [...document.querySelectorAll('[role=status], [role=alert], [aria-live], [data-sonner-toast], .bt-offline, [data-offline]')].filter(seen)
+            .map((node) => { const box = node.getBoundingClientRect(); return `${(node.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 120)} @${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)}`; })
+            .filter((line) => !line.startsWith(' @'));
+        return {len: document.body.innerText.length, h1: document.querySelector('h1')?.innerText || null, cards: document.querySelectorAll('.discovery-listing').length,
+            crash: /application error|something went wrong|client-side exception|حدث خطأ/i.test(document.body.innerText), notes: notes.slice(0, 6),
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, online: navigator.onLine};
+    });
+    facts.before = await look();
+    await context.setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new Event('offline'))).catch(() => {});
+    await page.waitForTimeout(5000);
+    facts.offline = await look();
+    await picture(page, 'L', `l426-${name}-offline`);
+    const more = page.getByRole('link', {name: /^(Help|المساعدة|Watches|الساعات)$/}).first();
+    if (await more.count()) { await more.click({timeout: 3000}).catch((error) => { facts.offlineClick = clip(error.message, 120); }); await page.waitForTimeout(3000); facts.offlineNav = {url: page.url().replace(origin, ''), ...(await look())}; }
+    await context.setOffline(false);
+    await page.waitForTimeout(6000);
+    facts.restored = {url: page.url().replace(origin, ''), ...(await look())};
+    await picture(page, 'L', `l426-${name}-restored`);
+    facts.reload = (await page.reload({waitUntil: 'load'}).catch(() => null))?.status();
+    await page.waitForTimeout(2000);
+    facts.afterReload = await look();
+    facts.errors = [...new Set(errors)].slice(0, 8);
+    facts.fails = [...new Set(fails)].slice(0, 8);
+});
 
 // The Lab (pull 399) must answer nowhere on live: no route of its own and nothing that names it.
 if (['L399','L5103'].includes(LANDING)) await journey('L', 'lab-routes', async (page, all) => {
