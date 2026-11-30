@@ -57,11 +57,11 @@
   "box": "Box",
   "papers": "Papers",
   "links": "Spare links",
-  "noDocuments": "No documents supplied — disclose this honestly",
+  "noDocuments": "No documents supplied: disclose this honestly",
   "ownership": "I own this watch or am authorized to sell it for this business.",
   "modifiedQuestion": "Have any components been modified or replaced?",
   "choose": "Choose…",
-  "yes": "Yes — disclose changed components",
+  "yes": "Yes: disclose changed components",
   "no": "No modification disclosed (not an originality guarantee)",
   "component": "Changed component",
   "provenance": "Part provenance",
@@ -177,5 +177,12 @@
   "shopStock": "Stock",
   "shopColleagues": "Colleagues",
   "shopWork": "Work",
-  "shopQuotes": "Quotes"
+  "shopQuotes": "Quotes",
+  "notSet": "Not set",
+  "saveShort": "Save",
+  "revisionReason": "Revision reason",
+  "revisionFence": "Auction and order commitments must allow the revision. A pending edit keeps its place.",
+  "reconcileRevision": "Finish the pending revision",
+  "revisionOutcomePending": "The revision is still being settled. It is not saved until it is confirmed.",
+  "editorSignIn": "Sign in with the account that manages this listing to edit it."
 }

@@ -22,5 +22,5 @@ export default {
     {service:'trust',path:'/v1/transaction-reviews/sellers/:seller',methods:['GET'],roles:['public']},
     {service:'trust',path:'/v1/transaction-reviews/purchases/:purchase',methods:['POST'],roles:['buyer'],maxBodyBytes:32768},
   ],
-  slots: [],
+  slots: [{ id: 'l18-watch-ask', target: 'watch.detail', load: () => import('../features/listing-questions/watch-slot') }],
 } satisfies Registration;

@@ -109,8 +109,6 @@ spec:
               value: "beirut-time-identity"
             - name: BT_CATALOG_URL
               value: "http://catalog:8000"
-            - name: BT_ORDERS_URL
-              value: "http://orders:8000"
             - name: BT_COMMUNICATIONS_URL
               value: "http://communications:8000"
             - name: BT_IDENTITY_URL

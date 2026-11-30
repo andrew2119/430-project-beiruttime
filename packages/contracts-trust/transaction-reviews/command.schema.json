@@ -21,10 +21,7 @@
       "pattern": "^[A-Za-z0-9_-]{1,128}$"
     },
     "organization_id": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,128}$"
     },
     "expected_revision": {

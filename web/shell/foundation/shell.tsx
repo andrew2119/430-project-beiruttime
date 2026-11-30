@@ -23,37 +23,76 @@ const isPhone = ()=>window.matchMedia('(max-width: 850px)').matches;
 /** A new page announces itself by its main heading. Focus lands on the first h1
  * in the content frame, made focusable with tabindex -1, without scrolling; until
  * the page streams one in, the frame holds focus and hands it on only if nothing
- * else took it meanwhile. An address naming a section of the page keeps that
- * section in view; any other arrival starts at the top. */
+ * else took it meanwhile. A link to a section of the new page opens at that section
+ * and focuses its heading, or the page's main heading when the section has none. A
+ * section that loads later is opened then, unless the reader has pressed a key,
+ * clicked, touched, scrolled or moved focus meanwhile. That act is recorded on
+ * the document as data-reader-moved until the next arrival, so a section that
+ * places itself leaves the reader where they are too. */
 export function focusRouteHeading(main:HTMLElement|null, view:Window = window): ()=>void {
   if (!main) return ()=>{};
-  let observer:MutationObserver|undefined;
+  let observer:MutationObserver|undefined, held:HTMLElement|undefined;
+  const events = ['keydown','pointerdown','click','touchstart','wheel','focusin','scroll'] as const;
+  let placing = false;
+  /** The frame's own focus move, so it is not read as the reader's. */
+  const place = (target:HTMLElement)=>{placing = true;target.focus({preventScroll:true});placing = false;};
+  /** The frame holds the top and places focus on itself or a heading; any other act is the reader's.
+   * Focus arriving from nowhere on what the frame holds is the window coming back. */
+  const act = (event:Event)=>{
+    if (event.type === 'focusin' && (placing || !(event as FocusEvent).relatedTarget && (event.target === main || event.target === held))) return;
+    if (event.type === 'scroll' && event.target === main && main.scrollTop === 0) return;
+    root.setAttribute('data-reader-moved','');
+    stop();
+  };
+  const root = main.ownerDocument.documentElement;
+  root.removeAttribute('data-reader-moved');
+  /** Whether any of a section is on screen: moving to it then takes nobody anywhere. */
+  const inView = (section:HTMLElement)=>{const box = section.getBoundingClientRect(), frame = main.getBoundingClientRect();return box.bottom > frame.top && box.top < frame.bottom;};
+  /** Ends the wait for content that has not loaded yet. */
+  const stop = ()=>{
+    observer?.disconnect();
+    for (const event of events) main.ownerDocument.removeEventListener(event,act,true);
+  };
   const settle = (heading:HTMLElement)=>{
     if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-    heading.focus({preventScroll:true});
-  };
-  const named = ()=>{
-    const id = view.location?.hash.slice(1), found = id ? main.ownerDocument.getElementById(id) : null;
-    return found && main.contains(found) ? found : null;
+    place(heading);
   };
   const frame = view.requestAnimationFrame(()=>{
-    const section = named();
-    if (section) section.scrollIntoView({block:'start',behavior:'instant'});
-    else main.scrollTo({top:0,behavior:'instant'});
-    const heading = main.querySelector<HTMLElement>('h1');
-    if (heading) {settle(heading);return;}
-    main.focus({preventScroll:true});
-    observer = new MutationObserver(()=>{
-      const late = main.querySelector<HTMLElement>('h1');
-      if (!late) return;
-      observer?.disconnect();
-      named()?.scrollIntoView({block:'start',behavior:'instant'});
+    main.scrollTo({top:0,behavior:'instant'});
+    const named = view.location.hash.slice(1);
+    /** True once nothing is left to wait for. A late arrival never takes focus the reader moved. */
+    const arrive = (late:boolean)=>{
       const active = main.ownerDocument.activeElement;
-      if (active === main || active === main.ownerDocument.body) settle(late);
-    });
+      const free = !late || active === held || active === main || active === main.ownerDocument.body;
+      const section = named ? main.ownerDocument.getElementById(named) : null;
+      if (section && main.contains(section)) {
+        // The router scrolls to a late section itself, just before it is seen here; a page
+        // scrolled anywhere else was scrolled by the reader.
+        if (free && (!late || main.scrollTop === 0 || inView(section))) {
+          section.scrollIntoView({block:'start',behavior:'instant'});
+          const own = section.matches('h1,h2,h3,h4,h5,h6') ? section : section.querySelector<HTMLElement>('h1,h2,h3,h4,h5,h6');
+          settle(own ?? main.querySelector<HTMLElement>('h1') ?? main);
+        } else {
+          // The move can be seen here before its own event arrives, so the mark is set now.
+          root.setAttribute('data-reader-moved','');
+        }
+        return true;
+      }
+      const heading = main.querySelector<HTMLElement>('h1');
+      if (!heading) return false;
+      if (heading !== held && free) {held = heading;settle(heading);}
+      return !named;
+    };
+    if (arrive(false)) return;
+    if (!held) place(main);
+    // While the address names another fragment (history reports no page event) nothing is placed;
+    // coming Back to this one finds it still wanted.
+    observer = new MutationObserver(()=>{if (named && view.location.hash.slice(1) !== named) return;if (arrive(true)) stop();});
     observer.observe(main,{childList:true,subtree:true});
+    // A reader who acts while a section is still loading has chosen their own place.
+    if (named) for (const event of events) main.ownerDocument.addEventListener(event,act,{capture:true,passive:true});
   });
-  return ()=>{view.cancelAnimationFrame(frame);observer?.disconnect();};
+  return ()=>{view.cancelAnimationFrame(frame);stop();};
 }
 /** The brand mark reads the person's landing, so each mark carries the same
  * read scope as the page: one scope per access, shared by every provider that

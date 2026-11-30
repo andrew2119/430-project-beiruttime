@@ -31,8 +31,6 @@ COPY ${SERVICE_PATH}/modules /app/modules
 COPY tests/foundation /foundation-tests
 COPY tests/lanes /lane-tests
 COPY contracts /contracts
-# The purchase review journey test loads Trust's reviews module beside the real Orders service.
-COPY services/trust/modules/transaction-reviews /trust/modules/transaction-reviews
 USER app
 CMD ["python", "/app/run_tests.py"]
 
