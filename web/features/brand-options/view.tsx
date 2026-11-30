@@ -158,7 +158,8 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const header=<PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>;
   const retry=()=>{
     if(officialQuery.isError)void officialQuery.refetch();
-    if(brandQuery.error||catalogQuery.error){void brandQuery.refetch();if(brand)void catalogQuery.refetch();}
+    if(brandQuery.isError)void brandQuery.refetch();
+    if(brand&&catalogQuery.isError)void catalogQuery.refetch();
   };
   const listFailed=brandQuery.isError&&!brandQuery.data;
   const failedRead=listFailed?brandQuery:brand&&catalogQuery.isError&&!catalogQuery.data?catalogQuery:null;
