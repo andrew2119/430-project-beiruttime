@@ -77,9 +77,13 @@ test('losing the connection pins a card that rechecks, and its return is announc
   await context.setOffline(true);
   const card = page.getByRole('region', { name: 'You’re offline.' });
   await expect(card).toBeVisible();
-  await expect(card.getByRole('status')).toContainText('Live information may be unavailable.');
+  // The spoken line stays on the page and only its words change, so the first loss is announced.
+  const spoken = page.getByRole('status').filter({ hasText: 'You’re offline.' });
+  await expect(spoken).toContainText('Live information may be unavailable.');
+  await expect(card).toContainText('Live information may be unavailable.');
   await card.getByRole('button', { name: 'Try again' }).click();
-  await expect(card.getByRole('status')).toContainText('Still offline. Checked just now.');
+  await expect(spoken).toContainText('Still offline. Checked just now.');
+  await expect(card).toContainText('Still offline. Checked just now.');
   await context.setOffline(false);
   await expect(card).toBeHidden();
   await expect(page.getByText('Back online.')).toBeVisible();

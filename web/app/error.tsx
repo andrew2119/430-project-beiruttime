@@ -9,6 +9,6 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
   const locale = useLocale(), t = messages(locale);
   usePageTitle(t.errorTitle, locale);
   return <section className="bt-page"><div className="bt-page-body">
-    <State kind="error" headingLevel={1} title={t.errorTitle} body={t.errorBody}><Button onClick={reset}>{t.retry}</Button></State>
+    <State kind="error" headingLevel={1} title={t.errorTitle} body={t.errorBody}><Button raised onClick={reset}>{t.retry}</Button></State>
   </div></section>;
 }
