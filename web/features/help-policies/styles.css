@@ -60,3 +60,5 @@
 .l20-help-articles h2 {
   scroll-margin-block-start: calc(var(--sx-gap, 0px) + var(--sx-lift, 0px) + var(--sx-hs, 0px) + var(--sx-tb-h, 0px) + var(--ds-space-4));
 }
+
+@media (max-width: 640px) { .l20-help-search { flex: 1 1 auto; } }
