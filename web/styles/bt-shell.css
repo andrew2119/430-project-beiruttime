@@ -147,6 +147,8 @@
   @container hx (max-width: 30rem) {
     .hx-wrap .hx-head[data-opt] > .hx-titlerow[data-fit="squeeze"]:not([data-media]) { grid-template-columns: minmax(7rem, 1fr) minmax(0, auto); }
     .hx-wrap .hx-titlerow[data-fit="squeeze"]:not([data-media]) .hx-title { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+    /* A name too long even when squeezed ("wrap", measured in header-tips.tsx) takes two lines at 18 px rather than lose its end. */
+    .hx-wrap .hx-titlerow[data-fit="wrap"]:not([data-media]) .hx-title { display: -webkit-box; margin-block-end: 0; padding-block-end: 0; overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   }
 }
 
