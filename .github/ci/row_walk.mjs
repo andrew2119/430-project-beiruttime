@@ -842,30 +842,37 @@ for (const [name, path] of LPAGES) {
         facts.start = clip(await text(page), 240);
         await picture(page, 'L', `${LANDING.toLowerCase()}-${name}`);
         if (name === 'customize') {
-            facts.turn = await page.evaluate(() => {
-                const seen = (node) => { const box = node.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
-                return {
-                    canvases: [...document.querySelectorAll('canvas')].filter(seen).map((node) => `${Math.round(node.getBoundingClientRect().width)}x${Math.round(node.getBoundingClientRect().height)}`),
-                    controls: [...document.querySelectorAll('button, [role=slider], input[type=range]')].filter(seen)
-                        .map((node) => (node.getAttribute('aria-label') || node.innerText || '').replace(/\s+/g, ' ').trim())
-                        .filter((label) => /turn|rotat|spin|view|front|back|side|أدر|تدوير|اقلب|الأمام|الخلف|جانب/i.test(label)).slice(0, 12),
-                };
-            });
-            const stage = page.locator('canvas, [role=slider], [aria-roledescription*="turn" i], [aria-label*="turn" i], [aria-label*="rotat" i]').first();
-            const box = await stage.boundingBox().catch(() => null);
+            const ask = page.locator('.bt-watch3d-turn button').first();
+            facts.askShown = await ask.isVisible().catch(() => false);
+            facts.askLabel = facts.askShown ? clip(await ask.innerText(), 60) : null;
+            if (facts.askShown) {
+                await ask.scrollIntoViewIfNeeded().catch(() => {});
+                await ask.click();
+            }
+            const view = page.locator('.bt-watch3d-view').first();
+            const started = Date.now();
+            facts.canvas = await page.locator('canvas.bt-watch3d-canvas').first().waitFor({ state: 'attached', timeout: 30000 }).then(() => true, () => false);
+            facts.ready = await page.locator('.bt-watch3d[data-ready=true]').first().waitFor({ timeout: 30000 }).then(() => Date.now() - started, () => null);
+            facts.viewLabel = await view.getAttribute('aria-label').catch(() => null);
+            await view.scrollIntoViewIfNeeded().catch(() => {});
+            await page.waitForTimeout(1500);
+            await picture(page, 'L', `${LANDING.toLowerCase()}-${name}-before`);
+            const box = await view.boundingBox().catch(() => null);
             facts.turnTarget = box ? `${Math.round(box.width)}x${Math.round(box.height)}` : null;
             if (box) {
-                await stage.scrollIntoViewIfNeeded().catch(() => {});
-                const live = await stage.boundingBox().catch(() => null) || box;
-                await picture(page, 'L', `${LANDING.toLowerCase()}-${name}-before`);
-                await page.mouse.move(live.x + live.width / 2, live.y + live.height / 2);
+                const x = box.x + box.width / 2, y = box.y + box.height / 2;
+                await page.mouse.move(x, y);
                 await page.mouse.down();
-                await page.mouse.move(live.x + live.width / 2 + Math.min(160, live.width / 3), live.y + live.height / 2, { steps: 12 });
+                await page.mouse.move(x + Math.min(160, box.width / 3), y, { steps: 12 });
                 await page.mouse.up();
-                await page.waitForTimeout(800);
-                facts.overflowAfterTurn = await overflow(page);
+                await page.waitForTimeout(1500);
                 await picture(page, 'L', `${LANDING.toLowerCase()}-${name}-turned`);
+                await view.focus().catch(() => {});
+                for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft');
+                await page.waitForTimeout(1200);
+                await picture(page, 'L', `${LANDING.toLowerCase()}-${name}-keys`);
             }
+            facts.overflowAfterTurn = await overflow(page);
             facts.errors = [...new Set(errors)].slice(0, 8);
             facts.bad = [...new Set(bad)].slice(0, 12);
         }
