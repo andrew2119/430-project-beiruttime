@@ -194,6 +194,26 @@ Everything Playwright wrote (results, traces, the HTML report and the pictures, 
 The job fails when any shot or spec test failed.
 A new push, or an edit that changes either block, cancels the run still going; a title edit or an edit that leaves both blocks as they were starts nothing.
 
+## Frontend gate (after a push to main, and on demand)
+
+`.github/workflows/frontend-gate.yml` runs after every push to `main`, and on demand from the Actions page.
+It does not run on pull requests, so it never holds machines that pull requests are waiting for.
+
+| Job | What it does |
+|---|---|
+| `lint, types and rules` | Lint, type check, money format test, interface rules and page contract, design rule tests, script tests and the production dependency audit |
+| `web build` | One production build that every browser machine reuses |
+| `browser specs` | Six Chromium and two WebKit machines, each starting the services and the built web |
+| `frontend gate` | The verdict |
+
+`.github/ci/browser_shard.py` lists every test of an engine's browser projects and splits the spec files between that engine's machines by test count, the same way on every machine.
+The verdict fails unless every machine reported, each spec file was on exactly one machine of its engine, each listed test was reached exactly once and every job passed.
+A test that its own spec marks as skipped is counted as skipped, not as run, in the summaries, and does not fail the verdict.
+A new browser project has to be added to `ENGINES` in that script, or the run stops and names it.
+
+A push runs four browser machines at a time, and a run started by hand runs all eight.
+Traces and pictures of failed specs are kept for three days as `gate-failures-<engine>-<machine>`.
+
 ## Testing one pull request on demand
 
 Light checks and Tests take an optional pull request number when started from the Actions tab (or `gh workflow run <workflow> -f pr=<number>`).
