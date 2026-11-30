@@ -6,7 +6,7 @@ import consentEn from '../features/consent/en.json';
 import consentAr from '../features/consent/ar.json';
 export default {
   lane:'L01', namespace:'identity',
-  routes:[{path:'/account',roles:['public'],area:'account'},{path:'/seller/verification',roles:['buyer','private_seller'],area:'seller'},{path:'/consent',roles:['buyer'],area:'account'}],
+  routes:[{path:'/account',roles:['public'],area:'account'},{path:'/seller/verification',roles:['buyer','private_seller'],area:'seller'},{path:'/consent',roles:['buyer'],area:'account'},{path:'/account/security',roles:['buyer'],area:'account'}],
   navigation:[
     {id:'account',href:'/account',label:{en:'Account',ar:'حسابي'},order:70,area:'account',roles:['public'],bottom:true},
     {id:'private-verification',href:'/seller/verification',label:{en:'Private selling',ar:'البيع الفردي'},order:72,area:'seller',roles:['buyer','private_seller']},
