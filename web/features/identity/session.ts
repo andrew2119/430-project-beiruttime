@@ -51,7 +51,8 @@ export async function refreshSession({ quiet = false }: { quiet?: boolean } = {}
     const refresh = async () => {
       if (leaving || generation !== expected) return current;
       try {
-        const session = await request<Session>(`${base}/refresh`, { method: 'POST' });
+        // No session cookie answers null: the visitor is a guest, published as signed out.
+        const session = await request<Session | null>(`${base}/refresh`, { method: 'POST' });
         if (!leaving && generation === expected) { restored = true; publish(session); }
         return generation === expected && !leaving ? current : null;
       } catch (error) {
