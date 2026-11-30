@@ -23,8 +23,13 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 const phone = () => matchMedia('(pointer: coarse) and (max-width: 640px)').matches;
 /** On a phone or under reduced motion the watch moves only when a person or a choice moves it. */
 const calm = () => phone() || reducedMotion();
-/** This many idle frames in a row, each slower than this, mean the machine cannot turn the watch smoothly. */
-const SLOW_FRAME_MS = 50, SLOW_FRAMES = 5;
+/** Idle frames in a row, each slower than SLOW_FRAME_MS, mean the machine cannot turn the watch smoothly: SLOW_FRAMES
+ * of them, or two that together took SLOW_TOTAL_MS. One long gap alone, such as coming back to the tab, does not. */
+const SLOW_FRAME_MS = 50, SLOW_FRAMES = 5, SLOW_TOTAL_MS = 600;
+export type SlowRun = { frames: number; ms: number };
+/** The run of slow idle frames after one more gap between frames. */
+export const slowRun = (run: SlowRun, gap: number): SlowRun => gap > SLOW_FRAME_MS ? { frames: run.frames + 1, ms: run.ms + gap } : { frames: 0, ms: 0 };
+export const tooSlow = ({ frames, ms }: SlowRun) => frames >= SLOW_FRAMES || (frames >= 2 && ms >= SLOW_TOTAL_MS);
 
 const subscribe = () => () => {};
 /** Phones and reduced motion keep the still until the person asks for the live model or makes a choice it cannot show. */
@@ -129,7 +134,7 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
       renderer.domElement.className = 'bt-watch3d-canvas';
 
       // One motion loop: an idle turn, a glide after a drag, or an eased turn to a new angle. Any touch stops it.
-      let idle = interactive && !calm(), loop = 0, last = 0, slow = 0;
+      let idle = interactive && !calm(), loop = 0, last = 0, slow: SlowRun = { frames: 0, ms: 0 };
       let glide = { x: 0, y: 0 }, toward: { from: { x: number; y: number }; to: { x: number; y: number }; at: number } | null = null;
       const tick = (now: number) => {
         loop = 0;
@@ -145,8 +150,8 @@ export function WatchViewer({ label, turnLabel, parts, engraving = '', still = '
           const decay = Math.pow(0.994, step); glide = { x: glide.x * decay, y: glide.y * decay }; moving = true;
         } else if (idle) {
           // Redrawing without end on such a machine leaves the rest of the page waiting, so the watch rests.
-          slow = gap > SLOW_FRAME_MS ? slow + 1 : 0;
-          if (slow >= SLOW_FRAMES) idle = false;
+          slow = slowRun(slow, gap);
+          if (tooSlow(slow)) idle = false;
           else { turn.rotation.y += step * 0.00025; moving = true; }
         }
         draw();
