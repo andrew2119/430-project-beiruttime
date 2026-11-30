@@ -24,7 +24,7 @@ function Refunds({session}:{session:Session}) {
   return <AnswerArrival view="order-refunds"><AfterRows count={read.data.items.length} empty={a.noRefunds} emptyBody={a.noRefundsBody}>
     {read.data.items.map(item=><WatchRow key={item.refund_id} listing={item.listing_id} href={`/${locale}/orders/${encodeURIComponent(item.order_id)}`} action={a.openOrder}>
       <p className="orders-meta"><Badge>{a[`refund_${item.state}`]}</Badge>
-        <span className="bt-number">{item.amount_minor===null?a.checking:formatMinor(item.amount_minor,'USD',locale)}</span></p>
+        {item.amount_minor===null?null:<span className="bt-number">{formatMinor(item.amount_minor,'USD',locale)}</span>}</p>
       <p className="bt-caption">{a.recordedAt}: <time dateTime={item.recorded_at}>{formatBeirutDateTime(item.recorded_at,locale,t.zone)}</time></p>
     </WatchRow>)}
     {read.data.items.length>0&&<p className="bt-caption">{a.simulated}</p>}

@@ -23,8 +23,12 @@ describe('safe intended destination',()=>{
     expect(safeReturnPath('/brand-quotes?organization_id=sample')).toBe('/brand-quotes?organization_id=sample');
     expect(safeReturnPath('/repair-quotes')).toBe('/repair-quotes');
     for(const below of ['/offers/anything','/brand-quotes/anything','/repair-quotes/anything'])expect(safeReturnPath(below)).toBe('/account');
+    expect(safeReturnPath('/ar/seller/payouts?organization_id=sample')).toBe('/seller/payouts?organization_id=sample');
+    for(const below of ['/receipts/anything','/refunds/anything','/seller/payouts/anything'])expect(safeReturnPath(below)).toBe('/account');
+    expect(safeReturnPath('/ar/seller/withdrawals?listing=sample&organization_id=sample')).toBe('/seller/withdrawals?listing=sample&organization_id=sample');
+    expect(safeReturnPath('/seller/lifecycle?organization_id=sample')).toBe('/seller/lifecycle?organization_id=sample');
+    for(const below of ['/seller/withdrawals/anything','/seller/lifecycle/anything'])expect(safeReturnPath(below)).toBe('/account');
     expect(safeReturnPath('/ar/receipts?organization_id=sample')).toBe('/receipts?organization_id=sample');
-    for(const below of ['/receipts/anything','/refunds/anything'])expect(safeReturnPath(below)).toBe('/account');
   });
 });
 it('coalesces refresh and retains credentials only in module memory',async()=>{
