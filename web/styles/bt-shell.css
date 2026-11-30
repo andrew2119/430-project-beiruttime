@@ -84,6 +84,7 @@
   :where(.bt-page-actions, .bt-page-tools, .bt-page-tabs) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; }
   :where(.bt-page-actions) { flex: 0 1 auto; }
   :where(.bt-page-body) { display: grid; align-content: start; gap: var(--bt-space-4); min-inline-size: 0; padding: var(--bt-pad-header-block) var(--bt-pad-header-inline); }
+  :where(.bt-about) { display: grid; justify-items: start; gap: var(--bt-space-3); }
   /* A page never pads twice: inside the page frame the header and body keep only their block air. */
   :where(.bt-page) > :where(.bt-page-body, .bt-page-header:not(.hx-wrap)) { padding-inline: 0; }
   .bt-page .pg-list-page, .pg-list-page .bt-page { padding: 0; }
