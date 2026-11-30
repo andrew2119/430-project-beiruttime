@@ -1,5 +1,7 @@
 /** A disputed result carries no amount. */
 export type Refund = {refund_id:string;order_id:string;listing_id:string|null;state:'pending'|'confirmed'|'review';amount_minor:number|null;recorded_at:string};
+/** A refund the signed-in team member can carry out now. */
+export type RefundDue = {order_id:string;listing_id:string|null;order_revision:number;reason:'returned'|'cancelled';amount_minor:number;since:string|null};
 export type PayoutState = 'review'|'refunded'|'paid'|'confirming'|'on_hold'|'awaiting_receipt'|'window_open'|'due';
 /** Fee and payout exist only once the payout is confirmed. */
 export type Payout = {order_id:string;listing_id:string|null;state:PayoutState;price_minor:number|null;fee_minor:number|null;payout_minor:number|null;paid_at:string|null;closes_at:string|null};
