@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from bt_contracts.service.brand_assessment.v1 import Command
 from bt_contracts_core.errors import PublicError
-from .service import Rejected, current_view, recorded
+from .service import Rejected, current_view, record_body, recorded
 from .dependencies import assessment_store, peer_service, request_facts, scoped_identity
 
 UNAVAILABLE = (asyncpg.exceptions.LockNotAvailableError, asyncpg.exceptions.QueryCanceledError, TimeoutError)
@@ -59,18 +59,22 @@ internal = APIRouter(prefix='/internal/v1/brand-assessments', dependencies=[Depe
 @internal.get('/{assessment_id}/current')
 async def current(assessment_id: UUID, request: Request):
     """Catalog's approval and Pricing's brand quote bind this read; it grants no approval or execution itself."""
+    pool = request.app.state.pool
+    requested_id = str(assessment_id)
     try:
-        record = await recorded(request.app.state.pool, str(assessment_id))
+        record = await recorded(pool, requested_id)
+        if record is None:
+            raise PublicError('not_found', 'No such current assessment.', status=404)
+        subject = record['subject_id']
+        facts = await request_facts(request, subject)
+        async with pool.acquire(timeout=2) as conn:
+            record = await record_body(conn, subject)
+        if record is None or record.get('assessment_id') != requested_id or facts is False:
+            raise PublicError('not_found', 'No such current assessment.', status=404)
+        if facts is None:
+            raise rejected('unavailable')
+        return current_view(record, *facts)
     except UNAVAILABLE:
         raise rejected('unavailable') from None
-    if record is None:
-        raise PublicError('not_found', 'No such current assessment.', status=404)
-    facts = await request_facts(request, record['subject_id'])
-    if facts is None:
-        raise rejected('unavailable')
-    if facts is False:
-        raise PublicError('not_found', 'No such current assessment.', status=404)
-    try:
-        return current_view(record, *facts)
     except (KeyError, TypeError, ValueError, AttributeError):
         raise rejected('unavailable') from None

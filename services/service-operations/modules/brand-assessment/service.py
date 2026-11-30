@@ -286,15 +286,16 @@ def scope_lines(record):
 def current_view(record, request, binding):
     """One recorded assessment as Catalog and Pricing bind it, judged against Catalog's current request facts."""
     assessor = record['assessor_id']
-    approver = optional_id(binding.get('approver_id'))
+    approver = optional_id(binding['approver_id'])
+    watch = optional_id(binding['watch_id'])
     buyer = optional_id(request['buyer_id'])
-    current = (record['state'] == 'assessed' and request['id'] == record['subject_id']
+    qualified = optional_id(binding['assessor_id']) == assessor and record['claimant'] == assessor
+    current = (qualified and record['state'] == 'assessed' and request['id'] == record['subject_id']
                and binding['request_id'] == record['subject_id']
                and request['revision'] == record['request_revision'] == binding['request_revision']
                and record['capability_revision'] == request['revision']
-               and optional_id(binding.get('watch_id')) == record['watch_id']
+               and watch == record['watch_id']
                and optional_id(request['brand_id']) == record['organization_id'])
-    qualified = optional_id(binding.get('assessor_id')) == assessor and record['claimant'] == assessor
     lines = scope_lines(record)
     return {'id': record['assessment_id'], 'revision': record['assessment_revision'],
             'request_id': record['subject_id'], 'request_revision': record['request_revision'],
