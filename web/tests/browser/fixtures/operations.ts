@@ -23,6 +23,7 @@ export const OPERATIONS_PAGES=[
  {href:'/operations/inspections',menu:{en:'Inspections',ar:'الفحوصات'},tab:{en:'Inspections',ar:'الفحوصات'}},
  {href:'/operations/auction-exceptions',menu:{en:'Auction exceptions',ar:'استثناءات المزاد'},tab:{en:'Auction exceptions',ar:'استثناءات المزاد'}},
  {href:'/operations/audit',menu:{en:'Audit',ar:'التدقيق'},tab:{en:'Audit',ar:'التدقيق'}},
+ {href:'/operations/fraud-signals',menu:{en:'Fraud signals',ar:'إشارات الاحتيال'},tab:{en:'Fraud signals',ar:'إشارات الاحتيال'}},
 ] as const;
 
 /** The one tab row operations pages share; the hidden measuring copy is left out. */

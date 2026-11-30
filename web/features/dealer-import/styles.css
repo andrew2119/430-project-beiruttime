@@ -1,0 +1,6 @@
+.bt-import-row {
+  display: grid;
+  gap: var(--ds-space-2);
+  justify-items: start;
+  min-inline-size: 0;
+}

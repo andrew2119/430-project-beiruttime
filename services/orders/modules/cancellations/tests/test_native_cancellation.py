@@ -232,3 +232,46 @@ async def test_a_reservation_that_ended_first_is_not_shown_as_cancelled_by_the_r
     late = await client.post(
         "/v1/cancellations", json=await command(database_url, order_id, "decline"), headers=staff)
     assert late.status_code == 409, late.text
+
+
+@pytest.mark.asyncio
+async def test_a_refunded_cancellation_reads_as_refunded(shop, database_url, monkeypatch):
+    monkeypatch.setenv("BT_SIMULATED_PAYMENT_SECRET", "test-only-simulated-payment-signing-value")
+    client, person, reservation = shop
+    order_id, buyer = await reservation(uuid4())
+    operator, staff = person(roles=["operator"])
+    await run(database_url,
+              "INSERT INTO l13_payment_recovery_assignments(order_id,operator_id) VALUES($1,$2)"
+              " ON CONFLICT(order_id) DO UPDATE SET operator_id=EXCLUDED.operator_id",
+              UUID(order_id), UUID(operator))
+    await run(database_url,
+              "INSERT INTO l13_order_quotes(order_id,quote_id,quote_revision,listing_revision,seller_type,snapshot)"
+              " SELECT id,quote_id,1,1,'dealer',$2::jsonb FROM l08_orders WHERE id=$1",
+              UUID(order_id),
+              '{"currency":"USD","price_minor":120000,"buyer_fee_minor":3600,"seller_commission_minor":6000,'
+              '"seller_net_minor":114000,"shipping_minor":1400,"tax_minor":0,"payable_minor":125000}')
+    await _journal.post_held_payment(database_url, order_id)
+    body = await command(database_url, order_id)
+    held = await client.post("/v1/cancellations", json=body, headers=buyer)
+    assert held.json()["state"] == "pending", held.text
+    assert (await client.get("/v1/refunds", headers=staff)).json()["due"] == []
+    accepted = await client.post(
+        "/v1/cancellations", json=await command(database_url, order_id, "accept"), headers=staff)
+    assert (accepted.status_code, accepted.json()["state"]) == (200, "accepted"), accepted.text
+
+    due = (await client.get("/v1/refunds", headers=staff)).json()["due"]
+    assert [(item["order_id"], item["reason"], item["amount_minor"]) for item in due] == [
+        (order_id, "cancelled", 120000)]
+    done = await client.post(f"/v1/refunds/{order_id}", json={"expected_revision": due[0]["order_revision"]},
+                             headers=staff | {"Idempotency-Key": str(uuid4())})
+    assert done.status_code == 200, done.text
+    value = await seen_by(client, buyer, order_id, body["operation_id"])
+    assert (value["state"], value["pending_reason"], value["completed"]) == ("accepted", "refund_recorded", False)
+    assert value["refundable_minor"] == 0
+    # A later conflicting payment result puts the money back under review.
+    await run(database_url,
+              "INSERT INTO l13_money_reconciliations(event_id,attempt_id,order_id,buyer_contact_id,next_actor,next_action)"
+              " SELECT $2,id,order_id,buyer_id,$3,'reconcile_original_payment' FROM l13_payment_attempts"
+              " WHERE order_id=$1 LIMIT 1", UUID(order_id), uuid4(), UUID(operator))
+    value = await seen_by(client, buyer, order_id, body["operation_id"])
+    assert (value["pending_reason"], value["completed"]) == ("refund_review", False), value
