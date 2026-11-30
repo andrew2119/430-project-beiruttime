@@ -1,0 +1,5 @@
+# Watch passports. The signing key is supplied, never stored here; without it only passport reads are unavailable.
+services:
+  trust:
+    environment:
+      BT_PASSPORT_PRIVATE_KEY: ${BT_PASSPORT_PRIVATE_KEY:-}

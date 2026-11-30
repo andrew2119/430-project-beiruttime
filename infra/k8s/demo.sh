@@ -250,7 +250,8 @@ step_secrets() {
   [ ${#DATABASES[@]} -gt 0 ] || fail "no databases found in infra/foundation/postgres-init.sh"
   SECRET_DIR=$(mktemp -d "$WORK/secrets.XXXXXX")
   SECRET_FILES=("$SECRET_DIR/passwords.env" "$SECRET_DIR/user-private-key" "$SECRET_DIR/user-public-key"
-                "$SECRET_DIR/service-private-key" "$SECRET_DIR/service-public-key")
+                "$SECRET_DIR/service-private-key" "$SECRET_DIR/service-public-key"
+                "$SECRET_DIR/passport-private-key" "$SECRET_DIR/passport-patch.json")
   # The generated values exist on disk only for this step, readable by this user only.
   trap forget_secret_files EXIT
   (
@@ -277,13 +278,23 @@ step_secrets() {
         openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$dir/$key-private-key" 2>/dev/null
         openssl pkey -in "$dir/$key-private-key" -pubout -out "$dir/$key-public-key"
       done
+      # Trust signs watch passports with its own key.
+      openssl genpkey -algorithm ed25519 -out "$dir/passport-private-key"
       k create secret generic signing-keys \
         --from-file=user-private-key="$dir/user-private-key" --from-file=user-public-key="$dir/user-public-key" \
         --from-file=service-private-key="$dir/service-private-key" \
         --from-file=service-public-key="$dir/service-public-key" \
+        --from-file=passport-private-key="$dir/passport-private-key" \
         --dry-run=client -o yaml | apply_labelled
     else
       echo "Secret signing-keys already exists; keeping it"
+      # A cluster made before passports gains that one entry; every existing key stays.
+      if [[ -z "$(k get secret signing-keys -o 'jsonpath={.data.passport-private-key}')" ]]; then
+        openssl genpkey -algorithm ed25519 -out "$dir/passport-private-key"
+        printf '{"data":{"passport-private-key":"%s"}}' "$(base64 <"$dir/passport-private-key" | tr -d '\n')" \
+          >"$dir/passport-patch.json"
+        k patch secret signing-keys --type merge --patch-file "$dir/passport-patch.json"
+      fi
     fi
   )
   forget_secret_files
