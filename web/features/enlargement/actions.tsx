@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Button, Checkbox, Input, Select, State, formatAmount } from '@beirut-time/ui/foundation';
+import { Button, Checkbox, Input, Select, State, Figure, formatMoney } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { type RecordView } from './api';
@@ -47,7 +47,7 @@ export function Actions({record,submitAction,draft,onDraftChange}:{record:Record
   return <form onSubmit={event=>{event.preventDefault();void send();}}><h3>{title}</h3>
     {fields.map(name=><Input key={name} required disabled={busy||uncertain} label={String(t[name as keyof typeof t])} value={values[name]??''} onValueChange={value=>setValues(previous=>({...previous,[name]:value}))}/>)}
     {kind==='assess' && <><Select label={t.choice} value={values.choice} messages={t.select} disabled={busy||uncertain} options={(['links','strap','clasp'] as const).map(value=>({value,label:t[value]}))} onValueChange={choice=>setValues(previous=>({...previous,choice}))}/><Select label={t.partStatus} value={values.partStatus} messages={t.select} disabled={busy||uncertain} options={(['supplied','ordered','available','unavailable'] as const).map(value=>({value,label:t.statuses[value]}))} onValueChange={partStatus=>setValues(previous=>({...previous,partStatus}))}/></>}
-    {kind==='accept' && <>{record.quote_lines?.map(line=><p key={line.id}>{locale==='ar'?line.label_ar:line.label_en} · {formatAmount((line.amount_minor/100).toFixed(2),locale,'USD','—')}</p>)}<p>{record.quote_terms?.[locale]}</p><Checkbox label={t.termsCheck} checked={acknowledged} disabled={busy||uncertain} onCheckedChange={setChecked}/></>}
+    {kind==='accept' && <>{record.quote_lines?.map(line=><p key={line.id}>{locale==='ar'?line.label_ar:line.label_en} · <Figure>{formatMoney(line.amount_minor,'USD',locale)}</Figure></p>)}<p>{record.quote_terms?.[locale]}</p><Checkbox label={t.termsCheck} checked={acknowledged} disabled={busy||uncertain} onCheckedChange={setChecked}/></>}
     {kind==='work' && record.quote_lines?.map(line=><Checkbox key={line.id} label={locale==='ar'?line.label_ar:line.label_en} checked={completed.includes(line.id)} disabled={busy||uncertain} onCheckedChange={yes=>setCompleted(previous=>yes?[...previous,line.id]:previous.filter(id=>id!==line.id))}/>)}
     {kind==='fit' && <Checkbox label={t.pass} checked={checked} disabled={busy||uncertain} onCheckedChange={setChecked}/>}
     <Button raised type="submit" disabled={busy || kind==='accept' && (!acknowledged||!record.quote_lines?.length||!record.quote_terms?.en||!record.quote_terms?.ar)}>{uncertain?t.retry:t.newAction}</Button>

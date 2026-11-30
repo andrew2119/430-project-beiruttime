@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useBusinessRead } from './reads';
-import { Button, Card, Checkbox, Input, MiddleTruncate, State, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Card, Checkbox, Input, MiddleTruncate, State, formatNumber, verbatim } from '@beirut-time/ui/foundation';
 import type { StaffMember, StaffWorkspace } from '@contracts/contracts-identity/businesses/workspace_v2';
 import { useAccessContext } from '@/shell/access-context';
 import { PageControls } from './pagination';
@@ -26,7 +26,7 @@ export function StaffEditor({ data, member, person, refresh, onCancel, busy=fals
     const name = item.display_name ?? t.unnamedColleague;
     if (others.every(other => other === item || (other.display_name ?? t.unnamedColleague) !== name)) return name;
     const email = data.items.find(row => row.subject_id === item.subject_id)?.email;
-    return `${name} (${email ? `\u2066${email}\u2069` : formatNumber(index + 1, locale)})`;
+    return `${name} (${email ? verbatim(email) : formatNumber(index + 1, locale)})`;
   };
   return <Card>
     <h2><bdi>{member ? member.display_name ?? t.unnamedColleague : person?.display_name}</bdi></h2>

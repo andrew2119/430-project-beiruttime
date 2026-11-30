@@ -1,6 +1,6 @@
 'use client';
 import {useQuery} from '@tanstack/react-query';
-import {Button,ButtonLink,Card,CardHead,Facts,State} from '@beirut-time/ui/foundation';
+import {Button,ButtonLink,Card,CardHead,Facts,State, Verbatim} from '@beirut-time/ui/foundation';
 import {request} from '@/lib/api/client';
 import {bidMoney} from '@/features/auction-management/api';
 import {authenticatedRequest,useSession} from '@/features/identity/session';
@@ -46,7 +46,7 @@ function facts(result:Result|undefined,locale:'en'|'ar',t:typeof copy['en'|'ar']
   if(!result)return [];
   const price=typeof result.closing_minor==='number'&&result.currency?bidMoney(result.closing_minor,locale,result.currency):null;
   if(result.status==='closed'||result.status==='allocation_pending')return [
-    ...(result.winner?[{key:'winner',label:t.winner,value:<bdi dir="ltr">{result.winner}</bdi>}]:[]),
+    ...(result.winner?[{key:'winner',label:t.winner,value:<Verbatim>{result.winner}</Verbatim>}]:[]),
     ...(price?[{key:'price',label:t.winning,value:price}]:[]),
   ];
   return result.status==='no_sale'&&result.reason==='reserve_not_met'&&price?[{key:'price',label:t.highest,value:price}]:[];

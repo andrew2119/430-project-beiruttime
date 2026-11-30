@@ -4,6 +4,7 @@ import { authenticatedRequest } from '@/features/identity/session';
 import type { Quote, QuoteInput } from '@contracts/contracts-pricing/quotes';
 import { money } from '@/features/pricing/money';
 import { post, quoteBase, useQuoteCopy } from '@/features/pricing/quote-shared';
+import { Figure } from '@beirut-time/ui/foundation';
 
 /** One saved key per exact command, so trying again never repeats a decision. */
 export function useStableKeys(){
@@ -31,5 +32,5 @@ export function reviewPreview(q:Quote,keys:ReturnType<typeof useStableKeys>){
 export function Fees({quote,seller=false}:{quote:Quote;seller?:boolean}){
  const {locale,t}=useQuoteCopy();
  const rows=([['price_minor',t.price],['buyer_fee_minor',t.buyerFee],['payable_minor',t.total],['seller_commission_minor',t.commission],['seller_net_minor',t.net]] as const).filter(([field])=>seller||(field!=='seller_commission_minor'&&field!=='seller_net_minor'));
- return <dl className="l14-fees">{rows.map(([field,label])=><div key={field} className={field==='payable_minor'?'l14-total':undefined}><dt>{label}</dt><dd><bdi dir="ltr">{money(quote[field],quote.currency,locale)}</bdi></dd></div>)}</dl>;
+ return <dl className="l14-fees">{rows.map(([field,label])=><div key={field} className={field==='payable_minor'?'l14-total':undefined}><dt>{label}</dt><dd><Figure>{money(quote[field],quote.currency,locale)}</Figure></dd></div>)}</dl>;
 }

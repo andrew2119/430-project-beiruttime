@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useBusinessRead } from './reads';
-import { Button, ButtonLink, Card, Input, State } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Input, State, formatDateTime } from '@beirut-time/ui/foundation';
 import type { Page } from '@contracts/contracts-identity/businesses/workspace_v2';
 import type { PossessionStep } from '@/features/identity/possession-view';
 import { useAccessContext } from '@/shell/access-context';
@@ -12,6 +12,7 @@ import { PageControls } from './pagination';
 import { distinct, useReviewChoices, type ReviewerChoice } from './review-choices';
 import { BusinessEmpty, BusinessLoading, Feedback, Select, text, useAction, useCopy } from './components';
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands, type PendingChange } from './command-form';
+import type { Locale } from '@/lib/i18n';
 
 /** A submitted possession proof still waiting for a decision. */
 export type PossessionWaiting = {
@@ -25,8 +26,7 @@ export type PossessionReview = PossessionStep & {
 };
 export const reviewPath = (listing: string) => `/v1/listing-reviews/${encodeURIComponent(listing)}`;
 const titlesPath = (ids: string[]) => `/api/web/v1/catalog/v1/operator/possession-listings?ids=${ids.map(encodeURIComponent).join(',')}`;
-const when = (value: string, locale: string) => Number.isNaN(Date.parse(value)) ? value
-  : new Date(value).toLocaleString(locale, { timeZone: 'Asia/Beirut', dateStyle: 'medium', timeStyle: 'short' });
+const when = (value: string, locale: Locale) => formatDateTime(value, locale, value);
 // A reviewer may suspend an approved proof; a waiting proof gets the first decision.
 const VERDICTS = { pending: ['approved', 'correction', 'rejected'], approved: ['suspended'] } as const;
 

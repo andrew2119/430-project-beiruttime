@@ -18,7 +18,6 @@ vi.mock('react', async importOriginal => {
   }};
 });
 vi.mock('@beirut-time/ui', () => ({
-  BidiReference: ({children}: {children: React.ReactNode}) => children,
   Card: ({children}: {children: React.ReactNode}) => children,
   Input: () => null, Select: () => null, Label: () => null,
   Skeleton: () => null,
@@ -28,6 +27,7 @@ vi.mock('@beirut-time/ui', () => ({
 vi.mock('@beirut-time/ui/foundation', () => ({
   Button: (props: {disabled?: boolean; onClick: () => void}) => {state.buttons.push(props); return null;},
   ButtonLink: () => null, Segmented: () => null, State: () => null,
+  Figure: ({children}: {children: React.ReactNode}) => children, Verbatim: ({children}: {children: React.ReactNode}) => children, formatNumber: (value: number) => String(value), formatMoney: (minor: number) => String(minor),
   Card: ({children}: {children: React.ReactNode}) => children,
 }));
 vi.mock('@/shell/page-header', () => ({PageLayout: ({children}: {children: React.ReactNode}) => children, PageHeader: () => null}));

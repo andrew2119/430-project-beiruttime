@@ -73,7 +73,7 @@ test('a seller’s listing cards show price and status on a phone and on a wide 
    await expect(row.locator('.le-row-status')).not.toHaveText('');
    // The drawn price and badge, not their columns, so spilled text is caught.
    const card=(await row.boundingBox())!;
-   const price=(await row.locator('.le-row-price bdi').boundingBox())!,badge=(await row.locator('.le-row-status .bt-badge').boundingBox())!;
+   const price=(await row.locator('.le-row-price .bt-figure').boundingBox())!,badge=(await row.locator('.le-row-status .bt-badge').boundingBox())!;
    for(const box of [price,badge])expect(box.x>=card.x&&box.x+box.width<=card.x+card.width+1,`${screen.width} ${locale}: inside its card`).toBe(true);
    const apart=price.x+price.width<=badge.x+1||badge.x+badge.width<=price.x+1||price.y+price.height<=badge.y+1||badge.y+badge.height<=price.y+1;
    expect(apart,`${screen.width} ${locale}: price and status do not overlap`).toBe(true);
