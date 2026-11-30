@@ -57,6 +57,8 @@ class Providers:
         self.work = None
         self.work_page = 2
         self.orders_calls = []
+        # The watch Catalog lists as bound to each request; ... means Catalog answers without that fact.
+        self.bound_watch = ...
 
     def respond(self, request):
         path = request.url.path
@@ -89,7 +91,8 @@ class Providers:
             chosen = REQUESTS[start:start + limit]
             following = chosen[-1] if start + limit < len(REQUESTS) else None
             created = datetime(2026, 11, 20, tzinfo=timezone.utc)
-            return httpx.Response(200, json={'items': [{'id': item, 'revision': 1, 'created_at': (created - timedelta(days=index)).isoformat()}
+            bound = {} if self.bound_watch is ... else {'bound_watch_id': self.bound_watch}
+            return httpx.Response(200, json={'items': [{'id': item, 'revision': 1, 'created_at': (created - timedelta(days=index)).isoformat(), **bound}
                                                        for index, item in enumerate(chosen)], 'next_cursor': following})
         if path == '/v1/work-authority/jobs':
             return self.orders(request, token)
@@ -290,6 +293,16 @@ async def test_jobs_list_open_assessments_then_intakes_across_pages(live):
     assert [(item['kind'], item['status'], item['reference']) for item in third['items']] == [('intake', 'received', str(UUID(int=5000)))]
     assert third['next_cursor'] is None
     assert providers.catalog_calls[1]['before'] == REQUESTS[1]
+
+
+@pytest.mark.asyncio
+async def test_jobs_show_a_request_moved_to_another_watch_as_revised(live):
+    client, app, providers = live
+    assert (await post(client, command())).status_code == 200
+    for bound, status in ((WATCH, 'claimed'), (str(UUID(int=7999)), 'revised'), (None, 'revised')):
+        providers.bound_watch = bound
+        listed = (await jobs(client, limit=1)).json()['items']
+        assert [(item['id'], item['status']) for item in listed] == [(REQUESTS[0], status)]
 
 
 @pytest.mark.asyncio

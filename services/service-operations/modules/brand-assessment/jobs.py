@@ -81,7 +81,10 @@ async def intake_visible(request, principal, organization):
 def status(item, record):
     if record is None:
         return 'submitted'
-    if record.get('request_revision', item['revision']) != item['revision']:
+    claimant, assessor = record.get('claimant'), item.get('assessor_id')
+    reassigned = claimant is not None and assessor is not None and claimant != assessor
+    rebound = 'watch_id' in item and 'watch_id' in record and record['watch_id'] != item['watch_id']
+    if reassigned or rebound or record.get('request_revision', item['revision']) != item['revision']:
         return 'revised'
     return record['state']
 
@@ -102,7 +105,10 @@ async def catalog_page(request, organization, before):
         raise HTTPException(503)
     try:
         page = response.json()
-        items = [{'id': str(UUID(item['id'])), 'revision': item['revision'], 'created_at': item['created_at']} for item in page['items']]
+        items = [{'id': str(UUID(item['id'])), 'revision': item['revision'], 'created_at': item['created_at'],
+                  'assessor_id': item.get('assessor_id'),
+                  **({'watch_id': item['bound_watch_id']} if 'bound_watch_id' in item else {})}
+                 for item in page['items']]
         following = page['next_cursor']
         return items, str(UUID(following)) if following is not None else None
     except (ValueError, TypeError, KeyError):
@@ -187,6 +193,9 @@ async def work_page(request, organization, cursor):
         page = response.json()
         listed = []
         for item in page['items']:
+            # A lapsed job is not work waiting on this desk.
+            if item['payment_state'] in ('expired', 'expired_review'):
+                continue
             date = datetime.fromisoformat(item['created_at'])
             if date.tzinfo is None or item['payment_state'] not in PAYMENT or not orders_cursor(item['cursor']) or \
                     not all(type(item[name]) is bool for name in ('custody', 'held')):

@@ -22,14 +22,18 @@ class Malformed(Exception):
     """A provider answered with a shape this module cannot trust: report unavailable, never guess."""
 
 
+def address(name):
+    """A deployment names a peer BT_<NAME>_URL or <NAME>_API_URL; unset means the local network name."""
+    key = name.upper().replace('-', '_')
+    return os.getenv(f'BT_{key}_URL') or os.getenv(f'{key}_API_URL') or f'http://{name}:8000'
+
+
 def clients(app):
     if not hasattr(app.state, 'l17_clients'):
-        app.state.l17_clients = {name: DependencyClient(name, os.getenv('BT_' + name.upper().replace('-', '_') + '_URL', 'http://' + name + ':8000'),
-                                                        timeout=1.2, concurrency=4)
+        app.state.l17_clients = {name: DependencyClient(name, address(name), timeout=1.2, concurrency=4)
                                  for name in ('identity', 'catalog', 'service-operations')}
         # Orders answers its work-authority list within its own two-second deadline, so the call is allowed exactly that long.
-        app.state.l17_clients['orders'] = DependencyClient('orders', os.getenv('BT_ORDERS_URL', 'http://orders:8000'),
-                                                           timeout=2, concurrency=4)
+        app.state.l17_clients['orders'] = DependencyClient('orders', address('orders'), timeout=2, concurrency=4)
     return app.state.l17_clients
 
 

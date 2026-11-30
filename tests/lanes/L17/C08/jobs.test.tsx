@@ -12,28 +12,28 @@ import { BusinessJobs, JobsList } from '../../../../web/features/brand-assessmen
 import { words } from '../../../../web/features/brand-assessment/copy';
 
 const jobs = { kinds: ['assessment', 'intake'], next_cursor: 'next', items: [
-  { kind: 'assessment', id: 'request-1', reference: 'request-1', status: 'claimed', date: '2026-11-20T10:00:00+00:00' },
+  { kind: 'assessment', id: '3f2a9c41-7b6e-4d1a-9f00-1c2d3e4f5a6b', reference: '3f2a9c41-7b6e-4d1a-9f00-1c2d3e4f5a6b', status: 'claimed', date: '2026-11-20T10:00:00+00:00' },
   { kind: 'intake', id: 'intake-1', reference: 'order-1', status: 'awaiting_intake', date: '2026-11-19T10:00:00+00:00' }] };
 
 describe('Business jobs list', () => {
-  it.each(['en', 'ar'] as const)('lists each job by kind, status, reference and date in %s', locale => {
+  it.each(['en', 'ar'] as const)('lists each job by kind, status and date, with no stored code, in %s', locale => {
     state.locale = locale; state.page = { data: jobs };
     const html = renderToStaticMarkup(<JobsList fingerprint="scope-1" business="brand"/>);
     const t = words[locale];
     for (const text of [t.jobsNoName, t.kindAssessment, t.kindIntake, t.claimed, t.awaiting_intake, t.more, t.refresh]) expect(html).toContain(text);
-    expect(html).toContain('<bdi>request-1</bdi>');
-    expect(html).toContain('<bdi>order-1</bdi>');
+    expect(html).toContain('<bdi>3F2A9C41</bdi>');
+    for (const stored of ['3f2a9c41-7b6e', 'intake-1', 'order-1']) expect(html).not.toContain(stored);
     expect(html).toContain('<time dateTime="2026-11-20T10:00:00+00:00">');
     expect(html.match(/aria-expanded="false"/g)).toHaveLength(1);
     expect(html).not.toContain(t.previous);
     expect(html).not.toContain('bt-assessment-embedded');
   });
-  it('shows no name for any customer, only the reference', () => {
+  it('shows no name for any customer', () => {
     state.locale = 'en';
     state.page = { data: { ...jobs, items: jobs.items.map(item => ({ ...item, name: 'Synthetic Person', customer_name: 'Synthetic Customer' })) } };
     const html = renderToStaticMarkup(<JobsList fingerprint="scope-1" business="brand"/>);
     expect(html).toContain(words.en.jobsNoName);
-    expect(html).toContain('<bdi>order-1</bdi>');
+    expect(html).toContain('<bdi>3F2A9C41</bdi>');
     expect(html).not.toMatch(/Synthetic (Person|Customer)/);
   });
   it.each(['en', 'ar'] as const)('says plainly when there are no open jobs in %s', locale => {
@@ -87,7 +87,7 @@ describe('Business jobs list', () => {
     state.locale = 'ar'; state.page = { isError: true, error: new ApiError(status, 'forbidden', ''), data: jobs };
     const html = renderToStaticMarkup(<JobsList fingerprint="scope-1" business="brand"/>);
     expect(html).toContain(words.ar.jobsDenied);
-    expect(html).not.toContain('request-1');
+    expect(html).not.toContain('3F2A9C41');
   });
   it('offers a retry when the list cannot be confirmed', () => {
     state.locale = 'en'; state.page = { isError: true, error: new ApiError(503, 'unavailable', '') };
