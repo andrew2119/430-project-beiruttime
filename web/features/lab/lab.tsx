@@ -1,15 +1,16 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Check, FlaskConical, X } from 'lucide-react';
-import { Button, Card, Input, Segmented } from '@beirut-time/ui/foundation';
+import { Button, Card, Segmented } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { useLocale, useLocaleChange } from '@/shell/locale-context';
 import { switchLocale } from '@/shell/foundation/locale-control';
-import { sampleTabHref, useHeldSampleTab } from '@/features/identity/sample-accounts';
+import { useHeldSampleTab } from '@/features/identity/sample-accounts';
 import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/popup-event';
 import { LAB_COPY } from './copy';
-import { forgetLabKey, keepLabKey, readLabKey, useLabKey } from './key';
+import { readLabKey, useLabKey } from './key';
+import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
 import { actionDoes, barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick, useProgress } from './progress';
 import { hearLabSignals } from './signal';
 import { reviewItems, tourSteps } from './tour';
@@ -27,8 +28,14 @@ export function Lab() {
   const progress = useProgress();
   const held = useHeldSampleTab();
   const pathname = usePathname();
-  const [bar, setBar] = useState(false);
+  // The kit page is where the presenter starts: there the Lab tools and the panel open by
+  // themselves. A sample tab that is still signing in is on the same page but is no kit.
+  const onKit = held === null && barePath(pathname ?? '') === '/sample-tabs';
+  const [chosen, setBar] = useState<boolean | null>(null);
+  const bar = chosen ?? onKit;
   const barId = useId();
+  useSeatAnswer(held, pathname, locale);
+  useEffect(labDrawn, []);
 
   // A step ticks when its page is reached (a page change or a load), never just because it
   // became the current step while this tab already showed that page.
@@ -56,28 +63,56 @@ export function Lab() {
   }), []);
 
   return <div className="lab" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} data-lab="">
-    {!progress.hidden && <TourPanel t={t} locale={locale}/>}
+    {(!progress.hidden || onKit) && <TourPanel t={t} locale={locale}/>}
     {bar && <LabBar id={barId} t={t} locale={locale} onClose={() => setBar(false)}/>}
-    <Button raised size="sm" className="lab-launcher" aria-expanded={bar} aria-controls={barId} aria-label={bar ? t.closeBar : t.openBar} onClick={() => setBar(open => !open)}>
+    <Button raised size="sm" className="lab-launcher" aria-expanded={bar} aria-controls={barId} aria-label={bar ? t.closeBar : t.openBar} onClick={() => setBar(!bar)}>
       <FlaskConical aria-hidden="true"/>{t.lab}
     </Button>
   </div>;
 }
 
-/** Opens a page in a new sample tab, already signed in as the right person. The link is built
- * only at the click, so the kit key never sits in a link address on the page, where a hover
- * preview or "copy link" would show it. */
-function openSeat(locale: Locale, sample: SampleSeat, path: string) {
-  const key = readLabKey();
-  if (key) window.open(sampleTabHref(locale, sample.set, sample.role, key, path), '_blank', 'noopener,noreferrer');
+/** In a sample tab, answers for its person: a step button for this person in any tab of the
+ * browser brings this tab to the step's page instead of opening (and signing in) another. A
+ * tab still signing in answers too, and goes once it has signed in and left the kit page. */
+function useSeatAnswer(held: SampleSeat | null, pathname: string | null, locale: Locale) {
+  const router = useRouter();
+  const waiting = useRef<string | null>(null);
+  const place = useRef({ pathname, locale });
+  const go = useRef(() => {
+    const { pathname: now, locale: language } = place.current;
+    if (waiting.current === null || barePath(now ?? '') === '/sample-tabs') return;
+    const path = waiting.current;
+    waiting.current = null;
+    if (barePath(now ?? '') !== path) router.push(`/${language}${path}`);
+  });
+  useEffect(() => { place.current = { pathname, locale }; go.current(); }, [pathname, locale]);
+  const set = held?.set, role = held?.role;
+  useEffect(() => {
+    if (!set || !role) return;
+    return answerSeat({ set, role }, path => { waiting.current = path; go.current(); });
+  }, [set, role]);
+}
+
+/** Takes the right person to a page: in this tab when it is that person's tab, in their open
+ * tab when there is one, else in a new tab that signs in once. The address with the kit key is
+ * built only at the click, so the key never sits in a link on the page, where a hover preview
+ * or "copy link" would show it. */
+function useOpenSeat(locale: Locale) {
+  const held = useHeldSampleTab();
+  const router = useRouter();
+  return (sample: SampleSeat, path: string) => {
+    if (held && seatId(held) === seatId(sample)) router.push(`/${locale}${path}`);
+    else void goToSeat(locale, sample, path, readLabKey());
+  };
 }
 
 function OpenAs({ t, locale, sample, path, label }: { t: Copy; locale: Locale; sample: SampleSeat; path: string; label: string }) {
   const key = useLabKey();
+  const open = useOpenSeat(locale);
   return <div className="lab-open">
     <p className="lab-seat">{t.signedInAs} {t.roles[sample.role]}</p>
     {key
-      ? <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => openSeat(locale, sample, path)}>{t.open}</Button>
+      ? <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => open(sample, path)}>{t.open}</Button>
       : <p role="status" className="lab-note">{t.keyNeeded}</p>}
   </div>;
 }
@@ -136,7 +171,7 @@ function LabBar({ id, t, locale, onClose }: { id: string; t: Copy; locale: Local
         onValueChange={next => { if (next === 'en' || next === 'ar') switchLocale(changeLocale, next); }}/>
       <Button raised size="icon-sm" variant="ghost" className="lab-close" aria-label={t.closeBar} onClick={onClose}><X aria-hidden="true"/></Button>
     </div>
-    <KeyField t={t}/>
+    <KeyNote t={t}/>
     {review && <div id={reviewId} className="lab-review">
       <p className="lab-line">{t.reviewIntro}</p>
       <ul className="lab-review-list">{reviewItems.map(item => <ReviewEntry key={item.id} t={t} locale={locale} item={item}/>)}</ul>
@@ -152,13 +187,9 @@ function ReviewEntry({ t, locale, item }: { t: Copy; locale: Locale; item: Revie
   </Card></li>;
 }
 
-function KeyField({ t }: { t: Copy }) {
+/** Says only whether the kit key is here. The key arrives with the demo link itself: there is
+ * nothing to type or paste. */
+function KeyNote({ t }: { t: Copy }) {
   const key = useLabKey();
-  const [typed, setTyped] = useState('');
-  const [bad, setBad] = useState(false);
-  if (key) return <div className="lab-key"><p role="status" className="lab-note">{t.keyHeld}</p><Button raised size="sm" variant="outline" onClick={forgetLabKey}>{t.keyForget}</Button></div>;
-  return <form className="lab-key" onSubmit={event => { event.preventDefault(); const kept = keepLabKey(typed); setBad(!kept); if (kept) setTyped(''); }}>
-    <Input type="password" autoComplete="off" label={t.key} hint={t.keyHint} error={bad ? t.keyBad : undefined} value={typed} onValueChange={value => { setTyped(value); setBad(false); }}/>
-    <Button raised size="sm" type="submit">{t.keySave}</Button>
-  </form>;
+  return <p role="status" className="lab-note">{key ? t.keyHeld : t.keyNeeded}</p>;
 }

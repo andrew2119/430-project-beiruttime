@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { sampleKeyShape } from '@/features/identity/sample-accounts';
 
-/** The kit key, asked once in the presenter's browser and kept in its local storage, so the
- * Lab in any tab of that browser can open a signed-in sample tab. It is never shown, logged
- * or sent in a path or query: it only travels in the fragment of a sample tab link, which
- * never reaches the server. */
+/** The kit key. The demo link opens the kit page with the key in its fragment; the kit page
+ * hands it here and strips it from the address bar at once. It is kept in this browser's local
+ * storage, so the Lab in any tab of that browser can open a signed-in sample tab. It is never
+ * shown, logged or sent in a path or query: it only travels in the fragment of a sample tab
+ * address, built at the click, and a fragment never reaches the server. */
 const keyName = 'bt-lab-key';
 const changed = 'bt:lab-key';
 
@@ -30,16 +31,12 @@ export function useLabKey(): string | null {
   return useSyncExternalStore(subscribe, read, () => null);
 }
 
-/** Keeps a key that has the right shape; returns whether it was kept. */
+/** Keeps a key that has the right shape; returns whether it was kept. The kit page calls this
+ * when the demo link opens it, so the key arrives with the link and nothing is typed. */
 export function keepLabKey(value: string): boolean {
   const key = value.trim();
   if (!sampleKeyShape(key)) return false;
   try { localStorage.setItem(keyName, key); } catch { return false; }
   window.dispatchEvent(new Event(changed));
   return true;
-}
-
-export function forgetLabKey() {
-  try { localStorage.removeItem(keyName); } catch { /* Nothing was kept. */ }
-  window.dispatchEvent(new Event(changed));
 }
