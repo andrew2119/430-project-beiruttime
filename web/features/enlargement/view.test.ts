@@ -7,7 +7,7 @@ import ar from './ar.json';
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ar',signedIn:true,data:undefined as unknown}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>state.signedIn?{access_fingerprint:'synthetic'}:null,signInHref:()=>'/en/account?next=%2Fcare%2Fenlargement'}));
-vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:state.data,isPending:false,isError:false,refetch:vi.fn()})}));
+vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:state.data,isPending:false,isError:false,refetch:vi.fn()})}));
 import View from './view';
 import { Actions, emptyActionDraft } from './actions';
 beforeEach(()=>{state.locale='en';state.signedIn=true;state.data=undefined;});

@@ -504,9 +504,6 @@
       "web/shell/foundation/updates.tsx": {
         "flat-action": 1
       },
-      "web/shell/page-header.tsx": {
-        "root-import": 1
-      },
       "web/shell/pwa.tsx": {
         "flat-action": 2,
         "root-import": 1
