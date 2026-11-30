@@ -87,3 +87,46 @@ test('a window that is a sheet on a phone opens as the wide form at 700px', asyn
   expect(box.y + box.height).toBeLessThan(900 - 1);
   await page.keyboard.press('Escape');
 });
+
+/** Each surface's shade and panel, paced the moment their open or closed state is set. */
+async function watchPair(page: Page) {
+  await page.evaluate(() => {
+    window.__surfacePacing = [];
+    new MutationObserver(records => {
+      for (const record of records) {
+        const node = record.target as HTMLElement;
+        if (!node.matches('.bt-shade, .bt-surface-panel')) continue;
+        const style = getComputedStyle(node);
+        window.__surfacePacing!.push({ state: `${node.matches('.bt-shade') ? 'shade' : 'panel'}:${node.getAttribute('data-state')}`, duration: style.transitionDuration, easing: style.transitionTimingFunction, transform: style.transform, opacity: Number(style.opacity) });
+      }
+    }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-state'] });
+  });
+}
+const longest = (value: string) => Math.max(...seconds(value));
+
+for (const [section, name, form] of [['dialog', 'Open', 'window'], ['sheet-bottom', 'Open', 'bottom sheet'], ['sheet-end', 'Open', 'end sheet']] as const) {
+  test(`a ${form}'s shade arrives and leaves on the same step as the ${form}`, async ({ page }) => {
+    await watchPair(page);
+    await page.locator(`section[data-component="${section}"]`).getByRole('button', { name, exact: true }).first().click();
+    const panel = page.locator('.bt-surface-panel[data-state="open"]');
+    const shade = page.locator('.bt-shade[data-state="open"]');
+    await expect(panel).toBeVisible();
+    await expect(shade).toHaveCount(1);
+    const opening = { panel: longest(await panel.evaluate(node => getComputedStyle(node).transitionDuration)), shade: longest(await shade.evaluate(node => getComputedStyle(node).transitionDuration)) };
+    expect(opening.shade).toBeGreaterThan(0);
+    expect(opening.shade).toBeCloseTo(opening.panel, 3);
+    await rest(panel);
+    await shade.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => undefined))));
+    // Both have arrived together: the shade is fully drawn when the panel is.
+    expect(await shade.evaluate(node => Number(getComputedStyle(node).opacity))).toBeCloseTo(1, 2);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.bt-surface-panel[data-state="open"]')).toHaveCount(0);
+    const paced = await pacing(page);
+    const shadeClose = paced.find(entry => entry.state === 'shade:closed');
+    const panelClose = paced.find(entry => entry.state === 'panel:closed');
+    expect(shadeClose, 'the shade starts its close').toBeDefined();
+    expect(panelClose, 'the panel starts its close').toBeDefined();
+    expect(longest(shadeClose!.duration)).toBeCloseTo(longest(panelClose!.duration), 3);
+    expect(shadeClose!.easing.split(',')[0]).toBe(panelClose!.easing.split(',')[0]);
+  });
+}
