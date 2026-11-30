@@ -35,14 +35,15 @@
   @media (pointer: fine) { :where(.bt-shell-rail .bt-destination) { min-block-size: var(--bt-nav-row-block, 2.25rem); } }
   /* The footer: who is here, then compact 28px rows under one rule. */
   :where(.bt-shell-profile) { display: grid; gap: var(--bt-space-1); margin-block-start: auto; padding-block-start: calc(var(--bt-space-2) + var(--bt-space-half)); border-block-start: var(--bt-border-width) solid var(--bt-border); }
-  :where(.bt-profile-identity) { display: flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; padding: calc(var(--bt-space-1) + var(--bt-space-half)) var(--bt-space-2); }
+  :where(.bt-profile-identity) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; padding: calc(var(--bt-space-1) + var(--bt-space-half)) var(--bt-space-2); }
   :where(.bt-profile-identity .bt-avatar) { inline-size: 1.75rem; block-size: 1.75rem; flex: none; }
-  :where(.bt-profile-copy) { display: grid; flex: 1; min-inline-size: 0; }
+  :where(.bt-profile-copy) { display: grid; flex: 1 1 7rem; min-inline-size: 0; }
   :where(.bt-profile-name, .bt-profile-detail) { margin: 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :where(.bt-profile-name) { color: var(--bt-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-medium); line-height: 1rem; }
   :where(.bt-profile-detail) { color: var(--bt-muted-foreground); font-size: var(--bt-text-label, 0.625rem); line-height: 0.875rem; }
   :where(.bt-profile-identity .bt-theme-switch) { flex: none; inline-size: max-content; padding: var(--bt-space-half); }
   :where(.bt-profile-identity .bt-theme-switch .bt-segment-item) { flex: none; min-inline-size: 1.75rem; min-block-size: 1.75rem; padding: 0; }
+  :where(.bt-profile-identity > .bt-profile-action) { margin-inline-start: auto; }
   :where(.bt-profile-action svg) { inline-size: 1rem; block-size: 1rem; }
   :where(.bt-profile-identity .bt-profile-action[aria-current="page"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); }
   :where(.bt-destination-foot) { display: flex; align-items: center; justify-content: flex-start; gap: calc(var(--bt-space-2) + var(--bt-space-half)); inline-size: 100%; min-inline-size: 0; min-block-size: var(--bt-nav-foot-row-block, 1.75rem); padding: calc(var(--bt-space-1) + var(--bt-space-half)) calc(var(--bt-space-2) + var(--bt-space-half)); border: 0; border-radius: var(--bt-radius-md); background: transparent; box-shadow: none; color: var(--bt-muted-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-regular); line-height: 1rem; text-align: start; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
