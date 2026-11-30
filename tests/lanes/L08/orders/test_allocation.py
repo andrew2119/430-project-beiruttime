@@ -367,6 +367,8 @@ async def test_custody_pre_release_and_org_scope(market):
     assert (await c.get(receipt_url, headers=headers)).status_code == 403
     _, staff = user(['business_staff'], org=org, grants=[{'organization_id':str(org), 'permissions':['business.records.read','business.jobs.write'], 'roles':['business_staff']}])
     assert (await c.get(receipt_url, headers=staff)).json()['valid'] is True
+    _, jobs_only = user(['business_staff'], org=org, grants=[{'organization_id':str(org), 'permissions':['business.jobs.write'], 'roles':['business_staff']}])
+    assert (await c.get(receipt_url, headers=jobs_only)).json()['valid'] is True
     other_org = uuid4()
     _, unrelated = user(['business_staff'], org=other_org, grants=[{'organization_id':str(other_org), 'permissions':['business.records.read'], 'roles':['business_staff']}])
     assert (await c.get(receipt_url, headers=unrelated)).status_code == 403

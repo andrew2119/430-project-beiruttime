@@ -26,7 +26,7 @@ async def history(database_access):
     owner = await asyncpg.connect(database_access.owner_url)
     job, organization, watch, quote = (uuid4() for _ in range(4))
     world = {'job': job, 'organization': organization, 'watch': watch, 'quote': quote,
-             'kind': 'service_job', 'name': 'Synthetic Workshop', 'orders': 200}
+             'kind': 'service_job', 'name': 'Synthetic Workshop', 'orders': 200, 'buyer': CUSTOMER}
 
     def peers(request):
         path = request.url.path
@@ -47,7 +47,7 @@ async def history(database_access):
         if world['orders'] != 200:
             return httpx.Response(world['orders'])
         return httpx.Response(200, json={'order': {
-            'id': str(job), 'buyer_id': str(CUSTOMER), 'organization_id': str(organization), 'watch_id': str(watch),
+            'id': str(job), 'buyer_id': str(world['buyer']), 'organization_id': str(organization), 'watch_id': str(watch),
             'order_kind': world['kind']}, 'history': []})
 
     app.state.l20_history_clients = {
@@ -138,6 +138,10 @@ async def test_only_the_jobs_own_customer_reads_it(history):
     assert (await mine(token='expired')).status_code == 401
     for response in (await mine(token='stranger'), await mine(subject=uuid4())):
         assert response.status_code == 403 and response.json()['error']['code'] == 'denied'
+    # Even when Orders lets someone read an order, only its buyer is given this history.
+    world['buyer'] = uuid4()
+    assert (await mine()).status_code == 403
+    world['buyer'] = CUSTOMER
     world['kind'] = 'sale'
     assert (await mine()).status_code == 403
     world['kind'], world['orders'] = 'service_job', 500

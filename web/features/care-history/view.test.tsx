@@ -12,7 +12,7 @@ import en from './en.json';
 import ar from './ar.json';
 
 const finished = (quote: string, checked: string) => ({ checked_at: checked, quote_id: quote, business_name: 'Hamra Watch House', parts: [{ reference: 'Crown seal', quantity: 1, disposition: 'installed' }] });
-const quote = { lines: [{ id: 'a', label: 'Full service', mandatory: true }, { id: 'b', label: 'New strap', mandatory: false }, { id: 'c', label: 'Polish', mandatory: false }], warranty_terms: 'Twelve months on the movement.', decision: { selected_line_ids: ['c'] } };
+const quote = { lines: [{ id: 'a', label: 'Full service', mandatory: true }, { id: 'b', label: 'New strap', mandatory: false }, { id: 'c', label: 'Polish', mandatory: false }], warranty_terms: 'Twelve months on the movement.', decision: { selected_line_ids: ['a', 'c'] } };
 const refused = (status: number) => new ApiError(status, 'x', 'x');
 function answers(by: Record<string, unknown>) {
   asked.request.mockImplementation(async (url: string) => {
@@ -24,12 +24,14 @@ function answers(by: Record<string, unknown>) {
 }
 const read = () => careHistoryRead('me').ask(new AbortController().signal);
 const orders = { items: [{ id: 'old', order_kind: 'service_job' }, { id: 'open', order_kind: 'service_job' }, { id: 'new', order_kind: 'customization_job' }, { id: 'bought', order_kind: 'sale' }] };
+// Both care lists answer with every order here, so the page is also shown to keep each job once.
+const listed = { '?order_kind=service_job': orders, '?order_kind=customization_job': orders };
 
 describe('the customer service history', () => {
   beforeEach(() => { asked.request.mockReset(); asked.locale = 'en'; });
 
   it('lists only finished care jobs, newest first, with the accepted work and its warranty', async () => {
-    answers({ '/v1/orders': orders, '/mine/old': { finished: finished('q1', '2026-10-01T08:00:00Z') }, '/mine/open': { finished: null },
+    answers({ ...listed, '/mine/old': { finished: finished('q1', '2026-10-01T08:00:00Z') }, '/mine/open': { finished: null },
       '/mine/new': { finished: finished('q2', '2026-11-01T08:00:00Z') }, '/repair-quotes/q1': quote, '/brand-quotes/q2': quote });
     const page = await read();
     expect(page.incomplete).toBe(false);
@@ -39,7 +41,7 @@ describe('the customer service history', () => {
   });
 
   it('says the list may be incomplete when a job cannot be read, and keeps a job whose price cannot be read', async () => {
-    answers({ '/v1/orders': orders, '/mine/old': { finished: finished('q1', '2026-10-01T08:00:00Z') }, '/mine/open': refused(503),
+    answers({ ...listed, '/mine/old': { finished: finished('q1', '2026-10-01T08:00:00Z') }, '/mine/open': refused(503),
       '/mine/new': { finished: null }, '/repair-quotes/q1': refused(503) });
     const page = await read();
     expect(page.incomplete).toBe(true);
@@ -47,7 +49,7 @@ describe('the customer service history', () => {
   });
 
   it('passes a refused account on to the page', async () => {
-    answers({ '/v1/orders': orders, '/mine/old': refused(403), '/mine/open': refused(403), '/mine/new': refused(403) });
+    answers({ ...listed, '/mine/old': refused(403), '/mine/open': refused(403), '/mine/new': refused(403) });
     await expect(read()).rejects.toMatchObject({ status: 403 });
   });
 

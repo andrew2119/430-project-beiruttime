@@ -58,6 +58,7 @@ for(const {locale,theme} of PREFERENCES){
   await page.route('**/api/**',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:{code:'unauthenticated',request_id:'finding-test'}})}));
   await page.goto(`/${locale}/care/history`);
   await expect(page.locator('main').getByText(t.guest,{exact:true})).toBeVisible();
+  await expect(page.locator('main a[href*="/account"]')).toHaveAttribute('href',`/${locale}/account?next=%2Fcare%2Fhistory`);
   expect(await page.evaluate(fits),'nothing runs off the side').toBe(true);
   await shot(page,`care-history-guest-${locale}-${theme}`,{fullPage:true});
  });

@@ -421,7 +421,8 @@ async def custody_receipt(receipt_id: UUID, request: Request, actor=Depends(prin
     if selected.actor.subject_id != actor.actor.subject_id:
         raise AccessDenied("Identity scope changed")
     allowed = False
-    for permission in ("orders.intake", "intake.read", "intake.write", "business.records.read"):
+    # A member who works jobs records the arrival, so the same member can name its receipt on an intake.
+    for permission in ("orders.intake", "intake.read", "intake.write", "business.records.read", "business.jobs.write"):
         try:
             require_scope(selected, permission, fact["organization_id"])
             allowed = True

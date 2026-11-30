@@ -1,12 +1,14 @@
 import {expect,test,type Page} from '@playwright/test';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 import {shot} from '../visual/shot';
+import {phoneShot} from '../helpers/phone-shot';
 import en from '../../../features/pricing/quote-en.json';
 import ar from '../../../features/pricing/quote-ar.json';
 import workEn from '../../../features/authorized-work/en.json';
 import workAr from '../../../features/authorized-work/ar.json';
 import inboxEn from '../../../features/inbox/en.json';
 import inboxAr from '../../../features/inbox/ar.json';
+import opsEn from '../../../features/moderation/en.json';
 
 /*
  * The care job pages with records on them: the shop's requests and jobs, the
@@ -22,9 +24,9 @@ const JOB='a3b4c5d6-e7f8-4091-a2b3-c4d5e6f70819';
 const CASE='b4c5d6e7-f809-41a2-b3c4-d5e6f708192a';
 const OTHER='c5d6e7f8-091a-42b3-84d5-e6f708192a3b';
 const GRANTS=['business.jobs.write','business.records.read'];
-const session=(shop:boolean)=>({access_token:'test-token',token_type:'Bearer',expires_in:900,account:{id:PERSON,email:'person@example.test',display_name:'Test Person'},
+const session=(shop:boolean,grants=GRANTS)=>({access_token:'test-token',token_type:'Bearer',expires_in:900,account:{id:PERSON,email:'person@example.test',display_name:'Test Person'},
  principal:{actor:{subject_id:PERSON,session_id:'session-1',organization_id:null},roles:shop?['dealer']:['buyer'],permissions:[],organizations:shop?[SHOP]:[],
- organization_grants:shop?[{organization_id:SHOP,roles:['dealer'],permissions:GRANTS}]:[]},access_fingerprint:'fingerprint-1'});
+ organization_grants:shop?[{organization_id:SHOP,roles:['dealer'],permissions:grants}]:[]},access_fingerprint:'fingerprint-1'});
 const amounts={parts_minor:4000,labor_minor:14000,assessment_fee_minor:0,platform_fee_minor:900,seller_commission_minor:0,seller_net_minor:17100,payable_minor:18000};
 const quote={id:'d6e7f809-1a2b-43c4-95e6-f708192a3b4c',revision:1,kind:'repair',source_id:CASE,source_revision:1,assessment_id:OTHER,assessment_revision:1,buyer_id:PERSON,organization_id:SHOP,author_id:PERSON,
  diagnosis:'The seals are worn and the movement needs a service.',currency:'USD',
@@ -35,7 +37,8 @@ const quote={id:'d6e7f809-1a2b-43c4-95e6-f708192a3b4c',revision:1,kind:'repair',
  decision:{state:'accepted',selected_line_ids:['line-1','line-2'],accepted_fee_lines:{assessment:false,return_transport:false},amounts}};
 
 const answers:Record<string,unknown>={
- [`GET ${api}/service-operations/v1/directory/maintenance/${SHOP}/choices`]:{items:[{id:CASE,purpose:'servicing',chosen_at:'2026-11-27T09:15:00Z'}],next_after:null},
+ [`GET ${api}/identity/v1/businesses/${SHOP}`]:{id:SHOP,public_name:'Sample Watches'},
+ [`GET ${api}/service-operations/v1/directory/maintenance/${SHOP}/choices`]:{items:[{id:CASE,purpose:'servicing',revision:1,chosen_at:'2026-11-27T09:15:00Z'}],next_after:null},
  [`GET ${api}/service-operations/v1/service-cases`]:{items:[{case_id:CASE,case_revision:1,assessment_id:OTHER,revision:1,diagnosis:'The seals are worn and the movement needs a service.',
   lines:[{id:'line-1',label:'Movement service',kind:'labor',mandatory:true},{id:'line-2',label:'New crown seal',kind:'part',mandatory:true}],current:true}]},
  [`GET ${api}/service-operations/v1/authorized-work/jobs`]:{items:[{id:JOB,watch_id:OTHER,order_kind:'service_job',payment_state:'paid_held',custody:true,held:false,created_at:'2026-11-26T08:30:00Z'},
@@ -58,12 +61,12 @@ const answers:Record<string,unknown>={
 };
 
 /** Signs the person in and answers the page's own reads; anything else is an outage. */
-async function serve(page:Page,shop:boolean){
+async function serve(page:Page,shop:boolean,grants=GRANTS){
  await page.clock.setFixedTime(NOW);
  await page.route('**/api/**',async route=>{
   const request=route.request(),url=new URL(request.url()),key=`${request.method()} ${url.pathname}`;
   // A business sees no prices of its own here; the customer sees the one they agreed.
-  const body=key===`POST ${api}/identity/v1/accounts/refresh`?session(shop)
+  const body=key===`POST ${api}/identity/v1/accounts/refresh`?session(shop,grants)
    :key===`GET ${api}/pricing/v1/repair-quotes`&&url.searchParams.has('organization_id')?{items:[],unavailable:[],total:0,page:1,page_size:20}:answers[key];
   await route.fulfill({status:body?200:503,contentType:'application/json',body:JSON.stringify(body??{error:{code:'unavailable',request_id:'finding-test'}})});
  });
@@ -118,6 +121,7 @@ for(const {locale,theme} of PREFERENCES){
    await records(page,id,locale);
    expect(await fits(page),'nothing runs off the side').toBe(true);
    await shot(page,name(id),{fullPage:true});
+   await phoneShot(page,name(id));
   });
  }
 
@@ -130,6 +134,7 @@ for(const {locale,theme} of PREFERENCES){
   await expect(desk.getByRole('link',{name:t.seeJobs})).toHaveAttribute('href',`/${locale}/care/jobs`);
   expect(await fits(page),'nothing runs off the side').toBe(true);
   await shot(page,name('agreed-price'),{fullPage:true});
+  await phoneShot(page,name('agreed-price'));
  });
 
  test(`a shop on repair quotes is led to its requests in ${locale} ${theme}`,async({page,context,baseURL})=>{
@@ -139,5 +144,75 @@ for(const {locale,theme} of PREFERENCES){
   await expect(page.locator('.l14-desk').getByRole('link',{name:t.openJobs})).toHaveAttribute('href',`/${locale}/business/work?organization_id=${SHOP}`);
   expect(await fits(page),'nothing runs off the side').toBe(true);
   await shot(page,name('shop-prices'),{fullPage:true});
+  await phoneShot(page,name('shop-prices'));
  });
 }
+
+test('a diagnosis is never saved against a request the shop has not seen',async({page,context,baseURL})=>{
+ await chooseTheme(context,baseURL!,PREFERENCES[0].theme);
+ await serve(page,true);
+ let revision=1;
+ const sent:{case_revision:number}[]=[];
+ await page.route(`**${api}/service-operations/v1/directory/maintenance/${SHOP}/choices`,route=>route.fulfill({json:{items:[{id:CASE,purpose:'servicing',revision,chosen_at:'2026-11-27T09:15:00Z'}],next_after:null}}));
+ // The customer changes the request while the shop is writing, so the first save is refused.
+ await page.route(`**${api}/service-operations/v1/service-cases/${CASE}/diagnosis*`,async route=>{
+  sent.push(route.request().postDataJSON());
+  const stale=sent.length===1;
+  if(stale)revision=2;
+  await route.fulfill(stale?{status:409,json:{error:{code:'source_changed',request_id:'finding-test'}}}:{json:{}});
+ });
+ await page.goto(`/en/business/work?organization_id=${SHOP}`);
+ await page.getByRole('button',{name:workEn.changeDiagnosis,exact:true}).click();
+ const save=page.getByRole('button',{name:workEn.saveDiagnosis,exact:true});
+ await save.click();
+ await expect(page.getByText(workEn.diagnosisRequestMoved,{exact:true})).toBeVisible();
+ await expect(save).toBeDisabled();
+ await page.getByRole('button',{name:workEn.diagnosisKeepWriting,exact:true}).click();
+ await save.click();
+ await expect.poll(()=>sent.map(body=>body.case_revision)).toEqual([1,2]);
+});
+
+test('a member who only works jobs can record an intake without opening saved records',async({page,context,baseURL})=>{
+ await chooseTheme(context,baseURL!,PREFERENCES[0].theme);
+ await serve(page,true,['business.jobs.write']);
+ await page.route(`**${api}/service-operations/v1/intake/records*`,route=>route.fulfill({status:403,json:{error:{code:'access_denied',request_id:'finding-test'}}}));
+ await page.goto('/en/business-intake');
+ await expect(page.getByText(opsEn.intakeRecordsHidden,{exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:opsEn.newIntake,exact:true})).toBeVisible();
+ await expect(page.getByText(opsEn.intakeNotSetUp,{exact:true})).toHaveCount(0);
+ expect(await fits(page),'nothing runs off the side').toBe(true);
+ await shot(page,'care-intake-jobs-only',{fullPage:true});
+ await phoneShot(page,'care-intake-jobs-only');
+});
+
+const qualityPath=`${api}/service-operations/v1/authorized-work/subjects/${JOB}/quality`;
+const standing=answers[`GET ${qualityPath}`] as {revision:number};
+
+test('a check never covers work recorded after it was started',async({page,context,baseURL})=>{
+ await chooseTheme(context,baseURL!,PREFERENCES[0].theme);
+ await serve(page,true);
+ let revision=1;
+ const sent:{expected_revision:number}[]=[];
+ // Someone records more work while the check is being written, so the first send is refused.
+ await page.route(`**${qualityPath}*`,async route=>{
+  if(route.request().method()!=='POST')return route.fulfill({json:{...standing,revision}});
+  sent.push(route.request().postDataJSON());
+  const stale=sent.length===1;
+  if(stale)revision=2;
+  await route.fulfill(stale?{status:409,json:{error:{code:'source_changed',request_id:'finding-test'}}}:{json:{...standing,revision}});
+ });
+ await page.goto(`/en/business/quality?organization_id=${SHOP}&job=${JOB}`);
+ await page.getByLabel(workEn.qualityTestName,{exact:true}).fill('Water resistance, 3 bar');
+ await page.getByLabel(workEn.qualityTestResult,{exact:true}).fill('Held');
+ for(const note of [workEn.note_condition,workEn.note_fit,workEn.note_returned_parts])await page.getByLabel(note,{exact:true}).fill('Checked.');
+ const verdicts=page.locator('main').getByRole('radio',{name:workEn.checkPassed,exact:true});
+ await expect(verdicts).toHaveCount(4);
+ for(let index=0;index<4;index++)await verdicts.nth(index).click();
+ const save=page.getByRole('button',{name:workEn.qualitySave,exact:true});
+ await save.click();
+ await expect(page.getByText(workEn.qualityMoved,{exact:true})).toBeVisible();
+ await expect(save).toBeDisabled();
+ await page.getByRole('button',{name:workEn.qualityReviewed,exact:true}).click();
+ await save.click();
+ await expect.poll(()=>sent.map(body=>body.expected_revision)).toEqual([1,2]);
+});

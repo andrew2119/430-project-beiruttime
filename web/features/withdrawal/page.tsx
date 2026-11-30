@@ -11,7 +11,6 @@ import {usePageRead} from '@/lib/page-speed/read';
 import {formatNumber} from '@beirut-time/ui/foundation';
 import {businessLabel} from '@/shell/business-name';
 import {businessNamesRead} from '../authorized-work/read';
-import {scopedHref} from '../listing-editor/api';
 import {useListingNames} from '../listing-editor/names';
 import en from './en.json';
 import ar from './ar.json';
