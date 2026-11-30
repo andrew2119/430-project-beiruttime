@@ -41,8 +41,7 @@ function find(node:unknown,match:(element:Node)=>boolean):Node|undefined {
 }
 function render() {
   const page=mount('scope',Cleaning() as Node);
-  const own=(page.props.children as Node[])[1].props.children as Node;
-  const request=mount('own',own);
+  const request=(page.props.children as Node[])[1].props.children as Node;
   return {request,form:mount(String(request.key),request)};
 }
 beforeEach(()=>{hooks.stores.clear();hooks.request=first;hooks.data={record:null,quote:null,binding:fixtures.request};calls.send.mockReset();calls.lookup.mockReset();});

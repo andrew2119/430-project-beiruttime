@@ -21,7 +21,6 @@
     "assessment_permission": true,
     "no_submersion_promise": true,
     "no_movement_service": true,
-    "no_polishing": true,
     "quote_id": null,
     "quote_revision": null,
     "terms_revision": null
@@ -91,7 +90,6 @@
     "assessment_permission": true,
     "no_submersion_promise": true,
     "no_movement_service": true,
-    "no_polishing": true,
     "quote_id": "00000000-0000-4000-8000-000000000006",
     "quote_revision": 1,
     "terms_revision": 1
@@ -119,7 +117,6 @@
         "assessment_permission": true,
         "no_submersion_promise": true,
         "no_movement_service": true,
-        "no_polishing": true,
         "quote_id": null,
         "quote_revision": null,
         "terms_revision": null
@@ -159,7 +156,6 @@
         "assessment_permission": true,
         "no_submersion_promise": true,
         "no_movement_service": true,
-        "no_polishing": true,
         "quote_id": null,
         "quote_revision": null,
         "terms_revision": null
@@ -199,7 +195,6 @@
         "assessment_permission": true,
         "no_submersion_promise": true,
         "no_movement_service": true,
-        "no_polishing": true,
         "quote_id": null,
         "quote_revision": null,
         "terms_revision": null
@@ -239,7 +234,6 @@
         "assessment_permission": true,
         "no_submersion_promise": true,
         "no_movement_service": true,
-        "no_polishing": true,
         "quote_id": null,
         "quote_revision": null,
         "terms_revision": null

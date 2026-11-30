@@ -1,1 +1,0 @@
-{"version":1,"id":"L20.appointments","dependencies":["fastapi","asyncpg","httpx","PyJWT"],"routes":["routes.py:router"],"migrations":["migrations/L20_0002_appointments.sql"]}

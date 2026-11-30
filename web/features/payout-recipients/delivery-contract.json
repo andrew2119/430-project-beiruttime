@@ -3,8 +3,8 @@
   "file": "web/app/(payout-recipients)/seller/payout-recipient/page.tsx",
   "view": "web/features/payout-recipients/page.tsx",
   "kind": "reads",
-  "reason": "Private recipient maintenance with current authority and stable operation recovery.",
-  "content": "Protected synthetic recipient form and bilingual recovery states.",
-  "read": "web/features/payout-recipients/read.ts",
+  "reason": "A private seller's own payout recipient, read when the page opens; each change needs the current password and a fresh second-factor code.",
+  "content": "Current recipient, a change form with its second-factor step, and bilingual pending, denied and unavailable states.",
+  "read": "web/features/payout-recipients/read.ts#recipientRead",
   "proof": "owed"
 }
