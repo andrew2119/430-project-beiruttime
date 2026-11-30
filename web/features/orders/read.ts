@@ -16,6 +16,11 @@ export const recordRead=definePageRead({
   key:(scope:string,id:string,organization:string)=>['order-record.v1',scope,id,organization],warm:'open-only',fresh:0,
   ask:(signal:AbortSignal,scope:string,id:string,organization:string)=>authenticatedRequest<OrderRecord>(`${root}/${encodeURIComponent(id)}/record${selected(organization)}`,{signal,accessFingerprint:scope}),
 });
+/** One order, read by itself so that an older order is found as surely as a recent one. */
+export const orderRead=definePageRead({
+  key:(scope:string,id:string,organization:string)=>['order-one.v1',scope,id,organization],warm:'open-only',
+  ask:(signal:AbortSignal,scope:string,id:string,organization:string)=>authenticatedRequest<{order:Order}>(`${root}/${encodeURIComponent(id)}${selected(organization)}`,{signal,accessFingerprint:scope}),
+});
 export const orderWatchRead=definePageRead({
   key:(listing:string)=>['order-watch.v1',listing],warm:'open-only',
   ask:(signal:AbortSignal,listing:string)=>request<WatchDetail>(`/api/web/v1/catalog/v1/discovery/watches/${encodeURIComponent(listing)}`,{signal}),
