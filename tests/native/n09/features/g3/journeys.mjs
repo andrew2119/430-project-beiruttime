@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { requireValue, signedIn, read, control, click, fill, visible, observe, response, receipt, finish, deferred, prepareDevice } from './browser.mjs';
+import { requireValue, signedIn, read, click, fill, visible, observe, response, receipt, finish, deferred, prepareDevice } from './browser.mjs';
 
 import { pending, disconnectedPage, runPending } from './pending-scenarios.mjs';
 
@@ -106,26 +106,21 @@ export async function inbox(ctx, mode) {
 export async function savedWatches(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer');
   const current = await read(ctx, 'communications', '/v1/saved-watches?offset=0&limit=20');
-  // A sold row offers no alert choices.
-  const existing = current.items.find(row => row.status !== 'sold');
+  const existing = current.items[0];
   const item = existing || await watch(ctx);
-  // A first save is made on the watch page; alert choices are changed on the saved list.
-  await start(ctx, existing ? '/saved' : `/watches/${encodeURIComponent(item.id)}`);
+  await start(ctx, '/saved');
   if (existing) {
     // The row submits its current revision, including after an earlier save.
     await visible(ctx, existing.title || language(ctx, 'Watch details unavailable', 'تفاصيل الساعة غير متاحة'));
     await arm(ctx, '/communications/v1/saved-watches/[^/]+$', mode);
     await click(ctx, language(ctx, 'Save alert choices', 'حفظ خيارات التنبيهات'));
   } else {
+    await fill(ctx, language(ctx, 'Public watch reference', 'مرجع الساعة المنشورة'), item.id);
+    await click(ctx, language(ctx, 'Price changes', 'تغيّر السعر'), 'switch');
     await arm(ctx, '/communications/v1/saved-watches/[^/]+$', mode);
     await click(ctx, language(ctx, 'Save watch', 'حفظ الساعة'));
   }
-  const outcome = await finish(ctx, actor, mode, ['saved'], item.title);
-  if (!existing && mode !== 'negative') {
-    await start(ctx, '/saved');
-    await visible(ctx, item.title);
-  }
-  return outcome;
+  return finish(ctx, actor, mode, ['saved'], item.title);
 }
 
 export async function savedSearches(ctx, mode) {
@@ -154,27 +149,17 @@ export async function follows(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer'), item = await watch(ctx);
   requireValue(item.seller?.id, 'published seller identity');
   assert.notEqual(item.seller.id, actor.actor_id);
-  const current = await read(ctx, 'communications', `/v1/seller-follows/sellers/${encodeURIComponent(item.seller.id)}`);
-  await start(ctx, `/watches/${encodeURIComponent(item.id)}`);
-  const alerts = language(ctx, 'New listing alerts', 'تنبيهات الإعلانات الجديدة');
-  // Leave the seller followed with alerts off, so the proven command turns them on.
-  if (!current.following) await click(ctx, language(ctx, 'Follow seller', 'متابعة البائع'));
-  else if (current.alerts_enabled) await click(ctx, alerts, 'switch');
-  // The switch only resolves once any earlier change is confirmed and it is enabled again.
-  await control(ctx, alerts, 'switch');
+  await start(ctx, '/following');
+  await fill(ctx, language(ctx, 'Seller reference', 'مرجع البائع'), item.seller.id);
+  await click(ctx, language(ctx, 'New-publication alerts', 'تنبيهات المنشورات الجديدة'), 'switch');
   await arm(ctx, '/communications/v1/seller-follows$', mode);
-  await click(ctx, alerts, 'switch');
+  await click(ctx, language(ctx, 'Follow seller', 'متابعة البائع'));
   if (mode !== 'negative') {
     const result = (await response(ctx)).json.result;
     assert.equal(result.following, true);
     assert.equal(result.alerts_enabled, true);
   }
-  const outcome = await finish(ctx, actor, mode, ['accepted'], language(ctx, 'Unfollow', 'إلغاء المتابعة'));
-  if (mode !== 'negative') {
-    await start(ctx, '/following');
-    await visible(ctx, item.seller.display_name);
-  }
-  return outcome;
+  return finish(ctx, actor, mode, ['accepted'], item.seller.id);
 }
 
 export async function questions(ctx, mode) {

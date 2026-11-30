@@ -8,20 +8,6 @@
       "fixtures": [
         "packages/contracts-comms/saved-searches/fixtures.json"
       ]
-    },
-    {
-      "namespace": "comms.saved-watches.v1",
-      "path": "packages/contracts-comms/saved-watches",
-      "fixtures": [
-        "packages/contracts-comms/saved-watches/fixtures.json"
-      ]
-    },
-    {
-      "namespace": "comms.seller-follows.v1",
-      "path": "packages/contracts-comms/seller-follows",
-      "fixtures": [
-        "packages/contracts-comms/seller-follows/fixtures.json"
-      ]
     }
   ]
 }

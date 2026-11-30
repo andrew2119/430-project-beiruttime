@@ -5,14 +5,14 @@ import { ApiError } from '../../../../web/lib/api/client';
 import { emptyDraft, type Draft } from '../../../../web/features/saved-searches/state';
 import { holdPublicDraft, clearPublicDraft } from '../../../../web/features/saved-searches/intent';
 import { en, ar } from '../../../../web/features/saved-searches/copy';
-const state=vi.hoisted(()=>({slots:[] as unknown[],cursor:0,locale:'en' as 'en'|'ar',fingerprint:'owner' as string|null,session:true,draft:{} as Draft,tab:'searches',rows:[] as {id:string;name:string}[],readError:null as ApiError|null}));
+const state=vi.hoisted(()=>({slots:[] as unknown[],cursor:0,locale:'en' as 'en'|'ar',fingerprint:'owner' as string|null,session:true,draft:{} as Draft,tab:'searches',readError:null as ApiError|null}));
 const api=vi.hoisted(()=>({sendCommand:vi.fn(),lookup:vi.fn(),mutateNotice:vi.fn(),destination:vi.fn(),refetch:vi.fn(),push:vi.fn()}));
 vi.mock('react',async()=>({...await vi.importActual('react'),useEffect:()=>{},useLayoutEffect:(effect:()=>void)=>{effect();},useState:(initial:unknown)=>{const at=state.cursor++;if(!(at in state.slots))state.slots[at]=typeof initial==='function'?(initial as ()=>unknown)():initial;return [state.slots[at],(next:unknown)=>{state.slots[at]=typeof next==='function'?(next as (prev:unknown)=>unknown)(state.slots[at]):next;}];},useRef:(initial:unknown)=>{const at=state.cursor++;if(!(at in state.slots))state.slots[at]={current:initial};return state.slots[at];}}));
 vi.mock('next/navigation',()=>({useRouter:()=>({push:api.push}),useSearchParams:()=>new URLSearchParams()}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:state.fingerprint,roles:state.session?['buyer']:['public']})}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>state.session?{principal:{roles:['buyer']}}:null,useSessionState:()=>state.session?'authenticated':'signed-out',refreshSession:vi.fn(),beginSession:vi.fn()}));
-vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:{kind:string}|null)=>({isPending:false,isError:!!state.readError,error:state.readError,refetch:api.refetch,data:read?.kind==='notices'?{total:1,offset:0,limit:20,items:[{id:'notice',revision:1,read:false,event_time:'2026-11-17T12:00:00Z',listing_id:'listing',subscription_id:'search',sample:true}]}:{total:state.rows.length,offset:0,limit:20,items:state.rows}})}));
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:{kind:string}|null)=>({isPending:false,isError:!!state.readError,error:state.readError,refetch:api.refetch,data:read?.kind==='notices'?{total:1,offset:0,limit:20,items:[{id:'notice',revision:1,read:false,event_time:'2026-11-17T12:00:00Z',listing_id:'listing'}]}:{total:0,offset:0,limit:20,items:[]}})}));
 vi.mock('@/features/saved-searches/api',()=>({...api,searchesRead:()=>({kind:'searches'}),noticesRead:()=>({kind:'notices'})}));
 import SavedSearchView, { Workspace } from '../../../../web/features/saved-searches/view';
 import { SignIn } from '../../../../web/features/saved-searches/sign-in';
@@ -22,7 +22,7 @@ function elements(view:unknown):View[]{if(!isValidElement(view))return [];const 
 function draw(){state.cursor=0;return Workspace({fingerprint:state.fingerprint,draft:state.draft,setDraft:draft=>{state.draft=draft;}});}
 function button(view:unknown,label:string){return elements(view).find(node=>node.type===Button&&node.props.children===label)!;}
 function click(node:View){(node.props.onClick as ()=>void)();}
-beforeEach(()=>{state.rows=[];state.readError=null;state.slots=[];state.cursor=0;state.locale='en';state.fingerprint='owner';state.session=true;state.draft={...emptyDraft,name:'ساعة Cedar ⌚',q:'long مختلط ⌚',minimum:'٥٫٠١',alerts:true};Object.values(api).forEach(mock=>mock.mockReset());clearPublicDraft();});
+beforeEach(()=>{state.readError=null;state.slots=[];state.cursor=0;state.locale='en';state.fingerprint='owner';state.session=true;state.draft={...emptyDraft,name:'ساعة Cedar ⌚',q:'long مختلط ⌚',minimum:'٥٫٠١',alerts:true};Object.values(api).forEach(mock=>mock.mockReset());clearPublicDraft();});
 it('retains the real form, filters and uncertain command reference while changing language and recovers the same operation',async()=>{
   api.sendCommand.mockRejectedValueOnce(new ApiError(503,'unavailable',''));
   const first=draw();const form=elements(first).find(node=>node.type==='form')!;
@@ -32,8 +32,7 @@ it('retains the real form, filters and uncertain command reference while changin
   expect(original.criteria.min_minor).toBe(501);
   state.locale='ar';const changed=draw();
   expect(elements(changed).find(node=>node.type===Input&&node.props.label===ar.q)?.props.value).toBe('long مختلط ⌚');
-  // The change reference stays out of the page.
-  expect(elements(changed).some(node=>node.props.children===original.operation_id)).toBe(false);
+  expect(elements(changed).some(node=>node.type==='bdi'&&node.props.children===original.operation_id)).toBe(true);
   expect(button(changed,ar.save).props.disabled).toBe(true);expect(api.sendCommand).toHaveBeenCalledTimes(1);
   api.lookup.mockResolvedValue({operation_id:original.operation_id,subject_id:original.subject_id,expected_revision:0,state:'saved',result:{id:original.subject_id,revision:1,name:original.name,criteria:original.criteria,alerts_enabled:true,state:'saved',created_at:'2026-11-17T12:00:00Z'}});
   click(button(changed,ar.check));
@@ -75,14 +74,11 @@ it('preserves password and email in the same sign-in form across language change
   expect(second[1].props.type).toBe('password');expect(api.sendCommand).not.toHaveBeenCalled();
 });
 
-for(const locale of ['en','ar'] as const)it(`names the matching search on a notice and marks a demo listing in ${locale}`,()=>{
-  state.locale=locale;
-  const tabs=elements(draw()).find(node=>(node.props.options as {value:string}[]|undefined)?.some(option=>option.value==='notices'))!;
-  state.rows=[{id:'other',name:'Other search'},{id:'search',name:'Cedar under 500'}];
-  (tabs.props.onValueChange as (value:string)=>void)('notices');
-  const children=elements(draw()).map(node=>node.props.children),copy=locale==='ar'?ar:en;
-  expect(children).toContain('Cedar under 500');expect(children).toContain(copy.sample);
-  expect(children).not.toContain('Other search');expect(children).not.toContain('listing');
+it('keeps the executable route withheld pending shared admission',async()=>{
+  const {existsSync}=await import('node:fs');
+  const {default:registration}=await import('../../../../web/features/saved-searches/registration');
+  expect(existsSync(new URL('../../../../web/app/(saved-searches)/saved-searches/page.tsx',import.meta.url))).toBe(false);
+  expect(registration.routes).toEqual([]);expect(registration.navigation).toEqual([]);
 });
 
 for(const locale of ['en','ar'] as const)for(const code of [401,403]){
