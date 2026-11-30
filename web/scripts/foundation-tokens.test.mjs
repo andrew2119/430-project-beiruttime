@@ -262,8 +262,8 @@ test('the manifest and icon links sit in the root head, outside the metadata rep
   assert.ok(!/manifest|icons/.test(metadata), 'per-page metadata carries no manifest or icon');
   const head = /<head>([\s\S]*?)<\/head>/.exec(layout)[1];
   assert.match(head, /<link rel="manifest" href=\{`\/\$\{locale\}\/manifest\.webmanifest`\}\/>/);
-  assert.match(head, /<link rel="icon" href="\/icons\/bt-mark-192\.png"\/>/);
-  assert.match(head, /<link rel="apple-touch-icon" href="\/icons\/bt-mark-192\.png"\/>/);
+  assert.match(head, /<link rel="icon" href="\/icons\/bt-192\.png"\/>/);
+  assert.match(head, /<link rel="apple-touch-icon" href="\/icons\/bt-192\.png"\/>/);
   assert.match(layout, /<html [^>]*><SiteHead locale=\{locale\} theme=\{theme\}\/><body>/);
 });
 

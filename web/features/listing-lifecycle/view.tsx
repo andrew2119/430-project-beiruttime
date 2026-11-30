@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BidiReference, Button, ButtonLink, Card, Input, Label, Select, State } from '@beirut-time/ui';
 import { PageHeader, PageLayout as PageFrame } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
-import { refreshSession, signInHref, useSession, useSessionState } from '@/features/identity/session';
+import { refreshSession, useSession, useSessionState } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
 import type { Action, Command, Receipt } from '@contracts/contracts-catalog/listing-lifecycle/v1';
 import { copy } from './copy';
@@ -25,7 +25,7 @@ export default function LifecyclePage() {
           <Button type="button" onClick={() => void refreshSession().catch(() => {})}>{t.sessionRetry}</Button>
         </State>
         : <State kind="empty" title={t.title} body={t.signIn}>
-          <ButtonLink href={signInHref('/seller/lifecycle', locale)}>{t.signInAction}</ButtonLink>
+          <ButtonLink href={`/${locale}/account`}>{t.signInAction}</ButtonLink>
         </State>}</PageFrame>;
 }
 export function LifecycleForm({actor, organization}: {actor: string; organization: string | null}) {
@@ -66,7 +66,7 @@ export function LifecycleForm({actor, organization}: {actor: string; organizatio
     } finally { flight.current = false; if (alive.current) setBusy(false); }
   }
   if (accessDenied) return <State kind="error" title={t.title} body={t.accessDenied}>
-    <ButtonLink href={signInHref('/seller/lifecycle', locale)}>{t.signInAction}</ButtonLink>
+    <ButtonLink href={`/${locale}/account`}>{t.signInAction}</ButtonLink>
   </State>;
   const locked = busy || !!pending;
   const terminal = receipt?.state === 'succeeded' || receipt?.state === 'denied';

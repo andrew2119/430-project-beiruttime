@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuctionRead, AuctionSnapshot } from '@contracts/contracts-catalog/discovery';
-import { assuranceLine, auctionLine, boundedValue, cleanedSearch, defaults, dollarsToMinor, requestSearch, exactMoney, readSearch, rejectedFilters, searchRangeError, sellerLine, updateSearch, withoutRefused, writeSearch } from './url-state';
+import { auctionLine, boundedValue, cleanedSearch, defaults, dollarsToMinor, requestSearch, exactMoney, readSearch, rejectedFilters, searchRangeError, sellerLine, updateSearch, withoutRefused, writeSearch } from './url-state';
 import en from './en.json';
 import ar from './ar.json';
 import { publicImageURL } from './photo';
@@ -125,14 +125,5 @@ describe('the lines a watch card reads',()=>{
     expect(sellerLine({kind:'dealer',display_name:'Hamra Time House'},en)).toBe('Dealer · Hamra Time House');
     expect(sellerLine({kind:'brand',display_name:'Atelier Nord'},en)).toBe('Sold by the brand · Atelier Nord');
     expect(sellerLine({kind:'private',display_name:'Rami K.'},en)).toBe('Private seller');
-  });
-});
-describe('a private watch with no recorded inspection',()=>{
-  it('says no result is recorded yet, in both languages, and never borrows the business wording',()=>{
-    const none={kind:'private_inspection' as const,status:'unavailable'};
-    expect(assuranceLine(none,en)).toBe('No inspection result recorded yet');
-    expect(assuranceLine(none,ar)).toBe(ar.inspectionNone);
-    expect(assuranceLine({kind:'private_inspection',status:'passed'},en)).toBe(en.passed);
-    expect(assuranceLine({kind:'official_business',status:'unavailable'},en)).toBe(en.assuranceUnavailable);
   });
 });

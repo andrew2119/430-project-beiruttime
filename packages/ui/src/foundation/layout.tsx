@@ -36,14 +36,8 @@ export function Fold({label, open, onOpenChange, children}: {label:string; open:
   const id = useId(), [input, setInput] = useState<'pointer'|'keyboard'|'none'>('none');
   return <section className="bt-fold-group">
     <Button id={`${id}-trigger`} variant="ghost" aria-controls={id} aria-expanded={open} onClick={event => {setInput(event.detail === 0 ? 'keyboard' : 'pointer'); onOpenChange(!open);}}>{label}</Button>
-    <FoldPanel id={id} labelledBy={`${id}-trigger`} open={open} input={input}>{children}</FoldPanel>
+    <div id={id} className="bt-fold" data-state={open ? 'open' : 'closed'} data-bt-motion-input={input} role="region" aria-labelledby={`${id}-trigger`} aria-hidden={open ? undefined : true} inert={open ? undefined : true}>
+      <div className="bt-fold-content"><div className="bt-fold-body">{children}</div></div>
+    </div>
   </section>;
-}
-
-/** The opening part of a Fold on its own, for a trigger that sits elsewhere (in a toolbar row, say):
- *  that trigger is a Button with aria-controls={id} and aria-expanded={open}, and its id is labelledBy. */
-export function FoldPanel({id, labelledBy, open, input, className, children}: {id:string; labelledBy:string; open:boolean; input?:'pointer'|'keyboard'|'none'; className?:string; children:ReactNode}) {
-  return <div id={id} className={cn('bt-fold', className)} data-state={open ? 'open' : 'closed'} data-bt-motion-input={input} role="region" aria-labelledby={labelledBy} aria-hidden={open ? undefined : true} inert={open ? undefined : true}>
-    <div className="bt-fold-content"><div className="bt-fold-body">{children}</div></div>
-  </div>;
 }

@@ -1,20 +1,16 @@
 {
   "schema_version": "help-policies.v1",
-  "revision": "2026-11-29.2",
+  "revision": "2026-11-16.1",
   "articles": [
     {
       "id": "buyer",
       "en": {
         "title": "Buying a watch",
-        "body": "Anyone can browse watches. Sign in to save a watch, make an offer, bid or buy. Each watch is sold to one buyer only, and you cannot buy your own watch. If an action does not finish, it stays pending: try the same action again rather than starting a new one.\nExample: you press Buy now and the connection drops. Open the watch again and press Buy now once more; the page picks up the same reservation instead of making a second one."
+        "body": "Browse publicly. Sign in for private saves, offers, bids and purchases. You cannot buy or bid on your own stock. One physical watch has one exclusive sale or job commitment. Saved, accepted, reserved, paid, received and paid out are separate states. An uncertain action stays pending: retry the same action reference. Offline access never confirms a transaction."
       },
       "ar": {
         "title": "شراء ساعة",
-        "body": "يمكن لأي شخص تصفح الساعات. سجّل الدخول لحفظ ساعة أو تقديم عرض أو المزايدة أو الشراء. تُباع كل ساعة لمشترٍ واحد فقط، ولا يمكنك شراء ساعتك. إذا لم تكتمل عملية ما تبقى معلّقة: أعد المحاولة بالعملية نفسها بدلاً من بدء عملية جديدة.\nمثال: ضغطت «اشترِ الآن» وانقطع الاتصال. افتح الساعة مجدداً واضغط «اشترِ الآن» مرة أخرى؛ تكمل الصفحة الحجز نفسه ولا تنشئ حجزاً ثانياً."
-      },
-      "operator": {
-        "en": "Browse publicly. Sign in for private saves, offers, bids and purchases. You cannot buy or bid on your own stock. One physical watch has one exclusive sale or job commitment. Saved, accepted, reserved, paid, received and paid out are separate states. An uncertain action stays pending: retry the same action reference. Offline access never confirms a transaction.",
-        "ar": "يمكن التصفح علناً. يلزم تسجيل الدخول للحفظ الخاص والعروض والمزايدات والشراء. لا يجوز شراء مخزونك أو المزايدة عليه. لكل ساعة فعلية التزام حصري واحد للبيع أو للعمل. الحفظ والقبول والحجز والدفع والاستلام والصرف حالات منفصلة. تبقى العملية غير المؤكدة معلقة: أعد المحاولة بالمرجع نفسه. لا يؤكد الوصول دون اتصال أي معاملة."
+        "body": "يمكن التصفح علناً. يلزم تسجيل الدخول للحفظ الخاص والعروض والمزايدات والشراء. لا يجوز شراء مخزونك أو المزايدة عليه. لكل ساعة فعلية التزام حصري واحد للبيع أو للعمل. الحفظ والقبول والحجز والدفع والاستلام والصرف حالات منفصلة. تبقى العملية غير المؤكدة معلقة: أعد المحاولة بالمرجع نفسه. لا يؤكد الوصول دون اتصال أي معاملة."
       }
     },
     {
@@ -42,16 +38,12 @@
     {
       "id": "fees",
       "en": {
-        "title": "Fees and refunds",
-        "body": "Prices are in US dollars. As the buyer you pay the watch price plus 3%. The seller pays 5% of the watch price. Fees already paid are not refunded, even if the sale is cancelled; a refund returns the watch price only.\nExample: for a 5,000.00 USD watch you pay 5,150.00 USD. The seller pays 250.00 USD and receives 4,750.00 USD. If the sale is refunded, you get 5,000.00 USD back."
+        "title": "Exact watch fees and refunds",
+        "body": "All active prices are US dollars, stored as integer cents; percentages round half up to one cent. The buyer pays watch price plus 3%. Every private seller, dealer and brand owes 5% of watch price. At 5,000.00 USD the buyer pays 5,150.00 USD; seller commission is 250.00 USD and ordinary seller net is 4,750.00 USD. No collected fee is refunded, even after failed authentication, cancellation or a successful buyer dispute. A full watch-price refund is 5,000.00 USD, never 5,150.00 USD. A receivable is not collected cash. Retained accepted economics and policy versions never change silently. Uncommitted previews last 15 minutes; retained committed prices do not expire, but execution permission and payment deadlines are separate."
       },
       "ar": {
-        "title": "الرسوم والاسترداد",
-        "body": "الأسعار بالدولار الأميركي. يدفع المشتري سعر الساعة مضافاً إليه ٣٪. ويدفع البائع ٥٪ من سعر الساعة. لا تُسترد الرسوم المدفوعة حتى لو أُلغي البيع؛ والاسترداد يعيد سعر الساعة فقط.\nمثال: لساعة سعرها ٥٬٠٠٠٫٠٠ USD تدفع ٥٬١٥٠٫٠٠ USD. يدفع البائع ٢٥٠٫٠٠ USD ويتسلّم ٤٬٧٥٠٫٠٠ USD. وإذا استُرد البيع تستعيد ٥٬٠٠٠٫٠٠ USD."
-      },
-      "operator": {
-        "en": "All active prices are US dollars, stored as integer cents; percentages round half up to one cent. The buyer pays watch price plus 3%. Every private seller, dealer and brand owes 5% of watch price. At 5,000.00 USD the buyer pays 5,150.00 USD; seller commission is 250.00 USD and ordinary seller net is 4,750.00 USD. No collected fee is refunded, even after failed authentication, cancellation or a successful buyer dispute. A full watch-price refund is 5,000.00 USD, never 5,150.00 USD. A receivable is not collected cash. Retained accepted economics and policy versions never change silently. Uncommitted previews last 15 minutes; retained committed prices do not expire, but execution permission and payment deadlines are separate.",
-        "ar": "جميع الأسعار النشطة بالدولار الأميركي وتخزن كسنتات صحيحة؛ وتقرب النسب إلى أقرب سنت مع تقريب النصف إلى الأعلى. يدفع المشتري سعر الساعة مضافاً إليه ٣٪. ويلتزم كل بائع فرد أو تاجر أو علامة بنسبة ٥٪ من سعر الساعة. بسعر ٥٬٠٠٠٫٠٠ USD يدفع المشتري ٥٬١٥٠٫٠٠ USD؛ والعمولة ٢٥٠٫٠٠ USD وصافي البائع المعتاد ٤٬٧٥٠٫٠٠ USD. لا يسترد أي رسم محصل حتى عند فشل التوثيق أو الإلغاء أو كسب المشتري للنزاع. استرداد سعر الساعة كاملاً هو ٥٬٠٠٠٫٠٠ USD وليس ٥٬١٥٠٫٠٠ USD. المبلغ المستحق ليس نقداً محصلاً. لا تتغير الأسعار والشروط المقبولة المحفوظة بصمت. تنتهي المعاينات غير الملتزم بها بعد ١٥ دقيقة؛ ولا تنتهي الأسعار الملتزم بها، لكن إذن التنفيذ ومواعيد الدفع منفصلة."
+        "title": "رسوم الساعة والمبالغ المستردة بدقة",
+        "body": "جميع الأسعار النشطة بالدولار الأميركي وتخزن كسنتات صحيحة؛ وتقرب النسب إلى أقرب سنت مع تقريب النصف إلى الأعلى. يدفع المشتري سعر الساعة مضافاً إليه ٣٪. ويلتزم كل بائع فرد أو تاجر أو علامة بنسبة ٥٪ من سعر الساعة. بسعر ٥٬٠٠٠٫٠٠ USD يدفع المشتري ٥٬١٥٠٫٠٠ USD؛ والعمولة ٢٥٠٫٠٠ USD وصافي البائع المعتاد ٤٬٧٥٠٫٠٠ USD. لا يسترد أي رسم محصل حتى عند فشل التوثيق أو الإلغاء أو كسب المشتري للنزاع. استرداد سعر الساعة كاملاً هو ٥٬٠٠٠٫٠٠ USD وليس ٥٬١٥٠٫٠٠ USD. المبلغ المستحق ليس نقداً محصلاً. لا تتغير الأسعار والشروط المقبولة المحفوظة بصمت. تنتهي المعاينات غير الملتزم بها بعد ١٥ دقيقة؛ ولا تنتهي الأسعار الملتزم بها، لكن إذن التنفيذ ومواعيد الدفع منفصلة."
       }
     },
     {
@@ -68,31 +60,23 @@
     {
       "id": "payments",
       "en": {
-        "title": "Payment deadlines",
-        "body": "Payments in this release are simulated, so no real money moves. You can pay by card, Whish Money or OMT Pay. Your time to pay starts when the payment notice reaches your inbox: 24 hours for card and 48 hours for Whish Money or OMT Pay. Changing the method does not restart the time. If you start paying before the time runs out, you get one extra 24 hours to finish.\nExample: the notice arrives at 10:00 on Monday and you choose card, so pay by 10:00 on Tuesday. Switching to OMT Pay then does not give you more time."
+        "title": "Simulated payment and deadlines",
+        "body": "Payments, refunds, payouts and contact delivery are simulated in this release. Allowed simulated methods are card, Whish Money and OMT Pay. A clock begins only after the required notice is durably available in the buyer inbox and simulated verified delivery is recorded. Card has 24 hours; Whish Money, OMT Pay and no selected method have 48 hours from the same notice time. Switching methods never restarts time. An attempt strictly before its deadline gets one additional 24-hour window, once. At equality time has elapsed. Pending or unknown money stays held with support follow-up within 24 hours. Only no attempt or final declines permit atomic unpaid release; late conflicting confirmation requires reconciliation/refund review, never another sale."
       },
       "ar": {
-        "title": "مواعيد الدفع",
-        "body": "الدفع في هذا الإصدار تجريبي، فلا تنتقل أموال حقيقية. يمكنك الدفع بالبطاقة أو Whish Money أو OMT Pay. تبدأ مهلة الدفع عندما يصل إشعار الدفع إلى صندوق رسائلك: ٢٤ ساعة للبطاقة و٤٨ ساعة لـ Whish Money أو OMT Pay. تغيير وسيلة الدفع لا يعيد بدء المهلة. إذا بدأت الدفع قبل انتهاء المهلة تحصل مرة واحدة على ٢٤ ساعة إضافية لإكماله.\nمثال: وصل الإشعار الساعة ١٠:٠٠ يوم الاثنين واخترت البطاقة، فادفع قبل الساعة ١٠:٠٠ يوم الثلاثاء. والانتقال إلى OMT Pay عندها لا يمنحك وقتاً إضافياً."
-      },
-      "operator": {
-        "en": "Payments, refunds, payouts and contact delivery are simulated in this release. Allowed simulated methods are card, Whish Money and OMT Pay. A clock begins only after the required notice is durably available in the buyer inbox and simulated verified delivery is recorded. Card has 24 hours; Whish Money, OMT Pay and no selected method have 48 hours from the same notice time. Switching methods never restarts time. An attempt strictly before its deadline gets one additional 24-hour window, once. At equality time has elapsed. Pending or unknown money stays held with support follow-up within 24 hours. Only no attempt or final declines permit atomic unpaid release; late conflicting confirmation requires reconciliation/refund review, never another sale.",
-        "ar": "الدفع والاسترداد والصرف وتسليم رسائل الاتصال تجريبية في هذا الإصدار. الوسائل التجريبية المسموحة هي البطاقة وWhish Money وOMT Pay. لا يبدأ العد إلا بعد إتاحة الإشعار المطلوب بصورة دائمة في صندوق المشتري وتسجيل التسليم التجريبي المتحقق منه. للبطاقة ٢٤ ساعة؛ ولـWhish Money وOMT Pay وعدم اختيار وسيلة ٤٨ ساعة من وقت الإشعار نفسه. تغيير الوسيلة لا يعيد العد. تمنح محاولة بدأت قبل الموعد حصراً نافذة إضافية واحدة قدرها ٢٤ ساعة. عند تساوي الوقت مع الموعد تكون المهلة منتهية. تبقى الأموال المعلقة أو المجهولة محتجزة مع متابعة الدعم خلال ٢٤ ساعة. وحده غياب المحاولة أو الرفض النهائي يسمح بفك الالتزام غير المدفوع ذرياً؛ والتأكيد المتأخر المتعارض يحتاج مراجعة تسوية أو استرداد، وليس بيعاً آخر."
+        "title": "الدفع التجريبي والمواعيد",
+        "body": "الدفع والاسترداد والصرف وتسليم رسائل الاتصال تجريبية في هذا الإصدار. الوسائل التجريبية المسموحة هي البطاقة وWhish Money وOMT Pay. لا يبدأ العد إلا بعد إتاحة الإشعار المطلوب بصورة دائمة في صندوق المشتري وتسجيل التسليم التجريبي المتحقق منه. للبطاقة ٢٤ ساعة؛ ولـWhish Money وOMT Pay وعدم اختيار وسيلة ٤٨ ساعة من وقت الإشعار نفسه. تغيير الوسيلة لا يعيد العد. تمنح محاولة بدأت قبل الموعد حصراً نافذة إضافية واحدة قدرها ٢٤ ساعة. عند تساوي الوقت مع الموعد تكون المهلة منتهية. تبقى الأموال المعلقة أو المجهولة محتجزة مع متابعة الدعم خلال ٢٤ ساعة. وحده غياب المحاولة أو الرفض النهائي يسمح بفك الالتزام غير المدفوع ذرياً؛ والتأكيد المتأخر المتعارض يحتاج مراجعة تسوية أو استرداد، وليس بيعاً آخر."
       }
     },
     {
       "id": "auction",
       "en": {
         "title": "Auctions and offers",
-        "body": "In an auction the highest bid when the time ends wins, and the end time never moves. You can set the most you are willing to pay; the site then bids for you up to that amount, and nobody else sees it. You can raise it but not lower it. Offers work only on fixed-price and offers-only listings, not on auctions. An offer lasts 48 hours; a counteroffer replaces it and starts a new 48 hours.\nExample: the current bid is 1,000.00 USD and you set your most at 1,500.00 USD. If someone bids 1,100.00 USD, the site bids one step higher for you, and your 1,500.00 USD stays private."
+        "body": "The canonical auction admission order and fixed scheduled end govern bids. Opening bids may equal the opening price. Private ceilings are visible only to their owner; a ceiling-only increase is not a public bid. Accepted maxima may be raised, not lowered or removed; retraction needs a reasoned independent exception before close and retained history. Increments use the challenger amount and a full-step automatic response. An insufficient displaced ceiling remains inactive until its owner raises it. Public bid rows never reveal ceilings. Offers apply only to fixed-price or offers-only listings, never auctions. Sent offers last 48 hours with retained economics; a counteroffer supersedes its predecessor with a fresh lifetime. No automatic runner-up, penalty or relisting follows unpaid expiry. Viewer-update and notice timing targets are not proven delivery promises."
       },
       "ar": {
         "title": "المزادات والعروض",
-        "body": "في المزاد تفوز أعلى مزايدة عند انتهاء الوقت، ولا يتغير موعد الانتهاء. يمكنك تحديد أقصى مبلغ تقبل دفعه، فيزايد الموقع عنك حتى هذا المبلغ ولا يراه أحد غيرك. يمكنك رفعه لا خفضه. تصلح العروض لإعلانات السعر الثابت وإعلانات العروض فقط، لا للمزادات. يدوم العرض ٤٨ ساعة، ويحل العرض المقابل محله ويبدأ ٤٨ ساعة جديدة.\nمثال: المزايدة الحالية ١٬٠٠٠٫٠٠ USD وحددت حدك الأقصى بـ ١٬٥٠٠٫٠٠ USD. إذا زايد شخص بـ ١٬١٠٠٫٠٠ USD يزايد الموقع عنك بخطوة واحدة أعلى، ويبقى حدك البالغ ١٬٥٠٠٫٠٠ USD خاصاً."
-      },
-      "operator": {
-        "en": "The canonical auction admission order and fixed scheduled end govern bids. Opening bids may equal the opening price. Private ceilings are visible only to their owner; a ceiling-only increase is not a public bid. Accepted maxima may be raised, not lowered or removed; retraction needs a reasoned independent exception before close and retained history. Increments use the challenger amount and a full-step automatic response. An insufficient displaced ceiling remains inactive until its owner raises it. Public bid rows never reveal ceilings. Offers apply only to fixed-price or offers-only listings, never auctions. Sent offers last 48 hours with retained economics; a counteroffer supersedes its predecessor with a fresh lifetime. No automatic runner-up, penalty or relisting follows unpaid expiry. Viewer-update and notice timing targets are not proven delivery promises.",
-        "ar": "يحكم ترتيب قبول المزاد المعتمد وموعد نهايته المجدول الثابت المزايدات. يمكن أن تساوي المزايدة الافتتاحية سعر الافتتاح. لا يرى السقف الخاص إلا صاحبه؛ ورفع السقف وحده ليس مزايدة عامة. يمكن رفع الحدود القصوى المقبولة لا خفضها أو حذفها؛ والسحب يحتاج استثناء مستقلاً مسبباً قبل الإغلاق مع حفظ التاريخ. تحتسب الزيادة عند مبلغ المتحدي ويكون الرد الآلي بخطوة كاملة. يبقى السقف المزاح غير الكافي غير نشط حتى يرفعه صاحبه. لا تكشف المزايدات العامة السقوف. تنطبق العروض على السعر الثابت أو إعلانات العروض فقط، لا المزادات. تدوم العروض المرسلة ٤٨ ساعة بأسعار محفوظة؛ ويحل العرض المقابل محل السابق بمدة جديدة. لا ينتج عن انتهاء مهلة عدم الدفع فائز تالٍ أو عقوبة أو إعادة إعلان آلية. أهداف زمن تحديث المشاهد والإشعارات ليست وعود تسليم مثبتة."
+        "body": "يحكم ترتيب قبول المزاد المعتمد وموعد نهايته المجدول الثابت المزايدات. يمكن أن تساوي المزايدة الافتتاحية سعر الافتتاح. لا يرى السقف الخاص إلا صاحبه؛ ورفع السقف وحده ليس مزايدة عامة. يمكن رفع الحدود القصوى المقبولة لا خفضها أو حذفها؛ والسحب يحتاج استثناء مستقلاً مسبباً قبل الإغلاق مع حفظ التاريخ. تحتسب الزيادة عند مبلغ المتحدي ويكون الرد الآلي بخطوة كاملة. يبقى السقف المزاح غير الكافي غير نشط حتى يرفعه صاحبه. لا تكشف المزايدات العامة السقوف. تنطبق العروض على السعر الثابت أو إعلانات العروض فقط، لا المزادات. تدوم العروض المرسلة ٤٨ ساعة بأسعار محفوظة؛ ويحل العرض المقابل محل السابق بمدة جديدة. لا ينتج عن انتهاء مهلة عدم الدفع فائز تالٍ أو عقوبة أو إعادة إعلان آلية. أهداف زمن تحديث المشاهد والإشعارات ليست وعود تسليم مثبتة."
       }
     },
     {
@@ -143,22 +127,22 @@
       "id": "support",
       "en": {
         "title": "Support, access recovery and operators",
-        "body": "Public help remains readable when signed out or locked out. Contact details have not been supplied: telephone, email, premises and reset delivery are unavailable here. Do not send documents to an invented address. Use the existing sign-in recovery entry when available; if unavailable, keep the reference shown on the page and try again later. For an active transaction use its permitted support conversation even if ordinary messaging is blocked. Every held case needs one responsible operator and next action: first response within 24 hours, escalation after 48 hours without progress. These are follow-up requirements, not claims that a case or message has been delivered. Operators cannot bypass money, custody or private-evidence controls. Moderation decisions and their application are separate; appeals require independent review."
+        "body": "Public help remains readable when signed out or locked out. Contact details have not been supplied: telephone, email, premises and reset delivery are unavailable here. Do not send documents to an invented address. Use the existing sign-in recovery entry when available; if unavailable, keep your action reference and retry later. For an active transaction use its permitted support conversation even if ordinary messaging is blocked. Every held case needs one responsible operator and next action: first response within 24 hours, escalation after 48 hours without progress. These are follow-up requirements, not claims that a case or message has been delivered. Operators cannot bypass money, custody or private-evidence controls. Moderation decisions and their application are separate; appeals require independent review."
       },
       "ar": {
         "title": "الدعم واستعادة الوصول والمشغلون",
-        "body": "تبقى المساعدة العامة قابلة للقراءة دون تسجيل الدخول أو عند تعذر الوصول. لم تزود تفاصيل الاتصال: الهاتف والبريد والمقر وتسليم الاستعادة غير متاحة هنا. لا ترسل وثائق إلى عنوان مختلق. استخدم مدخل استعادة تسجيل الدخول القائم عند توفره؛ وإذا تعذر، احتفظ بالمرجع الظاهر في الصفحة وأعد المحاولة لاحقاً. للمعاملة النشطة استخدم محادثة الدعم المسموحة لها حتى مع حظر الرسائل العادية. تحتاج كل حالة معلقة إلى مشغل مسؤول وخطوة تالية: استجابة أولى خلال ٢٤ ساعة وتصعيد بعد ٤٨ ساعة دون تقدم. هذه متطلبات متابعة وليست ادعاء بتسليم حالة أو رسالة. لا يستطيع المشغل تجاوز ضوابط الأموال والحيازة والإثبات الخاص. قرار الإشراف وتطبيقه منفصلان؛ والاستئناف يحتاج مراجعة مستقلة."
+        "body": "تبقى المساعدة العامة قابلة للقراءة دون تسجيل الدخول أو عند تعذر الوصول. لم تزود تفاصيل الاتصال: الهاتف والبريد والمقر وتسليم الاستعادة غير متاحة هنا. لا ترسل وثائق إلى عنوان مختلق. استخدم مدخل استعادة تسجيل الدخول القائم عند توفره؛ وإذا تعذر، احتفظ بمرجع العملية وأعد المحاولة لاحقاً. للمعاملة النشطة استخدم محادثة الدعم المسموحة لها حتى مع حظر الرسائل العادية. تحتاج كل حالة معلقة إلى مشغل مسؤول وخطوة تالية: استجابة أولى خلال ٢٤ ساعة وتصعيد بعد ٤٨ ساعة دون تقدم. هذه متطلبات متابعة وليست ادعاء بتسليم حالة أو رسالة. لا يستطيع المشغل تجاوز ضوابط الأموال والحيازة والإثبات الخاص. قرار الإشراف وتطبيقه منفصلان؛ والاستئناف يحتاج مراجعة مستقلة."
       }
     },
     {
       "id": "terms",
       "en": {
         "title": "Accepted terms and privacy",
-        "body": "Reading this page is not agreeing to anything, and it does not replace the terms you accepted earlier. The exact accepted English/Arabic text, policy revision and acceptance time must be read from the authorized record. That connection is unavailable on this page; use the original record when available. Current identity, business, assignment and revision govern every private read, even from an old screen. Unsubmitted private uploads clear after 7 days; synthetic proof clears 30 days after final review unless an active case needs it. Minimal transaction references remain 1 year; export within 7 days and deletion/redaction within 30 days after obligations close. Switching language keeps what you have typed and any reference shown; passwords and private file bytes stay only in memory."
+        "body": "This guidance is not consent and does not replace the terms you accepted earlier. The exact accepted English/Arabic text, policy revision and acceptance time must be read from the authorized record. That connection is unavailable on this page; use the original record when available. Current identity, business, assignment and revision govern every private read, even from an old screen. Unsubmitted private uploads clear after 7 days; synthetic proof clears 30 days after final review unless an active case needs it. Minimal transaction references remain 1 year; export within 7 days and deletion/redaction within 30 days after obligations close. Language changes preserve entered data and action references; passwords and private file bytes stay only in memory."
       },
       "ar": {
         "title": "الشروط المقبولة والخصوصية",
-        "body": "قراءة هذه الصفحة ليست موافقة على أي شيء، ولا تستبدل الشروط التي قبلتها سابقاً. يجب قراءة النص العربي والإنجليزي المقبول بدقة ونسخة الشروط ووقت القبول من السجل المأذون به. هذا الاتصال غير متاح في هذه الصفحة؛ استخدم السجل الأصلي عند توفره. تحكم الهوية والشركة والتكليف والنسخة الحالية كل قراءة خاصة حتى من شاشة قديمة. تمحى المرفقات الخاصة غير المرسلة بعد ٧ أيام؛ والإثباتات المصطنعة بعد ٣٠ يوماً من المراجعة النهائية إلا لحاجة حالة نشطة. تحفظ مراجع المعاملات الدنيا سنة؛ والتصدير خلال ٧ أيام والحذف أو التنقيح خلال ٣٠ يوماً بعد انتهاء الالتزامات. يحفظ تغيير اللغة البيانات المدخلة ومراجع العمليات؛ وتبقى كلمات المرور وبيانات الملفات الخاصة في الذاكرة فقط."
+        "body": "هذه الإرشادات ليست موافقة ولا تستبدل الشروط التي قبلتها سابقاً. يجب قراءة النص العربي والإنجليزي المقبول بدقة ونسخة الشروط ووقت القبول من السجل المأذون به. هذا الاتصال غير متاح في هذه الصفحة؛ استخدم السجل الأصلي عند توفره. تحكم الهوية والشركة والتكليف والنسخة الحالية كل قراءة خاصة حتى من شاشة قديمة. تمحى المرفقات الخاصة غير المرسلة بعد ٧ أيام؛ والإثباتات المصطنعة بعد ٣٠ يوماً من المراجعة النهائية إلا لحاجة حالة نشطة. تحفظ مراجع المعاملات الدنيا سنة؛ والتصدير خلال ٧ أيام والحذف أو التنقيح خلال ٣٠ يوماً بعد انتهاء الالتزامات. يحفظ تغيير اللغة البيانات المدخلة ومراجع العمليات؛ وتبقى كلمات المرور وبيانات الملفات الخاصة في الذاكرة فقط."
       }
     }
   ]

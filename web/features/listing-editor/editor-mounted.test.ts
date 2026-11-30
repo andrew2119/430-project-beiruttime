@@ -15,7 +15,6 @@ const state = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({useSearchParams: () => new URLSearchParams()}));
 vi.mock("@/shell/access-context", () => ({useAccessContext: () => ({fingerprint: "owner"})}));
 vi.mock("@/features/identity/session", () => ({useSession: () => null}));
-vi.mock("./guest", () => ({SellerGate: ({children}: {children: ReactNode}) => children}));
 vi.mock("@tanstack/react-query", () => ({useQuery: ({queryKey}: {queryKey: string[]}) => ({
   data: queryKey[0] === "listing-editor" ? state.read() : {items: []}, dataUpdatedAt: 1,
 })}));
@@ -25,14 +24,10 @@ vi.mock("@/shell/page-header", () => ({
   PageLayout: ({children}: {children: ReactNode}) => children,
   PageHeader: ({nav}: {nav: ReactNode}) => nav,
 }));
-vi.mock("@beirut-time/ui/foundation", () => ({
-  Button: (props: ComponentProps<"button"> & {raised?: boolean}) => { const shown = {...props}; delete shown.raised; return createElement("button", shown); },
+vi.mock("@beirut-time/ui", () => ({
+  Button: (props: ComponentProps<"button">) => createElement("button", props),
   ButtonLink: ({children, href}: {children: ReactNode; href: string}) => createElement("a", {href}, children),
   Card: ({children}: {children: ReactNode}) => createElement("section", null, children),
-  formatMoney: (minor: number) => String(minor / 100),
-  formatDateTime: (value: string) => value,
-}));
-vi.mock("@beirut-time/ui", () => ({
   Input: (props: ComponentProps<"input">) => {state.inputs.push(props); return createElement("input", props);},
   Textarea: (props: ComponentProps<"textarea">) => createElement("textarea", props),
   Checkbox: ({children, ...props}: ComponentProps<"input">) => createElement("label", null, createElement("input", {...props, type: "checkbox"}), children),

@@ -1,6 +1,5 @@
 """Repair-only decisions over the retained Pricing journal and outbox."""
 import json
-import logging
 from datetime import datetime
 from contextlib import asynccontextmanager
 from importlib import import_module
@@ -21,7 +20,6 @@ policy = import_module('bt_contracts.pricing.repair_quotes.policy')
 current_scope, decision_binding = policy.current_scope, policy.decision_binding
 recovery = import_module('bt_contracts.pricing.repair_quotes.recovery')
 
-log = logging.getLogger(__name__)
 router = build_router('repair')
 router.routes = [route for route in router.routes if not (
     ('POST' in route.methods and route.path.endswith(('/accept', '/decline')))
@@ -31,20 +29,10 @@ router.routes = [route for route in router.routes if not (
 
 @asynccontextmanager
 async def source_authorization(request, principal, snapshot, operation_key):
-    """Service Operations holds the diagnosis unchanged until the acceptance is committed."""
-    case = f"/internal/v1/service-cases/{snapshot['source_id']}"
-    operation = digest([str(snapshot['id']), operation_key])
-    await peers.call(request, 'service-operations', 'POST', case + '/hold', internal=True, json={
-        'operation': operation, 'assessment_id': snapshot['assessment_id'], 'revision': snapshot['assessment_revision']})
-    try:
-        yield await current_source(request, 'repair', snapshot)
-    finally:
-        try:
-            await peers.call(request, 'service-operations', 'POST', case + '/release', internal=True,
-                             json={'operation': operation})
-        except Exception:
-            # A committed decision stands; the hold also ends by itself.
-            log.warning('diagnosis hold not released quote=%s', snapshot['id'])
+    """Require a source-owned fence held through decision commit before accepting."""
+    raise PublicError('dependency_unavailable',
+                      'Current repair authorization is unavailable; retry the same operation.', status=503)
+    yield  # The source-owned serialized boundary is not available yet.
 
 
 @asynccontextmanager

@@ -16,7 +16,7 @@ function permitted(entries:NavEntry[],roles:readonly Role[]) {
   return entries.filter(entry=>!FOOTER_IDS.includes(entry.id) && entry.roles.some(role=>role === 'public' || roles.includes(role)));
 }
 /** Pages with no row of their own, and the row each one is part of. */
-const PART_OF: readonly (readonly [string,string])[] = [['/care','/services'],['/passports','/watches'],['/sellers','/watches'],['/questions','/watches'],['/cancellations','/checkout'],['/seller/lifecycle','/seller/listings'],['/seller/payout-recipient','/seller/dashboard'],['/operations','/operations/dashboard'],['/saved-searches','/saved'],['/following','/saved']];
+const PART_OF: readonly (readonly [string,string])[] = [['/care','/services'],['/passports','/watches'],['/sellers','/watches'],['/questions','/watches'],['/cancellations','/checkout'],['/seller/lifecycle','/seller/listings'],['/seller/payout-recipient','/seller/dashboard'],['/operations','/operations/dashboard'],['/help','/about']];
 const under = (path:string,address:string) => path === address || path.startsWith(`${address}/`);
 /** The one row a page belongs to: its own address, else the most specific row
  * whose address it sits under, else the row it is part of. It returns the row

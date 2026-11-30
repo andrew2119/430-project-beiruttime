@@ -19,10 +19,7 @@ vi.mock('react', async importOriginal => ({
   },
   useEffect: () => {},
 }));
-vi.mock('@/features/identity/session', async importOriginal => ({
-  ...await importOriginal<typeof import('@/features/identity/session')>(),
-  useSession: vi.fn(), useSessionState: vi.fn(), refreshSession: vi.fn(),
-}));
+vi.mock('@/features/identity/session', () => ({ useSession: vi.fn(), useSessionState: vi.fn(), refreshSession: vi.fn() }));
 vi.mock('@/shell/locale-context', () => ({ useLocale: () => memory.locale }));
 vi.mock('next/navigation', () => ({ useRouter: vi.fn() }));
 vi.mock('@/shell/page-header', () => ({ PageLayout: vi.fn(), PageHeader: vi.fn() }));
@@ -70,7 +67,7 @@ describe.each(['en', 'ar'] as const)('revoked private access in %s', locale => {
     await vi.waitFor(() => expect(memory.values[0]).toBe(true));
     const html = renderToStaticMarkup(render());
     expect(html).toContain(copy[locale].accessDenied);
-    expect(html).toContain(`href="/${locale}/account?next=%2Fseller%2Flifecycle"`);
+    expect(html).toContain(`href="/${locale}/account"`);
     for (const privateValue of [id, fields.proof, pending.responsible_operator_id, pending.next_review_at]) expect(html).not.toContain(privateValue);
     expect(html).not.toContain('<form');
     expect(memory.values[1]).toEqual(blank);

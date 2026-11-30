@@ -81,8 +81,8 @@ for(const {locale,theme} of PREFERENCES){
   const live=page.locator('.live-auction'),stats=live.locator('.live-auction-stats');
   await expect(stats.getByText(discovery.currentPrice,{exact:true})).toBeVisible();
   await expect(stats.locator('strong').first()).toHaveText(PRICE[locale]['210']);
-  // From the fixed moment to the end is 56 hours, shown as days and hours while the page's own timer runs.
-  await expect(stats.locator('strong').nth(1)).toHaveText(locale==='ar'?/٢ ي [٧٨] س/:/2 d [78] h/);
+  // From the fixed moment to the end is 56 hours; the countdown keeps running on the page's own timer.
+  await expect(stats.locator('strong').nth(1)).toHaveText(/5[56]:\d\d:\d\d/);
   await expect(page.locator('.proxy-panel input')).toBeVisible();
   const ordered=await head.evaluate(node=>['.live-auction','.proxy-panel'].every(selector=>{
    const later=document.querySelector(selector);
