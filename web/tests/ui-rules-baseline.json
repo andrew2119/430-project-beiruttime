@@ -264,12 +264,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/features/brand-options/styles.css": {
-    "sha256": "46be9d0ce2e712d1d76bdb603e943cc5fe2192912ccf040cdc21c827517296e4",
-    "counts": {
-      "bt-touch-hover": 1
-    }
-  },
   "web/features/brand-options/view.tsx": {
     "sha256": "b2f9a907c3c17821c9c7891b4802bbd4435483c3467c68fe03c96dfdf2792ab2",
     "counts": {
@@ -287,14 +281,6 @@
     "sha256": "ff032f8cbd5ff488368203394bdec96c36aae5362a6017d48a521f56e74607f7",
     "counts": {
       "bt-style-opaque": 1
-    }
-  },
-  "web/features/listing-editor/styles.css": {
-    "sha256": "14789ec9d8e34e792ca971a4f92972a9d22de2adb7db12f4e721b8a4a1b7fdf2",
-    "counts": {
-      "bt-stack-escape": 2,
-      "bt-motion-literal": 1,
-      "bt-touch-hover": 1
     }
   },
   "web/features/request-drafts/request-drafts.tsx": {

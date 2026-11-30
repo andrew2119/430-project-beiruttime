@@ -52,4 +52,4 @@
 .bo-private-images img,.bo-private-images>.ui-skeleton{inline-size:7.5rem;block-size:7.5rem;object-fit:contain;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border)}
 @media(hover:hover) and (pointer:fine){.bo-option:hover{transform:translateY(-0.0625rem)}.bo-option:not([data-selected=true]):hover{box-shadow:var(--ds-shadow-medium)}}
 @container(max-width:48rem){.bo-layout{grid-template-columns:minmax(0,1fr)}.bo-summary{position:static}.bo-binding{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.bo-option{transition:none}.bo-option:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.bo-option{transition-property:box-shadow;--bt-motion-kept-transition:var(--bt-motion-fast)}@media(hover:hover) and (pointer:fine){.bo-option:hover{transform:none}}}
