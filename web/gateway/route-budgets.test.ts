@@ -39,6 +39,7 @@ it.each([
   ['GET', '/v1/discovery/watches', 2150],
   ['GET', '/v1/discovery/watches/test-record', 5250],
   ['GET', '/v1/discovery/watches/test-record/auction', 5250],
+  ['GET', '/v1/discovery/sellers/dealer/test-record/listings', 2150],
   ['POST', '/v1/request-drafts', 34600],
   ['GET', '/v1/request-drafts', 19400],
   ['PATCH', '/v1/request-drafts/test-record', 37600],

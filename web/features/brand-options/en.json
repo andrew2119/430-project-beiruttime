@@ -36,6 +36,8 @@
   "emptyPartsTitle": "Parts a brand can offer",
   "emptyStepsTitle": "How it works",
   "browse": "Browse watches",
+  "awaitingBrand": "{name} offers customization but has not published its options here yet, so it cannot be chosen.",
+  "allBusinesses": "Open the business directory",
   "loading": "Loading the brand catalog…",
   "loadingSaved": "Loading your saved designs…",
   "identityUnavailable": "Sign-in and saved choices are temporarily unavailable. You can still browse the brand options.",

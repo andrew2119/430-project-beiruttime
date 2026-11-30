@@ -12,6 +12,7 @@ import { businessLabel, BusinessNote } from '@/shell/business-name';
 import { useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
 import { hasRoute } from '@/registry-loader';
 import { optionsApi } from './api';
+import { officialBusinesses, offering } from '@/features/business/official-list';
 import { COMPONENT_ORDER, KIND_ORDER, matchesAcknowledgedSelection, hasActivePrice, priceChange, requestAccepts, engravingLines } from './model';
 import { readPrivatePng } from './images';
 import { fencePrivateState } from './access-lease';
@@ -90,6 +91,13 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   // With a single brand, base model or caliber there is nothing to choose, so the page opens on it.
   const onlyBrand=fullBrands.length===1&&!brandQuery.hasNextPage?fullBrands[0].organization_id:'';
   const brand=ack?.brand_id??(draftBrand||onlyBrand);
+  const officialQuery = useQuery({queryKey:['brand-options','official'],queryFn:({signal})=>officialBusinesses(signal)});
+  const allListed = brandQuery.isSuccess&&!brandQuery.hasNextPage;
+  const roster = officialQuery.isError ? undefined : officialQuery.data;
+  // Official brands that offer customization but have published no options here: named, never offered as a choice.
+  const awaiting = allListed&&roster
+    ? offering(roster,'customization').filter(item=>!listedBrands.some(listed=>listed.organization_id===item.id)) : [];
+  const [beforeName,afterName] = t.awaitingBrand.split('{name}');
   const selectedBrand=listedBrands.some(item=>item.organization_id===brand)?null:brand;
   const catalogQuery = useQuery({queryKey:['brand-options','catalog',brand],queryFn:({signal})=>optionsApi.catalog(brand,signal),enabled:!!brand,retry:retrySlowRead});
   const savedQuery = useQuery({queryKey:['brand-options','saved',fingerprint],queryFn:({signal})=>optionsApi.configurations(signal),enabled:!!fingerprint});
@@ -127,7 +135,8 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const engravingStep = groups.some(group=>group.kind==='engraving');
   const busy = pending;
   const requestable = !!ack&&requestAccepts(ack);
-  const noBrandOffers = !!brandQuery.isSuccess&&!listedBrands.length&&!brandQuery.hasNextPage;
+  // Official brands that offer customization but published nothing here still show, so the page is only empty without them.
+  const noBrandOffers = allListed&&!!roster&&!listedBrands.length&&!awaiting.length;
   const empty = noBrandOffers&&!brand&&!configurationId&&(!fingerprint||(!!savedQuery.isSuccess&&!savedQuery.data?.items.length));
   function updateUrl(id:string, brandId:string) {
     const url = new URL(window.location.href);
@@ -209,7 +218,10 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(caliber)returnQuery.set('caliber',caliber);
   if(configurationId)returnQuery.set('configuration',configurationId);
   const header=<PageHeader lead={t.eyebrow} title={t.title} status={<p className="pd-lede">{t.intro}</p>}/>;
-  const retry=()=>{void brandQuery.refetch();if(brand)void catalogQuery.refetch();};
+  const retry=()=>{
+    if(officialQuery.isError)void officialQuery.refetch();
+    if(brandQuery.error||catalogQuery.error){void brandQuery.refetch();if(brand)void catalogQuery.refetch();}
+  };
   const listFailed=brandQuery.isError&&!brandQuery.data;
   const failedRead=listFailed?brandQuery:brand&&catalogQuery.isError&&!catalogQuery.data?catalogQuery:null;
   const unread=failedRead?.error??null;
@@ -262,9 +274,13 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           </div>)}
           {brandQuery.hasNextPage&&<Button variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
           {catalogQuery.data?.brand.sample&&!engravingBrand&&<p className="notice">{t.sample}</p>}
-          {(brandQuery.isLoading||catalogQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
-          {outage??((brandQuery.error||catalogQuery.error)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
+          {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
+          {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
           {noBrandOffers&&<p className="notice">{t.noBrands}</p>}
+          {awaiting.length>0&&<div className="bo-awaiting">
+            {awaiting.map(item=><p key={item.id} className="notice">{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</p>)}
+            <ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
+          </div>}
           {!base||!caliber?((!!brand||!!listedBrands.length)&&<p className="bo-empty">{t.noSelection}</p>):!activePart?(!catalogQuery.isLoading&&<p className="bo-empty">{t.empty}</p>):<>
             <div className="bo-categories" inert={busy}><Segmented compact aria-label={t.chooseCategory} value={activePart} onChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
             {groups.map(group=>group.kind==='engraving'?<fieldset key={`${activePart}:${group.kind}`} className="bo-options" disabled={busy}><legend>{l.groups[group.kind]}</legend>
