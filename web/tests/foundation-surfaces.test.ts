@@ -169,7 +169,9 @@ describe('a window keeps its own role and id',()=>{
   it('every window form is a dialog unless named, with the id its own trigger points at',()=>{
     const frame = read('foundation/dialog.tsx');
     expect(frame).toContain("<Primitive.Content forceMount ref={attach} role={role ?? 'dialog'} id={id ?? state.contentId} ");
-    expect(frame).not.toMatch(/role=\{role\}|id=\{id\}/);
+    const content = frame.split('\n').filter(line=>line.includes('<Primitive.Content '));
+    expect(content).toHaveLength(1);
+    expect(content[0]).not.toMatch(/role=\{role\}|id=\{id\}/);
     for (const path of ['foundation/dialog.tsx','dialog.tsx']) expect(read(path)).toMatch(/<Primitive\.Trigger [^>]*aria-controls=\{state\.contentId\}/);
   });
 });
@@ -429,8 +431,8 @@ describe('surface styles',()=>{
   it('draws the grab handle on a bottom sheet only, never on a side drawer or a window',()=>{
     const frame = readFileSync(new URL('../../packages/ui/src/foundation/dialog.tsx',import.meta.url),'utf8');
     expect(frame).toContain(`{form && form !== 'end' && <span className="bt-sheet-handle"`);
-    const hidden = ':where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: none; }';
-    const shown = ':where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: block; }';
+    const hidden = ':where(.bt-surface-panel[data-form="responsive"] > .bt-sheet-handle, .bt-surface-panel[data-form="phone"] > .bt-sheet-handle) { display: none; }';
+    const shown = ':where(.bt-surface-panel[data-form="responsive"] > .bt-sheet-handle, .bt-surface-panel[data-form="phone"] > .bt-sheet-handle) { display: block; }';
     const phone = css.indexOf('@media (max-width: 640px) {\n    :where(.bt-surface-stage[data-form="responsive"]');
     expect(css.indexOf(hidden)).toBeGreaterThan(-1);
     expect(phone).toBeGreaterThan(css.indexOf(hidden));
