@@ -36,9 +36,11 @@
       "enum": [
         "case",
         "bezel",
+        "crystal",
         "dial",
         "hands",
         "markers",
+        "crown",
         "strap",
         "bracelet",
         "package"
@@ -142,7 +144,8 @@
         "color",
         "material",
         "dial",
-        "sophistication"
+        "sophistication",
+        "engraving"
       ],
       "title": "Kind",
       "type": "string"

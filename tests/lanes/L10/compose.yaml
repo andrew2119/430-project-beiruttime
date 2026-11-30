@@ -21,6 +21,7 @@ services:
       - ../../../services/catalog/modules/options/material:/app/modules/options/material:ro
       - ../../../services/catalog/modules/options/dial:/app/modules/options/dial:ro
       - ../../../services/catalog/modules/options/sophistication:/app/modules/options/sophistication:ro
+      - ../../../services/catalog/modules/options/engraving:/app/modules/options/engraving:ro
     ports: ["127.0.0.1:9110:8000"]
     networks: [foundation]
     init: true
