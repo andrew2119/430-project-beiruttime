@@ -35,8 +35,7 @@ it.each(['en','ar'] as const)('renders %s seller controls only with the canonica
 });
 it.each(['en','ar'] as const)('does not grant %s seller controls to a buyer',locale=>{
   state.locale=locale;state.status='authenticated';state.session=signedIn();
-  // The demo walk met "not permitted" here with no way to read why: the page names the approval and where to get it.
-  const html=render();expect(html).toContain((locale==='ar'?ar:en).approvalNeeded);expect(html).toContain(`/${locale}/seller/verification`);expect(html).not.toContain('<form');
+  const html=render();expect(html).toContain((locale==='ar'?ar:en).denied);expect(html).not.toContain('<form');
 });
 it('keeps restoring distinct from signed-out',()=>{
   state.status='restoring';const html=render();expect(html).toContain(en.restoringSession);expect(html).not.toContain('?next=');

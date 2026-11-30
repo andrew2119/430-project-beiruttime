@@ -120,7 +120,7 @@ function AuctionStudioView({session,locale,organization,organizationControl,sess
   return <div className="auction-studio" data-session-state={sessionState}><PageFrame><PageHeader title={t.title} count={t.subtitle}/><PageBody>
     {!session?sessionState==='restoring'?<State kind="loading" title={t.title} body={t.restoringSession}/>:sessionState==='unavailable'?<State kind="error" title={t.title} body={t.unavailable}><Button raised onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></State>:<State title={t.title} body={t.signedout}><ButtonLink raised href={signInHref('/seller/auctions',locale)}>{t.signin}</ButtonLink></State>:<>
     {organizationControl}
-    {!canManage?<State title={t.title} body={organization?t.denied:t.approvalNeeded}><ButtonLink raised href={`/${locale}/seller/verification`}>{t.applySeller}</ButtonLink></State>:<div className="auction-studio-grid">
+    {!canManage?<State title={t.title} body={t.denied}><ButtonLink raised href={`/${locale}/seller/verification`}>{t.applySeller}</ButtonLink></State>:<div className="auction-studio-grid">
       <Card as="section" aria-labelledby="auction-schedule-title"><CardHead id="auction-schedule-title" title={t.schedule} description={t.createHelp}/>
         {watches.isError&&!uncertain?<State kind="error" headingLevel={3} title={t.watchesFailed} body={t.unavailable}><Button raised onClick={()=>void watches.refetch()}>{t.retry}</Button></State>
         :noWatch?<State headingLevel={3} title={t.noWatchTitle} body={t.noWatchBody}><ButtonLink raised href={scopedHref(`/${locale}/seller/listings`,organization||null)}>{t.yourListings}</ButtonLink></State>

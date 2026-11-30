@@ -1,79 +1,53 @@
 'use client';
 import './reviews.css';
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Card, CardHead, RowSkeleton, State, formatDate } from '@beirut-time/ui/foundation';
-import { refreshSession, useSession, useSessionState, signInHref } from '@/features/identity/session';
-import { usePageRead } from '@/lib/page-speed/read';
+import { Button, Input, Select, State, Textarea, formatNumber } from '@beirut-time/ui/foundation';
+import { PageBody, PageHeader, PageFrame } from '@/shell/foundation/page';
+import { useSession, refreshSession } from '@/features/identity/session';
 import { useLocale } from '@/shell/locale-context';
-import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
-import { localizePath } from '@/shell/paths';
-import { releasedPurchasesRead, releasedWatchRead, sellerReviewsRead, sendReview, type ReleasedPurchase } from './api';
-import { copy, type Copy } from './copy';
-import { ReviewForm, sellerOf } from './form';
-import { PublicReviews } from './public';
 
-type Locale='en'|'ar';
-
-/** One seller's public reviews when an address names a seller, and the signed-in buyer's own purchases to rate. */
-export default function ReviewsScreen({seller}:{seller:string|null}) {
-  const locale:Locale=useLocale()==='ar'?'ar':'en', t=copy[locale];
-  return <PageFrame>
-    <PageHeader title={seller?t.sellerTitle:t.title} lead={t.lead}/>
-    <PageBody>
-      {seller&&<SellerReviews key={seller} seller={seller} locale={locale} t={t}/>}
-      <Rate seller={seller} locale={locale} t={t}/>
-    </PageBody>
-  </PageFrame>;
+const copy = {
+  en: {title:'Transaction reviews', intro:'One released purchase permits one rating and one seller reply.', subject:'Purchase reference', rating:'Rating', text:'Review or reply', reason:'Report or decision reason', action:'Action', create:'Write review', reply:'Seller reply', report:'Report review', decide:'Moderation decision', send:'Submit', pending:'Result pending. Retry the same action reference.', unavailable:'Reviews are unavailable. Retry when current access and purchase facts are available.', retry:'Retry', denied:'Permission denied. Reload your current access before continuing.', stale:'This record changed. Reload before submitting a new action.', saved:'Change confirmed.', visible:'Keep visible', hidden:'Hide after independent review', decision:'Decision', reference:'Action reference'},
+  ar: {title:'مراجعات المعاملات', intro:'تتيح كل عملية شراء محررة تقييماً واحداً ورداً واحداً من البائع.', subject:'مرجع الشراء', rating:'التقييم', text:'المراجعة أو الرد', reason:'سبب البلاغ أو القرار', action:'الإجراء', create:'كتابة مراجعة', reply:'رد البائع', report:'الإبلاغ عن المراجعة', decide:'قرار الإشراف', send:'إرسال', pending:'النتيجة قيد الانتظار. أعد المحاولة بمرجع الإجراء نفسه.', unavailable:'المراجعات غير متاحة. أعد المحاولة عند توفر الصلاحيات الحالية وحقائق الشراء.', retry:'إعادة المحاولة', denied:'رُفض الإذن. أعد تحميل صلاحياتك الحالية قبل المتابعة.', stale:'تغيّر هذا السجل. أعد تحميله قبل إرسال إجراء جديد.', saved:'تم تأكيد التغيير.', visible:'إبقاء المراجعة ظاهرة', hidden:'إخفاؤها بعد مراجعة مستقلة', decision:'القرار', reference:'مرجع الإجراء'}
+};
+export type Draft = {subject:string; kind:string; rating:number; text:string; reason:string; visible:boolean};
+export type Transport = (draft:Draft, operation:string) => Promise<'saved'|'denied'|'stale'|'pending'|'unavailable'>;
+/** Access-bound transport is supplied only by the runtime composition. */
+export default function ReviewsScreen({transport}:{transport?:Transport}) {
+  const session=useSession();
+  return <ReviewForm key={session?.access_fingerprint??'signed-out'} transport={session?transport:undefined}/>;
 }
-
-function SellerReviews({seller,locale,t}:{seller:string;locale:Locale;t:Copy}) {
-  const [page,setPage]=useState(1);
-  const read=usePageRead(sellerReviewsRead(seller,page),{keep:true});
-  return <>
-    {read.data?<PublicReviews data={read.data} onPage={setPage}/>
-      :<Card>{read.isError?<State kind="error" title={t.listFailed} body={t.listFailedBody}><Button raised onClick={()=>void read.refetch()}>{t.retry}</Button></State>
-        :<div role="status" aria-label={t.loading}><RowSkeleton media="none"/><RowSkeleton media="none"/></div>}</Card>}
-    <div className="transaction-reviews-pages"><ButtonLink raised href={localizePath(`/sellers/${encodeURIComponent(seller)}`,locale)}>{t.sellerPage}</ButtonLink></div>
-  </>;
-}
-
-function Rate({seller,locale,t}:{seller:string|null;locale:Locale;t:Copy}) {
-  const session=useSession(), state=useSessionState();
-  if(session)return <Purchases key={session.access_fingerprint} owner={session.access_fingerprint} actor={session.principal.actor.subject_id} seller={seller} locale={locale} t={t}/>;
-  const back=seller?`/reviews?seller=${encodeURIComponent(seller)}`:'/reviews';
-  return <Card>{state==='restoring'?<State kind="loading" title={t.sessionLoading}/>
-    :state==='unavailable'?<State kind="error" title={t.sessionUnavailable} body={t.sessionUnavailableBody}><Button raised onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></State>
-    :<State title={t.signIn} body={t.signInBody}>
-      <ButtonLink raised href={signInHref(back,locale)}>{t.signInAction}</ButtonLink>
-      {!seller&&<ButtonLink raised href={localizePath('/watches',locale)}>{t.browse}</ButtonLink>}
-    </State>}</Card>;
-}
-
-function Purchases({owner,actor,seller,locale,t}:{owner:string;actor:string;seller:string|null;locale:Locale;t:Copy}) {
-  const read=usePageRead(releasedPurchasesRead(owner)), cache=useQueryClient();
-  // A purchase with a sent review stays until its buyer reloads it: the answer may be missing after the list stops offering it.
-  const [sent,setSent]=useState<ReleasedPurchase[]>([]);
-  const offered=read.data?.items;
-  const items=offered&&[...offered,...sent.filter(held=>!offered.some(item=>item.purchase_id===held.purchase_id))].filter(item=>!seller||sellerOf(item)===seller||item.seller_id===seller);
-  if(!items)return <Card>{read.isError?<State kind="error" title={t.purchasesFailed} body={t.purchasesFailedBody}><Button raised onClick={()=>void read.refetch()}>{t.retry}</Button></State>
-    :<div role="status" aria-label={t.purchasesLoading}><RowSkeleton media="none"/></div>}</Card>;
-  if(!items.length)return <Card><State title={t.none} body={t.noneBody}/></Card>;
-  const others=(list:ReleasedPurchase[],item:ReleasedPurchase)=>list.filter(held=>held.purchase_id!==item.purchase_id);
-  return <>{items.map(item=><Purchase key={item.purchase_id} item={item} actor={actor} owner={owner} locale={locale} t={t}
-    onSend={()=>setSent(list=>[...others(list,item),item])}
-    onSaved={()=>void cache.invalidateQueries({predicate:query=>query.queryKey[2]==='transaction-reviews.v1'&&query.queryKey[3]==='seller'})}
-    onReload={async()=>{
-      // The form opens again only on a fresh answer, so it never repeats facts the service has just refused.
-      if((await read.refetch()).isError)return false;
-      setSent(list=>others(list,item));return true;
-    }}/>)}</>;
-}
-
-function Purchase({item,actor,owner,locale,t,onSend,onSaved,onReload}:{item:ReleasedPurchase;actor:string;owner:string;locale:Locale;t:Copy;onSend:()=>void;onSaved:()=>void;onReload:()=>Promise<boolean>}) {
-  const watch=usePageRead(item.listing_id?releasedWatchRead(item.listing_id):null);
-  return <Card>
-    <CardHead title={<bdi>{watch.data?.title??t.purchase}</bdi>} description={<>{t.completed} <time dateTime={item.released_at}>{formatDate(item.released_at,locale)}</time></>}/>
-    <ReviewForm purchase={item} actor={actor} transport={command=>sendReview(command,owner)} onSend={onSend} onSaved={onSaved} onReload={onReload}/>
-  </Card>;
+export function ReviewForm({transport}:{transport?:Transport}) {
+  const locale=useLocale(); const t=copy[locale==='ar'?'ar':'en'];
+  const [draft,setDraft]=useState<Draft>({subject:'',kind:'create',rating:5,text:'',reason:'',visible:true});
+  const [state,setState]=useState<'saved'|'denied'|'stale'|'pending'|'unavailable'>('unavailable');
+  const [busy,setBusy]=useState(false);
+  const [operation,setOperation]=useState<string|null>(null);
+  const messages={placeholder:locale==='ar'?'اختر':'Choose',filter:locale==='ar'?'بحث':'Search',emptyTitle:locale==='ar'?'لا توجد خيارات':'No options',emptyBody:locale==='ar'?'جرّب بحثاً آخر.':'Try another search.',close:locale==='ar'?'إغلاق':'Close',loading:locale==='ar'?'جارٍ التحميل':'Loading',errorTitle:t.unavailable,errorBody:t.retry,retry:t.retry};
+  const locked=operation!==null;
+  const change=(patch:Partial<Draft>)=>setDraft(old=>({...old,...patch}));
+  async function submit() {
+    if(busy)return;
+    if(!transport){setState('unavailable');return;}
+    const reference=operation??crypto.randomUUID();
+    setOperation(reference);
+    setBusy(true);setState('pending');
+    try {setState(await transport(draft,reference));}
+    catch {setState('pending');}
+    finally {setBusy(false);}
+  }
+  return <PageFrame><PageHeader title={t.title} count={t.intro}/><PageBody><section className="transaction-reviews-content" dir={locale==='ar'?'rtl':'ltr'}>
+    <form onSubmit={event=>{event.preventDefault();void submit();}}>
+      <Input id="review-subject" label={t.subject} required value={draft.subject} disabled={locked} onValueChange={subject=>change({subject:subject.slice(0,128)})}/>
+      <Select messages={messages} id="review-action" label={t.action} value={draft.kind} disabled={locked} onValueChange={kind=>change({kind})} options={(['create','reply','report','decide'] as const).map(value=>({value,label:t[value]}))}/>
+      {draft.kind==='create'&&<><Select messages={messages} id="review-rating" label={t.rating} value={String(draft.rating)} disabled={locked} onValueChange={rating=>change({rating:Number(rating)})} options={[1,2,3,4,5].map(value=>({value:String(value),label:formatNumber(value,locale)}))}/></>}
+      {(draft.kind==='create'||draft.kind==='reply')&&<><Textarea id="review-text" label={t.text} required disabled={locked} value={draft.text} onValueChange={text=>change({text:text.slice(0,2000)})}/></>}
+      {(draft.kind==='report'||draft.kind==='decide')&&<><Textarea id="review-reason" label={t.reason} required disabled={locked} value={draft.reason} onValueChange={reason=>change({reason:reason.slice(0,1000)})}/></>}
+      {draft.kind==='decide'&&<><Select messages={messages} id="review-decision" label={t.decision} disabled={locked} value={String(draft.visible)} onValueChange={value=>change({visible:value==='true'})} options={[{value:'true',label:t.visible},{value:'false',label:t.hidden}]}/></>}
+      <Button type="submit" disabled={busy||state==='saved'||state==='denied'||state==='stale'} aria-busy={busy}>{locked?t.retry:t.send}</Button>
+    </form>
+    {(state==='denied'||state==='stale'||state==='saved')&&<Button type="button" onClick={async()=>{try {await refreshSession();setOperation(null);setState('unavailable');}catch {setState('unavailable');}}}>{t.retry}</Button>}
+    <State kind={state==='denied'||state==='unavailable'?'error':undefined} title={t.title} body={t[state]} />
+    {operation&&<p>{t.reference}: <bdi>{operation}</bdi></p>}
+  </section></PageBody></PageFrame>;
 }
