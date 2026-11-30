@@ -31,7 +31,7 @@ export function ProgressContent({fingerprint}:{fingerprint:string|null}) {
   const error = query.error instanceof ApiError && [401,403,404].includes(query.error.status) ? t.denied : t.unavailable;
   return <PageLayout><PageHeader title={t.title} lead={t.intro} notice={<p>{t.zone}</p>}/><PageBody>
     <form className="care-progress-search" onSubmit={event=>{event.preventDefault();if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draft.trim())) {setSubject(draft.trim());setOffset(0);setInvalid(false);} else {setInvalid(true);}}}>
-      <Input id="progress-job" label={t.job} error={invalid ? t.invalid : undefined} value={draft} required autoComplete="off" onValueChange={value=>setDraft(value.slice(0,36))}/><Button raised type="submit">{t.open}</Button>
+      <Input identifier id="progress-job" label={t.job} error={invalid ? t.invalid : undefined} value={draft} required autoComplete="off" onValueChange={value=>setDraft(value.slice(0,36))}/><Button raised type="submit">{t.open}</Button>
     </form>
     {!fingerprint ? <State kind="error" title={t.title} body={t.denied}/> : !subject ? <State title={t.title} body={t.pending}/> : query.isPending ? <State kind="loading" title={t.title} body={t.loading}/> : query.isError ? <State kind="error" title={t.title} body={error}><Button raised onClick={()=>void query.refetch()}>{t.retry}</Button></State> : data && <>
       {query.isFetching && <p role="status">{t.refreshing}</p>}

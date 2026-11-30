@@ -7,11 +7,12 @@ export type Bilingual = { en: string; ar: string };
 
 /** How a step knows it happened.
  * `route`: the page reached; `path` has no locale prefix and matches exactly, or as a prefix
- * when `prefix` is set (`/offers/` reaches any one offer).
+ * when `prefix` is set (`/offers/` reaches any one offer). With `keepsOrder`, the step reaches
+ * an order's own page (`/orders/<id>`) and the tour keeps that order as its own.
  * `popup`: the live pop-up showed news of this kind on any sample tab of this browser.
  * `action`: the site confirmed this action worked in a tab of this browser (see ./signal.ts). */
 export type DoneSignal =
-  | { kind: 'route'; path: string; prefix?: boolean }
+  | { kind: 'route'; path: string; prefix?: boolean; keepsOrder?: boolean }
   | { kind: 'popup'; deal: Deal['kind'] }
   | { kind: 'action'; action: LabAction };
 
@@ -35,6 +36,8 @@ export type LabStep = {
   sample: StepPerson;
   /** The page the button opens, with no locale prefix; it starts with a single slash. */
   path: string;
+  /** Opens the tour's own order instead, once the tour has one, as this business sees it. */
+  tourOrder?: { organization: string };
   /** What ticks the step green. */
   done: DoneSignal;
 };
@@ -51,4 +54,6 @@ export type ReviewItem = {
   sample: SampleSeat;
   /** The page that shows it, with no locale prefix; it starts with a single slash. */
   path: string;
+  /** Opens the tour's own order instead, once the tour has one, as this business sees it. */
+  tourOrder?: { organization: string };
 };

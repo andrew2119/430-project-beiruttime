@@ -88,6 +88,11 @@ export function displayMinor(value:number,currency:string,locale:string) {
   if(currency!=='USD'||!Number.isSafeInteger(value)||value<0||value>9000000000000000) throw new Error('invalid_minor_units');
   return formatMoney(value,currency,locale==='ar'?'ar':'en');
 }
+/** A money amount in minor units as a rolling figure: the number with two decimals and the currency after it, as bidMoney writes it. */
+export function moneyFigure(value:number,currency='USD') {
+  if(!Number.isSafeInteger(value)||value<0) throw new Error('invalid_minor_units');
+  return {value:value/100,suffix:` ${currency}`,format:{minimumFractionDigits:2,maximumFractionDigits:2}};
+}
 /** The one price format of the buying pages, the same text as the public bid history: "4,300.00 USD". */
 export function bidMoney(value:number,locale:'en'|'ar',currency='USD') {
   if(!Number.isSafeInteger(value)||value<0) throw new Error('invalid_minor_units');

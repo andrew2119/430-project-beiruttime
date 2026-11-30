@@ -18,6 +18,8 @@ export const tourIds = {
   rivalWatch: '9653af16-0046-400f-8765-97395c399f20',
   /** A sample listing that is safe to report. */
   reportWatch: '27f4da7e-c6be-4b5a-ade8-affa2a9e33a4',
+  /** The demo staff's own business, which sells the Buy Now watch and so sees the tour's order. */
+  staffBusiness: '5a39864f-1ad9-5383-9a7b-d4f2e2425f0e',
   /** The seller's public page. */
   seller: 'b8151b1f-a571-55cf-9b20-0d266c309882',
 } as const;

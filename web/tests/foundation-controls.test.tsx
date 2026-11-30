@@ -143,6 +143,20 @@ describe('the one button: raised for every action, flat only where it asks', () 
     expect(css).toContain('inset-block: max(0px, 50% - var(--bt-phone-control) / 2)');
     expect(css).toContain(':where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::after, :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised][data-size^="icon"])::before { inset-inline: max(0px, 50% - var(--bt-phone-control) / 2); }');
   });
+  it('draws every button at 38px (small 32px) with a 13px (12px) label and grows a plain button to 44px only on a coarse pointer', () => {
+    expect(css).toContain('min-inline-size: var(--bt-raised-block); min-block-size: var(--bt-raised-block);');
+    expect(css).toContain('font-size: var(--bt-raised-text); font-weight: var(--bt-weight-strong); line-height: var(--bt-leading-body); }');
+    expect(css).toContain(':where(.bt-button:not([data-raised])[data-size="sm"]) { min-block-size: var(--bt-raised-block-small); padding-block: var(--bt-space-1); padding-inline: var(--bt-space-3); font-size: var(--bt-raised-text-small); }');
+    const coarse = css.indexOf('@media (pointer: coarse) {\n    :where(.bt-button[data-raised] .bt-button-label)::before');
+    const plain = css.split('\n').filter((line, index, lines) => line.includes('.bt-button:not([data-raised])') && !line.includes('focus-visible') && lines.slice(0, index).join('\n').length < coarse);
+    expect(plain.join('\n')).not.toContain('--bt-hit-target);');
+    // The phone check measures each button's own box, so the 44px reach must be real size, not an invisible area.
+    expect(css).toMatch(/@media \(pointer: coarse\) \{\n(?: {4}.*\n)* {4}:where\(\.bt-button:not\(\[data-raised\]\)\) \{ min-inline-size: var\(--bt-hit-target\); min-block-size: var\(--bt-hit-target\); \}/);
+  });
+  it('turns the browser tap flash off once for every element', () => {
+    const base = readFileSync(new URL('../styles/foundation.css',import.meta.url),'utf8');
+    expect(base).toContain('html, *, ::before, ::after { -webkit-tap-highlight-color: transparent; }');
+  });
 });
 describe('whole-character initials and reserved decoded image frames', () => {
   it('keeps complete first/last lettered graphemes, ignores leading emoji and preserves emoji-only names', () => {
@@ -177,7 +191,7 @@ describe('whole-character initials and reserved decoded image frames', () => {
     expect(html).toContain('aspect-ratio:480 / 360');expect(html).toContain('aria-label="Watch"');
     expect(html).toContain('data-image-state="loading"');expect(html).toContain('loading="lazy"');expect(html).toContain('decoding="async"');
     expect(html).toContain('width="480"');expect(html).toContain('height="360"');expect(html).not.toContain('data-ready');
-    const empty = renderToStaticMarkup(<Avatar name={NAMES.emojiOnly} label={NAMES.emojiOnly} size="compact"/>);
+    const empty = renderToStaticMarkup(<Avatar name={NAMES.emojiOnly} label={NAMES.emojiOnly} size={24}/>);
     expect(empty).toContain(NAMES.emojiOnly);expect(empty).not.toContain('<img');
     expect(css).toContain('@container bt-avatar (max-width: 27px)');
     expect(css).toContain('font-size: var(--bt-text-caption)');
@@ -237,5 +251,33 @@ describe('fields, keyboards and the copy square', () => {
   it('a disabled select option is drawn quiet and cannot be pointed at', () => {
     expect(css).toContain(':where(.bt-select-option:disabled) { opacity: 0.5; cursor: default; pointer-events: none; }');
     expect(css).toContain(':where(.bt-select-trigger[aria-expanded="true"] .bt-select-caret) { transform: rotate(180deg); }');
+  });
+});
+
+describe('the listing editor and reference fields use the one shared field', () => {
+  const web = new URL('../', import.meta.url);
+  const rootNames = (source: string) => [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@beirut-time\/ui['"]/g)]
+    .flatMap(match => match[1].split(',').map(name => name.trim().split(/\s+as\s+/)[0]));
+  it('the listing editor takes no older root input or text area', () => {
+    const names = rootNames(readFileSync(new URL('features/listing-editor/editor.tsx', web), 'utf8'));
+    expect(names.filter(name => name === 'Input' || name === 'Textarea')).toEqual([]);
+  });
+  it('the listing editor keeps no rules for the older field', () => {
+    expect(readFileSync(new URL('features/listing-editor/styles.css', web), 'utf8')).not.toMatch(/\.ui-(input|textarea)\b/);
+  });
+  it('reference fields ask the phone for the identifier keyboard', () => {
+    const fields: [string, RegExp][] = [
+      ['features/moderation/moderation-screen.tsx', /<Input identifier label=\{t\('targetId'\)\}/],
+      ['features/audit-references/screen.tsx', /<Input identifier label=\{t\.actor\}/],
+      ['features/audit-references/screen.tsx', /<Input identifier label=\{t\.resource\}/],
+      ['features/audit-references/screen.tsx', /<Input identifier label=\{t\.search\}/],
+      ['features/brand-assessment/view.tsx', /<Input identifier label=\{t\.request\}/],
+      ['features/care-progress/view.tsx', /<Input identifier id="progress-job"/],
+      ['features/custody/view.tsx', /<Input identifier label=\{t\.order\}/],
+      ['features/enlargement/view.tsx', /<Input identifier label=\{t\.requestId\}/],
+      ['features/releases/view.tsx', /<Input identifier label=\{t\.order\}/],
+      ['features/returns/returns.tsx', /<Input identifier label=\{t\.order\}/],
+    ];
+    for (const [file, field] of fields) expect(readFileSync(new URL(file, web), 'utf8'), file).toMatch(field);
   });
 });

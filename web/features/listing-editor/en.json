@@ -98,6 +98,7 @@
   "auction": "Ordinary auction",
   "offer": "Offers",
   "price": "Price / opening price (USD)",
+  "priceInvalid": "Enter the price in dollars, such as 1250 or 1250.50.",
   "feeReview": "Review exact fees",
   "feeHint": "Watch buyers pay 3% and sellers pay 5% of the watch price. Review the exact current USD fees before publishing. Collection is simulated.",
   "sellerFee": "Seller commission",

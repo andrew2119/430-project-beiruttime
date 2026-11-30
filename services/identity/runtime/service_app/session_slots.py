@@ -18,7 +18,7 @@ seed accounts have no usable password anyway. A request without the header keeps
 bt_refresh behaviour.
 
 Sample-account entry signs a slot in without a typed password. It answers 404 unless
-BT_DEMO_ENTRY_UNTIL holds an end time less than 24 hours ahead and
+BT_DEMO_ENTRY_UNTIL holds an end time ahead and no later than DEMO_ENTRY_CEILING and
 BT_DEMO_ENTRY_KEY_SHA256 holds the SHA-256 of the demo key. Those two values and the
 Operator setting together are one activation. A link session belongs to the activation
 that issued it and works only while that activation is the current one and has not been
@@ -43,7 +43,6 @@ except ImportError:  # a build without the deploy seed: no sample role can enter
 
 SLOT_HEADER = 'x-bt-session-slot'
 SLOT_PATTERN = re.compile(r'[A-Za-z0-9_-]{22}')
-DEMO_WINDOW = timedelta(hours=24)
 ROLES = ('buyer', 'seller', 'staff', 'operator', 'rival')
 # The roles the sample list may name; the Operator link is bound by OPERATOR_SETTING instead.
 LISTED_ROLES = ('buyer', 'seller', 'staff', 'rival')
@@ -60,10 +59,13 @@ SAMPLE_EMAIL = re.compile(r'[a-z0-9._+-]+@example\.test')
 # The deploy seed's namespace and key scheme (packages/runtime/src/bt_runtime/demo_seed.py
 # once it lands): an account id is uuid5(SEED_NAMESPACE, 'DEMO-SEED-<SET>-ACCOUNT-<ROLE>').
 SEED_NAMESPACE = uuid5(NAMESPACE_URL, 'urn:beirut-time:demo-seed:v1')
-# The demo environment's Operator link is for Tuesday 1 December 2026 only (ruling 252). It
-# ends at the end of that day in Beirut (UTC+2 in December), and no setting can move it later;
-# an earlier BT_DEMO_ENTRY_UNTIL still ends it sooner. Only the Operator link has this cutoff.
-OPERATOR_LINK_CUTOFF = datetime(2026, 12, 2, tzinfo=timezone(timedelta(hours=2)))
+# The demo environment's sign-ins may stay on through Sunday 6 December 2026 (the captain's 1 Dec
+# ruling): every link, the Operator link included, ends at the latest at the end of that day in
+# Beirut (UTC+2 in December). No setting can move it later; an earlier BT_DEMO_ENTRY_UNTIL still
+# ends them sooner. The switch refuses a later end time, and the Operator link also stops at this
+# cutoff on its own.
+DEMO_ENTRY_CEILING = datetime(2026, 12, 7, tzinfo=timezone(timedelta(hours=2)))
+OPERATOR_LINK_CUTOFF = DEMO_ENTRY_CEILING
 
 
 @dataclass(frozen=True)
@@ -209,7 +211,7 @@ def demo_switch(now: datetime | None = None) -> DemoSwitch | None:
     """The current activation while the switch is on, otherwise None."""
     values = demo_values()
     now = now or datetime.now(timezone.utc)
-    if values is None or not now < values.until <= now + DEMO_WINDOW:
+    if values is None or not now < values.until <= DEMO_ENTRY_CEILING:
         return None
     return values
 

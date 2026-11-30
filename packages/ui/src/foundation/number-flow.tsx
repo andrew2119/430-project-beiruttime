@@ -31,7 +31,8 @@ function Still({shown, locale, format, className}: {shown:Figure; locale:Locale;
   return <span className={cn('bt-number-flow', className)} dir={locale === 'en' ? 'ltr' : undefined}><span className="bt-number-flow-run">{`${shown.prefix ?? ''}${numberFormatter(locale,format).format(shown.value)}${shown.suffix ?? ''}`}</span></span>;
 }
 /** Mounts at the figure already on screen, then is handed the current one, so
- * the hand-over from the still text is invisible and the change rolls. */
+ * the hand-over from the still text is invisible and the change rolls. The
+ * digits are named with the same words the still text reads. */
 function Rolling({Flow, from, to, format, className}: {Flow:Flow; from:Figure; to:Figure; format?:NumberOptions; className?:string}) {
   const [shown, setShown] = useState(from);
   const {value, prefix, suffix} = to;
@@ -39,7 +40,7 @@ function Rolling({Flow, from, to, format, className}: {Flow:Flow; from:Figure; t
     const frame = requestAnimationFrame(() => setShown({value, prefix, suffix}));
     return () => cancelAnimationFrame(frame);
   }, [value, prefix, suffix]);
-  return <Flow value={shown.value} locales="en" format={format} prefix={shown.prefix} suffix={shown.suffix} className={cn('bt-number-flow', className)}/>;
+  return <Flow value={shown.value} locales="en" format={format} prefix={shown.prefix} suffix={shown.suffix} className={cn('bt-number-flow', className)} aria-label={`${shown.prefix ?? ''}${numberFormatter('en',format).format(shown.value)}${shown.suffix ?? ''}`}/>;
 }
 function Drawing({drawn, locale, format, className}: {drawn:Drawn<Flow>; locale:Locale; format?:NumberOptions; className?:string}) {
   if ('Flow' in drawn) return <Rolling Flow={drawn.Flow} from={drawn.from} to={drawn.to} format={format} className={className}/>;

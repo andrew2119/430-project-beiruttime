@@ -1,4 +1,5 @@
 import {expect,test,type Page} from '@playwright/test';
+import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 
 /*
  * A seller schedules an auction from their own watches: they choose a watch by name, enter prices and Beirut
@@ -52,16 +53,17 @@ async function serve(page:Page,sent:unknown[]){
 
 const words={
   en:{title:'Your auctions',check:'Check the dates',schedule:'Schedule auction',success:'Your auction is scheduled.',view:'View the watch page',noSale:'No sale',scheduled:'Scheduled',
-    why:'Choose a watch and check the dates first.',starts:'5 Dec 2026, 6:00 PM Beirut',ends:'12 Dec 2026, 6:00 PM Beirut'},
+    why:'Choose a watch and check the dates first.',days:'Auction days (Beirut)',previousMonth:'Previous month',nextMonth:'Next month',pickFirst:'Pick the first day',starts:'5 Dec 2026, 6:00 PM Beirut',ends:'12 Dec 2026, 6:00 PM Beirut'},
   ar:{title:'مزاداتك',check:'تحقق من المواعيد',schedule:'جدولة المزاد',success:'تمت جدولة مزادك.',view:'عرض صفحة الساعة',noSale:'بلا بيع',scheduled:'مجدول',
-    why:'اختر ساعة وتحقق من المواعيد أولاً.',starts:'٥ كانون الأول ٢٠٢٦، ٦:٠٠ م بتوقيت بيروت',ends:'١٢ كانون الأول ٢٠٢٦، ٦:٠٠ م بتوقيت بيروت'},
+    why:'اختر ساعة وتحقق من المواعيد أولاً.',days:'أيام المزاد (بتوقيت بيروت)',previousMonth:'الشهر السابق',nextMonth:'الشهر التالي',pickFirst:'اختر اليوم الأول',starts:'٥ كانون الأول ٢٠٢٦، ٦:٠٠ م بتوقيت بيروت',ends:'١٢ كانون الأول ٢٠٢٦، ٦:٠٠ م بتوقيت بيروت'},
 } as const;
 const fits=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
 
-for(const locale of ['en','ar'] as const){
+for(const {locale,theme} of PREFERENCES){
   const t=words[locale];
   for(const [size,viewport] of [['1440',{width:1440,height:900}],['390',{width:390,height:844}]] as const){
-    test(`schedules a chosen watch after reading the Beirut dates back, ${locale} at ${size}`,async({page},info)=>{
+    test(`schedules a chosen watch after reading the Beirut dates back, ${locale} ${theme} at ${size}`,async({page,context,baseURL},info)=>{
+      await chooseTheme(context,baseURL!,theme);
       await page.setViewportSize(viewport);
       const sent:unknown[]=[];await serve(page,sent);
       await page.goto(`/${locale}/seller/auctions`);
@@ -75,7 +77,7 @@ for(const locale of ['en','ar'] as const){
       // No record number, rule version or machine time is on the page.
       await expect(studio).not.toContainText(/fixed-end|usd-v2|T\d{2}:\d{2}|[0-9a-f]{8}-[0-9a-f]{4}-/);
       const shots=`test-results/shots/${info.project.name}`;
-      await page.screenshot({path:`${shots}/seller-auctions-${locale}-${size}.png`,fullPage:true});
+      await page.screenshot({path:`${shots}/seller-auctions-${locale}-${theme}-${size}.png`,fullPage:true});
       const submit=studio.getByRole('button',{name:t.schedule,exact:true});
       await expect(submit).toBeDisabled();
       await expect(studio.getByText(t.why,{exact:true})).toBeVisible();
@@ -90,8 +92,26 @@ for(const locale of ['en','ar'] as const){
       await page.locator('#auction-opening').fill('4000');
       await page.locator('#auction-step').fill('100');
       await page.locator('#auction-reserve').fill('5000');
-      await page.locator('#auction-starts').fill('2026-12-05T18:00');
-      await page.locator('#auction-ends').fill('2026-12-12T18:00');
+      // The days are picked on the calendar, which opens on today's Beirut month; each time is typed beside it.
+      const calendar=studio.getByRole('group',{name:t.days});
+      const day=(date:number)=>calendar.locator(`[data-day="2026-12-${String(date).padStart(2,'0')}"]`);
+      // Each day is read as its whole date.
+      await expect(day(5)).toHaveAccessibleName(locale==='ar'?/٥/:'Saturday, December 5, 2026');
+      await expect(calendar.getByRole('button',{name:t.previousMonth})).toBeDisabled();
+      await calendar.getByRole('button',{name:t.nextMonth}).click();
+      await expect(calendar.locator('.bt-calendar-day')).toHaveCount(42);
+      await expect(calendar.locator('.bt-calendar-readout')).toHaveText(t.pickFirst);
+      await day(12).click();
+      await expect(day(12)).toHaveAttribute('aria-pressed','true');
+      await day(5).click();
+      await expect(day(5)).toHaveAttribute('aria-pressed','true');
+      await expect(day(12)).toHaveAttribute('aria-pressed','true');
+      await expect(day(8)).toHaveAttribute('aria-pressed','false');
+      // Both ends count: 5 to 12 December is eight days.
+      await expect(calendar.locator('.bt-calendar-readout')).toContainText(locale==='ar'?'٨ أيام':'8 days');
+      await expect(studio.getByRole('button',{name:t.check,exact:true})).toBeDisabled();
+      await page.locator('#auction-starts').fill('18:00');
+      await page.locator('#auction-ends').fill('18:00');
       await studio.getByRole('button',{name:t.check,exact:true}).click();
       const review=studio.locator('.auction-studio-review');
       await expect(review).toContainText('UTC+02:00');
@@ -101,7 +121,7 @@ for(const locale of ['en','ar'] as const){
       expect(await review.locator('.auction-studio-offset').evaluateAll(nodes=>nodes.map(node=>node.getClientRects().length))).toEqual([1,1]);
       await expect(submit).toBeEnabled();
       expect(await fits(page),'nothing runs off the side').toBe(true);
-      await page.screenshot({path:`${shots}/seller-auctions-checked-${locale}-${size}.png`,fullPage:true});
+      await page.screenshot({path:`${shots}/seller-auctions-checked-${locale}-${theme}-${size}.png`,fullPage:true});
       await submit.click();
       await expect(studio.getByText(t.success,{exact:true})).toBeVisible();
       await expect(studio.getByRole('link',{name:t.view})).toHaveAttribute('href',`/${locale}/watches/${FREE}`);
@@ -110,7 +130,7 @@ for(const locale of ['en','ar'] as const){
       await expect(cards.nth(0).getByRole('link',{name:'Omega Seamaster 300 · 210.30'})).toBeVisible();
       await expect(cards.nth(0).getByText(t.scheduled,{exact:true})).toBeVisible();
       expect(await fits(page),'nothing runs off the side').toBe(true);
-      await page.screenshot({path:`${shots}/seller-auctions-scheduled-${locale}-${size}.png`,fullPage:true});
+      await page.screenshot({path:`${shots}/seller-auctions-scheduled-${locale}-${theme}-${size}.png`,fullPage:true});
     });
   }
 }
