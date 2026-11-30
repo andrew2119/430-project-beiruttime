@@ -59,6 +59,11 @@ for (const locale of ['en', 'ar'] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await serve(page);
     await page.goto(`/${locale}/customize`);
+    // A visitor who reads Personalize has put the Lab's how to try it panel away; it sits above the page on a phone.
+    await page.locator('.lab-panel .lab-close').click();
+    await expect(page.locator('.lab-panel')).toHaveCount(0);
+    // The first page of a fresh build can take a while to read the official brands.
+    await expect(page.locator('.bo-awaiting')).toBeVisible({ timeout: 20_000 });
     const note = page.locator('.bo-awaiting .notice');
     await expect(note).toHaveCount(1);
     for (const name of waiting) await expect(note.locator('bdi', { hasText: name })).toHaveCount(1);
