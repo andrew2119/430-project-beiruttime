@@ -27,9 +27,9 @@ describe('the lists a live deal pop-up is about', () => {
     expect(stale(keys, { kind: 'offer-answered', offer, accepted: false })).toEqual(expected);
   });
   it('names the watch, the orders and the seller lists for a reservation', () => {
-    const keys = [['discovery', 'public', 'watch', 'w1'], ['l08-watch', 'w1'], ['l08-listing-availability', 'w1'], ['l08-orders', 'seller'],
+    const keys = [held(watchRead('w1')), ['l08-watch', 'w1'], ['l08-listing-availability', 'w1'], ['l08-orders', 'seller'],
       ['seller-listings', 'seller', null], ['listing-editor', 'seller', null], held(ordersRead('seller', '')),
-      ['discovery', 'public', 'watch', 'w2'], ['l14', 'buyer', 'offers']];
+      held(watchRead('w2')), ['l14', 'buyer', 'offers']];
     expect(stale(keys, { kind: 'watch-reserved', listingId: 'w1' })).toEqual(keys.slice(0, 7));
   });
   it('names the shared watch, auction and seller listings page reads for a reservation, as the cache holds them', () => {
