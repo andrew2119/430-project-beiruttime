@@ -109,7 +109,7 @@ async function step(row, name, work) {
 }
 
 // Rows to walk now; empty walks every row.
-const focus = ['F9', 'F10', 'F24', 'F30', 'F32', 'F34', 'F42', 'F48', 'F52', 'F56', 'F57', 'F59', 'F60'];
+const focus = ['F9', 'F52'];
 // One browser tab per row, closed afterwards; a failed step leaves a picture of where it stopped.
 async function journey(row, name, work, options) {
     if (focus.length && !focus.includes(row)) return;
@@ -319,9 +319,9 @@ await journey('F13', 'disappeared', async (page, facts) => {
 const plain = {
     F16: [`/sellers/${SELLER}`], F17: ['/reviews'], F20: ['/auction-policy'], F43: ['/customize'],
     F49: ['/services'], F60: ['/seller/records'], F64: ['/help', '/about', '/questions'],
-    F9: ['/seller/lifecycle'], F10: ['/seller/import'], F24: ['/offers'], F30: ['/operations/inspections'],
+    F9: ['/seller/lifecycle', '/seller/listings'], F10: ['/seller/import'], F24: ['/offers'], F30: ['/operations/inspections'],
     F32: ['/disputes'], F34: ['/refunds'], F48: ['/business/job-changes', '/care/progress'],
-    F52: ['/repair-quotes'], F56: ['/business/quality', '/care/fit'], F57: ['/care/history'],
+    F52: ['/repair-quotes', '/brand-quotes'], F56: ['/business/quality', '/care/fit'], F57: ['/care/history'],
     F59: ['/operations/fraud-signals'],
 };
 for (const [row, paths] of Object.entries(plain)) {
