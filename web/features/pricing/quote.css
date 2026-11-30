@@ -1,0 +1,114 @@
+.l14-desk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bt-gap-content);
+  min-inline-size: 0;
+}
+.l14-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bt-gap-content);
+}
+.l14-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bt-gap-block);
+  min-inline-size: 0;
+}
+.l14-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bt-gap-row);
+  flex-wrap: wrap;
+}
+.l14-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--bt-gap-cluster);
+  flex-wrap: wrap;
+}
+.l14-form {
+  display: grid;
+  gap: var(--bt-gap-block);
+}
+.l14-scope {
+  display: grid;
+  gap: var(--bt-space-2);
+  min-inline-size: 0;
+  max-inline-size: 28rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.l14-fieldset {
+  display: grid;
+  gap: var(--bt-gap-block);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.l14-note,
+.l14-copy {
+  color: var(--bt-muted-foreground);
+  overflow-wrap: anywhere;
+}
+.l14-fees {
+  display: grid;
+  gap: var(--bt-space-2);
+  margin: 0;
+}
+.l14-fees > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bt-gap-row);
+  padding-block: var(--bt-space-2);
+  border-block-end: var(--bt-border-width) solid var(--bt-border);
+}
+.l14-fees dd {
+  margin: 0;
+  text-align: end;
+}
+.l14-total {
+  font-weight: var(--bt-weight-heavy);
+}
+.l14-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bt-gap-row);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.l14-line {
+  display: grid;
+  gap: var(--bt-space-2);
+  padding-block: var(--bt-space-3);
+  border-block-end: var(--bt-border-width) solid var(--bt-border);
+}
+.l14-terms {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.l14-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bt-gap-row);
+}
+.l14-more,
+.l14-help {
+  color: var(--bt-foreground);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.l14-wait {
+  display: grid;
+  gap: var(--bt-gap-row);
+}
+@media (max-width: 850px) {
+  .l14-grid,
+  .l14-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

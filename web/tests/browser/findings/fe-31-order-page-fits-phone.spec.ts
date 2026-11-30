@@ -48,7 +48,7 @@ for(const {locale,theme} of PREFERENCES){
   await page.goto(`/${locale}/checkout/${ORDER}`);
   const pay=page.locator('.checkout-pay .bt-button').first();
   await expect(pay).toBeVisible();
-  await expect(page.locator('.bt-skeleton:visible')).toHaveCount(0);
+  await expect(page.locator('.bt-placeholder:visible')).toHaveCount(0);
 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
