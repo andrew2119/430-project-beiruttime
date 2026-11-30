@@ -31,6 +31,10 @@ async def allocate_job(pool, binding: JobBinding, *, request_id, authority):
         return proof
 
     async def apply(tx):
+        # Anything the job brings with it is written with the job, or not at all.
+        prepare = getattr(authority, "prepare", None)
+        if prepare:
+            await prepare(tx, binding)
         watch = await lock_watch(tx, binding.watch_id)
         if watch["revision"] != binding.expected_revision:
             return {"status": "denied", "code": "stale_revision", "message_en": "Reload the current watch.", "message_ar": "أعد تحميل الساعة الحالية.", "payment_authority": False}

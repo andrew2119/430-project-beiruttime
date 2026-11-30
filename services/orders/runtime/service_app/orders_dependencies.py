@@ -24,12 +24,18 @@ class CommunicationsClient(DependencyClient):
         return await super().request(method, path, **options)
 
 
+def address(name):
+    """A deployment names a peer BT_<NAME>_URL or <NAME>_API_URL; unset means the local network name."""
+    key = name.upper().replace("-", "_")
+    return os.environ.get(f"BT_{key}_URL") or os.environ.get(f"{key}_API_URL") or f"http://{name}:8000"
+
+
 def clients(app):
     if not hasattr(app.state, "allocation_clients"):
         app.state.allocation_clients = {
             name: (CommunicationsClient if name == "communications" else DependencyClient)(
                 name,
-                os.environ.get("BT_" + name.upper() + "_URL", "http://" + name + ":8000"),
+                address(name),
                 timeout=1.2,
                 concurrency=4,
             )
