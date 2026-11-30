@@ -1,0 +1,1 @@
+{"version":1,"id":"L20.passports","dependencies":["fastapi","asyncpg","cryptography"],"routes":["api.py:router"],"migrations":["migrations/L20_0001_passports.sql","migrations/L20_0002_passport_keys.sql"],"fixtures":{"demo":"fixtures.py:seed"}}
