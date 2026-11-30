@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CreditCard, Inbox as InboxIcon, ReceiptText } from 'lucide-react';
 import type { Notice } from '@contracts/contracts-comms/inbox';
-import { Button, ButtonLink, State } from '@beirut-time/ui/foundation';
-import { HeaderTabs, PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
+import { Button, ButtonLink, Segmented, State } from '@beirut-time/ui/foundation';
+import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
 import { ApiError } from '@/lib/api/client';
@@ -62,7 +62,7 @@ function CurrentInbox({scope}:{scope:string}) {
 /** The buying desk's three tabs, kept on the inbox it opens. */
 function DeskTabs({locale,copy}:{locale:string;copy:typeof en}) {
   const icons={prices:ReceiptText,inbox:InboxIcon,buying:CreditCard},labels={prices:copy.tabPrices,inbox:copy.tabInbox,buying:copy.tabBuying};
-  return <HeaderTabs nav label={copy.tabsLabel} value="inbox" onChange={()=>{}} items={(['prices','inbox','buying'] as const).map(path=>({id:path,label:labels[path],icon:icons[path],href:`/${locale}/${path}`}))}/>;
+  return <Segmented label={copy.tabsLabel} value="inbox" locale={locale==='ar'?'ar':'en'} options={(['prices','inbox','buying'] as const).map(path=>{const Icon=icons[path];return {value:path,label:labels[path],icon:<Icon/>,href:`/${locale}/${path}`};})}/>;
 }
 
 /** Uses the existing root cache and shell on the personal inbox route. */

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useLocale } from '@/shell/locale-context';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { Button, Card, formatNumber, Input, RowSkeleton, Segmented, State, Textarea, formatDateTime } from '@beirut-time/ui/foundation';
+import { Building2, ShoppingBag, Watch } from 'lucide-react';
 import { useSession } from '@/features/identity/session';
 import { authenticatedRequest } from '@/features/identity/session';
 import { usePageRead } from '@/lib/page-speed/read';
@@ -30,7 +31,7 @@ function Workspace({scope}:{scope:string}) {
   const open = async()=>{setOpening(true);setError(null);try {const value = await authenticatedRequest<Thread>(`${base}/threads`,{accessFingerprint:scope,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,subject_id:subject})});setThread(value);}catch(cause){setError(cause);}finally{setOpening(false);}};
   if (thread) return <Conversation key={thread.id} initial={thread} scope={scope} back={()=>setThread(null)}/>;
   return <>
-    <Card><Segmented label={t.kind} value={kind} onValueChange={setKind} options={[{value:'listing',label:t.listing},{value:'order',label:t.order},{value:'business',label:t.business}]}/><Input label={t.subject} value={subject} onValueChange={setSubject}/><Button disabled={!subject.trim() || subject.length>160} busy={opening} onClick={()=>void open()}>{t.open}</Button></Card>
+    <Card><Segmented label={t.kind} value={kind} onValueChange={setKind} options={[{value:'listing',label:t.listing,icon:<Watch/>},{value:'order',label:t.order,icon:<ShoppingBag/>},{value:'business',label:t.business,icon:<Building2/>}]}/><Input label={t.subject} value={subject} onValueChange={setSubject}/><Button disabled={!subject.trim() || subject.length>160} busy={opening} onClick={()=>void open()}>{t.open}</Button></Card>
     <Problem error={error || listing.error} retry={()=>void listing.refetch()}/>
     {listing.isPending && <div aria-busy="true" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>}
     {!listingDenied && listing.data && <AnswerArrival view="messages"><p>{t.total}: {formatNumber(listing.data.total,locale)}</p>{listing.data.items.length===0 && <State title={t.empty} body={t.emptyBody}/>}{listing.data.items.map(item=><Card key={item.id}><Button variant="outline" onClick={()=>setThread(item)}>{t[item.kind]} · <bdi>{item.subject_id}</bdi></Button>{item.original_work_id && <p>{t.original}: <bdi>{item.original_work_id}</bdi></p>}</Card>)}{cursor>0 && <Button variant="outline" onClick={()=>setCursor(0)}>{t.back}</Button>}{listing.data.next_cursor!==null && <Button onClick={()=>setCursor(listing.data!.next_cursor!)}>{t.next}</Button>}</AnswerArrival>}
