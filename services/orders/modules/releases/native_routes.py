@@ -75,6 +75,8 @@ JOIN l08_orders o ON o.id=a.order_id JOIN l24_custody c ON c.order_id=o.id
 WHERE a.operator_id=$1 AND o.order_kind='sale' AND o.organization_id IS NOT NULL
 AND c.buyer_receipt_id IS NOT NULL AND o.buyer_id<>$1 AND o.seller_id<>$1
 AND o.organization_id<>ALL($2::uuid[])
+AND NOT EXISTS (SELECT 1 FROM l13_money_operations m WHERE m.order_id=o.id AND m.state<>'declined'
+ AND m.kind IN ('release','refund'))
 ORDER BY c.buyer_received_at,o.id LIMIT $3"""
 ASSIGNED_LIMIT = 25
 
