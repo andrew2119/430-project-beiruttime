@@ -33,7 +33,6 @@ vi.mock('@/features/identity/session', () => ({
 }));
 vi.mock('@/registry-loader', () => ({hasRoute: () => false}));
 vi.mock('./api', () => ({optionsApi: {save: state.save}}));
-vi.mock('./watch-stage', () => ({default: () => null}));
 vi.mock('@/features/movement-option/view', () => ({default: () => null}));
 vi.mock('./configuration-review', () => ({default: () => null}));
 vi.mock('@tanstack/react-query', () => ({
@@ -56,7 +55,7 @@ function render() {
 }
 describe('active finishing package selection', () => {
   beforeEach(() => {
-    state.slots = ['brand', 'base', 'caliber', 'package', {}];
+    state.slots = ['brand', 'base', 'caliber', 'sophistication', ''];
     state.items = [packageOption]; state.save.mockReset();
   });
   it.each([{currency: 'LBP' as const}, {price_minor: -1}, {price_minor: 1.5}, {price_minor: Number.MAX_SAFE_INTEGER + 1}])(
@@ -73,7 +72,7 @@ describe('active finishing package selection', () => {
       // Invoke the callback directly to verify the command boundary as well as the disabled control.
       state.buttons[0].onClick();
       expect(state.save).not.toHaveBeenCalled();
-      expect(state.slots[4]).toEqual({'sophistication:package': 'package'});
+      expect(state.slots[4]).toBe('package');
     },
   );
   it('rejects a package withdrawn after selection', () => {
