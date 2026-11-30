@@ -35,7 +35,7 @@ type WallWatch={name:string;price:string|null;photo:{url:string;alt:string}|null
 /** The one sign-in wall. It names the chosen watch when there is one, says the account is free,
  * and both choices keep the return path. */
 export function SignInWall({next,purpose,listing}:{next:string;purpose:WallPurpose;listing?:string}) {
-  const locale=useLocale(),t=locale==='ar'?identityAr:identityEn;
+  const locale=useLocale(),t=locale==='ar'?identityAr:identityEn,{t:pricing}=useCopy();
   const [watch,setWatch]=useState<WallWatch|null>(null);
   useEffect(()=>{
     if(!listing||!listingId.test(listing))return;
@@ -52,7 +52,7 @@ export function SignInWall({next,purpose,listing}:{next:string;purpose:WallPurpo
     {watch&&<div className="flex items-center gap-4"><ImageFrame src={watch.photo?.url} alt={watch.photo?.alt??''} width={96} height={96} placeholder={<span aria-hidden="true"/>}/><div className="grid gap-1 min-w-0"><p className="bt-text font-semibold"><bdi>{watch.name}</bdi></p>{watch.price&&<p className="bt-text"><bdi>{watch.price}</bdi></p>}</div></div>}
     <h2 id="sign-in-wall-title" className="bt-heading">{t.wallTitle}</h2>
     <p className="bt-text">{t[wallBody[purpose]]}</p>{listing&&<p className="bt-text">{t.wallWatch}</p>}
-    <div className="flex flex-wrap gap-2">{choices.map(choice=><ButtonLink key={choice.variant} raised variant={choice.variant} href={choice.href}>{choice.label}</ButtonLink>)}</div>
+    <div className="flex flex-wrap gap-2">{choices.map(choice=><ButtonLink key={choice.variant} raised variant={choice.variant} href={choice.href}>{choice.label}</ButtonLink>)}{(purpose==='prices'||purpose==='buying')&&<ButtonLink variant="ghost" href={`/${locale}/help#help-buyer`}>{pricing.buyingHelp}</ButtonLink>}</div>
   </section></Card>;
 }
 /** The wall once the visitor is known to be signed out. While the session is still being restored,

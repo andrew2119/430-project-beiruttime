@@ -73,10 +73,10 @@ async function member(page:Page,lapsed?:'expired'|'unread'|'replaced'|'open'|'la
   return {sent,lapse:()=>{clock.over=true;},release:()=>release()};
 }
 
-/** Leaves for Watches without a reload, so the signed-in page cache stays. */
+/** Leaves for the buyer's own page without a reload, so the signed-in page cache stays. */
 async function leave(page:Page) {
   await page.locator('.bt-shell-brand:visible').first().click();
-  await expect(page).toHaveURL(/\/watches$/);
+  await expect(page).toHaveURL(/\/buyer$/);
 }
 
 async function comeBack(page:Page) {
