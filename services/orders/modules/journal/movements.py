@@ -150,6 +150,18 @@ async def reserve(tx, request, reader=None, request_id='money-reserve', producer
         if release or principal + request.amount_minor > min(current.permitted_refund_minor, money.refundable_max_minor):
             deny('refund_limit')
     elif request.kind == 'release':
+        if await tx.fetchval(
+                "SELECT 1 FROM l13_cancellations WHERE order_id=$1 AND state<>'declined'", request.order_id):
+            deny('cancellation_hold')
+        # A return stops payment to the seller. Settling charges alone pays the seller nothing.
+        if request.release_amounts.transfer_minor and await tx.fetchval(
+                "SELECT 1 FROM l19_returns WHERE order_id=$1 AND state<>'declined'", request.order_id):
+            deny('return_hold')
+        if await tx.fetchval("SELECT 1 FROM l24_custody WHERE order_id=$1 AND state='held'", request.order_id):
+            deny('custody_hold')
+        # Read the handover record itself, never only the policy answer.
+        if request.release_amounts.transfer_minor and not await receipt_window_closed(tx, request.order_id):
+            deny('receipt_window_required')
         if release or any(row['kind'] == 'refund' and row['state'] == 'pending' for row in rows):
             deny('money_reconciliation_required')
         # A collection in flight cannot also be deducted from a payout.
@@ -280,6 +292,12 @@ async def failed_return_status(tx, request, reader=None, producer=None):
     return {'return_allowed': confirmed and current.custody_instruction_id is not None,
             'publication_restricted': not confirmed, 'buyer_refund_blocked': False,
             'collection_state': row['state'] if row else 'unavailable'}
+
+
+async def receipt_window_closed(tx, order_id):
+    """True only for the buyer's recorded receipt whose window has ended."""
+    return await tx.fetchval(
+        "SELECT state='received' AND closes_at<=clock_timestamp() FROM l24_custody WHERE order_id=$1", order_id)
 
 
 async def financial_readiness(tx, order_id):
