@@ -27,7 +27,8 @@ vi.mock('@beirut-time/ui', () => ({
 }));
 vi.mock('@beirut-time/ui/foundation', () => ({
   Button: (props: {disabled?: boolean; onClick: () => void}) => {state.buttons.push(props); return null;},
-  ButtonLink: () => null, Segmented: () => null,
+  ButtonLink: () => null, Segmented: () => null, State: () => null,
+  Card: ({children}: {children: React.ReactNode}) => children,
 }));
 vi.mock('@/shell/page-header', () => ({PageLayout: ({children}: {children: React.ReactNode}) => children, PageHeader: () => null}));
 vi.mock('@/shell/locale-context', () => ({useLocale: () => 'en'}));

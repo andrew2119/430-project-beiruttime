@@ -1,6 +1,6 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Button, Input, State, Skeleton, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, State, Skeleton, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
 import { PageFrame, PageBody, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
@@ -30,12 +30,12 @@ export function ComparisonColumn({ column, busy, onRemove, onRetry, onReview }: 
   column: Column; busy: boolean; onRemove: () => void; onRetry: () => void; onReview: () => void;
 }) {
   const locale = useLocale(), t = messages[locale];
-  return <article className="bt-card comparison-column" aria-label={column.watch_id}>
+  return <Card as="article" className="comparison-column" aria-label={column.watch_id}>
     <div className="comparison-actions"><bdi>{column.watch_id}</bdi><Button raised variant="ghost" onClick={onRemove} aria-label={`${t.remove}: ${column.watch_id}`}>{t.remove}</Button></div>
     {busy ? <State kind="loading" title={t.loading} body={t.refresh}><Skeleton size="card"/></State> : column.state === 'available' && column.facts ? <FactsView facts={column.facts}/> : <State headingLevel={3} kind={column.state === 'pending' ? 'loading' : column.state === 'denied' ? 'error' : 'empty'} title={t[column.state]} body={t[`${column.state}Body` as 'unavailableBody']}>
       <Button raised onClick={column.state === 'stale' ? onReview : onRetry}>{column.state === 'stale' ? t.review : t.retry}</Button>
     </State>}
-  </article>;
+  </Card>;
 }
 
 export default function ComparisonView() {
