@@ -34,8 +34,8 @@ export function currentRow<Row extends {href:string}>(rows:readonly Row[],path:s
 }
 function iconFor(entry:NavEntry):NavigationDestination {return entry.id in navigationIcons ? entry.id as NavigationDestination : 'account';}
 const GROUP_COPY = {
-  en:{buying:'My buying',business:'My business',personal:'Personal',overview:'Overview',stock:'Stock',colleagues:'Colleagues',work:'Work',quotes:'Quotes',inbox:'Inbox',help:'Help',apply:'Apply to sell privately',sell:'Sell your watch'},
-  ar:{buying:'مشترياتي',business:'نشاطي التجاري',personal:'شخصي',overview:'نظرة عامة',stock:'المخزون',colleagues:'الزملاء',work:'العمل',quotes:'عروض الأسعار',inbox:'الصندوق',help:'المساعدة',apply:'قدّم طلبًا للبيع الفردي',sell:'بِع ساعتك'},
+  en:{buying:'My buying',business:'My business',personal:'Personal',overview:'Overview',stock:'Stock',colleagues:'Colleagues',work:'Workshop intake',quotes:'Quotes',inbox:'Inbox',help:'Help',apply:'Apply to sell privately',sell:'Sell your watch'},
+  ar:{buying:'مشترياتي',business:'نشاطي التجاري',personal:'شخصي',overview:'نظرة عامة',stock:'المخزون',colleagues:'الزملاء',work:'استلام الورشة',quotes:'عروض الأسعار',inbox:'الصندوق',help:'المساعدة',apply:'قدّم طلبًا للبيع الفردي',sell:'بِع ساعتك'},
 } as const;
 /** What the person buys with first: their notices, their buying and their reservations. */
 const BUYING_FIRST = ['private-inbox','buyer-workspace','l08-checkout'];
