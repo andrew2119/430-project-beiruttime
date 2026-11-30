@@ -1074,16 +1074,16 @@ for (const [name, path] of LPAGES) {
 
 // Demo Personalize with the Lab on (guest, no key): the turnable watch with the chosen parts and
 // engraving, the parts, engraving and prices, and what the Lab's Personalize step says.
-if (LANDING === 'L421') await journey('L', 'seller-link', async (page, all) => {
-    const facts = all['seller-link'] = {};
+if (LANDING === 'L421') for (const [key, base, move, tag] of [['seller-link', origin, go, 'l421'], ['demo-seller-link', DEMO, demoGo, 'd421']]) await journey('L', key, async (page, all) => {
+    const facts = all[key] = {};
     const errors = [], bad = [];
     page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(clip(message.text(), 160)); });
-    page.on('response', (response) => { const url = response.url(); if (response.status() >= 400 && url.startsWith(origin)) bad.push(`${response.status()} ${url.replace(origin, '').split('?')[0].slice(0, 90)}`); });
-    await go(page, `/${language}/watches`);
+    page.on('response', (response) => { const url = response.url(); if (response.status() >= 400 && url.startsWith(base)) bad.push(`${response.status()} ${url.replace(base, '').split('?')[0].slice(0, 90)}`); });
+    await move(page, `/${language}/watches`);
     const href = await page.locator('.discovery-listing a[href*="/watches/"]').first().getAttribute('href').catch(() => null);
     facts.watch = href ? (href.startsWith('http') ? new URL(href).pathname : href) : null;
-    facts.watchStatus = await go(page, facts.watch || `/${language}/watches`);
+    facts.watchStatus = await move(page, facts.watch || `/${language}/watches`);
     await page.waitForTimeout(3000);
     const links = () => page.evaluate(() => [...document.querySelectorAll('a[href*="/sellers/"]')].filter((n) => n.getBoundingClientRect().height > 0)
         .map((n) => ({text: n.innerText.replace(/\s+/g, ' ').trim(), label: n.getAttribute('aria-label'), href: n.getAttribute('href')})).slice(0, 8));
@@ -1091,27 +1091,27 @@ if (LANDING === 'L421') await journey('L', 'seller-link', async (page, all) => {
     const seller = page.locator('a[href*="/sellers/"]').filter({hasText: /View seller|عرض البائع|See this seller|عرض صفحة البائع/}).first();
     facts.found = await seller.count();
     await seller.scrollIntoViewIfNeeded().catch(() => {});
-    await picture(page, 'L', 'l421-watch');
+    await picture(page, 'L', `${tag}-watch`);
     await seller.click({timeout: 8000}).catch((error) => { facts.click = clip(error.message, 160); });
     await page.waitForURL(/\/sellers\//, {timeout: 15000}).catch(() => {});
     await page.waitForTimeout(5000);
-    const where = () => page.url().replace(origin, '');
+    const where = () => page.url().replace(base, '');
     const kept = () => page.evaluate(() => { try { return Object.keys(sessionStorage).filter((k) => k.startsWith('bt:profile-read')); } catch { return ['no-storage']; } });
     facts.afterClick = where();
     facts.keptAfterClick = await kept();
     facts.h1 = await page.evaluate(() => document.querySelector('h1')?.innerText || null);
     facts.sellerOverflow = await overflow(page);
-    await picture(page, 'L', 'l421-seller');
+    await picture(page, 'L', `${tag}-seller`);
     const bare = facts.afterClick.split('?')[0].split('#')[0];
     await page.reload({waitUntil: 'domcontentloaded'}).catch(() => {});
     await page.waitForTimeout(5000);
     facts.afterReload = where();
     facts.h1Reload = await page.evaluate(() => document.querySelector('h1')?.innerText || null);
-    facts.oldStatus = await go(page, `${bare}?profile_read=old-reference-1`);
+    facts.oldStatus = await move(page, `${bare}?profile_read=old-reference-1`);
     await page.waitForTimeout(5000);
     facts.afterOld = where();
     facts.h1Old = await page.evaluate(() => document.querySelector('h1')?.innerText || null);
-    await picture(page, 'L', 'l421-seller-old');
+    await picture(page, 'L', `${tag}-seller-old`);
     facts.errors = [...new Set(errors)].slice(0, 8);
     facts.bad = [...new Set(bad)].slice(0, 12);
 });
