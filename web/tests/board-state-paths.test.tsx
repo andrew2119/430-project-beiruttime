@@ -6,10 +6,10 @@ import { clearToasts, mountToastOutlet } from '../../packages/ui/src/foundation/
 import { createDeliveryGate } from '../internal/components/select-delivery';
 import { boardBoundary } from '../internal/components/boundary';
 import { MenuExample, PopupExample, SurfaceCases, ToastCase } from '../internal/components/surface-cases';
-const hooks = vi.hoisted(()=>({slots:[] as unknown[],cursor:0,dir:'ltr'}));
+const hooks = vi.hoisted(()=>({slots:[] as unknown[],cursor:0,dir:'ltr',effects:[] as (()=>unknown)[]}));
 vi.mock('react',async()=>{
   const real = await vi.importActual<typeof import('react')>('react');
-  return {...real,useId:()=> 'review-field',useCallback:(fn:unknown)=>fn,useEffect:()=>{},useLayoutEffect:()=>{},useContext:()=>({dir:hooks.dir,lang:hooks.dir === 'rtl' ? 'ar' : 'en'}),useSyncExternalStore:(_subscribe:unknown,get:()=>unknown)=>get(),useRef:(initial:unknown)=>{const at = hooks.cursor++;if (!(at in hooks.slots)) hooks.slots[at] = {current:initial};return hooks.slots[at];},useState:(initial:unknown)=>{const slots = hooks.slots,at = hooks.cursor++;if (!(at in slots)) slots[at] = typeof initial === 'function' ? initial() : initial;return [slots[at],(next:unknown)=>{slots[at] = typeof next === 'function' ? next(slots[at]) : next;}];}};
+  return {...real,useId:()=> 'review-field',useCallback:(fn:unknown)=>fn,useEffect:(run:()=>unknown)=>{hooks.effects.push(run);},useLayoutEffect:()=>{},useContext:()=>({dir:hooks.dir,lang:hooks.dir === 'rtl' ? 'ar' : 'en'}),useSyncExternalStore:(_subscribe:unknown,get:()=>unknown)=>get(),useRef:(initial:unknown)=>{const at = hooks.cursor++;if (!(at in hooks.slots)) hooks.slots[at] = {current:initial};return hooks.slots[at];},useState:(initial:unknown)=>{const slots = hooks.slots,at = hooks.cursor++;if (!(at in slots)) slots[at] = typeof initial === 'function' ? initial() : initial;return [slots[at],(next:unknown)=>{slots[at] = typeof next === 'function' ? next(slots[at]) : next;}];}};
 });
 const notices = vi.hoisted(()=>Object.assign(vi.fn(),{info:vi.fn(),success:vi.fn(),warning:vi.fn(),error:vi.fn(),loading:vi.fn(),dismiss:vi.fn()}));
 // The ui package resolves the library from its own folder.
@@ -18,7 +18,7 @@ type Sent = {id:string; duration:number; description?:string; action?:ReactEleme
 function sent(kind:'info'|'success'|'warning'|'error'|'loading') {return (notices[kind] as ReturnType<typeof vi.fn>).mock.calls as [string,Sent][];}
 type View = ReactElement<Record<string,unknown>>;
 function elements(view:unknown):View[] {if (!isValidElement(view)) return [];const node = view as View;return [node,...Children.toArray(node.props.children as never).flatMap(elements)];}
-function render(run:()=>unknown) {hooks.cursor = 0;return run() as View;}
+function render(run:()=>unknown) {hooks.cursor = 0;hooks.effects = [];return run() as View;}
 function button(view:View,label:string) {const found = elements(view).find(node=>node.type === Button && node.props.children === label);expect(found,label).toBeDefined();return found!;}
 function click(node:View,extra:Record<string,unknown> = {}) {expect(node.props.disabled).not.toBe(true);(node.props.onClick as (event:unknown)=>void)({detail:1,...extra});}
 beforeEach(()=>{
@@ -53,6 +53,39 @@ describe('actual prototype component/controller paths, not catalogue metadata or
     (trigger.props.onPointerDown as (event:unknown)=>void)({button:0,ctrlKey:false,preventDefault:vi.fn()});view = draw();expect(gate.current()).toBe('waiting');expect(elements(view).some(node=>node.props.role === 'status' && node.props.children === copy.select.loading)).toBe(true);
     gate.fail();await vi.waitFor(()=>expect(elements(draw()).find(node=>node.type === State && node.props.kind === 'error')).toBeDefined());view = draw();const failure = elements(view).find(node=>node.type === State && node.props.kind === 'error')!;expect(failure.props.title).toBe(copy.select.errorTitle);click(button(failure,copy.select.retry));expect(gate.current()).toBe('waiting');expect(elements(draw()).some(node=>node.props.role === 'status')).toBe(true);
     gate.release();await vi.waitFor(()=>expect(draw().type).toBe(SelectOptions));view = draw();expect(view.props.value).toBe('kept');expect(view.props.options).toBe(props.options);expect(onValueChange).not.toHaveBeenCalled();gate.dispose();
+  });
+  it('a focused closed Select keeps its own trigger when the options arrive, so its focus ring stays',async()=>{
+    const copy = boardBoundary('worst','en').copy, gate = createDeliveryGate();
+    const props:SelectProps = {id:'ring-select',label:copy.displayName,value:null,onValueChange:vi.fn(),options:[{value:'a',label:'Alpha'}],messages:copy.select,loadGate:gate.wait};
+    const draw = ()=>render(()=>Select(props)), trigger = ()=>elements(draw()).find(node=>node.type === Button && node.props.role === 'combobox');
+    (trigger()!.props.onFocus as (event:unknown)=>void)({currentTarget:{matches:()=>true}});expect(trigger()!.props['aria-busy']).toBe(true);
+    gate.release();await vi.waitFor(()=>expect(draw().type === SelectOptions || trigger()!.props['aria-busy'] === undefined).toBe(true));
+    expect(draw().type).not.toBe(SelectOptions);
+    (trigger()!.props.onKeyDown as (event:unknown)=>void)({key:'Enter',preventDefault:vi.fn()});expect(draw().type).toBe(SelectOptions);expect(draw().props.engagement).toMatchObject({open:true,focus:true,input:'keyboard'});
+    gate.dispose();
+  });
+  it('a Select clicked while its options load opens when they arrive, even as they focus their own trigger',async()=>{
+    const copy = boardBoundary('worst','en').copy, gate = createDeliveryGate(), listeners = new Map<string,(event:unknown)=>void>();
+    class Target {}
+    vi.stubGlobal('Node',Target);vi.stubGlobal('window',{matchMedia:()=>({matches:false}),addEventListener:(type:string,listener:(event:unknown)=>void)=>{listeners.set(type,listener);},removeEventListener:vi.fn()});
+    const props:SelectProps = {id:'cold-select',label:copy.displayName,value:null,onValueChange:vi.fn(),options:[{value:'a',label:'Alpha'}],messages:copy.select,loadGate:gate.wait};
+    const draw = ()=>render(()=>Select(props)), trigger = ()=>elements(draw()).find(node=>node.type === Button && node.props.role === 'combobox')!;
+    (trigger().props.onPointerDown as (event:unknown)=>void)({button:0,ctrlKey:false,preventDefault:vi.fn()});click(trigger());draw();for (const effect of hooks.effects) effect();
+    expect([...listeners.keys()].sort()).toEqual(['focusin','pointerdown']);
+    // The arriving options take focus while the loading-time listener is still attached.
+    gate.release();await vi.waitFor(()=>expect(draw().type).toBe(SelectOptions));listeners.get('focusin')!({target:new Target()});
+    expect(draw().type).toBe(SelectOptions);expect(draw().props.engagement).toMatchObject({open:true,focus:true,input:'pointer'});
+    gate.dispose();
+  });
+  it('a Select left while its options load stays closed when they arrive',async()=>{
+    const copy = boardBoundary('worst','en').copy, gate = createDeliveryGate(), listeners = new Map<string,(event:unknown)=>void>();
+    class Target {}
+    vi.stubGlobal('Node',Target);vi.stubGlobal('window',{matchMedia:()=>({matches:false}),addEventListener:(type:string,listener:(event:unknown)=>void)=>{listeners.set(type,listener);},removeEventListener:vi.fn()});
+    const props:SelectProps = {id:'left-select',label:copy.displayName,value:null,onValueChange:vi.fn(),options:[{value:'a',label:'Alpha'}],messages:copy.select,loadGate:gate.wait};
+    const draw = ()=>render(()=>Select(props)), trigger = ()=>elements(draw()).find(node=>node.type === Button && node.props.role === 'combobox')!;
+    click(trigger());draw();for (const effect of hooks.effects) effect();listeners.get('pointerdown')!({target:new Target()});
+    gate.release();await vi.waitFor(()=>expect(trigger().props['aria-busy']).toBeUndefined());expect(draw().type).not.toBe(SelectOptions);
+    gate.dispose();
   });
   it('the real options component filters to its quiet empty face, focuses real options and chooses without inventing a result',()=>{
     const copy = boardBoundary('worst','en').copy, onValueChange = vi.fn(), props = {id:'options',label:copy.displayName,value:null,onValueChange,options:[{value:'a',label:'Alpha'},{value:'off',label:'Unavailable',disabled:true},{value:'b',label:'Beta'}],messages:copy.select,searchable:true,engagement:{open:true,focus:true,input:'keyboard' as const,edge:'first' as const}};
