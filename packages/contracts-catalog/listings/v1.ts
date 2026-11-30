@@ -89,7 +89,8 @@ export type WorkspaceSale = {
 };
 export type SellerWorkspace = {
   listings: Section<Page>;
-  bids: Section<{ items: WorkspaceAuction[] }>;
+  /** `not_permitted`: the person is not approved to sell for this workspace. */
+  bids: Section<{ items: WorkspaceAuction[] }> | { status: "not_permitted" };
   sales: Section<{ items: WorkspaceSale[] }>;
   payout: { status: string; reason: string };
 };
