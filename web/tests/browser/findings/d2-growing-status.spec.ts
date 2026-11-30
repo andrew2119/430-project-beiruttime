@@ -47,10 +47,16 @@ async function serve(page:Page){
  });
 }
 
-/** One picture at the width under review, with nothing wider than the screen. */
+/**
+ * One picture of the auction card at the width under review, with nothing wider than the screen.
+ * The page scrolls inside its own frame, so a whole-page picture would hold only the first screen;
+ * the card itself is pictured instead, state word and history together.
+ */
 async function picture(page:Page,info:TestInfo,name:string){
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
- await page.screenshot({path:info.outputPath(`${name}.png`),fullPage:true,animations:'disabled'});
+ const card=page.locator('.live-auction');
+ await card.scrollIntoViewIfNeeded();
+ await card.screenshot({path:info.outputPath(`${name}.png`),animations:'disabled'});
 }
 const WIDTHS=[1440,390] as const;
 const size=(width:number)=>({width,height:width===390?844:900});
