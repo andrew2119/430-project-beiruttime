@@ -46,9 +46,11 @@
             "enum": [
               "case",
               "bezel",
+              "crystal",
               "dial",
               "hands",
               "markers",
+              "crown",
               "strap",
               "bracelet",
               "package"
@@ -151,6 +153,20 @@
             "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "Swatch",
             "type": "string"
+          },
+          "price_change_usd_minor": {
+            "anyOf": [
+              {
+                "maximum": 999999999999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price Change Usd Minor"
           }
         },
         "required": [
@@ -240,9 +256,11 @@
             "enum": [
               "case",
               "bezel",
+              "crystal",
               "dial",
               "hands",
               "markers",
+              "crown",
               "strap",
               "bracelet",
               "package"
@@ -366,6 +384,51 @@
             ],
             "default": null,
             "title": "Thickness Micrometers"
+          },
+          "price_change_usd_minor": {
+            "anyOf": [
+              {
+                "maximum": 999999999999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price Change Usd Minor"
+          },
+          "swatch": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Swatch"
+          },
+          "surface": {
+            "anyOf": [
+              {
+                "enum": [
+                  "metal",
+                  "brushed",
+                  "matte",
+                  "gloss"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Surface"
           }
         },
         "required": [
@@ -455,9 +518,11 @@
             "enum": [
               "case",
               "bezel",
+              "crystal",
               "dial",
               "hands",
               "markers",
+              "crown",
               "strap",
               "bracelet",
               "package"
@@ -652,9 +717,11 @@
             "enum": [
               "case",
               "bezel",
+              "crystal",
               "dial",
               "hands",
               "markers",
+              "crown",
               "strap",
               "bracelet",
               "package"
