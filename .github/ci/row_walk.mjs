@@ -811,10 +811,9 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L405';
-const LPAGES = [['home', ''], ['credits', '/image-credits'], ['customize', '/customize'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null], ['saved', '/saved'],
-    ['appointments', '/appointments'], ['offers', '/offers'], ['orders', '/orders'], ['services', '/services'], ['payout', '/seller/payout-recipient'],
-    ['records', '/seller/records'], ['custom', '/custom-requests'], ['moderation', '/operations/moderation']];
+const LANDING = 'L406';
+const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['offers', '/offers'], ['inspections', '/operations/inspections'], ['orders', '/orders'],
+    ['buying', '/buying'], ['checkout', '/checkout'], ['deliveries', '/deliveries'], ['devices', '/notification-devices'], ['inbox', '/inbox'], ['saved', '/saved']];
 for (const [name, path] of LPAGES) {
     await journey('L', name, async (page, all) => {
         const facts = all[name] = {};
