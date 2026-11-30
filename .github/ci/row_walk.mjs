@@ -811,7 +811,7 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'D098';
+const LANDING = 'L5103';
 const LPAGES = LANDING === 'D098' ? [] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
@@ -1069,7 +1069,7 @@ for (const [name, path] of LPAGES) {
 
 // Demo Personalize with the Lab on (guest, no key): the turnable watch with the chosen parts and
 // engraving, the parts, engraving and prices, and what the Lab's Personalize step says.
-if (LANDING === 'D098') await journey('L', 'demo-personalize', async (page, all) => {
+if (['D098', 'L5103'].includes(LANDING)) await journey('L', 'demo-personalize', async (page, all) => {
     const facts = all['demo-personalize'] = {};
     const errors = [], bad = [];
     page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 200)));
@@ -1098,18 +1098,25 @@ if (LANDING === 'D098') await journey('L', 'demo-personalize', async (page, all)
     });
     facts.first = await state();
     await picture(page, 'L', 'd098-customize-first');
-    // Choose a part in each tab (the first not chosen) and write an engraving.
-    const picked = [];
+    // Tick the first option in each tab, record what each tab offers, and write an engraving if a field shows.
+    const picked = [], offered = {};
     const tabs = page.locator('.bo-categories [role=tab], .bo-categories button, .bo-categories [role=radio]');
-    for (let i = 0; i < Math.min(4, await tabs.count()); i++) {
+    for (let i = 0; i < Math.min(6, await tabs.count()); i++) {
+        const tab = clip(await tabs.nth(i).innerText().catch(() => ''), 30);
         await tabs.nth(i).click({timeout: 4000}).catch(() => {});
-        await page.waitForTimeout(600);
-        const option = page.locator('.bo-binding button:not([aria-pressed=true]):not([aria-checked=true]):not([disabled]), .bo-binding [role=radio]:not([aria-checked=true])').first();
-        if (await option.count()) { const label = clip((await option.innerText().catch(() => '')).replace(/\s+/g, ' '), 60); await option.click({timeout: 4000}).then(() => picked.push(label), (e) => picked.push(`fail ${clip(e.message, 60)}`)); await page.waitForTimeout(700); }
+        await page.waitForTimeout(700);
+        offered[tab] = await page.evaluate(() => [...document.querySelectorAll('main input[type=checkbox], main input[type=radio], main [role=checkbox], main [role=radio]')].filter((n) => !n.closest('.bo-categories, .lab-panel, .lab-bar'))
+            .map((n) => { const row = n.closest('label, li, [class*=option], [class*=choice]') || n.parentElement?.parentElement || n; return {text: (row.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 90), on: n.checked === true || n.getAttribute('aria-checked') === 'true', off: n.disabled === true || n.getAttribute('aria-disabled') === 'true'}; }).slice(0, 8));
+        const box = page.locator('main input[type=checkbox]:not(:checked):not([disabled]), main input[type=radio]:not(:checked):not([disabled]), main [role=checkbox][aria-checked=false], main [role=radio][aria-checked=false]').filter({hasNot: page.locator('xpath=ancestor::*[contains(@class,"bo-categories")]')}).first();
+        if (await box.count()) await box.click({timeout: 4000}).then(() => picked.push(tab), (e) => picked.push(`${tab} fail ${clip(e.message, 80)}`));
+        await page.waitForTimeout(900);
     }
-    facts.picked = picked;
-    const field = page.locator('input[aria-label*="ngrav"], input[placeholder*="ngrav"], textarea[aria-label*="ngrav"], input[aria-label*="نقش"], input[placeholder*="نقش"], input[aria-label*="حفر"], input[placeholder*="حفر"]').first();
-    if (await field.count()) { await field.fill('BT 2026').catch((e) => { facts.engraveFail = clip(e.message, 100); }); await page.waitForTimeout(900); }
+    facts.picked = picked; facts.offered = offered;
+    facts.design = await page.evaluate(() => { const h = [...document.querySelectorAll('h2,h3')].find((n) => /Your design|تصميمك/.test(n.innerText)); const card = h?.closest('section, article, div'); return card ? card.innerText.replace(/\s+/g, ' ').trim().slice(0, 400) : null; });
+    await picture(page, 'L', 'd098-customize-chosen');
+    const field = page.locator('main input[type=text], main textarea').filter({hasNot: page.locator('xpath=ancestor::*[contains(@class,"lab-")]')}).first();
+    facts.textFields = await page.locator('main input[type=text], main textarea').count();
+    if (await field.count()) { facts.textFieldLabel = await field.evaluate((n) => `${n.getAttribute('aria-label') || ''} ${n.placeholder || ''} ${n.id ? (document.querySelector(`label[for="${n.id}"]`)?.innerText || '') : ''}`.trim()); await field.fill('BT 2026').catch((e) => { facts.engraveFail = clip(e.message, 100); }); await page.waitForTimeout(900); }
     facts.chosen = await state();
     // The 3D watch: ask for it if it waits behind a button, then turn it by drag and keys.
     const ask = page.locator('.bt-watch3d-turn button').first();
@@ -1139,9 +1146,11 @@ if (LANDING === 'D098') await journey('L', 'demo-personalize', async (page, all)
     facts.after3d = await state();
     // The Lab's Personalize step.
     if (!facts.after3d.lab.panel && facts.after3d.lab.launcher) { await page.locator('.lab-launcher').first().click().catch(() => {}); await page.waitForTimeout(900); }
-    const step = page.locator('.lab-panel').getByText(/Personalize a watch|خصّص ساعة|تخصيص ساعة|خصص ساعة/).first();
+    facts.labCandidates = await page.evaluate(() => [...document.querySelectorAll('.lab-panel button, .lab-panel a, .lab-panel [role=button], .lab-panel [role=tab], .lab-panel li')].filter((n) => /(^|\s)15(\s|$)|Personalize a watch|خصّص ساعة/.test(n.innerText.replace(/\s+/g, ' ')))
+        .map((n) => `${n.tagName.toLowerCase()} ${[...n.attributes].map((a) => `${a.name}=${a.value}`.slice(0, 40)).join(' ')} | ${n.innerText.replace(/\s+/g, ' ').trim().slice(0, 40)}`).slice(0, 6));
+    const step = page.locator('.lab-panel').locator('button, [role=button], [role=tab], a').filter({hasText: /^\s*15\b|Personalize a watch|خصّص ساعة/}).last();
     facts.labStepFound = await step.count() > 0;
-    if (facts.labStepFound) { await step.click().catch(() => {}); await page.waitForTimeout(900); }
+    if (facts.labStepFound) { await step.click({timeout: 4000}).catch((e) => { facts.labClickFail = clip(e.message, 100); }); await page.waitForTimeout(1200); }
     facts.labStep = await page.evaluate(() => { const lab = document.querySelector('.lab-panel'); const current = lab?.querySelector('[aria-current], [aria-expanded=true], .is-current, [data-current]'); return {current: current ? current.innerText.replace(/\s+/g, ' ').trim().slice(0, 500) : null, panel: lab ? lab.innerText.replace(/\s+/g, ' ').slice(0, 1200) : null}; });
     facts.labUrl = page.url().replace(DEMO, '');
     await picture(page, 'L', 'd098-customize-lab', {screen: true});
@@ -1221,21 +1230,35 @@ if (['L399','L5103'].includes(LANDING)) await journey('L', 'demo-lab', async (pa
                 overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
                 covers: (() => {
                     const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+                    // Only the part of a target its scroll frames let show can be covered.
+                    const shown = (node) => {
+                        const r = node.getBoundingClientRect();
+                        let left = Math.max(r.left, 0), top = Math.max(r.top, 0), right = Math.min(r.right, innerWidth), bottom = Math.min(r.bottom, innerHeight);
+                        for (let up = node.parentElement; up && up !== document.documentElement; up = up.parentElement) {
+                            const style = getComputedStyle(up);
+                            if (/(auto|scroll|hidden|clip)/.test(style.overflowY + style.overflowX)) {
+                                const f = up.getBoundingClientRect();
+                                left = Math.max(left, f.left); top = Math.max(top, f.top); right = Math.min(right, f.right); bottom = Math.min(bottom, f.bottom);
+                            }
+                        }
+                        return right > left && bottom > top ? {left, top, right, bottom} : null;
+                    };
                     const lab = all('.lab-panel, .lab-bar, .lab-launcher').map((node) => [node.className.split(' ').find((name) => name.startsWith('lab-')), node.getBoundingClientRect()]);
                     const marks = [];
                     const targets = 'nav a, aside a, [role=menuitem], header a, header button, .discovery-listing, article, main a, main button, footer, footer a, footer p, footer small, main h1, main h2';
                     for (const [name, box] of lab) {
                         for (const node of all(targets)) {
                             if (node.closest('.lab-panel, .lab-bar, .lab-launcher') || node.querySelector('.lab-panel, .lab-bar, .lab-launcher')) continue;
-                            if (hit(box, node.getBoundingClientRect())) marks.push(`${name}>${node.tagName.toLowerCase()}:${(node.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30)}`);
+                            const part = shown(node);
+                            if (part && hit(box, part)) marks.push(`${name}>${node.tagName.toLowerCase()}:${(node.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30)}`);
                         }
                     }
                     return [...new Set(marks)].slice(0, 14);
                 })()};
         });
         const tag = LANDING === 'L5103' ? 'l5103' : 'l399';
-        const toEnd = async () => { await page.evaluate(() => { const box = document.querySelector('main'); window.scrollTo(0, document.documentElement.scrollHeight); if (box) box.scrollTop = box.scrollHeight; }); await page.waitForTimeout(900); };
-        const toTop = async () => { await page.evaluate(() => { const box = document.querySelector('main'); window.scrollTo(0, 0); if (box) box.scrollTop = 0; }); await page.waitForTimeout(600); };
+        const toEnd = async () => { await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); for (const box of document.querySelectorAll('main, .bt-shell-content')) box.scrollTop = box.scrollHeight; }); await page.waitForTimeout(900); };
+        const toTop = async () => { await page.evaluate(() => { window.scrollTo(0, 0); for (const box of document.querySelectorAll('main, .bt-shell-content')) box.scrollTop = 0; }); await page.waitForTimeout(600); };
         one.first = await look();
         await picture(page, 'L', `${tag}-demo-${name}`);
         if (LANDING === 'L5103') { await toEnd(); one.firstEnd = await look(); await picture(page, 'L', `${tag}-demo-${name}-end`); await toTop(); }
