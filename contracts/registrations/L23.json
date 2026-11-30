@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "lane": "L23",
+  "contracts": [
+    {
+      "namespace": "service.appointments.v1",
+      "path": "packages/contracts-service/appointments",
+      "fixtures": [
+        "packages/contracts-service/appointments/fixtures.json"
+      ]
+    }
+  ]
+}
