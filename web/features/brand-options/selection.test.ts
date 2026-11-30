@@ -36,6 +36,7 @@ vi.mock('@/registry-loader', () => ({hasRoute: () => false}));
 vi.mock('./api', () => ({optionsApi: {save: state.save}}));
 vi.mock('@/features/movement-option/view', () => ({default: () => null}));
 vi.mock('./configuration-review', () => ({default: () => null}));
+vi.mock('./watch-stage', () => ({default: () => null}));
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({}),
   useInfiniteQuery: () => ({data: {pages: [{items: []}]}}),
