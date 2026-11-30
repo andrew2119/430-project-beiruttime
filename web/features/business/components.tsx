@@ -121,6 +121,7 @@ export function Feedback({
     const api = error instanceof ApiError ? error : null;
     const message =
       api?.code === "private_evidence_required" ? t.photoRequired :
+      api?.code === "decision_required" ? t.decisionRequired :
       api?.status === 413 || api?.status === 415 ? t.photoRequired :
       api?.code === "invalid_credentials" ||
       api?.code === "reauthentication_required"
@@ -154,7 +155,6 @@ export function Feedback({
         {api?.status === 401 && api.code !== "invalid_credentials" && (
           <ButtonLink href={`/${locale}/account`}>{t.signin}</ButtonLink>
         )}
-        {api?.requestId && <bdi dir="ltr">{api.requestId}</bdi>}
         </State>
       </div>
     );

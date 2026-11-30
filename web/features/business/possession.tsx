@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useBusinessRead } from './reads';
-import { Button, ButtonLink, Card, Input, State, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Input, State } from '@beirut-time/ui/foundation';
 import type { Page } from '@contracts/contracts-identity/businesses/workspace_v2';
 import type { PossessionStep } from '@/features/identity/possession-view';
 import { useAccessContext } from '@/shell/access-context';
@@ -38,8 +38,8 @@ export function PossessionReviewControls({ review, refresh, onPending, onDenied 
   const path = reviewPath(review.listing_id);
   const verdicts = VERDICTS[review.state as keyof typeof VERDICTS] ?? [];
   return <Card>
-    <p>{t[review.state as 'pending'] ?? review.state} · {t.revision} {formatNumber(review.revision, locale)}</p>
-    <p>{t.possessionSeller}: <bdi>{review.seller_name ?? review.seller_id}</bdi> · {t.listingRevision} {formatNumber(review.listing_revision, locale)}</p>
+    <p>{t[review.state as 'pending'] ?? review.state}</p>
+    <p>{t.possessionSeller}: <bdi>{review.seller_name ?? review.seller_id}</bdi></p>
     {review.submitted_at && <p>{t.waitingSince}: <time dateTime={review.submitted_at}>{when(review.submitted_at, locale)}</time></p>}
     <p>{t.assignedTo}: {review.reviewer_id ? <bdi>{review.reviewer_name ?? review.reviewer_id}</bdi> : t.notAssigned}</p>
     {review.can_assign && <CommandForm disabled={busy} onPending={pending} onComplete={refresh} submit={(data, operation) => {
@@ -96,7 +96,7 @@ export function ListingPossession() {
           return <li key={item.listing_id}>
             <p><strong>{title ? [title.brand, title.model].filter(Boolean).join(' ') || t.untitledListing : t.untitledListing}</strong>
               {title?.reference && <> · <bdi>{title.reference}</bdi></>}</p>
-            <p>{t.possessionSeller}: <bdi>{item.seller_name ?? item.seller_id}</bdi> · {t.listingRevision} {formatNumber(item.listing_revision, locale)}</p>
+            <p>{t.possessionSeller}: <bdi>{item.seller_name ?? item.seller_id}</bdi></p>
             <p>{t.waitingSince}: <time dateTime={item.waiting_since}>{when(item.waiting_since, locale)}</time></p>
             <p>{t.assignedTo}: {item.reviewer_id ? <bdi>{item.reviewer_name ?? item.reviewer_id}</bdi> : t.notAssigned}</p>
             <Button disabled={busy} onClick={() => {setDenial(null);setSelection(item.listing_id);}}>{t.open}</Button>
