@@ -4,7 +4,7 @@ import { definePageRead } from '@/lib/page-speed/definition';
 import type { Order } from '@contracts/contracts-orders/allocation';
 import type { OrderRecord } from '@contracts/contracts-orders/journal/record';
 import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
-import type { ReceiptItem, Refund } from '@contracts/contracts-orders/journal/after-order';
+import type { Handover, HandoverItem, Payout, ReceiptItem, Refund, ReturnItem, ReturnRecord } from '@contracts/contracts-orders/journal/after-order';
 
 const root='/api/web/v1/orders/v1/orders';
 const selected=(organization:string)=>organization?`?organization_id=${encodeURIComponent(organization)}`:'';
@@ -28,4 +28,31 @@ export const receiptsRead=definePageRead({
 export const refundsRead=definePageRead({
   key:(scope:string)=>['order-refunds.v1',scope],warm:'open-only',fresh:0,
   ask:(signal:AbortSignal,scope:string)=>authenticatedRequest<{items:Refund[]}>(`${api}/refunds`,{signal,accessFingerprint:scope}),
+});
+export const payoutsRead=definePageRead({
+  key:(scope:string,organization:string)=>['order-payouts.v1',scope,organization],warm:'open-only',fresh:0,
+  ask:(signal:AbortSignal,scope:string,organization:string)=>authenticatedRequest<{items:Payout[]}>(`${api}/payouts${selected(organization)}`,{signal,accessFingerprint:scope}),
+});
+export const deliveriesRead=definePageRead({
+  key:(scope:string,organization:string)=>['order-deliveries.v1',scope,organization],warm:'open-only',fresh:0,
+  ask:(signal:AbortSignal,scope:string,organization:string)=>authenticatedRequest<{items:HandoverItem[]}>(`${api}/order-handovers${selected(organization)}`,{signal,accessFingerprint:scope}),
+});
+export const deliveryRead=definePageRead({
+  key:(scope:string,id:string,organization:string)=>['order-delivery.v1',scope,id,organization],warm:'open-only',fresh:0,
+  ask:(signal:AbortSignal,scope:string,id:string,organization:string)=>authenticatedRequest<Handover>(`${api}/order-handovers/${encodeURIComponent(id)}${selected(organization)}`,{signal,accessFingerprint:scope}),
+});
+const RECORDED={handover:['order-handovers','handovers'],receipt:['order-handovers','buyer-receipts'],return:['order-returns','receipts'],
+  request:['order-returns','requests'],decision:['order-returns','decisions']} as const;
+export function recordHandover(scope:string,id:string,organization:string,kind:keyof typeof RECORDED,body:string,key:string) {
+  const [record,path]=RECORDED[kind];
+  return authenticatedRequest<{state:string}>(`${api}/${record}/${encodeURIComponent(id)}/${path}${selected(organization)}`,
+    {method:'POST',body,headers:{'Content-Type':'application/json','Idempotency-Key':key},accessFingerprint:scope});
+}
+export const returnsRead=definePageRead({
+  key:(scope:string,organization:string)=>['order-returns.v1',scope,organization],warm:'open-only',fresh:0,
+  ask:(signal:AbortSignal,scope:string,organization:string)=>authenticatedRequest<{items:ReturnItem[]}>(`${api}/order-returns${selected(organization)}`,{signal,accessFingerprint:scope}),
+});
+export const returnRead=definePageRead({
+  key:(scope:string,id:string,organization:string)=>['order-return.v1',scope,id,organization],warm:'open-only',fresh:0,
+  ask:(signal:AbortSignal,scope:string,id:string,organization:string)=>authenticatedRequest<ReturnRecord>(`${api}/order-returns/${encodeURIComponent(id)}${selected(organization)}`,{signal,accessFingerprint:scope}),
 });
