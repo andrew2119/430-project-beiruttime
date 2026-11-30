@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { usePagedRead } from "@/lib/page-speed/read";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, State } from "@beirut-time/ui";
 import { LayoutDashboard, Plus } from "lucide-react";
@@ -10,6 +10,7 @@ import { useLocale } from "@/shell/locale-context";
 import { useAccessContext } from "@/shell/access-context";
 import { listingApiFor, scopedHref } from "./api";
 import { copy } from "./copy";
+import { sellerListingsPagesRead } from "./reads";
 import { Failure, ListingCards } from "./components";
 import { signInHref, useSession, useSessionState } from "@/features/identity/session";
 import { ButtonLink as SignInLink, State as SignInState } from "@beirut-time/ui/foundation";
@@ -65,13 +66,7 @@ function ListingIndex({
       alive.current = false;
     };
   }, []);
-  const query = useInfiniteQuery({
-    queryKey: ["listing-editor", fingerprint, organization],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => listingApi.list(pageParam),
-    getNextPageParam: (page) => page.next_cursor ?? undefined,
-    retry: false,
-  });
+  const query = usePagedRead(sellerListingsPagesRead(fingerprint, organization));
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   async function create() {
     setBusy(true);
