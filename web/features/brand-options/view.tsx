@@ -229,9 +229,9 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   // After a retry that fails again, say so, keep the retry and offer the pages that are open.
   const outage=failedRead&&failedRead.errorUpdateCount>1?<div role="alert"><State kind="error" title={t.outTitle} body={t.outBody}>
     {reference&&<p>{t.supportReference}: <BidiReference>{reference}</BidiReference></p>}
-    <Button variant="outline" onClick={retry}>{t.retry}</Button>
-    {hasRoute('/custom-requests')&&<ButtonLink variant="outline" href={`/${locale}/custom-requests`}>{t.privateRequests}</ButtonLink>}
-    <ButtonLink variant="outline" href={`/${locale}/services`}>{t.officialCare}</ButtonLink>
+    <Button raised variant="outline" onClick={retry}>{t.retry}</Button>
+    {hasRoute('/custom-requests')&&<ButtonLink chonk variant="outline" href={`/${locale}/custom-requests`}>{t.privateRequests}</ButtonLink>}
+    <ButtonLink chonk variant="outline" href={`/${locale}/services`}>{t.officialCare}</ButtonLink>
   </State></div>:null;
   // With no brand to choose and no saved design, the form below would have nothing to work with.
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
@@ -244,7 +244,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         <p className="eyebrow">{t.emptyEyebrow}</p><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p>
         <h3>{t.emptyPartsTitle}</h3><ul className="bo-parts">{EXPLAINED_PARTS.map(component=><li key={component}>{l.parts[component]}</li>)}</ul>
         <h3>{t.emptyStepsTitle}</h3><ol>{l.emptySteps.map(step=><li key={step}>{step}</li>)}</ol>
-        <div className="bo-actions"><ButtonLink href={`/${locale}/watches`}>{t.browse}</ButtonLink></div>
+        <div className="bo-actions"><ButtonLink chonk href={`/${locale}/watches`}>{t.browse}</ButtonLink></div>
       </Card>
     </div>
   </PageLayout>;
@@ -270,16 +270,16 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           </section>}
           {engravingBrands.filter(item=>item.organization_id!==brand).map(item=><div key={item.organization_id} className="bo-brand-line">
             <div><p><strong><bdi>{item.name[locale]}</bdi></strong> · {t.engravingLine}</p><BusinessNote name={item.name[locale]}/></div>
-            <Button variant="outline" disabled={busy||!!ack} onClick={()=>{setBrand(item.organization_id);setBase('');setCaliber('');setPicks({});setTyped({});updateUrl('',item.organization_id);updateBindings('','');}}>{t.engravingOpen}</Button>
+            <Button raised variant="outline" disabled={busy||!!ack} onClick={()=>{setBrand(item.organization_id);setBase('');setCaliber('');setPicks({});setTyped({});updateUrl('',item.organization_id);updateBindings('','');}}>{t.engravingOpen}</Button>
           </div>)}
-          {brandQuery.hasNextPage&&<Button variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
+          {brandQuery.hasNextPage&&<Button raised variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
           {catalogQuery.data?.brand.sample&&!engravingBrand&&<p className="notice">{t.sample}</p>}
           {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
-          {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button variant="outline" onClick={retry}>{t.retry}</Button></div>)}
+          {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={retry}>{t.retry}</Button></div>)}
           {noBrandOffers&&<p className="notice">{t.noBrands}</p>}
           {awaiting.length>0&&<div className="bo-awaiting">
             {awaiting.map(item=><p key={item.id} className="notice"><span>{beforeName}<bdi>{businessLabel(item.public_name,locale)}</bdi>{afterName}</span></p>)}
-            <ButtonLink variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
+            <ButtonLink chonk variant="outline" href={`/${locale}/business`}>{t.allBusinesses}</ButtonLink>
           </div>}
           {!base||!caliber?((!!brand||!!listedBrands.length)&&<p className="bo-empty">{t.noSelection}</p>):!activePart?(!catalogQuery.isLoading&&<p className="bo-empty">{t.empty}</p>):<>
             <div className="bo-categories" inert={busy}><Segmented label={t.chooseCategory} value={activePart} locale={locale} onValueChange={value=>{setPart(value as Component);setMessage('');}} options={parts.map(value=>({value,label:l.parts[value]}))}/></div>
@@ -313,15 +313,15 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
             <p className="bo-total"><span>{t.priceChange}</span><strong>{totalText}</strong></p>
             <p className="bo-note">{t.priceBase}{partlyQuoted&&<> {t.priceQuoted}</>}</p></>:<p className="bo-note">{t.summaryEmpty}</p>}
           {identityPending&&<p className="bo-feedback" role="status">{t.loadingSaved}</p>}
-          {!!identityError&&<div className="notice" role="alert"><p>{t.identityUnavailable}</p><Button variant="outline" onClick={retryIdentity}>{t.retry}</Button></div>}
-          {!fingerprint&&!identityPending&&!identityError&&<div className="bo-signin"><ButtonLink href={signInHref('/customize'+(returnQuery.size?'?'+returnQuery:''),locale)}>{t.signIn}</ButtonLink><p>{t.signInBody}</p></div>}
+          {!!identityError&&<div className="notice" role="alert"><p>{t.identityUnavailable}</p><Button raised variant="outline" onClick={retryIdentity}>{t.retry}</Button></div>}
+          {!fingerprint&&!identityPending&&!identityError&&<div className="bo-signin"><ButtonLink chonk href={signInHref('/customize'+(returnQuery.size?'?'+returnQuery:''),locale)}>{t.signIn}</ButtonLink><p>{t.signInBody}</p></div>}
           {fingerprint&&<div className="bo-actions"><Button chonk disabled={!unsaved.length||busy} onClick={()=>void save()}>{busy?t.saving:t.save}</Button>
-            {(!!unsaved.length||!!Object.keys(typed).length)&&<Button variant="outline" disabled={busy} onClick={()=>{setPicks({});setTyped({});setMessage('');}}>{t.clear}</Button>}
-            {(ack||configurationId)&&<Button variant="outline" disabled={busy} onClick={startNew}>{t.new}</Button>}</div>}
+            {(!!unsaved.length||!!Object.keys(typed).length)&&<Button raised variant="outline" disabled={busy} onClick={()=>{setPicks({});setTyped({});setMessage('');}}>{t.clear}</Button>}
+            {(ack||configurationId)&&<Button raised variant="outline" disabled={busy} onClick={startNew}>{t.new}</Button>}</div>}
           <div aria-live="polite" role="status" className="bo-feedback">{busy?t.pending:reconciled&&!unsaved.length?t.saved:message}</div>
           {activeError&&<div role="alert" className="notice"><p>{errorCopy(activeError,t)}</p>
-            <Button variant="outline" disabled={busy} onClick={()=>{setFailure(null);void catalogQuery.refetch();void savedQuery.refetch();if(configurationId)void configurationQuery.refetch();}}>{t.refresh}</Button></div>}
-          {ack&&hasRoute('/custom-requests')&&(requestable?<ButtonLink variant="outline" href={`/${locale}/custom-requests?configuration=${ack.id}&revision=${ack.revision}`}>{t.next}</ButtonLink>:<p className="bo-note">{t.requestLimit}</p>)}
+            <Button raised variant="outline" disabled={busy} onClick={()=>{setFailure(null);void catalogQuery.refetch();void savedQuery.refetch();if(configurationId)void configurationQuery.refetch();}}>{t.refresh}</Button></div>}
+          {ack&&hasRoute('/custom-requests')&&(requestable?<ButtonLink chonk variant="outline" href={`/${locale}/custom-requests?configuration=${ack.id}&revision=${ack.revision}`}>{t.next}</ButtonLink>:<p className="bo-note">{t.requestLimit}</p>)}
           {!!savedQuery.data?.items.length&&<div className="bo-resume"><Label htmlFor="bo-resume">{t.resume}</Label><input type="hidden" name="saved_configuration" value={configurationId}/><Select id="bo-resume" value={configurationId} disabled={busy} onValueChange={value=>{setBrand(brand);setBase(base);setCaliber(caliber);setConfigurationId(value);setPicks({});setFailure(null);setOperation(null);updateUrl(value,'');}} options={savedQuery.data.items.map((c,index)=>({value:c.id,label:`${c.base_model} · ${t.design} ${index+1}`}))}/></div>}
         </Card>
       </div>
@@ -358,7 +358,7 @@ function PrivateReference({configurationId,referenceId,label,failureLabel,retryL
       .catch(()=>{if(!abort.signal.aborted)setResult({key:requestKey,url:'',failed:true});});
     return close;
   },[configurationId,referenceId,token,requestKey]);
-  if(current?.failed)return <div><p role="status">{failureLabel}</p><Button variant="outline" onClick={()=>setAttempt(prior=>prior+1)}>{retryLabel}</Button></div>;
+  if(current?.failed)return <div><p role="status">{failureLabel}</p><Button raised variant="outline" onClick={()=>setAttempt(prior=>prior+1)}>{retryLabel}</Button></div>;
   // Memory-only private data must never enter the public image optimizer.
   return current?.url?<Image unoptimized src={current.url} alt={label} width={120} height={120} onError={()=>setResult({key:requestKey,url:'',failed:true})}/>:<Skeleton role="status" aria-label={label} aria-hidden={false}/>;
 }

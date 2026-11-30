@@ -44,7 +44,6 @@
         "root-import": 1
       },
       "web/features/brand-options/view.tsx": {
-        "clickable-box": 1,
         "root-import": 1
       },
       "web/features/buy-now/watch-slot.tsx": {
