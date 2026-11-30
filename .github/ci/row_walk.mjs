@@ -811,8 +811,9 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L5103';
-const LPAGES = LANDING === 'D098' ? [] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LANDING = 'L435';
+const RELOOK = ['L5103', 'L435'].includes(LANDING);
+const LPAGES = LANDING === 'D098' ? [] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -847,7 +848,8 @@ for (const [name, path] of LPAGES) {
         const errors = [], bad = [];
         page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
         page.on('console', (message) => { if (message.type() === 'error') errors.push(clip(message.text(), 160)); });
-        const renewals = [];
+        const renewals = [], reads = [];
+        page.on('request', (request) => { const url = request.url(); if (['fetch', 'xhr'].includes(request.resourceType()) && /[0-9a-f]{8}-[0-9a-f]{4}-/.test(url)) reads.push(url.replace(origin, '').split('?')[0].slice(0, 110)); });
         page.on('response', (response) => {
             const url = response.url();
             if (url.includes(RENEWAL)) renewals.push(response.status());
@@ -869,6 +871,7 @@ for (const [name, path] of LPAGES) {
         facts.errors = [...new Set(errors)].slice(0, 8);
         facts.bad = [...new Set(bad)].slice(0, 12);
         facts.renewals = renewals;
+        if (LANDING === 'L435') { await page.waitForTimeout(2000); facts.reads = Object.entries(reads.reduce((m, u) => ({...m, [u]: (m[u] || 0) + 1}), {})).slice(0, 14); facts.names = await page.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3')].map((n) => n.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 10)); }
         facts.dir = await page.evaluate(() => document.documentElement.dir);
         facts.start = clip(await text(page), 240);
         facts.lab = await page.evaluate(() => {
@@ -1069,7 +1072,7 @@ for (const [name, path] of LPAGES) {
 
 // Demo Personalize with the Lab on (guest, no key): the turnable watch with the chosen parts and
 // engraving, the parts, engraving and prices, and what the Lab's Personalize step says.
-if (['D098', 'L5103'].includes(LANDING)) await journey('L', 'demo-personalize', async (page, all) => {
+if (LANDING === 'D098' || RELOOK) await journey('L', 'demo-personalize', async (page, all) => {
     const facts = all['demo-personalize'] = {};
     const errors = [], bad = [];
     page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 200)));
@@ -1197,7 +1200,7 @@ if (LANDING === 'L426') for (const [name, path] of [['watches', '/watches'], ['h
 });
 
 // The Lab (pull 399) must answer nowhere on live: no route of its own and nothing that names it.
-if (['L399','L5103'].includes(LANDING)) await journey('L', 'lab-routes', async (page, all) => {
+if (LANDING === 'L399' || RELOOK) await journey('L', 'lab-routes', async (page, all) => {
     const facts = all['lab-routes'] = {};
     for (const path of ['/lab', `/${language}/lab`, `/${language}/demo-lab`, '/api/lab', '/api/web/v1/lab', `/${language}/sample-tabs`]) {
         const response = await page.request.get(origin + path, {maxRedirects: 0, failOnStatusCode: false}).catch(() => null);
@@ -1207,7 +1210,7 @@ if (['L399','L5103'].includes(LANDING)) await journey('L', 'lab-routes', async (
 });
 
 // The Lab on the demo as a guest without the professor link (the kit key is never used here).
-if (['L399','L5103'].includes(LANDING)) await journey('L', 'demo-lab', async (page, all) => {
+if (LANDING === 'L399' || RELOOK) await journey('L', 'demo-lab', async (page, all) => {
     const facts = all['demo-lab'] = {};
     const errors = [];
     page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
@@ -1256,18 +1259,18 @@ if (['L399','L5103'].includes(LANDING)) await journey('L', 'demo-lab', async (pa
                     return [...new Set(marks)].slice(0, 14);
                 })()};
         });
-        const tag = LANDING === 'L5103' ? 'l5103' : 'l399';
+        const tag = RELOOK ? 'l5103' : 'l399';
         const toEnd = async () => { await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); for (const box of document.querySelectorAll('main, .bt-shell-content')) box.scrollTop = box.scrollHeight; }); await page.waitForTimeout(900); };
         const toTop = async () => { await page.evaluate(() => { window.scrollTo(0, 0); for (const box of document.querySelectorAll('main, .bt-shell-content')) box.scrollTop = 0; }); await page.waitForTimeout(600); };
         one.first = await look();
         await picture(page, 'L', `${tag}-demo-${name}`);
-        if (LANDING === 'L5103') { await toEnd(); one.firstEnd = await look(); await picture(page, 'L', `${tag}-demo-${name}-end`); await toTop(); }
+        if (RELOOK) { await toEnd(); one.firstEnd = await look(); await picture(page, 'L', `${tag}-demo-${name}-end`); await toTop(); }
         if (one.first.launcher && !one.first.bar) {
             await page.locator('.lab-launcher').first().click();
             await page.waitForTimeout(800);
             one.opened = await look();
             await picture(page, 'L', `${tag}-demo-${name}-open`);
-            if (LANDING === 'L5103') { await toEnd(); one.openedEnd = await look(); await picture(page, 'L', `${tag}-demo-${name}-open-end`); }
+            if (RELOOK) { await toEnd(); one.openedEnd = await look(); await picture(page, 'L', `${tag}-demo-${name}-open-end`); }
         }
     }
     facts.errors = [...new Set(errors)].slice(0, 6);
