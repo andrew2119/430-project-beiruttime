@@ -40,8 +40,8 @@ export function Button({children, className, variant = 'default', size = 'defaul
   return <span className="bt-button-reasoned">{button}{explained ? <span id={reasonId} className="bt-button-reason">{reason}</span> : null}</span>;
 }
 
-export function ButtonLink({href, children, className, variant = 'default', size = 'default', raised = false, disabled = false, prefetch, onClick, 'aria-current': current, 'aria-label': label}: {href:string; children:ReactNode; className?:string; variant?:ButtonVariant; size?:ButtonSize; raised?:boolean; disabled?:boolean; prefetch?:boolean; onClick?:MouseEventHandler<HTMLAnchorElement>; 'aria-current'?:'page'|'location'; 'aria-label'?:string}) {
-  return <Link href={href} prefetch={disabled ? false : prefetch} aria-current={current} aria-label={label} aria-disabled={disabled || undefined} tabIndex={disabled ? -1 : undefined}
+export function ButtonLink({href, children, className, variant = 'default', size = 'default', raised = false, disabled = false, prefetch, target, rel, onClick, 'aria-current': current, 'aria-label': label}: {href:string; children:ReactNode; className?:string; variant?:ButtonVariant; size?:ButtonSize; raised?:boolean; disabled?:boolean; prefetch?:boolean; target?:'_blank'; rel?:string; onClick?:MouseEventHandler<HTMLAnchorElement>; 'aria-current'?:'page'|'location'; 'aria-label'?:string}) {
+  return <Link href={href} prefetch={disabled ? false : prefetch} target={target} rel={rel} aria-current={current} aria-label={label} aria-disabled={disabled || undefined} tabIndex={disabled ? -1 : undefined}
     data-variant={variant} data-size={size} className={cn(raised ? 'bt-button bt-raised' : 'bt-button bt-pressable', className)} data-raised={raised ? '' : undefined}
     onClick={event => {if (disabled) event.preventDefault(); else onClick?.(event);}}
     onPointerDown={event => markMotionInput(event.currentTarget, 'pointer')}
