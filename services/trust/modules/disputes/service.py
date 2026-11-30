@@ -64,10 +64,14 @@ def closing(source):
 def role_of(caller, source, assignment):
     if caller.actor_id == source.buyer_id:
         return 'buyer'
-    if caller.actor_id == source.seller_id:
-        return 'seller'
-    if source.organization_id and source.organization_id in caller.organizations:
+    if not source.organization_id:
+        if caller.actor_id == source.seller_id:
+            return 'seller'
+    elif source.organization_id in caller.organizations:
         return 'responder' if source.organization_id in caller.answers else None
+    elif caller.actor_id == source.seller_id:
+        # Listed by someone who has since left the business.
+        return None
     if assignment and assignment['reviewer_id'] == caller.actor_id and REVIEW in caller.permissions:
         return 'reviewer'
     return None
@@ -425,14 +429,18 @@ class Disputes:
             rows = await tx.fetch(
                 'SELECT c.body, c.updated_at, c.buyer_id, c.seller_id, c.organization_id, a.reviewer_id'
                 ' FROM l18_dispute_cases c LEFT JOIN l18_dispute_assignments a USING (subject_id)'
-                ' WHERE c.buyer_id=$1 OR c.seller_id=$1 OR c.organization_id = ANY($2::text[])'
-                ' OR (a.reviewer_id=$1 AND $3)'
-                ' ORDER BY c.updated_at DESC, c.subject_id LIMIT 51 OFFSET $4',
-                caller.actor_id, organizations, REVIEW in caller.permissions, offset)
+                ' WHERE c.buyer_id=$1 OR (c.organization_id IS NULL AND c.seller_id=$1)'
+                ' OR c.organization_id = ANY($2::text[])'
+                ' OR (a.reviewer_id=$1 AND $3 AND (c.organization_id IS NULL'
+                ' OR (c.seller_id<>$1 AND NOT c.organization_id = ANY($4::text[]))))'
+                ' ORDER BY c.updated_at DESC, c.subject_id LIMIT 51 OFFSET $5',
+                caller.actor_id, organizations, REVIEW in caller.permissions, sorted(caller.organizations), offset)
         items = []
         for row in rows[:50]:
-            role = ('buyer' if row['buyer_id'] == caller.actor_id else 'seller' if row['seller_id'] == caller.actor_id
-                    else 'responder' if row['organization_id'] in caller.answers else 'reviewer')
+            role = ('buyer' if row['buyer_id'] == caller.actor_id
+                    else 'responder' if row['organization_id'] in caller.answers
+                    else 'seller' if row['organization_id'] is None and row['seller_id'] == caller.actor_id
+                    else 'reviewer')
             items.append(self.summary(row, role, row['reviewer_id'] is not None))
         return {'schema_version': 'disputes.v1', 'items': items, 'next_offset': offset + 50 if len(rows) > 50 else None}
 

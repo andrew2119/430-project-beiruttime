@@ -34,6 +34,7 @@ class Peers:
         self.received = datetime.now(timezone.utc) - timedelta(hours=2)
         self.answers = {'open': 'confirmed', 'refund': 'confirmed', 'release': 'confirmed'}
         self.applied = []
+        self.joined = set()
 
     def source(self):
         return {'subject_id': self.order, 'watch_id': self.watch, 'watch_title': 'Rolex Datejust 36',
@@ -50,7 +51,7 @@ class Peers:
             reviewer = who in (str(REVIEWER), str(MEMBER_REVIEWER))
             allowed = ['business.records.read'] if who == str(RESPONDER) else []
             grants = [OrganizationGrant(organization_id=ORGANIZATION, roles=['member'], permissions=allowed)] \
-                if who in (str(RESPONDER), str(MEMBER_REVIEWER)) else []
+                if who in (str(RESPONDER), str(MEMBER_REVIEWER)) or who in self.joined else []
             principal = CurrentPrincipal(actor=Actor(subject_id=who, session_id='test'), roles=[],
                                          permissions=['disputes.review'] if reviewer else [],
                                          organizations=[g.organization_id for g in grants], organization_grants=grants)
@@ -162,12 +163,20 @@ async def test_buyer_opens_seller_answers_and_an_independent_reviewer_refunds_th
     assert (await client.get(BASE, headers=auth(MEMBER_REVIEWER))).json()['items'] == []
     assert (await client.get(f'{BASE}/queue', headers=auth(MEMBER_REVIEWER))).json()['items'] == []
     assert (await client.post(f'{BASE}/{peers.order}/claim', headers=auth(MEMBER_REVIEWER))).status_code == 403
+    # The staff member who listed the watch has left the business: no case in the list and none to open.
+    assert (await client.get(BASE, headers=auth(SELLER))).json()['items'] == []
+    assert (await client.get(f'{BASE}/{peers.order}/context', headers=auth(SELLER))).status_code == 403
     queued = (await client.get(f'{BASE}/queue', headers=auth(REVIEWER))).json()['items']
     assert [(item['state'], item['reviewer_assigned']) for item in queued] == [('responded', False)]
     claimed = await client.post(f'{BASE}/{peers.order}/claim', headers=auth(REVIEWER))
     assert claimed.status_code == 200, claimed.text
     review = claimed.json()
     assert (review['role'], review['actions'], review['assignment_revision']) == ('reviewer', ['refund', 'release'], 1)
+    # A reviewer who then joins the selling business stops seeing the case.
+    peers.joined.add(str(REVIEWER))
+    assert (await client.get(BASE, headers=auth(REVIEWER))).json()['items'] == []
+    peers.joined.clear()
+    assert len((await client.get(BASE, headers=auth(REVIEWER))).json()['items']) == 1
     assert review['case']['reason'].startswith('The bracelet') and review['case']['response']['by'] == 'responder'
     shown = await client.get(f'{BASE}/evidence/{peers.order}/{staged["reference"]}', headers=auth(REVIEWER))
     assert shown.status_code == 200 and shown.json()['media_type'] == 'application/pdf'
