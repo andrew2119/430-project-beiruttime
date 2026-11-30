@@ -5,7 +5,7 @@ import { Button } from '@beirut-time/ui/foundation';
 import type { NavEntry, Role } from '@/registry-types';
 import type { Locale } from '@/lib/i18n';
 import { useAccessContext } from '@/shell/access-context';
-import { useSession } from '@/features/identity/session';
+import { useSession, useSessionState } from '@/features/identity/session';
 import { request } from '@/lib/api/client';
 import type { Session } from '@contracts/contracts-identity/accounts';
 import type { OfficialBusiness } from '@contracts/contracts-identity/businesses';
@@ -19,8 +19,9 @@ const DOCK_SIZE = 3;
 function permitted(entries:NavEntry[],roles:readonly Role[]) {
   return entries.filter(entry=>!FOOTER_IDS.includes(entry.id) && entry.roles.some(role=>role === 'public' || roles.includes(role)));
 }
-/** Pages with no row of their own, and the row each one is part of. */
-const PART_OF: readonly (readonly [string,string])[] = [['/care','/services'],['/passports','/watches'],['/sellers','/watches'],['/questions','/watches'],['/cancellations','/checkout'],['/seller/lifecycle','/seller/listings'],['/seller/payout-recipient','/seller/dashboard'],['/operations','/operations/dashboard'],['/help','/about']];
+/** Pages with no row of their own, and the row each one is part of. Where a
+ * page names several, the first row the person has wins. */
+const PART_OF: readonly (readonly [string,string])[] = [['/care','/services'],['/passports','/watches'],['/sellers','/watches'],['/questions','/watches'],['/cancellations','/checkout'],['/seller/lifecycle','/seller/listings'],['/seller/payout-recipient','/seller/dashboard'],['/operations','/operations/dashboard'],['/help','/about'],['/sell','/operations/dashboard'],['/sell','/seller/listings'],['/sell','/seller/verification']];
 const under = (path:string,address:string) => path === address || path.startsWith(`${address}/`);
 /** The one row a page belongs to: its own address, else the most specific row
  * whose address it sits under, else the row it is part of. It returns the row
@@ -28,13 +29,13 @@ const under = (path:string,address:string) => path === address || path.startsWit
 export function currentRow<Row extends {href:string}>(rows:readonly Row[],path:string):Row|undefined {
   const here = shellPath(path);
   const closest = (target:string) => rows.filter(row=>row.href === target || (row.href !== '/' && under(target,row.href))).sort((a,b)=>b.href.length - a.href.length)[0];
-  const parent = PART_OF.find(([address])=>under(here,address))?.[1];
-  return closest(here) ?? (parent ? closest(parent) : undefined);
+  const parents = PART_OF.filter(([address])=>under(here,address)).map(([,row])=>row);
+  return closest(here) ?? parents.map(closest).find(row=>row !== undefined);
 }
 function iconFor(entry:NavEntry):NavigationDestination {return entry.id in navigationIcons ? entry.id as NavigationDestination : 'account';}
 const GROUP_COPY = {
-  en:{buying:'My buying',business:'My business',personal:'Personal',overview:'Overview',stock:'Stock',colleagues:'Colleagues',work:'Workshop intake',quotes:'Quotes',inbox:'Inbox',help:'Help',apply:'Apply to sell privately'},
-  ar:{buying:'مشترياتي',business:'نشاطي التجاري',personal:'شخصي',overview:'نظرة عامة',stock:'المخزون',colleagues:'الزملاء',work:'استلام الورشة',quotes:'عروض الأسعار',inbox:'الصندوق',help:'المساعدة',apply:'قدّم طلبًا للبيع الفردي'},
+  en:{buying:'My buying',business:'My business',personal:'Personal',overview:'Overview',stock:'Stock',colleagues:'Colleagues',work:'Workshop intake',quotes:'Quotes',inbox:'Inbox',help:'Help',apply:'Apply to sell privately',sell:'Sell your watch'},
+  ar:{buying:'مشترياتي',business:'نشاطي التجاري',personal:'شخصي',overview:'نظرة عامة',stock:'المخزون',colleagues:'الزملاء',work:'استلام الورشة',quotes:'عروض الأسعار',inbox:'الصندوق',help:'المساعدة',apply:'قدّم طلبًا للبيع الفردي',sell:'بِع ساعتك'},
 } as const;
 /** What the person buys with first: their notices, their buying and their reservations. */
 const BUYING_FIRST = ['private-inbox','buyer-workspace','l08-checkout'];
@@ -67,8 +68,9 @@ export function useBusinessName(selected:string|null = null):string|null {
 /** The sidebar by role: Operations first for operators, then My buying for
  * everyone signed in, My business for dealer and brand members, Selling once
  * the person may sell (one Apply to sell privately row before that), Personal
- * for business accounts, and the marketplace with Help for everyone. */
-export function navigationGroups(entries:NavEntry[],roles:readonly Role[],locale:Locale,business:string|null):NavigationGroup[] {
+ * for business accounts, and the marketplace with Help for everyone. A guest,
+ * once the session has answered, also finds Sell your watch there. */
+export function navigationGroups(entries:NavEntry[],roles:readonly Role[],locale:Locale,business:string|null,guest = false):NavigationGroup[] {
   const t = SHELL_COPY[locale], c = GROUP_COPY[locale], has = (role:Role)=>roles.includes(role);
   const member = has('dealer') || has('brand'), seller = has('private_seller'), signedIn = roles.some(role=>role !== 'public');
   const allowed = permitted(entries,roles), used = new Set<string>();
@@ -92,7 +94,8 @@ export function navigationGroups(entries:NavEntry[],roles:readonly Role[],locale
   if (apply.length) used.add('private-verification');
   const selling = seller || member ? take(allowed.filter(entry=>entry.area === 'seller')) : [];
   const personal = [...take(allowed.filter(entry=>entry.area === 'account')),...apply];
-  const market = [...take(allowed.filter(entry=>entry.area === 'storefront')),{key:'help',href:'/help',label:c.help,icon:'about'} satisfies NavigationRow];
+  const sell:NavigationRow[] = guest ? [{key:'sell-your-watch',href:'/sell',label:c.sell,icon:'seller-listings'}] : [];
+  const market = [...take(allowed.filter(entry=>entry.area === 'storefront')),...sell,{key:'help',href:'/help',label:c.help,icon:'about'} satisfies NavigationRow];
   const groups:NavigationGroup[] = [
     {key:'operator',label:t.operations,rows:operator},
     {key:'buying',label:c.buying,rows:member ? buying : [...buying,...personal]},
@@ -104,8 +107,8 @@ export function navigationGroups(entries:NavEntry[],roles:readonly Role[],locale
   return groups.filter(group=>group.rows.length);
 }
 export function ShellNavigation({entries,locale,path}: {entries:NavEntry[];locale:Locale;path:string}) {
-  const access = useAccessContext(), t = SHELL_COPY[locale], business = useBusinessName();
-  const groups = navigationGroups(entries,access.roles,locale,business), current = currentRow(groups.flatMap(group=>group.rows),path);
+  const access = useAccessContext(), t = SHELL_COPY[locale], business = useBusinessName(), guest = useSessionState() === 'signed-out';
+  const groups = navigationGroups(entries,access.roles,locale,business,guest), current = currentRow(groups.flatMap(group=>group.rows),path);
   return <nav className="bt-shell-navigation" aria-label={t.navigation} data-bt-glance="">{groups.map(group=><section key={group.key} className="bt-navigation-group" aria-label={group.label} data-group={group.key}><h2 className="bt-navigation-heading">{group.key === 'business' ? <bdi>{group.label}</bdi> : group.label}</h2><div className="bt-navigation-rows">{group.rows.map(row=><DestinationLink key={row.key} href={`/${locale}${row.href}`} label={row.label} icon={row.icon} active={current === row} path={path}/>)}</div></section>)}</nav>;
 }
 /** The phone's collapsed navigation: the first permitted dock destinations and

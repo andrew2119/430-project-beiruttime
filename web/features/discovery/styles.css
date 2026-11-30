@@ -7,6 +7,9 @@
 .discovery-filter-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ds-gap-row); padding-block:var(--ds-gap-row); }
 .discovery-full-row { grid-column:1/-1; }
 .discovery-help { font-size:var(--ds-control-text); color:var(--muted-foreground); }
+/* A seller's way in shares the visitor card's title row, so the first watch stays in view on a phone. */
+.discovery-guest-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; column-gap:var(--ds-gap-cluster); }
+.discovery-guest-head a { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); font-size:var(--ds-control-text); }
 /* The buying steps are links to tap: each fills its cell at the touch target, two or more to a row. */
 .discovery-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); column-gap:var(--ds-gap-cluster); }
 .discovery-steps a { display:flex; align-items:center; min-block-size:var(--ds-hit-target); font-size:var(--ds-control-text); }
