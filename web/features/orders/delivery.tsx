@@ -22,7 +22,7 @@ export default function DeliveryPage({id,organization}:{id:string;organization:s
 }
 function Delivery({scope,id,organization}:{scope:string;id:string;organization:string}) {
   const locale=useLocale(),t=copy[locale],a=afterCopy[locale],read=usePageRead(deliveryRead(scope,id,organization));
-  const name=useWatchName(read.data?.listing_id);
+  const name=useWatchName(read.data?.listing_id,{scope,organization,id});
   const current=read.isFetchedAfterMount?read.data:undefined;
   // A refusal ends the page, whatever was read before.
   const refused=read.error instanceof ApiError&&[401,403,404].includes(read.error.status);

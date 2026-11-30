@@ -188,7 +188,7 @@ function AccountContent({initialMode, session, sessionState, revokeFailed, revok
         {revokeFailed&&<div className="account-feedback" role="alert"><p>{t.logoutFailed}</p><Button raised disabled={pending || revoking} onClick={logout}>{t.signout}</Button></div>}
       </div></Card>
       {session&&<SecurityCard><form method="post" onSubmit={password} className="account-form"><input type="hidden" autoComplete="username" value={session.account.email} readOnly/><Input label={t.currentPassword} type="password" name="current_password" autoComplete="current-password" required/><Input label={t.newPassword} type="password" name="new_password" autoComplete="new-password" hint={t.passwordHint} required/><Button raised type="submit" disabled={pending}>{pending?t.working:t.resetSubmit}</Button></form></SecurityCard>}
-      {session&&<section id="contact-details" aria-labelledby="contact-details-title" className="account-stack"><h2 id="contact-details-title">{t.contactsTitle}</h2><p className="identity-muted">{t.contactsIntro}</p><ContactDetailsPanel/></section>}
+      {session&&<ContactSection/>}
     </div><aside className="account-stack">{session&&<Card><p className="eyebrow">{t.privacy}</p><h2>{t.privateSelling}</h2><p>{t.privateIntro}</p><p>{t.privacyBody}</p></Card>}{!session&&<p><Link className={textLink} href={`/${locale}/account/data`}>{t.yourData}</Link></p>}<div className="identity-demo">{t.demo}</div></aside></div>
   </PageBody></PageFrame>;
 }
@@ -203,22 +203,35 @@ function SellerOffer({ fingerprint }: { fingerprint: string }) {
   return <>{approved && <StatusBadge tone="success">{t.approved}</StatusBadge>}<ButtonLink raised variant={data ? 'default' : 'outline'} href={`/${locale}${approved ? '/seller/dashboard' : '/seller/verification'}`}>{approved ? t.openWorkspace : data ? t.apply : t.privateSelling}</ButtonLink></>;
 }
 
+/** Brings the reader to the part of this page their address names. Such a part is drawn after the
+ * session is restored, later than the browser's own jump to the address. */
+function useArrival(id: string, arrive?: () => void) {
+  const opening = useRef(arrive);
+  useEffect(()=>{
+    if(window.location.hash !== `#${id}`) return;
+    let alive = true;
+    queueMicrotask(()=>{
+      if(!alive) return;
+      opening.current?.();
+      // A reader who acted while this page was arriving keeps their place.
+      if(!document.documentElement?.hasAttribute('data-reader-moved')) document.getElementById(id)?.scrollIntoView?.();
+    });
+    return ()=>{alive = false;};
+  },[id]);
+}
+
+/** My contact details, which other pages link to by its address. */
+function ContactSection() {
+  const { t } = useIdentityCopy();
+  useArrival('contact-details');
+  return <section id="contact-details" aria-labelledby="contact-details-title" className="account-stack"><h2 id="contact-details-title">{t.contactsTitle}</h2><p className="identity-muted">{t.contactsIntro}</p><ContactDetailsPanel/></section>;
+}
+
 /** Security: the two-factor page link and the change-password form behind its own button. */
 function SecurityCard({ children }: { children: ReactNode }) {
   const { locale, t } = useIdentityCopy();
   const [open, setOpen] = useState(false);
-  useEffect(()=>{
-    if(window.location.hash !== '#change-password') return;
-    let alive = true;
-    // The form is drawn after the session is restored, later than the browser's own jump to the address.
-    queueMicrotask(()=>{
-      if(!alive) return;
-      setOpen(true);
-      // A reader who acted while this page was arriving keeps their place.
-      if(!document.documentElement?.hasAttribute('data-reader-moved')) document.getElementById('change-password')?.scrollIntoView?.();
-    });
-    return ()=>{alive = false;};
-  },[]);
+  useArrival('change-password', ()=>setOpen(true));
   return <section id="security" aria-labelledby="security-title"><Card><h2 id="security-title">{t.security}</h2>
     <p><Link className={textLink} href={`/${locale}/account/security`}>{t.twoFactor}</Link></p>
     <div id="change-password"><Fold raised label={t.changePassword} open={open} onOpenChange={setOpen}>{children}</Fold></div>

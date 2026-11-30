@@ -106,7 +106,7 @@
   "approved": "مقبول",
   "rejected": "مرفوض",
   "correction": "تصحيح مطلوب",
-  "assigned": "معيّن",
+  "assigned": "تم إسناد مراجع",
   "verdict": "تسجيل قرار معلّل",
   "decision": "القرار",
   "reload": "إعادة تحميل السجلات الحالية",
@@ -119,6 +119,7 @@
   "operationHelp": "تبقى النتيجة غير المؤكدة قيد الانتظار. استعد هذا الإجراء نفسه أو أعد محاولته. أعد تحميل الحقائق الحالية قبل بدء إجراء مختلف.",
   "recoverAction": "استعادة النتيجة",
   "newAction": "بدء إجراء آخر",
+  "savedHelp": "تم الحفظ. ابدأ إجراءً آخر عندما تكون جاهزًا.",
   "responsible": "الشخص المسؤول",
   "followUp": "موعد المتابعة",
   "listingProof": "إثبات حيازة الإعلان",
@@ -197,5 +198,9 @@
   "businessNameUnavailable": "اسم النشاط التجاري غير متاح",
   "businessNamesFailed": "تعذر تحميل أسماء الأنشطة التجارية",
   "businessNamesFailedBody": "أعد المحاولة لاختيار نشاط تجاري.",
-  "accountReference": "مرجع الحساب"
+  "accountReference": "مرجع الحساب",
+  "editRetry": "عدّل وحاول مرة أخرى",
+  "outcome": "النتيجة",
+  "chooseDecision": "اختر قراراً",
+  "decisionRequired": "اختر قراراً قبل الحفظ."
 }
