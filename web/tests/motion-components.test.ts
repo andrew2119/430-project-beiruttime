@@ -38,13 +38,12 @@ describe('navigation motion uses marketplace destinations without moving labels'
       expect(markup).not.toContain('data-bt-animate');
     }
   });
-  it('only enables explicitly opted-in pointer arrivals, never keyboard motion', () => {
-    const pointer=renderToStaticMarkup(createElement(NavigationIcon,{id:'seller-auctions',active:true,input:'pointer',animateArrival:true}));
-    expect(pointer).toContain('data-bt-animate="pointer"');
-    expect(pointer).toContain('data-motion="strike"');
-    const keyboard=renderToStaticMarkup(createElement(NavigationIcon,{id:'seller-auctions',active:true,input:'keyboard',animateArrival:true}));
-    expect(keyboard).toContain('data-bt-motion-input="keyboard"');
-    expect(keyboard).not.toContain('data-bt-animate');
+  it('marks the current row the same way for every input, with no input or opt-in attribute to gate the arrival', () => {
+    const markup=renderToStaticMarkup(createElement(NavigationIcon,{id:'seller-auctions',active:true}));
+    expect(markup).toContain('data-active=""');
+    expect(markup).toContain('data-motion="strike"');
+    expect(markup).not.toContain('data-bt-animate');
+    expect(markup).not.toContain('data-bt-motion-input');
   });
   it('shares pending and busy states without adding a timer or a changing box', () => {
     state.pending=true;

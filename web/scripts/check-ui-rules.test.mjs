@@ -390,7 +390,7 @@ test('main-derived bootstrap and both committed ceilings agree with the real mea
   const history = committedHistory() ?? {initial, accepted:initial};
   assert.deepEqual(verifyMeasurements(await measure(), ledger, history), []);
   const files = sourceFiles();
-  for (const file of ['packages/ui/src/image-frame.tsx', 'web/shell/shell.tsx', 'web/lib/brand.ts', 'web/features/discovery/styles.css']) assert.ok(files.includes(file));
+  for (const file of ['packages/ui/src/image-frame.tsx', 'web/features/discovery/styles.css']) assert.ok(files.includes(file));
   assert.ok(!files.some(file => /node_modules|\.test\.|\/fixtures\//.test(file)));
   assert.ok(Object.keys(census()).length > 100);
 });

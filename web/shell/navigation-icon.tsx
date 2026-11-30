@@ -1,12 +1,12 @@
 'use client';
 
 import { useLinkStatus } from 'next/link';
-import { Home, Watch, Search, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ShoppingBag, Inbox, CheckCheck, Settings, type LucideIcon } from 'lucide-react';
+import { Watch, Search, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ShoppingBag, Inbox, CheckCheck, Settings, type LucideIcon } from 'lucide-react';
 
 export type NavigationMotion = 'greet' | 'notice' | 'adjust' | 'wind' | 'reveal' | 'arrive' | 'hands' | 'strike' | 'lift' | 'balance' | 'confirm';
 export const navigationIcons = {
   'auction-policy': {icon:Gavel, motion:'strike'},
-  home: {icon:Home, motion:'greet'}, settings: {icon:Settings, motion:'wind'}, about: {icon:Info, motion:'notice'},
+  settings: {icon:Settings, motion:'wind'}, about: {icon:Info, motion:'notice'},
   account: {icon:UserRound, motion:'greet'}, 'private-verification': {icon:ShieldCheck, motion:'confirm'}, 'private-consent': {icon:CheckCheck, motion:'confirm'},
   'official-businesses': {icon:Building2, motion:'reveal'}, 'seller-listings': {icon:Watch, motion:'adjust'}, 'seller-dashboard': {icon:LayoutDashboard, motion:'balance'},
   'image-credits': {icon:Image, motion:'lift'}, watches: {icon:Watch, motion:'hands'}, search: {icon:Search, motion:'wind'},
@@ -27,19 +27,16 @@ type NavigationIconProps = {
   active?: boolean;
   pending?: boolean;
   busy?: boolean;
-  input?: 'pointer' | 'keyboard' | 'none';
-  animateArrival?: boolean;
 };
-/** Static by default. Callers may opt into an occasional pointer arrival, never
- * keyboard or hover replay. Pending state does not block the navigation label. */
-export function NavigationIcon({id, active = false, pending = false, busy = false, input = 'none', animateArrival = false}: NavigationIconProps) {
+/** The current row's halo grows in and its glyph plays once on arrival, whatever
+ * input led there; hover never replays it. Pending state never blocks the label. */
+export function NavigationIcon({id, active = false, pending = false, busy = false}: NavigationIconProps) {
   const {icon:Icon, motion} = navigationIcons[id];
-  const animate = input === 'pointer' && animateArrival;
-  return <span className="bt-nav-icon" aria-hidden="true" data-motion={motion} data-active={active ? '' : undefined} data-pending={pending || busy ? '' : undefined} data-bt-animate={animate ? 'pointer' : undefined} data-bt-motion-input={input}>
+  return <span className="bt-nav-icon" aria-hidden="true" data-motion={motion} data-active={active ? '' : undefined} data-pending={pending || busy ? '' : undefined}>
     <Icon className="bt-nav-glyph" aria-hidden="true" />
   </span>;
 }
-export function PendingNavigationIcon({id, active = false, busy = false, input = 'none', animateArrival = false}: Omit<NavigationIconProps, 'pending'>) {
+export function PendingNavigationIcon({id, active = false, busy = false}: Omit<NavigationIconProps, 'pending'>) {
   const {pending} = useLinkStatus();
-  return <NavigationIcon id={id} active={active} pending={pending} busy={busy} input={input} animateArrival={animateArrival} />;
+  return <NavigationIcon id={id} active={active} pending={pending} busy={busy} />;
 }

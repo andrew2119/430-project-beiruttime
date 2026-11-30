@@ -8,15 +8,15 @@ import { ComponentBoard } from '../internal/components/client';
 import { PageFrame, PageHeader, PageLoading } from '../shell/foundation/page';
 import { shellForPath, usesFoundationShell, shellPath, pageOwnsToasts } from '../shell/foundation/path';
 import { AboutPage } from '../shell/foundation/about';
-import { HomePage } from '../shell/foundation/home';
 import { SettingsPage } from '../shell/settings';
 import { LocaleContext } from '../shell/locale-context';
 import { StartingPage } from '../internal/page/view';
 import { demoAnswer } from '../internal/page/demo-data';
 import { TEXT } from './fixtures/worst-case';
+const redirect = vi.hoisted(()=>vi.fn());
 const state = vi.hoisted(()=>({client:false,path:'/en/internal/page',phone:false,locale:'en' as 'en'|'ar',answer:undefined as unknown,isFetching:false,isError:false}));
 vi.mock('react',async()=>{const real = await vi.importActual<typeof import('react')>('react');return {...real,useSyncExternalStore:(subscribe:unknown,get:()=>unknown,server:()=>unknown)=>state.client ? get() : server()};});
-vi.mock('next/navigation',()=>({usePathname:()=>state.path.split('?')[0],useSearchParams:()=>new URLSearchParams(state.path.split('?')[1] ?? ''),useRouter:()=>({prefetch:vi.fn()})}));
+vi.mock('next/navigation',()=>({redirect,usePathname:()=>state.path.split('?')[0],useSearchParams:()=>new URLSearchParams(state.path.split('?')[1] ?? ''),useRouter:()=>({prefetch:vi.fn()})}));
 vi.mock('next/link',()=>({default:({href,children,prefetch,...props}:Record<string,unknown>)=>{void prefetch;return <a href={String(href)} {...props}>{children as never}</a>;},useLinkStatus:()=>({pending:false})}));
 vi.mock('next/dynamic',()=>({default:()=>()=>null}));
 vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:null,roles:['public']})}));
@@ -28,7 +28,7 @@ vi.mock('@/shell/install-prompt-provider',()=>({useInstallPrompt:()=>({canInstal
 vi.mock('@/registry-loader',()=>({navigation:[]}));
 vi.mock('next/headers',()=>({cookies:async()=>({get:()=>undefined})}));
 vi.mock('next/font/local',()=>({default:({variable}:{variable:string})=>({variable:variable.replaceAll('-','')})}));
-const entries:NavEntry[] = [{id:'home',href:'',label:{en:'Marketplace',ar:'السوق'},order:0,area:'storefront',roles:['public']},{id:'seller-listings',href:'/seller/listings',label:{en:'Selling',ar:'البيع'},order:1,area:'seller',roles:['private_seller']}];
+const entries:NavEntry[] = [{id:'watches',href:'/watches',label:{en:'Watches',ar:'الساعات'},order:0,area:'storefront',bottom:true,roles:['public']},{id:'seller-listings',href:'/seller/listings',label:{en:'Selling',ar:'البيع'},order:1,area:'seller',roles:['private_seller']}];
 function show(serverPath:string,children:React.ReactNode=<h1>Page</h1>) {return renderToStaticMarkup(<ThemeProvider initialTheme="light"><ShellBoundary serverPath={serverPath} locale={state.locale} entries={entries}><LocaleContext value={state.locale}>{children}</LocaleContext></ShellBoundary></ThemeProvider>);}
 beforeEach(()=>{state.client=false;state.phone=false;state.path='/en/internal/page';state.locale='en';state.answer=undefined;state.isFetching=false;state.isError=false;vi.stubGlobal('window',{matchMedia:()=>({matches:state.phone})});vi.stubGlobal('navigator',{onLine:true});});
 afterEach(()=>vi.unstubAllGlobals());
@@ -55,7 +55,6 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
       state.locale=locale;
       for (const [path,page,title] of [
         ['/about',<AboutPage key="about"/>,locale === 'ar' ? 'بيروت' : ''],
-        ['/',<HomePage key="home" entries={entries}/>,locale === 'ar' ? 'لوحة التحكم' : 'Dashboard'],
         ['/settings',<SettingsPage key="settings"/>,locale === 'ar' ? 'الإعدادات' : 'Settings'],
       ] as const) {
         const html=show(path,page);
@@ -90,14 +89,42 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         const navigation=html.match(/<nav class="bt-shell-navigation"[^>]*>(.*?)<\/nav>/)?.[1];
         const header=html.match(/<div class="hx-navrow"[^>]*>(.*?)<\/div>/)?.[1];
         const paging=html.match(/<div class="bt-page-tools"[^>]*>(.*?)<\/div>/)?.[1];
-        expect(navigation).toBeDefined();expect(header).toBeDefined();expect(paging).toBeDefined();
-        for (const [source,count] of [[navigation,1],[header,2],[paging,2]] as const) {
+        const dock=html.match(/<nav class="bt-shell-dock"[^>]*>(.*?)<\/nav>/)?.[1];
+        expect(navigation).toBeDefined();expect(header).toBeDefined();expect(paging).toBeDefined();expect(dock).toBeDefined();
+        const menu=dock?.match(/<button\b[^>]*>/g) ?? [];
+        expect(menu).toHaveLength(1);
+        expect(menu[0]).toContain('class="bt-button bt-pressable bt-destination bt-destination-dock bt-shell-dock-menu bt-shell-dock-menu-current"');
+        expect(menu[0]).toContain('data-variant="ghost"');expect(menu[0]).toContain('aria-haspopup="dialog"');expect(menu[0]).toContain('aria-expanded="false"');
+        for (const [source,count] of [[navigation,1],[header,2],[paging,2],[dock,1]] as const) {
           const links=anchors(source ?? '');expect(links).toHaveLength(count);
-          for (const link of links) {expect(link).toMatch(/class="bt-destination (?:bt-destination-tab )?bt-pressable"/);expect(link).not.toContain('style=');expect(link).toContain('href=');}
+          for (const link of links) {expect(link).toMatch(/class="bt-destination (?:bt-destination-(?:tab|dock) )?bt-pressable"/);expect(link).not.toContain('style=');expect(link).toContain('href=');}
         }
         expect(anchors(paging ?? '').filter(link=>link.includes('aria-disabled="true"'))).toHaveLength(1);
       }
     }
+  });
+  it('a page under a destination keeps that destination current in the rail and the dock, and a look-alike address does not',()=>{
+    const current=(source:string)=>(source.match(/<a\b[^>]*>/g) ?? []).filter(link=>link.includes('aria-current="page"'));
+    for (const locale of ['en','ar'] as const) {
+      state.locale=locale;state.path=`/${locale}/watches/123`;
+      const html=show('/watches/123');
+      const navigation=html.match(/<nav class="bt-shell-navigation"[^>]*>(.*?)<\/nav>/)?.[1] ?? '';
+      const dock=html.match(/<nav class="bt-shell-dock"[^>]*>(.*?)<\/nav>/)?.[1] ?? '';
+      for (const source of [navigation,dock]) {const links=current(source);expect(links).toHaveLength(1);expect(links[0]).toContain(`href="/${locale}/watches"`);}
+      expect(dock).not.toContain('bt-shell-dock-menu-current');
+    }
+    state.locale='en';state.path='/en/watchesque';
+    const near=show('/watchesque');
+    expect(current(near)).toHaveLength(0);
+    expect(near).toContain('bt-shell-dock-menu-current');
+  });
+  it('the bare address leads to Watches in the reader\'s language, and no destination is the Dashboard',async()=>{
+    const {default:Home}=await import('../app/(home)/page');
+    for (const locale of ['en','ar'] as const) {state.locale=locale;redirect.mockClear();await Home();expect(redirect).toHaveBeenCalledOnce();expect(redirect).toHaveBeenCalledWith(`/${locale}/watches`);}
+    const {default:foundation}=await import('../registrations/L00');
+    expect(foundation.navigation.some(entry=>entry.id === 'home' || entry.href === '')).toBe(false);
+    expect(JSON.stringify(foundation.navigation)).not.toMatch(/Dashboard|لوحة التحكم/);
+    for (const locale of ['en','ar'] as const) {state.locale=locale;const html=show('/settings',<SettingsPage/>);expect(html).toMatch(new RegExp(`<a [^>]*href="/${locale}/watches"[^>]*>(?:<[^>]+>)*${locale === 'ar' ? 'العودة إلى الساعات' : 'Back to watches'}`));expect(html).not.toMatch(/Back to dashboard|لوحة التحكم/);}
   });
   it('the single intentional legacy-visible change is the bilingual default tab-title format',async()=>{
     const {generateMetadata}=await import('../app/layout');state.locale='en';expect((await generateMetadata()).title).toEqual({default:'Time well chosen · Beirut Time',template:'%s · Beirut Time'});state.locale='ar';expect((await generateMetadata()).title).toEqual({default:'للوقت حُسن الاختيار · بيروت تايم',template:'%s · بيروت تايم'});

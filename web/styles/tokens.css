@@ -644,3 +644,29 @@
 /* Locale changes affect type, not the page tree or the meaning of inline start. */
 [lang="en"] { --bt-font-body: var(--bt-font-latin); }
 [lang="ar"] { --bt-font-body: var(--bt-font-latin), var(--bt-font-arabic); }
+
+/* Shared roles for the next layer of components: the shade behind a pop-up, the
+   shadow of a bar pinned to a panel's foot, the two smaller desktop window widths,
+   the title, micro and label text steps, the button and raised-button geometry, and
+   the navigation row heights. The shade darkens whatever sits under it, so it is the
+   same in every theme. */
+:root {
+  --bt-scrim: oklch(0% 0 0 / 40%);
+  --bt-shadow-bar-up: 0 -8px 24px -12px oklch(0% 0 0 / 18%);
+  --bt-window-confirm: 28rem;
+  --bt-window-form: 36rem;
+  --bt-text-title: 1rem;
+  --bt-text-micro: 0.6875rem;
+  --bt-text-label: 0.625rem;
+  --bt-button-block: 36px;
+  --bt-button-block-small: 32px;
+  --bt-raised-block: 38px;
+  --bt-raised-block-small: 32px;
+  --bt-raised-text: 13px;
+  --bt-raised-text-small: 12px;
+  --bt-raised-lift: 2px;
+  --bt-raised-lift-hover: 3px;
+  --bt-raised-lift-press: 0px;
+  --bt-nav-row-block: 36px;
+  --bt-nav-foot-row-block: 28px;
+}

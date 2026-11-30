@@ -1,29 +1,75 @@
 @layer components {
   /* A single real frame: it paints before session restore and owns its scroll. */
-  :where(.bt-shell) { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: var(--bt-space-6); block-size: 100dvh; min-block-size: 0; padding-block: max(var(--bt-space-4), env(safe-area-inset-top)) max(var(--bt-space-4), env(safe-area-inset-bottom)); padding-left: max(var(--bt-space-4), env(safe-area-inset-left)); padding-right: max(var(--bt-space-4), env(safe-area-inset-right)); font-family: var(--bt-font-body), sans-serif; background: var(--bt-canvas); color: var(--bt-foreground); }
-  :where(.bt-shell-rail) { display: flex; flex-direction: column; gap: var(--bt-space-4); min-block-size: 0; padding: var(--bt-space-3); overflow-y: auto; border-radius: var(--bt-radius-navigation); background: var(--bt-background); color: var(--bt-foreground); }
+  :where(.bt-shell) { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: calc(var(--bt-space-3) + var(--bt-space-half)); block-size: 100dvh; min-block-size: 0; padding-block: max(var(--bt-space-4), env(safe-area-inset-top)) max(var(--bt-space-4), env(safe-area-inset-bottom)); padding-left: max(var(--bt-space-4), env(safe-area-inset-left)); padding-right: max(var(--bt-space-4), env(safe-area-inset-right)); font-family: var(--bt-font-body), sans-serif; background: var(--bt-canvas); color: var(--bt-foreground); }
+  /* The rail is a raised glass card: a near-opaque card fill, the frame shadow and a light edge above and below. */
+  :where(.bt-shell-rail) { display: flex; flex-direction: column; gap: var(--bt-space-4); min-block-size: 0; padding: var(--bt-space-3); overflow-y: auto; overscroll-behavior: contain; isolation: isolate; border-radius: var(--bt-radius-navigation); background: color-mix(in oklab, var(--bt-card) 94%, transparent); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-frame), inset 0 1px 0 var(--bt-gloss-line), inset 0 -1px 0 var(--bt-gloss-under); }
   .bt-shell-content.pg-tray { min-inline-size: 0; min-block-size: 0; overflow: auto; scroll-padding-block: var(--bt-space-4); background: var(--bt-card); color: var(--bt-card-foreground); border-radius: var(--bt-radius-frame); box-shadow: var(--bt-shadow-frame); }
-  :where(.bt-shell-topbar) { display: none; }
-  :where(.bt-shell-brand) { display: flex; gap: var(--bt-space-2); align-items: center; min-block-size: var(--bt-touch-target); padding-inline: var(--bt-space-2); color: var(--bt-foreground); font-weight: var(--bt-weight-heavy); text-decoration: none; border-radius: var(--bt-radius-lg); user-select: none; }
-  :where(.bt-shell-brand svg) { inline-size: var(--bt-space-6); block-size: var(--bt-space-6); flex: none; color: var(--bt-primary-ink); }
+  /* A page arrives by moving focus to its heading; that move is not a keyboard stop, so it draws no ring. */
+  :where(.bt-shell-content :is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus-visible) { outline-color: transparent; }
+  :where(.bt-shell-topbar, .bt-shell-dock) { display: none; }
+  :where(.bt-shell-brand) { display: flex; gap: var(--bt-space-2); align-items: center; padding-inline: calc(var(--bt-space-1) + var(--bt-space-half)); padding-block-start: var(--bt-space-1); color: var(--bt-foreground); font-size: 0.875rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.25rem; text-decoration: none; border-radius: var(--bt-radius-md); user-select: none; -webkit-user-select: none; touch-action: pan-x pan-y pinch-zoom; }
+  :where(.bt-shell-brand) .bt-brand-mark { margin-inline: calc(-1 * var(--bt-space-2)) calc(-1 * var(--bt-space-half)); }
   :where(.bt-shell-brand span, .bt-destination-label) { min-inline-size: 0; overflow-wrap: anywhere; }
-  :where(.bt-shell-navigation, .bt-navigation-group) { display: grid; align-content: start; gap: var(--bt-space-1); min-inline-size: 0; }
-  :where(.bt-shell-navigation) { gap: var(--bt-space-5); }
-  :where(.bt-navigation-group h2) { padding-inline: var(--bt-space-2); }
-  :where(.bt-destination) { display: flex; align-items: center; gap: var(--bt-space-3); min-inline-size: 0; min-block-size: var(--bt-touch-target); padding: var(--bt-space-2) var(--bt-space-3); border-radius: var(--bt-radius-raised); background: transparent; color: var(--bt-foreground); font-size: var(--bt-text-small); line-height: var(--bt-leading-body); text-decoration: none; user-select: none; touch-action: pan-y pinch-zoom; }
-  :where(.bt-destination[aria-current="page"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); font-weight: var(--bt-weight-strong); }
+  :where(.bt-shell-navigation) { display: grid; align-content: start; gap: var(--bt-space-4); min-inline-size: 0; }
+  :where(.bt-navigation-group) { display: grid; align-content: start; min-inline-size: 0; }
+  :where(.bt-navigation-heading) { margin: 0; padding: 0 var(--bt-space-2) calc(var(--bt-space-1) + var(--bt-space-half)); color: var(--bt-muted-foreground); font-size: var(--bt-text-label, 0.625rem); font-weight: 600; line-height: 1.5; letter-spacing: 0.1em; text-transform: uppercase; }
+  :where(.bt-navigation-rows) { display: grid; gap: var(--bt-space-half); min-inline-size: 0; }
+  /* One row recipe: 36px, a 1.25rem icon slot, colour-only hover and the shared press. */
+  :where(.bt-destination) { display: flex; align-items: center; gap: 10px; min-inline-size: 0; min-block-size: var(--bt-touch-target); padding: var(--bt-space-2) 10px; border-radius: var(--bt-radius-md); background: transparent; color: var(--bt-muted-foreground); font-size: 0.875rem; line-height: 1.25rem; text-decoration: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y pinch-zoom; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
+  :where(.bt-destination[aria-current="page"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); font-weight: var(--bt-weight-medium); }
   :where(.bt-destination[aria-disabled="true"]) { color: var(--bt-muted-foreground); background: var(--bt-muted); cursor: not-allowed; transform: none; }
   :where(.bt-destination-tab) { border: var(--bt-border-width) solid var(--bt-border); }
-  :where(.bt-shell-profile) { display: grid; gap: var(--bt-space-2); margin-block-start: auto; padding-block-start: var(--bt-space-4); border-block-start: var(--bt-border-width) solid var(--bt-border); }
-  :where(.bt-profile-identity) { display: flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; }
-  :where(.bt-profile-identity p) { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
-  :where(.bt-shell-drawer-content) { display: grid; align-content: start; gap: var(--bt-space-6); }
+  /* The icon slot: a fixed 1.25rem box so no state moves the label, and a soft halo that grows in behind the current row's glyph. */
+  :where(:where(.bt-nav-icon)) { position: relative; display: inline-grid; place-items: center; inline-size: 1.25rem; block-size: 1.25rem; flex: none; }
+  :where(:where(.bt-nav-icon))::before { content: ""; position: absolute; inset: -0.25rem; border-radius: var(--bt-radius-pill); background: color-mix(in oklab, var(--bt-primary) 11%, transparent); opacity: 0; transform: scale(0.6); transition: opacity var(--bt-motion-overlay) var(--bt-ease-colour), transform var(--bt-motion-overlay) var(--bt-ease-out); pointer-events: none; }
+  :where(:where(.bt-nav-glyph)) { position: relative; inline-size: 1rem; block-size: 1rem; color: var(--bt-primary-ink); transform-origin: center; }
+  /* Arrival, whatever input led here: the halo settles to full size and the glyph plays its move once, with no fill mode, so it ends at rest. */
+  :where(.bt-nav-icon[data-active])::before { opacity: 1; transform: scale(1); }
+  :where(.bt-nav-icon[data-active]) :where(.bt-nav-glyph) { animation: var(--bt-icon-frame) var(--bt-motion-icon) var(--bt-ease-out) 1; }
+  /* A slow destination: the halo lifts and the glyph breathes until the page lands. */
+  :where(.bt-nav-icon[data-pending])::before { opacity: 0.6; transform: scale(0.9); }
+  :where(.bt-nav-icon[data-pending]) :where(.bt-nav-glyph) { animation: bt-icon-wait var(--bt-motion-pulse) var(--bt-ease-colour) infinite; }
+  /* Hover lifts the halo only; the row is seen too often for the glyph to replay. */
+  @media (hover: hover) and (pointer: fine) {
+    :where(.bt-destination:not([aria-disabled="true"]):hover .bt-nav-icon)::before { opacity: 0.6; transform: scale(0.9); }
+    :where(.bt-destination:hover .bt-nav-icon[data-active])::before { opacity: 1; transform: scale(1); }
+  }
+  /* A precise pointer gets the rail's compact rows; touch keeps the full target everywhere. */
+  @media (pointer: fine) { :where(.bt-shell-rail .bt-destination) { min-block-size: var(--bt-nav-row-block, 2.25rem); } }
+  /* The footer: who is here, then compact 28px rows under one rule. */
+  :where(.bt-shell-profile) { display: grid; gap: var(--bt-space-1); margin-block-start: auto; padding-block-start: 10px; border-block-start: var(--bt-border-width) solid var(--bt-border); }
+  :where(.bt-profile-identity) { display: flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; padding: calc(var(--bt-space-1) + var(--bt-space-half)) var(--bt-space-2); }
+  :where(.bt-profile-identity .bt-avatar) { inline-size: 1.75rem; block-size: 1.75rem; flex: none; }
+  :where(.bt-profile-copy) { display: grid; flex: 1; min-inline-size: 0; }
+  :where(.bt-profile-name, .bt-profile-detail) { margin: 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :where(.bt-profile-name) { color: var(--bt-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-medium); line-height: 1rem; }
+  :where(.bt-profile-detail) { color: var(--bt-muted-foreground); font-size: var(--bt-text-label, 0.625rem); line-height: 0.875rem; }
+  :where(.bt-profile-identity) :where(.bt-profile-action, .bt-theme-switch) { inline-size: 1.75rem; block-size: 1.75rem; min-inline-size: 1.75rem; min-block-size: 1.75rem; padding: 0; border-radius: var(--bt-radius-md); color: var(--bt-muted-foreground); transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
+  :where(.bt-profile-action svg) { inline-size: 1rem; block-size: 1rem; }
+  :where(.bt-destination-foot) { display: flex; align-items: center; justify-content: flex-start; gap: 10px; inline-size: 100%; min-inline-size: 0; min-block-size: var(--bt-nav-foot-row-block, 1.75rem); padding: calc(var(--bt-space-1) + var(--bt-space-half)) 10px; border: 0; border-radius: var(--bt-radius-md); background: transparent; box-shadow: none; color: var(--bt-muted-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-regular); line-height: 1rem; text-align: start; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
+  :where(.bt-destination-foot .bt-button-label) { display: inline-flex; align-items: center; gap: 10px; }
+  /* A name written in the other language takes that language's face, so the Arabic label never falls back to a thin system font. */
+  :where(.bt-shell [lang]) { font-family: var(--bt-font-body); }
+  :where(.bt-destination-foot[aria-current="page"]) { color: var(--bt-accent-foreground); font-weight: var(--bt-weight-medium); }
+  :where(.bt-destination-foot .bt-nav-icon) { inline-size: 1rem; block-size: 1rem; }
+  :where(.bt-destination-foot .bt-nav-icon)::before { content: none; }
+  :where(.bt-destination-foot .bt-nav-glyph) { animation: none; }
+  :where(.bt-destination-foot .bt-nav-glyph, .bt-shell-foot-glyph) { inline-size: 1rem; block-size: 1rem; flex: none; color: currentColor; }
+  /* A session that cannot be restored keeps the shared error state, drawn at the footer size: a 16px mark, a 12px line, a 10px note and one 28px retry row. */
+  :where(.bt-shell-profile .bt-state) { display: grid; grid-template-columns: 1rem minmax(0, 1fr); align-items: start; gap: var(--bt-space-1) 10px; padding: calc(var(--bt-space-1) + var(--bt-space-half)) 10px 0; border-radius: 0; background: transparent; color: var(--bt-foreground); text-align: start; }
+  :where(.bt-shell-profile .bt-state-icon) { inline-size: 1rem; block-size: 1rem; border-radius: 0; background: transparent; color: var(--bt-destructive-ink); }
+  :where(.bt-shell-profile .bt-state-icon svg) { inline-size: 1rem; block-size: 1rem; }
+  :where(.bt-shell-profile .bt-state-copy .bt-heading, .bt-shell-profile .bt-state-copy .bt-text) { text-align: start; }
+  :where(.bt-shell-profile .bt-state-copy .bt-heading) { font-size: 0.75rem; font-weight: var(--bt-weight-medium); line-height: 1rem; letter-spacing: normal; }
+  :where(.bt-shell-profile .bt-state-copy .bt-text) { margin-block-start: 0; font-size: var(--bt-text-label, 0.625rem); line-height: 0.875rem; }
+  :where(.bt-shell-profile .bt-state-actions) { grid-column: 1 / -1; display: grid; margin-inline: -10px; }
+  :where(.bt-shell-drawer-content) { display: flex; flex-direction: column; gap: var(--bt-space-4); min-block-size: 100%; }
   :where(.bt-shell-connectivity) { padding: var(--bt-space-3) var(--bt-space-4); background: var(--bt-muted); color: var(--bt-foreground); overflow-wrap: anywhere; }
   :where(.bt-shell-skip) { position: fixed; inset-block-start: max(var(--bt-space-4), env(safe-area-inset-top)); inset-inline-start: max(var(--bt-space-4), env(safe-area-inset-left), env(safe-area-inset-right)); z-index: var(--bt-layer-skip); transform: translateY(-250%); padding: var(--bt-space-3) var(--bt-space-4); border-radius: var(--bt-radius-lg); background: var(--bt-background); color: var(--bt-foreground); }
   :where(.bt-shell-skip:focus) { transform: none; }
-  /* The pinned header's own top air (sticky.css --sx-gap), so it rests where it pins
-     instead of being pushed down over the first row of the page. */
-  :where(.bt-page) { min-inline-size: 0; min-block-size: 100%; padding-block-start: var(--sx-gap); }
+  /* The page inset: the pinned header's own top air on top (sticky.css --sx-gap, so it
+     rests where it pins), the list-page inset on the sides and the end. */
+  :where(.bt-page) { min-inline-size: 0; min-block-size: 100%; padding: var(--sx-gap) var(--bt-page-inset-inline, 1.75rem) var(--bt-page-inset-end, 1.75rem); }
   /* Trim the sticky strip at the page edges without creating a scroll container. */
   :where(.bt-page:has([data-sx-root])) { overflow-x: clip; }
   :where(.bt-page-header:not(.hx-wrap)) { display: grid; gap: var(--bt-space-4); min-inline-size: 0; padding: var(--bt-pad-header-block) var(--bt-pad-header-inline); border-block-end: var(--bt-border-width) solid var(--bt-border); }
@@ -35,17 +81,48 @@
   :where(.bt-page-actions, .bt-page-tools, .bt-page-tabs) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; }
   :where(.bt-page-actions) { flex: 0 1 auto; }
   :where(.bt-page-body) { display: grid; align-content: start; gap: var(--bt-space-4); min-inline-size: 0; padding: var(--bt-pad-header-block) var(--bt-pad-header-inline); }
+  /* A page never pads twice: inside the page frame the header and body keep only their block air. */
+  :where(.bt-page) > :where(.bt-page-body, .bt-page-header:not(.hx-wrap)) { padding-inline: 0; }
+  .bt-page .pg-list-page, .pg-list-page .bt-page { padding: 0; }
   :where(.bt-page-notice) { overflow-wrap: anywhere; }
   :where(.bt-page-wait) { pointer-events: none; }
-  @media (hover: hover) and (pointer: fine) { :where(.bt-destination:hover:not([aria-disabled="true"])) { background: var(--bt-accent); color: var(--bt-accent-foreground); } }
+  @media (hover: hover) and (pointer: fine) {
+    :where(.bt-destination:not(:disabled):not([aria-disabled="true"]):hover, .bt-profile-identity .bt-button:not(:disabled):hover) { background: var(--bt-accent); color: var(--bt-accent-foreground); box-shadow: none; }
+  }
   @media (max-width: 850px) {
-    :where(.bt-shell) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--bt-space-2); padding-block-start: max(var(--bt-space-2), env(safe-area-inset-top)); padding-block-end: max(var(--bt-space-2), env(safe-area-inset-bottom)); padding-left: max(var(--bt-space-2), env(safe-area-inset-left)); padding-right: max(var(--bt-space-2), env(safe-area-inset-right)); }
+    :where(.bt-shell) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--bt-space-2); padding-block: max(var(--bt-space-2), env(safe-area-inset-top)) 0; padding-left: max(var(--bt-space-2), env(safe-area-inset-left)); padding-right: max(var(--bt-space-2), env(safe-area-inset-right)); }
     :where(.bt-shell-rail) { display: none; }
-    :where(.bt-shell-topbar) { display: flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; }
+    :where(.bt-page) { --bt-page-inset-inline: var(--bt-phone-gutter); --bt-page-inset-end: var(--bt-phone-gutter); }
+    :where(.bt-shell-topbar) { grid-row: 1; display: flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; min-block-size: var(--bt-space-12); padding-inline: var(--bt-space-1) var(--bt-space-3); border-radius: var(--bt-radius-xl); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-low); }
+    :where(.bt-shell-topbar .bt-shell-brand) { min-block-size: var(--bt-touch-target); padding-block-start: 0; font-weight: var(--bt-weight-heavy); }
     .bt-shell-content.pg-tray { grid-row: 2; }
     :where(.bt-page-heading) { flex-basis: 100%; }
     :where(.bt-page-actions) { inline-size: 100%; }
+    /* The collapsed navigation: three destinations and the menu, above the home indicator. */
+    :where(.bt-shell-dock) { grid-row: 3; display: flex; gap: var(--bt-space-1); min-inline-size: 0; padding: var(--bt-space-1) var(--bt-space-1) max(var(--bt-space-2), env(safe-area-inset-bottom)); border-radius: var(--bt-radius-xl) var(--bt-radius-xl) 0 0; background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-low); }
+    :where([data-keyboard-open] .bt-shell-dock) { display: none; }
+    :where(.bt-shell-dock) :where(.bt-destination-dock, .bt-shell-dock-menu) { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: var(--bt-space-half); min-inline-size: 0; min-block-size: var(--bt-space-12); padding: var(--bt-space-1) var(--bt-space-half); border: 0; border-radius: var(--bt-radius-md); background: transparent; color: var(--bt-muted-foreground); font: inherit; font-size: var(--bt-text-micro, 0.6875rem); font-weight: var(--bt-weight-strong); line-height: 1.25; text-align: center; white-space: nowrap; cursor: pointer; touch-action: pan-x pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
+    :where(.bt-shell-dock) :where(.bt-destination-dock[aria-current="page"], .bt-shell-dock-menu-current) { background: var(--bt-accent); color: var(--bt-accent-foreground); font-weight: var(--bt-weight-strong); box-shadow: inset 0 calc(-1 * var(--bt-space-half)) var(--bt-primary-ink); }
+    :where(.bt-shell-dock) :where(.bt-nav-icon, .bt-nav-glyph) { inline-size: 1.25rem; block-size: 1.25rem; }
+    :where(.bt-shell-dock .bt-nav-icon)::before { content: none; }
+    /* The dock draws plain glyphs: no halo and no arrival move, and the menu's label box stacks its glyph over its word like the tabs. */
+    :where(.bt-shell-dock .bt-nav-glyph) { animation: none; }
+    :where(.bt-shell-dock-menu .bt-button-label) { display: flex; flex-direction: column; align-items: center; gap: var(--bt-space-half); min-inline-size: 0; }
+    :where(.bt-shell-dock .bt-destination-label) { overflow-wrap: normal; }
+    /* The drawer draws the same rail, floating off the inline-start edge it slides from. */
+    :where(.bt-surface-stage:has(> .bt-navigation-sheet) > .bt-surface-shade) { background: var(--bt-scrim, var(--bt-glass-smoke)); }
+    /* The floating drawer keeps its 10px gaps on a short screen: the stage row never grows past the viewport and the rail scrolls inside the panel. */
+    :where(.bt-surface-stage:has(> .bt-navigation-sheet)) { grid-template-rows: minmax(0, 1fr); }
+    :where(.bt-navigation-sheet) { --bt-sheet-from: translateX(-1.5rem); --bt-sheet-to: translateX(-1rem); justify-self: start; align-self: stretch; grid-template-rows: minmax(0, 1fr); gap: 0; box-sizing: border-box; inline-size: min(15.375rem, calc(100% - 20px)); block-size: auto; min-block-size: 0; margin-block: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom)); margin-inline-start: max(10px, env(safe-area-inset-left)); padding: calc(var(--bt-space-12) + var(--bt-space-1)) var(--bt-space-3) var(--bt-space-3); border: 0; border-radius: var(--bt-radius-navigation); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-dialog), inset 0 1px 0 var(--bt-gloss-line), inset 0 -1px 0 var(--bt-gloss-under); }
+    :where(.bt-navigation-sheet:dir(rtl)) { --bt-sheet-from: translateX(1.5rem); --bt-sheet-to: translateX(1rem); margin-inline-start: max(10px, env(safe-area-inset-right)); }
+    :where(.bt-navigation-sheet .bt-sheet-handle) { display: none; }
+    :where(.bt-navigation-sheet .bt-surface-header) { position: absolute; inset-block-start: var(--bt-space-1); inset-inline-end: var(--bt-space-1); z-index: var(--bt-layer-pinned); }
+    :where(.bt-navigation-sheet .bt-surface-title) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :where(.bt-navigation-sheet .bt-surface-body) { overscroll-behavior: contain; }
+    :where(.bt-navigation-sheet) :where(.bt-destination, .bt-profile-action, .bt-theme-switch) { min-block-size: var(--bt-touch-target); }
+    :where(.bt-navigation-sheet) :where(.bt-profile-action, .bt-theme-switch) { inline-size: var(--bt-touch-target); min-inline-size: var(--bt-touch-target); }
   }
+  @media (max-width: 340px) { :where(.bt-shell-dock) :where(.bt-destination-dock, .bt-shell-dock-menu) { font-size: var(--bt-text-label, 0.625rem); } }
 }
 
 /* Retained scroll selectors must not reserve room for an absent dock. These
