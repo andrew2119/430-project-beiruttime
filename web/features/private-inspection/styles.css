@@ -8,6 +8,8 @@
 .inspection-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--bt-gap-group); min-inline-size:0; }
 .inspection-check { display:grid; gap:var(--bt-gap-group); justify-items:start; min-inline-size:0; }
 .inspection-check p { margin:0; font-weight:var(--bt-weight-strong); }
+/* Each verdict takes the width of its word first, so a word never breaks. */
+.inspection-check [role="radio"] { flex-basis:auto; }
 .inspection-file { display:grid; gap:var(--bt-gap-group); justify-items:start; min-inline-size:0; }
 .inspection-pick { display:flex; flex-wrap:wrap; align-items:center; gap:var(--bt-gap-group); min-inline-size:0; }
 .inspection-pick span { min-inline-size:0; overflow-wrap:anywhere; }

@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {expect,test,type Page} from '@playwright/test';
 import {BUYER,OPERATOR,serveOperations} from '../fixtures/operations';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
+import {wrappedChoices} from '../helpers/choice-rows';
 import {shot} from '../visual/shot';
 
 /**
@@ -143,6 +144,7 @@ for(const {locale,theme} of PREFERENCES){
     await expect(choice).toHaveAttribute('aria-checked','true');
    }
    await expect(main.locator('select'),'choices are tabs, never a dropdown').toHaveCount(0);
+   expect(await wrappedChoices(page),'no verdict breaks').toEqual([]);
    await main.getByLabel(copy.reason).fill(copy.found);
    await main.getByLabel(copy.confirm).check();
    await expect(submit).toBeEnabled();
