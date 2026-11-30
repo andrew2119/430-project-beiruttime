@@ -119,7 +119,7 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
   if (status === 'denied' || readDenied) return <Shell embedded={embedded} title={t.title}><State kind="error" title={t.denied} body={t.deniedBody}/></Shell>;
   return <Shell embedded={embedded} title={t.title} lead={t.lead}>
     {picker}
-    {!initialSubject && <><Input label={t.request} value={draft.request} onValueChange={request => setDraft({ ...draft, request })}/>
+    {!initialSubject && <><Input identifier label={t.request} value={draft.request} onValueChange={request => setDraft({ ...draft, request })}/>
     <Button raised disabled={busy || status === 'pending' || status === 'unavailable' || !draft.request.trim() || draft.request.length > 100} onClick={() => { if (subject !== draft.request.trim()) setDraft({ request: draft.request.trim(), parts: '', limitations: '', basis: '', reason: '' }); setSubject(draft.request.trim()); setResult(null); setStatus('idle'); setOperation(null); }}>{t.open}</Button></>}
     {!subject && <State title={t.empty} body={t.emptyBody}/>}
     {read.isLoading && <PageLoading label={t.loading}/>}
