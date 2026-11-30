@@ -10,6 +10,7 @@ import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { privateReadDenied } from './private-read';
 import { selectMessages } from './select-messages';
 import { OfferingMaintenance } from './maintenance';
+import { BusinessJobs } from '../brand-assessment/jobs';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale } from '@/shell/locale-context';
 import { BusinessName, BusinessNote, hasBusinessNote } from '@/shell/business-name';
@@ -81,6 +82,7 @@ function DirectoryContent() {
   return <PageFrame>
     <PageHeader lead={t.eyebrow} title={t.title} count={t.intro} tabs={<Segmented disabled={profileLocked||movementLocked||mutation.isPending||mutation.needsRecovery} label={t.capability} value={purpose} locale={locale} onValueChange={value=>{const url=new URL(window.location.href);setCursors([null]);setListedEarlier(false);url.searchParams.set('purpose',value);router.replace(url.pathname+url.search,{scroll:false});}} options={[{value:'servicing',label:t.servicing},{value:'customization',label:t.customization}]}/> } notice={<p className="bt-text">{t.notice}</p>}/><PageBody>
     <OfferingMaintenance onLockChange={setProfileLocked}/>
+    <BusinessJobs/>
     {privateBlocked && signedIn && <State kind="error" title={t.restored} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State>}
     {savedChoice && <p className="directory-restored"><span>{t.restored} · {t[savedChoice.capability]}</span>{savedBusiness&&<> · <bdi>{savedBusiness.display_name}</bdi></>}</p>}
     {savedChoice && <BusinessNote name={savedBusiness?.display_name}/>}
