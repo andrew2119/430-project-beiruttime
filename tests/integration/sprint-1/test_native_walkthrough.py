@@ -81,10 +81,9 @@ class NativeWalkthroughTests(unittest.TestCase):
         return sign_ins, commands, call, run
 
     def test_publication_plan_and_real_result_checks(self):
-        fixtures = json.loads((module.ROOT / 'demo/listings.json').read_text())['listings']
-        private = {item['id'] for item in fixtures if item['seller_type'] == 'private'}
-        references = [*sorted(private), *sorted(item['id'] for item in fixtures if item['id'] not in private)]
-        self.assertEqual(len(private), 3)
+        private = {'DEMO-WATCH-01', 'DEMO-WATCH-03', 'DEMO-WATCH-05'}
+        references = [*sorted(private), 'DEMO-WATCH-02', 'DEMO-WATCH-04', 'DEMO-WATCH-06',
+                      'DEMO-WATCH-07', 'DEMO-WATCH-08']
         rows = [{'id': str(number), 'is_demo': True, 'status': 'published', 'revision': 3,
                  'physical_watch_id': f'watch-{number}', 'facts': {'reference': ref},
                  'seller_type': 'private' if ref in private else 'dealer'}
@@ -845,8 +844,7 @@ class NativeWalkthroughTests(unittest.TestCase):
             'application': {'id': 'application'}})
         self.walk.state['accounts'] = {name: {} for name in module.ACCOUNTS}
         permissions = ['identity.businesses.manage']
-        capabilities = ['business.stock.write', 'business.jobs.write',
-                        'business.records.read', 'business.staff.manage']
+        colleague = ['business.stock.write', 'business.jobs.write', 'business.records.read']
 
         def login(name):
             result = {'account': {'id': name}, 'principal': {
@@ -859,7 +857,8 @@ class NativeWalkthroughTests(unittest.TestCase):
             if route.endswith('/memberships'):
                 kind = route.split('/')[-2]
                 return {'items': [{'subject_id': name, 'state': 'active',
-                                   'capabilities': capabilities}
+                                   'capabilities': colleague + ([] if name == 'colleague'
+                                                                else ['business.staff.manage'])}
                                   for name in [kind] + (['colleague'] if kind == 'dealer' else [])]}
             if route.endswith('/applications/me'):
                 return {'application': {'id': 'application', 'status': 'approved'}}
@@ -880,6 +879,33 @@ class NativeWalkthroughTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 self.walk.run_phase('onboard')
         pending.assert_not_called()
+
+    def test_sample_owner_and_colleague_hold_different_staff_permissions(self):
+        self.walk.state.update({
+            'businesses': {kind: {'id': kind} for kind in ('dealer', 'brand')},
+            'application': {'id': 'application'}})
+        self.walk.state['accounts'] = {name: {'account': {'id': name}} for name in module.ACCOUNTS}
+        self.walk.state['accounts']['operator']['principal'] = {'permissions': ['identity.businesses.manage']}
+        ordinary = ['business.stock.write', 'business.jobs.write', 'business.records.read']
+        owner = ordinary + ['business.staff.manage']
+
+        def reads(colleague):
+            def call(service, method, route, actor=None):
+                if route.endswith('/memberships'):
+                    kind = route.split('/')[-2]
+                    return {'items': [{'subject_id': name, 'state': 'active',
+                                       'capabilities': colleague if name == 'colleague' else owner}
+                                      for name in [kind] + (['colleague'] if kind == 'dealer' else [])]}
+                if route.endswith('/applications/me'):
+                    return {'application': {'id': 'application', 'status': 'approved'}}
+                return {'kind': route.split('/')[-1], 'state': 'active'}
+            return call
+
+        with patch.object(self.walk, 'call', side_effect=reads(ordinary)):
+            self.walk.reconcile_phase('onboard')
+        with patch.object(self.walk, 'call', side_effect=reads(owner)):
+            with self.assertRaises(AssertionError):
+                self.walk.reconcile_phase('onboard')
 
     def test_authority_rejection_renews_named_actor_and_retries_once(self):
         for refresh_cookie in (None, 'seller-refresh'):

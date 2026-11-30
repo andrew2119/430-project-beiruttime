@@ -59,6 +59,12 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
   // Until a method is chosen, a passed card window must not read as the end: the others are still open.
   const methodEnd=picked?funds.data?.method_deadlines?.[picked]:card&&Date.parse(card)>now?card:undefined;
   const deadline=clockOrder?deadlineText(clockOrder,methodEnd,now,locale,t):null;
+  // A declined attempt leaves the order marked as being checked; while it can be paid again, it is awaiting payment.
+  // A cached answer stops counting once its refresh fails or its payment time has passed.
+  const extendedEnd=clockOrder?.initiation_extended_until;
+  const payEnd=extendedEnd&&Date.parse(extendedEnd)>now?extendedEnd:methodEnd??clockOrder?.deadline;
+  const stillPayable=!!funds.data?.payable&&!funds.isError&&(!payEnd||Date.parse(payEnd)>now);
+  const shownState=record?.state==='payment_unknown'&&stillPayable?'awaiting_payment':record?.state;
 
   const canIntake=record?.organization_id
     ?principal?.organization_grants?.some(g=>g.organization_id===record.organization_id&&g.permissions.includes('orders.intake'))
@@ -112,7 +118,11 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
   const noticeInHistory=history.some(entry=>entry.action==='payment-notified');
   const time=(value:string)=><time dateTime={value}>{formatBeirutDateTime(value,locale,t.zone)}</time>;
   return <PageFrame>
-    <PageHeader title={title} actions={<ButtonLink raised variant="outline" href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink>}/>
+    <PageHeader title={title} actions={<>
+      {/* Either side of a private sale can talk about it; business sales have no message inbox yet. */}
+      {record&&!record.organization_id&&(buyer||principal?.actor.subject_id===record.seller_id)&&<ButtonLink raised href={`/${locale}/messages?order=${encodeURIComponent(record.id)}`}>{t.messageOrder}</ButtonLink>}
+      <ButtonLink raised variant="outline" href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink>
+    </>}/>
     <PageBody>
       {!valid&&<Card className="checkout-read"><State kind="error" title={t.badLink} body={t.loadFailed}><ButtonLink raised href={reservationsHref(locale)}>{t.yourOrders}</ButtonLink></State></Card>}
       {valid&&!record&&!detail.error&&<Card className="checkout-summary checkout-read"><div className="checkout-wait" role="status" aria-label={t.loading}><Skeleton size="card"/><Skeleton size="title"/><Skeleton/></div></Card>}
@@ -123,7 +133,7 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
             <WatchImage src={summary?.photo?.url} alt={summary?.photo?.alt??name??t.watchFallback} priority/>
             <div className="checkout-watch-copy">
               {name||watch.error||!listing?<h2 className="bt-heading">{name??t.watchFallback}</h2>:<Skeleton size="title"/>}
-              <p><Badge tone={stateTone(record.state)}>{t[record.state]}</Badge></p>
+              <p><Badge tone={stateTone(shownState??record.state)}>{t[shownState??record.state]}</Badge></p>
             </div>
             <div className="checkout-watch-terms">
               <p className="checkout-line"><span className="bt-text">{t.total}</span><span className="bt-number">{formatMinor(record.total_minor,record.currency,locale)}</span></p>

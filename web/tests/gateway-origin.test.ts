@@ -8,11 +8,13 @@ vi.mock('@/registry-loader', () => ({
       roles: ['public'], forwardCookies: ['bt-refresh'],
     })),
     { service: 'identity', path: '/v1/auth/session', methods: ['GET'], roles: ['public'] },
+    { service: 'communications', path: '/v1/device', methods: ['POST'], roles: ['public'], forwardCookies: ['bt_push_device', 'bt-refresh'] },
+    { service: 'catalog', path: '/v1/device', methods: ['POST'], roles: ['public'], forwardCookies: ['bt_push_device'] },
   ],
 }));
 vi.mock('@/lib/bff/status', () => ({
-  dependencies: new Map([['identity', { request: upstream }]]),
-  serviceNames: ['identity'],
+  dependencies: new Map(['identity', 'communications', 'catalog'].map(name => [name, { request: upstream }])),
+  serviceNames: ['identity', 'communications', 'catalog'],
   requestId: () => 'origin-proof',
   privateHeaders: (id: string) => ({ 'Cache-Control': 'no-store', 'X-Request-ID': id }),
 }));
@@ -91,4 +93,21 @@ it('accepts a trusted edge origin only after explicit proxy opt-in', async () =>
 it('may forward a read Origin only after the same validation', async () => {
   await forward(new Request(`${origin}/api/web/v1/identity/v1/auth/session`, { headers: { Origin: origin } }), context('session'));
   expect(upstream.mock.calls[0][3].headers.get('Origin')).toBe(origin);
+});
+
+it.each([
+  ['communications', 'bt_push_device=device-value', ['bt_push_device=issued; Path=/']],
+  ['catalog', null, []],
+] as const)('keeps the cookie boundary of %s narrow in both directions', async (service, sent, issued) => {
+  upstream.mockResolvedValue(new Response('{}', { headers: [
+    ['Set-Cookie', 'bt_push_device=issued; Path=/'], ['Set-Cookie', 'bt-refresh=stolen; Path=/'],
+  ] }));
+  const request = new Request(`${origin}/api/web/v1/${service}/v1/device`, {
+    method: 'POST', body: '{}',
+    headers: { Origin: origin, Cookie: 'bt-refresh=synthetic-cookie; bt_push_device=device-value' },
+  });
+  const response = await forward(request, { params: Promise.resolve({ service, path: ['v1', 'device'] }) });
+  expect(response.status).toBe(200);
+  expect(upstream.mock.calls[0][3].headers.get('Cookie')).toBe(sent);
+  expect(response.headers.getSetCookie()).toEqual(issued);
 });

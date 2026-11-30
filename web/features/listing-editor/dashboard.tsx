@@ -4,8 +4,6 @@ import { useSearchParams } from "next/navigation";
 import { ButtonLink, BidiReference } from "@beirut-time/ui";
 import { Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { signInHref, useSession, useSessionState } from "@/features/identity/session";
-import { ButtonLink as SignInLink, State, formatMoney } from "@beirut-time/ui/foundation";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { ListingSkeleton } from "./row-skeleton";
 import { useLocale } from "@/shell/locale-context";
@@ -17,28 +15,7 @@ import { Failure, ListingCards, SlotBoundary } from "./components";
 
 export default function Dashboard() {
   const access = useAccessContext(),
-    organization = useSearchParams().get("organization_id"),
-    locale = useLocale(),
-    t = copy(locale),
-    session = useSession(),
-    state = useSessionState();
-  // A signed-out visitor has no workspace to read, so nothing is reported as unavailable.
-  if (!session && state === "signed-out")
-    return (
-      <PageLayout className="le-page">
-        <PageHeader title={t.dashboard} count={t.workspaceIntro} />
-        <State title={t.signIn} body={t.dashboardSignIn}>
-          <SignInLink raised href={signInHref(scopedHref("/seller/dashboard", organization), locale)}>{t.signIn}</SignInLink>
-        </State>
-      </PageLayout>
-    );
-  if (!session && state === "restoring")
-    return (
-      <PageLayout className="le-page">
-        <PageHeader title={t.dashboard} count={t.workspaceIntro} />
-        <ListingSkeleton label={t.loading} />
-      </PageLayout>
-    );
+    organization = useSearchParams().get("organization_id");
   return (
     <Workspace
       key={`${access.fingerprint}:${organization}`}
@@ -131,7 +108,10 @@ function Workspace({
                     </span>
                     <strong>
                       <BidiReference>
-                        {formatMoney(auction.current_minor, auction.currency, locale === "ar" ? "ar" : "en", t.notSet)}
+                        {new Intl.NumberFormat(
+                          locale === "ar" ? "ar-LB" : "en-US",
+                          { style: "currency", currency: auction.currency },
+                        ).format(auction.current_minor / 100)}
                       </BidiReference>
                     </strong>
                   </li>

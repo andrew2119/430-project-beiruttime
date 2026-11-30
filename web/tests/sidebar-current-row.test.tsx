@@ -9,7 +9,7 @@ vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:null,r
 const row = (id:string,href:string,area:NavEntry['area'],bottom=false):NavEntry => ({id,href,label:{en:id,ar:id},order:0,area,roles:['public'],bottom});
 const rows = [
   row('watches','/watches','storefront',true), row('services','/services','storefront',true), row('about','/about','storefront'),
-  row('buying-inbox','/inbox','account',true), row('selling-inbox','/inbox','seller'), row('reservations','/checkout','account'), row('saved','/saved','account'),
+  row('buying-inbox','/inbox','account',true), row('selling-inbox','/inbox','seller'), row('reservations','/checkout','account'),
   row('listings','/seller/listings','seller'), row('dashboard','/seller/dashboard','seller'), row('operations','/operations/dashboard','operator'), row('moderation','/operations/moderation','operator'),
 ];
 const current = (html:string) => [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>/g)].length;
@@ -36,9 +36,8 @@ describe('the sidebar marks one row, the one for the page in view', () => {
   });
   it.each([
     ['/en/watches','watches'], ['/en/watches/one','watches'], ['/en/passports/one','watches'], ['/en/sellers/one','watches'], ['/en/questions/one','watches'],
-    ['/en/care','services'], ['/en/care/one','services'], ['/en/cancellations','reservations'], ['/en/checkout/one','reservations'],
+    ['/en/care','services'], ['/en/care/one','services'], ['/en/help','about'], ['/en/cancellations','reservations'], ['/en/checkout/one','reservations'],
     ['/en/seller/lifecycle','listings'], ['/en/seller/listings/one','listings'], ['/en/seller/payout-recipient','dashboard'],
-    ['/en/saved','saved'], ['/en/saved-searches','saved'], ['/en/following','saved'],
     ['/en/operations/verification','operations'], ['/en/operations/moderation','moderation'], ['/en/operations/dashboard/queues/one','operations'],
   ])('%s belongs to the %s row', (path,id) => {
     expect(currentRow(rows,path)?.id).toBe(id);
@@ -46,7 +45,6 @@ describe('the sidebar marks one row, the one for the page in view', () => {
   });
   it('a page that belongs to no permitted row marks none, and the phone bar marks More', () => {
     expect(current(renderToStaticMarkup(<ShellNavigation entries={rows} locale="en" path="/en/settings"/>))).toBe(0);
-    expect(current(renderToStaticMarkup(<ShellNavigation entries={rows} locale="en" path="/en/help"/>))).toBe(0);
     const dock = renderToStaticMarkup(<ShellDock entries={rows} locale="en" path="/en/settings" open={false} onMenu={()=>{}}/>);
     expect(current(dock)).toBe(0);
     expect(dock).toContain('bt-shell-dock-menu-current');

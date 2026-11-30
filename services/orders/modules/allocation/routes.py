@@ -6,7 +6,7 @@ from bt_contracts.orders.allocation import RegisterWatch, ReserveWatch, FenceWat
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.principal import require_scope
 from bt_runtime.app.db import unit_of_work
-from .dependencies import principal, service, quote, organization_principal, require_order_read, demo_buyer_names
+from .dependencies import principal, service, quote, organization_principal, require_order_read
 from .repository import command, audit, event, denied, order_view, watch_view
 from .communications import reservation_notice, payment_notice
 
@@ -85,6 +85,17 @@ async def listing_availability(listing_id: UUID, request: Request):
     if not row:
         raise HTTPException(404)
     return watch_view(row)
+
+
+@router.get("/v1/listings/{listing_id}/sale")
+async def listing_sale(listing_id: UUID, request: Request):
+    """Whether the listing's watch has been sold. No party, price or order reference is shown."""
+    sold = await request.app.state.pool.fetchval(
+        "SELECT EXISTS(SELECT 1 FROM l08_orders o WHERE o.watch_id=w.id AND o.state='paid_held') "
+        "FROM l08_watches w WHERE w.listing_id=$1", listing_id)
+    if sold is None:
+        raise HTTPException(404)
+    return {"listing_id": str(listing_id), "sold": sold}
 
 
 @router.get("/internal/v1/watches/{watch_id}/fence")
@@ -284,11 +295,7 @@ async def orders(request: Request, actor=Depends(principal)):
         actor.actor.subject_id,
         selected,
     )
-    answer = {"items": [order_view(row) for row in rows]}
-    if selected is not None:
-        # A shop sees who reserved. Names travel beside the order records, never inside them.
-        answer["buyer_names"] = await demo_buyer_names(request, rows)
-    return answer
+    return {"items": [order_view(row) for row in rows]}
 
 
 @router.get("/v1/orders/{order_id}")

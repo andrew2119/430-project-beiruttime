@@ -1,6 +1,6 @@
 {
   "title": "Buy now",
-  "eyebrow": "Buy now",
+  "eyebrow": "Buy Now",
   "loading": "Checking current state…",
   "unavailable": "A required service is unavailable. No reservation is confirmed.",
   "available": "Reserve it now and pay within the stated deadline",
@@ -57,6 +57,7 @@
   "holdEntry": "Payment check started",
   "intakeEntry": "Watch received for checks",
   "otherEntry": "Updated",
+  "messageOrder": "Messages about this order",
   "yourOrders": "Reservations",
   "progressReceipt": "Progress and receipt",
   "hold": "Keep reserved while payment is checked",

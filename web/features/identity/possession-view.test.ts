@@ -11,7 +11,7 @@ vi.mock('./shared',()=>({useIdentityCopy:()=>({locale:'en',t:new Proxy({},{get:(
 import { PossessionForm, POSSESSION_PHOTO_MAX } from './possession-view';
 import { ApiError } from '@/lib/api/client';
 type Node=ReactElement<Record<string,unknown>>;
-function nodes(value:unknown):Node[]{if(Array.isArray(value))return value.flatMap(nodes);if(!value||typeof value!=='object'||!('props' in value))return [];const node=value as Node;const items=Array.isArray(node.props.items)?(node.props.items as {label?:unknown;value?:unknown}[]).flatMap(item=>[item.label,item.value]):[];return [node,...nodes(node.props.children),...nodes(items)];}
+function nodes(value:unknown):Node[]{if(Array.isArray(value))return value.flatMap(nodes);if(!value||typeof value!=='object'||!('props' in value))return [];const node=value as Node;return [node,...nodes(node.props.children)];}
 function render(){state.cursor=0;state.effects=[];return nodes(PossessionForm({fingerprint:'test-access'}));}
 const text=(tree:Node[])=>tree.flatMap(node=>typeof node.props.children==='string'?[node.props.children]:[]);
 const step=(value:Record<string,unknown>={})=>({listing_id:'test-listing',watch_id:'test-watch',listing_revision:1,state:'required',revision:0,

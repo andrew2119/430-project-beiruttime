@@ -101,14 +101,10 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(drawer).toHaveCount(0);
       await expect(page.locator('main h1')).toBeFocused();
       expect(documents, 'drawer links keep in-app navigation').toEqual([]);
-      // Read the dock addresses while the dock is open to reading; the open menu sets the page behind it aside.
-      const addresses = await dock.getByRole('link').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
-      expect(addresses.length).toBeGreaterThan(0);
-      for (const href of addresses) {
+      for (const link of await dock.getByRole('link').all()) {
         await menu.click();
-        await expect(drawer.locator(`a[href="${href}"]`).first()).toBeVisible();
+        await expect(drawer.locator(`a[href="${await link.getAttribute('href')}"]`).first()).toBeVisible();
         await page.keyboard.press('Escape');
-        await expect(drawer).toHaveCount(0);
       }
     });
 

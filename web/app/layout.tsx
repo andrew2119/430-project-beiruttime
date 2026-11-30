@@ -24,7 +24,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 // carries one colour, the canvas of the theme this response renders; the theme
 // provider repaints it on change.
 function SiteHead({ locale, theme }: { locale: string; theme: Theme }) {
-  return <head><meta name="theme-color" content={THEME_PAGE_COLOR[theme]}/><link rel="manifest" href={`/${locale}/manifest.webmanifest`}/><link rel="icon" href="/icons/bt-mark-192.png"/><link rel="apple-touch-icon" href="/icons/bt-mark-192.png"/></head>;
+  return <head><meta name="theme-color" content={THEME_PAGE_COLOR[theme]}/><link rel="manifest" href={`/${locale}/manifest.webmanifest`}/><link rel="icon" href="/icons/bt-192.png"/><link rel="apple-touch-icon" href="/icons/bt-192.png"/></head>;
 }
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
