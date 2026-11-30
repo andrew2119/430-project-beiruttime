@@ -250,7 +250,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   // One column puts the part tabs right under the watch, before the pickers; two columns keep them in the card under the pickers.
   // Each place renders its own copy and the other is display:none, so reading and keyboard order always follow what is seen.
   const categories=(place?:'stacked'|'wide')=><div className={place?`bo-categories bo-categories-${place}`:'bo-categories'} inert={busy}><Segmented label={t.chooseKind} value={activeTab} locale={locale} onValueChange={value=>{setTab(value as Tab);setPart('');setMessage('');}} options={TABS.map(value=>({value,label:t[TAB_LABELS[value]],icon:TAB_ICONS[value]}))}/></div>;
-  const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} appearance={appearance} engraving={engraving} back={engravingStep||engravingBrand}/></div>;
+  const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} turnHint={t.turnHint} appearance={appearance} engraving={engraving} back={engravingStep||engravingBrand}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
     <div className="bo-layout">

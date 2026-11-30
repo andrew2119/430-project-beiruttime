@@ -28,6 +28,7 @@
   "saving": "Saving…",
   "pending": "Saving your design…",
   "turn": "See it in 3D",
+  "turnHint": "use the arrow keys to turn it",
   "watchFace": "Watch preview with your chosen parts",
   "stillNote": "The still picture shows the standard watch and does not change with your choices.",
   "illustration": "The 3D watch is an illustration. The brand confirms what it can make in its quote.",
