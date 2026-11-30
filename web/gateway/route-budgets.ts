@@ -18,6 +18,8 @@ const pooledReadMs = transactionAcquireMs + dbCommandMs;
 // and encodes three variants. It has no wall-clock cutoff. Allow 3 s for image
 // work, rounding up twice the slowest measured whole upload (1272 ms).
 const imageWorkMs = 3000;
+// messages/routes bounds the Identity read and the owning-record read at 2 s each.
+const messageSourceMs = 2000;
 const colorCallMs = 1500;
 const movementIdentityCallMs = 500;
 const directoryIdentityCallMs = 500;
@@ -596,6 +598,19 @@ export const routeBudgets: readonly RouteBudget[] = [
   // intake/evidence download reads authorization metadata and then file bytes
   // using separate pool acquisitions.
   ['service-operations', 'GET', '/v1/intake/evidence/:id', 3 * standardCallMs + 2 * pooledReadMs + localWorkMs],
+
+  // messages/routes allows 2 s for Identity and 2 s for the owning record before
+  // the live store answers from the shared pool, one transaction per step.
+  ['communications', 'GET', '/v1/messages/threads',
+    Math.min(2 * messageSourceMs + 20 * transactionMs(4) + localWorkMs, maxRouteBudgetMs)],
+  ['communications', 'POST', '/v1/messages/threads', 2 * messageSourceMs + 2 * transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id', 2 * messageSourceMs + transactionMs(6) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/status', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
+  ['communications', 'POST', '/v1/messages/threads/:id/commands', 2 * messageSourceMs + transactionMs(10) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/operations/:operation', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/delivery', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
+  ['communications', 'POST', '/v1/messages/threads/:id/photos', 2 * messageSourceMs + imageWorkMs + transactionMs(10) + localWorkMs],
+  ['communications', 'GET', '/v1/messages/threads/:id/photos/:photo', 2 * messageSourceMs + transactionMs(4) + localWorkMs],
 ];
 
 const matchers = routeBudgets.map(([service, method, path, milliseconds]) => ({
