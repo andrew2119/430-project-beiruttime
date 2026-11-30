@@ -28,6 +28,8 @@ const EXPLAINED_PARTS: Component[] = ['case','bezel','crystal','dial','markers',
 type Copy = typeof en;
 type Line = PreviewChoice & {label:Localized;revision:number;saved:boolean;current:boolean;text?:string};
 const choiceKey = (choice:{kind:Kind;component:Component}) => `${choice.kind}:${choice.component}`;
+// A slow answer can outlast the client's read deadline, so a catalog read asks again before reporting it unavailable.
+const retrySlowRead = (failures:number,error:unknown) => failures<2&&error instanceof ApiError&&error.status===503;
 // A brand that offers only engraving is shown as one line beside the configurator, not as a brand to build on.
 // A catalog that does not say which kinds a brand offers counts as a full configurator.
 const engravingOnly = (brand:Brand) => !!brand.option_kinds?.length&&brand.option_kinds.every(kind=>kind==='engraving');
@@ -82,14 +84,14 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   const references=ack?.reference_ids??[];
   const reconciled=!!ack&&!!operation&&failure instanceof ApiError&&failure.status>=500&&matchesAcknowledgedSelection(ack,operation.kind,operation.body);
   const brandQuery = useInfiniteQuery({queryKey:['brand-options','brands'],initialPageParam:null as string|null,
-    queryFn:({signal,pageParam})=>optionsApi.brands(signal,pageParam),getNextPageParam:last=>last.next_after??undefined});
+    queryFn:({signal,pageParam})=>optionsApi.brands(signal,pageParam),getNextPageParam:last=>last.next_after??undefined,retry:retrySlowRead});
   const listedBrands=brandQuery.data?.pages.flatMap(page=>page.items)??[];
   const fullBrands=listedBrands.filter(item=>!engravingOnly(item)), engravingBrands=listedBrands.filter(engravingOnly);
   // With a single brand, base model or caliber there is nothing to choose, so the page opens on it.
   const onlyBrand=fullBrands.length===1&&!brandQuery.hasNextPage?fullBrands[0].organization_id:'';
   const brand=ack?.brand_id??(draftBrand||onlyBrand);
   const selectedBrand=listedBrands.some(item=>item.organization_id===brand)?null:brand;
-  const catalogQuery = useQuery({queryKey:['brand-options','catalog',brand],queryFn:({signal})=>optionsApi.catalog(brand,signal),enabled:!!brand});
+  const catalogQuery = useQuery({queryKey:['brand-options','catalog',brand],queryFn:({signal})=>optionsApi.catalog(brand,signal),enabled:!!brand,retry:retrySlowRead});
   const savedQuery = useQuery({queryKey:['brand-options','saved',fingerprint],queryFn:({signal})=>optionsApi.configurations(signal),enabled:!!fingerprint});
   const items = (catalogQuery.data?.items ?? []).filter(hasActivePrice);
   const engravingBrand = !!items.length&&items.every(o=>o.kind==='engraving');
