@@ -16,7 +16,7 @@ const REFRESH = `${API}/identity/v1/accounts/refresh`;
 const BASE = `${API}/catalog/v1/seller/listings`;
 const LISTING = '5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d';
 const SUBJECT = '00000009-2a4d-4e6f-8a9b-000000000002';
-const PHOTO = readFileSync(path.resolve(__dirname, '../../../public/demo/watches/seiko-skx007.jpg'));
+const PHOTO = readFileSync(path.resolve(__dirname, '../../../public/demo/watches/seiko-5.jpg'));
 const SIZES = [
   { name: '1440', options: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } },
   { name: '390', options: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } },
