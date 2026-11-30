@@ -22,7 +22,7 @@ function Receipts({session}:{session:Session}) {
     {read.error?<ReadFailed error={read.error} retry={()=>void read.refetch()}/>
       :!read.data?<AfterLoading/>
       :<AnswerArrival view="order-receipts"><AfterRows count={paid.length} empty={a.noReceipts} emptyBody={a.noReceiptsBody}>
-        {paid.map(item=><WatchRow key={item.order_id} listing={item.listing_id} order={{scope:session.access_fingerprint,organization:view.organization,id:item.order_id}} href={`/${locale}/orders/${encodeURIComponent(item.order_id)}${selectedQuery(view.organization)}`} action={a.openReceipt}>
+        {paid.map(item=><WatchRow key={item.order_id} listing={item.listing_id} href={`/${locale}/orders/${encodeURIComponent(item.order_id)}${selectedQuery(view.organization)}`} action={a.openReceipt}>
           <p className="orders-meta"><Badge>{item.buying?t.buying:t.selling}</Badge>{item.total_minor!==null&&<span className="bt-number">{formatMinor(item.total_minor,'USD',locale)}</span>}</p>
         </WatchRow>)}
       </AfterRows></AnswerArrival>}

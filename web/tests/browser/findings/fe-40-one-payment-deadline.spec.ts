@@ -34,11 +34,11 @@ const words={
   en:{method:'Payment method',card:'Card',whish:'Whish Money',
     card24:'Pay by Sun 29 Nov, 4:50 AM (Beirut) - 24 hours left',whish48:'Pay by Mon 30 Nov, 4:50 AM (Beirut) - 2 days left',
     open23:'Pay by Sun 29 Nov, 3:50 AM (Beirut) - 23 hours left',
-    clock:'Card gives you 24 hours from your payment notice and Whish Money or OMT Pay 48 hours; changing the method never restarts the clock, and starting a payment before the deadline gives you 24 more hours to finish it, once.'},
+    clock:'Card gives you 24 hours from your payment notice and Whish Money or OMT Pay 48 hours; changing the method never restarts the clock.'},
   ar:{method:'طريقة الدفع',card:'بطاقة',whish:'ويش موني',
     card24:'ادفع بحلول الأحد ٢٩ نوفمبر، ٤:٥٠ ص (بيروت) - يتبقى ٢٤ ساعة',whish48:'ادفع بحلول الاثنين ٣٠ نوفمبر، ٤:٥٠ ص (بيروت) - يتبقى يومان',
     open23:'ادفع بحلول الأحد ٢٩ نوفمبر، ٣:٥٠ ص (بيروت) - يتبقى ٢٣ ساعة',
-    clock:'تمنحك البطاقة ٢٤ ساعة من إشعار الدفع، ويمنحك ويش موني أو أو إم تي باي ٤٨ ساعة؛ وتغيير الطريقة لا يعيد بدء المهلة، وبدء الدفع قبل انتهاء المهلة يمنحك ٢٤ ساعة إضافية لإتمامه، مرة واحدة.'},
+    clock:'تمنحك البطاقة ٢٤ ساعة من إشعار الدفع، ويمنحك ويش موني أو أو إم تي باي ٤٨ ساعة؛ وتغيير الطريقة لا يعيد بدء المهلة.'},
 } as const;
 /** Any sentence about when to pay, in either language. */
 const payByAnywhere=/Pay by|Finish paying by|ادفع بحلول|أكمل الدفع بحلول/;

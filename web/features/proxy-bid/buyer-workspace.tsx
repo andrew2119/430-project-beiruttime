@@ -154,7 +154,7 @@ export default function BuyerWorkspace() {
                 <p>{reservation.total_minor===null?t.unknownTotal:money(reservation.total_minor,reservation.currency)}</p>
                 <p className="buyer-note">{reservation.expires_at?<>{t.expires} {date(reservation.expires_at)}</>:t.unknownExpiry}</p>
                 <div className="proxy-actions">{reservation.payment_available?<ButtonLink raised href={href}>{t.payNow}</ButtonLink>:<ButtonLink raised variant="outline" href={href}>{t.reviewReservation}</ButtonLink>}</div>
-                {!reservation.payment_available&&<p className="buyer-note">{t[`unpaid_${reservation.state}`]}</p>}
+                {!reservation.payment_available&&<p className="buyer-note">{t.paymentUnavailable}</p>}
               </article>;}}
             </AnimatedList>}
           {data.reservations.next_cursor&&<p className="buyer-note">{t.more}</p>}

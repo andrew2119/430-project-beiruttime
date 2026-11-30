@@ -37,7 +37,7 @@ function Refunds({session}:{session:Session}) {
     </section>}
     {(!working||items.length>0)&&<AfterRows count={items.length} empty={a.noRefunds} emptyBody={a.noRefundsBody}>
     {working&&<h2 className="bt-heading">{a.yourRefunds}</h2>}
-    {items.map(item=><WatchRow key={item.refund_id} listing={item.listing_id} order={{scope:session.access_fingerprint,organization:'',id:item.order_id}} href={`/${locale}/orders/${encodeURIComponent(item.order_id)}`} action={a.openOrder}>
+    {items.map(item=><WatchRow key={item.refund_id} listing={item.listing_id} href={`/${locale}/orders/${encodeURIComponent(item.order_id)}`} action={a.openOrder}>
       <p className="orders-meta"><Badge>{a[`refund_${item.state}`]}</Badge>
         {item.amount_minor===null?null:<span className="bt-number">{formatMinor(item.amount_minor,'USD',locale)}</span>}</p>
       <p className="bt-caption">{a.recordedAt}: <time dateTime={item.recorded_at}>{formatBeirutDateTime(item.recorded_at,locale,t.zone)}</time></p>

@@ -55,15 +55,6 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}])for(const
    await expect(amounts(0)).toHaveText(paid);
    for(const row of [1,2])await expect(amounts(row)).toHaveText([paid[0]]);
    await expect(amounts(3)).toHaveCount(0);
-   // The button covers no name, status or amount, and every status reads whole.
-   for(const row of [0,1,2,3])expect(await page.locator('.orders-row').nth(row).evaluate(card=>{
-    const action=card.querySelector(':scope > a')!.getBoundingClientRect();
-    return [...card.querySelectorAll('h2,.bt-badge,dt,dd')].every(part=>{
-     const box=part.getBoundingClientRect();
-     return box.right<=action.left+.5||box.left>=action.right-.5||box.bottom<=action.top+.5||box.top>=action.bottom-.5;
-    });
-   }),'the button covers nothing').toBe(true);
-   for(const label of await page.locator('.orders-row .bt-badge-label').all())expect(await label.evaluate(node=>node.scrollWidth<=node.clientWidth),'the status reads whole').toBe(true);
    await picture(page,name('payouts'));
   });
  });

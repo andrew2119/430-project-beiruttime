@@ -12,7 +12,6 @@ import type { Order } from '@contracts/contracts-orders/allocation';
 import { copy } from './copy';
 import { ReadFailed, SignedIn, type Session } from './gate';
 import { OrderLinks } from './links';
-import { orderTitle } from './order-title';
 import { orderWatchRead, ordersRead } from './read';
 import './styles.css';
 
@@ -45,7 +44,7 @@ function Orders({session}:{session:Session}) {
 function OrderRow({order,organization,person}:{order:Order;organization:string;person:string}) {
   const locale=useLocale(),t=copy[locale];
   const watch=usePageRead(order.listing_id?orderWatchRead(order.listing_id):null);
-  const name=orderTitle(watch.data?watchSummary(watch.data,locale).name:undefined,order.order_kind,t);
+  const name=watch.data?watchSummary(watch.data,locale).name:t.watch;
   const query=organization?`?organization_id=${encodeURIComponent(organization)}`:'';
   return <Card className="orders-row">
     <div className="orders-copy"><h2 className="bt-heading">{name}</h2>

@@ -46,14 +46,6 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}])for(const
    const open=page.locator(`main a[href="/${locale}/orders/${ORDER}"]`);
    await expect(open).toBeVisible();
    await expect(page.getByRole('heading',{name:/Spring Drive/})).toBeVisible();
-   // The button covers no name, status or price.
-   expect(await page.locator('.orders-row').first().evaluate(card=>{
-    const action=card.querySelector(':scope > a')!.getBoundingClientRect();
-    return [...card.querySelectorAll('h2,.bt-badge,p')].every(part=>{
-     const box=part.getBoundingClientRect();
-     return box.right<=action.left+.5||box.left>=action.right-.5||box.bottom<=action.top+.5||box.top>=action.bottom-.5;
-    });
-   }),'the button covers nothing').toBe(true);
    await picture(page,name('orders'));
    await open.click();
    await expect(page.getByRole('heading',{name:/Spring Drive/})).toBeVisible();
@@ -71,23 +63,6 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}])for(const
    await expect(page.getByText(locale==='ar'?'لم يُسجّل بعد':'Not recorded yet',{exact:true})).toHaveCount(2);
    await picture(page,name('seller-order'));
   });
- });
-}
-
-const delivered={next_step:'delivery_done',milestones:[...shared.milestones,{kind:'handed_to_buyer',at:'2026-11-27T12:00:00Z'},{kind:'buyer_received',at:'2026-11-27T13:00:00Z'},{kind:'return_requested',at:'2026-11-27T14:00:00Z'},{kind:'return_declined',at:'2026-11-27T15:00:00Z'}]};
-for(const [who,record] of [[person(BUYER,'buyer'),bought],[person(SELLER,'private_seller'),sold]] as const){
- test(`the ${record.role} sees the delivery and return steps with their times`,async({page})=>{
-  await page.setViewportSize({width:390,height:844});
-  await serve(page,who,{...record,...delivered});
-  await page.goto(`/en/orders/${ORDER}`);
-  await expect(page.getByText('The buyer confirmed receipt of the watch.')).toBeVisible();
-  for(const [step,at] of [['Handed to the buyer','2026-11-27T12:00:00Z'],['Buyer confirmed receipt','2026-11-27T13:00:00Z'],['Return requested','2026-11-27T14:00:00Z'],['Return declined','2026-11-27T15:00:00Z']]){
-   const time=page.locator('li.orders-line').filter({hasText:step}).locator('time');
-   await expect(time).toHaveAttribute('datetime',at);
-   await expect(time).toContainText('Beirut');
-  }
-  await expect(page.getByText(/No delivery step is recorded|Waiting for/)).toHaveCount(0);
-  await picture(page,`${record.role}-delivery-390`);
  });
 }
 

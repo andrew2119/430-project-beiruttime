@@ -2,9 +2,7 @@
 .orders-read { max-inline-size:var(--bt-window-read); }
 .orders-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--bt-gap-cluster); }
 .orders-copy, .orders-panel, .orders-lines { display:grid; gap:var(--bt-gap-group); min-inline-size:0; }
-/* One column that may shrink, and a basis wide enough that a phone puts the button under the text. */
-.orders-copy { flex:1 1 20rem; grid-template-columns:minmax(0,1fr); }
-.orders-copy .bt-badge { white-space:normal; }
+.orders-copy { flex:1 1 12rem; }
 .orders-copy :is(h2, p), .orders-panel :is(h2, p), .orders-lines { margin:0; overflow-wrap:anywhere; }
 .orders-panel { justify-items:start; }
 .orders-lines { inline-size:100%; padding:0; list-style:none; }

@@ -33,7 +33,7 @@
   "conditionalReturn":"Return shipping if it is needed, not in the job total",
   "jobFeeTerms":"You pay the job price with no buyer fee. Fees are not refundable.",
   "jobHeld":"Payment received. We hold it until the work passes its checks and the 7-day dispute window ends.",
-  "clockTerms":"Card gives you 24 hours from your payment notice and Whish Money or OMT Pay 48 hours; changing the method never restarts the clock, and starting a payment before the deadline gives you 24 more hours to finish it, once.",
+  "clockTerms":"Card gives you 24 hours from your payment notice and Whish Money or OMT Pay 48 hours; changing the method never restarts the clock.",
   "timeLeft":"You have {left} left to pay.",
   "sourceSync":"We are still confirming your reservation. You can pay in a moment.",
   "sourceHold":"Support needs to check this reservation before you can pay. Nothing was charged.",
