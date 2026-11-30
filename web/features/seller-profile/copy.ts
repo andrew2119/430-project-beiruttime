@@ -1,4 +1,16 @@
 export const copy = {
- en:{title:'Seller profile',retry:'Try again',loading:'Loading seller profile',loadingBody:'Checking current public information.',unavailable:'Information unavailable',recovery:'Try again to check current information.',denied:'Profile unavailable to visitors',pending:'Information pending',stale:'Information changed',private:'Private seller',dealer:'Dealer',private_seller_approved:'Private seller approval',dealer_business_verified:'Verified dealer business',city:'City',since:'Member since',sales:'Released sales',none:'No released-sale history',reviews:'Review distribution',noReviews:'No reviews',listings:'Available listings',empty:'No available listings',previous:'Previous page',next:'Next page',total:'Total listings',stars:'Stars',missing:'Not publicly available',kept:'Newer information could not be checked. Showing what was last loaded.'},
- ar:{title:'صفحة البائع',retry:'حاول مجدداً',loading:'جارٍ تحميل صفحة البائع',loadingBody:'جارٍ التحقق من المعلومات العامة الحالية.',unavailable:'المعلومات غير متاحة',recovery:'حاول مجدداً للتحقق من المعلومات الحالية.',denied:'الصفحة غير متاحة للزوار',pending:'المعلومات قيد الانتظار',stale:'تغيرت المعلومات',private:'بائع خاص',dealer:'تاجر',private_seller_approved:'اعتماد البائع الخاص',dealer_business_verified:'التحقق من منشأة التاجر',city:'المدينة',since:'عضو منذ',sales:'المبيعات المحررة',none:'لا يوجد سجل مبيعات محررة',reviews:'توزيع التقييمات',noReviews:'لا توجد تقييمات',listings:'الإعلانات المتاحة',empty:'لا توجد إعلانات متاحة',previous:'الصفحة السابقة',next:'الصفحة التالية',total:'إجمالي الإعلانات',stars:'النجوم',missing:'غير متاح للعامة',kept:'تعذّر التحقق من معلومات أحدث. نعرض آخر ما تم تحميله.'},
+ en:{title:'Seller profile',retry:'Try again',loading:'Loading seller',browse:'Browse watches',
+  hiddenTitle:'This seller has no public page',hiddenBody:'The account is not open to visitors. You can still browse every watch on sale.',
+  failedTitle:'We could not load this seller',failedBody:'Check your connection, then try again.',
+  private:'Private seller',dealer:'Dealer',brand:'Brand',approvedPrivate:'Private seller approved on Beirut Time',approvedBusiness:'Business account approved on Beirut Time',
+  city:'City',since:'On Beirut Time since',
+  stock:'Watches on sale now',stockEmpty:'Nothing from this seller is on sale right now.',stockFailed:'We could not load these watches',more:'Show more watches',first:'Back to the first watches',
+  history:'Sales and reviews',historyNone:'Completed sales and buyer reviews are not shown here yet.',sales:'Completed sales',salesNone:'No completed sales yet.',noReviews:'No buyer reviews yet.',stars:'Stars'},
+ ar:{title:'صفحة البائع',retry:'حاول مجدداً',loading:'جارٍ تحميل صفحة البائع',browse:'تصفّح الساعات',
+  hiddenTitle:'لا توجد صفحة عامة لهذا البائع',hiddenBody:'هذا الحساب غير متاح للزوار. يمكنك تصفّح كل الساعات المعروضة للبيع.',
+  failedTitle:'تعذّر تحميل صفحة هذا البائع',failedBody:'تحقّق من اتصالك ثم حاول مجدداً.',
+  private:'بائع فردي',dealer:'تاجر',brand:'علامة تجارية',approvedPrivate:'بائع فردي معتمد على بيروت تايم',approvedBusiness:'حساب أعمال معتمد على بيروت تايم',
+  city:'المدينة',since:'على بيروت تايم منذ',
+  stock:'ساعات معروضة الآن',stockEmpty:'لا توجد ساعات معروضة للبيع من هذا البائع حالياً.',stockFailed:'تعذّر تحميل هذه الساعات',more:'اعرض المزيد من الساعات',first:'العودة إلى أول الساعات',
+  history:'المبيعات والتقييمات',historyNone:'لا تُعرض المبيعات المكتملة وتقييمات المشترين هنا بعد.',sales:'المبيعات المكتملة',salesNone:'لا توجد مبيعات مكتملة بعد.',noReviews:'لا توجد تقييمات مشترين بعد.',stars:'النجوم'},
 };

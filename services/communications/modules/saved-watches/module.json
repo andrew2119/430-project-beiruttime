@@ -1,1 +1,0 @@
-{"version":1,"id":"L22.saved-watches","dependencies":["fastapi","asyncpg","httpx","pydantic"],"routes":[],"migrations":["postgres/L22_0101_saved_watches.sql"]}

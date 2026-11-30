@@ -1,8 +1,7 @@
 from typing import Annotated, Literal
-from uuid import UUID
 from fastapi import APIRouter, Path, Query, Request
 from bt_contracts_core.errors import PublicError
-from .models import AuctionRead, HistoryPage, MAX_MINOR, SearchPage, SellerListings, WatchDetail
+from .models import AuctionRead, HistoryPage, MAX_MINOR, SearchPage, WatchDetail
 from .search import Filters, normalize
 from .source_contract import PublicListing
 from .dependencies import from_app
@@ -49,13 +48,6 @@ async def canonical_listing(identifier:Identifier,request:Request):
     # independent watch-authentication pass. Commands recheck their own authority.
     return await service.canonical(request.app.state.pool,from_app(request.app,request.state.request_id),identifier)
 
-
-@canonical_router.get('/v1/discovery/sellers/{kind}/{seller_id}/listings',response_model=SellerListings)
-async def seller_listings(request:Request,kind:Literal['private','dealer'],seller_id:str=Path(pattern=r'^[0-9a-fA-F-]{36}$'),page:int=Query(1,ge=1,le=100000)):
-    # Private: the person's own private listings; dealer: the business's listings. Public facts only.
-    try:seller_id=str(UUID(seller_id))
-    except ValueError:raise PublicError('not_found','Seller is not publicly available.',status=404)from None
-    return await service.seller_listings(request.app.state.pool,from_app(request.app,request.state.request_id),kind,seller_id,page)
 
 @router.get('/{identifier}/history', response_model=HistoryPage)
 async def watch_history(identifier: Identifier, request: Request,

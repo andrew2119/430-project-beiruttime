@@ -22,9 +22,6 @@ const colorCallMs = 1500;
 const movementIdentityCallMs = 500;
 const directoryIdentityCallMs = 500;
 const standardCallMs = 1200;
-// Orders answers work authority and holds within its own 2 s deadline.
-const ordersWorkCallMs = 2000;
-const workBodyReadMs = 2000;
 // discovery/service.raw_detail allows 200 ms to acquire the connection and
 // discovery/search.detail issues one command.
 const discoveryListingReadMs = 200 + dbCommandMs;
@@ -57,11 +54,6 @@ const listingEditResumeMs = 10 * catalogCallMs + 2 * (pooledReadMs + dbCommandMs
 const brandDecisionResumeMs = pooledReadMs + 2 * dbCommandMs + 9 * catalogCallMs
   + transactionMs(2) + transactionMs(6) + localWorkMs;
 const pricingReadMs = standardCallMs + pooledReadMs + localWorkMs;
-// two-factor/adapter caps every status read, command and consume at 2 s,
-// including the password check.
-const twoFactorMs = 2000;
-// payout-recipients/routes caps each of its pool steps at 2 s.
-const recipientStepMs = 2000;
 const brandSourceMs = 4000;
 const brandDecisionMs = standardCallMs + 2 * brandSourceMs + transactionMs(3) + transactionMs(11) + localWorkMs;
 const id = '[A-Za-z0-9_-]{1,200}';
@@ -93,9 +85,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // accounts/routes logout uses one transaction to read the refresh owner,
   // lock the account, revoke the session and insert the audit record.
   ['identity', 'POST', '/v1/accounts/logout', transactionMs(4) + localWorkMs],
-  // two-factor/adapter runs the status read and each command within its 2 s cap.
-  ['identity', 'GET', '/v1/two-factor', twoFactorMs + localWorkMs],
-  ['identity', 'POST', '/v1/two-factor', twoFactorMs + localWorkMs],
   // businesses/routes onboarding takes the operation and account locks,
   // rechecks authority (three commands), checks replay, then writes the
   // business, history, result and two outbox rows.
@@ -119,18 +108,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // encrypted mail insert, one outbox insert and receipt insert.
   ['identity', 'POST', '/v1/accounts/recovery',
     transactionAcquireMs + dbCommandMs + transactionMs(10) + localWorkMs],
-  // accounts/demo_entry counts a right-key try in one transaction of up to three commands on a
-  // pool connection: the tab's retry allowance, the role budget and the new allowance. A process
-  // takes its start number in one pool command the first time it needs it, and its first entry
-  // may put its values on record in a transaction of up to six commands: advisory lock, record
-  // read, activation insert, record update, closing the other activations, and revocation.
-  // The entry transaction uses up to fifteen commands:
-  // advisory lock, record read, activation read, up to four for the deploy seed's ownership
-  // check (bt_runtime.demo_seed.account_owner) and the account read, or the Operator link's
-  // account read and operator grant check, then session insert and end-time cap,
-  // link-session row, refresh insert, older link-session revocation, grants read and audit row.
-  ['identity', 'POST', '/v1/demo-entry/sessions',
-    transactionMs(3) + pooledReadMs + transactionMs(6) + transactionMs(15) + localWorkMs],
   // contacts/routes challenge locks the operation, checks replay, consumes
   // reauthentication (three commands), reads contact and challenge history,
   // and writes the challenge state, replay result and one outbox row.
@@ -446,12 +423,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // Intake adds a clock read and custody insert.
   ['orders', 'POST', '/v1/orders/:id/transitions', standardCallMs + pooledReadMs + transactionMs(8) + localWorkMs],
   ['orders', 'POST', '/v1/orders/:id/intake', standardCallMs + pooledReadMs + transactionMs(10) + localWorkMs],
-  // payout-recipients/routes change resolves the principal (1.2 s), reads the
-  // operation and revision, spends the proof at Identity (1.2 s) and saves the
-  // version; a lost race reads again and records the decision.
-  ['orders', 'POST', '/v1/payout-recipients', 2 * standardCallMs + 4 * recipientStepMs + localWorkMs],
-  // Its operation lookup reads the operation, then records the lookup.
-  ['orders', 'GET', '/v1/payout-recipients/operations/:id', standardCallMs + 2 * recipientStepMs + localWorkMs],
 
   // Communications seller-workspace uses 1.5 s for principal and one parallel
   // wave. Operator-workspace uses 1.2 s for principal and up to two queue reads.
@@ -479,14 +450,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['communications', 'PUT', '/v1/inbox/preferences', standardCallMs + transactionMs(5) + localWorkMs],
   ['communications', 'POST', '/v1/inbox/:id/read', standardCallMs + transactionMs(6) + localWorkMs],
   ['communications', 'POST', '/v1/inbox/:id/clear', standardCallMs + transactionMs(6) + localWorkMs],
-
-  // business-notices/routes checks business.jobs.write through the runtime's
-  // 1.2 s Identity principal call. Listing reads the optional cursor, page and
-  // counts on one connection. Read and clear take the business operation lock,
-  // read replay, lock the notice, update it and store the replay result.
-  ['communications', 'GET', '/v1/inbox/businesses/:id', standardCallMs + pooledReadMs + 2 * dbCommandMs + localWorkMs],
-  ['communications', 'POST', '/v1/inbox/businesses/:id/:notice/read', standardCallMs + transactionMs(5) + localWorkMs],
-  ['communications', 'POST', '/v1/inbox/businesses/:id/:notice/clear', standardCallMs + transactionMs(5) + localWorkMs],
 
   // purchase-readiness/routes listing and read use the runtime's 1.2 s
   // Identity lookup and one pool read. Send and accept perform the same
@@ -587,8 +550,7 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['pricing', 'GET', '/v1/repair-quotes', pricingReadMs + dbCommandMs],
   ['pricing', 'GET', '/v1/repair-quotes/:id', pricingReadMs + dbCommandMs],
   ['pricing', 'POST', '/v1/repair-quotes', 3 * standardCallMs + transactionMs(2) + transactionMs(11) + localWorkMs],
-  // An acceptance also holds the diagnosis, reads it again under the hold and releases it.
-  ['pricing', 'POST', '/v1/repair-quotes/:id/accept', 7 * standardCallMs + transactionMs(3) + transactionMs(11) + localWorkMs],
+  ['pricing', 'POST', '/v1/repair-quotes/:id/accept', 3 * standardCallMs + transactionMs(3) + transactionMs(11) + localWorkMs],
   ['pricing', 'POST', '/v1/repair-quotes/:id/decline', standardCallMs + transactionMs(3) + transactionMs(13) + localWorkMs],
 
   // Auction quote reads and reviewed receipts are separate from the standard
@@ -605,9 +567,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['service-operations', 'GET', '/v1/directory/businesses/:id', pooledReadMs + directoryIdentityCallMs + localWorkMs],
   ['service-operations', 'GET', '/v1/directory/providers/:id', pooledReadMs + directoryIdentityCallMs + localWorkMs],
   ['service-operations', 'GET', '/v1/directory/choices/current', directoryIdentityCallMs + pooledReadMs + localWorkMs],
-  // directory/routes business_choices resolves the principal and the official
-  // business, then reads the page boundary and the page on one connection.
-  ['service-operations', 'GET', '/v1/directory/maintenance/:id/choices', 2 * directoryIdentityCallMs + pooledReadMs + dbCommandMs + localWorkMs],
   // directory/routes publish and choose resolve principal and official business
   // at 500 ms each before unit_of_work. Both take the advisory lock, read replay
   // and the profile, upsert state and write the result and outbox. Choose also
@@ -637,50 +596,6 @@ export const routeBudgets: readonly RouteBudget[] = [
   // intake/evidence download reads authorization metadata and then file bytes
   // using separate pool acquisitions.
   ['service-operations', 'GET', '/v1/intake/evidence/:id', 3 * standardCallMs + 2 * pooledReadMs + localWorkMs],
-
-  // brand-assessment/dependencies uses 1.2 s per call. Every assessment route
-  // resolves the principal, then reads the brand and the request and its
-  // bindings in parallel. Read loads the record on one connection; lookup also
-  // loads the receipt. Commands check replay on one connection and wait up to
-  // 1.2 s for a follow-up owner (service FOLLOWUP_SECONDS) before the
-  // transaction, which takes both locks, reads receipt and record, writes
-  // record, history and receipt, and adds one outbox row for a correction.
-  ['service-operations', 'GET', '/v1/brand-assessments/:id', 2 * standardCallMs + pooledReadMs + localWorkMs],
-  ['service-operations', 'GET', '/v1/brand-assessments/:id/operations/:operation', 2 * standardCallMs + pooledReadMs + dbCommandMs + localWorkMs],
-  ['service-operations', 'POST', '/v1/brand-assessments/:id/commands', 3 * standardCallMs + pooledReadMs + transactionMs(8) + localWorkMs],
-  // brand-assessment/jobs resolves the principal, then checks the provider
-  // while reading up to three Catalog request pages in turn, each followed by
-  // one record read. The intake page is one more read. The Orders work page
-  // (2 s, the l17 orders client) and its paused-job read run alongside the
-  // Catalog pages and are shorter.
-  ['service-operations', 'GET', '/v1/business-jobs', standardCallMs + 3 * (standardCallMs + pooledReadMs) + pooledReadMs + localWorkMs],
-
-  // authorized-work/dependencies resolves the principal (1.2 s), then asks
-  // Orders, which answers within its own 2 s deadline (ORDERS_SECONDS).
-  // The jobs list reads which of Orders' page is paused here. The context
-  // reads the job revision; observations count, page and check
-  // the completed lines on one connection; a lookup reads the operation first.
-  // A command reads the retained operation, asks Orders for the authority, then
-  // runs one transaction (two locks, three reads, the job upsert and the
-  // operation insert). A hold then asks Orders to record it and keeps the
-  // receipt in a second transaction (two locks, one read, one update). The
-  // route reads the body within 2 s (BoundedRoute) before any of this.
-  ['service-operations', 'GET', '/v1/authorized-work/jobs', standardCallMs + ordersWorkCallMs + pooledReadMs + localWorkMs],
-  ['service-operations', 'GET', '/v1/authorized-work/subjects/:id', standardCallMs + ordersWorkCallMs + pooledReadMs + localWorkMs],
-  ['service-operations', 'GET', '/v1/authorized-work/subjects/:id/observations', standardCallMs + ordersWorkCallMs + pooledReadMs + 2 * dbCommandMs + localWorkMs],
-  ['service-operations', 'GET', '/v1/authorized-work/operations/:operation', standardCallMs + 2 * pooledReadMs + ordersWorkCallMs + localWorkMs],
-  ['service-operations', 'POST', '/v1/authorized-work/commands', workBodyReadMs + standardCallMs + pooledReadMs + 2 * ordersWorkCallMs + transactionMs(7) + transactionMs(4) + localWorkMs],
-  // A job's customer: the principal, Orders' own view of the order (2 s), then two reads.
-  ['service-operations', 'GET', '/v1/authorized-work/mine/:id', standardCallMs + ordersWorkCallMs + 2 * pooledReadMs + localWorkMs],
-  // orders/work-authority answers the whole of an arrival within its own 2 s deadline.
-  ['orders', 'POST', '/v1/work-authority/jobs/:id/received', ordersWorkCallMs + localWorkMs],
-  // service-cases resolves the principal. The list is one read. A diagnosis is one
-  // transaction: the lock, the customer's choice, the current row and the write.
-  ['service-operations', 'GET', '/v1/service-cases', standardCallMs + pooledReadMs + localWorkMs],
-  ['service-operations', 'PUT', '/v1/service-cases/:id/diagnosis', standardCallMs + transactionMs(4) + localWorkMs],
-  // work-authority/agreed resolves the principal, reads the quote and the business,
-  // checks for the job, keeps the watch, then allocates the job in one transaction.
-  ['orders', 'POST', '/v1/work-authority/jobs/from-quote', 3 * standardCallMs + 2 * pooledReadMs + transactionMs(15) + localWorkMs],
 ];
 
 const matchers = routeBudgets.map(([service, method, path, milliseconds]) => ({

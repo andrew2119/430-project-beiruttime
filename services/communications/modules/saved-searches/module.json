@@ -1,1 +1,0 @@
-{"version":1,"id":"L22.saved-searches","dependencies":["fastapi","asyncpg","httpx","pydantic"],"routes":[],"migrations":["migrations/L22_0001_saved_searches.sql"]}

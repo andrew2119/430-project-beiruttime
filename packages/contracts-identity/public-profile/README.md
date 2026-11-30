@@ -8,10 +8,8 @@ follows from this view. No private proof, contact or review evidence is public.
 
 Providers supply current identity and organization permission on every read.
 Inactive identity is denied. Changed source bindings are stale. Missing sources
-remain unavailable independently, never zero history.
-A section with no connected source (sales, reviews) is left out of the response, and
-so are city, logo and banner when there is no public value; the page hides what is left out.
-Only actual released purchases count, uniquely by a nonempty canonical purchase reference matching
+remain unavailable independently, never zero history. Only actual released purchases
+count, uniquely by a nonempty canonical purchase reference matching
 `[a-zA-Z0-9-]{1,80}`. Malformed sale references leave sales and reviews unavailable;
 malformed review references leave reviews unavailable. Reviews contain one rating from one to five
 per released purchase; the producer enforces buyer authorization and moderation.
@@ -28,4 +26,5 @@ HTTP 400 rejects malformed input, 403 denies permission, 409 reports stale ident
 and 503 reports unavailability. A response may have independent pending or unavailable
 history. Retry is read only and cannot create a sale. Fixtures are synthetic.
 
-Current identity, organization, listing and released-review connections remain owed.
+Current identity and business facts are read from the identity records.
+The listing history and released-review connections remain owed.

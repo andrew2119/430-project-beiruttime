@@ -146,16 +146,8 @@ def test_fragment_preserves_existing_public_registrations():
     # No contract exports: omit the fragment until shared consumers admit L18.
     assert not (ROOT / 'contracts/registrations/L18.json').exists()
     web = (ROOT / 'web/registrations/L18.ts').read_text()
-    for field in ('routes', 'slots'):
+    for field in ('routes', 'gateway', 'slots'):
         assert f'{field}: []' in web
-    # The only gateway entries are the communications listing-question routes for signed-in buyers and sellers.
-    gateway = web.split('gateway: [', 1)[1].split('],\n  slots', 1)[0]
-    entries = [line.strip() for line in gateway.splitlines() if line.strip().startswith('{')]
-    assert [entry.split("path: '", 1)[1].split("'", 1)[0] for entry in entries] == [
-        '/v1/listing-questions/:listing', '/v1/listing-questions/:listing/suggest',
-        '/v1/listing-questions/:listing/commands', '/v1/listing-questions/:listing/operations/:operation']
-    assert all("service: 'communications'" in entry and 'roles: questioners' in entry for entry in entries)
-    assert "const questioners: Role[] = ['buyer', 'private_seller', 'dealer', 'brand'];" in web
     deployment = json.loads((ROOT / 'infra/railway/trust.json').read_text())
     assert 'service_app.main:create_app' in deployment['deploy']['startCommand']
 

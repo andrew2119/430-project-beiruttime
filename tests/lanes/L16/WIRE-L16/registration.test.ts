@@ -32,8 +32,7 @@ describe('L16 composition', () => {
 
   it('preserves the existing public registrations', () => {
     expect(l16.routes).toEqual([]);
-    // The one public read this lane serves: the seller profile page.
-    expect(l16.gateway).toEqual([{ service: 'identity', path: '/v1/public-profiles/:id', methods: ['GET'], roles: ['public'] }]);
+    expect(l16.gateway).toEqual([]);
     expect(l16.slots).toEqual([]);
     expect(l16.namespace).toBe('lane-wiring');
     expect(Object.keys(l16.dictionaries.en)).toEqual(Object.keys(l16.dictionaries.ar));

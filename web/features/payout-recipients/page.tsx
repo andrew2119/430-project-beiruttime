@@ -1,19 +1,13 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {recipientRead,type Result,type RecipientScope} from './read';
-import {changeBody,recordId,sendChange,type Draft,type Operation} from './change';
-import {Button,ButtonLink,Card,Input,Radio,State} from '@beirut-time/ui/foundation';
-import {PageBody,PageFrame,PageHeader} from '@/shell/foundation/page';
-import {usePageRead} from '@/lib/page-speed/read';
+import {recipientRead,root,type Result,type RecipientScope} from './read';
+import {Button,Card,Input,Label,Radio,SectionState} from '@beirut-time/ui';
+import {PageHeader} from '@/shell/page-header';
+import {PageFrame,usePageRead} from './page-boundary';
 import {useLocale} from '@/shell/locale-context';
-import {refreshSession,signInHref,useSession,useSessionState} from '@/features/identity/session';
-import {SensitiveProofForm} from '@/features/two-factor/step-up';
-import {factorStatus} from '@/features/two-factor/transport';
-import {ApiError} from '@/lib/api/client';
+import {authenticatedRequest,refreshSession,signInHref,useSession,useSessionState} from '@/features/identity/session';
 
-const copy={en:{title:'Payout recipient',description:'Each change needs your password and a fresh code from your authenticator app or an unused recovery code.',reference:'Test recipient reference',referenceHint:'Only test references starting with synthetic_ are accepted for now.',save:'Continue to verification',retry:'Check this change again',unavailable:'Your payout recipient could not be loaded',next:'Try again. No change is confirmed.',pending:'Change not confirmed yet',pendingNext:'Check this change again before starting another.',saved:'Recipient saved',denied:'Only a private seller can manage their own payout recipient',invalid:'Check the method and reference, then try again',empty:'No recipient saved',loading:'Loading',method:'Recipient method',bank:'Bank',whish:'Whish Money',omt:'OMT Pay',signIn:'Sign in to manage your recipient',restore:'Session unavailable',restoreNext:'Retry restoring your session.',restoreRetry:'Retry session',load:'Reload current recipient',current:'Current recipient',verify:'Verify this change',verifyLead:'Enter your current password and a fresh code to save this recipient.',back:'Change details',verifyAgain:'The code was not accepted for this change. Continue to verification again with a fresh code.',stale:'Your recipient changed since this page loaded. Reload it, then try again.',limited:'Too many attempts. Wait five minutes, then try again.',factorNeeded:'Set up a second factor before changing your payout recipient.',factorLink:'Open account security',verifyUnavailable:'Verification is unavailable right now. No change was made.'},ar:{title:'مستلم العائدات',description:'يتطلب كل تغيير كلمة مرورك ورمزاً جديداً من تطبيق التحقق أو رمز استرداد غير مستخدم.',reference:'مرجع المستلم التجريبي',referenceHint:'لا تُقبل حالياً إلا المراجع التجريبية التي تبدأ بـ synthetic_.',save:'متابعة إلى التحقق',retry:'تحقّق من هذا التغيير مجدداً',unavailable:'تعذّر تحميل مستلم العائدات',next:'حاول مجدداً. لم يتم تأكيد أي تغيير.',pending:'لم يتم تأكيد التغيير بعد',pendingNext:'تحقّق من هذا التغيير مجدداً قبل بدء تغيير آخر.',saved:'تم حفظ المستلم',denied:'يمكن للبائع الفردي فقط إدارة مستلم عائداته',invalid:'تحقّق من الطريقة والمرجع، ثم حاول مجدداً',empty:'لا يوجد مستلم محفوظ',loading:'جار التحميل',method:'طريقة الاستلام',bank:'بنك',whish:'ويش موني',omt:'أو إم تي باي',signIn:'سجّل الدخول لإدارة مستلم العائدات',restore:'الجلسة غير متاحة',restoreNext:'أعد محاولة استعادة جلستك.',restoreRetry:'أعد محاولة الجلسة',load:'أعد تحميل المستلم الحالي',current:'المستلم الحالي',verify:'تحقّق من هذا التغيير',verifyLead:'أدخل كلمة مرورك الحالية ورمزاً جديداً لحفظ هذا المستلم.',back:'تعديل التفاصيل',verifyAgain:'لم يُقبل الرمز لهذا التغيير. تابع إلى التحقق مجدداً برمز جديد.',stale:'تغيّر مستلمك منذ تحميل هذه الصفحة. أعد تحميله ثم حاول مجدداً.',limited:'محاولات كثيرة. انتظر خمس دقائق ثم حاول مجدداً.',factorNeeded:'أعدّ عامل تحقق ثانياً قبل تغيير مستلم العائدات.',factorLink:'افتح أمان الحساب',verifyUnavailable:'التحقق غير متاح الآن. لم يتم إجراء أي تغيير.'}};
-type Message='invalid'|'verifyAgain'|'stale'|'limited'|'factorNeeded'|'verifyUnavailable';
-const methods=['bank','whish','omt'] as const;
+const copy={en:{title:'Payout recipient',description:'Synthetic references only. Pending transfers retain their original recipient.',reference:'Synthetic recipient reference',proof:'Current verification reference',save:'Verify and save',retry:'Resolve the same operation',unavailable:'Recipient service unavailable',next:'Try again. No change is confirmed.',pending:'Change pending',saved:'Recipient saved',denied:'Access or verification denied',invalid:'Correct the verification reference and try again',empty:'No recipient saved',loading:'Loading',method:'Recipient method',bank:'Synthetic bank',whish:'Synthetic Whish Money',omt:'Synthetic OMT Pay',signIn:'Sign in to manage your recipient',restore:'Session unavailable',restoreNext:'Retry restoring your session.',restoreRetry:'Retry session',load:'Reload current recipient'},ar:{title:'مستلم العائدات',description:'مراجع تجريبية فقط. تحتفظ التحويلات المعلقة بالمستلم الأصلي.',reference:'مرجع المستلم التجريبي',proof:'مرجع التحقق الحالي',save:'تحقق واحفظ',retry:'استعلم عن العملية نفسها',unavailable:'خدمة المستلم غير متاحة',next:'حاول مجدداً. لم يتم تأكيد أي تغيير.',pending:'التغيير معلق',saved:'تم حفظ المستلم',denied:'تم رفض الوصول أو التحقق',invalid:'صحح مرجع التحقق وحاول مجدداً',empty:'لا يوجد مستلم محفوظ',loading:'جار التحميل',method:'طريقة الاستلام',bank:'بنك تجريبي',whish:'ويش موني تجريبي',omt:'أو إم تي باي تجريبي',signIn:'سجّل الدخول لإدارة مستلم العائدات',restore:'الجلسة غير متاحة',restoreNext:'أعد محاولة استعادة جلستك.',restoreRetry:'أعد محاولة الجلسة',load:'أعد تحميل المستلم الحالي'}};
 export default function RecipientPage(){
  const session=useSession();
  const sessionState=useSessionState();
@@ -22,80 +16,69 @@ export default function RecipientPage(){
 function RecipientForm({owner,subject,organization,sessionState}:{owner?:string;subject?:string;organization:string|null;sessionState:ReturnType<typeof useSessionState>}){
  const locale=useLocale(),t=copy[locale];
  const scope:RecipientScope|null=owner&&subject?{owner,subject,organization}:null;
- const read=usePageRead(scope?recipientRead(scope):null);
- // The page's own saved answer, newer than any read it started with.
- const [saved,setSaved]=useState<Result|null>(null);
- const [reference,setReference]=useState(''),[method,setMethod]=useState<Draft['method']>('bank');
- const [change,setChange]=useState<Operation&{factor:number}|null>(null);
- const [sent,setSent]=useState<{id:string;body:string}|null>(null);
- const [message,setMessage]=useState<Message|null>(null);
- const [busy,setBusy]=useState(false),[pending,setPending]=useState(false),[denied,setDenied]=useState(false);
+ const {cache,read}=usePageRead(scope);
+ const retained=scope?cache.getQueryData<Result>(read!.queryKey):undefined;
+ const initial=retained?.state==='succeeded'?retained:null;
+ const [reference,setReference]=useState(''),[proof,setProof]=useState(''),[method,setMethod]=useState('bank');
+ const [current,setCurrent]=useState<Result|null>(initial),[state,setState]=useState<keyof typeof copy.en>(initial?(initial.revision?'saved':'empty'):'loading');
+ const [busy,setBusy]=useState(false);
+ const [operation,setOperation]=useState<{id:string;body:string}|null>(null);
  const active=useRef(true),inflight=useRef(false);
- useEffect(()=>{active.current=true;const clear=()=>{active.current=false;setReference('');setChange(null);setSent(null);setSaved(null);setDenied(true);};window.addEventListener('bt:access-change',clear);return()=>{clear();window.removeEventListener('bt:access-change',clear);};},[]);
- const answer=saved??read.data??null;
- const readDenied=answer?.state==='denied'||(read.error instanceof ApiError&&[401,403].includes(read.error.status));
- const current=answer?.state==='succeeded'?answer:null;
- function reset(next:Message|null){setChange(null);setSent(null);setPending(false);setMessage(next);}
- async function proceed(){
-  if(!owner||!current||inflight.current||!active.current||change)return;
-  inflight.current=true;setBusy(true);setMessage(null);
-  try{
-   const draft:Draft={method,reference};
-   const base={id:crypto.randomUUID(),subject:current.subject_id,expected:current.revision,draft};
-   const [record,status]=await Promise.all([recordId(base),factorStatus(owner)]);
-   if(!active.current)return;
-   if(status.state!=='enabled'){setMessage('factorNeeded');return;}
-   setChange({...base,record,factor:status.revision});
-  }catch{if(active.current)setMessage('verifyUnavailable');}
-  finally{inflight.current=false;if(active.current)setBusy(false);}
- }
- async function submit(proof?:string){
-  if(!owner||!change||inflight.current||!active.current)return;
-  const retry=sent!==null;
-  const operation=sent??{id:change.id,body:changeBody(change,proof!)};
-  setSent(operation);inflight.current=true;setBusy(true);setPending(false);
-  try{const result=await sendChange(operation.id,operation.body,owner,retry);
-   if(!active.current)return;
-   if(result.schema_version!==1||result.subject_id!==change.subject||result.organization_id!==null)throw Error();
-   if(result.state==='denied'&&result.operation_id===null&&(result.code==='invalid_request'||result.code==='request_too_large')){reset('invalid');return;}
-   if(result.operation_id!==operation.id)throw Error();
-   if(result.state==='pending'){setPending(true);return;}
-   if(result.state==='denied'){
-    if(result.code==='verification_required'||result.code==='operation_conflict'){reset('verifyAgain');return;}
-    if(result.code==='try_later'){reset('limited');return;}
-    if(result.code==='stale_revision'){reset('stale');return;}
-    reset(null);setReference('');setSaved(null);setDenied(true);return;
+ useEffect(()=>{active.current=true;const clear=()=>{active.current=false;setReference('');setProof('');setCurrent(null);setOperation(null);setState('denied');};window.addEventListener('bt:access-change',clear);return()=>{clear();window.removeEventListener('bt:access-change',clear);};},[]);
+ async function load(force=true){
+  if(!scope||!active.current||inflight.current)return;
+  inflight.current=true;setBusy(true);
+  try{const result=await cache.fetchQuery({...read!,...(force?{staleTime:0}:{})});if(!active.current)return;
+   if(result.schema_version!==1||!Number.isSafeInteger(result.revision))throw Error();
+   if(result.state!=='succeeded'){
+    if(result.state==='denied'){setCurrent(null);setReference('');setProof('');setMethod('bank');setOperation(null);setState('denied');}
+    else setState('unavailable');
+    return;
    }
-   if(result.revision!==change.expected+1)throw Error();
-   reset(null);setReference('');setSaved(result);void read.refetch();
-  }catch{if(active.current)setPending(true);}finally{inflight.current=false;if(active.current)setBusy(false);}
+   setCurrent(result);setState(result.revision?'saved':'empty');
+  }catch{if(active.current)setState('unavailable');}finally{inflight.current=false;if(active.current)setBusy(false);}
  }
- function reload(){setSaved(null);setMessage(null);void read.refetch();}
- const header=<PageHeader title={t.title} lead={t.description}/>;
- if(!owner)return <PageFrame>{header}<PageBody><Card>
- <State kind={sessionState==='restoring'?'loading':sessionState==='unavailable'?'error':'empty'} title={sessionState==='restoring'?t.loading:sessionState==='signed-out'?t.signIn:t.restore} body={sessionState==='unavailable'?t.restoreNext:''}>
- {sessionState==='signed-out'?<ButtonLink href={signInHref('/seller/payout-recipient',locale)}>{t.signIn}</ButtonLink>:sessionState==='unavailable'?<Button type="button" onClick={()=>void refreshSession().catch(()=>{})}>{t.restoreRetry}</Button>:null}
- </State></Card></PageBody></PageFrame>;
- if(denied||readDenied)return <PageFrame>{header}<PageBody><Card><State kind="error" title={t.denied} body=""/></Card></PageBody></PageFrame>;
- const title=pending?t.pending:current?(current.revision?t.saved:t.empty):read.isError||answer?.state==='pending'?t.unavailable:t.loading;
- const body=pending?t.pendingNext:current?.revision&&current.method&&current.reference?`${t.current}: ${t[current.method as Draft['method']]??current.method} · ${current.reference}`:title===t.unavailable?t.next:'';
- return <PageFrame>{header}<PageBody><Card>
- <State kind={title===t.unavailable?'error':title===t.loading?'loading':'empty'} title={title} body={body}>
- <Button type="button" variant="outline" disabled={busy||!!sent} onClick={reload}>{t.load}</Button>
- </State>
- {message&&<p role="alert">{t[message]}</p>}
- {message==='factorNeeded'&&<ButtonLink href={`/${locale}/account/security`}>{t.factorLink}</ButtonLink>}
- {!change?<form onSubmit={event=>{event.preventDefault();void proceed();}}>
- <fieldset disabled={busy||!current}>
+ useEffect(()=>{const timer=setTimeout(()=>void load(false),0);return()=>clearTimeout(timer); // Retained content stays visible while an older answer refreshes.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[owner,subject,organization]);
+ async function submit(){
+  if(!owner||!current||inflight.current||!active.current)return;
+  const retry=operation!==null;
+  const id=operation?.id??crypto.randomUUID();
+  const op=operation??{id,body:JSON.stringify({schema_version:1,operation_id:id,subject_id:current.subject_id,organization_id:current.organization_id,expected_revision:current.revision,method,reference,proof_id:proof})};
+  setOperation(op);inflight.current=true;setBusy(true);setState('pending');
+  try{let result=await authenticatedRequest<Result>(retry?`${root}/operations/${op.id}`:root,{method:retry?'GET':'POST',accessFingerprint:owner,...(!retry?{headers:{'Content-Type':'application/json'},body:op.body}:{})});
+   if(retry&&result.state==='pending'&&result.pending_reason==='operation_unknown'){
+    result=await authenticatedRequest<Result>(root,{method:'POST',accessFingerprint:owner,headers:{'Content-Type':'application/json'},body:op.body});
+   }
+   if(!active.current)return;
+   if(result.schema_version!==1||result.subject_id!==current.subject_id||result.organization_id!==current.organization_id)throw Error();
+   if(result.state==='denied'&&result.operation_id===null&&(result.code==='invalid_request'||result.code==='request_too_large')){
+    setOperation(null);setProof('');setState('invalid');return;
+   }
+   if(result.operation_id!==op.id)throw Error();
+   if(result.state==='pending'){setState('pending');return;}
+   if(result.state==='denied'){if(scope)cache.removeQueries({queryKey:recipientRead(scope).queryKey,exact:true});setOperation(null);setReference('');setProof('');setMethod('bank');setCurrent(null);setState('denied');return;}
+   if(result.revision!==current.revision+1)throw Error();
+   setOperation(null);setProof('');
+   setCurrent(result);if(scope)cache.setQueryData(recipientRead(scope).queryKey,result);setState('saved');
+  }catch{if(active.current)setState('pending');}finally{inflight.current=false;if(active.current)setBusy(false);}
+ }
+ if(!owner)return <PageFrame><PageHeader title={t.title} count={t.description}/><Card>
+ <SectionState title={sessionState==='restoring'?t.loading:sessionState==='signed-out'?t.signIn:t.restore} body={sessionState==='unavailable'?t.restoreNext:undefined}/>
+ {sessionState==='signed-out'?<a href={signInHref('/seller/payout-recipient',locale)}>{t.signIn}</a>:sessionState==='unavailable'?<Button type="button" onClick={()=>void refreshSession().catch(()=>{})}>{t.restoreRetry}</Button>:null}
+ </Card></PageFrame>;
+ return <PageFrame><PageHeader title={t.title} count={t.description}/><Card>
+ <SectionState title={t[state]} body={state==='unavailable'?t.next:undefined}/>
+ <Button type="button" disabled={busy||!owner||!!operation} onClick={()=>void load()}>{t.load}</Button>
+ <form onSubmit={event=>{event.preventDefault();void submit();}}>
+ <fieldset disabled={busy||!current||!!operation}>
  <legend>{t.method}</legend>
- {methods.map(value=><Radio key={value} name="recipient-method" value={value} label={t[value]} checked={method===value} onCheckedChange={checked=>{if(checked)setMethod(value);}}/>)}
- <Input id="recipient-reference" label={t.reference} hint={t.referenceHint} value={reference} required autoComplete="off" onValueChange={setReference}/>
- </fieldset><Button type="submit" busy={busy} disabled={!current||!/^synthetic_[a-zA-Z0-9_-]{1,64}$/.test(reference)}>{t.save}</Button>
- </form>:<section aria-label={t.verify}>
- <p>{t.verifyLead} <bdi dir="ltr">{t[change.draft.method]} · {change.draft.reference}</bdi></p>
- {sent?<Button type="button" busy={busy} onClick={()=>void submit()}>{t.retry}</Button>:
-  <SensitiveProofForm scope={{action:'seller_payout',record_id:change.record,record_revision:change.expected,organization_id:null,factor_revision:change.factor}} onProof={proof=>void submit(proof.proof_id)}/>}
- <Button type="button" variant="outline" disabled={busy||!!sent} onClick={()=>reset(null)}>{t.back}</Button>
- </section>}
- </Card></PageBody></PageFrame>;
+ {(['bank','whish','omt'] as const).map(value=><Radio key={value} name="recipient-method" value={value} checked={method===value} onChange={()=>setMethod(value)}>{t[value]}</Radio>)}
+ <Label htmlFor="recipient-reference">{t.reference}</Label>
+ <Input id="recipient-reference" value={reference} maxLength={74} pattern="synthetic_[a-zA-Z0-9_-]{1,64}" required autoComplete="off" onChange={event=>setReference(event.target.value)}/>
+ <Label htmlFor="recipient-proof">{t.proof}</Label>
+ <Input id="recipient-proof" type="password" value={proof} required autoComplete="off" onChange={event=>setProof(event.target.value)}/>
+ </fieldset><Button type="submit" disabled={busy||!current||(!operation&&(!reference||!proof))}>{operation?t.retry:t.save}</Button>
+ </form></Card></PageFrame>;
 }
