@@ -18,7 +18,7 @@ class Binding(Model):
     watch_id: UUID
     watch_revision: Revision
     actor_id: UUID
-    organization_id: UUID
+    organization_id: UUID | None
     assignment_revision: Revision
     quote_id: UUID
     quote_revision: Revision
@@ -78,6 +78,7 @@ class CurrentResult(Receipt):
 
 class Source(Binding):
     """Current provider facts, never a browser claim or a cached projection."""
+    order_id: UUID
     seller_id: UUID
     buyer_id: UUID
     expert_id: UUID
@@ -104,9 +105,102 @@ class Source(Binding):
     seller_commission_minor: Minor
     return_trip_minor: Minor
     return_line_accepted: StrictBool
-    saved_simulated_method_id: UUID
+    # Null until Orders stores a saved seller method; the return then waits for support.
+    saved_simulated_method_id: UUID | None
     checked_at: datetime
     valid_until: datetime
+
+
+class Evidence(Model):
+    """One staged expert photo or document; bytes stay in Trust, only this reference travels."""
+    reference: UUID
+    sha256: Annotated[str, Field(pattern=r'^[a-f0-9]{64}$')]
+    size: Annotated[StrictInt, Field(ge=1, le=5_000_000)]
+    media_type: Literal['image/jpeg', 'image/png', 'application/pdf']
+
+
+class OrdersSource(Model):
+    """What Orders answers at GET /internal/v1/private-inspections/{subject_id}/source.
+
+    Trust adds the actor, permission, independence, its own evidence references and checklist.
+    The subject is the Orders inspection assignment. Return trip is 0 (decision 306 = 1).
+    """
+    subject_id: UUID
+    order_id: UUID
+    watch_id: UUID
+    watch_revision: Revision
+    assignment_revision: Revision
+    quote_id: UUID
+    quote_revision: Revision
+    policy_revision: Revision
+    source_revision: Revision
+    seller_id: UUID
+    buyer_id: UUID
+    expert_id: UUID
+    seller_kind: Literal['private', 'dealer', 'brand']
+    commitment_current: StrictBool
+    payment_state: Literal['paid_held', 'pending', 'unpaid']
+    payment_operation_id: UUID
+    payment_revision: Revision
+    custody_receipt_id: UUID
+    custody_watch_revision: Revision
+    custody_to_actor: UUID
+    authorized_recipient: UUID
+    received_at: datetime
+    custody_current: StrictBool
+    incident_open: StrictBool
+    currency: Literal['USD']
+    price_minor: Minor
+    buyer_fee_minor: Minor
+    seller_commission_minor: Minor
+    return_trip_minor: Minor
+    return_line_accepted: StrictBool
+    # Null until Orders stores a saved seller method; the return then waits for support.
+    saved_simulated_method_id: UUID | None
+    checked_at: datetime
+    valid_until: datetime
+
+
+class OrdersAssignment(Model):
+    """One row of GET /internal/v1/private-inspections/assigned (Orders, caller is the expert)."""
+    subject_id: UUID
+    order_id: UUID
+    watch_id: UUID
+    # Orders holds no listing titles; null shows the watch reference.
+    watch_title: Annotated[str, Field(min_length=1, max_length=200)] | None
+    custody_state: Literal['awaiting_handover', 'with_expert', 'returned']
+    assigned_at: datetime
+
+
+class OrdersAssignments(Model):
+    items: Annotated[tuple[OrdersAssignment, ...], Field(max_length=50)]
+    next_offset: Annotated[StrictInt, Field(ge=0)] | None
+
+
+class AssignedItem(OrdersAssignment):
+    """Trust's assigned list row: the Orders row plus the recorded result, if any."""
+    state: Literal['passed', 'failed', 'inconclusive'] | None
+    revision: Annotated[StrictInt, Field(ge=0)]
+    evidence_count: Annotated[StrictInt, Field(ge=0, le=12)]
+
+
+class Assigned(Model):
+    schema_version: Literal['private-inspection.v1']
+    items: Annotated[tuple[AssignedItem, ...], Field(max_length=50)]
+    next_offset: Annotated[StrictInt, Field(ge=0)] | None
+
+
+class PublicResult(Model):
+    """Public watch-page fact at GET /v1/public/private-inspections/watches/{watch_id}. No reasons or evidence.
+
+    Only a latest passed result is published; any other latest result reads as no result.
+    """
+    schema_version: Literal['private-inspection.v1']
+    watch_id: UUID
+    watch_revision: Revision | None
+    inspection: Literal['passed', 'failed', 'inconclusive'] | None
+    revision: Annotated[StrictInt, Field(ge=0)]
+    recorded_at: datetime | None
 
 
 class Collection(Model):
