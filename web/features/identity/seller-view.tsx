@@ -5,7 +5,7 @@ import { usePageRead } from '@/lib/page-speed/read';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { ApiError } from '@/lib/api/client';
 import { sellerApplicationRead } from './reads';
-import { Button, Card, Input, State, StatusBadge, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, Card, CardHead, Facts, Input, State, StatusBadge, formatDateTime, formatNumber } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { PossessionForm } from './possession-view';
 import { GuestWall } from '../pricing/shared';
@@ -39,7 +39,7 @@ function SellerForm({ fingerprint }: { fingerprint: string }) {
   const [pending,setPending] = useState(false);
   const [error,setError] = useState<unknown>(null);
   const operation = useRef<{body:string;key:string}|null>(null);
-  const status = useRef<HTMLParagraphElement>(null);
+  const status = useRef<HTMLDivElement>(null);
   const application = answer?.application;
   async function submit(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if(pending) return;
@@ -64,13 +64,23 @@ function SellerForm({ fingerprint }: { fingerprint: string }) {
     } finally {setPending(false);}
   }
   const editable=!application||['correction','rejected'].includes(application.status);
+  const tone=application?.status==='approved'?'success':application?.status==='correction'?'warning':application&&['rejected','suspended'].includes(application.status)?'error':'neutral';
+  const retry=<Button raised variant="outline" onClick={()=>void refetch()}>{t.retry}</Button>;
   return <div className="account-grid"><div className="account-stack"><Card>
-    {!answer && !readError?<State kind="loading" title={t.loading} body={t.working}/>:!answer && readError?<><ErrorNotice error={readError}/><Button onClick={()=>void refetch()}>{t.retry}</Button></>:<AnswerArrival view="seller-application">
-      {application?<div className="account-stack"><p ref={status} tabIndex={-1} className="identity-status" data-state={application.status} role="status"><StatusBadge tone={application.status==='approved'?'success':application.status==='rejected'?'error':'neutral'}>{t[application.status]}</StatusBadge></p><p>{t.caseReference}: <bdi>{application.id}</bdi></p><p>{t.revision} <bdi>{formatNumber(application.revision,locale)}</bdi></p>{application.reason&&<p>{t.reason}: {application.reason}</p>}<p className="identity-muted">{t.saved}</p></div>:<p>{t.noApplication}</p>}
+    <CardHead title={t.applicationTitle} description={t.applicationBody} status={application?<StatusBadge tone={tone}>{t[application.status]}</StatusBadge>:undefined}/>
+    {!answer && !readError?<State kind="loading" title={t.loading} body={t.working}/>:!answer && readError?<><ErrorNotice error={readError}/>{retry}</>:<AnswerArrival view="seller-application">
+      {application?<div ref={status} tabIndex={-1} className="account-stack identity-status-block" data-state={application.status} role="status">
+        {application.reason&&<div className="identity-feedback" data-tone={application.status}><strong>{t.reason}</strong><p><bdi>{application.reason}</bdi></p></div>}
+        <Facts aria-label={t.applicationTitle} items={[
+          {label:t.caseReference,value:<bdi>{application.id}</bdi>},
+          {label:t.revision,value:formatNumber(application.revision,locale)},
+          {label:t.lastUpdated,value:formatDateTime(application.updated_at,locale)},
+        ]}/>
+        <p className="identity-muted">{t.saved}</p></div>:<p className="identity-muted">{t.noApplication}</p>}
       {editable&&<SellerApplicationForm application={application} pending={pending} onSubmit={submit}/>}
-
-    </AnswerArrival>}{answer && !!readError && <><ErrorNotice error={readError}/><Button onClick={()=>void refetch()}>{t.retry}</Button></>}<ErrorNotice error={error}/>{application?.status==='approved'&&<PossessionForm fingerprint={fingerprint}/>}
-  </Card></div><aside className="account-stack"><div className="identity-demo">{t.demo}</div><Card><h2>{t.contactsTitle}</h2><p><Link className="font-semibold text-primary-ink underline underline-offset-4" href={`/${locale}/account#contact-details`}>{t.verifyContact}</Link></p></Card><Card><h2>{t.privacy}</h2><p>{t.noEvidencePublic}</p></Card></aside></div>;
+    </AnswerArrival>}{answer && !!readError && <><ErrorNotice error={readError}/>{retry}</>}<ErrorNotice error={error}/>
+  </Card>{application?.status==='approved'&&<PossessionForm fingerprint={fingerprint}/>}</div>
+  <aside className="account-stack"><Card><CardHead title={t.privacy} description={t.noEvidencePublic}/></Card><Card><CardHead title={t.contactsTitle} description={<Link className="font-semibold text-primary-ink underline underline-offset-4" href={`/${locale}/account#contact-details`}>{t.verifyContact}</Link>}/></Card><div className="identity-demo">{t.demo}</div></aside></div>;
 }
 
 export function SellerApplicationForm({application,pending,onSubmit}: {application?:PrivateApplication|null;pending:boolean;onSubmit:(event:React.FormEvent<HTMLFormElement>)=>void}) {
@@ -79,8 +89,8 @@ export function SellerApplicationForm({application,pending,onSubmit}: {applicati
         <Input label={t.identityName} name="identity_name" required defaultValue={application?.identity_name}/>
         <Input label={t.contact} name="contact" required defaultValue={application?.contact}/>
         <Input label={t.payout} name="payout_reference" required placeholder="DEMO-RECIPIENT" defaultValue={application?.payout_reference}/>
-        <label className="account-file">{t.identityProof}<input type="file" name="identity_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
-        <label className="account-file">{t.possessionProof}<input type="file" name="possession_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
-        <p id="proof-hint" className="identity-muted">{t.proofHint}</p><Button type="submit" disabled={pending}>{pending?t.working:t.sendApplication}</Button>
+        <label className="account-file identity-file">{t.identityProof}<input type="file" name="identity_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
+        <label className="account-file identity-file">{t.possessionProof}<input type="file" name="possession_evidence" accept=".txt,text/plain" required aria-describedby="proof-hint"/></label>
+        <p id="proof-hint" className="identity-muted">{t.proofHint}</p><div className="account-actions"><Button raised type="submit" busy={pending}>{pending?t.working:t.sendApplication}</Button></div>
       </form>;
 }
