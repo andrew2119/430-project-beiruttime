@@ -4,7 +4,9 @@ import type { NavEntry } from '../registry-types';
 import { ShellDock, ShellNavigation, currentRow } from '../shell/foundation/navigation';
 
 vi.mock('next/link',()=>({default:({href,children,prefetch,...props}:Record<string,unknown>)=>{void prefetch;return <a href={String(href)} {...props}>{children as never}</a>;},useLinkStatus:()=>({pending:false})}));
-vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:null,roles:['public']})}));
+// A private seller sees the buying, selling and marketplace groups, so every row below is drawn.
+const access = vi.hoisted(()=>({roles:['public','private_seller'] as string[]}));
+vi.mock('@/shell/access-context',()=>({useAccessContext:()=>({fingerprint:null,roles:access.roles})}));
 
 const row = (id:string,href:string,area:NavEntry['area'],bottom=false):NavEntry => ({id,href,label:{en:id,ar:id},order:0,area,roles:['public'],bottom});
 const rows = [
@@ -20,6 +22,14 @@ describe('the sidebar marks one row, the one for the page in view', () => {
       expect(current(renderToStaticMarkup(<ShellNavigation entries={rows} locale="en" path={path}/>))).toBe(1);
       expect(current(renderToStaticMarkup(<ShellDock entries={rows} locale="en" path={path} open={false} onMenu={()=>{}}/>))).toBe(1);
     }
+  });
+  it('a business member with Inbox under buying and under the business sees one of them current', () => {
+    access.roles = ['public','dealer'];
+    try {
+      const html = renderToStaticMarkup(<ShellNavigation entries={[row('private-inbox','/inbox','account')]} locale="en" path="/en/inbox"/>);
+      expect(html.match(/href="\/en\/inbox"/g)).toHaveLength(2);
+      expect(current(html)).toBe(1);
+    } finally { access.roles = ['public','private_seller']; }
   });
   it('a shortcut stays marked when another row to the same address comes first', () => {
     const twice = [row('buying-inbox','/inbox','account'), row('selling-inbox','/inbox','seller',true)];
