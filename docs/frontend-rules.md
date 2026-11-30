@@ -194,6 +194,7 @@ The line-by-line review of every change remains the main control, alongside the 
 | BT-UI-92 | An explanation never lives only in a mouse tooltip: the reason for a disabled control, a cost or a status mark is written as visible words; a title may add to them, never replace them. | A phone has no hover, and a screen reader may skip a tooltip. | frontend-design | Visual and Keyboard review. |
 | BT-UI-93 | The desktop sidebar has no collapse control; it keeps its full width. At 850px and below, the phone dock and drawer are the collapsed state. | A sidebar that hides its labels makes every page harder to find. | frontend-design | Visual review of the shell. |
 | BT-UI-94 | The language switch is a row in the sidebar footer, drawn like the other footer rows. Changing language is one cross-fade through the motion system, never a snap. | Changing language should feel like part of the page, not a reload. | animate | Visual and Motion review of the shell in both languages. |
+| BT-UI-95 | Every toggle, tab row and segmented choice is the foundation's `Segmented`: one raised, opaque bar of options with one sliding thumb, an icon beside each label (above it where the row is tight), and links where the options have their own pages. There are no opt-outs and no second tab component. An on/off setting is a `Switch`, and a choice that needs a sentence for each option is a radio list. | Rows that look and move alike are learned once. | emil-design-eng | One-system audit counts `second-tab-row`; Visual, Keyboard and Phone review. |
 
 ### Number contract (BT-UI-06)
 
@@ -205,7 +206,7 @@ Codes, identifiers, references, URLs and machine-readable values are never refor
 Older formatters stay unchanged until their pages adopt the shared helper.
 Focused tests assert both languages' exact parts, negative, zero, one, large, decimal and currency cases, and independence from a host choosing the opposite default.
 
-### One-system audit (BT-UI-73 to BT-UI-78)
+### One-system audit (BT-UI-73 to BT-UI-78, BT-UI-95)
 
 The audit reads every page and shared component in `web/` and `packages/ui/src/`, skipping tests, scripts and fixtures.
 A raised Button is one that asks for the raised look; a Button inside a pop-up's close part and a ButtonLink drawn as an inline link are the flat exceptions BT-UI-75 allows.
@@ -258,7 +259,8 @@ Each floor reads exactly its own property; none permits important declarations o
 Frozen shared full-screen layer exceptions stay confined to `web/styles/ui.css`, `packages/ui/src/dialog.tsx` and `packages/ui/src/sheet.tsx`.
 New modal coverage is allowed only in `web/styles/bt-components.css`, in the components layer and exactly the `:where(.bt-surface-stage)` or `:where(.bt-surface-shade)` selector.
 These two shared hosts alone cover the viewport for focus-managed Dialog and Sheet composition; another file, selector union, wrapper or private host gets no allowance.
-Selected-thumb paint is confined to `packages/ui/src/segmented.tsx` and `packages/ui/src/segmented-thumb.tsx`.
+The `second-tab-row` count reads every older tab or toggle part (`HeaderTabs`, `SegmentedGroup`, `SegmentedItem`, and a `Segmented` from anywhere but the foundation) and every `radiogroup` a page fills with its own buttons or links (a list of radios is allowed); main's counts are the ceilings and they only fall.
+Selected-thumb paint is confined to the foundation's Segmented and, until the older rows are gone, `packages/ui/src/segmented.tsx` and `packages/ui/src/segmented-thumb.tsx`.
 Placing another file in the shared package grants neither exception.
 The image delivery boundary alone may forward its native `img` rest parameter in `packages/ui/src/image-frame.tsx`; this does not exempt caller spreads, other tags, other files or opaque style and animation expressions from review.
 

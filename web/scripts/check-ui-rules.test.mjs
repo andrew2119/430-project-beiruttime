@@ -408,8 +408,8 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
 test('rulebook synchronization is bidirectional, including advertised bare names and every emitted key', () => {
   const law = readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8');
   assert.deepEqual(rulebookIssues(law, Object.keys(INTERFACE_CHECKS)), []);
-  assert.equal(RULE_COUNT, 94);
-  assert.ok(rulebookIssues(law.replace(/^\| BT-UI-94 \|.*\n/m, '')).some(line => line.includes(`retain ${RULE_COUNT} distinct rules`)));
+  assert.equal(RULE_COUNT, 95);
+  assert.ok(rulebookIssues(law.replace(/^\| BT-UI-95 \|.*\n/m, '')).some(line => line.includes(`retain ${RULE_COUNT} distinct rules`)));
   const fake = law.replace('`bt-fold-detour`', '`bt-fold-detour`; gate missing-rule-check');
   assert.ok(rulebookIssues(fake).some(line => line.includes('missing-rule-check')));
   assert.ok(rulebookIssues(law.replace('`bt-fold-detour`', '`nonexistent-check`')).length);

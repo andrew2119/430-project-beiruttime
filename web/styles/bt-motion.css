@@ -163,6 +163,7 @@
   :where(:where(.bt-fold)[data-state="open"]) { grid-template-rows: 1fr; }
   :where(:where(.bt-fold) > :where(.bt-fold-content)) { min-block-size: 0; overflow: hidden; }
   :where(.bt-segment-thumb) { transition: transform var(--bt-motion-popover) var(--bt-ease-travel); }
+  :where(.bt-segmented[data-placing] .bt-segment-thumb) { transition: none; }
   :where(:where(.bt-pressable)) { transition: transform var(--bt-motion-press) var(--bt-ease-out); }
   /* A select is drawn as a field, so its trigger takes no press. */
   :where(:where(.bt-pressable):not(.bt-select-trigger):active:not(:focus-visible)) { transform: scale(0.97); }
@@ -187,6 +188,8 @@
   /* Arrival is opt-in and plays once per real answer, never on every render. */
   :where(:where(.bt-arrive)[data-bt-arrival]) { animation: bt-fade-in var(--bt-motion-fast) var(--bt-ease-soft) backwards; }
   :where(:where(.bt-section-arrive)[data-bt-arrival]) { animation: bt-section-in var(--bt-motion-overlay) var(--bt-ease-soft) backwards; }
+  /* A header that carries a tab row stands still as its page arrives, so the next tab never slides away from the pointer reaching for it. */
+  .hx-head[data-nav] { animation: none; }
   :where(.bt-row-motion) { display: block; min-inline-size: 0; opacity: 1; transition: opacity var(--bt-motion-exit) var(--bt-ease-out); }
   :where(.bt-row-grid > .bt-row-motion) { display: grid; }
   :where(.bt-row-motion[data-enter]) { animation: bt-row-in var(--bt-motion-image) var(--bt-ease-soft) backwards; }
