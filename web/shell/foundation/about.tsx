@@ -12,6 +12,6 @@ export function AboutPage() {
   usePageTitle(t.promiseTitle, locale);
   return <PageFrame><PageHeader title={t.promiseTitle}/><PageBody><AnswerArrival view="about"><Card>
     <p className="bt-text">{t.promise1Body}</p><p className="bt-text">{t.promise2Body}</p><p className="bt-text">{t.promise3Body}</p>
-    <ButtonLink prefetch href={`/${locale}`}>{t.backHome}</ButtonLink>
+    <ButtonLink raised prefetch href={`/${locale}`}>{t.backHome}</ButtonLink>
   </Card></AnswerArrival></PageBody></PageFrame>;
 }
