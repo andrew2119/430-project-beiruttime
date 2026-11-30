@@ -113,7 +113,7 @@ function ReportCard({token,target:linked,onSent,onOpen}:{token:string;target?:Re
     {linked?<p><span className="ops-muted">{t('reported_'+linked.kind)}</span> {href?<Link href={href} target="_blank" rel="noopener">{t('openReported_'+linked.kind)}</Link>:null}</p>:<>
       <p className="ops-muted">{t('reportStart')}</p>
       <Choice label={t('targetKind')} required value={kind} onChange={value=>{setKind(value);clear('kind');}} error={errors.kind} options={['listing','user','message'].map(value=>({value,label:t(value)}))}/>
-      <Input label={t('targetId')} required value={reference} error={errors.reference} onValueChange={value=>{setReference(value);clear('reference');}}/>
+      <Input identifier label={t('targetId')} required value={reference} error={errors.reference} onValueChange={value=>{setReference(value);clear('reference');}}/>
     </>}
     <Choice label={t('category')} required value={category} onChange={value=>{setCategory(value);clear('category');}} error={errors.category} options={REASONS.map(reason=>({value:reason,label:t(reason)}))}/>
     <Textarea label={t('evidence')} hint={t('evidenceHint')} required rows={5} value={evidence} error={errors.evidence} onValueChange={value=>{setEvidence(value);clear('evidence');}}/>

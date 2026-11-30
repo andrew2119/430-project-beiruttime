@@ -90,9 +90,9 @@ function AuditForm({scope,organization,platform,businesses,operator}:{scope:stri
     </div>}
     <Choice label={t.outcome} value={filters.outcome||'all'} options={outcomeOptions} onValueChange={outcome=>setFilters({...filters,outcome:outcome==='all'?'':outcome})}/>
     <Fold label={t.narrow} open={narrow} onOpenChange={setNarrow}><div className="audit-stack">
-      <Input label={t.actor} dir="ltr" value={filters.actor} onValueChange={actor=>setFilters({...filters,actor})}/>
-      <Input label={t.resource} dir="ltr" value={filters.resource} onValueChange={resource=>setFilters({...filters,resource})}/>
-      <Input label={t.search} dir="ltr" hint={t.searchHint} value={filters.operation} onValueChange={operation=>setFilters({...filters,operation})}/>
+      <Input identifier label={t.actor} dir="ltr" value={filters.actor} onValueChange={actor=>setFilters({...filters,actor})}/>
+      <Input identifier label={t.resource} dir="ltr" value={filters.resource} onValueChange={resource=>setFilters({...filters,resource})}/>
+      <Input identifier label={t.search} dir="ltr" hint={t.searchHint} value={filters.operation} onValueChange={operation=>setFilters({...filters,operation})}/>
     </div></Fold>
     {invalid&&<State kind="error" title={t.invalid} body={invalid==='dates'?t.datesHint:t.referenceHint}/>}
     <div className="audit-actions"><Button raised type="submit">{t.show}</Button></div>
