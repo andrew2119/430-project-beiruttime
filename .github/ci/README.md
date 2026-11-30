@@ -13,8 +13,9 @@ It is a fast signal for the piece being changed, not the full suite, and is neve
    - `service (<name>)`: one job per reached service, each with its own PostgreSQL;
    - `integration lanes`: the sprint-1 integration lane tests;
    - `web lint and types`: lint, type check and the money format test;
+   - `web build`: the production web build, when the change reaches the web or a service;
    - `web tests (1/4)` to `(4/4)`: every web Vitest suite, split across four shards (see below).
-3. `every reached test ran` (`verify.py light`) checks each reached job's report.
+3. `every reached test ran` (`verify.py light`) checks each reached test job's report and result; the web build writes no report, so only its result is checked.
 
 A new push to the same pull request cancels the run still in progress.
 
@@ -76,7 +77,7 @@ Each stage part starts its own stack from the build artifact on its own PostgreS
 Nothing else passes between jobs, so rerunning only the failed jobs is always valid.
 Two jobs stay whole on purpose: the container smoke needs every image in the same Docker engine, and the native stack lifecycle is one start-to-stop run of the same stack.
 The container smoke stays short anyway: uploading the image layers is the slow part, and the four image cache jobs do it beside the smoke instead of before it.
-A Tests run has 33 jobs and a Light checks run at most 17, each within the account's 40 jobs at a time.
+A Tests run has 33 jobs and a Light checks run at most 18, each within the account's 40 jobs at a time.
 Tests runs are grouped by pull request, and each push to `main` by itself:
 
 - a new push to a pull request cancels its run still in progress;
@@ -231,23 +232,17 @@ Without a number, Light checks runs every light suite and Tests runs the full su
 ## The pass rule
 
 A job passes only when its own runner exits 0, every required test in it runs, and nothing required is skipped or pending.
-An expected failure (`xfail`) never counts as passed in a service job, whether it fails or unexpectedly passes.
-Each job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
+Each test job writes a one-line report and publishes it as the `report-<suite>` artifact, kept for three days.
 The last job of each workflow reads those reports and `required.json` and fails if:
 
 - a required job did not succeed, or a job the plan did not reach ran and failed;
 - a report is missing or not ok;
 - a service or the lanes collected a different set of tests than passed, or fewer than their files declare;
-- a service with a manifest (`manifests/<service>.txt`, one test id per line) did not collect and pass every id it lists, each with its setup, call and teardown passed, or collected an id from a file it names that it does not list;
-- a service with pinned skips (`manifests/<service>.skips.json`, a list of `{"id", "reason"}`) did not collect and run each pinned id exactly once, skipped once in its setup or call with exactly its pinned reason and every other phase passed, or skipped any id it does not pin;
 - the web shards did not list every web suite of the tree exactly once, did not run every part of every suite exactly once, or the tests they ran differ from the listed tests in count or identity;
 - a web test was skipped, pending, todo or failed, unless it is a known gap pinned in `required.json`;
 - a pinned gap was not reported skipped exactly once: it passed, went missing, was renamed or was reported twice;
 - a stage part did not report exactly its pinned steps, a step ran in two parts, or the two browser parts did not run every pinned browser check exactly once;
 - `required.json` names different services from `scripts/native-services.json`.
-
-A service report with a manifest also carries `manifest` (the ids listed), `manifest_passed` and `manifest_sha256` (the sha256 of the sorted listed ids).
-A service report with pinned skips also carries `skipped`, the sorted ids skipped as pinned; a pinned skip never counts as passed, so its job proves only that the test was collected and stopped for its stated reason.
 
 The image cache jobs are outside the pass rule: they test nothing, the check job does not wait for them, and a failed one shows red on its own.
 
