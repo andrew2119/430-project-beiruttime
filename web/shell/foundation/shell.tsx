@@ -81,7 +81,8 @@ export function focusRouteHeading(main:HTMLElement|null, view:Window = window): 
     };
     if (arrive(false)) return;
     if (!held) place(main);
-    observer = new MutationObserver(()=>{if (arrive(true)) stop();});
+    // An address that has moved to another fragment (history, which no page event reports) ends the wait.
+    observer = new MutationObserver(()=>{if (named && view.location.hash.slice(1) !== named || arrive(true)) stop();});
     observer.observe(main,{childList:true,subtree:true});
     // A reader who acts while a section is still loading has chosen their own place.
     if (named) for (const event of events) main.ownerDocument.addEventListener(event,act,{capture:true,passive:true});

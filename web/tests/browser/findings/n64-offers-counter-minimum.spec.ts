@@ -13,6 +13,8 @@ import accountAr from '../../../features/identity/ar.json';
  */
 
 const NOW=new Date('2026-11-28T10:00:00Z');
+/* What Pricing accepts as an operation key. */
+const OPERATION_KEY=/^[A-Za-z0-9_-]{8,128}$/;
 /* The accepted wording, kept here so a renamed label fails. */
 const ACCEPTED={
  en:{how:'How offers work',counterStart:'Send a counter price',counterAmount:'Your counter price (USD)',tooLow:/Enter a price higher than/,counterSend:'Send counter price',sent:'Counter price sent',answer:'Your answer needed',minOpen:'Set minimums',minEdit:'Set minimum',minAmount:'Private minimum (USD)',minSave:'Save minimum',minSaved:'Private minimum saved.',minUnset:'No private minimum is set.',minCurrent:/Private minimum now:/,fees:'Review counter price fees',accept:'Accept counter price',decline:'Decline counter price',fee:'144.00 USD',payable:'4,944.00 USD',answerBy:'30 Nov 2026, 12:00 PM Beirut'},
@@ -163,6 +165,59 @@ for(const {locale,theme} of PREFERENCES){
   await fits(page);
  });
 
+ test(`a lost counter price keeps its Try again while the list cannot be read in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await serve(page,'seller');
+  const keys:(string|undefined)[]=[],sends:{search:string;body:string|null}[]=[];
+  let down=false;
+  /* The line drops with the first send: that answer and the list reads after it are lost. */
+  await page.route(/\/pricing\/v1\/offers(\/|\?|$)/,async route=>{
+   const request=route.request(),path=new URL(request.url()).pathname,lost={status:503,contentType:'application/json',body:JSON.stringify({error:{code:'unavailable',request_id:'finding-test'}})};
+   if(request.method()==='POST'&&path===`${api}/pricing/v1/offers/${OFFER}/counter`){
+    keys.push(request.headers()['idempotency-key']);
+    sends.push({search:new URL(request.url()).search,body:request.postData()});
+    down=keys.length===1;
+    if(down)return route.fulfill(lost);
+   }
+   if(down&&request.method()==='GET'&&path===`${api}/pricing/v1/offers`)return route.fulfill(lost);
+   return route.fallback();
+  });
+  await page.goto(`/${locale}/offers`);
+  const card=page.locator(`article[data-offer-id="${OFFER}"]`);
+  await card.getByRole('button',{name:accepted.counterStart}).click();
+  await card.getByRole('textbox',{name:accepted.counterAmount}).fill('4800');
+  await card.getByRole('button',{name:accepted.counterSend}).click();
+  await expect(page.getByText(t.unavailableTitle,{exact:true}),'the list could not be read again').toBeVisible({timeout:20_000});
+  await card.getByRole('button',{name:t.retry,exact:true}).click();
+  await expect(card.getByText(accepted.sent,{exact:true})).toBeVisible();
+  expect(keys.length).toBe(2);
+  expect(keys[0],'a counter price carries its key').toMatch(OPERATION_KEY);
+  expect(keys[1],'repeated as the same operation').toBe(keys[0]);
+  expect(sends[1],'with the same price, for the same seller').toEqual(sends[0]);
+ });
+
+ test(`a lost answer that landed leaves nothing to repeat in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await serve(page,'seller');
+  let rejected=false;
+  /* The rejection is saved, and only its answer is lost. */
+  await page.route(/\/pricing\/v1\/offers(\/|\?|$)/,async route=>{
+   const request=route.request(),path=new URL(request.url()).pathname;
+   if(request.method()==='POST'&&path===`${api}/pricing/v1/offers/${OFFER}/answer`){
+    rejected=true;
+    return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'unavailable',request_id:'finding-test'}})});
+   }
+   if(rejected&&request.method()==='GET'&&path===`${api}/pricing/v1/offers`)return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[offer({state:'rejected',revision:2})]})});
+   return route.fallback();
+  });
+  await page.goto(`/${locale}/offers`);
+  const card=page.locator(`article[data-offer-id="${OFFER}"]`);
+  await card.getByRole('button',{name:t.rejectOffer,exact:true}).click();
+  await expect(card.getByText(t.rejected,{exact:true}),'the row shows what happened').toBeVisible();
+  await expect(page.getByText(t.unconfirmedTitle,{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:t.retry,exact:true})).toHaveCount(0);
+ });
+
  test(`a seller keeps a private minimum for one watch in ${locale} ${theme}`,async({page,context,baseURL})=>{
   await chooseTheme(context,baseURL!,theme);
   const sent=await serve(page,'seller');
@@ -193,6 +248,7 @@ for(const {locale,theme} of PREFERENCES){
   await block.click();
   await expect.poll(()=>keys('block').length).toBe(3);
   const [lost,repeated,again]=keys('block');
+  for(const key of [lost,repeated,again])expect(key,'every click carries its key').toMatch(OPERATION_KEY);
   expect(repeated,'a lost answer is repeated as the same operation').toBe(lost);
   expect(again,'a later click is a new operation').not.toBe(repeated);
  });

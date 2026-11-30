@@ -25,7 +25,7 @@ function page(hash:string) {
   const view = {location:{hash},requestAnimationFrame:(run:()=>void)=>{draw = run;return 1;},cancelAnimationFrame:()=>{}};
   const show = (id:string,tag='h2')=>{const made = node(tag);nodes.set(id,made);change?.();return made;};
   const act = (type:string,target:object=body,relatedTarget:object|null=null)=>listening.get(type)?.({type,target,relatedTarget});
-  return {main,document,show,act,move,listening,open:()=>{focusRouteHeading(main as unknown as HTMLElement,view as unknown as Window);draw();}};
+  return {main,view,document,show,act,move,listening,open:()=>{focusRouteHeading(main as unknown as HTMLElement,view as unknown as Window);draw();}};
 }
 
 it('opens a linked section that is already on the page',()=>{
@@ -109,6 +109,13 @@ it('stops waiting once the reader moves focus from the held heading to the page'
   const section = at.show('possession');
   expect(section.scrollIntoView).not.toHaveBeenCalled();
   expect(at.document.activeElement).toBe(at.main);
+});
+it('stops waiting once the address names another fragment',()=>{
+  const at = page('#possession');
+  at.open();
+  at.view.location.hash = '#main-content';
+  const section = at.show('possession');
+  expect(section.scrollIntoView).not.toHaveBeenCalled();
 });
 it('stops waiting once the reader scrolls something beside the page',()=>{
   const at = page('#possession');
