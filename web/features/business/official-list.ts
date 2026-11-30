@@ -1,6 +1,6 @@
-import { ApiError, request } from '@/lib/api/client';
+import { ApiError } from '@/lib/api/client';
 import type { OfficialBusiness } from '@contracts/contracts-identity/businesses';
-import type { Page } from '@contracts/contracts-identity/businesses/workspace_v2';
+import { pagedRequest } from './pagination';
 
 /**
  * The one list of official businesses: Identity's public directory of active businesses.
@@ -8,23 +8,24 @@ import type { Page } from '@contracts/contracts-identity/businesses/workspace_v2
  * all of it, so a business that has not published its own details there is named, not left out.
  */
 export const officialPath = '/v2/businesses';
-const pageSize = 25;
 export type Offer = 'servicing' | 'customization';
-
-async function officialPage(signal: AbortSignal, page: number) {
-  const answer = await request<Page<OfficialBusiness>>(`/api/web/v1/identity${officialPath}?page=${page}&page_size=${pageSize}`, { signal });
-  if (!Array.isArray(answer.items) || answer.items.length > pageSize || answer.page !== page || answer.page_size !== pageSize
-    || !Number.isSafeInteger(answer.total) || answer.total < 0) throw new ApiError(503, 'unavailable', '');
-  return answer;
-}
 
 /** Every active official business, read to the last page four pages at a time. */
 export async function officialBusinesses(signal: AbortSignal): Promise<OfficialBusiness[]> {
-  const first = await officialPage(signal, 1), pages = [first];
-  const rest = Array.from({ length: Math.max(0, Math.ceil(first.total / pageSize) - 1) }, (_, index) => index + 2);
+  const read = (page: number) => pagedRequest<OfficialBusiness>(officialPath, page, false, signal);
+  const first = await read(1), pages = [first];
+  const { total, page_size: pageSize } = first;
+  const rest = Array.from({ length: Math.max(0, Math.ceil(total / pageSize) - 1) }, (_, index) => index + 2);
   for (let start = 0; start < rest.length; start += 4)
-    pages.push(...await Promise.all(rest.slice(start, start + 4).map(page => officialPage(signal, page))));
-  return [...new Map(pages.flatMap(page => page.items).map(business => [business.id, business])).values()];
+    pages.push(...await Promise.all(rest.slice(start, start + 4).map(read)));
+  const businesses = pages.flatMap(page => {
+    if (page.total !== total || page.items.length !== Math.min(pageSize, total - (page.page - 1) * pageSize))
+      throw new ApiError(503, 'unavailable', '');
+    return page.items;
+  });
+  if (new Set(businesses.map(business => business.id)).size !== businesses.length)
+    throw new ApiError(503, 'unavailable', '');
+  return businesses;
 }
 
 /** Who offers care or customization according to the official list. Only a brand customizes. */
