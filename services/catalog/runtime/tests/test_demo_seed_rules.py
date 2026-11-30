@@ -96,7 +96,8 @@ def test_seed_text_is_labeled_plain_and_named_like_a_real_shop():
     assert labels[("demo", "buy-now")] == labels[("demo", "spare")] == "Demonstration Watch Me Lebanon"
     assert labels[("click-test", "buy-now")] == "Demonstration Sanawbar Watch House"
     texts = [*labels.values()]
-    for listing in demo_seed.listings():
+    # The storyline's own drafts; the catalogue's real brand names keep their own spelling (NOMOS Glashütte).
+    for listing in [item for item in demo_seed.listings() if not item.catalogue]:
         value = drafts.facts(listing)
         texts += [value.brand, value.model, value.reference, value.location, value.condition,
                   *value.component_wear.values()]
@@ -112,6 +113,11 @@ def test_drafts_belong_to_the_seed_s_own_sellers():
         owner, organization = drafts.seller(item)
         if item.seller == "private":
             assert (owner, organization) == (demo_seed.account(item.sample_set, "seller").id, None)
+        elif item.catalogue:
+            # The made-up staff member who lists that profile's stock, with that profile's business.
+            lister = demo_seed.lister(item.sample_set, item.holder)
+            assert (owner, organization) == (lister.account.id, lister.business.id)
+            assert item.holder == demo_catalogue.LISTERS[item.sample_set][item.watch["seller"]]
         else:
             # The sample staff of that set's own sample business, never another business or set.
             assert owner == demo_seed.account(item.sample_set, "staff").id
