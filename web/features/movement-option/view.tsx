@@ -54,23 +54,10 @@ export default function MovementOption({ brandId, sample, onLockChange }: { bran
   const stored = privateBlocked ? null : saved.data?.selection;
   const published = options.data?.items ?? [];
   const pinnedId=optionId||stored?.option_id;
-  const unlisted=(id:string|undefined)=>id&&!published.some(item=>item.id===id)?movementRead(id):null;
-  // The saved choice is looked up by its own reference, whatever the menu currently shows.
-  const keptRead = unlisted(stored?.option_id);
-  const kept = usePageRead(keptRead);
-  const pickedRead = unlisted(optionId===stored?.option_id?undefined:optionId||undefined);
-  const picked = usePageRead(pickedRead);
-  // Only a "not found" answer means an option is gone; any other failure is a read to retry.
-  const gone=(query:{isError:boolean;error:unknown})=>query.isError&&query.error instanceof ApiError&&query.error.status===404;
-  // That answer outranks an option kept from an earlier read.
-  const found=(query:typeof kept)=>{const item=gone(query)?undefined:query.data?.item;return item?.brand_id===brandId?item:undefined;};
-  const keptItem=found(kept);
-  // The menu gains only the option it is showing, never the saved one beside another choice.
-  const pinnedItem=pinnedId===stored?.option_id?keptItem:found(picked);
-  const movements = pinnedItem&&!published.some(known=>known.id===pinnedItem.id)?[...published,pinnedItem]:published;
-  const selected = movements.find(item => item.id === pinnedId) ?? (pinnedId?undefined:movements[0]);
-  const readFailed=(query:{isError:boolean;error:unknown})=>query.isError&&!gone(query);
-  const keptFailed = readFailed(kept), lookupFailed = keptFailed || readFailed(picked);
+  const specific = usePageRead(pinnedId && !published.some(item=>item.id===pinnedId) ? movementRead(pinnedId):null);
+  const movements = specific.data && specific.data.item.brand_id === brandId && !published.some(item => item.id === specific.data.item.id)
+    ? [...published, specific.data.item] : published;
+  const selected = movements.find(item => item.id === (optionId || stored?.option_id)) ?? (pinnedId?undefined:movements[0]);
   const configuration = draft ?? (stored && stored.option_id === selected?.id ? stored.configuration : initialConfiguration(selected));
   const optionRevision = draftRevision ?? (stored?.option_id === selected?.id ? stored?.option_revision : selected?.revision);
   const draftStale = Boolean(selected && optionRevision !== selected.revision);
@@ -106,21 +93,15 @@ export default function MovementOption({ brandId, sample, onLockChange }: { bran
   }
   const result = privateBlocked || hideResult ? null : mutation.data ?? (!draft && functionsText === null ? stored : null);
   const outdated = result && selected && (result.option_id !== selected.id || result.option_revision !== selected.revision);
-  const currentStoredOption = movements.find(item => item.id === stored?.option_id) ?? keptItem;
-  const snapshotOutdated = stored && options.isSuccess && !kept.isFetching && !keptFailed
+  const currentStoredOption = movements.find(item => item.id === stored?.option_id);
+  const snapshotOutdated = stored && options.isSuccess && !specific.isFetching
     && (!currentStoredOption || stored.option_revision !== currentStoredOption.revision);
-  const restoring = signedIn && (saved.isPending || kept.isFetching || picked.isFetching);
+  const restoring = signedIn && (saved.isPending || specific.isFetching);
   const reload = () => {
     void options.refetch();
     if (signedIn) void saved.refetch();
-    if (keptRead) void kept.refetch();
-    if (pickedRead) void picked.refetch();
+    if (stored) void specific.refetch();
   };
-  const accessBlocked = privateBlocked && signedIn;
-  const listUnread = options.isError && !options.data;
-  // One recovery message with one button, whichever reads failed.
-  const failure = accessBlocked || listUnread ? null
-    : options.isError ? t.error : saved.isError || lookupFailed ? t.savedUnavailable : null;
 
   return <Card className="movement-panel"><section aria-labelledby={headingId}>
     <p className="eyebrow">{t.option}</p>
@@ -131,7 +112,7 @@ export default function MovementOption({ brandId, sample, onLockChange }: { bran
     {stored && <div className="movement-snapshot" role="group" aria-label={t.restored}>
       <p className="eyebrow">{t.restored}</p>
       <dl>
-        <div><dt>{t.savedOption}</dt><dd><bdi>{currentStoredOption ? (locale==='ar'?currentStoredOption.label_ar:currentStoredOption.label_en) : restoring||options.isPending ? t.loading : keptFailed ? t.unchecked : t.withdrawn}</bdi></dd></div>
+        <div><dt>{t.savedOption}</dt><dd><bdi>{stored.option_id}</bdi> · {t.revision} {formatNumber(stored.option_revision,locale)}</dd></div>
         <div><dt>{t.impact}</dt><dd><bdi>{formatMinor(stored.quote_impact.minor, stored.quote_impact.currency, locale, t.minorUnits)}</bdi></dd></div>
         {(['case', 'dial', 'hands'] as const).map(field => <div key={field}><dt>{t[field]}</dt><dd><bdi>{stored.configuration[field]}</bdi></dd></div>)}
         <div><dt>{t.functions}</dt><dd><bdi>{stored.configuration.functions.join(', ') || '—'}</bdi></dd></div>
@@ -142,11 +123,9 @@ export default function MovementOption({ brandId, sample, onLockChange }: { bran
     {!privateBlocked&&saved.data?.archived&&<p role="status">{t.archived}</p>}
     {!privateBlocked&&!selected&&pinnedId&&movements.length>0&&<Select label={t.replacement} value={null} onValueChange={chooseOption} disabled={staffLocked||restoring||mutation.isPending||mutation.needsRecovery} messages={selectMessages(locale)} options={movements.map(item=>({value:item.id,label:locale==='ar'?item.label_ar:item.label_en}))}/>}
     {!selected&&options.data?.next_after&&<Button type="button" disabled={staffLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>setCursors(value=>[...value,options.data?.next_after??null])}>{t.more}</Button>}
-    {accessBlocked ? <div role="alert"><p>{t.authDenied}</p><Button variant="outline" onClick={()=>void saved.refetch()}>{t.retry}</Button></div> : options.isPending && !options.data ? <State kind="loading" title={t.option} body={t.loading}/> : options.isError && !options.data ? <div role="alert">
+    {privateBlocked && signedIn ? <State kind="error" title={t.title} body={t.authDenied}><Button onClick={()=>void saved.refetch()}>{t.retry}</Button></State> : options.isPending && !options.data ? <State kind="loading" title={t.title} body={t.loading}/> : options.isError && !options.data ? <div role="alert">
       <p>{t.error}</p><Button variant="outline" onClick={reload}>{t.retry}</Button>
-    </div> : !selected ? (failure ? null : pinnedId ? <State title={t.option} body={t.stale}><Button onClick={reload}>{t.retry}</Button></State> : <>
-      <p className="bt-text">{t.empty}</p><Button type="button" variant="outline" onClick={reload}>{t.retry}</Button>
-    </>) : <form onSubmit={event => { event.preventDefault(); if (!draftStale || mutation.needsRecovery) mutation.mutate(); }}>
+    </div> : !selected ? <State title={t.title} body={pinnedId?t.stale:t.empty}><Button onClick={reload}>{t.retry}</Button></State> : <form onSubmit={event => { event.preventDefault(); if (!draftStale || mutation.needsRecovery) mutation.mutate(); }}>
       <Select name="movement-option" label={t.option} value={selected.id} onValueChange={chooseOption} disabled={staffLocked||restoring||mutation.isPending||mutation.needsRecovery} messages={selectMessages(locale)} options={movements.map(item=>({value:item.id,label:locale==='ar'?item.label_ar:item.label_en}))}/>
       <p className="bt-text">{t.total} · {formatNumber(options.data?.total??0,locale)}</p>
       {cursors.length>1&&<Button type="button" variant="outline" disabled={staffLocked||mutation.isPending||mutation.needsRecovery} onClick={()=>{setOptionId(selected.id);setCursors(value=>value.slice(0,-1));}}>{t.previous}</Button>}
@@ -165,10 +144,11 @@ export default function MovementOption({ brandId, sample, onLockChange }: { bran
       {draftStale && <div role="alert"><p>{t.reviewChanged}</p><Button type="button" disabled={staffLocked||restoring||mutation.isPending||mutation.needsRecovery} onClick={()=>{setDraftRevision(selected.revision);mutation.reset();}}>{t.reviewCurrent}</Button></div>}
       {result && <p className="notice" role="status">{outdated ? t.stale : t[result.status]}</p>}
       {mutation.isError && <p role="alert">{mutation.error instanceof ApiError && mutation.error.code === 'stale_revision' ? t.stale : t.saveError}</p>}
+      {(saved.isError || specific.isError) && <div role="alert"><p>{t.saveError}</p><Button variant="outline" type="button" onClick={reload}>{t.retry}</Button></div>}
       {signedIn
         ? <Button type="submit" aria-busy={mutation.isPending} disabled={staffLocked || mutation.isPending || restoring || saved.isError || (draftStale && !mutation.needsRecovery)}>{mutation.isPending ? t.saving : mutation.needsRecovery?t.retryOriginal:t.save}</Button>
         : <SignInAction next={`/services?purpose=customization&business=${brandId}`} label={t.signin}/>}
     </form>}
-    {failure&&<div role="alert"><p>{failure}</p><Button type="button" variant="outline" onClick={reload}>{t.retry}</Button></div>}
+    {options.isError&&options.data&&<State kind="error" title={t.title} body={t.error}><Button onClick={reload}>{t.retry}</Button></State>}
   </section></Card>;
 }

@@ -178,11 +178,10 @@ export async function questions(ctx, mode) {
 
 export async function messages(ctx, mode) {
   const actor = await signedIn(ctx, 'buyer'), item = await watch(ctx);
-  await start(ctx, '/messages');
-  await fill(ctx, language(ctx, 'Record reference', 'مرجع السجل'), item.id);
-  await click(ctx, language(ctx, 'Open record conversation', 'فتح محادثة السجل'));
+  await start(ctx, `/watches/${item.id}`);
+  await click(ctx, language(ctx, 'Message the seller', 'راسل البائع'));
   const body = `${ctx.uniq('test-message')} Please confirm the included watch items.`;
-  await fill(ctx, language(ctx, 'Message', 'الرسالة'), body);
+  await fill(ctx, language(ctx, 'Your message', 'رسالتك'), body);
   await arm(ctx, '/communications/v1/messages/threads/[^/]+/commands$', mode);
   await click(ctx, language(ctx, 'Send', 'إرسال'));
   return finish(ctx, actor, mode, ['accepted'], body);
@@ -232,7 +231,7 @@ export async function options(ctx, mode) {
   for (const kind of ['color', 'material', 'dial', 'sophistication']) {
     const item = requireValue(catalog.items.find(item => item.kind === kind && item.available &&
       item.base_models.includes(base) && item.calibers.includes(caliber)), `supported ${kind} option`);
-    await click(ctx, t[kind]);
+    await click(ctx, t.parts[item.component]);
     await click(ctx, item.label[ctx.cell.locale], 'choice');
     await arm(ctx, `/catalog/v1/brand-options/configurations/[^/]+/${kind}$`, mode);
     await click(ctx, t.save);
@@ -261,10 +260,10 @@ export async function requests(ctx, mode) {
   await fill(ctx, (await words(ctx, 'request-drafts')).notes, ctx.uniq('test-private-request'));
   await click(ctx, (await words(ctx, 'request-drafts')).save);
   await visible(ctx, (await words(ctx, 'request-drafts')).saved);
-  await click(ctx, language(ctx, 'Review your choices', 'مراجعة اختياراتك'));
+  await click(ctx, language(ctx, 'Review current dimensions', 'مراجعة الأبعاد الحالية'));
   await visible(ctx, [language(ctx, 'Supported for review', 'مدعوم للمراجعة'), language(ctx, 'Manual assessment required', 'يتطلب تقييماً يدوياً')]);
   await arm(ctx, '/catalog/v1/request-drafts/[^/]+/submit$', mode);
-  await click(ctx, language(ctx, 'Send the reviewed request', 'إرسال الطلب بعد مراجعته'));
+  await click(ctx, language(ctx, 'Submit reviewed revision', 'إرسال النسخة المراجعة'));
   if (mode !== 'negative') {
     const value = (await response(ctx)).json;
     assert.equal(value.request.buyer_id, actor.actor_id);

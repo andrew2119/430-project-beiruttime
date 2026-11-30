@@ -5,6 +5,7 @@ import en from './en.json';
 import ar from './ar.json';
 import { usdCents } from '../movement-option/offering';
 import { formatMinor } from '../movement-option/money';
+import { formatNumber } from '@beirut-time/ui/foundation';
 import { DirectoryAvailability } from './availability';
 import type { DraftPage } from '@contracts/contracts-catalog/request-drafts';
 import type { draftApi } from '../request-drafts/api';
@@ -137,7 +138,7 @@ it.each(['en','ar'] as const)('says nobody offers it yet and links to the busine
   const html=renderToStaticMarkup(createElement(Directory));
   expect(html).toContain(t.noneServicing);
   expect(html).toContain(`href="/${locale}/business"`);
-  expect(html).toContain(locale==='en'?'0 businesses offer servicing':'لا مؤسسات تقدّم صيانة الساعات');
+  expect(html).toContain(`${t.businesses} · ${formatNumber(0,locale)}`);
   expect(html).not.toContain(t.more);
 });
 it('mentions loading more only while there is more to load',()=>{
