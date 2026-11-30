@@ -64,7 +64,7 @@ export function OptionsTab({organization}:{organization:string}){
     {own.length===0?<p className="bt-text">{t[`${kind}Empty`]}</p>:<AnimatedList scopeKey={`${fingerprint}:${organization}:${kind}`} className="bd-grid" items={own} getKey={part=>part.id}>{part=><Card className="bd-card">
      <h3 className="bt-heading">{part.label[locale]}</h3>
      <StatusBadge tone={part.available?'success':'neutral'}>{part.available?t.offered:t.retired}</StatusBadge>
-     {part.kind==='color'&&<Swatch className="bd-swatch" color={part.details.swatch}/>}
+     {part.kind==='color'&&<Swatch className="bd-swatch" hex={part.details.swatch}/>}
      <p className="bt-text">{t[`part_${part.component}` as keyof Copy]} · {t.baseModels}: <bdi>{part.base_models.join(', ')}</bdi> · {t.calibers}: <bdi>{part.calibers.join(', ')}</bdi></p>
      {panel?.id===part.id&&panel.mode==='edit'?form(panel)
       :panel?.id===part.id&&panel.mode==='retire'?<div className="bd-form" role="group" aria-label={t.retireOption}>

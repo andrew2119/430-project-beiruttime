@@ -22,7 +22,7 @@ The colour reaches the page as a custom property and nothing else, so a bad valu
 import { Swatch, SwatchColors } from '@beirut-time/ui/foundation';
 
 export function StrapColor({ swatch }: { swatch: string }) {
-  return <Swatch className="strap-swatch" color={swatch} />;
+  return <Swatch className="strap-swatch" hex={swatch} />;
 }
 
 export function DialPreview({ dial }: { dial: string }) {
@@ -34,10 +34,6 @@ export function DialPreview({ dial }: { dial: string }) {
 }
 ```
 
-```css
-.strap-swatch { inline-size: 2rem; block-size: 2rem; background-color: var(--bt-swatch-color, transparent); }
-```
-
 ## Props
 
 <!-- props:start -->
@@ -47,7 +43,7 @@ export function DialPreview({ dial }: { dial: string }) {
 
 | Prop | Type | Default | What it is for |
 | --- | --- | --- | --- |
-| `color` (required) | `string` |  |  |
+| `hex` (required) | `string` |  |  |
 | `className` | `string` |  |  |
 
 ### `SwatchColors`

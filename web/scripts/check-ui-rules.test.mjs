@@ -277,7 +277,7 @@ test('tokens, semantic utilities, local literals outside styling, and comments d
 test('only the swatch boundary may pass a checked data colour into a style, and only through its own private check', () => {
   const boundary = 'packages/ui/src/foundation/swatch.tsx';
   const check = 'function checkedColors(colors){const style={};for(const [name,value] of Object.entries(colors)){if(/^[a-z][a-z-]*$/.test(name)&&/^#[\\da-f]{6}$/i.test(value))style[`--bt-swatch-${name}`]=value;}return style;}';
-  const chip = 'export function Swatch({color,className}){return <span className={className} aria-hidden="true" style={checkedColors({color})}/>;}';
+  const chip = 'export function Swatch({hex,className}){return <span className={className} aria-hidden="true" style={checkedColors({color:hex})}/>;}';
   assert.deepEqual(jsx(`${check}\n${chip}`, boundary), {});
   assert.ok(jsx(`${check}\n${chip}`)['bt-style-opaque'], 'the same call outside the boundary stays opaque');
   assert.ok(jsx(`${check}\nexport function Swatch({color}){return <span style={{backgroundColor:color}}/>;}`, boundary)['bt-style-opaque'], 'any other inline colour in the boundary is still flagged');

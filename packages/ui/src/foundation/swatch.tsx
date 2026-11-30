@@ -15,8 +15,8 @@ function checkedColors(colors: Record<string, string>): CSSProperties {
 }
 
 /** A colour chip for one data colour; the class paints `var(--bt-swatch-color)`. */
-export function Swatch({ color, className }: { color: string; className?: string }) {
-  return <span className={className} aria-hidden="true" style={checkedColors({ color })} />;
+export function Swatch({ hex, className }: { hex: string; className?: string }) {
+  return <span className={className} aria-hidden="true" style={checkedColors({ color: hex })} />;
 }
 
 /** An SVG group whose shapes paint with `var(--bt-swatch-<name>)` for each checked colour. */
