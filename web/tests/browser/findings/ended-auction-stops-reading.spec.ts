@@ -35,12 +35,14 @@ for(const locale of ['en','ar'] as const){
   const t=locale==='ar'?ar:en;
   for(const status of ['ended','cancelled'] as const){
     test(`an ${status} auction is read once and then left alone in ${locale}`,async({page})=>{
+      test.setTimeout(60_000);
       const reads=await serve(page,status);
       await page.goto(`/${locale}/watches/${WATCH}`);
       await expect(page.locator('#live-auction-title')).toHaveText(t.auctionTitle,{timeout:15000});
       await expect(page.locator('.live-auction-heading [role="status"]')).toHaveText(t[status]);
-      // Seven seconds is long enough for a once-a-second poll to ask six more times.
-      await page.waitForTimeout(7000);
+      // Long enough for the once-a-second live read to ask thirty more times and the summary line's
+      // thirty-second refresh to come round once.
+      await page.waitForTimeout(32_000);
       expect(reads.count,'an ended auction makes at most one auction read while it sits open').toBeLessThanOrEqual(1);
     });
   }

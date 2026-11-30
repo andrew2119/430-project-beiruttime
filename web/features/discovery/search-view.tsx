@@ -3,8 +3,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { usePageRead } from '@/lib/page-speed/read';
+import { optionsFor } from '@/lib/page-speed/definition';
+import { usePageReadScope } from '@/lib/page-speed/provider';
 import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, ScrollRegion, Select, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, Skeleton, State, copyText, toast, type SelectMessages } from '@beirut-time/ui/foundation';
-import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
+import type { AuctionRead, WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
@@ -59,8 +61,11 @@ export function selectMessages(t:Copy):SelectMessages {
 /** The auction's own line: the live bid and the time left, when it starts, or how it ended.
     Where the live bidding sits on the same page (`bidHref`), an open auction points there instead of quoting a second price and clock. */
 export function AuctionSummary({id,className,bidHref}:{id:string;className?:string;bidHref?:string}) {
-  const locale=useLocale(),t=locale==='ar'?ar:en,tick=useClock();
-  const auction=usePageRead(auctionRead(id),{follow:'steady'});
+  const locale=useLocale(),t=locale==='ar'?ar:en,tick=useClock(),scope=usePageReadScope();
+  // An auction that ended or was cancelled cannot change, so its line stops asking again once the held answer says so.
+  const held=scope.client.getQueryData<AuctionRead>(optionsFor(scope,auctionRead(id)).queryKey);
+  const over=held?.state==='available'&&(held.snapshot.status==='ended'||held.snapshot.status==='cancelled');
+  const auction=usePageRead(auctionRead(id),{follow:over?false:'steady'});
   const read=auction.data;
   const skew=read?.state==='available'?Date.parse(read.snapshot.server_time)-auction.dataUpdatedAt:0;
   // A failed refresh withdraws the last figure rather than letting it stand as current.
