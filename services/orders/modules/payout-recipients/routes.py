@@ -76,7 +76,7 @@ def allowed(current, request):
     organization = current.actor.organization_id
     if organization is None:
         return 'private_seller' in current.roles and 'organization_id' not in request.query_params
-    if 'organization_id' not in request.query_params:
+    if request.query_params.get('organization_id', '').lower() != str(organization):
         return False
     try:
         require_scope(current, OWNER, organization)

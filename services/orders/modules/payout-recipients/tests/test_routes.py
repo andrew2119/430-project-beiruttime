@@ -13,7 +13,7 @@ from bt_bulkheads import DependencyClient
 from bt_contracts_core.models import Actor
 from bt_runtime.app import main as foundation
 from bt_runtime.app.settings import Settings
-from bt_runtime.principal import CurrentPrincipal
+from bt_runtime.principal import CurrentPrincipal, OrganizationGrant
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from service_app.bootstrap import create_app
@@ -21,8 +21,13 @@ from service_app.bootstrap import create_app
 pytest_plugins = ['bt_runtime.testing']
 MODULE = Path(__file__).resolve().parents[1]
 MIGRATION = MODULE / 'migrations/L13_0001_payout_recipients.sql'
-SELLER, BUYER, DEALER = (str(uuid4()) for _ in range(3))
-ROLES = {SELLER: ['buyer', 'private_seller'], BUYER: ['buyer'], DEALER: ['buyer', 'dealer']}
+SELLER, BUYER, DEALER, OWNER, PARTNER, STAFF = (str(uuid4()) for _ in range(6))
+ROLES = {SELLER: ['buyer', 'private_seller'], BUYER: ['buyer'], DEALER: ['buyer', 'dealer'],
+         OWNER: ['buyer'], PARTNER: ['buyer'], STAFF: ['buyer']}
+# One business: two owners who may manage its staff, and a member of staff who may not.
+BUSINESS = str(uuid4())
+MEMBERS = {OWNER: ['business.staff.manage', 'business.records.read'],
+           PARTNER: ['business.staff.manage'], STAFF: ['business.stock.write', 'business.records.read']}
 # Case names are fixed words, never the generated ids, so every collection of this file lists the same cases.
 CASES = ['buyer', 'business-account']
 SIGNING = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -67,6 +72,14 @@ class Identity:
         if self.status != 200:
             return httpx.Response(self.status, json={'error': {'code': 'unauthorized'}})
         subject = request.headers['authorization'].removeprefix('Bearer ')
+        selected = request.url.params.get('organization_id')
+        if selected == BUSINESS and subject in MEMBERS:
+            # A member who selected their business gets it with their grants there.
+            return httpx.Response(200, json=CurrentPrincipal(
+                actor=Actor(subject_id=subject, organization_id=BUSINESS, session_id='sample-session'),
+                roles=ROLES[subject], organizations=[BUSINESS],
+                organization_grants=[OrganizationGrant(organization_id=BUSINESS, permissions=MEMBERS[subject])],
+            ).model_dump(mode='json'))
         return httpx.Response(200, json=CurrentPrincipal(actor=Actor(subject_id=subject, organization_id=None,
             session_id='sample-session'), roles=ROLES[subject]).model_dump(mode='json'))
 
@@ -127,7 +140,8 @@ def change(expected=0, reference='synthetic_new', proof='proof_0123456789abcdef'
 
 def record(body):
     """The exact change a proof is bound to, computed here independently of the module."""
-    text = '\n'.join(('payout-recipient.v1', body['operation_id'], body['subject_id'], '-', body['method'], body['reference']))
+    text = '\n'.join(('payout-recipient.v1', body['operation_id'], body['subject_id'], body['organization_id'] or '-',
+                      body['method'], body['reference']))
     return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -375,10 +389,88 @@ async def test_running_the_migration_again_changes_nothing(service, database_own
 
 
 def test_no_case_is_named_after_a_generated_id():
-    generated = {SELLER, BUYER, DEALER}
+    generated = {SELLER, BUYER, DEALER, OWNER, PARTNER, STAFF, BUSINESS}
     cases = [(test.__name__, mark) for test in list(globals().values()) if callable(test)
              for mark in getattr(test, 'pytestmark', []) if mark.name == 'parametrize']
     assert [name for name, _ in cases] == ['test_buyers_and_business_accounts_are_denied_and_the_denial_is_audited',
                                            'test_buyers_and_business_accounts_cannot_change_or_look_up_a_recipient']
     for name, mark in cases:
         assert generated.isdisjoint(mark.kwargs.get('ids') or mark.args[1]), name
+
+
+def business_change(subject=OWNER, **more):
+    return {**change(), 'subject_id': subject, 'organization_id': BUSINESS, 'method': 'whish', **more}
+
+
+SELECTED = {'organization_id': BUSINESS}
+
+
+@pytest.mark.asyncio
+async def test_a_business_owner_reads_and_saves_the_business_payout_account(service):
+    client, identity, pool = service
+    empty = await client.get('/v1/payout-recipients', params=SELECTED, headers=session(OWNER))
+    assert (empty.status_code, empty.json()['state'], empty.json()['revision']) == (200, 'succeeded', 0), empty.text
+    body = business_change()
+    identity.issue(body['proof_id'], record(body), 0)
+    answer = (await client.post('/v1/payout-recipients', params=SELECTED, json=body, headers=session(OWNER))).json()
+    assert (answer['state'], answer['revision'], answer['method'], answer['reference']) == (
+        'succeeded', 1, 'whish', 'synthetic_new'), answer
+    # The proof is spent for this business, so identity checks the owner permission there.
+    assert identity.consumes() == [{'operation_id': 'recipient-' + body['operation_id'], 'record_id': record(body),
+                                    'record_revision': 0, 'proof_id': body['proof_id'], 'organization_id': BUSINESS}]
+    assert await pool.fetchval('SELECT scope FROM l13_payout_recipient_versions') == f'-:{BUSINESS}'
+    # The account belongs to the business: another owner sees and replaces the same one.
+    seen = (await client.get('/v1/payout-recipients', params=SELECTED, headers=session(PARTNER))).json()
+    assert (seen['revision'], seen['method'], seen['reference']) == (1, 'whish', 'synthetic_new')
+    second = business_change(PARTNER, expected_revision=1, method='omt', reference='synthetic_second')
+    identity.issue(second['proof_id'], record(second), 1)
+    answer = (await client.post('/v1/payout-recipients', params=SELECTED, json=second, headers=session(PARTNER))).json()
+    assert (answer['state'], answer['revision']) == ('succeeded', 2), answer
+    lookup = (await client.get(f'/v1/payout-recipients/operations/{body["operation_id"]}', params=SELECTED,
+                               headers=session(OWNER))).json()
+    assert (lookup['state'], lookup['revision'], lookup['reference']) == ('succeeded', 1, 'synthetic_new')
+    # Neither owner's personal account holds it.
+    personal = (await client.get('/v1/payout-recipients', headers=session(OWNER))).json()
+    assert (personal['state'], personal['code']) == ('denied', 'access_denied')
+    assert await versions(pool) == [(1, 'synthetic_new'), (2, 'synthetic_second')]
+    assert [row for row in await audit(pool) if row[2] == 'changed'] == [
+        (OWNER, f'-:{BUSINESS}', 'changed'), (PARTNER, f'-:{BUSINESS}', 'changed')]
+
+
+@pytest.mark.asyncio
+async def test_business_staff_without_the_owner_permission_cannot_read_or_change_it(service):
+    client, identity, pool = service
+    await pool.execute('INSERT INTO l13_payout_recipient_versions (scope, revision, body) VALUES ($1, 1, $2)',
+        f'-:{BUSINESS}', json.dumps({'method': 'omt', 'reference': 'synthetic_hidden'}))
+    read = (await client.get('/v1/payout-recipients', params=SELECTED, headers=session(STAFF))).json()
+    assert (read['state'], read['code'], read['revision']) == ('denied', 'access_denied', 0)
+    assert 'reference' not in read
+    body = business_change(STAFF, expected_revision=1)
+    identity.issue(body['proof_id'], record(body), 1)
+    answer = (await client.post('/v1/payout-recipients', params=SELECTED, json=body, headers=session(STAFF))).json()
+    assert (answer['state'], answer['code']) == ('denied', 'access_denied')
+    lookup = (await client.get(f'/v1/payout-recipients/operations/{body["operation_id"]}', params=SELECTED,
+                               headers=session(STAFF))).json()
+    assert (lookup['state'], lookup['code']) == ('denied', 'access_denied')
+    assert identity.consumes() == [] and await versions(pool) == [(1, 'synthetic_hidden')]
+    assert await audit(pool) == [(STAFF, f'-:{BUSINESS}', 'access_denied')] * 3
+
+
+@pytest.mark.asyncio
+async def test_an_owner_change_must_name_the_selected_business_and_pay_no_bank(service):
+    client, identity, pool = service
+    for body, code in ((business_change(organization_id=str(uuid4())), 'scope_mismatch'),
+                       (business_change(organization_id=None), 'scope_mismatch'),
+                       (business_change(subject_id=PARTNER), 'scope_mismatch'),
+                       (business_change(method='bank'), 'invalid_request')):
+        identity.issue(body['proof_id'], record(body), 0)
+        answer = (await client.post('/v1/payout-recipients', params=SELECTED, json=body,
+                                    headers=session(OWNER))).json()
+        assert (answer['state'], answer['code']) == ('denied', code), body
+    # Without the business selected the owner is only a buyer, who has no payout account.
+    body = business_change()
+    answer = (await client.post('/v1/payout-recipients', json=body, headers=session(OWNER))).json()
+    assert (answer['state'], answer['code']) == ('denied', 'access_denied')
+    assert identity.consumes() == [] and await versions(pool) == []
+    assert [decision for *_, decision in await audit(pool)] == [
+        'scope_mismatch', 'scope_mismatch', 'scope_mismatch', 'invalid_request', 'access_denied']
