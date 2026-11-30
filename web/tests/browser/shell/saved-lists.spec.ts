@@ -204,6 +204,9 @@ for (const viewport of SCREENS) for (const locale of ['en', 'ar'] as const) for 
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/${locale}/sellers/${published}`));
     await expect(page.locator('#main-content').getByText('Boutique961').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const address = new URL(page.url());
+    expect(`${address.pathname}${address.search}`, 'the seller address carries nothing after it').toBe(`/${locale}/sellers/${published}`);
     await page.screenshot({ path: `${folder}/seller-link-${shape}-following-page-${locale}-${viewport.width}.png`, fullPage: true });
   });
 }

@@ -63,7 +63,9 @@ it('shows a signed-in sample tab its account with no password change', () => {
   owner.held = { set: 'demo', role: 'staff', key: null };
   owner.session = staff;
   const html = renderToStaticMarkup(createElement(AccountView));
-  expect(html).toContain('<bdi>staff.demo@example.test</bdi>');
+  // The whole address stays readable: its start may shrink, its domain stays, and hover reads it whole.
+  expect(html).toContain('title="staff.demo@example.test"');
+  expect(html).toContain('<span class="bt-middle-truncate-head">staff.demo</span><span class="bt-middle-truncate-tail">@example.test</span>');
   expect(html).not.toMatch(passwordBox);
   expect(html).not.toContain('data-sample-signed-out');
   // The link 'Open my contact details' has its target, with nothing here that asks for a password.

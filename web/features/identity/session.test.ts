@@ -55,6 +55,20 @@ it('keeps an unavailable restore on screen while a later screen retries quietly'
   const background=api.refreshSession({quiet:true});expect(api.sessionRestoreState()).toBe('unavailable');
   quiet.resolve(sample);await background;expect(api.sessionRestoreState()).toBe('authenticated');
 });
+it('tries an unavailable restore again by itself when the connection returns',async()=>{
+  const network=new EventTarget();vi.stubGlobal('window',network);
+  try {
+    const api=await import('./session');const {ApiError}=await import('@/lib/api/client');
+    invoke.mockRejectedValueOnce(new ApiError(503,'unavailable',''));
+    await expect(api.refreshSession({quiet:true})).rejects.toBeTruthy();expect(api.sessionRestoreState()).toBe('unavailable');
+    invoke.mockResolvedValueOnce(null);
+    network.dispatchEvent(new Event('online'));
+    await vi.waitFor(()=>expect(api.sessionRestoreState()).toBe('signed-out'));
+    expect(invoke).toHaveBeenCalledTimes(2);
+    network.dispatchEvent(new Event('online'));
+    expect(invoke).toHaveBeenCalledTimes(2);
+  } finally { vi.unstubAllGlobals(); }
+});
 it('shows the restore starting again on an explicit retry',async()=>{
   const api=await import('./session');const {ApiError}=await import('@/lib/api/client');
   invoke.mockRejectedValueOnce(new ApiError(503,'unavailable',''));

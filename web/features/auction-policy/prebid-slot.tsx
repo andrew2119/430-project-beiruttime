@@ -4,7 +4,8 @@ import { AnimatedList, Button, ButtonLink, Card, CardHead, RowSkeleton, Skeleton
 import type { SlotContext } from '@/registry-types';
 import { useSession, useSessionState } from '@/features/identity/session';
 import { readLots, type Auction } from '@/features/auction-management/api';
-import { discoveryApi } from '@/features/discovery/api';
+import { watchRead } from '@/features/discovery/reads';
+import { usePageRead } from '@/lib/page-speed/read';
 import { readLegacyOperation } from './api';
 import en from './en.json';
 import ar from './ar.json';
@@ -17,7 +18,7 @@ export function buyerOwner(session:ReturnType<typeof useSession>){
 }
 /** The watch's name from the shared watch read, a title-sized placeholder while it loads. */
 export function WatchName({listingId,t}:{listingId:string;t:Copy}){
-  const watch=useQuery({queryKey:['discovery','public','watch',listingId],queryFn:({signal})=>discoveryApi.detail(listingId,signal),retry:false});
+  const watch=usePageRead(watchRead(listingId));
   if(watch.data)return <>{watch.data.title}</>;
   if(watch.isError)return <>{t.nameMissing}</>;
   return <><Skeleton size="title"/><span className="bt-sr-only">{t.nameLoading}</span></>;
