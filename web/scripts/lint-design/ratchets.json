@@ -18,7 +18,6 @@
       "packages/ui/src/foundation/layout.tsx",
       "packages/ui/src/foundation/numbers.ts",
       "packages/ui/src/foundation/popover.tsx",
-      "packages/ui/src/foundation/segmented.tsx",
       "packages/ui/src/foundation/select.tsx",
       "packages/ui/src/foundation/sheet.tsx",
       "packages/ui/src/foundation/state.tsx",
@@ -74,9 +73,6 @@
       "web/features/auction-policy/prebid-slot.tsx": {
         "root-import": 1
       },
-      "web/features/audit-references/screen.tsx": {
-        "flat-action": 7
-      },
       "web/features/brand-assessment/view.tsx": {
         "flat-action": 6
       },
@@ -106,7 +102,7 @@
         "flat-action": 6
       },
       "web/features/business/components.tsx": {
-        "flat-action": 3
+        "flat-action": 2
       },
       "web/features/business/history.tsx": {
         "flat-action": 1
