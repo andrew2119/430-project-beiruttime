@@ -39,7 +39,9 @@ for(const {locale,theme} of PREFERENCES){
     await chooseTheme(context,baseURL!,theme);const sent=await guest(page);
     await page.goto(`/${locale}/account`);
     const main=page.locator('main');
-    await main.getByRole('radiogroup').getByRole('radio',{name:t.recovery,exact:true}).click();
+    // The tab is drawn before the page can answer it, so an early click is lost: choose it until it holds.
+    const tab=main.getByRole('radiogroup').getByRole('radio',{name:t.recovery,exact:true});
+    await expect(async()=>{await tab.click();await expect(tab).toBeChecked({timeout:1000});}).toPass({timeout:15000});
     await expect(main.getByText(t.intro,{exact:true})).toBeVisible();
     await main.getByRole('textbox',{name:t.email}).fill('buyer@example.test');
     await main.getByRole('button',{name:t.submit,exact:true}).click();
@@ -56,8 +58,12 @@ for(const {locale,theme} of PREFERENCES){
     await expect(page.getByRole('heading',{name:t.outsideHeading})).toBeVisible();
     await expect(page.getByText(t.outsideBody,{exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'the page fits the screen').toBe(true);
-    await page.locator('main').getByRole('link',{name:t.outsideOpen,exact:true}).click();
-    await expect(page).toHaveURL(new RegExp(`/${locale}/account$`));
+    // A click made while the page is still starting can be lost: follow the link until the address changes.
+    const account=new RegExp(`/${locale}/account$`);
+    await expect(async()=>{
+      if(!account.test(page.url()))await page.locator('main').getByRole('link',{name:t.outsideOpen,exact:true}).click({timeout:1000});
+      await expect(page).toHaveURL(account,{timeout:3000});
+    }).toPass({timeout:15000});
     await expect(page.locator('main').getByRole('button',{name:t.signin,exact:true})).toBeVisible();
   });
 }

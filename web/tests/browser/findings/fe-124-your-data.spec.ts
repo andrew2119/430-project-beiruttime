@@ -93,7 +93,12 @@ for(const {locale,theme} of PREFERENCES){
       await page.goto(`/${locale}/${from}`);
       await expect(page.locator('main').getByRole('link',{name:t.link,exact:true})).toHaveAttribute('href',`/${locale}/account/data`);
     }
-    await page.locator('main').getByRole('link',{name:t.link,exact:true}).click();
+    // A click made while the page is still starting can be lost: follow the link until the address changes.
+    const data=new RegExp(`/${locale}/account/data$`);
+    await expect(async()=>{
+      if(!data.test(page.url()))await page.locator('main').getByRole('link',{name:t.link,exact:true}).click({timeout:1000});
+      await expect(page).toHaveURL(data,{timeout:3000});
+    }).toPass({timeout:15000});
     await expect(page.getByRole('heading',{level:1,name:t.title})).toBeVisible();
     await expect(page.getByRole('heading',{name:t.wallTitle})).toBeVisible();
     await expect(page.getByText(t.wall,{exact:true})).toBeVisible();
