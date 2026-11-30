@@ -16,7 +16,6 @@ const PENDING: Record<string, number> = {
   'web/features/auction-management/api.ts': 1,
   'web/features/auction-policy/page.tsx': 1,
   'web/features/auction-policy/panel.tsx': 1,
-  'web/features/brand-options/view.tsx': 1,
   'web/features/business/possession.tsx': 1,
   'web/features/consent/consent-view.tsx': 1,
   'web/features/discovery/history.tsx': 1,
