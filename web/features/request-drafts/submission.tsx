@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Card, State, BidiReference, StatusBadge } from '@beirut-time/ui';
+import { Button, ButtonLink, Card, BidiReference, StatusBadge } from '@beirut-time/ui';
+import { State } from '@beirut-time/ui/foundation';
 import { authenticatedRequest } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';

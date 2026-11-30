@@ -11,6 +11,7 @@ import { usePageRead } from '@/lib/page-speed/read';
 import { myJobsRead, myJobRead, myStepsRead, type MyJob, type MyHistory, type MySteps } from './read';
 import SignedOut from './signed-out';
 import { copyFor, jobKind, isAccessDenied } from './words';
+import { retryFailed } from '@/lib/retry';
 
 const CARE = ['service_job', 'customization_job'];
 // The order records worth showing a customer, each with its own words.
@@ -102,7 +103,7 @@ export function MyJobCard({ fingerprint, job }: { fingerprint: string; job: MyJo
     {next && <p className="bt-text bt-work-next"><strong>{t[next]}</strong></p>}
     {(next === 'nextPay' || next === 'nextChecking' || next === 'nextPaymentReview' && state === 'payment_unknown')
       && <ButtonLink raised href={`/checkout/${encodeURIComponent(job.id)}`}>{next === 'nextPay' ? t.pay : t.seePayment}</ButtonLink>}
-    {failed ? <State kind="error" title={t.stepsTitle} body={t.stepsUnavailable} headingLevel={3}><Button raised onClick={() => { void detail.refetch(); void shop.refetch(); }}>{t.retry}</Button></State>
+    {failed ? <State kind="error" title={t.stepsTitle} body={t.stepsUnavailable} headingLevel={3}><Button raised onClick={() => void retryFailed(detail, shop)}>{t.retry}</Button></State>
       : !timeline ? <Skeleton/>
       : <ol aria-label={t.stepsTitle} className="bt-work-steps bt-text">
         {timeline.map((step, index) => <li key={index}><span>{t[step.word]}</span> <time dateTime={step.at}>{formatDateTime(step.at, locale)}</time></li>)}

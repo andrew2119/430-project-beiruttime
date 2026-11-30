@@ -85,7 +85,7 @@ export function Following({session}:{session:Session}) {
     {pending && !busy && <State kind="error" title={t.pending} body={t.pendingBody}><Button raised onClick={()=>void send(pending)}>{t.retry}</Button></State>}
     {(follows.isError||notices.isError) && !!(follows.data||notices.data) && <p role="alert" className="bt-text">{t.recover}</p>}
     {follows.isPending?<div role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>
-      :follows.isError&&!follows.data?<State kind="error" title={t.unavailable} body={t.recover}><Button raised onClick={refresh}>{t.retry}</Button></State>
+      :follows.isError&&!follows.data?<State kind="error" title={t.unavailable} body={t.recover}><Button raised onClick={()=>void follows.refetch()}>{t.retry}</Button></State>
       :follows.data.items.length===0?<State icon={Store} title={t.empty} body={t.emptyBody}><ButtonLink raised href={`/${locale}/watches`}>{t.browse}</ButtonLink></State>
       :<AnswerArrival view="following"><div className="saved-list">{follows.data.items.map(row=>{
         const kind=kinds.find(value=>value===row.kind);
