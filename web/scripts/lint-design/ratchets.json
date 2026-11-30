@@ -18,7 +18,6 @@
       "packages/ui/src/foundation/layout.tsx",
       "packages/ui/src/foundation/numbers.ts",
       "packages/ui/src/foundation/popover.tsx",
-      "packages/ui/src/foundation/segmented.tsx",
       "packages/ui/src/foundation/select.tsx",
       "packages/ui/src/foundation/sheet.tsx",
       "packages/ui/src/foundation/state.tsx",
@@ -127,7 +126,8 @@
         "clickable-box": 1,
         "flat-action": 8,
         "hand-built-card": 1,
-        "root-import": 1
+        "root-import": 1,
+        "second-tab-row": 1
       },
       "web/features/brand-quotes/page.tsx": {
         "flat-action": 11
@@ -270,7 +270,8 @@
         "flat-action": 2
       },
       "web/features/inbox/canonical.tsx": {
-        "flat-action": 2
+        "flat-action": 2,
+        "second-tab-row": 1
       },
       "web/features/inbox/content.tsx": {
         "flat-action": 10
@@ -292,7 +293,8 @@
       },
       "web/features/listing-editor/editor.tsx": {
         "flat-action": 23,
-        "root-import": 1
+        "root-import": 1,
+        "second-tab-row": 1
       },
       "web/features/listing-editor/list-view.tsx": {
         "flat-action": 1,
@@ -325,7 +327,8 @@
       },
       "web/features/moderation/common.tsx": {
         "flat-action": 1,
-        "root-import": 1
+        "root-import": 1,
+        "second-tab-row": 1
       },
       "web/features/moderation/dashboard-screen.tsx": {
         "flat-action": 1,
@@ -374,7 +377,11 @@
         "root-import": 1
       },
       "web/features/pricing/quote-shared.tsx": {
-        "flat-action": 3
+        "flat-action": 3,
+        "second-tab-row": 1
+      },
+      "web/features/pricing/shared.tsx": {
+        "second-tab-row": 1
       },
       "web/features/private-inspection/view.tsx": {
         "flat-action": 11
@@ -403,7 +410,8 @@
       },
       "web/features/request-drafts/request-drafts.tsx": {
         "flat-action": 18,
-        "root-import": 1
+        "root-import": 1,
+        "second-tab-row": 1
       },
       "web/features/request-drafts/submission.tsx": {
         "flat-action": 7,
@@ -494,6 +502,9 @@
       "web/shell/foundation/about.tsx": {
         "flat-action": 1
       },
+      "web/shell/foundation/operations-tabs.tsx": {
+        "second-tab-row": 1
+      },
       "web/shell/foundation/profile.tsx": {
         "flat-action": 1
       },
@@ -513,7 +524,8 @@
       },
       "web/shell/settings.tsx": {
         "flat-action": 3,
-        "hand-built-card": 1
+        "hand-built-card": 1,
+        "second-tab-row": 1
       },
       "web/shell/theme-switch.tsx": {
         "flat-action": 1
