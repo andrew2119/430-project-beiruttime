@@ -238,3 +238,30 @@ async def test_the_payouts_list_leaves_out_a_sale_its_operator_belongs_to(shop, 
     await assign(database_url, order_id, member_id)
     listed = await client.get("/v1/releases/assigned", headers=member)
     assert listed.status_code == 200 and listed.json() == {"items": []}, listed.text
+
+
+async def finish(database_url, order_id, operator_id, kind, state="pending"):
+    """A release or refund already started for the sale, as the money journal records it."""
+    await run(database_url,
+              "INSERT INTO l13_money_operations(id,order_id,kind,request,money,amount_minor,fee_minor,state,next_actor)"
+              " VALUES ($1,$2,$3,'{}'::jsonb,'{}'::jsonb,125000,0,$4,$5)",
+              uuid4(), UUID(order_id), kind, state, UUID(operator_id))
+
+
+@pytest.mark.asyncio
+async def test_the_payouts_list_leaves_out_finished_sales_so_open_ones_stay_reachable(shop, database_url, monkeypatch):
+    client, _, first, _, _, _, operator_id, operator = await received(shop, database_url, monkeypatch)
+    # More finished sales than the list's page of 25 holds, each received before the sales still open.
+    finished = [first] + [(await received(shop, database_url, monkeypatch))[2] for _ in range(25)]
+    for number, order_id in enumerate(finished):
+        await assign(database_url, order_id, operator_id)
+        await finish(database_url, order_id, operator_id, "refund" if number % 5 == 0 else "release")
+    # A refused release leaves the sale open; so does one with nothing started.
+    declined = (await received(shop, database_url, monkeypatch))[2]
+    waiting = (await received(shop, database_url, monkeypatch))[2]
+    for order_id in (declined, waiting):
+        await assign(database_url, order_id, operator_id)
+    await finish(database_url, declined, operator_id, "release", "declined")
+    listed = await client.get("/v1/releases/assigned", headers=operator)
+    assert listed.status_code == 200, listed.text
+    assert [item["order_id"] for item in listed.json()["items"]] == [declined, waiting]
