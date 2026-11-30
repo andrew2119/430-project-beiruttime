@@ -16,6 +16,7 @@ Two independent dashboard cards hold active bids and reservations, with CardHead
 
 ## `/buyer/auctions/[listingId]` and watch-detail maximum slot
 
+The route draws the shared page header, whose one way back is the shared back control naming My buying, never a button of its own.
 The detail header and maximum form use shared cards, fields, hints and actions. The route and watch slot share one form. Preserve restoring, unavailable, denied, scheduled/ended, quoting, expiry, stale revision, sending, acknowledgement, uncertain and offline states. Preview and confirm remain separate operations; no new bid engine or modal.
 
 ## `/checkout`
