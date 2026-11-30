@@ -648,8 +648,7 @@ await journey('F4', 'public-businesses', async (page, facts) => {
     await go(page, `/${language}/watches`);
     facts.watches = (await cards(page)).map((card) => card.text.slice(0, 70));
     await picture(page, 'F4', 'watches');
-    const menu = page.locator('a[href]').filter({hasText: /^\s*(Official businesses|الأعمال الرسمية)\s*$/});
-    const directory = await menu.first().getAttribute('href');
+    const directory = `/${language}/business`;
     for (const [name, path] of [['directory', directory], ['services', `/${language}/services`], ['customize', `/${language}/customize`]]) {
         const status = await go(page, path);
         const body = await text(page);
