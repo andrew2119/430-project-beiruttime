@@ -216,6 +216,15 @@ A new browser project has to be added to `ENGINES` in that script, or the run st
 A push runs four browser machines at a time, and a run started by hand runs all eight.
 Traces and pictures of failed specs are kept for three days as `gate-failures-<engine>-<machine>`.
 
+## Demo Lab look (pull requests to the demo line)
+
+`.github/workflows/demo-lab-look.yml` runs on pull requests to `bt/demo-integrated` that touch the web, the packages or the lockfile.
+It serves the pull request's production web build with the demo Lab on (`BT_DEMO_LAB=on`) and runs `web/tests/browser/lab` in desktop Chromium.
+Those specs answer every API call in the browser, so no service or database starts.
+They fail when the how to try it panel or the Lab button covers a menu item, a card, a link or button of the page, or the footer line, at 1440 and 390, in English and Arabic.
+Without `BT_DEMO_LAB=on` they skip, so the main line's suites pass over them.
+The results and pictures upload as the `demo-lab-look-pr<number>` artifact.
+
 ## Testing one pull request on demand
 
 Light checks and Tests take an optional pull request number when started from the Actions tab (or `gh workflow run <workflow> -f pr=<number>`).

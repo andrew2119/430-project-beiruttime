@@ -12,16 +12,31 @@
     --lab-ground: var(--bt-popover);
   }
 
-  :where(.lab-launcher) {
-    position: fixed; z-index: var(--bt-layer-window);
-    inset-block-end: max(var(--lab-gap), env(safe-area-inset-bottom));
-    inset-inline-start: 50%; translate: -50% 0;
+  /* The Lab never sits on the page: while it is drawn, the page's frame gives up a band for the
+     launch row, and while the how to try it panel shows, room for the panel too. The page reflows
+     into what is left, so no menu item, card or footer line is ever hidden under the Lab.
+     On a desktop the row has a band under the frame and the panel docks as a column at its end;
+     on a phone the row and the panel sit above the frame's top bar. */
+  :where(:root:has(.lab)) {
+    --lab-row: var(--bt-raised-block-small);
+    --lab-panel-size: 22rem;
+    --lab-sheet-size: 13rem;
   }
-  :where([dir="rtl"] .lab-launcher) { translate: 50% 0; }
+  :root:has(.lab) :where(.bt-shell) {
+    padding-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-4));
+  }
+  :root:has(.lab-panel) :where(.bt-shell) { padding-inline-end: calc(var(--lab-panel-size) + 2 * var(--bt-space-4)); }
+
+  :where(.lab-launch-row) {
+    position: fixed; z-index: var(--bt-layer-window);
+    inset-block-end: max(var(--bt-space-4), env(safe-area-inset-bottom));
+    inset-inline: 0; margin-inline: auto; inline-size: max-content;
+    display: flex; align-items: center; gap: var(--bt-space-2);
+  }
 
   :where(.lab-bar) {
     position: fixed; z-index: var(--bt-layer-window);
-    inset-block-end: calc(max(var(--lab-gap), env(safe-area-inset-bottom)) + var(--bt-space-12));
+    inset-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-2));
     inset-inline: 0; margin-inline: auto;
     display: grid; gap: var(--bt-space-3);
     inline-size: min(calc(100% - 2 * var(--lab-gap)), 46rem); max-block-size: 70dvh; overflow: auto;
@@ -37,9 +52,10 @@
 
   :where(.lab-panel) {
     position: fixed; z-index: var(--bt-layer-window);
-    inset-block-end: max(var(--lab-gap), env(safe-area-inset-bottom)); inset-inline-start: var(--lab-gap);
-    display: grid; gap: var(--bt-space-3);
-    inline-size: min(calc(100% - 2 * var(--lab-gap)), 24rem); max-block-size: min(70dvh, 36rem); overflow: auto;
+    inset-block: max(var(--bt-space-4), env(safe-area-inset-top)) calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-4));
+    inset-inline-end: max(var(--bt-space-4), env(safe-area-inset-right), env(safe-area-inset-left));
+    display: grid; align-content: start; gap: var(--bt-space-3);
+    inline-size: var(--lab-panel-size); overflow: auto; overscroll-behavior: contain;
     padding: var(--bt-space-4);
     border-radius: var(--bt-radius-xl); background: var(--lab-ground); color: var(--lab-ink); box-shadow: var(--bt-shadow-dialog);
   }
@@ -71,12 +87,23 @@
   :where(.lab-dots) { display: none; flex-wrap: wrap; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
   :where(.lab-visually-hidden) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  /* On a phone the launcher moves to the top, under the bar of the page, and the panel shows
-     numbered dots and only the current step. */
+  /* On a phone the launch row and the panel sit above the page's top bar, in room the frame gives
+     up, and the panel shows numbered dots and only the current step. */
   @media (max-width: 850px) {
-    :where(.lab-launcher) { inset-block-end: auto; inset-block-start: calc(env(safe-area-inset-top) + var(--bt-space-16) + var(--bt-space-1)); }
-    :where(.lab-bar) { inset-block-end: auto; inset-block-start: calc(env(safe-area-inset-top) + var(--bt-space-16) + var(--bt-space-12)); max-block-size: 60dvh; }
-    :where(.lab-panel) { inset-block-end: calc(env(safe-area-inset-bottom) + var(--bt-space-16) + var(--bt-space-4)); inset-inline: var(--lab-gap); inline-size: auto; max-block-size: 50dvh; }
+    :root:has(.lab) :where(.bt-shell) {
+      padding-block: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)) 0;
+      padding-left: max(var(--bt-space-2), env(safe-area-inset-left)); padding-right: max(var(--bt-space-2), env(safe-area-inset-right));
+    }
+    :root:has(.lab-panel) :where(.bt-shell) {
+      padding-block-start: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--lab-sheet-size) + 2 * var(--bt-space-2));
+    }
+    :where(.lab-launch-row) { inset-block: max(var(--bt-space-2), env(safe-area-inset-top)) auto; }
+    :where(.lab-bar) { inset-block-end: auto; inset-block-start: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)); max-block-size: 60dvh; }
+    :where(.lab-panel) {
+      inset-block: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)) auto;
+      inset-inline: max(var(--bt-space-2), env(safe-area-inset-left)) max(var(--bt-space-2), env(safe-area-inset-right));
+      inline-size: auto; block-size: var(--lab-sheet-size); padding: var(--bt-space-3);
+    }
     :where(.lab-dots) { display: flex; }
     :where(.lab-dots li) { inline-size: var(--bt-space-5); block-size: var(--bt-space-5); }
     :where(.lab-step:not([data-state="now"])) { display: none; }
