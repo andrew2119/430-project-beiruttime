@@ -1,19 +1,22 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ButtonLink, Card, State } from '@beirut-time/ui/foundation';
+import { Button, Card, State } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { ApiError } from '@/lib/api/client';
-import { backupRoles, dropSampleKey, heldSampleTab, holdSampleTab, primaryRoles, sampleFragment, sampleTab, sampleTabHref, type SampleRole, type SampleSet } from './sample-accounts';
+import { keepLabKey, readLabKey, useLabKey } from '@/features/lab/key';
+import { goToSeat } from '@/features/lab/seats';
+import { backupRoles, dropSampleKey, heldSampleTab, holdSampleTab, primaryRoles, sampleFragment, sampleTab, type SampleRole, type SampleSet } from './sample-accounts';
 import { enterSampleSession, openSessionSlot } from './session';
 import { ErrorNotice, useIdentityCopy } from './shared';
 import './rebuilt.css';
 
 type Entry = { mode: 'kit'; set: SampleSet | null; key: string | null }
-  | { mode: 'tab'; set: SampleSet; role: SampleRole; key: string | null; slot: Promise<string> };
+  | { mode: 'tab'; set: SampleSet; role: SampleRole; key: string | null; next: string | null; slot: Promise<string> };
 
 /** The demo kit page (`/sample-tabs#set=<set>`, optionally with `&k=<key>`) and each sample
- * tab it opens (`/sample-tabs#set=<set>&role=<role>`). Ordinary tabs and other pages never
+ * tab it opens (`/sample-tabs#set=<set>&role=<role>`, optionally with `&next=<path>`, the page
+ * it opens after signing in in place of its role's start page). Ordinary tabs and other pages never
  * get a slot. The kit names no set by default, so it never opens an account by accident.
  * A reloaded sample tab that has not signed in yet tries again with what it holds. */
 export default function SampleTabsView() {
@@ -25,36 +28,43 @@ export default function SampleTabsView() {
   useLayoutEffect(() => {
     if (read.current) return;
     read.current = true;
-    const { set, role, key } = sampleFragment(window.location.hash);
+    const { set, role, key, next } = sampleFragment(window.location.hash);
     const bare = !window.location.hash;
     if (!bare) window.history.replaceState(null, '', window.location.pathname);
     if (set && role) holdSampleTab(set, role, key);
+    // The kit link is the one demo link: its key goes to the Lab, so every step button works.
+    else if (key) keepLabKey(key);
     // A reload finds no fragment: a tab still holding its key has not signed in, so it tries again.
     const held = bare ? heldSampleTab() : null;
-    const tab = set && role ? { set, role, key } : held?.key ? held : null;
+    const tab = set && role ? { set, role, key, next } : held?.key ? { ...held, next: null } : null;
     setEntry(tab ? { mode: 'tab', ...tab, slot: openSessionSlot() } : { mode: 'kit', set, key });
   }, []);
   const title = entry?.mode === 'tab' ? t[`sample_${entry.role}`] : t.sampleTitle;
   return <PageFrame><PageHeader lead={t.sampleEyebrow} title={title} count={t.sampleOnly}/>
     <PageBody>{entry === null ? <State kind="loading" title={t.sampleTitle} body={t.working}/>
       : entry.mode === 'kit' ? <SampleKit set={entry.set} demoKey={entry.key}/>
-      : <SampleTab set={entry.set} role={entry.role} demoKey={entry.key} slot={entry.slot}/>}</PageBody>
+      : <SampleTab set={entry.set} role={entry.role} demoKey={entry.key} next={entry.next} slot={entry.slot}/>}</PageBody>
   </PageFrame>;
 }
 
-function SampleKit({ set, demoKey }: { set: SampleSet | null; demoKey: string | null }) {
+function SampleKit({ set, demoKey: linked }: { set: SampleSet | null; demoKey: string | null }) {
   const { locale, t } = useIdentityCopy();
+  // A reload finds no fragment: the key the link handed over is still kept in this browser.
+  const kept = useLabKey();
+  const demoKey = linked ?? kept;
   if (set === null) return <div className="account-stack" data-sample-kit="">
     <p>{t.sampleIntro}</p><p role="status">{t.sampleNoSet}</p>
   </div>;
   const card = (role: SampleRole) => {
-    const { email, site } = sampleTab(set, role);
+    const { email, site, start } = sampleTab(set, role);
     // A role the sample list does not name for this set gets no link, and a kit without
     // the key opens no tabs: a tab signs in only with the key. The Operator card shows no
     // address: Identity alone knows which account the site's operator link opens.
-    const open = demoKey && <ButtonLink href={sampleTabHref(locale, set, role, demoKey)} target="_blank" rel="noopener noreferrer" prefetch={false}>
+    // The address with the key is built only at the click, so no link on the page carries it,
+    // and a person whose tab is already open gets that tab again rather than a second sign-in.
+    const open = demoKey && <span data-sample-open={role}><Button raised onClick={() => void goToSeat(locale, { set, role }, start, linked ?? readLabKey())}>
       {t.sampleOpen}
-    </ButtonLink>;
+    </Button></span>;
     return <Card key={role}><h2>{t[`sample_${role}`]}</h2>
       {site ? <><p>{t.sampleOperatorAccount}</p>{open}</>
         : email === null ? <p role="status">{t.sample_account_unavailable}</p> : <><p><bdi>{email}</bdi></p>{open}</>}</Card>;
@@ -67,7 +77,7 @@ function SampleKit({ set, demoKey }: { set: SampleSet | null; demoKey: string | 
   </div>;
 }
 
-function SampleTab({ set, role, demoKey, slot }: { set: SampleSet; role: SampleRole; demoKey: string | null; slot: Promise<string> }) {
+function SampleTab({ set, role, demoKey, next, slot }: { set: SampleSet; role: SampleRole; demoKey: string | null; next: string | null; slot: Promise<string> }) {
   const { locale, t } = useIdentityCopy();
   const router = useRouter();
   const { email, site, start: page } = sampleTab(set, role);
@@ -77,7 +87,7 @@ function SampleTab({ set, role, demoKey, slot }: { set: SampleSet; role: SampleR
   const [error, setError] = useState<unknown>(null);
   const [reload, setReload] = useState(false);
   const started = useRef(false);
-  const start = `/${locale}${page}`;
+  const start = `/${locale}${next ?? page}`;
   useEffect(() => {
     if (started.current) return;
     started.current = true;

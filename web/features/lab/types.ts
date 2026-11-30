@@ -1,0 +1,49 @@
+import type { Deal } from '@/features/live-deals/tracking';
+import type { LabAction } from './signal';
+import type { SampleRole, SampleSet } from '@/features/identity/sample-accounts';
+
+/** Words written in both languages. */
+export type Bilingual = { en: string; ar: string };
+
+/** How a step knows it happened.
+ * `route`: the page reached; `path` has no locale prefix and matches exactly, or as a prefix
+ * when `prefix` is set (`/offers/` reaches any one offer).
+ * `popup`: the live pop-up showed news of this kind on any sample tab of this browser.
+ * `action`: the site confirmed this action worked in a tab of this browser (see ./signal.ts). */
+export type DoneSignal =
+  | { kind: 'route'; path: string; prefix?: boolean }
+  | { kind: 'popup'; deal: Deal['kind'] }
+  | { kind: 'action'; action: LabAction };
+
+/** Who the step's button signs in as: one sample set's role. */
+export type SampleSeat = { set: SampleSet; role: SampleRole };
+
+/** One numbered step of the "How to try it" tour. */
+export type LabStep = {
+  /** Stable and unique; tour progress is stored under it. */
+  id: string;
+  /** The step's short title, listed on a computer. */
+  title: Bilingual;
+  /** One plain line: what to do and what you should see. */
+  line: Bilingual;
+  /** The sample person the button signs in as. */
+  sample: SampleSeat;
+  /** The page the button opens, with no locale prefix; it starts with a single slash. */
+  path: string;
+  /** What ticks the step green. */
+  done: DoneSignal;
+};
+
+/** One screen state on the review list, one click away. */
+export type ReviewItem = {
+  /** Stable and unique. */
+  id: string;
+  /** The state's name, such as "Outbid" or "Payment approved". */
+  title: Bilingual;
+  /** One plain line on what the screen shows. */
+  line: Bilingual;
+  /** The sample person who sees this state. */
+  sample: SampleSeat;
+  /** The page that shows it, with no locale prefix; it starts with a single slash. */
+  path: string;
+};

@@ -1,4 +1,5 @@
 "use client";
+import { labSignal } from "@/features/lab/signal";
 import { PageControls, pagedRequest } from "./pagination";
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands } from "./command-form";
 import { ListingPossession } from "./possession";
@@ -187,7 +188,7 @@ export default function VerificationDesk() {
                 hideReference
                 key={`verdict:${selected}`}
                 disabled={busy} onPending={onPending}
-                onComplete={() => { reload(); void detail.refetch(); }}
+                onComplete={() => { labSignal('decision-recorded'); reload(); void detail.refetch(); }}
                 submit={(data, operation) => operation.membership(`/v1/private-reviews/${selected}/verdict`, {
                   revision: currentDetail.revision,
                   application_revision: currentDetail.application_revision,

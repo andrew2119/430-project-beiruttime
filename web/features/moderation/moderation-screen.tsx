@@ -1,4 +1,5 @@
 'use client';
+import { labSignal } from '@/features/lab/signal';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -106,7 +107,7 @@ function ReportCard({token,target:linked,onSent,onOpen}:{token:string;target?:Re
     if(Object.values(found).some(Boolean)||!target||!category)return;
     const body={target_kind:target.kind,target_id:target.id,category,evidence};
     const result=await command.invoke(JSON.stringify(body),(key,signal)=>operationsRequest<{id:string}>(token,'trust','moderation/reports',mutation('POST',key,body,undefined,signal)));
-    if(result){setEvidence('');setSent(result.id);onSent();}
+    if(result){labSignal('report-sent');setEvidence('');setSent(result.id);onSent();}
   }
   return <Card><h2>{t('report')}</h2><form className="ops-form" onSubmit={submit} aria-busy={command.pending} noValidate><fieldset className="ops-form-fields" disabled={command.pending}>
     {linked?<p><span className="ops-muted">{t('reported_'+linked.kind)}</span> {href?<Link href={href} target="_blank" rel="noopener">{t('openReported_'+linked.kind)}</Link>:null}</p>:<>
@@ -144,7 +145,7 @@ function CasePanel({token,id,reload,onChange}:{token:string;id:string;reload:num
     if(invalid)return;
     const body={action,reason};
     const result=await decision.invoke(id+':'+data.revision+JSON.stringify(body),(key,signal)=>operationsRequest(token,'trust',`moderation/cases/${id}/decisions`,mutation('POST',key,body,data.revision,signal)));
-    if(result) {setReason('');setAction(null);setAuditBefore(null);resource.refresh();onChange();}
+    if(result) {labSignal('decision-recorded');setReason('');setAction(null);setAuditBefore(null);resource.refresh();onChange();}
   }
   async function submitAppeal(event:React.FormEvent) {
     event.preventDefault();if(!data)return;

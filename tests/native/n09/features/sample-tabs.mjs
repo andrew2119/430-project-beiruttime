@@ -31,7 +31,7 @@
 // stack's operator, with a password made at run time (.github/ci/sample_tabs.py does both).
 // BT_BROWSER (default /opt/google/chrome/chrome) names the installed browser. No key or password
 // is printed: every report line passes through redact(), and no check reports an address or a
-// cookie value. Every tab opens from the kit page's own links, exactly as the class opens them,
+// cookie value. Every tab opens from the kit page's own buttons, exactly as the class opens them,
 // and no password is typed into any page; the one ordinary buyer it registers gets a password
 // made at run time, and the stand-in operator's ordinary sign-ins, made only to compare grants,
 // are script calls in the kit tab that keep no cookie.
@@ -207,7 +207,8 @@ async function main() {
     // The kit page is opened the way the class opens it: one link naming its set, key in the fragment.
     const opening = await session.call('Page.navigate', {url: `${origin}/en/sample-tabs#set=${set}&k=${key}`});
     check('kit page opens', !opening.errorText);
-    const links = `[data-sample-kit="${set}"] a[target="_blank"]`;
+    const links = `[data-sample-kit="${set}"] [data-sample-open] > button`;
+    const opener = role => `[data-sample-kit="${set}"] [data-sample-open="${role}"] > button`;
     await kit.waitFor(links, {timeout: 20000});
     check('kit page shows one link per listed sample account of its set, and one Operator link',
       await kit.evaluate(selector => document.querySelectorAll(selector).length, links) === kitTabs.length);
@@ -234,7 +235,7 @@ async function main() {
     for (const entry of kitTabs) {
       const before = new Set((await targets()).map(info => info.targetId));
       await session.call('Page.bringToFront');
-      await kit.click(`${links}[href*="#set=${set}&role=${entry.role}&k="]`);
+      await kit.click(opener(entry.role));
       together[entry.role] = await newPage(before);
       check(`opened together: ${entry.role} tab opens from the kit page`, together[entry.role] !== null);
     }
@@ -302,7 +303,7 @@ async function main() {
     check('no more power: a fresh buyer registers in an ordinary tab', fresh.status === 201 && Boolean(fresh.token), {status: fresh.status});
     const {targetId: otherKitTarget} = await browser('Target.createTarget', {url: `${origin}/en/sample-tabs#set=${other}&k=${key}`});
     const otherKit = await session.attach(otherKitTarget);
-    const otherLink = `[data-sample-kit="${other}"] a[target="_blank"][href*="#set=${other}&role=staff&k="]`;
+    const otherLink = `[data-sample-kit="${other}"] [data-sample-open="staff"] > button`;
     await otherKit.waitFor(otherLink, {timeout: 20000});
     const beforeOther = new Set((await targets()).map(info => info.targetId));
     await otherKit.front();
@@ -400,7 +401,7 @@ async function main() {
     for (const role of Object.keys(accounts)) {
       const before = new Set((await targets()).map(info => info.targetId));
       await session.call('Page.bringToFront');
-      await kit.click(`${links}[href*="#set=${set}&role=${role}&k="]`);
+      await kit.click(opener(role));
       const opened = await until(`${role} tab opens from the kit page`,
         async () => (await targets()).find(info => info.type === 'page' && !before.has(info.targetId)), Boolean);
       check(`${role} tab opens in the same window as the kit page`, await windowOf(opened.targetId) === kitWindow);

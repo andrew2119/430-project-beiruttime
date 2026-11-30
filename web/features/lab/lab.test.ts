@@ -1,0 +1,241 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { samplePagePath, sampleTab } from '@/features/identity/sample-accounts';
+import { demoLabOn } from './demo-lab';
+import { keepLabKey, readLabKey } from './key';
+import { answerSeat, goToSeat, labDrawn, type SeatPlace } from './seats';
+import { barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick } from './progress';
+import { reviewItems, tourSteps } from './tour';
+import type { LabStep } from './types';
+
+vi.mock('next/dynamic', () => ({ default: () => () => null }));
+
+const stored = new Map<string, string>();
+const sent: string[] = [];
+beforeEach(() => {
+  stored.clear(); sent.length = 0;
+  vi.stubGlobal('localStorage', {
+    getItem: (name: string) => stored.get(name) ?? null,
+    setItem: (name: string, value: string) => { stored.set(name, String(value)); },
+    removeItem: (name: string) => { stored.delete(name); },
+  });
+  vi.stubGlobal('window', { dispatchEvent: (event: Event) => { sent.push(event.type); return true; }, addEventListener() {}, removeEventListener() {} });
+});
+
+const step = (id: string, done: LabStep['done'], role: LabStep['sample']['role'] = 'buyer'): LabStep =>
+  ({ id, title: { en: id, ar: id }, line: { en: id, ar: id }, sample: { set: 'demo', role }, path: '/watches', done });
+const steps = [step('one', { kind: 'route', path: '/watches' }), step('two', { kind: 'popup', deal: 'watch-reserved' }), step('three', { kind: 'route', path: '/offers/', prefix: true }, 'seller')];
+
+describe('Lab switch', () => {
+  it('is on only where the demo web service sets it on', () => {
+    expect(demoLabOn({ BT_DEMO_LAB: 'on' })).toBe(true);
+    for (const value of [undefined, '', 'off', 'true', '1', 'ON']) expect(demoLabOn({ BT_DEMO_LAB: value })).toBe(false);
+    expect(demoLabOn({})).toBe(false);
+  });
+});
+
+describe('tour progress', () => {
+  it('ticks steps in order only, shares them through storage, and starts again on restart', () => {
+    expect(currentStep(steps, readProgress())?.id).toBe('one');
+    tick(steps, 'two');
+    expect(readProgress().done).toEqual([]);
+    tick(steps, 'one');
+    expect(readProgress().done).toEqual(['one']);
+    expect(currentStep(steps, readProgress())?.id).toBe('two');
+    expect(sent).toContain('bt:lab-progress');
+    setHidden(true);
+    expect(readProgress()).toEqual({ done: ['one'], hidden: true });
+    restart();
+    expect(readProgress()).toEqual({ done: [], hidden: false });
+  });
+  it('reads damaged storage as a fresh tour', () => {
+    for (const raw of ['{', 'null', '[]', '{"done":"one"}', '{"done":[1,"one"]}']) {
+      stored.set('bt-lab-progress', raw);
+      expect(readProgress().done.every(id => typeof id === 'string')).toBe(true);
+    }
+  });
+  it('matches a page by its path without the locale', () => {
+    expect(barePath('/ar/offers/7')).toBe('/offers/7');
+    expect(barePath('/en')).toBe('/');
+    expect(barePath('/english')).toBe('/english');
+    expect(routeDoes(steps[0], '/watches')).toBe(true);
+    expect(routeDoes(steps[0], '/watches/9')).toBe(false);
+    expect(routeDoes(steps[2], '/offers/12')).toBe(true);
+    expect(routeDoes(steps[2], '/offersx')).toBe(false);
+    expect(routeDoes(steps[1], '/watches')).toBe(false);
+  });
+  it('ticks a pop-up step on its own kind of news only', () => {
+    expect(popupDoes(steps[1], 'watch-reserved')).toBe(true);
+    expect(popupDoes(steps[1], 'offer-made')).toBe(false);
+    expect(popupDoes(steps[0], 'watch-reserved')).toBe(false);
+  });
+  it('lets a sample tab tick only its own person\'s steps, and the presenter\'s tab any', () => {
+    expect(seatFits(steps[2], { set: 'demo', role: 'seller' })).toBe(true);
+    expect(seatFits(steps[2], { set: 'demo', role: 'buyer' })).toBe(false);
+    expect(seatFits(steps[2], { set: 'click-test', role: 'seller' })).toBe(false);
+    expect(seatFits(steps[2], null)).toBe(true);
+  });
+});
+
+describe('kit key', () => {
+  it('keeps only a key of the right shape', () => {
+    expect(keepLabKey('short')).toBe(false);
+    expect(stored.has('bt-lab-key')).toBe(false);
+    expect(readLabKey()).toBe(null);
+    expect(keepLabKey(` ${'k'.repeat(40)} `)).toBe(true);
+    expect(stored.get('bt-lab-key')).toBe('k'.repeat(40));
+    expect(readLabKey()).toBe('k'.repeat(40));
+    expect(sent).toContain('bt:lab-key');
+  });
+});
+
+describe('tour content', () => {
+  it('gives every step and review entry a unique id, both languages, a reachable person and a same-site page', () => {
+    for (const list of [tourSteps, reviewItems]) {
+      const ids = list.map(entry => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const entry of list) {
+        expect(entry.title.en && entry.title.ar && entry.line.en && entry.line.ar).toBeTruthy();
+        expect(samplePagePath(entry.path)).toBe(entry.path);
+        const seat = sampleTab(entry.sample.set, entry.sample.role);
+        expect(seat.site || seat.email !== null).toBe(true);
+      }
+    }
+    for (const entry of tourSteps) if (entry.done.kind === 'route') expect(entry.done.path.startsWith('/')).toBe(true);
+  });
+});
+
+describe('the demo link', () => {
+  const read = async (path: string) => (await import('node:fs')).readFileSync(new URL(path, import.meta.url), 'utf8');
+  it('hands the kit key to the Lab and strips the fragment from the address bar at once', async () => {
+    const kit = await read('../identity/sample-tabs.tsx');
+    const effect = kit.slice(kit.indexOf('useLayoutEffect(() => {'), kit.indexOf('}, []);', kit.indexOf('useLayoutEffect(() => {')));
+    expect(effect).toContain("window.history.replaceState(null, '', window.location.pathname)");
+    expect(effect).toMatch(/if \(set && role\) holdSampleTab\(set, role, key\);\s*(\/\/.*\s*)?else if \(key\) keepLabKey\(key\);/);
+    expect(effect.indexOf('replaceState')).toBeLessThan(effect.indexOf('keepLabKey'));
+  });
+  it('renders no key input: the key arrives with the link, nothing is typed or pasted', async () => {
+    for (const path of ['./lab.tsx', '../identity/sample-tabs.tsx']) {
+      const source = await read(path);
+      expect(source).not.toMatch(/<Input\b|<input\b|type="password"|forgetLabKey/);
+    }
+    expect(await read('./copy.ts')).not.toMatch(/keySave|keyForget|keyHint|keyBad/);
+  });
+  it('builds a sample tab address only at the click, so no link on the page carries the key', async () => {
+    for (const path of ['./lab.tsx', '../identity/sample-tabs.tsx']) {
+      const source = await read(path);
+      expect(source).not.toMatch(/ButtonLink|href=\{|sampleTabHref/);
+      expect(source).toContain('goToSeat(');
+    }
+    const seats = await read('./seats.ts');
+    expect(seats).toContain("window.open(href, '_blank', 'noopener,noreferrer')");
+  });
+});
+
+describe('one tab per person', () => {
+  const key = 'k'.repeat(40);
+  const buyer = { set: 'demo', role: 'buyer' } as const;
+  /** A broadcast channel shared by every "tab" of one test, delivering to all but the sender. */
+  function hub() {
+    const ears = new Set<{ from: object; hear: (event: Event) => void }>();
+    return () => {
+      const me = {};
+      const mine = new Set<(event: Event) => void>();
+      return {
+        postMessage(data: unknown) { for (const ear of [...ears]) if (ear.from !== me) ear.hear({ data } as MessageEvent); },
+        addEventListener(_: string, hear: (event: Event) => void) { mine.add(hear); ears.add({ from: me, hear }); },
+        removeEventListener(_: string, hear: (event: Event) => void) { mine.delete(hear); for (const ear of ears) if (ear.hear === hear) ears.delete(ear); },
+        close() { for (const ear of ears) if (ear.from === me) ears.delete(ear); },
+      } as unknown as ReturnType<SeatPlace['channel']>;
+    };
+  }
+  function place(channel: SeatPlace['channel'], clock = { now: 1_000 }) {
+    const opened: string[] = [];
+    return { opened, clock, place: { channel, open: (href: string) => { opened.push(href); }, now: () => clock.now, wait: async () => undefined } satisfies SeatPlace };
+  }
+
+  it('signs a person in once: a second step for the same person goes to the tab already open', async () => {
+    const stop = labDrawn();
+    const channel = hub();
+    const button = place(channel);
+    expect(await goToSeat('en', buyer, '/watches', key, button.place)).toBe('opened');
+    expect(button.opened).toHaveLength(1);
+    expect(button.opened[0]).toContain('#');
+    expect(button.opened[0].split('#')[0]).not.toContain(key);
+    // The buyer's tab arrives and answers for the buyer from now on.
+    const went: string[] = [];
+    const quiet = answerSeat(buyer, path => went.push(path), { channel });
+    expect(await goToSeat('en', buyer, '/offers', key, button.place)).toBe('reused');
+    expect(await goToSeat('ar', buyer, '/account', key, button.place)).toBe('reused');
+    expect(button.opened).toHaveLength(1);
+    expect(went).toEqual(['/offers', '/account']);
+    // Another person still gets a tab of their own.
+    expect(await goToSeat('en', { set: 'demo', role: 'seller' }, '/watches', key, button.place)).toBe('opened');
+    expect(button.opened).toHaveLength(2);
+    quiet(); stop();
+  });
+
+  it('leaves the page waiting for a tab still loading instead of signing in again', async () => {
+    const stop = labDrawn();
+    const channel = hub();
+    const button = place(channel);
+    expect(await goToSeat('en', buyer, '/watches', key, button.place)).toBe('opened');
+    button.clock.now += 5_000;
+    expect(await goToSeat('en', buyer, '/offers', key, button.place)).toBe('waiting');
+    expect(button.opened).toHaveLength(1);
+    // The new tab takes the waiting page when it arrives, once.
+    const went: string[] = [];
+    answerSeat(buyer, path => went.push(path), { channel })();
+    expect(went).toEqual(['/offers']);
+    expect(JSON.parse(stored.get('bt-lab-seat-waiting') ?? '{}')).toEqual({});
+    // A tab that never arrived is given up on after a while, and a fresh one opens.
+    button.clock.now += 60_000;
+    expect(await goToSeat('en', buyer, '/watches', key, button.place)).toBe('opened');
+    expect(button.opened).toHaveLength(2);
+    stop();
+  });
+
+  it('sends a tab only to a page on this site, from the channel and from the waiting note alike', async () => {
+    const channel = hub();
+    const went: string[] = [];
+    stored.set('bt-lab-seat-waiting', JSON.stringify({ 'demo:buyer': { opened: 1, path: '//elsewhere.example/x' } }));
+    const quiet = answerSeat(buyer, path => went.push(path), { channel });
+    const sender = channel()!;
+    for (const path of ['https://elsewhere.example/', '//elsewhere.example/', '/\\elsewhere.example', 'watches', '/watches']) sender.postMessage({ kind: 'go', ask: path, seat: 'demo:buyer', path });
+    expect(went).toEqual(['/watches']);
+    quiet();
+  });
+
+  it('opens nothing without the kit key, and opens a tab directly where the Lab is not drawn', async () => {
+    const stop = labDrawn();
+    const button = place(hub());
+    expect(await goToSeat('en', buyer, '/watches', null, button.place)).toBe('no-key');
+    stop();
+    expect(await goToSeat('en', buyer, '/watches', null, button.place)).toBe('no-key');
+    expect(await goToSeat('en', buyer, '/watches', key, button.place)).toBe('opened');
+    expect(await goToSeat('en', buyer, '/watches', key, button.place)).toBe('opened');
+    expect(button.opened).toHaveLength(2);
+    expect(stored.has('bt-lab-seat-waiting')).toBe(false);
+  });
+
+  it('sends a person and a page over the channel, never the key', async () => {
+    const stop = labDrawn();
+    const heard: unknown[] = [];
+    const channel = hub();
+    const ear = channel();
+    ear?.addEventListener('message', (event: Event) => { heard.push((event as MessageEvent).data); });
+    await goToSeat('en', buyer, '/watches', key, place(channel).place);
+    expect(heard).toHaveLength(1);
+    expect(JSON.stringify(heard)).not.toContain(key);
+    expect(stored.get('bt-lab-seat-waiting')).not.toContain(key);
+    stop();
+  });
+});
+
+describe('the Lab on every page', () => {
+  it('is imported after the global sheet, so its sheet never names a style layer first and reorders the layers', async () => {
+    const layout = (await import('node:fs')).readFileSync(new URL('../../app/layout.tsx', import.meta.url), 'utf8');
+    const globals = layout.indexOf("import './globals.css';");
+    expect(globals).toBeGreaterThan(-1);
+    expect(layout.indexOf("from '@/features/lab/demo-lab'")).toBeGreaterThan(globals);
+  });
+});

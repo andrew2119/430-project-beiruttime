@@ -35,16 +35,29 @@ export function sampleRole(value: string | null | undefined): SampleRole | null 
 export function sampleSet(value: string | null | undefined): SampleSet | null {
   return sampleSets.find(set => set === value) ?? null;
 }
-/** Reads `#set=<set>&role=<role>&k=<key>`. The fragment never reaches the server; the caller strips it. */
-export function sampleFragment(hash: string): { set: SampleSet | null; role: SampleRole | null; key: string | null } {
+/** A page on this site for a sample tab to open after it signs in, written without the locale:
+ * one leading slash and then an ordinary path. Anything that could leave the site (a scheme,
+ * `//host`, a backslash) or carry odd characters is refused. */
+export function samplePagePath(value: string | null | undefined): string | null {
+  return value && /^\/(?!\/)[A-Za-z0-9\-._~!$&'()*+,;=:@%/?]*$/.test(value) ? value : null;
+}
+/** Reads `#set=<set>&role=<role>&k=<key>&next=<path>`. The fragment never reaches the server; the caller strips it. */
+export function sampleFragment(hash: string): { set: SampleSet | null; role: SampleRole | null; key: string | null; next: string | null } {
   const values = new URLSearchParams(hash.replace(/^#/, ''));
   const key = values.get('k');
-  return { set: sampleSet(values.get('set')), role: sampleRole(values.get('role')), key: key && keyPattern.test(key) ? key : null };
+  return { set: sampleSet(values.get('set')), role: sampleRole(values.get('role')), key: key && keyPattern.test(key) ? key : null, next: samplePagePath(values.get('next')) };
 }
-/** One sample tab's address. The key, when the kit holds one, travels only in the fragment. */
-export function sampleTabHref(locale: 'en' | 'ar', set: SampleSet, role: SampleRole, key: string | null) {
+/** Whether a key has the shape Identity hands out; it says nothing of whether Identity accepts it. */
+export function sampleKeyShape(value: string | null | undefined): value is string {
+  return Boolean(value && keyPattern.test(value));
+}
+/** One sample tab's address. The key, when the kit holds one, travels only in the fragment, and
+ * so does the page the tab opens after it signs in in place of its role's start page. */
+export function sampleTabHref(locale: 'en' | 'ar', set: SampleSet, role: SampleRole, key: string | null, next?: string | null) {
   const values = new URLSearchParams({ set, role });
   if (key) values.set('k', key);
+  const page = samplePagePath(next);
+  if (page) values.set('next', page);
   return `/${locale}/sample-tabs#${values}`;
 }
 

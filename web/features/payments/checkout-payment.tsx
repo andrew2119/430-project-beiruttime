@@ -1,4 +1,5 @@
 'use client';
+import { labSignal } from '@/features/lab/signal';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useQuery} from '@tanstack/react-query';
@@ -74,6 +75,7 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
       if(op.path.endsWith('/payment-method')){
         if(value.status!=='succeeded'||value.order?.id!==orderId||value.order.currency!=='USD'||value.order.total_minor!==detail.data?.order.total_minor)throw new ApiError(503,'binding_invalid','');
       }else if(!value.attempt||value.attempt.order_id!==orderId||value.attempt.simulated!==true)throw new ApiError(503,'binding_invalid','');
+      if(op.path.endsWith('/simulate')&&wire.outcome==='confirmed')labSignal('payment-made');
       if(!alive.current)return;
       setPending(null);persist(owner,orderId,null);void detail.refetch();onRefresh();
     }catch(reason){if(alive.current){setError(reason);setFailedStart(op.path.endsWith('/payment-attempts'));if(reason instanceof ApiError&&reason.status<500){setPending(null);persist(owner,orderId,null);void detail.refetch();}}}

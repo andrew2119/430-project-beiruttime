@@ -1,4 +1,5 @@
 'use client';
+import { labSignal } from '@/features/lab/signal';
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { authenticatedRequest } from '@/features/identity/session';
@@ -24,7 +25,7 @@ export function CounterNote({offer}:{offer:Offer}){
 export function SellerCounter({offer,suffix,onDone}:Props){
  const {locale}=useQuoteCopy(),c=useOfferCopy(locale),keys=useStableKeys(),field=useRef<HTMLInputElement>(null);
  const [open,setOpen]=useState(false),[amount,setAmount]=useState(''),[problem,setProblem]=useState('');
- const send=useMutation({mutationFn:(amount_minor:number)=>authenticatedRequest<OfferOutcome>(`${quoteBase}/offers/${offer.id}/counter${suffix}`,post({expected_revision:offer.revision,amount_minor},keys.stable(`${offer.revision}:${amount_minor}`))),onSuccess:()=>{setOpen(false);onDone();},onError:onDone});
+ const send=useMutation({mutationFn:(amount_minor:number)=>authenticatedRequest<OfferOutcome>(`${quoteBase}/offers/${offer.id}/counter${suffix}`,post({expected_revision:offer.revision,amount_minor},keys.stable(`${offer.revision}:${amount_minor}`))),onSuccess:result=>{if(result.status!=='denied')labSignal('offer-answered');setOpen(false);onDone();},onError:onDone});
  const asked=money(offer.quote.price_minor,offer.quote.currency,locale);
  const submit=()=>{
   if(send.isPending)return;

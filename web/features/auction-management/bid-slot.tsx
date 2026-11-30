@@ -1,4 +1,5 @@
 'use client';
+import { labSignal } from '@/features/lab/signal';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, Card, CardHead, Checkbox, Facts, Input, State, StatusChip } from '@beirut-time/ui/foundation';
@@ -146,6 +147,7 @@ function BidView({resourceId,locale,session,sessionState}:Pick<SlotContext,'reso
       if(!scope.active) return;
       let said='';
       if(result.status==='succeeded') {
+        labSignal('bid-placed');
         const placed=current.body.amount_minor;
         if(session&&result.accepted_sequence!==undefined) rememberSentBid(cache,session.principal.actor.subject_id,lot.id,{amount_minor:placed,after:current.after,through:result.accepted_sequence});
         // Another buyer's maximum answers a bid it beats at once, with a higher price.

@@ -1,4 +1,5 @@
 'use client';
+import { labSignal } from '@/features/lab/signal';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,7 +39,7 @@ function Make({listingId,onSaved}:{listingId:string;onSaved:()=>void}){
  const send=useMutation({mutationFn:async(q:Quote)=>{
   await reviewPreview(q,keys);
   return authenticatedRequest<OfferOutcome>(`${quoteBase}/offers`,post({listing_id:q.subject_id,listing_revision:q.subject_revision,amount_minor:q.price_minor,currency:q.currency,schedule_id:q.schedule_id,fee_quote_id:q.id},keys.stable('offer:'+q.id)));
- },onSuccess:()=>{setPreview(null);setAmount('');keys.clear();onSaved();field.current?.focus();}});
+ },onSuccess:result=>{if(result.status!=='denied')labSignal('offer-sent');setPreview(null);setAmount('');keys.clear();onSaved();field.current?.focus();}});
  const limited=send.error instanceof ApiError&&send.error.code==='offer_limit';
  const listing=source.data,open=!!listing&&listing.status==='published'&&listing.facts.currency==='USD'&&availability.data?.listing_id===listingId&&availability.data.status==='available'&&offerRoute(listing.facts.sale_mode,availability.data.sale_mode);
  // The amount stays still while a request is out, so a late preview can never differ from the field.
@@ -87,7 +88,7 @@ function Offers({initialListing}:{initialListing?:string}){
   return authenticatedRequest<OfferOutcome>(`${quoteBase}/offers/${offer.id}/${kind==='accept'||kind==='reject'?'answer':kind}${suffix}`,post(kind==='accept'||kind==='reject'?{expected_revision:offer.revision,action:kind}:{},keys.current.get(token)!));
  },
  // A repeated answer can belong to a business that is no longer on screen: its list is read again too.
- onSuccess:(_,{kind,scope:from})=>{settle(kind);refresh();if(from!==scope)reread(from);},onError:(error,{kind,scope:from})=>{if(!unconfirmedWrite(error))settle(kind);refresh();if(from!==scope)reread(from);}});
+ onSuccess:(result,{kind,scope:from})=>{if((kind==='accept'||kind==='reject')&&result.status!=='denied')labSignal('offer-answered');settle(kind);refresh();if(from!==scope)reread(from);},onError:(error,{kind,scope:from})=>{if(!unconfirmedWrite(error))settle(kind);refresh();if(from!==scope)reread(from);}});
  const items=rows.data?.items??[];
  // A lost answer that landed shows on the re-read row, which has moved on: nothing is left to repeat.
  const sent=action.variables,landed=!!sent&&(sent.kind==='accept'||sent.kind==='reject'||sent.kind==='reconcile')&&unconfirmedWrite(action.error)&&items.some(row=>row.id===sent.offer.id&&row.revision!==sent.offer.revision);
