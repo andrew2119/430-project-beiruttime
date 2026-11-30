@@ -811,8 +811,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L413';
-const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['customize', '/customize'], ['offers', '/offers'], ['help', '/help'], ['sell', '/sell'], ['policy', '/auction-policy'], ['businesses', '/businesses'], ['signin', '/sign-in']];
+const LANDING = 'L415';
+const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -847,8 +847,10 @@ for (const [name, path] of LPAGES) {
         const errors = [], bad = [];
         page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 160)));
         page.on('console', (message) => { if (message.type() === 'error') errors.push(clip(message.text(), 160)); });
+        const renewals = [];
         page.on('response', (response) => {
             const url = response.url();
+            if (url.includes(RENEWAL)) renewals.push(response.status());
             if (response.status() >= 400 && url.startsWith(origin)) bad.push(`${response.status()} ${url.replace(origin, '').split('?')[0].slice(0, 90)}`);
         });
         let target = path !== null ? `/${language}${path}` : null;
@@ -866,6 +868,7 @@ for (const [name, path] of LPAGES) {
             .filter((node) => node.getBoundingClientRect().height > 0).map((node) => node.innerText.replace(/\s+/g, ' ').slice(0, 120)));
         facts.errors = [...new Set(errors)].slice(0, 8);
         facts.bad = [...new Set(bad)].slice(0, 12);
+        facts.renewals = renewals;
         facts.dir = await page.evaluate(() => document.documentElement.dir);
         facts.start = clip(await text(page), 240);
         facts.lab = await page.evaluate(() => {
