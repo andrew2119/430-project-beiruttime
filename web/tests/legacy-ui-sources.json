@@ -19,7 +19,6 @@
   "packages/ui/src/utils.ts": "fdf6bc330668dd14ad14e3a86970b48661bb155170bec38fa8436cc7afbb4fe0",
   "web/shell/primitives.tsx": "3596c8e6767c12e51e007a94a3b5b4c38284db7cc83aea7b3899998fe780b9c2",
   "web/styles/foundation.css": "0756e1c22615488935cc64c0be06fd989f2d3fa68f7a57f4c8dfbc7d2f84a64d",
-  "web/styles/mobile.css": "adf8d846648c2316e380657e605c32aa1423bcfb35c0610629add3e1b6acc423",
   "web/styles/patterns.css": "242936d92e56c2c522a41c9a2fe38abb1d0023fcee439a17c16121947222bcd6",
   "web/styles/skeletons.css": "6beed37fed5a88feb051779793d7ca861eea4eeb673678bc5fcaeb8f6fbab4ce",
   "web/styles/sticky.css": "0457f5bfd52f36db287ff72384281c50381bc3b1dee8efc7fef2b60fc6b7b1a3"

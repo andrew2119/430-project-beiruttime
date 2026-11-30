@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { usePageRead } from '@/lib/page-speed/read';
-import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, Select, Sheet, SheetContent, Skeleton, State, copyText, toast, type SelectMessages, Figure, Verbatim, formatNumber } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, ScrollRegion, Select, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, Skeleton, State, copyText, toast, type SelectMessages, Figure, Verbatim, formatNumber } from '@beirut-time/ui/foundation';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
@@ -185,9 +185,12 @@ export default function SearchView() {
         <div className="discovery-sort-row discovery-desktop-only"><SaleFields draft={draft} edit={edit} t={t}/><Link className="discovery-text-link" href={pathname} onClick={clearDraft}>{t.reset}</Link></div>
       </div>}/>
     </form>
-    <Sheet open={refine} onOpenChange={setRefine}><SheetContent form="bottom" title={t.filters} closeLabel={t.closeFilters} onCloseAutoFocus={event=>{event.preventDefault();refineButton.current?.focus({preventScroll:true});}}>
+    <Sheet open={refine} onOpenChange={setRefine}><SheetContent form="bottom" onCloseAutoFocus={event=>{event.preventDefault();refineButton.current?.focus({preventScroll:true});}}>
+      <SheetHeader><SheetHeading><SheetTitle>{t.filters}</SheetTitle></SheetHeading><SheetCloseX label={t.closeFilters}/></SheetHeader>
+      <ScrollRegion label={t.filters} className="bt-surface-body">
       <div className="discovery-refine"><SaleFields draft={draft} edit={edit} t={t}/><FilterFields draft={draft} edit={edit} t={t}/>
         <div className="discovery-refine-actions"><Button raised type="submit" form={formId}>{t.showResults}</Button><Link className="discovery-text-link" href={pathname} onClick={()=>{clearDraft();setRefine(false);}}>{t.reset}</Link></div></div>
+      </ScrollRegion>
     </SheetContent></Sheet>
     {guest&&<GuestIntro locale={locale}/>}
     <section aria-labelledby="discovery-results" data-bt-glance="first">
