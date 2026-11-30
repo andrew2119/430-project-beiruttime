@@ -10,16 +10,16 @@ export type HandoverProblem = 'wrong_watch'|'missing_accessories'|'condition';
 export type HandoverItem = {order_id:string;listing_id:string|null;buying:boolean;state:HandoverState};
 /** action is what this viewer can record now; hold is why the watch cannot move. */
 export type Handover = {order_id:string;listing_id:string|null;order_revision:number;state:HandoverState;problem:HandoverProblem|null;received_at:string|null;closes_at:string|null;
-  paid:boolean;private:boolean;action:'handover'|'receipt'|'expert_receipt'|'expert_handover'|null;
-  hold:'cancellation_hold'|'payment_not_held'|null;
-  /** Only for the assigned expert of a private sale. */
-  assignment_id?:string|null};
+  paid:boolean;private:boolean;action:'handover'|'receipt'|null;hold:'cancellation_hold'|'payment_not_held'|null};
 /** Internal read for the review service. Only `released` carries a release time. */
 export type ReleasedPurchase = {purchase_id:string;watch_id:string;listing_id:string|null;organization_id:string|null;buyer_id:string;seller_id:string;state:'released'|'pending'|'not_released'|'review';released_at:string|null;source_revision:number;quote_revision:number|null;policy_revision:number;simulated:true};
 /** An order that has a receipt now. total_minor is the buyer's own line. */
 export type ReceiptItem = {order_id:string;listing_id:string|null;buying:boolean;total_minor:number|null;paid_at:string};
 /** A released purchase its signed-in buyer may review. */
 export type ReviewablePurchase = {purchase_id:string;watch_id:string;listing_id:string|null;organization_id:string|null;seller_id:string;released_at:string;source_revision:number;quote_revision:number|null;policy_revision:number};
+/** Public: one released watch sale of a shop, newest first, at most 100. Never a buyer, order or price. */
+export type CompletedSale = {listing_id:string;released_at:string};
+export type CompletedSales = {simulated:true;items:CompletedSale[]};
 export type ReturnState = 'none'|'requested'|'permitted'|'declined'|'unresolved'|'received';
 export type ReturnItem = {order_id:string;listing_id:string|null;buying:boolean;state:ReturnState};
 /** Reasons reach only the buyer and the person deciding. */

@@ -35,7 +35,7 @@ function Delivery({scope,id,organization}:{scope:string;id:string;organization:s
     <Card className="orders-panel"><h2 className="bt-heading">{current.paid?a[`state_${current.state}`]:a.unpaid}</h2>
       {current.problem&&<p className="bt-text">{a[`problem_${current.problem}`]}</p>}
       {dates.map(([label,value])=>value===null?null:<p key={label} className="bt-caption">{label}: <time dateTime={value}>{formatBeirutDateTime(value,locale,t.zone)}</time></p>)}
-      {current.paid&&current.private&&['awaiting_handover','handed_to_expert','with_expert'].includes(current.state)&&<p className="bt-text">{a.expertFirst}</p>}
+      {current.paid&&current.private&&<p className="bt-text">{a.expertFirst}</p>}
       {current.paid&&current.hold&&<p className="bt-text" role="status">{a[current.hold]}</p>}
       <ButtonLink raised variant="outline" href={`/${locale}/orders/${encodeURIComponent(id)}${selectedQuery(organization)}`}>{a.openOrder}</ButtonLink>
       {current.paid&&!current.private&&['handed_to_buyer','received','held','returned'].includes(current.state)
