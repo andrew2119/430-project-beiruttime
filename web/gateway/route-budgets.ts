@@ -135,6 +135,7 @@ export const routeBudgets: readonly RouteBudget[] = [
   // private-review/routes queue and mine read one page after the principal transaction.
   ['identity', 'GET', '/v1/private-reviews', identityPrincipalMs + pooledReadMs + localWorkMs],
   ['identity', 'GET', '/v1/private-reviews/mine', identityPrincipalMs + pooledReadMs + localWorkMs],
+  ['identity', 'GET', '/v2/private-review-choices', identityPrincipalMs + transactionMs(10) + localWorkMs],
   ['identity', 'GET', '/v2/private-reviews', identityPrincipalMs + pooledReadMs + localWorkMs],
   ['identity', 'GET', '/v2/private-reviews/mine', identityPrincipalMs + pooledReadMs + localWorkMs],
   // Detail opens a second transaction for account and session, the review,
@@ -540,6 +541,9 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['trust', 'POST', '/v1/moderation/cases/:id/release', standardCallMs + transactionMs(6) + localWorkMs],
   ['trust', 'POST', '/v1/moderation/cases/:id/decisions', standardCallMs + transactionMs(8) + localWorkMs],
   ['trust', 'POST', '/v1/moderation/cases/:id/appeals', standardCallMs + transactionMs(6) + localWorkMs],
+
+  // transaction-reviews/adapter waits up to 2 s for one command.
+  ['trust', 'POST', '/v1/transaction-reviews/purchases/:purchase', 2000 + localWorkMs],
 
   // Eligibility runtime main uses 1.2 s for principal, draft, submitted-request
   // fallback and business. consent/routes checks replay in the pool, then uses
