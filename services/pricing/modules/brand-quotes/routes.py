@@ -17,6 +17,7 @@ from bt_runtime.app.db import unit_of_work
 from bt_runtime.principal import require_scope
 from bt_events import enqueue
 from service_app import peers
+from service_app.assessed import work_names
 from service_app.current import (
     JOB_POLICY,
     amounts,
@@ -742,7 +743,10 @@ def build_router():
     async def read(quote_id: UUID, request: Request, p=Depends(peers.principal)):
         async with request.app.state.pool.acquire() as tx:
             row = await load(tx, quote_id, kind)
-            access(row, p)
+            try:
+                access(row, p)
+            except AccessDenied:
+                return work_names(row, p)
             decision = await tx.fetchrow(
                 "SELECT * FROM l14_quote_decisions WHERE quote_id=$1", quote_id
             )

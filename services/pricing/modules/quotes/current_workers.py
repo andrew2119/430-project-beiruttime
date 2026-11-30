@@ -21,11 +21,17 @@ async def tick(app):
                     source_revision=row['source_revision'], buyer_id=row['buyer_id'],
                     organization_id=row['organization_id'], state=row['state']).model_dump(mode='json', exclude_none=True)),
                 ['pricing-notices-v2', 'accepted-quotes-v1'])
-        offers = await tx.fetch("""WITH due AS (SELECT id FROM l14_offers WHERE state='open'
+        due = await tx.fetch("""SELECT id FROM l14_offers WHERE state='open'
             AND snapshot @> '{"purpose":"offer","currency":"USD","schedule_id":"usd-v2","policy":{"revision":2}}'::jsonb
             AND snapshot #>> '{policy,revision}' = '2'
-            AND expires_at<=clock_timestamp() ORDER BY expires_at,id FOR UPDATE SKIP LOCKED LIMIT 30)
-            UPDATE l14_offers o SET state='expired',revision=revision+1 FROM due WHERE o.id=due.id RETURNING o.*""")
+            AND expires_at<=clock_timestamp() AND NOT EXISTS(SELECT 1 FROM l14_offer_counters c
+            WHERE c.offer_id=l14_offers.id AND c.expires_at>clock_timestamp())
+            ORDER BY expires_at,id FOR UPDATE SKIP LOCKED LIMIT 30""")
+        # A counter offer may be saved while the rows are being locked, so a second statement looks again.
+        offers = await tx.fetch("""UPDATE l14_offers o SET state='expired',revision=revision+1
+            WHERE o.id=ANY($1::uuid[]) AND NOT EXISTS(SELECT 1 FROM l14_offer_counters c
+            WHERE c.offer_id=o.id AND c.expires_at>clock_timestamp()) RETURNING o.*""",
+            [row['id'] for row in due]) if due else []
         for row in offers:
             await enqueue(tx, EventEnvelope(type='pricing.offer.expired.v1', source='pricing', subject=str(row['id']),
                 request_id=str(uuid4()), data=OfferFact(offer_id=row['id'], listing_id=row['listing_id'],

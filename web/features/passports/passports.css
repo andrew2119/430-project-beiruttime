@@ -1,0 +1,10 @@
+.passport-page { display:grid; gap:var(--ds-gap-content); }
+.passport-records { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr)); gap:var(--ds-space-4); list-style:none; padding:0; margin:0; }
+.passport-records>li { display:grid; min-inline-size:0; }
+.passport-record,.passport-watch,.passport-summary { display:grid; gap:var(--ds-gap-group); align-content:start; justify-items:start; overflow-wrap:anywhere; }
+.passport-record>.bt-card-head,.passport-watch>.bt-card-head,.passport-summary>.bt-card-head { min-block-size:0; margin-block-end:0; justify-self:stretch; }
+.passport-summary>.bt-facts { justify-self:stretch; }
+.passport-quiet { color:var(--muted-foreground); font-size:var(--ds-control-text); }
+.passport-notice { display:grid; gap:var(--ds-gap-cluster); justify-items:start; }
+.passport-notice>.hx-notice,.passport-summary>.hx-notice { justify-self:stretch; margin:0; }
+.passport-paging { display:flex; flex-wrap:wrap; gap:var(--ds-gap-cluster); }
