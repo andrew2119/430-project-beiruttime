@@ -58,7 +58,8 @@ async def desk(database_url):
         return jwt.encode(dict(claims, iss='beirut-time-identity', iat=now, exp=now + timedelta(minutes=5)), key, algorithm='RS256')
 
     def person(account, operation=None):
-        headers = {'Authorization': 'Bearer ' + token(sub=str(account), sid=str(sessions[account]), type='access', aud='beirut-time')}
+        # The sample accounts keep their first access revision; no step here changes their access.
+        headers = {'Authorization': 'Bearer ' + token(sub=str(account), sid=str(sessions[account]), type='access', aud='beirut-time', access_revision=1)}
         return headers | ({'Idempotency-Key': operation} if operation else {})
 
     async def listing(index):
@@ -147,33 +148,4 @@ async def test_seller_reads_the_possession_step_of_their_listing(desk):
     await client.post(path + '/challenges', json={'revision': 0}, headers=person(seller, 'test-issue-1'))
     step = (await client.get(path, headers=person(seller))).json()
     assert (step['state'], step['can_issue'], step['can_submit']) == ('issued', False, True) and step['expires_at']
-    assert (await client.get(path, headers=person(operator))).status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_verification_choices_name_people_and_follow_current_authority(desk):
-    app, client, seller, operator, person, listing, submitted = desk
-    applicant, case = uuid4(), uuid4()
-    async with app.state.pool.acquire() as tx:
-        await tx.execute("INSERT INTO identity_accounts(id,email,display_name,password_hash) VALUES($1,$2,'Test Applicant','test-password-hash')",
-                         applicant, f'{applicant}@example.test')
-        await tx.execute("INSERT INTO identity_private_applications(id,subject_id,revision,status,identity_name,contact,payout_reference) VALUES($1,$2,1,'pending','Test Applicant','applicant@example.test','DEMO-test')",
-                         case, applicant)
-    path = '/v2/private-review-choices'
-    answer = await client.get(path, headers=person(operator))
-    assert answer.status_code == 200
-    body = answer.json()
-    assert [(item['application_id'], item['applicant_name']) for item in body['waiting']] == [(str(case), 'Test Applicant')]
-    assert [item['applicant_name'] for item in body['assigned']] == ['Test Seller']
-    [review] = body['reviews']
-    assert (review['reviewer_id'], review['applicant_name'], review['reviewer_name']) == (str(operator), 'Test Seller', 'Test Operator')
-    assert body['reviewers'] == [{'reviewer_id': str(operator), 'name': 'Test Operator'}]
-    assert (await client.get(path, headers=person(seller))).status_code == 403
-    async with app.state.pool.acquire() as tx:
-        await tx.execute("UPDATE identity_access_grants SET permissions=ARRAY['identity.private-seller.review'] WHERE subject_id=$1", operator)
-    narrowed = (await client.get(path, headers=person(operator))).json()
-    assert (narrowed['waiting'], narrowed['reviews'], narrowed['reviewers']) == ([], [], [])
-    assert [item['applicant_name'] for item in narrowed['assigned']] == ['Test Seller']
-    async with app.state.pool.acquire() as tx:
-        await tx.execute("UPDATE identity_access_grants SET revoked_at=now() WHERE subject_id=$1", operator)
     assert (await client.get(path, headers=person(operator))).status_code == 403

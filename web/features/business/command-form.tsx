@@ -44,10 +44,8 @@ export function useCommandSnapshot<T>(value: T, pending: boolean, scope: string 
   return denied ? undefined : pending && snapshot.scope === scope ? snapshot.value : value;
 }
 
-export function CommandForm({ children, submit, onComplete, onPending, disabled=false, formRef, onChange, hideReference=false }: {
+export function CommandForm({ children, submit, onComplete, onPending, disabled=false, formRef, onChange }: {
   children: ReactNode;
-  /** Desks where nobody reads references keep the retry identity without printing it or raw follow-up words. */
-  hideReference?: boolean;
   formRef?: Ref<HTMLFormElement>;
   onChange?: FormEventHandler<HTMLFormElement>;
   submit: (data: FormData, operation: BusinessOperation) => Promise<BusinessResult>;
@@ -101,10 +99,10 @@ export function CommandForm({ children, submit, onComplete, onPending, disabled=
       <Button type="submit" disabled={started || disabled} busy={action.pending}>{t.save}</Button>
     </form>
     {started && <>
-      {!hideReference && <p>{t.actionReference}: <bdi dir="ltr">{reference}</bdi></p>}
+      <p>{t.actionReference}: <bdi dir="ltr">{reference}</bdi></p>
       <State kind={rejected ? "error" : result?.operation_state === "committed" ? "empty" : "loading"} title={rejected ? t.checkFields : result?.operation_state === "committed" ? t[result.state] : t.pending} body={rejected ? t.reviewChanges : t.operationHelp} />
-      {!hideReference && result?.next_actor && <p>{t.responsible}: <bdi>{result.next_actor}</bdi></p>}
-      {!hideReference && result?.next_review_at && <p>{t.followUp}: <bdi>{result.next_review_at}</bdi></p>}
+      {result?.next_actor && <p>{t.responsible}: <bdi>{result.next_actor}</bdi></p>}
+      {result?.next_review_at && <p>{t.followUp}: <bdi>{result.next_review_at}</bdi></p>}
       <Button disabled={blocked} onClick={() => run(() => operation.current!.recover())}>{t.recoverAction}</Button>
       <Button disabled={blocked} onClick={() => run(() => retry.current!())}>{t.retry}</Button>
       {(rejected || (result && result.operation_state === 'committed')) && <Button disabled={blocked} onClick={() => {
@@ -117,13 +115,12 @@ export function CommandForm({ children, submit, onComplete, onPending, disabled=
 }
 
 /** Recovery contains action references only; denied records stay unmounted. */
-export function PendingRecovery({ recovery, onPending, refresh, hideReference=false }: {
-  hideReference?: boolean;
+export function PendingRecovery({ recovery, onPending, refresh }: {
   recovery: ReadonlyMap<string, BusinessOperation>; onPending: PendingChange; refresh: () => void;
 }) {
   const t = useCopy(), action = useAction();
   return <>{Array.from(recovery, ([id, operation]) => <div key={id}>
-    {!hideReference && <p>{t.actionReference}: <bdi dir="ltr">{id}</bdi></p>}
+    <p>{t.actionReference}: <bdi dir="ltr">{id}</bdi></p>
     <Button disabled={action.pending} onClick={() => void action.run(async () => {
       const result = await operation.recover();
       if (result.operation_state === 'committed') { onPending(false, id); operation.dispose(); refresh(); }

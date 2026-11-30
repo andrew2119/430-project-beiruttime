@@ -11,8 +11,8 @@ const directory='/api/web/v1/service-operations/v1/directory/businesses';
 const CURSOR='6c1e4d2f-3b5a-4c7d-9e8f-1a2b3c4d5e6f';
 
 const COPY={
- en:{none:'No brand offers customization yet',link:'Open the business directory',more:'Load more businesses',anyMore:/load more/i,select:'Choose a business',count:'Businesses · 0'},
- ar:{none:'لا توجد بعد علامة تجارية تقدم التخصيص',link:'افتح دليل المؤسسات',more:'اعرض المزيد من المؤسسات',anyMore:/اعرض المزيد/,select:'اختر مؤسسة',count:'المؤسسات · ٠'},
+ en:{none:'No brand offers customization yet',link:'Open the business directory',more:'Load more businesses',anyMore:/load more/i,select:'Choose a business',count:'0 businesses offer customization'},
+ ar:{none:'لا توجد بعد علامة تجارية تقدم التخصيص',link:'افتح دليل المؤسسات',more:'اعرض المزيد من المؤسسات',anyMore:/اعرض المزيد/,select:'اختر مؤسسة',count:'لا مؤسسات تقدّم التخصيص'},
 } as const;
 
 /** A directory with nothing to list, over one page or two; every other request is an outage. */

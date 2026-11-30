@@ -37,8 +37,7 @@ const review={...waiting,state:'pending',assignment_revision:0,expires_at:null,s
 beforeEach(()=>{state.slots=[];state.calls={};state.request.mockReset();state.authenticated.mockReset();
   state.reads={'possession-queue':read({items:[waiting],total:1,page:1,page_size:25}),
     'possession-titles':read({items:[{id:'test-listing',revision:3,status:'draft',watch_id:'test-watch',brand:'Seiko',model:'5 Automatic',reference:'SNK-809'}]}),
-    'possession-review':read(review),
-    'review-choices':read({assigned:[],waiting:[],reviews:[],reviewers:[{reviewer_id:'test-reviewer',name:'Test Reviewer'}]})};});
+    'possession-review':read(review)};});
 
 it('lists a waiting listing by title and opens its review with the references filled in', async ()=>{
   let tree=render();
@@ -53,16 +52,6 @@ it('lists a waiting listing by title and opens its review with the references fi
   await state.calls['possession-review']!.queryFn();
   expect(state.request).toHaveBeenLastCalledWith('/v1/listing-reviews/test-listing/review');
   expect(tree.find(node=>node.type===PossessionReviewControls)!.props.review).toBe(review);
-  await state.calls['review-choices']!.queryFn();
-  expect(state.request).toHaveBeenLastCalledWith('/v2/private-review-choices');
-  expect(tree.find(node=>node.type===PossessionReviewControls)!.props.reviewers).toEqual([{reviewer_id:'test-reviewer',name:'Test Reviewer'}]);
-});
-
-it('shows no reference in place of a missing name', ()=>{
-  state.reads['possession-queue']=read({items:[{...waiting,seller_name:null,reviewer_id:'test-reviewer'}],total:1,page:1,page_size:25});
-  const shown=words(render());
-  expect(shown).toContain(en.unnamedPerson);
-  expect(shown).not.toContain('test-seller');expect(shown).not.toContain('test-reviewer');
 });
 
 it('says nothing is waiting when the list is empty', ()=>{

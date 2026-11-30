@@ -40,11 +40,17 @@ export async function forward(request: Request, context: { params: Promise<{ ser
   const headers=new Headers();
   // Identity's own CSRF guard must receive the browser origin already validated here.
   if(validatedOrigin) headers.set('Origin',validatedOrigin);
-  for(const key of ['Authorization','Content-Type','Idempotency-Key','If-Match','If-None-Match','Accept-Language','X-Content-SHA256']) { const value=request.headers.get(key); if(value) headers.set(key,value); }
+  for(const key of ['Authorization','Content-Type','Idempotency-Key','If-Match','If-None-Match','Accept-Language']) { const value=request.headers.get(key); if(value) headers.set(key,value); }
   if(service==='identity' && endpoint.forwardCookies?.length) {
     const allowed=endpoint.forwardCookies;
     const cookies=(request.headers.get('Cookie')??'').split(';').filter(c=>allowed.includes(c.trim().split('=')[0]));
     if(cookies.length) headers.set('Cookie',cookies.join(';'));
+  }
+  // Identity counts attempts per caller. Only Railway's edge is believed about who that is: it overwrites X-Real-IP.
+  // These headers are built from nothing, so a caller's own X-BT-Caller-Address is never passed on.
+  if(service==='identity' && process.env.RAILWAY_ENVIRONMENT_ID) {
+    const caller=request.headers.get('X-Real-IP')?.trim();
+    if(caller && /^[0-9A-Fa-f.:]{2,45}$/.test(caller)) headers.set('X-BT-Caller-Address',caller);
   }
   let body:Uint8Array|undefined;
   try { if(!['GET','HEAD'].includes(request.method)) body=await readBody(request,endpoint.maxBodyBytes??1024*1024); } catch { return error(413,'body_too_large',id); }

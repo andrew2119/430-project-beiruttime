@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
-import { request, ApiError, type RequestOptions } from '@/lib/api/client';
+import { request, ApiError } from '@/lib/api/client';
 import { setAccessContext } from '@/shell/private-state';
 import type { Role } from '@/registry-types';
 import type { Session } from '@contracts/contracts-identity/accounts';
@@ -130,7 +130,7 @@ export function sessionRestoreState() { return restoreState; }
 export function useSessionState() {
   return useSyncExternalStore(callback => { listeners.add(callback); return () => listeners.delete(callback); }, sessionRestoreState, () => 'restoring' as const);
 }
-export type AuthenticatedRequestInit = RequestOptions & { accessFingerprint?: string };
+export type AuthenticatedRequestInit = RequestInit & { accessFingerprint?: string };
 export async function authenticatedRequest<T>(path: string, options: AuthenticatedRequestInit = {}): Promise<T> {
   const { accessFingerprint, ...init } = options;
   let session = current ?? await refreshSession();

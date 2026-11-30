@@ -9,8 +9,8 @@ export default function InspectionError({reset}:{reset:()=>void}) {
   const locale = useLocale(), t = copy[locale];
   return <PageFrame><PageHeader title={t.title} lead={t.intro}/><PageBody>
     <State kind="error" title={t.unavailable} body={t.routeUnavailable}>
-      <Button raised onClick={reset}>{t.retry}</Button>
-      <ButtonLink raised href={`/${locale}/account`}>{t.account}</ButtonLink>
+      <Button onClick={reset}>{t.retry}</Button>
+      <ButtonLink href={`/${locale}/account`}>{t.account}</ButtonLink>
     </State>
   </PageBody></PageFrame>;
 }

@@ -9,8 +9,6 @@ export class ApiError extends Error {
 // carries a credential is never validated. Any write from this tab, sign-in and
 // sign-out included, empties the store, and a read that was already on its way
 // while a write ran keeps nothing.
-/** A file transfer may ask for a longer deadline, never more than a minute. */
-export type RequestOptions = RequestInit & {deadlineMs?: number};
 const validated=new Map<string,{etag:string;body:unknown}>();
 const validatedLimit=32;
 let writes=0;
@@ -19,9 +17,9 @@ function keep(path: string, etag: string, body: unknown) {
   validated.delete(path); validated.set(path,{etag,body});
   if(validated.size>validatedLimit) validated.delete(validated.keys().next().value!);
 }
-async function invoke<T>(path: string, options: RequestOptions, format: 'json'|'blob', validate = false): Promise<T> {
+async function invoke<T>(path: string, options: RequestInit, format: 'json'|'blob', validate = false): Promise<T> {
   if(!path.startsWith('/api/')) throw new ApiError(400,'invalid_api_path','');
-  const deadline=AbortSignal.timeout(Math.min(options.deadlineMs??4000,60000));
+  const deadline=AbortSignal.timeout(4000);
   const signal=options.signal?AbortSignal.any([deadline,options.signal]):deadline;
   const headers=new Headers(options.headers);
   if(!headers.has('Accept')) headers.set('Accept',format==='blob'?'application/octet-stream':'application/json');
@@ -57,7 +55,7 @@ async function invoke<T>(path: string, options: RequestOptions, format: 'json'|'
     if(write) forgetValidated();
   }
 }
-export function request<T>(path: string, options: RequestOptions = {}): Promise<T> { return invoke<T>(path,options,'json'); }
+export function request<T>(path: string, options: RequestInit = {}): Promise<T> { return invoke<T>(path,options,'json'); }
 /** A public GET the server may answer with 304 when nothing changed since the kept copy. */
 export function requestValidated<T>(path: string, options: Omit<RequestInit,'method'|'body'> = {}): Promise<T> { return invoke<T>(path,options,'json',true); }
 export function requestBlob(path: string, options: RequestInit = {}): Promise<Blob> { return invoke<Blob>(path,options,'blob'); }
