@@ -1,7 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { formatMoney } from "@beirut-time/ui/foundation";
 import type { WatchFacts } from "@contracts/contracts-catalog/listings/v1";
 import { CurrentFacts } from "./current-facts";
 import { copy } from "./copy";
@@ -12,11 +11,11 @@ it.each(["en", "ar"] as const)("labels the current facts for review in %s", loca
     no_documents: false, modified: true, modifications: [{component: "Dial", provenance: "aftermarket", modifier: "Declared", warranty_issuer: "None", notes: "Wear"}],
     ownership_confirmed: true, sale_mode: "fixed_price", currency: "USD", price_minor: 500001};
   const t = copy(locale);
-  const html = renderToStaticMarkup(createElement(CurrentFacts, {facts, t, locale}));
+  const html = renderToStaticMarkup(createElement(CurrentFacts, {facts, t}));
   expect(html).toContain(t.brand);
   expect(html).toContain(t.aftermarket);
   expect(html).toContain(t.fixed_price);
-  expect(html).toContain(formatMoney(500001, "USD", locale));
+  expect(html).toContain("5000.01");
   expect(html).not.toContain("price_minor");
   expect(html).not.toContain("warranty_issuer");
 });

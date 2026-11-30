@@ -37,6 +37,3 @@
   [data-sx-root]:has(.business-tabs) .hx-zone::before,
   [data-sx-root]:has(nav.business-tabs) .bt-header-zone > .bt-header-strip { box-shadow: none; }
 }
-/* One part of a shop's page: its heading sits close to its own content, and the parts sit further apart. */
-.business-shop-part { display: grid; gap: var(--bt-gap-row); min-inline-size: 0; }
-.business-shop-part + .business-shop-part { margin-block-start: var(--ds-space-4); }

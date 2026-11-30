@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Button, Card, Checkbox, Input, StatusBadge } from '@beirut-time/ui';
+import { Button, ButtonLink, Card, CardHead, Checkbox, Facts, Input, State, StatusChip } from '@beirut-time/ui/foundation';
 import type { SlotContext } from '@/registry-types';
 import { ApiError } from '@/lib/api/client';
 import { authenticatedRequest, useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
@@ -86,7 +86,7 @@ export function OwnStanding({listingId,auctionId,version,open,locale}:{listingId
   }
   const line=bid?bid.my_status==='leading'?t.leading:t.outbidStanding.replace('{amount}',bidMoney(bid.current_price_minor,locale,bid.currency)):mine.isError?t.standingUnavailable:'';
   return <div className="auction-row"><p role="status">{line}</p>
-    {bid?.my_status==='outbid'&&!lots.isError&&lot?.status==='live'&&takesBids(lot)&&<Button chonk size="sm" type="button" onClick={()=>void again()}>{t.bidAgain}</Button>}</div>;
+    {bid?.my_status==='outbid'&&!lots.isError&&lot?.status==='live'&&takesBids(lot)&&<Button raised size="sm" onClick={()=>void again()}>{t.bidAgain}</Button>}</div>;
 }
 export default function BidSlot({resourceId,locale}:SlotContext) {
   const session=useSession(); const sessionState=useSessionState();
@@ -99,7 +99,10 @@ function BidView({resourceId,locale,session,sessionState}:Pick<SlotContext,'reso
   const quote=savedQuote?.auction_revision===lot?.revision?savedQuote:null;
   const [reviewed,setReviewed]=useState(false); const [message,setMessage]=useState(''); const [pending,setPending]=useState(false); const [uncertain,setUncertain]=useState(false);
   const attempt=useRef<{key:string;reviewKey:string;body:{amount_minor:number;fee_quote_id:string;expected_revision:number};after:number;quote:QuotePreview;phase:'review'|'bid'}|null>(null);
-  const [amountError,setAmountError]=useState(''); const [refocus,setRefocus]=useState(0); const amountInput=useRef<HTMLInputElement>(null); const errorId=useId();
+  const [amountError,setAmountError]=useState(''); const [refocus,setRefocus]=useState(0); const amountInput=useRef<HTMLInputElement>(null);
+  // The buyer's own standing, or a bid seen in the public history, tells which masked name is theirs.
+  const known=useQuery(remembered<string>(['L05','own-label',bidder(session)?.subject,lot?.id]));
+  const mine=useMyBid(bidder(session),lot?.id,`${lot?.revision}:${lot?.accepted_sequence}`);
   useEffect(()=>{if(refocus) amountInput.current?.focus();},[refocus]);
   // "Bid again" beside the buyer's standing fills in the next minimum here; a bid still being confirmed is left alone.
   useEffect(()=>{
@@ -160,21 +163,37 @@ function BidView({resourceId,locale,session,sessionState}:Pick<SlotContext,'reso
     } finally {if(scope.active) setPending(false);}
   }
   if(!resourceId) return null;
-  if(lots.isError) return <Card className="auction-feature"><p role="status">{errorCopy(lots.error,t)}</p><Button chonk size="sm" onClick={()=>lots.refetch()}>{t.retry}</Button></Card>;
-  if(!lot) return lots.isPending?<Card className="auction-feature"><p role="status">{t.loadingAuction}</p></Card>:null;
+  // A bid still waiting for its answer keeps its retry while the auction cannot be read.
+  if(lots.isError&&!(uncertain&&lot)) return <Card className="auction-feature"><State kind="error" title={t.bid} body={errorCopy(lots.error,t)}><Button raised size="sm" onClick={()=>void lots.refetch()}>{t.retry}</Button></State></Card>;
+  if(!lot) return lots.isPending?<Card className="auction-feature"><State kind="loading" title={t.loadingAuction}/></Card>:null;
   const money=(value:number)=>bidMoney(value,locale,lot.currency);
   const timing=(lot.status==='scheduled'?t.starting:lot.status==='ended'?t.finished:t.started).replace('{start}',beirutTime(lot.starts_at,locale)).replace('{end}',beirutTime(lot.ends_at,locale));
-  return <Card className="auction-feature auction-bid-panel"><div className="auction-row"><h2>{t.bid}</h2><StatusBadge hue={held?closed.hue:lot.status==='live'?'green':lot.status==='scheduled'?'blue':'neutral'}>{held?closed.status:t[lot.status]}</StatusBadge></div>
+  const facts=[
+    {label:t.highestBidder,value:!lot.leader?t.noBidder:lot.leader===known.data||mine.data?.my_status==='leading'&&lot.leader===mine.data.leader?t.you:<bdi dir="ltr">{lot.leader}</bdi>},
+    ...(lot.status==='scheduled'?[{label:t.startsFact,value:beirutTime(lot.starts_at,locale)}]:[]),
+    {label:lot.status==='ended'?t.endedFact:t.endsFact,value:beirutTime(lot.ends_at,locale)},
+    {label:t.reserveFact,value:lot.reserve_set?t.reserveMustMeet:t.reserveOpen},
+  ];
+  // A bid that got no answer keeps its form and retry, even once the sale is held or the auction has ended.
+  const open=uncertain||!held&&lot.status!=='ended';
+  const form=<form onSubmit={submit} className="auction-bid-form">
+    <Input ref={amountInput} label={t.amount} value={amount} inputMode="decimal" autoComplete="off" required disabled={pending||uncertain} error={amountError||undefined}
+      onValueChange={value=>{setAmount(value);setQuote(null);setReviewed(false);setAmountError('');}}
+      onKeyDown={e=>{if(e.key!=='Enter'||quote||uncertain) return; e.preventDefault(); if(lot.status==='live') void preview();}} />
+    <Button raised variant="outline" disabled={pending||uncertain||!amount||lot.status!=='live'} onClick={preview}>{t.fees}</Button>
+    {quote&&<div className="auction-fee-preview"><p className="muted">{t.samplePolicy}</p>
+      <Facts items={[{label:t.buyerFee,value:money(quote.buyer_fee_minor)},{label:t.shipping,value:money(quote.shipping_minor)},{label:t.tax,value:money(quote.tax_minor)},{label:t.total,value:money(quote.total_minor)}]}/>
+      <Checkbox label={t.confirmFees} checked={reviewed} onCheckedChange={setReviewed}/></div>}
+    <Button raised type="submit" disabled={pending||(!uncertain&&(!reviewed||!quote||lot.status!=='live'))}>{uncertain?t.retry:t.bid}</Button></form>;
+  return <Card className="auction-feature auction-bid-panel"><CardHead title={t.bid} actions={<StatusChip hue={held?closed.hue:lot.status==='live'?'green':lot.status==='scheduled'?'blue':'neutral'}>{held?closed.status:t[lot.status]}</StatusChip>}/>
     <div className="auction-price"><span>{t.current}</span><strong>{money(lot.current_minor||lot.opening_minor)}</strong><small>{t.next}: {money(lot.next_minimum_minor)}</small></div>
+    <Facts items={facts}/>
     <details><summary>{t.rules}</summary><p>{timing}</p><p>{lot.reserve_set?t.reserveSet:t.reserveNone} · {t.extension}</p><p>{t.highValue} {money(lot.high_value_minor)}</p>
       <dl>{lot.increment_bands.map(b=><div key={b.from_minor}><dt>{t.bidStep}</dt><dd>{t.bidStepRule.replace('{amount}',money(b.from_minor)).replace('{step}',money(b.step_minor))}</dd></div>)}</dl></details>
-    {!session?sessionState==='restoring'?<p role="status">{t.loadingAuction}</p>:sessionState==='unavailable'?<div><p>{t.unavailable}</p><Button chonk size="sm" onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></div>:<p><a href={signInHref(`/watches/${resourceId}`,locale)}>{t.signinBuyer}</a></p>:held?<p role="status">{closed.body}</p>:<form onSubmit={submit} className="auction-bid-form"><label>{t.amount}<Input ref={amountInput} value={amount} inputMode="decimal" autoComplete="off" required disabled={pending||uncertain} aria-invalid={!!amountError} aria-describedby={amountError?errorId:undefined}
-        onChange={e=>{setAmount(e.target.value);setQuote(null);setReviewed(false);setAmountError('');}}
-        onKeyDown={e=>{if(e.key!=='Enter'||quote||uncertain) return; e.preventDefault(); if(lot.status==='live') void preview();}} /></label>
-      {amountError&&<p id={errorId} role="alert">{amountError}</p>}
-      <Button chonk size="sm" variant="outline" type="button" disabled={pending||uncertain||!amount||lot.status!=='live'} onClick={preview}>{t.fees}</Button>
-      {quote&&<div className="auction-fee-preview"><p className="muted">{t.samplePolicy}</p><dl><div><dt>{t.buyerFee}</dt><dd>{money(quote.buyer_fee_minor)}</dd></div><div><dt>{t.shipping}</dt><dd>{money(quote.shipping_minor)}</dd></div><div><dt>{t.tax}</dt><dd>{money(quote.tax_minor)}</dd></div><div><dt>{t.total}</dt><dd>{money(quote.total_minor)}</dd></div></dl><Checkbox className="auction-check" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}>{t.confirmFees}</Checkbox></div>}
-      <Button chonk size="sm" disabled={pending||(!uncertain&&(!reviewed||!quote||lot.status!=='live'))}>{uncertain?t.retry:t.bid}</Button></form>}
+    {held&&<p role="status">{closed.body}</p>}
+    {session?open&&form:lot.status!=='ended'&&(sessionState==='restoring'?<State kind="loading" headingLevel={3} title={t.loadingAuction}/>
+      :sessionState==='unavailable'?<State kind="error" headingLevel={3} title={t.unavailable}><Button raised size="sm" onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></State>
+      :<div className="auction-signin"><p>{t.signinBuyer}</p><ButtonLink raised href={signInHref(`/watches/${resourceId}`,locale)}>{t.signin}</ButtonLink></div>)}
     <p role="status" aria-live="polite">{message}</p>
   </Card>;
 }

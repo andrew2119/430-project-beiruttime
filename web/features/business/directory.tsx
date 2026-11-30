@@ -4,7 +4,7 @@ import { PageControls, pagedRequest } from "./pagination";
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands } from "./command-form";
 import { Checkbox } from "./checkbox";
 import { useBusinessRead, directoryRead } from "./reads";
-import { Badge, Button, Card, StatusBadge } from "@beirut-time/ui/foundation";
+import { Button, Card, StatusBadge } from "@beirut-time/ui/foundation";
 import type { OfficialBusiness } from "@contracts/contracts-identity/businesses";
 import type { Page } from "@contracts/contracts-identity/businesses/workspace_v2";
 import {
@@ -18,12 +18,9 @@ import {
   Workspace,
 } from "./components";
 import { useAccessContext } from "@/shell/access-context";
-import { useLocale } from "@/shell/locale-context";
-import { BusinessName, businessNote, hasBusinessNote } from "@/shell/business-name";
+import { BusinessName, hasBusinessNote } from "@/shell/business-name";
 import { useSession, useSessionState } from "@/features/identity/session";
 import { usePublicBusinessDraft } from "./drafts";
-import ShopReservations, { useShopName, useStaffShops } from "./shop-reservations";
-import { shopCopy } from "./shop-reservations-copy";
 
 /** Paging shows only when there is another page to move to. */
 const morePages = (answer: Pick<Page<unknown>, "page" | "page_size" | "total">) =>
@@ -31,8 +28,7 @@ const morePages = (answer: Pick<Page<unknown>, "page" | "page_size" | "total">) 
 
 export default function BusinessDirectory() {
   const t = useCopy(),
-    access = useAccessContext(),
-    locale = useLocale();
+    access = useAccessContext();
   const { busy, onPending, recovery } = usePendingCommands();
   const [page,setPage]=useState(1),[managedPage,setManagedPage]=useState(1);
   const session = useSession(),
@@ -61,25 +57,9 @@ export default function BusinessDirectory() {
     enabled: canManage,
     retry: false,
   });
-  // Someone who works in exactly one shop lands on that shop's own page; the directory follows it.
-  const shops = useStaffShops();
-  const own = !canManage && shops.length === 1 ? shops[0].organization_id : undefined;
-  const ownName = useShopName(own), shopT = shopCopy[locale];
   const records = useCommandSnapshot(managed.isError ? undefined : managed.data, busy, access.fingerprint, accessDenied(managed.error));
   return (
-    <Workspace
-      title={own ? ownName ?? shopT.shopTitle : t.title}
-      intro={own ? shopT.shopLead : t.intro}
-      count={own && hasBusinessNote(ownName) ? <Badge tone="warning">{businessNote(locale)}</Badge> : undefined}
-      quiet={!!own}
-    >
-      <ShopReservations />
-      {own && (
-        <section className="business-shop-part">
-          <h2 className="bt-heading">{t.title}</h2>
-          <p className="bt-text">{t.intro}</p>
-        </section>
-      )}
+    <Workspace title={t.title} intro={t.intro}>
       {query.isPending ? (
         <BusinessLoading />
       ) : query.isError ? (
