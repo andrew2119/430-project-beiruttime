@@ -1,0 +1,10 @@
+{
+  "route": "/messages",
+  "file": "web/app/(messages)/messages/page.tsx",
+  "view": "web/features/messages/view.tsx",
+  "kind": "reads",
+  "reason": "Serve the member's private conversations as a page.",
+  "content": "Current conversations, messages, protected watch photos and stable command recovery.",
+  "read": "messages",
+  "proof": "owed"
+}
