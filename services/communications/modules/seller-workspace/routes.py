@@ -72,7 +72,9 @@ async def workspace(request: Request):
             headers={"Authorization": token, "X-Request-ID": request.state.request_id},
         )
         if isinstance(response, Unavailable) or response.status_code != 200:
-            return {"status": "unavailable"}
+            # Auction refuses a seller it has not approved: an answer about the person, not an outage.
+            refused = service == "auction" and not isinstance(response, Unavailable) and response.status_code == 403
+            return {"status": "not_permitted" if refused else "unavailable"}
         try:
             data = response.json()
         except ValueError:
