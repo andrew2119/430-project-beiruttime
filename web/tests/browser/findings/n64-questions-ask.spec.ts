@@ -116,9 +116,29 @@ for(const {locale,theme} of PREFERENCES){
   await expect(page.locator('[data-matches]').getByText(rows[0].answer!,{exact:true})).toBeVisible();
   expect(sent.filter(item=>item.key.endsWith('/suggest')).at(-1)!.body).toEqual({text:rows[0].question,page:0});
   await send.click();
-  await expect(page.getByText(c.done,{exact:true})).toBeVisible();
+  // The account's own destinations can carry the same word, so the answer is read from the page.
+  await expect(page.getByRole('main').getByText(c.done,{exact:true})).toBeVisible();
   const command=sent.find(item=>item.key.endsWith('/commands'))!.body!;
   expect(command).toMatchObject({kind:'ask',watch_id:WATCH,source_revision:3,text:rows[0].question});
+ });
+
+ test(`an author who appeals a held question is told the request is saved in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await serve(page,'buyer');
+  // The service keeps a held question held while it records the appeal.
+  await page.route(`**${api}/communications/v1/listing-questions/${WATCH}/commands`,route=>{
+   const body=JSON.parse(route.request().postData()!);
+   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({operation_id:body.operation_id,question_id:body.question_id,state:'held',revision:body.expected_revision+1,appealable:true})});
+  });
+  await page.goto(`/${locale}/questions?listing=${WATCH}`);
+  await page.getByRole('textbox',{name:c.question}).fill('Call me on 70 123 456');
+  await page.getByRole('button',{name:c.check,exact:true}).click();
+  await page.getByRole('button',{name:c.send,exact:true}).click();
+  await expect(page.getByText(c.heldTitle,{exact:true})).toBeVisible();
+  await page.getByRole('textbox',{name:c.reason}).fill('That is the case number.');
+  await page.getByRole('button',{name:c.appeal,exact:true}).click();
+  await expect(page.getByRole('main').getByText(c.done,{exact:true})).toBeVisible();
+  await expect(page.getByText(c.heldTitle,{exact:true}),'not told again that it was not published').toHaveCount(0);
  });
 
  test(`the seller answers and is offered no ask form in ${locale} ${theme}`,async({page,context,baseURL})=>{
