@@ -33,7 +33,10 @@ def conditions(source: Snapshot, now: datetime, command: Command | None = None) 
         missing.append("principal_unavailable")
     if source.refund_reserved_minor or source.refunded_minor:
         missing.append("refund_active")
-    if not source.recipient_verified or source.recipient_owner_id != source.seller_id:
+    # A shop's payout belongs to the business; a private seller's to that person.
+    business_sale = source.kind in ("dealer_watch", "brand_watch") and source.organization_id
+    owner = source.organization_id if business_sale else source.seller_id
+    if not source.recipient_verified or source.recipient_owner_id != owner:
         missing.append("recipient_unverified")
     if source.kind == "private_watch":
         if not all((source.inspection_current, source.inspection_pass, source.inspection_independent,
