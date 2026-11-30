@@ -65,6 +65,10 @@ const twoFactorMs = 8000;
 // payout-recipients/routes caps each of its pool steps at 2 s.
 const recipientStepMs = 2000;
 const releaseMs = standardCallMs + 2 * pooledReadMs + 4000 + localWorkMs;
+// releases/native_routes lists up to 25 received shop sales; each asks Identity for the
+// shop's name and reads its preview (two reads and the capped business check).
+const assignedReleasesMs = Math.min(standardCallMs + pooledReadMs
+  + 25 * (standardCallMs + 2 * pooledReadMs + 4000) + localWorkMs, maxRouteBudgetMs);
 const brandSourceMs = 4000;
 // trust private-inspection and disputes cap each Orders call at 1.2 s.
 const inspectionSourceMs = standardCallMs + pooledReadMs;
@@ -475,6 +479,7 @@ export const routeBudgets: readonly RouteBudget[] = [
   // The order pattern is an id, so the buyer's reviewable list keeps its own budget.
   ['orders', 'GET', /^\/v1\/releases\/[0-9a-fA-F-]{36}$/, releaseMs],
   ['orders', 'POST', '/v1/releases', releaseMs],
+  ['orders', 'GET', '/v1/releases/assigned', assignedReleasesMs],
   ['orders', 'GET', '/v1/releases/operations/:id', releaseMs],
   ['orders', 'POST', '/v1/releases/operations/:id/recover', releaseMs],
 

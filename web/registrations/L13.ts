@@ -8,8 +8,9 @@ import '../features/payments/styles.css';
 const sellers=['private_seller','dealer','brand'] as const;
 export default {
   lane:'L13',namespace:'winner-withdrawal-payment',
-  routes:[{path:'/seller/withdrawals',roles:[...sellers],area:'seller'}],
-  navigation:[{id:'l13-withdrawals',href:'/seller/withdrawals',label:{en:'Withdrawals',ar:'سحب الإعلانات'},roles:[...sellers],area:'seller',order:44}],
+  routes:[{path:'/seller/withdrawals',roles:[...sellers],area:'seller'},{path:'/operations/payouts',roles:['operator'],area:'operator'}],
+  navigation:[{id:'l13-withdrawals',href:'/seller/withdrawals',label:{en:'Withdrawals',ar:'سحب الإعلانات'},roles:[...sellers],area:'seller',order:44},
+    {id:'operations-payouts',href:'/operations/payouts',label:{en:'Payouts',ar:'الدفعات'},order:77,area:'operator',roles:['operator']}],
   dictionaries:{en:{...en,...Object.fromEntries(Object.entries(paymentEn).map(([k,v])=>['payment_'+k,v])),...Object.fromEntries(Object.entries(connectedCopy.en).map(([k,v])=>['checkout_'+k,v]))},ar:{...ar,...Object.fromEntries(Object.entries(paymentAr).map(([k,v])=>['payment_'+k,v])),...Object.fromEntries(Object.entries(connectedCopy.ar).map(([k,v])=>['checkout_'+k,v]))}},
   gateway:[
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/checkout-context',methods:['GET'],roles:['buyer']},
@@ -25,6 +26,7 @@ export default {
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/order-changes/:id/answer',methods:['POST'],roles:['buyer',...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/receipts',methods:['GET'],roles:['buyer',...sellers]},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/releases/reviewable',methods:['GET'],roles:['buyer']},
+    {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/releases/assigned',methods:['GET'],roles:['operator']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/releases/:id',methods:['GET'],roles:['operator']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/releases',methods:['POST'],roles:['operator']},
     {maxBodyBytes:65536,maxResponseBytes:262144,service:'orders',path:'/v1/releases/operations/:id',methods:['GET'],roles:['operator']},

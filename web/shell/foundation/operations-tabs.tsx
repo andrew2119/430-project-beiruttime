@@ -1,6 +1,6 @@
 'use client';
 import type { ComponentProps } from 'react';
-import { CheckCheck, ClipboardList, Gavel, LayoutDashboard, ShieldAlert, ShieldCheck, Watch } from 'lucide-react';
+import { Banknote, CheckCheck, ClipboardList, Gavel, LayoutDashboard, ShieldAlert, ShieldCheck, Watch } from 'lucide-react';
 import type { Locale } from '@/lib/i18n';
 import { stripLocale } from '@/shell/paths';
 import { SHELL_COPY } from './copy';
@@ -17,6 +17,7 @@ const OPERATIONS = [
   {href:'/operations/auction-exceptions',icon:Gavel,label:{en:'Auction exceptions',ar:'استثناءات المزاد'}},
   {href:'/operations/audit',icon:ClipboardList,label:{en:'Audit',ar:'التدقيق'}},
   {href:'/operations/fraud-signals',icon:ShieldAlert,label:{en:'Fraud signals',ar:'إشارات الاحتيال'}},
+  {href:'/operations/payouts',icon:Banknote,label:{en:'Payouts',ar:'الدفعات'}},
 ] as const;
 
 export function operationsTabItems(locale: Locale): HeaderTabItem[] {
