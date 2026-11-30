@@ -219,3 +219,12 @@ describe('one tab per person', () => {
     stop();
   });
 });
+
+describe('the Lab on every page', () => {
+  it('is imported after the global sheet, so its sheet never names a style layer first and reorders the layers', async () => {
+    const layout = (await import('node:fs')).readFileSync(new URL('../../app/layout.tsx', import.meta.url), 'utf8');
+    const globals = layout.indexOf("import './globals.css';");
+    expect(globals).toBeGreaterThan(-1);
+    expect(layout.indexOf("from '@/features/lab/demo-lab'")).toBeGreaterThan(globals);
+  });
+});

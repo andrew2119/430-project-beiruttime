@@ -9,8 +9,10 @@ import { getLocale, getPublicPath } from '@/shell/locale';
 import { FoundationProviders } from '@/shell/foundation/providers';
 import { ShellBoundary } from '@/shell/shell-boundary';
 import { navigation } from '@/registry-loader';
-import { DemoLab } from '@/features/lab/demo-lab';
 import './globals.css';
+// After the global sheet: the Lab's own sheet must not be the first to name a style layer, or
+// it would reorder the layers and let the base reset win over the shell's components.
+import { DemoLab } from '@/features/lab/demo-lab';
 const lexendDeca = localFont({ src: './fonts/lexend-deca.ttf', variable: '--font-lexend-deca', weight: '100 900', display: 'swap', adjustFontFallback: false, fallback: [] });
 const arabic = localFont({ src: './fonts/noto-sans-arabic.ttf', variable: '--font-arabic', weight: '100 900', display: 'swap', preload: false });
 export async function generateMetadata(): Promise<Metadata> {
