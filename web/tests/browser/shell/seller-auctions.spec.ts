@@ -97,6 +97,8 @@ for(const locale of ['en','ar'] as const){
       await expect(review).toContainText('UTC+02:00');
       await expect(review).toContainText(t.starts);
       await expect(review).toContainText(t.ends);
+      // Each time offset stays whole on one line.
+      expect(await review.locator('.auction-studio-offset').evaluateAll(nodes=>nodes.map(node=>node.getClientRects().length))).toEqual([1,1]);
       await expect(submit).toBeEnabled();
       expect(await fits(page),'nothing runs off the side').toBe(true);
       await page.screenshot({path:`${shots}/seller-auctions-checked-${locale}-${size}.png`,fullPage:true});

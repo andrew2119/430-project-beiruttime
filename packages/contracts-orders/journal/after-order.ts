@@ -17,6 +17,9 @@ export type ReleasedPurchase = {purchase_id:string;watch_id:string;listing_id:st
 export type ReceiptItem = {order_id:string;listing_id:string|null;buying:boolean;total_minor:number|null;paid_at:string};
 /** A released purchase its signed-in buyer may review. */
 export type ReviewablePurchase = {purchase_id:string;watch_id:string;listing_id:string|null;organization_id:string|null;seller_id:string;released_at:string;source_revision:number;quote_revision:number|null;policy_revision:number};
+/** Public: one released watch sale of a shop, newest first, at most 100. Never a buyer, order or price. */
+export type CompletedSale = {listing_id:string;released_at:string};
+export type CompletedSales = {simulated:true;items:CompletedSale[]};
 export type ReturnState = 'none'|'requested'|'permitted'|'declined'|'unresolved'|'received';
 export type ReturnItem = {order_id:string;listing_id:string|null;buying:boolean;state:ReturnState};
 /** Reasons reach only the buyer and the person deciding. */
