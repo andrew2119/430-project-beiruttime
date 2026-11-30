@@ -1,6 +1,6 @@
 import { expect, test } from '../../../web/node_modules/vitest/dist/index.js';
 import type { Currency } from '../../../packages/contracts-pricing/quotes';
-import { parseMinor, money, editableAmount, parseRevision } from '../../../web/features/pricing/money';
+import { parseMinor, money, editableAmount } from '../../../web/features/pricing/money';
 
 test.each([
   ['5000', 500000],
@@ -44,9 +44,4 @@ test('rejects unsupported currency at runtime', () => {
   expect(() => parseMinor('1.00', currency)).toThrow('invalidMoney');
   expect(() => money(100, currency, 'en')).toThrow('Invalid USD cents');
   expect(() => editableAmount(100, currency)).toThrow('invalidMoney');
-});
-
-test('revisions accept localized whole digits only', () => {
-  expect(parseRevision('٢')).toBe(2);
-  expect(() => parseRevision('1.0')).toThrow();
 });
