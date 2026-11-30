@@ -17,6 +17,8 @@ DUE = '''SELECT n.id::text AS notice, d.id AS device, d.actor, d.session, d.revi
     LEFT JOIN l20_push_deliveries x ON x.notice=n.id::text AND x.device=d.id AND x.revision=d.revision
     WHERE n.kind=ANY($1::text[]) AND n.cleared_at IS NULL AND n.received_at>now()-$2::interval
     AND (x.notice IS NULL OR (x.state<>'sent' AND x.attempts<3))
+    AND NOT EXISTS (SELECT 1 FROM unnest($3::text[],$4::text[],$5::int[]) AS w(notice,device,revision)
+        WHERE w.notice=n.id::text AND w.device=d.id AND w.revision=d.revision)
     ORDER BY n.received_at,n.id,d.id LIMIT 32'''
 # Seconds to wait after the first and the second uncertain answer.
 BACKOFF = (15, 60)
@@ -36,8 +38,12 @@ class Schedule:
             if until <= tick - ALERT_WINDOW.total_seconds():
                 self.waiting.pop(key, None)
                 self.tries.pop(key, None)
+        # Deliveries refused or backing off are left out of the read itself, so they never fill the
+        # limit and hold back newer alerts.
+        held = [key for key, until in self.waiting.items() if until > tick]
         async with pool.acquire() as tx:
-            rows = await tx.fetch(DUE, list(ALERT_KINDS), ALERT_WINDOW)
+            rows = await tx.fetch(DUE, list(ALERT_KINDS), ALERT_WINDOW, [k[0] for k in held],
+                                  [k[1] for k in held], [k[2] for k in held])
         outcomes = []
         for row in rows:
             key = (row['notice'], row['device'], row['revision'])

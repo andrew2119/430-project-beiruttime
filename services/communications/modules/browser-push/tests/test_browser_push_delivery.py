@@ -329,6 +329,54 @@ async def test_only_the_four_kinds_qualify(database_url):
 
 
 @pytest.mark.asyncio
+async def test_refused_deliveries_never_hold_back_a_newer_alert(database_url):
+    """More refused deliveries than one read takes must not keep a fresh outbid from being tried."""
+    loaded = module()
+    pool = await database.create_pool(database_url)
+    loaded.load('postgres.py:CURRENT_POOL').set(pool)
+    Denied = loaded.load('service.py:Denied')
+    person = uuid4()
+    stale = [uuid4() for _ in range(40)]
+    fresh = uuid4()
+
+    async def notice(tx, notice_id, minutes_ago):
+        await tx.execute('''INSERT INTO l07_notices(id,recipient_id,source,occurrence_id,kind,resource_id,
+            resource_owner_id,resource_revision,event_time,required,sample)
+            VALUES($1,$2,'test',$3,'outbid',$4,$2,1,now(),true,true)''', notice_id, person, str(notice_id), uuid4())
+        await tx.execute("UPDATE l07_notices SET received_at=now()-make_interval(mins=>$2) WHERE id=$1",
+                         notice_id, minutes_ago)
+    try:
+        async with pool.acquire() as tx:
+            for notice_id in stale:
+                await notice(tx, notice_id, 20)
+            await tx.execute('''INSERT INTO l20_push_devices(id,capability,actor,session,access_revision,revision,active,subscription)
+                VALUES($1,'c',$2,'session-one',1,1,1,'v1.sealed')''', DEVICE, str(person))
+        offered = []
+
+        class Push:
+            async def dispatch(self, _credential, notice_id, _device, _now):
+                offered.append(notice_id)
+                if notice_id != str(fresh):
+                    raise Denied()
+                return 'sent'
+
+        schedule = loaded.load('workers.py:Schedule')(Push())
+        app = SimpleNamespace(state=SimpleNamespace(pool=pool, identity=None))
+        first = await schedule.once(app)
+        assert len(first) == 32 and {state for _key, state in first} == {'refused'}
+        second = await schedule.once(app)
+        assert len(second) == 8 and {state for _key, state in second} == {'refused'}
+        assert sorted(offered) == sorted(str(n) for n in stale)
+        async with pool.acquire() as tx:
+            await notice(tx, fresh, 0)
+        # All forty stale deliveries are still within their window and still refused, yet the
+        # fresh alert is read and sent on the very next pass.
+        assert await schedule.once(app) == [((str(fresh), DEVICE, 1), 'sent')]
+    finally:
+        await pool.close()
+
+
+@pytest.mark.asyncio
 async def test_schedule_waits_after_an_uncertain_answer_and_drops_refusals():
     loaded = module()
     Schedule, Denied = loaded.load('workers.py:Schedule'), loaded.load('service.py:Denied')
