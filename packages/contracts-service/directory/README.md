@@ -27,14 +27,3 @@ The canonical non-auction receiver is `POST /internal/v1/inbox/events` (Communic
 Communications must explicitly register the exact four type/source pairs above using the strict `CareEventData` model in `events.py` (structural companion `event-data.schema.v1.json`) and the four deterministic `fixtures/*-{published,saved,selected}.v1.json` envelopes. Revision is a strict integer from 1 through 2147483647; resource_id is a UUID; unknown fields are refused. These are **receipt-only** events: validate the payload and commit the inbox receipt without inventing a recipient or notice. No service appointment, work request, watch/work pass or feasibility approval may result.
 
 First commit acknowledges `200 {accepted:true}`; an identical envelope ID acknowledges `200 {accepted:false}`. That is receiver persistence, not personal notification or business approval. Until those pairs are registered, refusal leaves durable pending intent; the screen never claims notification delivery. A signed transport-fixture acknowledgement proves relay mechanics only, not real Communications acceptance. Fixtures are synthetic contract examples, never runtime fallback data.
-
-## Business choice notice V2
-
-`service.directory-choice-saved.v2` adds one field to the V1 data: `organization_id`, the chosen business and the only recipient.
-Exact data is `{resource_id,revision,organization_id}` (strict `BusinessChoiceEventData` in `events.py`, structural companion `event-data.schema.v2.json`, fixture `fixtures/directory-choice-saved.v2.json`).
-The envelope subject equals `organization_id`; unknown fields are refused, so no customer name or other customer detail can be carried.
-`BUSINESS_NOTICE_PRODUCERS` names the single type/source pair.
-Service Operations sends V2 through the relay destination `business-notices`, adapted to `POST /internal/v1/inbox/business-notices/events` in Communications with `aud:communications`.
-Communications stores one notice per business and returns `200 {accepted:true}` on first commit and `200 {accepted:false}` for an identical envelope ID; the same envelope ID with different facts answers 409.
-Until Communications serves that receiver, delivery fails and the intent stays pending with durable backoff, so no notice is lost.
-V1 stays registered as a receipt-only event, so V1 envelopes already queued are still accepted.

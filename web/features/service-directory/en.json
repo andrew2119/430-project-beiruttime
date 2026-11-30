@@ -61,6 +61,5 @@
   "savedUnavailable": "We couldn't check your saved choice. Please try again.",
   "updateUnavailable": "Directory update is temporarily unavailable",
   "updateRecovery": "Current directory reads cannot be opened yet. Retry later. No selection, appointment or work is confirmed.",
-  "retryOriginal": "Retry original action",
-  "reference": "Reference to give the shop"
+  "retryOriginal": "Retry original action"
 }

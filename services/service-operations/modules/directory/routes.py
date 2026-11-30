@@ -62,18 +62,10 @@ async def replay(tx, actor, command, key, body):
     return digest, None
 
 
-async def remember(tx, actor, command, key, digest, result):
+async def record(tx, request, actor, command, key, digest, result, kind):
     await tx.execute('INSERT INTO directory_commands(actor_id,command,key,digest,result) VALUES($1,$2,$3,$4,$5::jsonb)', actor, command, key, digest, json.dumps(result))
-
-
-async def record(tx, request, actor, command, key, digest, result, kind, recipient=False):
-    await remember(tx, actor, command, key, digest, result)
-    data = {'resource_id': result.get('id', result.get('organization_id')), 'revision': result['revision']}
-    # A choice names the chosen business as its only recipient; never the customer.
-    if recipient:
-        data['organization_id'] = result['organization_id']
     await enqueue(tx, EventEnvelope(type=kind, source='service-operations', subject=result.get('organization_id', str(actor)), request_id=request.state.request_id,
-        data=data), ['business-notices' if recipient else 'communications'])
+        data={'resource_id': result.get('id', result.get('organization_id')), 'revision': result['revision']}), ['communications'])
 
 
 @router.get('/operations/{operation_id}')
@@ -236,21 +228,9 @@ async def choose(body: Choice, request: Request, actor=Depends(principal), idemp
         row = await tx.fetchrow('SELECT * FROM directory_choices WHERE actor_id=$1 FOR UPDATE', actor.actor.subject_id)
         if (row['revision'] if row else 0) != body.expected_revision:
             raise PublicError('stale_revision', 'Reload your saved choice.', status=409)
-        if row:
-            if await tx.fetchval('SELECT held_until > clock_timestamp() FROM service_case_diagnoses WHERE case_id=$1 FOR UPDATE', row['id']):
-                raise PublicError('choice_held', 'A price for this request is being agreed. Try again in a minute.', status=409)
-            if all(row[name] == getattr(body, name) for name in ('organization_id', 'capability', 'purpose')):
-                # The same choice saved again is not told twice and leaves any diagnosis of it standing.
-                # A profile the business has edited since is only noted.
-                if row['profile_revision'] != body.profile_revision:
-                    row = await tx.fetchrow('UPDATE directory_choices SET profile_revision=$2 WHERE actor_id=$1 RETURNING *',
-                                            actor.actor.subject_id, body.profile_revision)
-                result = choice_result(row)
-                await remember(tx, actor.actor.subject_id, 'choose', idempotency_key, digest, result)
-                return result
         row = await tx.fetchrow('''INSERT INTO directory_choices(actor_id,id,organization_id,capability,purpose,revision,profile_revision)
             VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(actor_id) DO UPDATE SET organization_id=$3,capability=$4,purpose=$5,revision=$6,profile_revision=$7,updated_at=now() RETURNING *''',
             actor.actor.subject_id, row['id'] if row else uuid4(), body.organization_id, body.capability, body.purpose, body.expected_revision + 1, body.profile_revision)
         result = choice_result(row)
-        await record(tx, request, actor.actor.subject_id, 'choose', idempotency_key, digest, result, 'service.directory-choice-saved.v2', recipient=True)
+        await record(tx, request, actor.actor.subject_id, 'choose', idempotency_key, digest, result, 'service.directory-choice-saved.v1')
         return result

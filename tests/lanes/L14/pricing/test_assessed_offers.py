@@ -58,10 +58,6 @@ async def api(database_url, monkeypatch):
     def assessment(request):
         if state['unavailable']:
             return httpx.Response(503)
-        if request.url.path.endswith('/hold'):
-            state.setdefault('holds', []).append((request.url.path, json.loads(request.content)))
-            if state.get('hold_refused'):
-                return httpx.Response(409)
         brand = '/brand-assessments/' in request.url.path
         payload = {'id': str(ASSESSMENT), 'revision': state['assessment_revision'],
             'request_id': str(SOURCE), 'request_revision': state['source_revision'], 'case_id': str(SOURCE),
@@ -296,34 +292,6 @@ async def test_service_validation_exact_buyer_and_current_acceptance(api):
     assert (await client.get(path.replace(str(BUYER), str(OTHER)), headers=h)).status_code == 403
     state['source_revision'] = 2
     assert (await client.get(path, headers=h)).status_code == 409
-
-
-@pytest.mark.asyncio
-async def test_only_orders_opening_a_repair_job_holds_the_diagnosis(api):
-    _, client, state, private, _ = api
-    q = await issue(api)
-    assert (await client.post('/v1/repair-quotes/' + q['id'] + '/accept', json=accept_body(q), headers=headers())).status_code == 200
-    now = int(time.time())
-
-    def caller(subject):
-        return {'Authorization': 'Bearer ' + jwt.encode({'sub': subject, 'type': 'service', 'iss': 'beirut-time-identity',
-            'aud': 'pricing', 'iat': now, 'exp': now + 60}, private, algorithm='RS256')}
-
-    path = f"/internal/v3/quotes/{q['id']}/validation?buyer_id={BUYER}"
-    state['holds'] = []
-    # Reading the price holds nothing, and no other service may ask for the hold.
-    assert (await client.get(path, headers=caller('orders'))).status_code == 200
-    assert (await client.get(path + '&job_hold=true', headers=caller('eligibility'))).status_code == 403
-    assert state['holds'] == []
-    for _ in range(2):
-        assert (await client.get(path + '&job_hold=true', headers=caller('orders'))).status_code == 200
-    # Asking again renews one hold on the quoted diagnosis, and nothing releases it early.
-    (first_path, first), (_, again) = state['holds']
-    assert first_path == f'/internal/v1/service-cases/{SOURCE}/hold' and first == again
-    assert first['assessment_id'] == str(ASSESSMENT) and first['revision'] == 1
-    state['hold_refused'] = True
-    refused = await client.get(path + '&job_hold=true', headers=caller('orders'))
-    assert refused.status_code == 409 and refused.json()['error']['code'] == 'source_changed'
 
 
 @pytest.mark.asyncio
