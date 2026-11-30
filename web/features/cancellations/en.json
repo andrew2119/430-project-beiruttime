@@ -15,6 +15,7 @@
   "browse": "Browse watches",
   "reservationOf": "Reservation for {amount}",
   "request": "Your request",
+  "ended": "This reservation has ended. You can still check an earlier request.",
   "consequences": "If you have not paid, the watch is released once any payment in progress is settled. If you have paid, we pause the sale and work out your refund. Fees are never refunded. A watch already sent to you must come back first.",
   "reason": "Why do you want to cancel?",
   "submit": "Ask to cancel",
@@ -53,6 +54,7 @@
   "already_decided": "A decision on cancelling this reservation was already made.",
   "request_required": "There is no open request to cancel this reservation.",
   "decision_recorded": "Your request to cancel was declined.",
+  "reservation_ended": "Your reservation had already ended, so this request did not cancel it.",
   "scope": "You cannot cancel this reservation.",
   "unknown": "The details could not load. Check for an answer again."
 }
