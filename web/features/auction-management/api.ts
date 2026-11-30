@@ -1,4 +1,4 @@
-import { formatMoney } from '@beirut-time/ui/foundation';
+import { dateFormatter, formatMoney } from '@beirut-time/ui/foundation';
 import { request, ApiError } from '@/lib/api/client';
 import { authenticatedRequest } from '@/features/identity/session';
 import { exactMoney } from '../discovery/url-state';
@@ -106,7 +106,7 @@ export function amountText(value:number) {
 }
 /** A date and time on the Beirut clock; the text around it says that it is Beirut time. */
 export function beirutTime(value:string,locale:'en'|'ar',seconds=false) {
-  return new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',...(seconds?{second:'2-digit' as const}:{})}).format(new Date(value));
+  return dateFormatter(locale,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',...(seconds?{second:'2-digit' as const}:{})}).format(new Date(value));
 }
 export function errorCopy(error:unknown,t:Record<string,string>) {
   if(error instanceof ApiError) return t[error.code]??(error.status===403?t.denied:error.status===401?t.signin:error.status>=500?t.unavailable:t.invalid);

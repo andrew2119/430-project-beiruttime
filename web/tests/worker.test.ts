@@ -41,3 +41,31 @@ it('retires only older public caches after activation so updated icons can load'
   expect(deleted).toHaveBeenCalledWith('bt-public-v1');
   expect(claim).toHaveBeenCalledTimes(1);
 });
+
+// The offline page once came in one look and two languages at once, apart from the site.
+it('answers a failed page in its own language and the visitor saved theme', async () => {
+  const offline = async (url: string, theme?: string) => {
+    const handlers = new Map<string, (event: Record<string, unknown>) => void>();
+    runInNewContext(readFileSync('public/sw.js', 'utf8'), {
+      self: { addEventListener: (name: string, handler: (event: Record<string, unknown>) => void) => handlers.set(name, handler), location: { origin: 'https://beirut.test' },
+        ...(theme ? { cookieStore: { get: vi.fn().mockResolvedValue({ name: 'bt-theme', value: theme }) } } : {}) },
+      caches: {}, URL, Response, fetch: vi.fn().mockRejectedValue(new TypeError('offline')),
+    });
+    let answer: Promise<Response> | undefined;
+    handlers.get('fetch')!({ request: { url, method: 'GET', mode: 'navigate' }, respondWith: (r: Promise<Response>) => { answer = r; } });
+    const response = await answer!;
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    return response.text();
+  };
+  const arabic = await offline('https://beirut.test/ar/help', 'dark');
+  expect(arabic).toContain('<html lang="ar" dir="rtl" data-theme="dark">');
+  expect(arabic).toContain('<title>أنت غير متصل · بيروت تايم</title>');
+  expect(arabic).toContain('<meta name="theme-color" content="#14161a">');
+  expect(arabic).not.toContain("You're offline");
+  const english = await offline('https://beirut.test/en/help');
+  expect(english).toContain('<html lang="en" dir="ltr" data-theme="light">');
+  expect(english).toContain("<title>You're offline · Beirut Time</title>");
+  expect(english).toContain('<meta name="theme-color" content="#eef2f7">');
+  expect(english).not.toMatch(/[؀-ۿ]/);
+});

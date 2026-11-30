@@ -36,6 +36,8 @@ const COPY = {
     offerNext: 'Accept or decline it in your offers.',
     accepted: (who: string) => `${who} accepted your offer`,
     declined: (who: string) => `${who} declined your offer`,
+    countered: (who: string) => `${who} sent you a counter price`,
+    counterNext: 'Accept or decline it in your offers before it ends.',
     answered: (amount: string, watch: string) => `${amount} for the ${watch}.`,
     soldTo: (who: string, watch: string) => `${who} reserved your ${watch}`,
     reservedNow: (watch: string) => `Your ${watch} was just reserved`,
@@ -64,6 +66,8 @@ const COPY = {
     offerNext: 'يمكنك قبوله أو رفضه من صفحة العروض.',
     accepted: (who: string) => `قبول لعرضك من ${who}`,
     declined: (who: string) => `رفض لعرضك من ${who}`,
+    countered: (who: string) => `سعر مقابل لعرضك من ${who}`,
+    counterNext: 'يمكنك قبوله أو رفضه من صفحة العروض قبل انتهاء مدته.',
     answered: (amount: string, watch: string) => `${amount} مقابل ${watch}.`,
     soldTo: (who: string, watch: string) => `حجز جديد من ${who} على ساعتك ${watch}`,
     reservedNow: (watch: string) => `تم للتو حجز ساعتك ${watch}`,
@@ -119,8 +123,14 @@ export async function popupFor(deal: Deal, locale: Locale, get: Get): Promise<Po
       };
     }
     case 'offer-answered': {
-      const { offer, accepted } = deal, watch = await shown(offer.listing_id);
+      const { offer, accepted, countered } = deal, watch = await shown(offer.listing_id);
       const who = watch.business ?? PEOPLE[offer.seller_id]?.[locale] ?? watch.seller;
+      if (countered) return {
+        title: copy.countered(who ? inside(who) : copy.seller),
+        description: lines(copy.answered(inside(money(offer.counter_minor ?? offer.quote.price_minor, 'USD', locale)), named(watch)),
+          naming(copy.soldBy, watch.business), copy.counterNext),
+        action: copy.openOffers, href: '/offers',
+      };
       const order = accepted ? offer.order_id : null;
       return {
         title: (accepted ? copy.accepted : copy.declined)(who ? inside(who) : copy.seller),

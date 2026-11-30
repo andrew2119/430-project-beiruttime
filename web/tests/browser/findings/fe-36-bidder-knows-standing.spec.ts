@@ -101,7 +101,7 @@ for(const {locale,theme} of PREFERENCES){
   await page.goto(`/${locale}/watches/${WATCH}`);
   const live=page.locator('.live-auction');
   await expect(live.getByText(t.leading,{exact:true})).toBeVisible();
-  const rows=live.locator('.live-auction-history [role=listitem]');
+  const rows=live.locator('.live-auction-history-row');
   await expect(rows.filter({hasText:'Bidder A19F'}).getByText(t.you,{exact:true})).toBeVisible();
   await expect(rows.filter({hasText:'Bidder C3E0'}).getByText(t.you,{exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:t.bidAgain})).toHaveCount(0);
@@ -148,7 +148,7 @@ for(const {locale,theme} of PREFERENCES){
   await panel.getByRole('button',{name:t.bid,exact:true}).click();
   await expect(panel.getByText(t.outbidAtOnce.replace('{amount}',PRICE[locale]['210']),{exact:true})).toBeVisible();
   await expect(panel.getByText(t.accepted,{exact:true})).toHaveCount(0);
-  const live=page.locator('.live-auction'),rows=live.locator('.live-auction-history [role=listitem]');
+  const live=page.locator('.live-auction'),rows=live.locator('.live-auction-history-row');
   await expect(live.getByText(t.outbidStanding.replace('{amount}',PRICE[locale]['220']),{exact:true})).toBeVisible();
   await expect(rows.and(page.locator('[data-sequence="2"]')).getByText(t.you,{exact:true}),'the bid just sent is the buyer’s own').toBeVisible();
   await expect(rows.getByText(t.you,{exact:true})).toHaveCount(1);
@@ -209,7 +209,7 @@ for(const {locale,theme} of PREFERENCES){
   const saved=(amount:'300'|'350')=>maximum.yourMaximum.replace('{amount}',PRICE[locale][amount]);
   await expect(panel.getByText(saved('300'),{exact:true})).toBeVisible();
   await expect(panel.getByText(maximum.acknowledged,{exact:true})).toBeVisible();
-  const rows=page.locator('.live-auction-history [role=listitem]');
+  const rows=page.locator('.live-auction-history-row');
   await expect(rows.and(page.locator('[data-sequence="2"]')).getByText(t.you,{exact:true}),'the row the maximum wrote is the buyer’s own').toBeVisible({timeout:10000});
   await expect(rows.getByText(t.you,{exact:true})).toHaveCount(1);
   const change=panel.getByRole('button',{name:maximum.change}),dialog=page.getByRole('dialog',{name:maximum.changeTitle});

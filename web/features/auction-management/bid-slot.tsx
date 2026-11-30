@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Card, CardHead, Checkbox, Facts, Input, NumberFlowLazy, State, StatusChip } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, CardHead, Checkbox, Facts, Input, isCommitEnter, NumberFlowLazy, State, StatusChip } from '@beirut-time/ui/foundation';
 import type { SlotContext } from '@/registry-types';
 import { ApiError } from '@/lib/api/client';
 import { authenticatedRequest, useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
@@ -179,7 +179,7 @@ function BidView({resourceId,locale,session,sessionState}:Pick<SlotContext,'reso
   const form=<form onSubmit={submit} className="auction-bid-form">
     <Input ref={amountInput} label={t.amount} value={amount} inputMode="decimal" autoComplete="off" required disabled={pending||uncertain} error={amountError||undefined}
       onValueChange={value=>{setAmount(value);setQuote(null);setReviewed(false);setAmountError('');}}
-      onKeyDown={e=>{if(e.key!=='Enter'||quote||uncertain) return; e.preventDefault(); if(lot.status==='live') void preview();}} />
+      onKeyDown={e=>{if(!isCommitEnter(e)||quote||uncertain) return; e.preventDefault(); if(lot.status==='live') void preview();}} />
     <Button raised variant="outline" disabled={pending||uncertain||!amount||lot.status!=='live'} onClick={preview}>{t.fees}</Button>
     {quote&&<div className="auction-fee-preview"><p className="muted">{t.samplePolicy}</p>
       <Facts items={[{label:t.buyerFee,value:money(quote.buyer_fee_minor)},{label:t.shipping,value:money(quote.shipping_minor)},{label:t.tax,value:money(quote.tax_minor)},{label:t.total,value:money(quote.total_minor)}]}/>

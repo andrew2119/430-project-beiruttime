@@ -39,6 +39,13 @@ describe('the words of a pop-up', () => {
     expect(popup.description).toBe('4,200.00 USD for the Omega Seamaster. Seller: Watch Me Lebanon (Demo profile, not affiliated).');
     expect(popup).toMatchObject({ action: 'Open reservation', href: '/checkout/r' });
   });
+  it('tells a buyer the counter price the seller asks for, and opens their offers', async () => {
+    const popup = await popupFor({ kind: 'offer-answered', offer: offer({ counter_minor: 450_000 }), accepted: false, countered: true }, 'en',
+      answering({ [LISTING]: watch('dealer', 'Watch Me Lebanon') }));
+    expect(popup.title).toBe('Watch Me Lebanon sent you a counter price');
+    expect(popup.description).toBe('4,500.00 USD for the Omega Seamaster. Seller: Watch Me Lebanon (Demo profile, not affiliated). Accept or decline it in your offers before it ends.');
+    expect(popup).toMatchObject({ action: 'Open offers', href: '/offers' });
+  });
   it('adds no demo note to a business that is not one of the real ones', async () => {
     const popup = await popupFor({ kind: 'offer-answered', offer: offer(), accepted: false }, 'en', answering({ [LISTING]: watch('dealer', 'Zayzafoun') }));
     expect(popup.title).toBe('Zayzafoun declined your offer');

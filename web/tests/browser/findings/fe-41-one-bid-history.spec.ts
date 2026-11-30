@@ -49,7 +49,7 @@ const PRICE:Record<'en'|'ar',Record<string,string>>={
  ar:{'200.00':'٢٠٠٫٠٠ USD','210.00':'٢١٠٫٠٠ USD','220.00':'٢٢٠٫٠٠ USD','220':'٢٢٠٫٠٠ USD','4300.5':'٤٬٣٠٠٫٥٠ USD'},
 };
 /** A moment on the Beirut clock, to the second, as the browser writes it. */
-const beirut=(page:Page,locale:string,value:string)=>page.evaluate(({locale,value})=>new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(new Date(value)),{locale,value});
+const beirut=(page:Page,locale:string,value:string)=>page.evaluate(({locale,value})=>new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',calendar:'gregory',numberingSystem:locale==='ar'?'arab':'latn',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(new Date(value)),{locale,value});
 const fits=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
 /** A price as it reads: plain text, or the name of the rolling digits once they draw it (their digit columns hold every numeral). */
 const figure=(price:Locator)=>price.evaluate(el=>el.querySelector('number-flow-react')?.getAttribute('aria-label')??el.textContent);
@@ -61,7 +61,7 @@ for(const {locale,theme} of PREFERENCES){
    await chooseTheme(context,baseURL!,theme);
    await serve(page,{snapshot:snapshot()});
    await page.goto(`/${locale}/${route}`);
-   const history=page.locator('.live-auction-history'),rows=history.locator('[role=listitem]');
+   const history=page.locator('.live-auction-history'),rows=history.locator('.live-auction-history-row');
    await expect(rows).toHaveCount(3);
    await expect(page.getByRole('heading',{name:t.bidHistory,exact:true}),'one bid history').toHaveCount(1);
    await expect(page.locator('.auction-history')).toHaveCount(0);
@@ -94,7 +94,7 @@ for(const {locale,theme} of PREFERENCES){
   const state:State={snapshot:snapshot()};
   await serve(page,state);
   await page.goto(`/${locale}/watches/${WATCH}`);
-  const rows=page.locator('.live-auction-history [role=listitem]'),announcement=page.locator('.live-auction p.sr-only[role=status]');
+  const rows=page.locator('.live-auction-history-row'),announcement=page.locator('.live-auction p.sr-only[role=status]');
   await expect(rows).toHaveCount(3);
   await expect(announcement,'bids already there are not news').toHaveText('');
   state.snapshot=snapshot({revision:2,last_sequence:12,current_price:{amount:'4300.5',currency:'USD'},bids:[bid(12,'Bidder C3E0','4300.5','2026-11-28T09:59:00Z'),...BIDS]});
@@ -110,7 +110,7 @@ for(const {locale,theme} of PREFERENCES){
   const state:State={snapshot:snapshot({last_sequence:60,current_price:{amount:'260.00',currency:'USD'},bids:latest(11),history_truncated:true})};
   await serve(page,state);
   await page.goto(`/${locale}/watches/${WATCH}`);
-  const history=page.locator('.live-auction-history'),rows=history.locator('[role=listitem]');
+  const history=page.locator('.live-auction-history'),rows=history.locator('.live-auction-history-row');
   await expect(rows).toHaveCount(50);
   await expect(rows.first()).toHaveAttribute('data-sequence','60');
   await expect(rows.last()).toHaveAttribute('data-sequence','11');

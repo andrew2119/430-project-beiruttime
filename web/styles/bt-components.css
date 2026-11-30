@@ -79,13 +79,19 @@
   :where(.bt-field[data-inline] .bt-field-hint, .bt-field[data-inline] .bt-field-error) { grid-column: 2; }
   :where(.bt-check-control) { position: relative; display: grid; place-items: center; inline-size: var(--bt-hit-target); block-size: var(--bt-hit-target); grid-column: 1; grid-row: 1; }
   :where(.bt-check) { position: absolute; inset: 0; margin: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: pointer; touch-action: manipulation; }
-  :where(.bt-check-drawing) { display: grid; place-items: center; inline-size: var(--bt-space-5); block-size: var(--bt-space-5); box-sizing: border-box; border: var(--bt-border-width) solid var(--bt-input); border-radius: var(--bt-radius-sm); background: var(--bt-card); color: var(--bt-primary-foreground); pointer-events: none; }
-  :where(.bt-check:checked + .bt-check-drawing) { background: var(--bt-primary); border-color: var(--bt-primary); }
-  :where(.bt-check:checked + .bt-check-drawing)::after { content: "✓"; font-size: var(--bt-text-small); line-height: 1; }
+  /* The drawn box: 18px, the card with a hairline edge; chosen, it fills with the primary and the tick settles in. A radio draws the same box and tick. */
+  :where(.bt-check-drawing) { display: grid; place-items: center; inline-size: calc(var(--bt-space-4) + var(--bt-space-half)); block-size: calc(var(--bt-space-4) + var(--bt-space-half)); box-sizing: border-box; border-radius: var(--bt-radius-sm); background: var(--bt-card); color: var(--bt-primary-foreground); box-shadow: var(--bt-shadow-hairline); pointer-events: none; }
+  :where(.bt-check-glyph) { inline-size: calc(var(--bt-space-3) + var(--bt-space-half)); block-size: calc(var(--bt-space-3) + var(--bt-space-half)); opacity: 0; transform: scale(0.6); }
+  :where(.bt-check:checked + .bt-check-drawing) { background: var(--bt-primary); box-shadow: var(--bt-shadow-low); }
+  :where(.bt-check:checked + .bt-check-drawing .bt-check-glyph) { opacity: 1; transform: none; }
   :where(.bt-check:focus-visible + .bt-check-drawing) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }
-  :where(.bt-check:disabled + .bt-check-drawing) { opacity: 0.6; }
-  :where(.bt-check-control[data-kind="radio"] .bt-check-drawing) { border-radius: var(--bt-radius-pill); }
-  :where(.bt-check-control[data-kind="radio"] .bt-check:checked + .bt-check-drawing)::after { content: ""; inline-size: var(--bt-space-2); block-size: var(--bt-space-2); border-radius: var(--bt-radius-pill); background: var(--bt-primary-foreground); }
+  /* A disabled choice dims its whole row, box and words together, and stops answering the pointer. */
+  :where(.bt-field[data-inline]:has(.bt-check:disabled), .bt-check-row:has(.bt-check:disabled)) { opacity: 0.5; }
+  :where(.bt-check:disabled) { cursor: default; }
+  :where(.bt-field[data-inline]:has(.bt-check:disabled) .bt-field-label, .bt-check-row:has(.bt-check:disabled)) { cursor: default; }
+  /* A row whose own label is the target draws only the box beside its words. */
+  :where(.bt-check-row) { display: inline-flex; align-items: center; gap: calc(var(--bt-space-2) + var(--bt-space-half)); min-inline-size: 0; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  :where(.bt-check-control[data-compact]) { inline-size: auto; block-size: auto; flex: none; }
   :where(.bt-check-control[data-kind="switch"] .bt-check-drawing) { justify-items: start; inline-size: var(--bt-space-8); border-radius: var(--bt-radius-pill); padding-inline: var(--bt-space-half); }
   :where(.bt-check-control[data-kind="switch"] .bt-check-drawing)::after { content: ""; inline-size: var(--bt-space-3); block-size: var(--bt-space-3); border-radius: var(--bt-radius-pill); background: var(--bt-muted-foreground); }
   :where(.bt-check-control[data-kind="switch"] .bt-check:checked + .bt-check-drawing)::after { content: ""; justify-self: end; background: var(--bt-primary-foreground); }
@@ -180,6 +186,9 @@
   :where(.bt-middle-truncate) { display: inline-flex; justify-self: start; max-inline-size: 100%; min-inline-size: 0; white-space: nowrap; unicode-bidi: isolate; }
   :where(.bt-middle-truncate-head) { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
   :where(.bt-middle-truncate-tail) { flex: none; max-inline-size: 75%; overflow: hidden; text-overflow: ellipsis; }
+  /* The copy square: the copy mark turns to a green tick for a moment after a copy. */
+  :where(.bt-copy-square) { flex: none; }
+  :where(.bt-copy-square-done) { color: var(--bt-success-ink); }
   /* The still figure is drawn as the rolling digits draw a figure before they
      run: an inline-block host at line height 1 around one inline-block run with
      kerning off, padded by twice the digit mask's half height, so nothing moves
@@ -187,6 +196,10 @@
      stays at the start. */
   :where(.bt-number-flow) { display: inline-block; direction: ltr; white-space: nowrap; line-height: 1; }
   :where([lang="ar"] .bt-number-flow:not([dir="ltr"])) { direction: rtl; }
+  /* A direction icon (an arrow, sign in or out, send) points along the reading direction: mirrored right to left.
+     The individual scale keeps any transform the icon already has. */
+  :where(.bt-directional) { display: inline-block; }
+  :where([dir="rtl"] .bt-directional) { scale: -1 1; }
   :where(.bt-number-flow-run) { display: inline-block; font-kerning: none; padding-block: calc(round(nearest, calc(var(--number-flow-mask-height, 0.25em) / 2), 1px) * 2); }
   :where(.bt-scroll-content) { min-inline-size: 0; overflow-wrap: anywhere; }
   :where(.bt-fold-body) { min-inline-size: 0; padding-block: var(--bt-space-3); }
@@ -215,6 +228,10 @@
   :where(.bt-segmented[data-fit="stack"] .bt-segment-icon) { grid-area: 1 / 2; }
   :where(.bt-segmented[data-fit="stack"] .bt-segment-label) { grid-area: 2 / 1 / auto / -1; }
   :where(.bt-segmented[data-fit="stack"] .bt-segment-count) { grid-area: 1 / 3; align-self: start; justify-self: start; margin-inline-start: var(--bt-space-half); font-size: var(--bt-text-label); }
+  :where(.bt-segmented[data-orientation="vertical"]) { flex-direction: column; inline-size: auto; overflow: visible; }
+  :where(.bt-segmented[data-orientation="vertical"] .bt-segment-thumb) { inset-block: 0 auto; inset-inline: var(--bt-space-1); inline-size: auto; transform-origin: 50% 0; }
+  :where(.bt-segmented[data-orientation="vertical"] .bt-segment-item) { flex: none; justify-content: flex-start; text-align: start; }
+  :where(.bt-segmented[data-orientation="vertical"] .bt-segment-item)::after { inset-block: 0; inset-inline: calc(-1 * var(--bt-space-1)); }
   @media (hover: hover) and (pointer: fine) { :where(.bt-segment-item:not([data-on], :disabled, [aria-disabled="true"]):hover) { color: var(--bt-foreground); } }
   /* Phones draw each option tighter, in the control text size. */
   @media (max-width: 850px), (pointer: coarse) {
@@ -292,9 +309,10 @@
   :where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: none; }
   :where(.bt-surface-stage[data-form="bottom"]) { align-items: end; padding: 0; }
   :where(.bt-surface-panel[data-form="bottom"]) { inline-size: 100%; max-block-size: 90dvh; border-radius: var(--bt-radius-2xl) var(--bt-radius-2xl) 0 0; padding-block-end: max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-6), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-6), env(safe-area-inset-right, 0px)); }
-  :where(.bt-surface-stage[data-form="end"], .bt-surface-stage[data-form="responsive"]) { place-items: stretch; padding: 0; }
-  :where(.bt-surface-panel[data-form="end"], .bt-surface-panel[data-form="responsive"]) { justify-self: end; block-size: 100%; border-radius: 0; padding-block: max(var(--bt-space-6), env(safe-area-inset-top, 0px)) max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-4), env(safe-area-inset-right, 0px)); }
-  :where(.bt-surface-panel[data-form="end"] .bt-surface-body, .bt-surface-panel[data-form="responsive"] .bt-surface-body) { max-block-size: none; }
+  :where(.bt-surface-stage[data-form="start"], .bt-surface-stage[data-form="end"], .bt-surface-stage[data-form="responsive"]) { place-items: stretch; padding: 0; }
+  :where(.bt-surface-panel[data-form="start"], .bt-surface-panel[data-form="end"], .bt-surface-panel[data-form="responsive"]) { justify-self: end; block-size: 100%; border-radius: 0; padding-block: max(var(--bt-space-6), env(safe-area-inset-top, 0px)) max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-4), env(safe-area-inset-right, 0px)); }
+  :where(.bt-surface-panel[data-form="start"]) { justify-self: start; }
+  :where(.bt-surface-panel[data-form="start"] .bt-surface-body, .bt-surface-panel[data-form="end"] .bt-surface-body, .bt-surface-panel[data-form="responsive"] .bt-surface-body) { max-block-size: none; }
   /* A pop-up on a phone: a floating sheet held off the screen edges. */
   :where(.bt-surface-panel.bt-popover-sheet) { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--bt-space-2); inline-size: auto; margin: 0 var(--bt-space-2) max(var(--bt-space-2), env(safe-area-inset-bottom, 0px)); max-block-size: calc(100dvh - var(--bt-space-12)); padding: var(--bt-space-5) var(--bt-space-2) var(--bt-space-2); border-radius: var(--bt-radius-2xl); background: var(--bt-popover); color: var(--bt-popover-foreground); }
   :where(.bt-surface-stage[data-form="bottom"]:has(> .bt-popover-sheet)) { justify-items: stretch; }
@@ -324,14 +342,28 @@
   /* The notice stack's foot clears the phone dock below 851px. */
   :where(.bt-toast-outlet) { --bt-toast-foot: var(--bt-space-6); display: contents; }
   :where(.bt-sr-only) { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-  :where(.bt-select-trigger) { inline-size: 100%; justify-content: space-between; font-size: var(--bt-text-body); font-weight: var(--bt-weight-regular); text-align: start; }
+  /* A select is drawn as a field, not a button: the input's edge on the card, no lift and no press.
+     A mouse over it draws the edge halfway to the ring; open, the edge is the ring and the caret turns. */
+  :where(.bt-select-trigger) { inline-size: 100%; justify-content: space-between; padding-inline: var(--bt-space-3); border-color: var(--bt-input); border-radius: var(--bt-radius-lg); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: none; font-size: var(--bt-text-body); font-weight: var(--bt-weight-regular); text-align: start; }
+  @media (hover: hover) and (pointer: fine) {
+    :where(.bt-select-trigger:not(:disabled):hover) { box-shadow: none; border-color: color-mix(in oklab, var(--bt-ring) 50%, var(--bt-input)); }
+  }
+  :where(.bt-select-trigger[aria-expanded="true"]) { border-color: var(--bt-ring); }
+  :where(.bt-select-trigger[aria-invalid="true"]) { border-color: var(--bt-destructive-ink); }
+  :where(.bt-select-trigger:disabled) { opacity: 0.5; cursor: not-allowed; }
+  :where(.bt-select-trigger[aria-expanded="true"] .bt-select-caret) { transform: rotate(180deg); }
   :where(.bt-select-trigger .bt-button-label) { display: flex; align-items: center; gap: var(--bt-space-2); inline-size: 100%; }
   :where(.bt-select-value) { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; white-space: normal; text-align: start; }
-  :where(.bt-select-caret) { flex: none; inline-size: var(--bt-space-4); block-size: var(--bt-space-4); }
+  :where(.bt-select-caret) { flex: none; inline-size: var(--bt-space-4); block-size: var(--bt-space-4); color: var(--bt-muted-foreground); }
   :where(.bt-select-popup .bt-field) { margin-block-end: var(--bt-space-2); }
   :where(.bt-select-options) { display: grid; gap: var(--bt-space-1); min-inline-size: 0; }
   :where(.bt-select-option) { inline-size: 100%; justify-content: space-between; border: 0; background: transparent; font-family: var(--bt-font-body); text-align: start; }
   :where(.bt-select-option[aria-selected="true"]) { background: var(--bt-muted); color: var(--bt-foreground); }
+  /* A mouse over an option it can pick fills it softly; an option that cannot be picked is dimmed and ignores the pointer. */
+  @media (hover: hover) and (pointer: fine) {
+    :where(.bt-select-option:not(:disabled):hover) { background: var(--bt-muted); color: var(--bt-foreground); }
+  }
+  :where(.bt-select-option:disabled) { opacity: 0.5; cursor: default; pointer-events: none; }
   :where(.bt-select-option:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: calc(-1 * var(--bt-space-half)); }
   :where(.bt-select-check) { flex: none; inline-size: var(--bt-space-4); block-size: var(--bt-space-4); }
   :where(.bt-select-check svg) { inline-size: 100%; block-size: 100%; }

@@ -78,7 +78,7 @@ function CounterofferForm({terms,subjectId,watchId,actor,read,send,lookup,quote,
   return <PageFrame><PageHeader title={t.title} lead={t.lead}/><PageBody>
     {denied&&<State kind="error" title={t.title} body={t.denied}/>}
     {!denied&&read&&current.isPending&&<State kind="loading" title={t.title} body={t.loading}/>}
-    {(!denied&&(current.isError||!read))&&<State kind="error" title={t.title} body={t.unavailable}><Button onClick={()=>void current.refetch()}>{t.refresh}</Button></State>}
+    {(!denied&&(current.isError||!read))&&<State kind="error" title={t.title} body={t.unavailable}><Button raised onClick={()=>void current.refetch()}>{t.refresh}</Button></State>}
     {!denied&&current.isSuccess&&!counter&&<State title={t.title} body={t.empty}/>}
     {counter&&economics&&<Card><p className="bt-text">{counter.state==='sent'?t.sent:t.closed}</p>
       <dl><dt>{t.price}</dt><dd>{money(economics.price_minor)}</dd><dt>{t.fee}</dt><dd>{money(economics.buyer_fee_minor)}</dd>
@@ -88,7 +88,7 @@ function CounterofferForm({terms,subjectId,watchId,actor,read,send,lookup,quote,
       {actor===counter.seller_id&&<>
         <Input id="counter-price" label={t.amount} inputMode="decimal" value={amount} disabled={busy||unresolved} onValueChange={value=>{if(value.length>14)return;setAmount(value);setPreview(null);setReview(null);}}/>
         {amount&&dollars(amount)===null&&<p role="alert">{t.invalid}</p>}
-        <Button disabled={busy||unresolved||dollars(amount)===null} onClick={async()=>{
+        <Button raised disabled={busy||unresolved||dollars(amount)===null} onClick={async()=>{
           if(flight.current)return;flight.current=true;setBusy(true);const expected=read;
           try{const next=await quote(dollars(amount)!,counter);if(binding.current===expected&&alive.current&&!revoked.current){setPreview({economics:next,revision:counter.revision,source:sourceRevision,authority:authorityRevision});setReview(null);}}
           catch(cause){if(binding.current===expected&&alive.current)failed(cause);}finally{flight.current=false;setBusy(false);}
@@ -101,13 +101,13 @@ function CounterofferForm({terms,subjectId,watchId,actor,read,send,lookup,quote,
       </section>}
       {!termsMatch(terms,economics)&&<p role="status">{t.termsUnavailable}</p>}
       <Checkbox label={t.review} checked={review===counter.revision} disabled={busy||unresolved||counter.state!=='sent'||!termsMatch(terms,economics)} onCheckedChange={checked=>setReview(checked?counter.revision:null)}/>
-      {(actor===counter.seller_id||actor===counter.buyer_id)&&<Button disabled={busy||unresolved||counter.state!=='sent'||!termsMatch(terms,economics)||review!==counter.revision||(actor===counter.seller_id&&!validPreview)} onClick={()=>void act(actor===counter.seller_id?'propose':'accept')}>{actor===counter.seller_id?t.propose:t.accept}</Button>}
-      {actor===counter.buyer_id&&<Button disabled={busy||unresolved||counter.state!=='sent'} onClick={()=>void act('reject')}>{t.reject}</Button>}
+      {(actor===counter.seller_id||actor===counter.buyer_id)&&<Button raised disabled={busy||unresolved||counter.state!=='sent'||!termsMatch(terms,economics)||review!==counter.revision||(actor===counter.seller_id&&!validPreview)} onClick={()=>void act(actor===counter.seller_id?'propose':'accept')}>{actor===counter.seller_id?t.propose:t.accept}</Button>}
+      {actor===counter.buyer_id&&<Button raised disabled={busy||unresolved||counter.state!=='sent'} onClick={()=>void act('reject')}>{t.reject}</Button>}
     </Card>}
     {!denied&&operation&&<p>{t.reference}: <bdi>{operation.operation_id}</bdi></p>}
-    {!denied&&unresolved&&<State kind="loading" title={t.title} body={t.pending}><Button disabled={busy} onClick={()=>void recover()}>{t.retry}</Button><Button disabled={busy} onClick={()=>void recover(true)}>{t.replay}</Button></State>}
-    {!denied&&result&&result.state==='denied'&&<State kind="error" title={t.title} body={result.code==='stale_revision'||result.code==='review_current_fees'?t.stale:t.denied}><Button onClick={()=>void current.refetch()}>{t.refresh}</Button></State>}
-    {!denied&&result?.state==='succeeded'&&<State title={t.title} body={result.code==='closed'||result.current?.state==='closed'?t.closed:t.done}><Button onClick={()=>void current.refetch()}>{t.refresh}</Button></State>}
+    {!denied&&unresolved&&<State kind="loading" title={t.title} body={t.pending}><Button raised disabled={busy} onClick={()=>void recover()}>{t.retry}</Button><Button raised disabled={busy} onClick={()=>void recover(true)}>{t.replay}</Button></State>}
+    {!denied&&result&&result.state==='denied'&&<State kind="error" title={t.title} body={result.code==='stale_revision'||result.code==='review_current_fees'?t.stale:t.denied}><Button raised onClick={()=>void current.refetch()}>{t.refresh}</Button></State>}
+    {!denied&&result?.state==='succeeded'&&<State title={t.title} body={result.code==='closed'||result.current?.state==='closed'?t.closed:t.done}><Button raised onClick={()=>void current.refetch()}>{t.refresh}</Button></State>}
     {!denied&&error&&<State kind="error" title={t.title} body={t.unavailable}/>}
   </PageBody></PageFrame>;
 }

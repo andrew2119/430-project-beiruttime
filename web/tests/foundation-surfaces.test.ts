@@ -13,7 +13,7 @@ import { Button } from '../../packages/ui/src/foundation/button';
 import { DISMISS_DISTANCE, DISMISS_VELOCITY, inverseRubberBand, rubberBand, shouldDismiss } from '../../packages/ui/src/foundation/drag-math';
 import { closeWindowAddress, isWindowEntry, openWindowAddress, panelIdentity } from '../../packages/ui/src/foundation/dialog';
 import { createConfirmQuestions } from '../../packages/ui/src/foundation/confirm';
-import { POPOVER_SHEET_PHONE } from '../../packages/ui/src/foundation/popover-sheet';
+import { POPOVER_SHEET_PHONE } from '../../packages/ui/src/foundation/popover';
 import { toast as olderToast } from '../../packages/ui/src/toaster';
 
 const notices = vi.hoisted(()=>Object.assign(vi.fn(),{info:vi.fn(),success:vi.fn(),warning:vi.fn(),error:vi.fn(),loading:vi.fn(),dismiss:vi.fn()}));
@@ -430,7 +430,7 @@ describe('surface styles',()=>{
   });
   it('draws the grab handle on a bottom sheet only, never on a side drawer or a window',()=>{
     const frame = readFileSync(new URL('../../packages/ui/src/foundation/dialog.tsx',import.meta.url),'utf8');
-    expect(frame).toContain(`{form && form !== 'end' && <span className="bt-sheet-handle"`);
+    expect(frame).toContain(`{form && form !== 'start' && form !== 'end' && <span className="bt-sheet-handle"`);
     const hidden = ':where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: none; }';
     const shown = ':where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: block; }';
     const phone = css.indexOf('@media (max-width: 640px) {\n    :where(.bt-surface-stage[data-form="responsive"]');

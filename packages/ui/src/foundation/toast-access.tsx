@@ -14,8 +14,8 @@ export function ToastAccess({regionRef,label}: {regionRef:RefObject<HTMLElement|
     const reach = attachToastReach(()=>regionRef.current,setReaching);reachRef.current = reach;
     return ()=>{reach.dispose();if (reachRef.current === reach) reachRef.current = undefined;};
   },[regionRef]);
-  // The child focus scope registers before this effect runs.
-  useEffect(()=>{if (reaching) reachRef.current?.enter();},[reaching]);
   if (!reaching) return null;
-  return <Dialog.Root open modal={false}><Dialog.Content forceMount hidden aria-describedby={undefined} onOpenAutoFocus={stay} onCloseAutoFocus={stay} onInteractOutside={stay} onEscapeKeyDown={stay}><Dialog.Title>{label}</Dialog.Title></Dialog.Content></Dialog.Root>;
+  // The scope asks to place focus only once it has joined the focus stack and
+  // paused the modal scope, so that is when the shortcut is handed on.
+  return <Dialog.Root open modal={false}><Dialog.Content forceMount hidden aria-describedby={undefined} onOpenAutoFocus={event=>{event.preventDefault();reachRef.current?.enter();}} onCloseAutoFocus={stay} onInteractOutside={stay} onEscapeKeyDown={stay}><Dialog.Title>{label}</Dialog.Title></Dialog.Content></Dialog.Root>;
 }
