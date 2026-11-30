@@ -1,11 +1,11 @@
 """Deploy-applied sample staff: each set's sample staff account joins that set's own sample business, and each
-made-up shop staff member (decision 307) joins their one profile business.
+made-up shop staff member (decision 307) joins their one profile business or the made-up customization brand.
 
 This is the seed's one access grant. It is written as the app's own membership grant writes it
 (membership row, its first history entry, the access grant through `sync_member` and the changed
 event), with the deploy seed as the recorded actor, and every row, the grant included, is entered in the
-seed's ownership record. The grant is scoped to that sample business only: its stock and its records, and for a shop that services, its
-jobs.
+seed's ownership record. The grant is scoped to that sample business only: its stock and its records, for a shop that services, its jobs, and for the
+made-up brand, its jobs and records with no stock.
 It is never operator power, never a review permission and never a grant for any business the seed did
 not create.
 It runs only for the seed's own business and staff account, proven by the ownership record, and only
@@ -32,9 +32,11 @@ from .identity_store import sync_member
 from .routes import dto
 
 QUALIFICATIONS = ['Sample staff for the demonstration']
-# Checked on the locked rows: the account still at its pinned address and active; the seed's own active dealer.
+# Checked on the locked rows: the account still at its pinned address and active; the seed's own active dealer;
+# for a shop staff member, the seed's own active business of the kind and with every capability the seed gave it.
 ACCOUNT = "t.email=$4 AND t.status='active'"
 DEALER = "t.created_by=$4 AND t.sample AND t.state='active' AND t.kind='dealer' AND 'sales'=ANY(t.capabilities)"
+SHOP = "t.created_by=$4 AND t.sample AND t.state='active' AND t.kind=$5 AND t.capabilities @> $6::text[]"
 SCOPE = 'Sample business stock and records only'
 REASON = 'Sample staff added by the deploy seed; not an operator decision'
 
@@ -45,12 +47,15 @@ async def apply(settings):
     counts = {'created': 0, 'kept': 0, 'foreign': 0, 'in_use': 0, 'busy': 0, 'no_business': 0, 'no_account': 0,
               'handoff_sent': 0, 'handoff_withdrawn': 0, 'handoff_waiting': 0, 'handoff_busy': 0,
               'handoff_unsigned': 0}
+    # Each grant takes its business's kind as its role, as the app's own membership grant does.
     members = [(business, demo_seed.account(business.sample_set, 'staff'), business.membership_key,
-                business.membership_id, demo_seed.STAFF_CAPABILITIES, SCOPE) for business in demo_seed.businesses()]
-    members += [(item.business, item.account, item.membership_key, item.membership_id, item.capabilities, item.scope)
+                business.membership_id, demo_seed.STAFF_CAPABILITIES, SCOPE, 'dealer', DEALER, (demo_seed.ACTOR,))
+               for business in demo_seed.businesses()]
+    members += [(item.business, item.account, item.membership_key, item.membership_id, item.capabilities, item.scope,
+                 item.business.kind, SHOP, (demo_seed.ACTOR, item.business.kind, list(item.business.capabilities)))
                 for item in demo_seed.shop_staff()]
     async with demo_seed.transaction(settings.database_url, 'identity-membership') as tx:
-        for business, staff, key, membership_id, capabilities, scope in members:
+        for business, staff, key, membership_id, capabilities, scope, kind, held, held_args in members:
             if await demo_seed.owned(tx, 'l02_memberships', {'id': membership_id}, key):
                 counts['kept'] += 1
                 continue
@@ -60,13 +65,13 @@ async def apply(settings):
                 demo_seed.report('identity-membership', f'busy {key}: the business is being changed')
                 counts['busy'] += 1
                 continue
-            # The account as the app's own grant locks it, then the seed's own active sample dealer: each locked
+            # The account as the app's own grant locks it, then the seed's own active sample business: each locked
             # first without waiting, then checked on the locked row.
             found = await demo_seed.locked_owned(tx, 'identity_accounts', {'id': staff.id}, staff.key, ACCOUNT,
                                                  (staff.email,), 'FOR UPDATE')
             if found:
                 found = await demo_seed.locked_owned(tx, 'l02_businesses', {'id': business.id}, business.key,
-                                                     DEALER, (demo_seed.ACTOR,))
+                                                     held, held_args)
                 missing = 'no_business'
             else:
                 missing = 'no_account'
@@ -105,7 +110,7 @@ async def apply(settings):
                 (membership_id,actor_id,revision,reason,state,snapshot) VALUES($1,$2,1,$3,'active',$4::jsonb)
                 RETURNING id''', row['id'], demo_seed.ACTOR, REASON, json.dumps(dto(row)))
             await demo_seed.record(tx, key, 'l02_membership_history', {'id': history})
-            await sync_member(tx, row, 'dealer')
+            await sync_member(tx, row, kind)
             grants = await tx.fetch(f'''SELECT id FROM identity_access_grants WHERE subject_id=$1
                 AND organization_id=$2 AND revoked_at IS NULL AND {demo_seed.written_here()}''', staff.id, business.id)
             if len(grants) != 1:

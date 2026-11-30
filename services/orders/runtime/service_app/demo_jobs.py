@@ -10,6 +10,10 @@ One job is left waiting for the watch. The other has the watch received and a si
 the business can record its work. Run it again after a minute if the payment notice is still on its way,
 and as often as wanted: it adds nothing twice. An unpaid job is released 48 hours after its notice, so
 `--round 2` makes a fresh pair.
+
+`--brand` makes one job instead, at the demonstration's one made-up brand: a customer's own personalisation
+order with the watch received and a simulated payment held, so the brand's staff can record its work.
+BT_DEMO_JOBS_STAFF_ID is then the brand's sample staff account.
 """
 import argparse
 import asyncio
@@ -46,12 +50,22 @@ class Job:
     order_kind: str
     price_minor: int
     paid: bool
+    brand: bool = False
 
 
 JOBS = (
     Job('requested', 'customization_job', 9500, False),
     Job('in-progress', 'service_job', 18000, True),
 )
+BRAND_JOBS = (Job('personal', 'customization_job', 24000, True, brand=True),)
+
+
+def business_of(job: Job) -> UUID:
+    return demo_seed.customization_brand().id if job.brand else BUSINESS
+
+
+def seller_type_of(job: Job) -> str:
+    return 'brand' if job.brand else 'dealer'
 
 
 class Refused(Exception):
@@ -67,7 +81,7 @@ def binding(job: Job, round_number: int, staff: UUID) -> JobBinding:
         return sample_id(job, round_number, item)
 
     return JobBinding(
-        operation_key=f'demo-job.{job.name}.{round_number}', actor_id=staff, organization_id=BUSINESS,
+        operation_key=f'demo-job.{job.name}.{round_number}', actor_id=staff, organization_id=business_of(job),
         order_id=own('order'), watch_id=own('watch'), expected_revision=1, source_id=own('source'),
         source_revision=1, quote_id=own('quote'), quote_revision=1, policy_revision=1,
         order_kind=job.order_kind, buyer_id=demo_seed.account('demo', 'buyer').id, request_id=own('request'),
@@ -88,6 +102,7 @@ class AcceptedSample:
     """The accepted price of one sample job, with the sample staff member acting for the business."""
 
     def __init__(self, job: Job):
+        self.seller_type = seller_type_of(job)
         fee = job.price_minor * 5 // 100
         self.money = AcceptedMoney(
             order_kind=job.order_kind, currency='USD', price_minor=job.price_minor, buyer_fee_minor=0,
@@ -97,7 +112,7 @@ class AcceptedSample:
 
     async def decision(self, tx, binding, recovery=False):
         return CurrentJobDecision(
-            binding=binding, state='authorized', seller_id=binding.actor_id, seller_type='dealer',
+            binding=binding, state='authorized', seller_id=binding.actor_id, seller_type=self.seller_type,
             money=self.money, next_actor=binding.actor_id,
             next_review_at=datetime.now(timezone.utc) + timedelta(hours=12),
         )
@@ -112,8 +127,9 @@ async def allocate(pool, allocate_job, wanted: JobBinding, job: Job, round_numbe
     # The customer's own watch, held by the business for the job. It is never listed for sale.
     await pool.execute(
         """INSERT INTO l08_watches(id,listing_id,seller_id,organization_id,listing_revision,sale_mode,seller_type,
-        auction_committed,is_demo) VALUES($1,$2,$3,$4,1,'fixed','dealer',false,true) ON CONFLICT(id) DO NOTHING""",
+        auction_committed,is_demo) VALUES($1,$2,$3,$4,1,'fixed',$5,false,true) ON CONFLICT(id) DO NOTHING""",
         wanted.watch_id, sample_id(job, round_number, 'listing'), wanted.actor_id, wanted.organization_id,
+        seller_type_of(job),
     )
     outcome = await allocate_job(pool, wanted, request_id=REQUEST_ID, authority=AcceptedSample(job))
     if outcome['status'] != 'succeeded':
@@ -167,8 +183,9 @@ async def receive_and_pay(pool, intake_event, process_receipt, wanted: JobBindin
         return 'paid_held'
 
 
-async def run(pool, modules_path, *, staff: UUID, round_number: int = 1, wait_seconds: float = 0) -> dict:
-    """Make both jobs and answer each one's order state."""
+async def run(pool, modules_path, *, staff: UUID, round_number: int = 1, wait_seconds: float = 0,
+              jobs: tuple[Job, ...] = JOBS) -> dict:
+    """Make the jobs and answer each one's order state."""
     if payments_operator() is None:
         raise Refused('Set BT_PAYMENT_RECOVERY_OPERATOR_ID on this service first.')
     modules = {module.id: module for module in discover(modules_path)}
@@ -176,9 +193,9 @@ async def run(pool, modules_path, *, staff: UUID, round_number: int = 1, wait_se
     intake_event = modules['L08.allocation'].load('repository.py:event')
     process_receipt = modules['L13.payments'].load('processor.py:process_receipt')
     states = {}
-    for job in JOBS:
+    for job in jobs:
         await allocate(pool, allocate_job, binding(job, round_number, staff), job, round_number)
-    for job in JOBS:
+    for job in jobs:
         wanted = binding(job, round_number, staff)
         until = time.monotonic() + wait_seconds
         while True:
@@ -197,20 +214,21 @@ async def main(arguments) -> int:
         print(f'Sample jobs are only for the demonstration: set {demo_seed.SWITCH}={demo_seed.SWITCH_VALUE}.',
               file=sys.stderr)
         return 2
+    jobs = BRAND_JOBS if getattr(arguments, 'brand', False) else JOBS
     try:
         staff = staff_account()
         settings = Settings()
         pool = await db.create_pool(settings.database_url)
         try:
             states = await run(pool, settings.modules_path, staff=staff, round_number=arguments.round,
-                               wait_seconds=WAIT_SECONDS)
+                               wait_seconds=WAIT_SECONDS, jobs=jobs)
         finally:
             await pool.close()
     except Refused as refusal:
         print(str(refusal), file=sys.stderr)
         return 2
     print(json.dumps(states, indent=2))
-    ready = all(states[job.name]['state'] == ('paid_held' if job.paid else 'awaiting_payment') for job in JOBS)
+    ready = all(states[job.name]['state'] == ('paid_held' if job.paid else 'awaiting_payment') for job in jobs)
     if not ready:
         print('Not ready yet. If a job is awaiting_notification, run this again in a minute.', file=sys.stderr)
     return 0 if ready else 3
@@ -219,4 +237,5 @@ async def main(arguments) -> int:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(prog='python -m service_app.demo_jobs')
     parser.add_argument('--round', type=int, default=1, choices=range(1, 100), metavar='N')
+    parser.add_argument('--brand', action='store_true', help='one job at the made-up brand instead')
     sys.exit(asyncio.run(main(parser.parse_args())))

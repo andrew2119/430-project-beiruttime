@@ -115,3 +115,69 @@ async def test_demo_jobs_open_the_business_jobs_story_once(database_access, monk
             await value.aclose()
         await pool.close()
         await owner.close()
+
+
+@pytest.mark.asyncio
+async def test_demo_jobs_open_one_personal_order_at_the_made_up_brand(database_access, monkeypatch):
+    settings = Settings(database_url=database_access.runtime_url, service_name="orders")
+    app = create_app(settings)
+    app.state.pool = pool = await db.create_pool(database_access.runtime_url)
+    owner = await asyncpg.connect(database_access.owner_url)
+    account, brand = uuid4(), demo_seed.customization_brand().id
+    staff, business = str(account), str(brand)
+
+    def identity(request):
+        if request.url.path != "/internal/v1/principal":
+            return httpx.Response(404)
+        return httpx.Response(200, json={
+            "actor": {"subject_id": staff, "session_id": "proof", "organization_id": business},
+            "roles": ["brand"], "permissions": [], "organizations": [business],
+            "organization_grants": [{"organization_id": business, "roles": ["brand"],
+                                     "permissions": ["business.jobs.write", "business.records.read"]}],
+        })
+
+    app.state.allocation_clients = {
+        name: DependencyClient(name, "http://" + name, transport=httpx.MockTransport(identity))
+        for name in ("identity", "catalog", "pricing", "communications")
+    }
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://orders")
+
+    async def ask(path, **params):
+        return await client.get(f"/v1/work-authority/jobs{path}", params={"organization_id": business, **params},
+                                headers={"Authorization": "Bearer proof"})
+
+    async def make():
+        return await demo_jobs.run(pool, settings.modules_path, staff=account, jobs=demo_jobs.BRAND_JOBS)
+
+    try:
+        monkeypatch.setenv(demo_seed.SWITCH, demo_seed.SWITCH_VALUE)
+        monkeypatch.setenv("BT_PAYMENT_RECOVERY_OPERATOR_ID", str(uuid4()))
+        assert (await make())["personal"]["state"] == "awaiting_notification"
+        await owner.execute(
+            """UPDATE l08_orders SET state='awaiting_payment',notified_at=clock_timestamp(),
+            deadline=clock_timestamp()+interval '48 hours',revision=revision+1
+            WHERE organization_id=$1""", brand)
+        ready = await make()
+        assert list(ready) == ["personal"] and ready["personal"]["state"] == "paid_held"
+
+        listed = await ask("")
+        assert listed.status_code == 200, listed.text
+        job, = listed.json()["items"]
+        assert job["id"] == ready["personal"]["order_id"]
+        assert (job["order_kind"], job["custody"], job["payment_state"], job["held"]) == (
+            "customization_job", True, "paid_held", False)
+        authority = await ask("/" + job["id"], use="work", kind="progress")
+        assert authority.status_code == 200, authority.text
+        assert authority.json()["responsible_actor_id"] == staff
+        assert await owner.fetchval("SELECT seller_type FROM l13_order_quotes") == "brand"
+        assert await owner.fetchval("SELECT buyer_id FROM l08_orders") == demo_seed.account("demo", "buyer").id
+
+        made = await counts(owner)
+        assert await make() == ready
+        assert await counts(owner) == made
+    finally:
+        await client.aclose()
+        for value in app.state.allocation_clients.values():
+            await value.aclose()
+        await pool.close()
+        await owner.close()
