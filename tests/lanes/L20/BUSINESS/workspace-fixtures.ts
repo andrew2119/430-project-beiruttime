@@ -10,7 +10,7 @@ export function staffWorkspaceFixture(page: number, total: number): StaffWorkspa
     jobs:[],replacements:[],
     items:Array.from({length:Math.max(0,Math.min(page_size,total-(page-1)*page_size))},(_,offset) => ({
       subject_id:`00000000-0000-0000-0000-${String((page-1)*page_size+offset+100).padStart(12,'0')}`,
-      revision:1,state:'active' as const,ordinary:true,permissions:['business.records.read'],
+      display_name:'Sample colleague',email:null,revision:1,state:'active' as const,ordinary:true,permissions:['business.records.read'],
     })),
   };
 }
