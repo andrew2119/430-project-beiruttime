@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inlineStartShift } from '../../packages/ui/src/inline-start';
 
 // The shared Segmented thumb was measured from the left edge in both reading directions and pinned
 // to a physical left: 0 to match. It now travels from the row's inline-start side, and no rule for it
@@ -39,15 +40,11 @@ describe('the segmented thumb uses logical sides', () => {
 describe('the inline-start shift', () => {
   // A row 166px across inside its border: items 70px wide, 4, 76 and 148px from its start (the last past the edge, as in a row that scrolls).
   const row = { clientWidth: 166 };
-  // Loaded inside the tests so a missing helper fails these cases, not the stylesheet checks above.
-  const shift = async () => (await import('../../packages/ui/src/inline-start')).inlineStartShift;
-  it('is the left-edge offset in a left-to-right row', async () => {
-    const inlineStartShift = await shift();
+  it('is the left-edge offset in a left-to-right row', () => {
     expect(inlineStartShift({ offsetLeft: 4, offsetWidth: 70 }, row, false)).toBe(4);
     expect(inlineStartShift({ offsetLeft: 148, offsetWidth: 70 }, row, false)).toBe(148);
   });
-  it('travels leftwards from the right edge in a right-to-left row', async () => {
-    const inlineStartShift = await shift();
+  it('travels leftwards from the right edge in a right-to-left row', () => {
     expect(inlineStartShift({ offsetLeft: 92, offsetWidth: 70 }, row, true)).toBe(-4);
     expect(inlineStartShift({ offsetLeft: 20, offsetWidth: 70 }, row, true)).toBe(-76);
     expect(inlineStartShift({ offsetLeft: -52, offsetWidth: 70 }, row, true)).toBe(-148);
