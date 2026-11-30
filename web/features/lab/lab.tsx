@@ -28,11 +28,11 @@ export function Lab() {
   const progress = useProgress();
   const held = useHeldSampleTab();
   const pathname = usePathname();
-  // The kit page is where the presenter starts: there the Lab tools and the panel open by
-  // themselves. A sample tab that is still signing in is on the same page but is no kit.
+  // The kit page is where the presenter starts: there the panel opens by itself. The Lab tools
+  // stay shut until asked for, since they float over the page. A sample tab that is still
+  // signing in is on the same page but is no kit.
   const onKit = held === null && barePath(pathname ?? '') === '/sample-tabs';
-  const [chosen, setBar] = useState<boolean | null>(null);
-  const bar = chosen ?? onKit;
+  const [bar, setBar] = useState(false);
   const barId = useId();
   useSeatAnswer(held, pathname, locale);
   useEffect(labDrawn, []);
@@ -62,12 +62,17 @@ export function Lab() {
     if (step && seatFits(step, seat.current) && actionDoes(step, action)) tick(tourSteps, step.id);
   }), []);
 
+  // The panel shrinks with its X and opens again with one click beside the launcher.
+  const panel = !progress.hidden || onKit;
   return <div className="lab" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} data-lab="">
-    {(!progress.hidden || onKit) && <TourPanel t={t} locale={locale}/>}
+    {panel && <TourPanel t={t} locale={locale}/>}
     {bar && <LabBar id={barId} t={t} locale={locale} onClose={() => setBar(false)}/>}
-    <Button raised size="sm" className="lab-launcher" aria-expanded={bar} aria-controls={barId} aria-label={bar ? t.closeBar : t.openBar} onClick={() => setBar(!bar)}>
-      <FlaskConical aria-hidden="true"/>{t.lab}
-    </Button>
+    <div className="lab-launch-row">
+      <Button raised size="sm" className="lab-launcher" aria-expanded={bar} aria-controls={barId} aria-label={bar ? t.closeBar : t.openBar} onClick={() => setBar(!bar)}>
+        <FlaskConical aria-hidden="true"/>{t.lab}
+      </Button>
+      {!panel && <Button raised size="sm" variant="outline" className="lab-reopen" onClick={() => setHidden(false)}>{t.showHowTo}</Button>}
+    </div>
   </div>;
 }
 
