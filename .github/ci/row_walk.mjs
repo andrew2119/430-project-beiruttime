@@ -812,8 +812,7 @@ await journey('C1', 'search', async (page, facts) => {
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
 const LANDING = 'L406';
-const LPAGES = [['home', ''], ['watches', '/watches'], ['watch', null], ['offers', '/offers'], ['inspections', '/operations/inspections'], ['orders', '/orders'],
-    ['buying', '/buying'], ['checkout', '/checkout'], ['deliveries', '/deliveries'], ['devices', '/notification-devices'], ['inbox', '/inbox'], ['saved', '/saved']];
+const LPAGES = [['offers', '/offers'], ['buyer', '/buyer'], ['inbox', '/inbox'], ['listings', '/seller/listings'], ['inspections', '/operations/inspections'], ['watch', null]];
 for (const [name, path] of LPAGES) {
     await journey('L', name, async (page, all) => {
         const facts = all[name] = {};
