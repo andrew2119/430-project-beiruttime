@@ -111,7 +111,7 @@ for (const size of SIZES) for (const locale of ['en', 'ar'] as const) {
       await expect(block.locator('.bo-option-meta')).toHaveText(limits);
       const price = block.locator('.bo-price');
       await expect(price, 'the engraving lists a price, not one left to the quote').not.toHaveText(t.quoted);
-      await expect(price).toContainText(/\d/);
+      await expect(price).toContainText(/[0-9\u0660-\u0669]/);
       const listed = (await price.textContent())!.trim();
 
       // The 3D watch turns to its case back and shows the words as they are typed.
