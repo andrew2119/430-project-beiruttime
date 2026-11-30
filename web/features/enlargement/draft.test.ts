@@ -11,7 +11,7 @@ vi.mock('react',async()=>({...await vi.importActual('react'),useRef:(initial:unk
 }}));
 vi.mock('@/shell/locale-context',()=>({useLocale:()=> 'en'}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>({access_fingerprint:'synthetic'}),signInHref:()=>'/account'}));
-vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({data:state.data,isPending:false,isError:false,refetch:vi.fn()})}));
+vi.mock('@/lib/page-speed/read',()=>({useLoadRetrying:()=>false,usePageRead:()=>({data:state.data,isPending:false,isError:false,refetch:vi.fn()})}));
 vi.mock('./api',()=>({enlargementRead:vi.fn(),submit:vi.fn()}));
 import Enlargement from './view';
 import { Actions } from './actions';
