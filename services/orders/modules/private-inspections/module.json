@@ -1,1 +1,0 @@
-{"version":1,"id":"L24.private-inspections","dependencies":["fastapi","asyncpg"],"routes":["routes.py:router"]}

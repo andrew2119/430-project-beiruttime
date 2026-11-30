@@ -26,4 +26,5 @@ HTTP 400 rejects malformed input, 403 denies permission, 409 reports stale ident
 and 503 reports unavailability. A response may have independent pending or unavailable
 history. Retry is read only and cannot create a sale. Fixtures are synthetic.
 
-Current identity, organization, listing and released-review connections remain owed.
+Current identity and business facts are read from the identity records.
+The listing history and released-review connections remain owed.

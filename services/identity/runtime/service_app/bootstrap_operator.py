@@ -14,7 +14,6 @@ PERMISSIONS = (
     'identity.demo-mail.read',
     'moderation.review', 'moderation.assign', 'moderation.decide',
     'audit.references.read',
-    'listing-questions.moderate', 'private-inspection.perform', 'disputes.review',
 )
 
 

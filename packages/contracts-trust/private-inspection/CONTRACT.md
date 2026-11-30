@@ -1,43 +1,22 @@
 # Private inspection v1
 
-`v1.py` defines strict immutable schemas for the command, the Orders source Trust reads, and every answer.
-Amounts are integer USD cents.
-Provider instants must include an offset and are normalized to UTC.
-A source is usable from `checked_at` and strictly before `valid_until`.
+`v1.py` defines strict immutable command and current-source schemas. Integer amounts are USD cents. Provider instants must include an offset and are normalized to UTC. A current source is usable at checked_at and strictly before valid_until. Civil appointments, when supplied by custody, use Asia/Beirut; this module never invents an appointment or receipt.
 
-## Served operations (Trust)
+Proposed operations, supplied through the owning service's authenticated boundary:
 
 | Operation | Purpose |
 | --- | --- |
-| GET /v1/private-inspections/assigned?offset=N | The signed-in expert's assignments, with result state and evidence count (`Assigned`) |
-| GET /v1/private-inspections/{subject_id}/workspace | Current command bindings and the expert's evidence references |
-| POST /v1/private-inspections/{subject_id}/evidence | Raw JPEG, PNG or PDF body, at most 5 MB; headers `Idempotency-Key`, `X-Content-SHA256`, `Content-Type`; returns `Evidence` |
-| GET /v1/private-inspections/{subject_id}/evidence/{reference} | The stored (metadata-free) file as `content_base64` and `media_type` |
-| POST /v1/private-inspections/results | Submit `Submit`, at most 16 KiB; returns `Receipt` |
-| GET /v1/private-inspections/operations/{operation_id}?subject_id=... | Recover the same actor's acknowledgement |
-| GET /v1/private-inspections/{subject_id}/current | Current result facts after rechecking authority and every binding (`CurrentResult`) |
-| GET /v1/private-inspections/{subject_id}/return-readiness | Whether the failed watch may go back to the seller |
-| GET /v1/public/private-inspections/watches/{watch_id} | Public watch-page fact (`PublicResult`): a latest passed result only, cacheable for 15 seconds |
+| GET /v1/private-inspections/{subject_id}/workspace | Current private command bindings and authorized reference count; no evidence previews |
+| POST /v1/private-inspections/results | Submit `Submit`, maximum 16 KiB |
+| GET /v1/private-inspections/operations/{operation_id}?subject_id=… | Recover the same actor/organization's durable acknowledgement |
+| GET /v1/private-inspections/{subject_id}/current | Recheck current authority and all source bindings before returning current result facts |
 
-Every private answer is `Cache-Control: no-store`.
-Errors are `{"error": {"code", "message": {"en", "ar"}}}`; codes include `denied`, `not_found`, `prerequisites_required`, `retained_economics_required`, `business_assurance_route`, `stale_revision`, `operation_conflict`, `operational_decision_required`, `evidence_invalid`, `evidence_limit`, `request_limit` and `unavailable`.
+The host supplies authenticated actor and selected organization, never from untrusted body fields. Every read and write checks current identity, record scope, assignment and source. A dependency deadline is 1.2 seconds. Missing, malformed, expired or uncertain facts are unavailable. Authorization failure is denied. A changed source or result revision is stale; refresh and explicitly review before a new operation. Conflicting operation reuse is denied. Lost response retries retain the exact operation and command. An identical retry may recover its historic acknowledgement after a newer result, but that acknowledgement is never current execution permission.
 
-## Orders source
+The current-source provider composes current identity, independence/assignment, exclusive watch commitment, retained exact economics, Orders paid-held readiness and the early signed expert custody receipt. It must not require final buyer handover. All revisions are bound. Evidence references must already be authorized for this exact actor, organization, inspection and watch revision by the evidence provider. Byte uploads are outside this interface; it accepts at most twelve opaque references, never links, previews or file bytes. No evidence references or free-text reasons enter outbox payloads or logs.
 
-Orders composes `OrdersSource` from the assignment, exclusive watch commitment, paid-held payment, the expert's signed custody receipt and the retained economics.
-Trust adds the actor, independence, proof and checklist revisions and the stored evidence references to form `Source`.
-Every recorded result keeps that `Source`, including the Orders order reference Orders reads back.
-The actor comes from Identity, never from a body field; `organization_id` is always null for a private inspection.
+Dealer/brand requests are rejected with an explicit business-assurance route, never a pass. A private pass is only an inspection prerequisite; buyer handover and payout still require their own current Orders/custody/window/hold decisions. Failed and inconclusive results block both. Only failure publishes seller-charge-required and buyer-watch-price-refund-ready facts. Refund readiness is an authorization basis for watch principal only, never confirmation of money or permission to refund fees. Orders remains the sole money authority.
 
-## Results and money
+Failure produces one stable simulated collection operation for the retained 5% commission plus accepted return trip. No payout deduction is invented. Unknown/declined collection blocks return, restricts new private publication and gives support a 24-hour follow-up. It does not block a permitted principal refund. Controlled return additionally requires a current matching confirmed collection and custody instruction bound to the same watch, watch/source/result/assignment revisions and expert receipt. A failure cannot be replaced by a pass through this ordinary operation; further resolution requires a separate reasoned operational decision. Inconclusive may receive a new attributable decision at the current revision.
 
-A business seller is refused with `business_assurance_route`, never passed.
-A pass is only an inspection prerequisite; buyer handover and payout still need their own current Orders decisions.
-Failed and inconclusive results block both.
-Only a failure publishes `trust.seller-charge-required.v1` and `trust.buyer-watch-price-refund-ready.v1`; refund readiness covers the watch price only, never fees.
-Decision 306 = 1: the failure charge is the 5% seller commission only, the return trip is 0 and must be accepted as 0, and the return waits for support.
-A retained sale quote carries no return charge line; Orders reports that as 0 and accepted, and refuses any other amount.
-Return readiness needs a current confirmed collection bound to the same watch, revisions and custody receipt, plus a custody instruction; an unknown collection answers `collection_unavailable`.
-A failure cannot be replaced by an ordinary pass; inconclusive may be followed by a new decision at the current revision.
-The public watch-page fact publishes a pass only; when the latest result is failed or inconclusive it reads as no result.
-Outbox payloads carry ids, state and revision only, with stable event ids; consumers deduplicate and re-read current facts.
+Outbox payloads are minimal private internal facts with stable event IDs. Dispatch and inbox integration belong to the host. Consumers deduplicate event IDs, fetch current facts, and never execute from the event/cache alone. The local durable adapter atomically saves the result, operation acknowledgement and outbox rows; it is not a financial journal. Production persistence and HTTP composition remain with their service owner.
