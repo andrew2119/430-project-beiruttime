@@ -11,7 +11,7 @@ class DraftInput(Contract):
     watch_reference: str = Field(default='',max_length=300)
     scope_intent: str = Field(default='',max_length=1000)
     notes: str = Field(default='',max_length=4000)
-    options: dict[str,str] = Field(default_factory=dict,max_length=5)
+    options: dict[str,str] = Field(default_factory=dict,max_length=6)
     configuration_id: UUID | None = None
     configuration_revision: StrictInt | None = Field(default=None,ge=1,le=2147483647)
 
@@ -24,7 +24,7 @@ class DraftInput(Contract):
     @field_validator('options')
     @classmethod
     def bounded_options(cls,value):
-        if set(value)-{'color','material','movement','dial','sophistication'} or any(len(v)>100 for v in value.values()):
+        if set(value)-{'color','material','movement','dial','sophistication','engraving'} or any(len(v)>100 for v in value.values()):
             raise ValueError('Unknown or oversized option')
         return value
 
