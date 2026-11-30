@@ -6,6 +6,12 @@ The collect and run phases each start in a fresh interpreter with a cleared envi
 The run passes only when both phases exit 0, they see the same tests, every test passes
 its setup, call and teardown, nothing is skipped, deselected or expected to fail, and every
 test the source declares statically was collected.
+A service with a manifest (manifests/<service>.txt, one test id per line) also passes only when
+it collected and passed every id listed there, each with its setup, call and teardown passed,
+and collected no other id from the files the manifest names.
+A service may also pin skips (manifests/<service>.skips.json, a list of {"id", "reason"}): each
+pinned id must be collected, run and skipped once, in its setup or call, with exactly its pinned
+reason, and pass every other phase; a pinned skip never counts as passed, and any other skip fails.
 """
 import ast
 from collections import defaultdict
@@ -24,6 +30,7 @@ from bt_ci import NAMES, ROOT, SHARED, common_environment, database_urls, ids_di
 # These five services carry a migration test that reads the image-only /app/modules path,
 # so it runs in the image stage and is left out of the native profile here.
 IMAGE_ONLY = {'identity', 'catalog', 'auction', 'eligibility', 'service-operations'}
+MANIFESTS = Path(HERE) / 'manifests'
 
 
 def selection(service):
@@ -77,6 +84,7 @@ class Collector:
         self.bad_collection = []
         self.deselected = 0
         self.outcomes = defaultdict(list)
+        self.reasons = {}
 
     def pytest_collectreport(self, report):
         if not report.passed:
@@ -95,7 +103,15 @@ class Collector:
             self.rows.append([item.nodeid, item.path.relative_to(ROOT).as_posix(), cls, name])
 
     def pytest_runtest_logreport(self, report):
-        self.outcomes[report.nodeid].append([report.when, report.outcome])
+        # An expected failure is reported skipped when it fails and passed when it passes; both carry wasxfail,
+        # so neither ever counts as a pass.
+        outcome = 'xfail-' + report.outcome if hasattr(report, 'wasxfail') else report.outcome
+        self.outcomes[report.nodeid].append([report.when, outcome])
+        if outcome == 'skipped':
+            # A skip's longrepr is (path, line, 'Skipped: <reason>').
+            longrepr = report.longrepr
+            self.reasons[report.nodeid] = longrepr[2] if isinstance(longrepr, tuple) and len(longrepr) == 3 \
+                else str(longrepr)
 
 
 def phase(mode, service, work, contracts):
@@ -116,9 +132,64 @@ def phase(mode, service, work, contracts):
     collector = Collector()
     code = int(pytest.main([*options, *map(str, roots)], plugins=[collector]))
     result = dict(exit=code, rows=collector.rows, outcomes=collector.outcomes,
-                  bad_collection=collector.bad_collection, deselected=collector.deselected)
+                  bad_collection=collector.bad_collection, deselected=collector.deselected, reasons=collector.reasons)
     (Path(work) / f'{mode}.json').write_text(json.dumps(result))
     return code
+
+
+def passed_all(outcomes, node):
+    """Whether this test passed its setup, call and teardown, and every phase it reported."""
+    phases = dict(outcomes.get(node, []))
+    return phases.get('setup') == phases.get('call') == phases.get('teardown') == 'passed' \
+        and all(outcome == 'passed' for _, outcome in outcomes.get(node, []))
+
+
+def manifest(service):
+    """The exact test ids this service must collect and pass, or None when it has no manifest."""
+    path = MANIFESTS / f'{service}.txt'
+    if not path.is_file():
+        return None
+    return [line.strip() for line in path.read_text().splitlines() if line.strip() and not line.startswith('#')]
+
+
+def check_manifest(listed, collected, ran, outcomes):
+    """Problems with the manifest's exact membership, and its counts for the report."""
+    ids = set(listed)
+    problems = [] if ids and len(ids) == len(listed) else ['manifest: empty or lists an id twice']
+    absent = sorted(ids - (collected & ran))
+    if absent:
+        problems.append(f'manifest: {len(absent)} ids not collected and run, first {absent[:3]}')
+    failing = sorted(node for node in ids & collected & ran if not passed_all(outcomes, node))
+    if failing:
+        problems.append(f'manifest: {len(failing)} ids not passed, first {failing[:3]}')
+    files = {node.partition('::')[0] for node in ids}
+    extra = sorted(node for node in collected | ran if node.partition('::')[0] in files and node not in ids)
+    if extra:
+        problems.append(f'manifest: {len(extra)} ids from its files not listed, first {extra[:3]}')
+    return problems, dict(manifest=len(ids), manifest_passed=len(ids) - len(absent) - len(failing),
+                          manifest_sha256=ids_digest(ids))
+
+
+def pinned_skips(service):
+    """{test id: reason} for the skips this service pins, and any problem with the pin file itself."""
+    path = MANIFESTS / f'{service}.skips.json'
+    if not path.is_file():
+        return {}, []
+    rows = json.loads(path.read_text())
+    if not (rows and isinstance(rows, list) and all(isinstance(row, dict) and set(row) == {'id', 'reason'}
+                                                    and row['id'] and row['reason'] for row in rows)):
+        return {}, ['pinned skips: not a list of rows, each with exactly a test id and a reason']
+    pins = {row['id']: row['reason'] for row in rows}
+    return pins, [] if len(pins) == len(rows) else ['pinned skips: an id listed twice']
+
+
+def skipped_as_pinned(outcomes, reasons, node, reason):
+    """Whether this test skipped once, in its setup or call, with exactly its pinned reason, passing all else."""
+    phases = outcomes.get(node, [])
+    skipped = [when for when, outcome in phases if outcome == 'skipped']
+    return skipped in (['setup'], ['call']) and dict(phases).get('teardown') == 'passed' \
+        and all(outcome == 'passed' for _, outcome in phases if outcome != 'skipped') \
+        and reasons.get(node, '').removeprefix('Skipped: ') == reason
 
 
 def main(service, report):
@@ -153,22 +224,37 @@ def main(service, report):
     if not collected:
         problems.append('no tests collected')
     outcomes = results.get('run', {}).get('outcomes', {})
-    passed = 0
+    reasons = results.get('run', {}).get('reasons', {})
+    pins, pin_problems = pinned_skips(service)
+    problems += pin_problems
+    passed, skipped = 0, []
     for node in sorted(ran):
-        phases = dict(outcomes.get(node, []))
-        if phases.get('setup') == phases.get('call') == phases.get('teardown') == 'passed' \
-                and all(outcome == 'passed' for _, outcome in outcomes[node]):
+        if node in pins:
+            if skipped_as_pinned(outcomes, reasons, node, pins[node]):
+                skipped.append(node)
+            else:
+                problems.append(f'not skipped as pinned: {node} {outcomes.get(node, [])} {reasons.get(node, "")[:160]}')
+        elif passed_all(outcomes, node):
             passed += 1
         else:
             problems.append(f'not passed: {node} {outcomes.get(node, [])}')
+    unrun = sorted(set(pins) - (collected & ran))
+    if unrun:
+        problems.append(f'pinned skips: {len(unrun)} ids not collected and run, first {unrun[:3]}')
     declared = {(row[1], row[2], row[3]) for row in results.get('collect', {}).get('rows', [])}
     floor = definitions(service)
     missing = sorted(floor - declared)
     if missing:
         problems.append(f'{len(missing)} declared tests not collected, first {missing[:3]}')
-    ok = not problems and passed == len(ran) == len(collected) > 0
+    listed, extra = manifest(service), {}
+    if listed is not None:
+        # A pinned skip is judged above, never as one of the manifest's ids.
+        found, extra = check_manifest(listed, collected - set(pins), ran - set(pins), outcomes)
+        # First, so the report's first problems are always the manifest's.
+        problems[0:0] = found
+    ok = not problems and passed > 0 and passed + len(skipped) == len(ran) == len(collected)
     return write_report(report, service, ok, problems, collected=len(collected), passed=passed, floor=len(floor),
-                        ids_sha256=ids_digest(collected))
+                        ids_sha256=ids_digest(collected), **extra, **({'skipped': skipped} if pins else {}))
 
 
 if __name__ == '__main__':
