@@ -852,7 +852,7 @@ for (const [name, path] of LPAGES) {
         await picture(page, 'L', `${LANDING.toLowerCase()}-${name}`);
         if (name === 'watch' && LANDING === 'L408') {
             facts.profileReads = bad.filter((line) => line.includes('public-profiles'));
-            const link = page.locator('a').filter({hasText: /view seller|seller page|صفحة البائع/i}).first();
+            const link = page.locator('a').filter({hasText: /see this seller|view seller|seller page|صفحة البائع/i}).first();
             facts.sellerLink = await link.getAttribute('href').catch(() => null);
             facts.sellerLinkText = facts.sellerLink ? clip(await link.innerText(), 60) : null;
             if (facts.sellerLink) {
