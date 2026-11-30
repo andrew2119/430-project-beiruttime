@@ -1,0 +1,1 @@
+{"version":1,"id":"L19.fraud-facts","dependencies":["fastapi","asyncpg"],"routes":["routes.py:router"],"migrations":["migrations/L19_0001_fraud_photo_hash.sql"],"migration_dependencies":["L03.listings","L03.media"]}
