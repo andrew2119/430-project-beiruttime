@@ -155,7 +155,7 @@
     box-shadow: var(--ds-shadow-modal);
   }
   .pg-mobile-drawer .pg-rail { inline-size: 100%; block-size: 100%; padding-block-start: 52px; }
-  .pg-mobile-close { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; z-index: 2; }
+  .pg-mobile-close { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; z-index: var(--bt-layer-content); }
   .pg-mobile-drawer :is(button, a) { min-block-size: 44px; }
   .pg-mobile-dock {
     grid-row: 3;

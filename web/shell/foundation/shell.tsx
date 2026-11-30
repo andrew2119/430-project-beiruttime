@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Menu } from 'lucide-react';
-import { Button, DirectionProvider, Sheet, SheetContent, Toaster } from '@beirut-time/ui/foundation';
+import { Button, DirectionProvider, ScrollRegion, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, SheetTrigger, Toaster } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import type { NavEntry } from '@/registry-types';
 import { PageReadProvider } from '@/lib/page-speed/provider';
@@ -104,11 +104,11 @@ function ScopedBrand({locale,accessRevision}: {locale:Locale;accessRevision:numb
 export function FoundationShell({locale,entries,path,children,accessRevision=0}: {locale:Locale;entries:NavEntry[];path:string;children:ReactNode;accessRevision?:number}) {
   const t = SHELL_COPY[locale], content = useRef<HTMLElement|null>(null), previous = useRef(path);
   const [drawer,setDrawer] = useState<string|null>(null), navigating = useRef(false);
-  const topbar = useRef<HTMLElement|null>(null), menuTrigger = useRef<HTMLButtonElement|null>(null);
+  const topbar = useRef<HTMLElement|null>(null), menuTrigger = useRef<HTMLButtonElement|null>(null), escaped = useRef(false);
   const phone = useSyncExternalStore(subscribePhone,isPhone,()=>false);
   const open = phone && drawer === path;
   const attachFrame = useCallback((node:HTMLDivElement|null)=>{if (!node) return;const fit = fitVisualViewport(node), keyboard = watchKeyboard();return ()=>{fit();keyboard();};},[]);
-  const openFrom = useCallback((button:HTMLButtonElement)=>{menuTrigger.current = button;navigating.current = false;setDrawer(path);},[path]);
+  const openFrom = useCallback((button:HTMLButtonElement)=>{menuTrigger.current = button;escaped.current = false;navigating.current = false;setDrawer(path);},[path]);
   /** Closes the drawer once a link inside it is followed. The drawer's frame stays a plain box: the
    * listener sits on the document, so it hears the click last, after the app's own handlers (the
    * link's in-app navigation among them) have run. */
@@ -130,10 +130,13 @@ export function FoundationShell({locale,entries,path,children,accessRevision=0}:
   return <DirectionProvider dir={locale === 'ar' ? 'rtl' : 'ltr'}><div ref={attachFrame} className="bt-shell" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale}>
     <a href="#main-content" className="bt-shell-skip">{t.skip}</a>
     {!phone && <aside className="bt-shell-rail"><ScopedBrand locale={locale} accessRevision={accessRevision}/><ShellNavigation entries={entries} locale={locale} path={path}/><ShellProfile locale={locale} path={path}/></aside>}
-    <header ref={topbar} className="bt-shell-topbar"><Button raised size="icon" aria-label={t.menu} aria-haspopup="dialog" aria-expanded={open} onClick={event=>openFrom(event.currentTarget)}><Menu aria-hidden="true"/></Button><Sheet open={open} onOpenChange={value=>{navigating.current = false;setDrawer(value ? path : null);}}>
-      <SheetContent form="start" title={t.navigation} closeLabel={t.close} className="bt-navigation-sheet" onCloseAutoFocus={event=>{if (navigating.current || drawer != null && drawer !== path) {event.preventDefault();return;}if (menuTrigger.current?.isConnected) {event.preventDefault();menuTrigger.current.focus({preventScroll:true});}}}>
+    <header ref={topbar} className="bt-shell-topbar"><Sheet open={open} onOpenChange={value=>{if (value) {menuTrigger.current = topbar.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]') ?? null;escaped.current = false;}navigating.current = false;setDrawer(value ? path : null);}}><SheetTrigger asChild><Button raised variant="outline" size="icon" aria-label={t.menu}><Menu aria-hidden="true"/></Button></SheetTrigger>
+      <SheetContent form="start" className="bt-navigation-sheet" onEscapeKeyDown={()=>{escaped.current = true;}} onCloseAutoFocus={event=>{if (navigating.current || drawer != null && drawer !== path) {event.preventDefault();return;}if ((escaped.current || menuTrigger.current?.closest('.bt-shell-dock')) && menuTrigger.current?.isConnected) {event.preventDefault();menuTrigger.current.focus({preventScroll:true});}escaped.current = false;}}>
+        <SheetHeader><SheetHeading><SheetTitle>{t.navigation}</SheetTitle></SheetHeading><SheetCloseX label={t.close}/></SheetHeader>
+        <ScrollRegion label={t.navigation} className="bt-surface-body">
         {/* Close after the link's own handler has started the in-app navigation: closing earlier unmounts the link first, and the browser then does a full page load. A click on the brand mark that is still waiting for the person's landing starts no navigation yet, so that close alone hands focus back as any other does; every other link is a page change, even while that wait lasts. */}
         {phone && <div ref={attachDrawer} className="bt-shell-drawer-content"><ScopedBrand locale={locale} accessRevision={accessRevision}/><ShellNavigation entries={entries} locale={locale} path={path}/><ShellProfile locale={locale} path={path}/></div>}
+        </ScrollRegion>
       </SheetContent></Sheet><ScopedBrand locale={locale} accessRevision={accessRevision}/><ShellTopbarAccount locale={locale} path={path}/></header>
     <PageReadProvider key={accessRevision}><main ref={content} id="main-content" className="pg-tray bt-shell-content" tabIndex={-1}><ConnectivityBanner locale={locale}/><ShellUpdates locale={locale}/>{children}<DemoSiteNotice locale={locale}/></main><PageWarmingLoader/></PageReadProvider>
     <ShellDock entries={entries} locale={locale} path={path} open={open} onMenu={openFrom}/>
