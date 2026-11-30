@@ -31,16 +31,19 @@ describe('public disclosures and history controls',()=>{
   for(const locale of ['en','ar'] as const) {
     it(`labels every demonstration result in ${locale}`,()=>{
       const t=locale==='ar'?ar:en;
-      state.demo=true;state.empty=false;
+      state.demo=true;state.empty=false;state.listings=[{...watch(),id:'listing-2'}];
       const views=[createElement(Comparison,{ids:['watch'],remove:()=>{}}),createElement(SellerView,{id:'watch'}),createElement(SimilarWatches,{id:'other',brand:'Sample'})];
       for(const view of views)expect(renderToStaticMarkup(createElement(LocaleContext,{value:locale},view))).toContain(t.demo);
-      state.demo=false;
-      for(const view of views)expect(renderToStaticMarkup(createElement(LocaleContext,{value:locale},view))).not.toContain(t.demo);
+      state.demo=false;state.listings=[{...watch(),id:'listing-2'}];
+      try {
+        for(const view of views)expect(renderToStaticMarkup(createElement(LocaleContext,{value:locale},view))).not.toContain(t.demo);
+      } finally { state.listings=null; }
     });
-    it(`labels seller facts with no available listings in ${locale}`,()=>{
+    it(`shows who sells the watch when the seller has no other listings in ${locale}`,()=>{
       state.demo=true;state.empty=true;
       const html=renderToStaticMarkup(createElement(LocaleContext,{value:locale},createElement(SellerView,{id:'watch'})));
-      expect(html).toContain((locale==='ar'?ar:en).demo);
+      expect(html).toContain((locale==='ar'?ar:en).seller);
+      expect(html).not.toContain((locale==='ar'?ar:en).demo);
       state.empty=false;
     });
     for(const result of ['error','empty'] as const) {
@@ -100,7 +103,7 @@ describe('public disclosures and history controls',()=>{
       expect(html).toContain(locale==='ar'?'سجل مكتمل':'Released record');
       expect(html).not.toContain(locale==='ar'?'Released record':'سجل مكتمل');
       expect(html).toContain('ملاحظة Watch ⌚');
-      expect(html).toContain((locale==='ar'?ar:en).next);
+      expect(html).toContain((locale==='ar'?ar:en).historyNext);
     });
   }
 });
