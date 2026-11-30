@@ -74,7 +74,7 @@ function ListingIndex({
     <PageLayout className="le-page">
       <PageHeader title={t.title} count={t.intro} actions={[
         { id: "dashboard", label: t.dashboard, icon: LayoutDashboard, onSelect: () => router.push(scopedHref(`/${locale}/seller/dashboard`, organization)) },
-        { id: "new", label: busy ? t.working : t.newListing, phoneLabel: locale === "ar" ? "جديد" : "New", icon: Plus, primary: true, busy, onSelect: () => void create() },
+        { id: "new", label: busy ? t.working : t.newListing, icon: Plus, primary: true, busy, onSelect: () => void create() },
       ]} />
       {Boolean(failure || query.error) && (
         <Failure
