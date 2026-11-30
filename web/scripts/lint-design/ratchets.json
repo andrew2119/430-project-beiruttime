@@ -273,9 +273,6 @@
       "web/features/message-photos/view.tsx": {
         "flat-action": 12
       },
-      "web/features/messages/view.tsx": {
-        "flat-action": 17
-      },
       "web/features/minimum-offers/view.tsx": {
         "flat-action": 4
       },

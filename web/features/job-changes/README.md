@@ -11,3 +11,6 @@ Read keys are job-change-operation plus current access fingerprint, business and
 Ready-before-press and data-on-intent warming are deferred to the route owner because private warming requires current scope. Kept answers use the existing root query cache, never as command authority. Content during refresh, first-load-only placeholders and one shared arrival are composed through existing boundaries. Per-page size measurement, first-frame rendering and newer source speed behavior remain unmeasured source-version gaps. No speculative speed claim is made.
 
 Runtime registration and the current review provider are required before this route can serve a connected journey. Unsupported responses show unavailable with the same-reference recovery action. No fixture is loaded by this page. Actual desktop and 390 by 844 geometry, both themes and languages, keyboard/focus, long mixed text and physical phone proof remain required. This single-record route has no list or invented counts; paginated job discovery remains with its existing owner.
+
+The `/business/job-changes` route shows `not-available.tsx` until the server part is connected.
+`view.tsx` and `read.ts` hold the working screen for that time and are not mounted by the route.
