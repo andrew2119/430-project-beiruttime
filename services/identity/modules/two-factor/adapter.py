@@ -9,9 +9,6 @@ from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-COMMAND_SECONDS = 8
-
-
 class PrivateRoute(APIRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
@@ -53,22 +50,16 @@ class CurrentProvider(Protocol):
     async def command(self, request: Request, command: BrowserCommand) -> dict: ...
 
 
-def composed(app):
-    # Run as a package inside the service, the module supplies identity's own provider.
-    if not __package__:
-        return None
-    from .current import provider
-    return provider(app)
-
-
-async def answer(call):
+async def invoke(request, command=None):
+    provider = getattr(request.app.state, 'two_factor_current_provider', None)
     headers = {'Cache-Control': 'no-store', 'Pragma': 'no-cache'}
-    if call is None:
+    if provider is None:
         return JSONResponse({'error': {'code': 'unavailable'}}, status_code=503, headers=headers)
     try:
-        # Covers the password check and the repository's own four second bound against a remote database.
-        async with asyncio.timeout(COMMAND_SECONDS):
-            result = await call()
+        # The provider owns current principal, exact origin, password proof and
+        # source checks; request body never supplies an actor or a session.
+        async with asyncio.timeout(2):
+            result = await (provider.status(request) if command is None else provider.command(request, command))
         return JSONResponse(result, headers=headers)
     except Exception as error:
         code = getattr(error, 'code', 'unavailable')
@@ -77,15 +68,6 @@ async def answer(call):
         if code not in statuses:
             code = 'unavailable'
         return JSONResponse({'error': {'code': code}}, status_code=statuses.get(code, 503), headers=headers)
-
-
-async def invoke(request, command=None):
-    provider = getattr(request.app.state, 'two_factor_current_provider', None) or composed(request.app)
-    if provider is None:
-        return await answer(None)
-    # The provider owns current principal, exact origin, password proof and
-    # source checks; request body never supplies an actor or a session.
-    return await answer(lambda: provider.status(request) if command is None else provider.command(request, command))
 
 
 @router.get('/v1/two-factor')

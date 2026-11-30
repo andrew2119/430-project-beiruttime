@@ -37,9 +37,11 @@
 .discovery-compare-dock { position:sticky; inset-block-end:var(--ds-space-4); z-index:1; }
 .discovery-compare-tray { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--ds-gap-group); font-size:var(--ds-control-text); font-variant-numeric:tabular-nums; }
 .discovery-compare-actions { display:flex; align-items:center; gap:var(--ds-gap-group); }
-.discovery-compare-table { inline-size:100%; min-inline-size:36rem; border-collapse:collapse; font-size:var(--ds-control-text); }
+.discovery-compare-table { --compare-label:8.5rem; inline-size:100%; min-inline-size:36rem; table-layout:fixed; border-collapse:collapse; font-size:var(--ds-control-text); }
+/* A fixed label column keeps the watch columns equal, so a long note never squeezes the labels into broken words. */
+.discovery-compare-table thead th:first-child { inline-size:var(--compare-label); }
 .discovery-compare-table th,.discovery-compare-table td { padding:var(--ds-space-2) var(--ds-space-3); text-align:start; vertical-align:top; border-block-end:1px solid var(--border); overflow-wrap:anywhere; }
-.discovery-compare-table th[scope="row"] { color:var(--muted-foreground); font-weight:var(--ds-weight-strong); }
+.discovery-compare-table th[scope="row"], .discovery-compare-table thead th:first-child { color:var(--muted-foreground); font-weight:var(--ds-weight-strong); overflow-wrap:normal; }
 .discovery-compare-table thead th { display:table-cell; }
 .discovery-compare-table thead th>* + * { margin-inline-start:var(--ds-gap-title); }
 .discovery-compare-table tfoot td { border-block-end:0; }
@@ -112,6 +114,9 @@
  .discovery-phone-only { display:block; }
  .discovery-refine input { font-size:1rem; }
  .discovery-compare-dock { inset-block-end:var(--ds-space-3); }
+ /* Two watches fit side by side on a phone; a third scrolls sideways. */
+ .discovery-compare-table { --compare-label:6rem; min-inline-size:calc(var(--compare-label) + var(--compare-columns, 3) * 6.25rem); }
+ .discovery-compare-table th,.discovery-compare-table td { padding-inline:var(--ds-space-2); }
  .discovery-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .discovery-results-head { flex-direction:column; gap:var(--ds-gap-group); }
  .discovery-detail-grid,.discovery-dashboard-grid { grid-template-columns:minmax(0,1fr); gap:var(--ds-gap-content); }

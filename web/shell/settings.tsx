@@ -41,7 +41,7 @@ export function SettingsPage() {
   const textLink = 'font-semibold text-primary-ink underline underline-offset-4';
   const accountLinks = session ? [{href:`/${locale}/account`,label:ar ? 'إدارة الحساب' : 'Manage account',variant:'outline' as const}]
     : [{href:`/${locale}/account`,label:ar ? 'تسجيل الدخول' : 'Sign in',variant:'default' as const},{href:`/${locale}/account?mode=register`,label:ar ? 'إنشاء حساب' : 'Create account',variant:'outline' as const}];
-  const linkButton = (link: {href:string; label:string; variant:'default'|'outline'}) => <ButtonLink raised key={link.href} prefetch variant={link.variant} href={link.href}>{link.label}</ButtonLink>;
+  const linkButton = (link: {href:string; label:string; variant:'default'|'outline'}) => <ButtonLink key={link.href} prefetch variant={link.variant} href={link.href}>{link.label}</ButtonLink>;
   const accountActions = accountLinks.map(linkButton);
   const sectionLinks = () => sections.map(item => <ButtonLink key={item.id} variant="ghost" href={`#settings-${item.id}`} aria-current={section === item.id ? 'location' : undefined}
     onClick={event => {if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;event.preventDefault();setSection(item.id);document.getElementById(`settings-${item.id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});}}>{item.label}</ButtonLink>);
@@ -52,7 +52,7 @@ export function SettingsPage() {
         setSection(id);
         document.getElementById(`settings-${id}`)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
       }}/></div>}
-      actions={<ButtonLink raised prefetch variant="outline" href={`/${locale}/watches`}>{ar ? 'العودة إلى الساعات' : 'Back to watches'}</ButtonLink>}/>
+      actions={<ButtonLink prefetch variant="outline" href={`/${locale}/watches`}>{ar ? 'العودة إلى الساعات' : 'Back to watches'}</ButtonLink>}/>
     <PageBody><AnswerArrival view="settings"><div className="bt-settings-layout">
       <aside className="bt-settings-index"><Card><nav aria-label={sectionLabel}>{sectionLinks()}</nav></Card></aside>
       <div className="bt-page-example-stack">
@@ -65,7 +65,6 @@ export function SettingsPage() {
       <section id="settings-security"><Card className="grid gap-3"><h2 className="bt-heading">{security}</h2>
         <p className="bt-text"><Link className={textLink} href={`/${locale}/account/security`}>{ar ? 'تسجيل الدخول بخطوتين' : 'Two-factor sign-in'}</Link></p>
         <p className="bt-text">{linkButton({href:`/${locale}/account#change-password`,label:ar ? 'تغيير كلمة المرور' : 'Change password',variant:'outline'})}</p>
-        <p className="bt-text"><Link className={textLink} href={`/${locale}/account/data`}>{ar ? 'بياناتك: التنزيل أو الحذف' : 'Your data: download or delete'}</Link></p>
       </Card></section>
       <section id="settings-language"><Card className="grid gap-3"><h2 className="bt-heading">{language}</h2>
         <Segmented label={language} value={locale} locale={locale} onValueChange={next => {if (next === 'en' || next === 'ar') changeLocale(next);}}

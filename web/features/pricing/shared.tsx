@@ -28,8 +28,8 @@ export function PrivateGate({children,next,purpose}:{children:ReactNode;next:str
   if(state==='unavailable') return <State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button raised variant="outline" onClick={()=>void refreshSession().catch(()=>null)}>{t.retry}</Button></State>;
   return <SignInWall next={next} purpose={purpose}/>;
 }
-export type WallPurpose='prices'|'buying'|'offers'|'quotes'|'consent'|'seller'|'requests'|'security'|'data';
-const wallBody={prices:'wallPrices',buying:'wallBuying',offers:'wallOffers',quotes:'wallQuotes',consent:'wallConsent',seller:'wallSeller',requests:'wallRequests',security:'wallSecurity',data:'wallData'} as const;
+export type WallPurpose='prices'|'buying'|'offers'|'quotes'|'consent'|'seller'|'requests';
+const wallBody={prices:'wallPrices',buying:'wallBuying',offers:'wallOffers',quotes:'wallQuotes',consent:'wallConsent',seller:'wallSeller',requests:'wallRequests'} as const;
 const listingId=/^[A-Za-z0-9_-]{1,64}$/;
 type WallWatch={name:string;price:string|null;photo:{url:string;alt:string}|null};
 /** The one sign-in wall. It names the chosen watch when there is one, says the account is free,

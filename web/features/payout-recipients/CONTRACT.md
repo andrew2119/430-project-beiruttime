@@ -1,46 +1,15 @@
 # Recipient page connection
 
-The page uses the shared page composition (`PageFrame`, `PageHeader`, `PageBody`) and the shared foundation controls.
-It serves only the signed-in private seller's own personal recipient.
-A dealer or brand session, a business scope or a denied read shows the denied state; business recipients are not open.
-No recipient, code, password, proof or operation is written to browser storage.
-Locale changes keep the mounted form; access fingerprint changes remount it, and an access change clears every private value at once.
+The page uses the existing shell and shared controls. It reads the private current-operation adapter and shows unavailable with disabled submission when it is not registered. No recipient, proof or operation is written to browser storage. Locale changes retain the mounted form; access fingerprint changes remount it.
 
-## Current read
+Required connection: current private read, POST change and operation lookup defined by the v1 contract. The read key must contain current access fingerprint and subject/organization. Private answers must clear immediately on access change. Private warming and retention use the scoped read below. Shared navigation connection and measurements remain deferred.
 
-The read is defined once in `read.ts` as `recipientRead` and mounted with the shared `usePageRead`.
-Its key is `['payout-recipients-v1', access fingerprint, subject, selected organization]`; language is intentionally absent.
-It is `open-only`: hovering or focusing a link never asks for it, and it is read only when this page opens.
-Its freshness is zero, so a kept answer is shown while the page asks again and is replaced by the current one.
-Answers are checked against the schema, the subject and the organization before they are kept.
-A kept answer never authorizes a change; orders rechecks authority on every command.
+Save consumes current revision and method selection and retains one stable operation reference across pending lookup and language changes. Responses are checked against the operation and private scope. Identity proof must be collected by the protected identity flow; this page never collects payment credentials.
 
-## Changing the recipient
+The current read is defined once in read.ts. Its key is [payout-recipients, access fingerprint, subject, selected organization]; language is intentionally absent. The existing root cache holds only read results in memory for five minutes, with a 30-second freshness window and no retries. Proof, drafts and operation bodies remain component memory only. Access change cancels and clears the root cache; authenticated requests fence late responses. Denied reads replace retained results, and command denials remove them. Commands always recheck authority on the server; a retained answer never authorizes a change.
 
-A change takes two steps.
+Warming handoff: the navigation steward must call warmRecipient with the existing root client and current scope on keyboard focus, pointer intent or touch intent, and prefetch /seller/payout-recipient through the existing router. The same read definition serves warming and page entry, deduplicating concurrent reads. No private read occurs without the current scope. Shared navigation registration is outside this lease and remains deferred.
 
-1. Details: the seller picks a method and enters a reference. Only test references starting with `synthetic_` are accepted for now; the form says so.
-   Continuing creates one operation reference, computes the change's record value in `change.ts` and reads the current second-factor status.
-   If the second factor is not enabled, the page says so and links to account security; no change is sent.
-2. Verify: the shared `SensitiveProofForm` asks for the current password and a fresh authenticator or recovery code.
-   Identity issues a single-use proof bound to the seller, the session, the `seller_payout` action, the record value and the recipient revision being replaced.
-   The page then sends the change with that proof once.
+The six methods are: route code ready before press (navigation handoff); data on intent (exported warmRecipient); retained answers between visits (root cache); content during refresh (retained current result); first-load-only loading state (no cached answer); and one arrival transition (existing shell boundary, no additional page animation). A warm or retained successful answer supplies the first content frame; a cold entry shows loading and an unavailable response offers reload. Size, timing, shared navigation and first-frame measurements remain deferred, as do the separate browser and phone matrix. No measured speed or complete phone result is claimed.
 
-Orders checks the revision before spending the proof, so a stale page keeps its code.
-It then consumes the proof at identity exactly once and only then writes the new version.
-A change without a proof, with a used or expired proof, or with a proof for another change is refused with `verification_required`, and the page asks for a fresh code.
-
-The operation reference and its exact body stay in component memory until the change is settled.
-When the answer is uncertain, the page offers to check the same change again: it looks the operation up first and sends the same body again only if nothing was saved.
-A saved answer must carry the operation reference and the revision after the one it replaced; it is shown as the current recipient straight away and the shared read is asked again.
-
-## Delivery methods
-
-- Route readiness belongs to the root destination owner; this page adds no private prefetch.
-- Intent warming is off for this private read.
-- Kept answers use the root access-partitioned memory and are replaced as soon as the page asks again.
-- Refresh keeps the current answer visible; the reload action asks again.
-- Loading appears only before the first answer; an unavailable read offers reload.
-- No arrival animation or speed claim is added.
-
-Size, timing and first-frame measurements, and the browser and phone matrix, remain owed.
+The delivery declaration names the private read page. The shared PageFrame and usePageRead exports are absent on this input; page-boundary.ts temporarily delegates to the existing shared PageLayout and recipientRead definition without adding a shell or cache. Replacement with the shared exports and the page-rule check remain deferred until that foundation is available.

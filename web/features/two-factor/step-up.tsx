@@ -5,7 +5,6 @@ import type { SensitiveAction } from '@contracts/contracts-identity/two-factor/c
 import { useLocale } from '@/shell/locale-context';
 import { useSession } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
-import '../identity/rebuilt.css';
 import { COPY } from './copy';
 import { submitFactor, type FactorCommand } from './transport';
 
@@ -22,7 +21,7 @@ export function SensitiveProofForm(props: Props) {
 }
 function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string}) {
   const locale = useLocale(), t = COPY[locale];
-  const [password, setPassword] = useState(''), [code, setCode] = useState(''), [busy, setBusy] = useState(false);
+  const [code, setCode] = useState(''), [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<FactorCommand | null>(null);
   const [message, setMessage] = useState<keyof typeof COPY.en | null>(null);
   const flight = useRef(false), live = useRef(true);
@@ -33,7 +32,7 @@ function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string})
     if (denied || flight.current || message === 'verified') return;
     const command: FactorCommand = pending ?? {
       schema_version: 1, operation_id: crypto.randomUUID(), kind: 'prove',
-      expected_revision: scope.factor_revision, proof: code, current_password: password, action: scope.action,
+      expected_revision: scope.factor_revision, proof: code, action: scope.action,
       record_id: scope.record_id, record_revision: scope.record_revision, organization_id: scope.organization_id,
     };
     flight.current = true; setBusy(true); setPending(command); setMessage(null);
@@ -41,14 +40,14 @@ function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string})
       const result = await submitFactor(command, fingerprint);
       if (!live.current) return;
       if (result.state === 'proved' && result.proof_id && result.expires_at) {
-        setPassword(''); setCode(''); setPending(null); setMessage('verified');
+        setCode(''); setPending(null); setMessage('verified');
         onProof({proof_id: result.proof_id, expires_at: result.expires_at, revision: result.revision});
       } else setMessage('pending');
     } catch (error) {
       if (!live.current) return;
       if (error instanceof ApiError && [401,403].includes(error.status)) {
         live.current = false;
-        setPassword(''); setCode(''); setPending(null); setMessage(null); setBusy(false); setDenied(true);
+        setCode(''); setPending(null); setMessage(null); setBusy(false); setDenied(true);
       } else if (error instanceof ApiError && [409,422,429].includes(error.status)) {
         if (error.status !== 429) setPending(null);
         setMessage(error.status === 409 ? 'stale' : error.status === 422 ? 'invalid' : error.status === 429 ? 'limited' : 'denied');
@@ -56,10 +55,9 @@ function ProofForm({scope, onProof, fingerprint}: Props & {fingerprint: string})
     } finally {flight.current = false; if (live.current) setBusy(false);}
   }
   if (denied) return <State kind="error" title={t.prove} body={t.denied}/>;
-  return <form className="account-form" onSubmit={event=>void send(event)}>
-    <Input label={t.password} value={password} onValueChange={setPassword} type="password" autoComplete="current-password" required disabled={busy || !!pending || message === 'verified'}/>
+  return <form onSubmit={event=>void send(event)}>
     <Input label={t.code} value={code} onValueChange={setCode} autoComplete="one-time-code" required disabled={busy || !!pending || message === 'verified'}/>
     {message && <p role="status">{t[message]}</p>}
-    <div className="account-actions"><Button raised type="submit" busy={busy} disabled={message === 'verified'}>{pending ? t.retry : t.prove}</Button></div>
+    <Button type="submit" busy={busy} disabled={message === 'verified'}>{pending ? t.retry : t.prove}</Button>
   </form>;
 }
