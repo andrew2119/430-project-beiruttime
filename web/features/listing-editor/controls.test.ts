@@ -6,16 +6,16 @@ import { HeaderTabs, Select } from '@beirut-time/ui';
 import { ListingSkeleton } from './row-skeleton';
 
 describe("Shared seller controls", () => {
-  it.each(["Watch details", "تفاصيل الساعة"])('keeps the translated "%s" tab and locked Pane anatomy', label => {
+  it.each(["Watch details", "تفاصيل الساعة"])('keeps the translated "%s" switch as one in-place choice', label => {
     const html = renderToStaticMarkup(createElement(HeaderTabs, {
       items: [{ id: "facts", label, icon: ClipboardList }, { id: "review", label: "Review", icon: ClipboardList }],
       value: "facts", onChange: () => {}, label,
     }));
-    expect(html).toContain('data-look="pane"');
-    expect(html).toContain('role="tablist"');
-    expect(html).toContain('role="tab" aria-selected="true"');
-    expect(html).toContain('role="tab" aria-selected="false"');
-    expect(html).toContain('hx-tabs-rulerbox');
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain('bt-header-switch');
+    expect(html).toContain('role="radio" aria-checked="true"');
+    expect(html).toContain('role="radio" aria-checked="false"');
+    expect(html).not.toContain('role="tablist"');
     expect(html).toContain(label);
   });
   it("reserves the source cover geometry while announcing loading once", () => {

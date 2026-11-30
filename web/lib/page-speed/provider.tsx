@@ -5,10 +5,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useAccessContext } from '@/shell/access-context';
 import type { ReadScope } from './scope';
 import { pageReadMemory } from './memory';
+import { LoadRetryingScope } from './retrying';
 const Scope = createContext<ReadScope|null>(null);
 function ScopedReads({scopeKey,children}: {scopeKey:string;children:ReactNode}) {
   const [scope] = useState(()=>pageReadMemory(scopeKey));
-  return <Scope value={scope}><QueryClientProvider client={scope.client}>{children}</QueryClientProvider></Scope>;
+  return <Scope value={scope}><QueryClientProvider client={scope.client}><LoadRetryingScope cache={scope.client.getQueryCache()}>{children}</LoadRetryingScope></QueryClientProvider></Scope>;
 }
 /** Identity/access alone replaces this cache. Locale and route never key it.
  * Live Sprint 1 providers and their clocks are untouched above the boundary. */
