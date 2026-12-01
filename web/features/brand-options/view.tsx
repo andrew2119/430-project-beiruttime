@@ -49,7 +49,7 @@ export default function BrandOptions(initial: InitialState) {
   // Remount all local private state at the same synchronous identity boundary as query state.
   return <Configurator key={fingerprint ?? 'public'} fingerprint={fingerprint}
     identityPending={!session&&sessionState==='restoring'} identityError={!session&&sessionState==='unavailable'}
-    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} {...initial} />;
+    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} initialBrand={initial.initialBrand} initialConfiguration={initial.initialConfiguration} initialBase={initial.initialBase} initialCaliber={initial.initialCaliber} />;
 }
 
 type IdentityState = {fingerprint:string|null;identityPending:boolean;identityError:boolean;retryIdentity:()=>void};
@@ -179,7 +179,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   </State></div>:null;
   // One column puts the part tabs right under the watch, before the pickers; two columns keep them in the card under the pickers.
   // Each place renders its own copy and the other is display:none, so reading and keyboard order always follow what is seen.
-  const categories=(place:'stacked'|'wide')=><div className={`bo-categories bo-categories-${place}`} inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>;
+  const categories=(place:'stacked'|'wide')=><div className={place==='stacked'?'bo-categories bo-categories-stacked':'bo-categories bo-categories-wide'} inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>;
   // With no brand to choose and no saved design, the form below would have nothing to work with.
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   return <PageLayout className="bo-page">

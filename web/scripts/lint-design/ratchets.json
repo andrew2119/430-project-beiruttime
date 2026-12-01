@@ -39,6 +39,9 @@
       },
       "web/features/listing-editor/editor.tsx": {
         "root-import": 1
+      },
+      "web/shell/page-header.tsx": {
+        "root-import": 1
       }
     }
   }
