@@ -137,12 +137,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(buyer)/buyer/auctions/[listingId]/page.tsx": {
-    "sha256": "2164f43e4ccf601147cd38f936119caec704ff1d7bb40a680bb472ae779633ce",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(buyer)/buyer/page.tsx": {
     "sha256": "96a497b65ae11c539b0d0555a41f1acbca1cbf358b475e0b19ba3e6acdec8974",
     "counts": {

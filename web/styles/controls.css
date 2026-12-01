@@ -23,6 +23,9 @@
   scrollbar-width: none;
 }
 .ui-filter-chips::-webkit-scrollbar { display: none; }
+/* The shared segmented row hides its scrollbar the same way: scrollbar-width alone
+   misses Safari before 18.2 and Chrome before 121, which this app still supports. */
+:where(.bt-segmented)::-webkit-scrollbar { display: none; }
 /* No fade mask: the chips line scrolls sideways and the next chip peeking
    out says so. */
 .ui-filter-chips > .pg-list-item { flex: 0 0 auto; }

@@ -5,8 +5,7 @@ import { PageLoading } from '@/shell/foundation/page';
 import FitMeasurement from '@/features/fit-measurement/view';
 import { pageCopy } from '@/features/fit-measurement/copy';
 export async function generateMetadata():Promise<Metadata> {
-  const locale=await getLocale();
-  return {title:{absolute:`${pageCopy(locale,true).title} · ${locale==='ar'?'بيروت تايم':'Beirut Time'}`},robots:{index:false,follow:false}};
+  return {title:{absolute:(await getLocale())==='ar'?'إضافة وصلات للسوار · بيروت تايم':'Add bracelet links · Beirut Time'},robots:{index:false,follow:false}};
 }
 export default async function Page() {
   const locale=await getLocale();

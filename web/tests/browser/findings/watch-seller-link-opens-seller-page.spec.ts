@@ -3,10 +3,12 @@ import { listing, openWatches, serveCatalog } from '../fixtures/catalog';
 import { serveSellerPage } from '../fixtures/seller-page';
 import en from '../../../features/discovery/en.json';
 import ar from '../../../features/discovery/ar.json';
+import { copy as follows } from '../../../features/seller-follows/copy';
 
 /**
  * A shop's seller page is published under the business on some records and under the account that listed the watch
- * on others; the other address answers "This seller has no public page". The watch's link opens the one that exists.
+ * on others; the other address answers "This seller has no public page". The watch's link opens the one that exists,
+ * named in the words every seller link on the site uses, at the bare seller address with nothing after it.
  */
 const PERSON = '27fe364e-a31a-5e87-bd1b-5849dd4a217c', SHOP = '5a39864f-1ad9-5383-9a7b-d4f2e2425f0e';
 const NAME = 'Hamra Time House';
@@ -35,12 +37,17 @@ for (const [locale, t] of [['en', en], ['ar', ar]] as const) {
         const link = panel.getByRole('link', { name: t.seeSeller });
         if (!opens) return expect(link).toHaveCount(0);
         await expect(link).toHaveAttribute('href', `/${locale}/sellers/${opens}`);
+        await expect(link).toHaveText(follows[locale].view);
         if (!file) return;
         await link.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/shots/${info.project.name}/seller-link-${file}-watch-${locale}-${size}.png` });
         await link.click();
         await expect(page).toHaveURL(new RegExp(`/${locale}/sellers/${opens}`));
         if (seller.kind === 'dealer') await expect(page.locator('#main-content').getByText(NAME).first()).toBeVisible();
+        // The seller page settles its read before this check, so an address it rewrote would show here.
+        await page.waitForLoadState('networkidle');
+        const address = new URL(page.url());
+        expect(`${address.pathname}${address.search}`, 'the seller address carries nothing after it').toBe(`/${locale}/sellers/${opens}`);
         await page.screenshot({ path: `test-results/shots/${info.project.name}/seller-link-${file}-page-${locale}-${size}.png`, fullPage: true });
       });
     }

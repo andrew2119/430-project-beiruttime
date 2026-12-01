@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { AnimatedList, Badge, Button, Card, State, WatchImage, formatAmount, formatCount, formatNumber } from '@beirut-time/ui/foundation';
+import { AnimatedList, Badge, Button, Card, State, WatchImage, formatAmount, formatCount, formatNumber, Figure } from '@beirut-time/ui/foundation';
 import { readMotionToken } from '@beirut-time/ui/motion';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { ReviewDataMode } from '../../tests/fixtures/worst-case';
@@ -9,7 +9,7 @@ import { ComponentCase } from './case';
 import type { BoardCopy } from './copy';
 import { boardData, pageOf, type BoardLocale } from './model';
 function WatchExample({item,locale,copy}: {item:WatchSummary;locale:BoardLocale;copy:BoardCopy}) {
-  return <Card className="bt-board-watch"><WatchImage src={item.thumbnail?.url} alt={(locale === 'ar' ? item.thumbnail?.alt_ar : item.thumbnail?.alt) || copy.imagePlaceholder}/><div className="bt-board-stack"><h3 className="bt-heading">{item.title}</h3><p className="bt-text">{item.brand} · {item.model}</p><p className="bt-text">{item.location}</p><bdi className="bt-number" dir="ltr">{formatAmount(item.price?.amount,locale,item.price?.currency ?? '',copy.missing)}</bdi><Badge>{copy.demoBadge}</Badge></div></Card>;
+  return <Card className="bt-board-watch"><WatchImage src={item.thumbnail?.url} alt={(locale === 'ar' ? item.thumbnail?.alt_ar : item.thumbnail?.alt) || copy.imagePlaceholder}/><div className="bt-board-stack"><h3 className="bt-heading">{item.title}</h3><p className="bt-text">{item.brand} · {item.model}</p><p className="bt-text">{item.location}</p><Figure className="bt-number">{formatAmount(item.price?.amount,locale,item.price?.currency ?? '',copy.missing)}</Figure><Badge>{copy.demoBadge}</Badge></div></Card>;
 }
 type LiveRow = {id:string;label:string};
 function LiveRows({copy,locale,scope}: {copy:BoardCopy;locale:BoardLocale;scope:string}) {
