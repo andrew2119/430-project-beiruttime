@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Deal } from '@/features/live-deals/tracking';
 import type { LabAction } from './signal';
-import type { LabStep, SampleSeat } from './types';
+import { guest, type LabStep, type SampleSeat } from './types';
 
 /** Tour progress lives in this browser's local storage, so every sample tab of one browser
  * shares it: a tick in the seller's tab shows in the buyer's tab through the storage event.
@@ -101,9 +101,10 @@ export function barePath(pathname: string): string {
 }
 
 /** Whether this tab may tick a step: a sample tab ticks only the steps of its own person,
- * and an ordinary tab (the presenter's) ticks any. */
+ * and an ordinary tab (the presenter's) ticks any. A step with no sign-in ticks in any tab. */
 export function seatFits(step: LabStep, held: SampleSeat | null): boolean {
-  return held === null || (held.set === step.sample.set && held.role === step.sample.role);
+  const want = step.sample;
+  return held === null || want === guest || (held.set === want.set && held.role === want.role);
 }
 
 /** Whether reaching this page does the step. */
