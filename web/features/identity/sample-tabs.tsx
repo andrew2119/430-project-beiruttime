@@ -32,8 +32,9 @@ export default function SampleTabsView() {
     const bare = !window.location.hash;
     if (!bare) window.history.replaceState(null, '', window.location.pathname);
     if (set && role) holdSampleTab(set, role, key);
-    // The kit link is the one demo link: its key goes to the Lab, so every step button works.
-    else if (key) keepLabKey(key);
+    // Any demo link with the kit key (the kit link or a role link from it) gives the key to the
+    // Lab, so every step button works even in a browser that never opened the kit link.
+    if (key) keepLabKey(key);
     // A reload finds no fragment: a tab still holding its key has not signed in, so it tries again.
     const held = bare ? heldSampleTab() : null;
     const tab = set && role ? { set, role, key, next } : held?.key ? { ...held, next: null } : null;

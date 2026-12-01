@@ -3,7 +3,8 @@ import { samplePagePath, sampleTab } from '@/features/identity/sample-accounts';
 import { demoLabOn } from './demo-lab';
 import { keepLabKey, readLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, type SeatPlace } from './seats';
-import { barePath, currentStep, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, tick } from './progress';
+import { barePath, currentStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick } from './progress';
+import { tourIds } from './tour-ids';
 import { reviewItems, tourSteps } from './tour';
 import type { LabStep } from './types';
 import auctionAr from '@/features/auction-management/ar.json';
@@ -46,9 +47,33 @@ describe('tour progress', () => {
     expect(currentStep(steps, readProgress())?.id).toBe('two');
     expect(sent).toContain('bt:lab-progress');
     setHidden(true);
-    expect(readProgress()).toEqual({ done: ['one'], hidden: true });
+    expect(readProgress()).toEqual({ done: ['one'], hidden: true, order: null });
     restart();
-    expect(readProgress()).toEqual({ done: [], hidden: false });
+    expect(readProgress()).toEqual({ done: [], hidden: false, order: null });
+  });
+  it('keeps the order the tour made and opens it as the shop that sold it', () => {
+    const order = '0b7e5d1c-4a3f-4e2b-9c8d-7f6a5b4c3d2e';
+    const buy: LabStep = { ...step('buy', { kind: 'route', path: '/orders/', prefix: true, keepsOrder: true }), path: '/watches/w' };
+    const shop: LabStep = { ...step('shop', { kind: 'route', path: '/orders/', prefix: true }, 'staff'), path: '/orders', tourOrder: { organization: 'org 1' } };
+    expect(stepPath(shop, readProgress())).toBe('/orders');
+    expect(orderOf(buy, '/orders/not-an-order')).toBeNull();
+    expect(orderOf(shop, `/orders/${order}`)).toBeNull();
+    tick([buy, shop], 'buy', orderOf(buy, `/orders/${order}`));
+    expect(readProgress()).toEqual({ done: ['buy'], hidden: false, order });
+    expect(stepPath(shop, readProgress())).toBe(`/orders/${order}?organization_id=org%201`);
+    expect(samplePagePath(stepPath(shop, readProgress()))).not.toBeNull();
+    restart();
+    expect(readProgress().order).toBeNull();
+    stored.set('bt-lab-progress', JSON.stringify({ done: [], order: '../../admin' }));
+    expect(readProgress().order).toBeNull();
+  });
+  it('sends the shop step to the paid order the tour made, as the demo staff business', () => {
+    const buyNow = tourSteps.find(entry => entry.id === 'buy-now');
+    const shop = tourSteps.find(entry => entry.id === 'shop-sees-order');
+    expect(buyNow?.done).toMatchObject({ kind: 'route', path: '/orders/', keepsOrder: true });
+    expect(shop?.tourOrder).toEqual({ organization: tourIds.staffBusiness });
+    expect(shop?.path).not.toBe('/business');
+    expect(reviewItems.find(entry => entry.id === 'shop-handover')?.tourOrder).toEqual({ organization: tourIds.staffBusiness });
   });
   it('reads damaged storage as a fresh tour', () => {
     for (const raw of ['{', 'null', '[]', '{"done":"one"}', '{"done":[1,"one"]}']) {
@@ -123,11 +148,12 @@ describe('tour content', () => {
 
 describe('the demo link', () => {
   const read = async (path: string) => (await import('node:fs')).readFileSync(new URL(path, import.meta.url), 'utf8');
-  it('hands the kit key to the Lab and strips the fragment from the address bar at once', async () => {
+  it('hands the kit key to the Lab from the kit link and from a role link, and strips the fragment from the address bar at once', async () => {
     const kit = await read('../identity/sample-tabs.tsx');
     const effect = kit.slice(kit.indexOf('useLayoutEffect(() => {'), kit.indexOf('}, []);', kit.indexOf('useLayoutEffect(() => {')));
     expect(effect).toContain("window.history.replaceState(null, '', window.location.pathname)");
-    expect(effect).toMatch(/if \(set && role\) holdSampleTab\(set, role, key\);\s*(\/\/.*\s*)?else if \(key\) keepLabKey\(key\);/);
+    expect(effect).toMatch(/if \(set && role\) holdSampleTab\(set, role, key\);\s*(\/\/.*\s*)*if \(key\) keepLabKey\(key\);/);
+    expect(effect).not.toContain('else if (key) keepLabKey');
     expect(effect.indexOf('replaceState')).toBeLessThan(effect.indexOf('keepLabKey'));
   });
   it('renders no key input: the key arrives with the link, nothing is typed or pasted', async () => {

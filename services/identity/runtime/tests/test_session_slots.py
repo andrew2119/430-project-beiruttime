@@ -8,9 +8,10 @@ public registration can never make one. In a build without the seed's ownership 
 (bt_runtime.demo_seed.account_owner, seed round 4) a stand-in answers it from what each test
 seeded, and the cases that need the seed's real record skip. The Operator link's account is a
 stand-in registered here and made the first platform operator on this test's own throwaway
-database, never the demo environment's own operator account or any of its values. The
-Operator link's fixed cutoff is moved to a few hours ahead for each test, so these tests mean
-the same on any date; test_session_slot_rules.py pins its real value.
+database, never the demo environment's own operator account or any of its values. The latest
+end time the switch accepts is moved to a week ahead and the Operator link's fixed cutoff to a
+few hours ahead for each test, so these tests mean the same on any date;
+test_session_slot_rules.py pins their real value.
 """
 import hashlib
 import secrets
@@ -73,7 +74,9 @@ def sample(monkeypatch):
 
 @pytest.fixture
 def cutoff(monkeypatch):
-    """The Operator link's cutoff for one test: three hours ahead, past the default end time; a test may move it."""
+    """For one test: the latest end time a week ahead, and the Operator link's cutoff three hours
+    ahead, past the default end time; a test may move either."""
+    monkeypatch.setattr(session_slots, 'DEMO_ENTRY_CEILING', datetime.now(timezone.utc) + timedelta(days=7))
     monkeypatch.setattr(session_slots, 'OPERATOR_LINK_CUTOFF', datetime.now(timezone.utc) + timedelta(hours=3))
 
 
@@ -315,7 +318,7 @@ def power(body):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('setting', ['unset', 'until-only', 'key-only', 'past', 'beyond-a-day', 'no-zone', 'bad-digest'])
+@pytest.mark.parametrize('setting', ['unset', 'until-only', 'key-only', 'past', 'beyond-the-latest', 'no-zone', 'bad-digest'])
 async def test_switch_off_answers_404_and_creates_nothing(environment, sample, monkeypatch, setting):
     app, client = environment
     await seeded(app, sample, 'buyer')
@@ -326,7 +329,7 @@ async def test_switch_off_answers_404_and_creates_nothing(environment, sample, m
     values = {
         'unset': {}, 'until-only': {'BT_DEMO_ENTRY_UNTIL': soon}, 'key-only': {'BT_DEMO_ENTRY_KEY_SHA256': digest},
         'past': {'BT_DEMO_ENTRY_UNTIL': (now - timedelta(minutes=1)).isoformat(), 'BT_DEMO_ENTRY_KEY_SHA256': digest},
-        'beyond-a-day': {'BT_DEMO_ENTRY_UNTIL': (now + timedelta(hours=25)).isoformat(), 'BT_DEMO_ENTRY_KEY_SHA256': digest},
+        'beyond-the-latest': {'BT_DEMO_ENTRY_UNTIL': (session_slots.DEMO_ENTRY_CEILING + timedelta(minutes=1)).isoformat(), 'BT_DEMO_ENTRY_KEY_SHA256': digest},
         'no-zone': {'BT_DEMO_ENTRY_UNTIL': (now + timedelta(hours=1)).replace(tzinfo=None).isoformat(), 'BT_DEMO_ENTRY_KEY_SHA256': digest},
         'bad-digest': {'BT_DEMO_ENTRY_UNTIL': soon, 'BT_DEMO_ENTRY_KEY_SHA256': 'not-a-digest'},
     }[setting]
@@ -388,6 +391,26 @@ async def test_a_link_access_token_never_outlives_the_demo_end_time(environment,
     # An ordinary sign-in keeps its usual five minutes.
     ordinary = await outsider(client)
     assert ordinary.json()['expires_in'] > 290
+
+
+@pytest.mark.asyncio
+async def test_an_end_time_days_ahead_keeps_every_link_on_until_it(environment, sample, monkeypatch):
+    """The captain's 1 Dec ruling: one end time set on Tuesday keeps the sample links and the
+    Operator link on for days, up to the end of Sunday in Beirut, not only for one day."""
+    app, client = environment
+    await seeded(app, sample, 'buyer')
+    await standin_operator(app, client, monkeypatch)
+    until = datetime.now(timezone.utc) + timedelta(days=3)
+    # The Operator link's cutoff is the same end of Sunday as every link's, so it is past this end time.
+    monkeypatch.setattr(session_slots, 'OPERATOR_LINK_CUTOFF', until + timedelta(hours=1))
+    key, _ = switch_on(monkeypatch, until=until)
+    buyer, operator = await enter(client, 'buyer', key), await enter(client, 'operator', key)
+    assert buyer.status_code == operator.status_code == 200, (buyer.text, operator.text)
+    async with app.state.pool.acquire() as tx:
+        ends = [await tx.fetchval('SELECT expires_at FROM identity_sessions WHERE id=$1', session_id(response))
+                for response in (buyer, operator)]
+    assert all(datetime.now(timezone.utc) + timedelta(days=2) < end <= until for end in ends)
+    assert await principal(client, buyer) == await principal(client, operator) == 200
 
 
 @pytest.mark.asyncio
@@ -1045,15 +1068,16 @@ async def test_the_operator_link_refuses_plainly_and_changes_nothing(environment
 
 @pytest.mark.asyncio
 async def test_the_operator_link_ends_at_its_fixed_cutoff_whatever_the_end_time(environment, sample, monkeypatch):
-    """The demo Operator link is for Tuesday 1 December only (ruling 252): no end time carries an
-    Operator link session past the cutoff, and after it no Operator link opens or keeps working.
-    The sample links keep the switch's own end time."""
+    """The demo Operator link stays on through Sunday 6 December at the latest (the captain's 1 Dec
+    ruling). The switch already refuses a later end time; on its own as well, no end time carries
+    an Operator link session past the cutoff, and after it no Operator link opens or keeps working.
+    Here the cutoff is moved ahead of the end time, so the sample links keep the switch's own."""
     app, client = environment
     await seeded(app, sample, 'buyer')
     await standin_operator(app, client, monkeypatch)
     cutoff = datetime.now(timezone.utc) + timedelta(seconds=90)
     monkeypatch.setattr(session_slots, 'OPERATOR_LINK_CUTOFF', cutoff)
-    key, until = switch_on(monkeypatch)  # two hours ahead, well past the cutoff
+    key, until = switch_on(monkeypatch)  # two hours ahead, well past this test's cutoff
     operator_slot, buyer_slot = new_slot(), new_slot()
     operator, buyer = await enter(client, 'operator', key, operator_slot), await enter(client, 'buyer', key, buyer_slot)
     assert operator.status_code == buyer.status_code == 200, (operator.text, buyer.text)

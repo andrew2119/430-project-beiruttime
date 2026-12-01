@@ -5,20 +5,23 @@ import type { LabStep, SampleSeat } from './types';
 
 /** Tour progress lives in this browser's local storage, so every sample tab of one browser
  * shares it: a tick in the seller's tab shows in the buyer's tab through the storage event.
- * It holds step ids only, never a person, a record or a key. */
+ * It holds step ids and the id of the one order the tour made, so the shop's step opens that
+ * order; never a person or a key. */
 const progressName = 'bt-lab-progress';
 /** Same-tab writes do not fire the storage event, so the store sends its own. */
 const changed = 'bt:lab-progress';
 
-export type Progress = { done: readonly string[]; hidden: boolean };
-const blank: Progress = { done: [], hidden: false };
+export type Progress = { done: readonly string[]; hidden: boolean; order: string | null };
+const blank: Progress = { done: [], hidden: false, order: null };
+const orderId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function parse(raw: string | null): Progress {
   try {
     const value = JSON.parse(raw ?? 'null') as Partial<Progress> | null;
     if (!value || typeof value !== 'object') return blank;
     const done = Array.isArray(value.done) ? value.done.filter((id): id is string => typeof id === 'string') : [];
-    return { done, hidden: value.hidden === true };
+    const order = typeof value.order === 'string' && orderId.test(value.order) ? value.order : null;
+    return { done, hidden: value.hidden === true, order };
   } catch {
     return blank;
   }
@@ -58,11 +61,27 @@ export function currentStep(steps: readonly LabStep[], progress: Progress): LabS
   return steps.find(step => !progress.done.includes(step.id)) ?? null;
 }
 
-/** Ticks one step done. Steps tick in order, so only the current step can tick. */
-export function tick(steps: readonly LabStep[], id: string) {
+/** Ticks one step done. Steps tick in order, so only the current step can tick. A step that
+ * keeps its order passes the order's id along, and the tour keeps it. */
+export function tick(steps: readonly LabStep[], id: string, order?: string | null) {
   const progress = read();
   if (currentStep(steps, progress)?.id !== id) return;
-  write({ ...progress, done: [...progress.done, id] });
+  const kept = order && orderId.test(order) ? order : progress.order;
+  write({ ...progress, done: [...progress.done, id], order: kept });
+}
+
+/** The order a page path names, for a step that keeps the tour's order: `/orders/<id>`. */
+export function orderOf(step: LabStep, path: string): string | null {
+  if (step.done.kind !== 'route' || !step.done.keepsOrder) return null;
+  const id = /^\/orders\/([^/?#]+)$/.exec(path)?.[1] ?? null;
+  return id && orderId.test(id) ? id : null;
+}
+
+/** The page a step's button opens: the tour's own order as the step's business sees it, once
+ * the tour has one, else the step's page. */
+export function stepPath(step: Pick<LabStep, 'path' | 'tourOrder'>, progress: Progress): string {
+  if (!step.tourOrder || !progress.order) return step.path;
+  return `/orders/${progress.order}?organization_id=${encodeURIComponent(step.tourOrder.organization)}`;
 }
 
 /** Starts the tour again from step one, with the panel open. */
