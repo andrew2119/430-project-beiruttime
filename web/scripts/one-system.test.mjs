@@ -278,13 +278,11 @@ test('a shell navigation row is a foundation part with the exact destination cla
 
 // Files another change owns, held at their exact record until that change lands: the listing
 // editor's old field imports move with its own field change, the page header stays frozen with the
-// shell until the shell is rebuilt, the Watches and image credits pages stay frozen until each is
-// rebuilt under its page contract, and the brand options page waits for a shared reviewed swatch
-// part, since its swatch colour comes from brand data.
+// shell until the shell is rebuilt, the Watches page stays frozen until it is rebuilt under its
+// page contract, and the brand options page keeps its root import until its own change lands.
 const HELD = {
   'web/app/(browse)/watches/page.tsx': { 'root-import': 1 },
-  'web/app/(image-credits)/image-credits/page.tsx': { 'root-import': 1 },
-  'web/features/brand-options/view.tsx': { 'clickable-box': 1, 'root-import': 1 },
+  'web/features/brand-options/view.tsx': { 'root-import': 1 },
   'web/features/listing-editor/editor.tsx': { 'root-import': 1 },
   'web/shell/page-header.tsx': { 'root-import': 1 },
 };
