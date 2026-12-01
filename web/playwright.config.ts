@@ -62,7 +62,7 @@ export default defineConfig({
       name: 'phone-webkit',
       // Proof only, never to land: the WebKit specs these fixes touch, twenty times each.
       testMatch: ['**/a11y/axe.spec.ts', '**/shell/phone-navigation.spec.ts'],
-      grep: /about in .* shows all of its text|switches between rail and dock at 850px/,
+      grep: /about in .* shows all of its text|services in .* has no axe violations|switches between rail and dock at 850px/,
       repeatEach: 20,
       timeout: 90_000,
       use: { browserName: 'webkit', ...phone },
