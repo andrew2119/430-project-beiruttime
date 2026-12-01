@@ -6,7 +6,8 @@ import { Button, Card, Segmented } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { useLocale, useLocaleChange } from '@/shell/locale-context';
 import { switchLocale } from '@/shell/foundation/locale-control';
-import { heldSampleTab, sampleFragment, useHeldSampleTab } from '@/features/identity/sample-accounts';
+import { heldSampleTab, releaseSampleTab, sampleFragment, useHeldSampleTab } from '@/features/identity/sample-accounts';
+import { openSessionSlot, useSession } from '@/features/identity/session';
 import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/popup-event';
 import { LAB_COPY } from './copy';
 import { readLabKey, useLabKey } from './key';
@@ -120,15 +121,26 @@ function useOpenSeat(locale: Locale) {
   };
 }
 
+/** Makes this tab a guest for a step anyone can do. A person's tab forgets its seat, so it no
+ * longer answers that person's steps, and a signed-in tab takes a fresh slot of its own with
+ * nobody in it: a sample tab's old slot is signed out, while the shared sign-in other tabs use
+ * stays as it is. A tab that is already a guest is left alone. */
+async function leaveAsGuest(signedIn: boolean) {
+  if (!signedIn && heldSampleTab() === null) return;
+  releaseSampleTab();
+  await openSessionSlot();
+}
+
 /** Names the person a step or review entry runs as, with the button that opens its page as
- * that person. A step with no sign-in opens in this tab and needs no kit key. */
+ * that person. A step with no sign-in opens in this tab as a guest and needs no kit key. */
 function OpenAs({ t, locale, sample, path, label }: { t: Copy; locale: Locale; sample: StepPerson; path: string; label: string }) {
   const key = useLabKey();
   const open = useOpenSeat(locale);
   const router = useRouter();
+  const session = useSession();
   if (sample === guest) return <div className="lab-open">
     <p className="lab-seat">{t.guest}</p>
-    <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => router.push(`/${locale}${path}`)}>{t.open}</Button>
+    <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => void leaveAsGuest(session !== null).then(() => router.push(`/${locale}${path}`)).catch(() => undefined)}>{t.open}</Button>
   </div>;
   return <div className="lab-open">
     <p className="lab-seat">{t.signedInAs} {t.roles[sample.role]}</p>
