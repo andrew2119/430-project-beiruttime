@@ -179,12 +179,6 @@
       "bt-title-format": 2
     }
   },
-  "web/app/(image-credits)/image-credits/page.tsx": {
-    "sha256": "10de3dcc72bc5623a72e8dcfac6cfee4d062d3fb6cef9a11fe40121ea4be6d1e",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(intake)/business-intake/page.tsx": {
     "sha256": "a94367297cc6c4f4c965fc23fd8561b9151e7d809c93ae8d2329a2a1be2d35ca",
     "counts": {
@@ -263,12 +257,6 @@
       "bt-control-detour": 2
     }
   },
-  "web/features/auction-management/bid-slot.tsx": {
-    "sha256": "8580a8469e694289d7edd6713d31df55ed50d3be9dc14c545924dc219701a785",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "web/features/authorized-work/styles.css": {
     "sha256": "17551977f727c30ec9084bfae259aa5476c6d009fc9f8cc4e03692c3b279089e",
     "counts": {
@@ -279,13 +267,6 @@
     "sha256": "cd1727c111f9e865c7cff58916df8db2e2725fd0ddd992e6ad30b38d9e8ada53",
     "counts": {
       "bt-style-opaque": 1
-    }
-  },
-  "web/features/brand-options/view.tsx": {
-    "sha256": "9736aa2c23bb5da971680bab39ec49d3a2bf5abc4302e3f59893cd5f4471d236",
-    "counts": {
-      "bt-style-opaque": 3,
-      "jsx-a11y": 2
     }
   },
   "web/features/buy-now/checkout.tsx": {
@@ -330,12 +311,6 @@
       "bt-style-opaque": 2
     }
   },
-  "web/features/discovery/styles.css": {
-    "sha256": "4e56656950a13ea644b640fbecc3ba7287ad122f374fd30cd03e60c4c392a9d5",
-    "counts": {
-      "bt-stack-escape": 2
-    }
-  },
   "web/features/identity/styles.css": {
     "sha256": "eeec448c26d567bba7d8252f8d2c77d3ec3458074c4ae16f80de84c4ebc5246c",
     "counts": {
@@ -350,12 +325,6 @@
   },
   "web/features/listing-editor/components.tsx": {
     "sha256": "7da32968b6e2f24787811926246d0201fd0317ab3794429315dbc4fe1683bfac",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
-  "web/features/live-bids/live-auction.tsx": {
-    "sha256": "6518bdea7e564fcaf9767feba393e14841cb4f97a98ca9d0d84a62fa6b319825",
     "counts": {
       "bt-style-opaque": 1
     }

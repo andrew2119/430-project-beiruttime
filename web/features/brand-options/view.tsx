@@ -24,6 +24,7 @@ import ConfigurationReview from './configuration-review';
 import en from './en.json';
 import ar from './ar.json';
 import { LISTS } from './lists';
+import { Swatch } from './swatch';
 
 // The parts a buyer can personalize, shown while no brand offers them yet.
 const EXPLAINED_PARTS: Component[] = ['case','bezel','crystal','dial','markers','hands','crown','strap'];
@@ -44,9 +45,6 @@ const engravingOnly = (brand:Brand) => !!brand.option_kinds?.length&&brand.optio
 function priceText(price:number|null, locale:'en'|'ar', t:Copy) {
   if(price===null)return t.quoted;
   return price===0?t.included:<Figure>{'+'+formatUsd(price,locale)}</Figure>;
-}
-function Swatch({value}:{value:unknown}) {
-  return typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;
 }
 export function errorCopy(error: unknown, t: Copy) {
   if (!(error instanceof ApiError)) return t.genericError;

@@ -1,6 +1,5 @@
 import Image from 'next/image';
-import { StatusBadge } from '@beirut-time/ui';
-import { Card, Verbatim } from '@beirut-time/ui/foundation';
+import { Card, StatusBadge, Verbatim } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { copy } from '@/features/listing-editor/copy';
