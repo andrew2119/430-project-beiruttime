@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFocusIndicator } from '../helpers/focus-indicator';
+import { finishTimedMotion } from '../helpers/header-fold';
 
 /**
  * A new page announces itself by its heading: client navigation moves focus to the first h1
@@ -69,6 +70,11 @@ test('the language switch cross-fades once and settles in the new direction', as
   await page.goto('/en/watches');
   await page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-bt-theme-transition', '');
+  // The fade moves on the page's own frames, which a busy machine can hold back for a second or more:
+  // wait for the new language to be drawn and the fade's motion to end, and then it must let go of the page.
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-bt-theme-transition')
+    || document.documentElement.lang === 'ar' && document.getAnimations().some(motion => (motion.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition')));
+  await finishTimedMotion(page);
   await expect(page.locator('html')).not.toHaveAttribute('data-bt-theme-transition', '', { timeout: 2000 });
   await expect(page.locator('.bt-shell')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('.bt-shell')).toHaveAttribute('lang', 'ar');
