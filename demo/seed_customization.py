@@ -78,10 +78,15 @@ async def apply(brand, rows, urls, connect):
     catalog = await connect(urls['catalog'])
     try:
         async with catalog.transaction():
+            # A changed option is published as its next revision, the way a brand republishes it, so a demo
+            # already seeded picks up new prices and looks; an unchanged one writes nothing.
             for kind, option_id, definition in rows:
                 await catalog.execute(
                     '''INSERT INTO l10_options(brand_id,kind,option_id,revision,definition,created_by)
-                    VALUES($1,$2,$3,1,$4::jsonb,$5) ON CONFLICT (brand_id,kind,option_id,revision) DO NOTHING''',
+                    SELECT $1,$2,$3,coalesce(max(revision),0)+1,$4::jsonb,$5 FROM l10_options
+                    WHERE brand_id=$1 AND kind=$2 AND option_id=$3
+                    HAVING coalesce((array_agg(definition ORDER BY revision DESC))[1] <> $4::jsonb, true)
+                    ON CONFLICT (brand_id,kind,option_id,revision) DO NOTHING''',
                     brand['id'], kind, option_id, json.dumps(definition), ACTOR)
     finally:
         await catalog.close()

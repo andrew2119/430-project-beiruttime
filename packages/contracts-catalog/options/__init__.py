@@ -16,6 +16,8 @@ Component = Literal["case", "bezel", "crystal", "dial", "hands", "markers", "cro
 PriceChange = Annotated[StrictInt, Field(ge=0, le=999999999999)]
 # How a material looks on the preview when no colour choice covers the same part.
 Surface = Literal["metal", "brushed", "matte", "gloss"]
+# How a finishing package leaves the case on the preview.
+CaseFinish = Literal["polished", "brushed", "black"]
 
 
 class Localized(Contract):
@@ -71,6 +73,9 @@ class DialDetails(Contract):
     markers: Localized
     provenance: Literal["original", "aftermarket"]
     source_reference: Text
+    price_change_usd_minor: PriceChange | None = None
+    # The dial face colour the preview shows for this design. Absent leaves the model's own dial.
+    swatch: Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")] | None = None
 
 
 class SophisticationDetails(Contract):
@@ -81,13 +86,15 @@ class SophisticationDetails(Contract):
     price_minor: StrictInt = Field(ge=0, le=999999999999)
     currency: Literal["USD", "LBP"]
     conversion: Literal["none"] = "none"
+    case_finish: CaseFinish | None = None
 
 
 class EngravingDetails(Contract):
-    """Buyer-typed text on the case back. The brand prices it in its quote, so no price is listed here."""
+    """Buyer-typed text on the case back. A brand may list its price; with none listed, it is priced in the quote."""
     position: Literal["case_back"] = "case_back"
     max_lines: StrictInt = Field(default=3, ge=1, le=3)
     max_line_length: StrictInt = Field(default=24, ge=1, le=40)
+    price_change_usd_minor: PriceChange | None = None
 
 
 # Control characters and direction overrides could hide or reorder what the brand engraves.
