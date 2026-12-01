@@ -10,6 +10,7 @@
   ],
   "routes": [
     "routes.py:router",
+    "routes.py:internal",
     "jobs.py:router"
   ],
   "migrations": [
