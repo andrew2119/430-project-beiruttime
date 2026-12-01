@@ -2,7 +2,7 @@
 
 import json
 from uuid import UUID
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from bt_contracts.catalog.request_drafts.bindings import WatchBinding, AssignmentBinding, CurrentBinding
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.app.db import unit_of_work
@@ -114,3 +114,37 @@ async def history(request_id: UUID, request: Request):
             "ORDER BY binding_revision DESC LIMIT 100", request_id,
         )
     return {"binding_revision": row["binding_revision"], "items": [decode(item["result"]) for item in rows]}
+
+
+@router.get("/internal/v1/customization-requests/{request_id}/access")
+async def record_access(
+    request_id: UUID,
+    request: Request,
+    actor_id: UUID,
+    organization_id: UUID,
+    expected_revision: int = Query(ge=1),
+):
+    """Check record scope and assignment freshness after Pricing checks membership and permission."""
+    service(request, {"pricing"})
+    # Corrections retain assignee IDs, so read the assignment receipt in the same snapshot.
+    row = await request.app.state.pool.fetchrow(
+        "SELECT r.*, (SELECT (h.result->>'request_revision')::integer "
+        "FROM catalog_request_binding_history h WHERE h.request_id=r.id AND h.producer='service-operations' "
+        "ORDER BY h.binding_revision DESC LIMIT 1) AS assignment_request_revision "
+        "FROM catalog_customization_requests r WHERE r.id=$1",
+        request_id,
+    )
+    if row is None:
+        raise PublicError("not_found", "Request not found.", status=404)
+    if row["revision"] != expected_revision:
+        raise PublicError("stale_revision", "The request revision changed.", status=409)
+    allowed = organization_id == row["brand_id"] and actor_id != row["buyer_id"]
+    assigned = {row[name] for name in ("assessor_id", "approver_id", "quality_reviewer_id", "recovery_operator_id")}
+    return {
+        "actor_id": str(actor_id),
+        "organization_id": str(organization_id),
+        "request_id": str(row["id"]),
+        "request_revision": row["revision"],
+        "allowed": allowed,
+        "assignment_current": allowed and row["assignment_request_revision"] == row["revision"] and actor_id in assigned,
+    }
