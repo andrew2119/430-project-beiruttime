@@ -26,20 +26,28 @@ and collects no money. Local fixtures are synthetic and confer no permission.
 
 ## Current read for Catalog and Pricing
 
-Service read: GET /internal/v1/brand-assessments/{assessment_id}/current, for signed
-Catalog and Pricing service calls only (audience service-operations). It finds the record
-that holds this assessment now and judges it against Catalog's current request and
-bindings, read fresh on every call; a Catalog outage answers unavailable (503), and an
-assessment that reassignment, release or correction cleared answers 404.
-It returns id, revision, request_id, request_revision, organization_id, buyer_id,
-watch_id, status (the recorded feasibility), current, qualified, assignment_current,
-assessor_id, assignment_revision, capability_revision, approver_id,
-approval_assignment_current, currency USD, lines, line_ids and technical_summary.
-Both assignment freshness flags require the current request ID, revision and watch to
-match the recorded scope. Each assessed part is a mandatory part line and one mandatory
-workshop labor line is added. Part line IDs are derived from the assessment ID and part
-position, not the label; the labor line has its own ID derived from the assessment ID.
-technical_summary is the recorded limitations. The read grants no approval or execution.
+`GET /internal/v1/brand-assessments/{assessment_id}/current` accepts signed service
+JWTs with subject `catalog` or `pricing` and audience `service-operations`. It reads
+by assessment ID from existing records and checks fresh Catalog request and binding
+facts. Missing or unusable Catalog facts return 503, including an upstream 404. An
+unknown, cleared or superseded assessment ID returns 404. A retained assessment can
+still be returned with `current: false`.
+
+The response follows Pricing's [assessment provider shape](../../contracts-pricing/brand-quotes/fixtures/providers.v1.json)
+and includes `approver_id` (nullable) and `approval_assignment_current`. `status`
+is the recorded feasibility and `currency` is `USD`. Both assignment freshness flags require matching
+request IDs, request revisions and watch scope. `assignment_current` also requires
+`qualified`: the live assessor must match the recorded assessor and claimant.
+`approval_assignment_current` instead requires a live approver distinct from the
+recorded assessor and the buyer. `current` requires `assignment_current`, an assessed
+record, and matching brand and capability revision (the live request revision).
+
+Each recorded part becomes a mandatory part line in recorded order, followed by one
+mandatory `Workshop labor` line. No line asserts a part reference. Line IDs use UUIDv5
+with the assessment ID as the namespace and `part:<zero-based position>` or `labor`
+as the name. `line_ids` preserves that order. Part labels and `technical_summary`
+come from the recorded part strings and limitations, respectively, trimmed and capped
+at 160 and 2,000 characters. The read grants no approval or execution.
 
 ## Provider and delivery boundary
 
