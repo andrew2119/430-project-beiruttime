@@ -638,7 +638,7 @@ test('the role tokens and the status hues are not palette steps', () => {
   assert.equal(jsx(view('<div className="bg-bordeaux text-sand" />'))['bt-palette-step'], undefined);
 });
 
-test('main-derived bootstrap and both committed ceilings agree with the real measured tree', async () => {
+test('the committed bootstrap and both committed ceilings agree with the real measured tree', async () => {
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER), 'utf8'));
   const ratchets = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8'));
   // The bootstrap is the checked tree's own measure, so it and the ledger agree on one set of bytes.
