@@ -124,8 +124,9 @@ async def record_access(
     organization_id: UUID,
     expected_revision: int = Query(ge=1),
 ):
-    """Pricing's check that a brand member may act on this request now: in its brand and currently assigned to it."""
+    """Check record scope and assignment freshness after Pricing checks membership and permission."""
     service(request, {"pricing"})
+    # Corrections retain assignee IDs, so read the assignment receipt in the same snapshot.
     row = await request.app.state.pool.fetchrow(
         "SELECT r.*, (SELECT (h.result->>'request_revision')::integer "
         "FROM catalog_request_binding_history h WHERE h.request_id=r.id AND h.producer='service-operations' "
