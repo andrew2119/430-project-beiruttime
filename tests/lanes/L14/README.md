@@ -142,7 +142,7 @@ or fabricate a successful redirect. `browser-compose.json` explicitly records
 The lane Vitest config is rooted at the repository root, not `web/`. It checks
 EN/AR parity, registration/gateway bounds, no browser financial persistence, and
 exact BigInt selected-line fee rounding. Screens use the shared design system's
-PageLayout/PageHeader/HeaderTabs/Card/SectionState/form controls and tokens.
+PageLayout/PageHeader/Segmented/Card/SectionState/form controls and tokens.
 
 ## Actual empty/private browser matrix
 

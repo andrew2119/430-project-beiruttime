@@ -46,22 +46,19 @@ Fixtures are synthetic contract examples, not payment or completion evidence.
 ## Provider freeze
 
 `fixtures/providers.v1.json` specifies the current request, assessment and business
-read shapes consumed by this module. The proposed assessment read attests a
-qualified assessor, current assignment and positive assignment/capability versions.
-It binds the same physical watch and immutable request revision. Issued quotes
-retain the watch, assessor and those versions. A missing qualification fact never
-becomes permission through a fixture or an old projection. The provider must
-supply this exact freeze before connected acceptance.
+read shapes consumed by this module. See the [Brand Assessment current read](../../contracts-service/brand-assessment/README.md#current-read-for-catalog-and-pricing)
+for the assessment provider contract. Pricing requires explicit qualification, a
+current assignment, the same physical watch and request revision, and positive
+assignment and capability revisions. Issued quotes retain the watch, assessor and
+those versions. A fixture or an old projection cannot substitute for live facts.
 
 The three command schemas are published beside `models.py`. Deterministic
 operation cases are in `fixtures/operations.v1.json`; provider examples contain
 only synthetic scope and no private evidence references.
 
-Business callers also require a current record-access response from
-`GET /internal/v1/customization-requests/{request_id}/access?actor_id=...&organization_id=...&expected_revision=...`.
-The response binds actor_id, organization_id, request_id and integer request_revision,
-with allowed and assignment_current both true. Missing or mismatched bindings are
-unavailable; a denied or removed assignment refuses issue, retry and private reads.
+Business callers also require a matching [Catalog record-access response](../../contracts-catalog/request-drafts/BINDINGS.md#pricing-record-access)
+with both `allowed` and `assignment_current` true. Missing or mismatched bindings
+are unavailable; a denied or removed assignment refuses issue, retry and private reads.
 This provider contract requires connected verification before acceptance.
 Accepted terms cannot be replaced by price, warranty or fee edits on the same
 request and assessment revision. A revised assessed scope requires renewed acceptance.

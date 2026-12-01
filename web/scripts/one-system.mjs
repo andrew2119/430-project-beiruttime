@@ -23,10 +23,13 @@ const CHOICE_TAGS = new Set(['button', 'a', 'Button', 'ButtonLink', 'Link']);
  * chip's own remove X is one of those parts: it sits inside the chip, sized and coloured with it. So are a range
  * calendar's day grid and month arrows: native day buttons and flat icon arrows drawn as the calendar itself. */
 export const INTERNALS = Object.freeze([
-  'packages/ui/src/button.tsx', 'packages/ui/src/foundation/button.tsx', 'packages/ui/src/filter-chips.tsx',
+  'packages/ui/src/button.tsx',
+  // The older ButtonLink part, rewritten in PR 444.
+  'packages/ui/src/button-link.tsx',
+  'packages/ui/src/foundation/button.tsx', 'packages/ui/src/filter-chips.tsx',
   'packages/ui/src/foundation/range-calendar.tsx',
   'packages/ui/src/switch.tsx', 'packages/ui/src/select.tsx', 'packages/ui/src/select-menu.tsx',
-  'packages/ui/src/segmented.tsx', 'packages/ui/src/segmented-thumb.tsx', 'packages/ui/src/foundation/segmented.tsx',
+  'packages/ui/src/foundation/segmented.tsx',
   'packages/ui/src/foundation/select.tsx', 'packages/ui/src/foundation/select-options.tsx', 'packages/ui/src/foundation/select-caption.tsx',
 ]);
 /** The offline page is served by the worker with no app code or styles, so it draws a plain form button. */
