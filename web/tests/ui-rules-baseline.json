@@ -270,7 +270,7 @@
     }
   },
   "web/features/auction-management/bid-slot.tsx": {
-    "sha256": "d6b3b8a9fa94c0c1871657859c6a7c373e02b3e12b7c8786a3b8c2547cdf6343",
+    "sha256": "8580a8469e694289d7edd6713d31df55ed50d3be9dc14c545924dc219701a785",
     "counts": {
       "bt-style-opaque": 1
     }
@@ -295,7 +295,7 @@
     }
   },
   "web/features/buy-now/checkout.tsx": {
-    "sha256": "04c6aea6f8131802ebbbe169b4a6d4e551a7f20a381cea908399d3d20e6a432e",
+    "sha256": "056c90e65ef24bc4a1f082ab0307042b68734bc2d647f1db1c238926dc15bc94",
     "counts": {
       "bt-control-detour": 1
     }
@@ -331,7 +331,7 @@
     }
   },
   "web/features/discovery/search-view.tsx": {
-    "sha256": "463fb12b70de2da6280aaad224fae4cf6ab92640d9b123fb40e1d689e378410d",
+    "sha256": "455d7f96bce6464986ec7f06036c2babc37ba1e9afb859ebdd250acf665b709a",
     "counts": {
       "bt-style-opaque": 2
     }
