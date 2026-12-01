@@ -22,6 +22,7 @@ import { auctionLine, beirutTime, boundedValue, cleanedSearch, defaults, exactMo
 import { Comparison, toggleComparison } from './compare';
 import { PublicPhoto } from './photo';
 import { useSessionState } from '@/features/identity/session';
+import { isCareJob } from '@/features/orders/care-job';
 import en from './en.json';
 import ar from './ar.json';
 
@@ -91,7 +92,8 @@ function useReservations():Reservation[] {
   const permitted=Boolean(session.state==='authenticated'&&session.signedIn&&session.fingerprint&&!session.organizationId&&session.roles.includes('buyer'));
   const workspace=usePageRead(permitted&&session.fingerprint?buyerWorkspaceRead(session.fingerprint):null,{follow:'live'});
   const section=permitted?workspace.data?.reservations:undefined;
-  return section?.state==='available'?section.items:[];
+  // A care job is work on the buyer's own watch, not a watch held for sale, so it is never shown here.
+  return section?.state==='available'?section.items.filter(item=>!isCareJob(item.order_kind)):[];
 }
 function ReservedLink({reservation,locale,t}:{reservation:Reservation;locale:Locale;t:Copy}) {
   return <Link className="discovery-text-link" href={`/${locale}/checkout/${encodeURIComponent(reservation.reservation_id)}`}>{fill(t.reservedByYou,{date:beirutTime(reservation.expires_at,locale)})}</Link>;

@@ -95,8 +95,12 @@ class NativeWalkthroughTests(unittest.TestCase):
         } for row in rows[:3]}
         with patch.object(self.walk, 'login'), patch.object(self.walk, 'call', side_effect=[
             {'items': rows[:3]}, {'items': rows[3:]}, {'items': [{'demo': True}]}]), \
+                patch.object(self.walk, 'verify_catalog_provider_routes') as routes, \
+                patch.object(self.walk, 'verify_seller_facts') as facts, \
                 patch.object(module, 'run_publication_child', return_value=(0, b'')) as process:
             self.walk.publication()
+        routes.assert_called_once_with(rows)
+        facts.assert_called_once_with(rows)
         self.assertFalse(list(self.run.glob('publication-child-*.json')))
         args, kwargs = process.call_args
         command = args[0]
@@ -116,6 +120,69 @@ class NativeWalkthroughTests(unittest.TestCase):
                          (module.ROOT / 'demo/listings.json').read_bytes())
         self.assertEqual(stat.S_IMODE(self.walk.path.stat().st_mode), 0o600)
         self.assertNotIn('private-token', json.dumps(self.walk.evidence))
+
+    def published(self):
+        """One published private and one dealer listing, as Catalog's seller listings state them."""
+        rows = [{'id': 'listing-private', 'physical_watch_id': 'watch-private', 'seller_type': 'private'},
+                {'id': 'listing-dealer', 'physical_watch_id': 'watch-dealer', 'seller_type': 'dealer'}]
+        details = {'/v1/discovery/watches/listing-private': {'revision': 2, 'seller': {
+                       'id': 'seller-person', 'profile_id': 'seller-person'}},
+                   '/v1/discovery/watches/listing-dealer': {'revision': 3, 'seller': {
+                       'id': 'seller-staff', 'profile_id': 'business-reference'}}}
+        return rows, lambda service, method, route, *args, **kwargs: details[route]
+
+    def test_a_provider_route_catalog_reads_must_exist(self):
+        config = json.loads(self.config.read_text())
+        config['services']['catalog']['env'].update(
+            IDENTITY_API_URL='http://identity.test', ORDERS_API_URL='http://orders.test')
+        self.config.write_text(json.dumps(config))
+        rows, details = self.published()
+        asked = []
+
+        def answer(url, params=None, timeout=None):
+            asked.append((url, params))
+            return Mock(status_code=404 if '/v1/public/sellers/' in url else 200)
+
+        with patch.object(self.walk, 'call', side_effect=details), patch.object(module.httpx, 'get', side_effect=answer):
+            with self.assertRaisesRegex(RuntimeError, r'identity /v1/public/sellers/\{seller_id\}/facts'):
+                self.walk.verify_catalog_provider_routes(rows)
+        # Catalog's own configured address, the listing's watch and the page's revision.
+        self.assertEqual(asked[0], ('http://identity.test/v1/public/sellers/seller-person/facts',
+                                    {'watch_id': 'watch-private', 'listing_revision': 2}))
+        asked.clear()
+        with patch.object(self.walk, 'call', side_effect=details), \
+                patch.object(module.httpx, 'get', side_effect=lambda url, **kwargs: asked.append(url) or Mock(status_code=200)):
+            self.walk.verify_catalog_provider_routes(rows)
+        self.assertEqual(asked, [
+            'http://identity.test/v1/public/sellers/seller-person/facts',
+            'http://orders.test/v1/listings/listing-private/availability',
+            'http://identity.test/v1/public/sellers/seller-staff/facts',
+            'http://orders.test/v1/listings/listing-dealer/availability',
+            'http://identity.test/v1/businesses/business-reference'])
+
+    def test_each_watch_page_states_seller_facts_and_an_inspection_state(self):
+        rows, _ = self.published()
+        facts = {'joined_at': '2026-01-01T00:00:00Z', 'completed_sales': 0, 'review_distribution': [0, 0, 0, 0, 0]}
+
+        def pages(private_status, seller=facts, record=()):
+            record = list(record) if record is not None else None
+            statuses = {'listing-private': private_status, 'listing-dealer': 'onboarded'}
+            return lambda service, method, route, *args, **kwargs: {
+                'seller': dict(seller), 'assurance': {'status': statuses[route.rsplit('/', 1)[1]]},
+                'history': record, 'history_revision': 1}
+
+        with patch.object(self.walk, 'call', side_effect=pages('pending')):
+            self.walk.verify_seller_facts(rows)
+        with patch.object(self.walk, 'call', side_effect=pages('unavailable')):
+            with self.assertRaisesRegex(RuntimeError, 'reads unavailable, not pending'):
+                self.walk.verify_seller_facts(rows)
+        with patch.object(self.walk, 'call', side_effect=pages('pending', dict(facts, joined_at=None))):
+            with self.assertRaisesRegex(RuntimeError, 'lacks its seller facts: joined_at'):
+                self.walk.verify_seller_facts(rows)
+        # An empty watch record is a record; an absent one is the unavailable read.
+        with patch.object(self.walk, 'call', side_effect=pages('pending', record=None)):
+            with self.assertRaisesRegex(RuntimeError, 'lacks its seller facts: history'):
+                self.walk.verify_seller_facts(rows)
 
     def test_incomplete_publication_is_rejected(self):
         with patch.object(self.walk, 'login'), patch.object(self.walk, 'call', return_value={'items': []}), \
