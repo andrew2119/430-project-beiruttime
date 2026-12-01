@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {recipientRead,type Result,type RecipientScope} from './read';
 import {changeBody,recordId,sendChange,type Draft,type Operation} from './change';
-import {Button,ButtonLink,Card,Input,Radio,State} from '@beirut-time/ui/foundation';
+import {Button,ButtonLink,Card,Input,Radio,State, Verbatim} from '@beirut-time/ui/foundation';
 import {PageBody,PageFrame,PageHeader} from '@/shell/foundation/page';
 import {usePageRead} from '@/lib/page-speed/read';
 import {useLocale} from '@/shell/locale-context';
@@ -94,7 +94,7 @@ function RecipientForm({owner,subject,organization,sessionState}:{owner?:string;
  <Input identifier id="recipient-reference" label={t.reference} hint={t.referenceHint} value={reference} required autoComplete="off" onValueChange={setReference}/>
  </fieldset><Button raised type="submit" busy={busy} disabled={!current||!/^synthetic_[a-zA-Z0-9_-]{1,64}$/.test(reference)}>{t.save}</Button>
  </form>:<section aria-label={t.verify}>
- <p>{t.verifyLead} <bdi dir="ltr">{t[change.draft.method]} · {change.draft.reference}</bdi></p>
+ <p>{t.verifyLead} {t[change.draft.method]} · <Verbatim>{change.draft.reference}</Verbatim></p>
  {sent?<Button raised type="button" busy={busy} onClick={()=>void submit()}>{t.retry}</Button>:
   <SensitiveProofForm scope={{action:'seller_payout',record_id:change.record,record_revision:change.expected,organization_id:null,factor_revision:change.factor}} onProof={proof=>void submit(proof.proof_id)}/>}
  <Button raised type="button" variant="outline" disabled={busy||!!sent} onClick={()=>reset(null)}>{t.back}</Button>

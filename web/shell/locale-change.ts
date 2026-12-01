@@ -23,8 +23,26 @@ function settled(view:CrossfadeView,next:Locale):Promise<void>{
  * the same way as every later one. A crossfade already under way carries the
  * switch itself, so two never nest; reduced motion, or no snapshot support,
  * switches in place, and so does a view with no document to snapshot. */
+/** Keeps the page's scroll through a language change. While the new copy loads the
+ * page can briefly be shorter, and a browser without scroll anchoring then leaves
+ * the reader higher up; once the copy settles the old place is taken back as far as
+ * the page reaches, unless the reader has scrolled for themselves in between. */
+function holdScroll(next:Locale,view:CrossfadeView):void{
+  const main=view.document.querySelector?.('main');
+  if(!main||main.scrollTop===0)return;
+  const top=main.scrollTop;
+  let moved=false;
+  const reader=()=>{moved=true;};
+  const acts=['wheel','touchstart','keydown','pointerdown'] as const;
+  for(const act of acts)view.document.addEventListener(act,reader,{capture:true,passive:true});
+  void settled(view,next).then(()=>{
+    for(const act of acts)view.document.removeEventListener(act,reader,{capture:true});
+    if(!moved&&main.isConnected&&main.scrollTop!==top)main.scrollTo({top,behavior:'instant'});
+  });
+}
 export function crossfadeLocale(next:Locale,update:()=>void,view:CrossfadeView=window):void{
   const doc=view?.document,root=doc?.documentElement;
+  if(doc)holdScroll(next,view);
   if(!doc||!root||root.hasAttribute(CROSSFADE)||typeof doc.startViewTransition!=='function'||prefersReducedMotion()||!readMotionToken('--bt-locale-fade')){update();return;}
   root.setAttribute(CROSSFADE,'');
   try{

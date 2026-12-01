@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { BidiReference, ButtonLink, Card, State } from "@beirut-time/ui/foundation";
+import { ButtonLink, Card, Figure, State, formatMoney, formatNumber } from "@beirut-time/ui/foundation";
 import { UnreadNotices } from "@/features/proxy-bid/buyer-workspace";
 import { memberGrant, useBusinessName } from "@/shell/foundation/navigation";
 import { signInHref, useSession, useSessionState } from "@/features/identity/session";
@@ -152,15 +152,12 @@ function Workspace({
                   <li key={auction.id}>
                     <bdi>{nameOf(auction.listing_id)}</bdi>
                     <span>
-                      {auction.accepted_sequence} {t.acceptedBids}
+                      {formatNumber(auction.accepted_sequence, locale)} {t.acceptedBids}
                     </span>
                     <strong>
-                      <BidiReference>
-                        {new Intl.NumberFormat(
-                          locale === "ar" ? "ar-LB" : "en-US",
-                          { style: "currency", currency: auction.currency },
-                        ).format(auction.current_minor / 100)}
-                      </BidiReference>
+                      <Figure>
+                        {formatMoney(auction.current_minor, auction.currency, locale)}
+                      </Figure>
                     </strong>
                   </li>
                 ))}

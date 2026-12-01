@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import Link from 'next/link';
 import { usePageRead } from '@/lib/page-speed/read';
-import { Badge, Button, Card, Skeleton, State } from '@beirut-time/ui/foundation';
+import { Badge, Button, Card, Skeleton, State, Verbatim } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { pressLook } from '@/lib/press-look';
 import { sellerListingsRead } from '@/features/discovery/reads';
@@ -33,7 +33,7 @@ export function SellerStock({id,cursor,onCursor}:{id:string;cursor:string;onCurs
     <div className="discovery-listing-copy">
      <div className="discovery-listing-meta"><span>{watch.brand}</span><Badge>{watch.sale_mode==='auction'?d.auction:watch.sale_mode==='offer'?d.offer:d.fixed} · {saleStateLabel(watch.sale_state,d)}</Badge></div>
      <h3><bdi>{watch.title}</bdi></h3>
-     <p><bdi dir="ltr">{watch.model}</bdi> · <bdi>{watch.location}</bdi></p>
+     <p><Verbatim>{watch.model}</Verbatim> · <bdi>{watch.location}</bdi></p>
      {watch.sale_mode==='auction'?<AuctionSummary id={watch.id}/>:<div><small className="discovery-help">{d.listingPrice}</small><strong className="discovery-listing-price">{watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):d.listingPriceUnstated}</strong></div>}
     </div>
    </Link>

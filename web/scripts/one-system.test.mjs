@@ -277,14 +277,14 @@ test('a shell navigation row is a foundation part with the exact destination cla
 });
 
 // Files another change owns, held at their exact record until that change lands: the listing
-// editor's old field imports move with its own field change, the old header tab row is retired
-// whole by the header controls change, and the Watches and image credits pages stay frozen until
-// each is rebuilt under its page contract.
+// editor's old field imports move with its own field change, the page header stays frozen with the
+// shell until the shell is rebuilt, and the Watches and image credits pages stay frozen until each is
+// rebuilt under its page contract.
 const HELD = {
-  'packages/ui/src/header-tabs.tsx': { 'raw-button': 1 },
   'web/app/(browse)/watches/page.tsx': { 'root-import': 1 },
   'web/app/(image-credits)/image-credits/page.tsx': { 'root-import': 1 },
   'web/features/listing-editor/editor.tsx': { 'root-import': 1 },
+  'web/shell/page-header.tsx': { 'root-import': 1 },
 };
 test('every page and shared part holds one system, so nothing but the held files is left on the ratchet', () => {
   const recorded = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8')).oneSystem;

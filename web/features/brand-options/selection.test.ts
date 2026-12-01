@@ -18,13 +18,13 @@ vi.mock('react', async importOriginal => {
   }};
 });
 vi.mock('@beirut-time/ui/foundation', () => ({
-  BidiReference: ({children}: {children: React.ReactNode}) => children,
   Card: ({children}: {children: React.ReactNode}) => children,
   Select: () => null, Skeleton: () => null,
   Radio: (props: {value: string; onCheckedChange: (checked: boolean) => void}) => {state.radios.push(props); return null;},
   AnimatedList: ({items, children}: {items: Option[]; children: (item: Option) => React.ReactElement}) => items.map(item => cloneElement(children(item), {key: item.id})),
   Button: (props: {disabled?: boolean; onClick: () => void}) => {state.buttons.push(props); return null;},
   ButtonLink: () => null, Segmented: () => null, State: () => null,
+  Figure: ({children}: {children: React.ReactNode}) => children, Verbatim: ({children}: {children: React.ReactNode}) => children, formatNumber: (value: number) => String(value), formatMoney: (minor: number) => String(minor),
 }));
 vi.mock('@/shell/page-header', () => ({PageLayout: ({children}: {children: React.ReactNode}) => children, PageHeader: () => null}));
 vi.mock('@/shell/locale-context', () => ({useLocale: () => 'en'}));

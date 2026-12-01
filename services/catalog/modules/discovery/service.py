@@ -203,7 +203,15 @@ async def view(pool, reads, identifier):
         included_items=facts.included,modified=facts.modified,modified_parts=parts,
         photos=[photo(source,asset,'detail',credits[asset])for asset in source.photo_ids]if credits is not None else [],media_state='available'if credits is not None else'unavailable',
         seller=Seller(id=str(source.seller_id),profile_id=None if source.seller_type=='brand' else str(source.organization_id or source.seller_id),city=public_facts.city if public_facts else None,display_name=result.business.public_name if result.business else source.seller_label,kind=source.seller_type,completed_sales=public_facts.released_sales if public_facts else None,joined_at=public_facts.joined_at if public_facts else None,review_distribution=public_facts.review_distribution if public_facts else None),
-        assurance=Assurance(kind='official_business'if official else'private_inspection',status=('onboarded'if verified else'unavailable')if official else(public_facts.inspection if public_facts and public_facts.inspection else'unavailable')))
+        assurance=Assurance(kind='official_business'if official else'private_inspection',status=('onboarded'if verified else'unavailable')if official else private_inspection(public_facts)))
+
+
+def private_inspection(public_facts):
+    """A private watch's inspection state. Once the facts read answers with no result, it is pending
+    (packages/contracts-catalog/discovery/README.md: "Private watches explicitly show independent
+    inspection pending; no pass is fabricated."); with no facts read, it stays unavailable."""
+    if public_facts is None:return 'unavailable'
+    return public_facts.inspection or 'pending'
 
 
 async def _no_timing():return {},set()

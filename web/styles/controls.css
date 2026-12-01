@@ -1,82 +1,4 @@
 @layer components {
-.pg-toggle {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.125rem;
-  padding: 0.25rem;
-  border-radius: var(--radius-xl);
-  background: var(--muted);
-  box-shadow: var(--ds-shadow-border);
-}
-.pg-toggle-item {
-  display: inline-flex;
-  min-block-size: 1.875rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: transparent;
-  cursor: pointer;
-  outline: none;
-  font-size: 0.75rem;
-  font-weight: var(--ds-weight-strong);
-  white-space: nowrap;
-  transition: color var(--ds-motion-fast) var(--ease-standard),
-    background-color var(--ds-motion-fast) var(--ease-standard),
-    box-shadow var(--ds-motion-fast) var(--ease-standard),
-    transform var(--ds-motion-fast) var(--ease-standard);
-}
-.pg-toggle-item-active {
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow: var(--ds-shadow-small);
-}
-.pg-toggle-item-inactive { color: var(--foreground); }
-.pg-toggle-item:focus-visible {
-  outline: 0.125rem solid var(--ring);
-  outline-offset: 0.125rem;
-}
-.pg-toggle-item:active { transform: scale(0.97); }
-.pg-toggle-compact {
-  padding: 0.1875rem;
-  border-radius: var(--radius-lg);
-}
-.pg-toggle-compact .pg-toggle-item {
-  min-block-size: 1.625rem;
-  padding: 0.25rem 0.625rem;
-  border-radius: var(--radius-md);
-}
-/* Segmented (ui/segmented.tsx, ADR-0033): ONE shared thumb slides between
-   options on the popover step with the settle curve (the view-switch knob's
-   rung) instead of each option snapping its own fill. The group measures the
-   active option and hands its geometry over as custom properties; the thumb is
-   painted first so the positioned options above it keep their labels legible.
-   Only the slide glides: the thumb takes the new option's size at once, since
-   size is layout.
-   Until the first measurement lands, the active option paints its own fill. */
-.pg-seg-item { position: relative; }
-.pg-seg-thumb {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  inline-size: var(--pg-seg-w);
-  block-size: var(--pg-seg-h);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--ds-shadow-small);
-  transform: translate(var(--pg-seg-x), var(--pg-seg-y));
-  transition: transform var(--ds-motion-popover) var(--ease-settle);
-  pointer-events: none;
-}
-.pg-toggle-compact .pg-seg-thumb { border-radius: var(--radius-md); }
-.pg-seg-item-active { color: var(--foreground); }
-.pg-seg:not([data-seg-measured]) [data-seg-active] {
-  background: var(--card);
-  box-shadow: var(--ds-shadow-small);
-}
 .ui-filter-line {
   display: flex;
   align-items: center;
@@ -101,6 +23,9 @@
   scrollbar-width: none;
 }
 .ui-filter-chips::-webkit-scrollbar { display: none; }
+/* The shared segmented row hides its scrollbar the same way: scrollbar-width alone
+   misses Safari before 18.2 and Chrome before 121, which this app still supports. */
+:where(.bt-segmented)::-webkit-scrollbar { display: none; }
 /* No fade mask: the chips line scrolls sideways and the next chip peeking
    out says so. */
 .ui-filter-chips > .pg-list-item { flex: 0 0 auto; }

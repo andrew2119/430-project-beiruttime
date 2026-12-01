@@ -1,10 +1,13 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { WifiOff } from 'lucide-react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { usePageRead } from '@/lib/page-speed/read';
-import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, ScrollRegion, Select, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, Skeleton, State, copyText, toast, type SelectMessages } from '@beirut-time/ui/foundation';
-import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
+import { optionsFor } from '@/lib/page-speed/definition';
+import { usePageReadScope } from '@/lib/page-speed/provider';
+import { AnimatedList, Badge, Button, ButtonLink, Card, Checkbox, Fold, Input, ScrollRegion, Select, Sheet, SheetCloseX, SheetHeader, SheetHeading, SheetContent, SheetTitle, Skeleton, State, copyText, toast, type SelectMessages, Figure, Verbatim, formatNumber } from '@beirut-time/ui/foundation';
+import type { AuctionRead, WatchSummary } from '@contracts/contracts-catalog/discovery';
 import type { BuyerWorkspace } from '@contracts/contracts-comms/buyer-workspace';
 import { PageHeader, PageLayout } from '@/shell/page-header';
 import { useLocale } from '@/shell/locale-context';
@@ -19,6 +22,7 @@ import { auctionLine, beirutTime, boundedValue, cleanedSearch, defaults, exactMo
 import { Comparison, toggleComparison } from './compare';
 import { PublicPhoto } from './photo';
 import { useSessionState } from '@/features/identity/session';
+import { isCareJob } from '@/features/orders/care-job';
 import en from './en.json';
 import ar from './ar.json';
 
@@ -59,12 +63,16 @@ export function selectMessages(t:Copy):SelectMessages {
 /** The auction's own line: the live bid and the time left, when it starts, or how it ended.
     Where the live bidding sits on the same page (`bidHref`), an open auction points there instead of quoting a second price and clock. */
 export function AuctionSummary({id,className,bidHref}:{id:string;className?:string;bidHref?:string}) {
-  const locale=useLocale(),t=locale==='ar'?ar:en,tick=useClock();
-  const auction=usePageRead(auctionRead(id),{follow:'steady'});
+  const locale=useLocale(),t=locale==='ar'?ar:en,tick=useClock(),scope=usePageReadScope();
+  // An auction that ended or was cancelled cannot change, so its line stops asking again once the held answer says so.
+  const held=scope.client.getQueryData<AuctionRead>(optionsFor(scope,auctionRead(id)).queryKey);
+  const over=held?.state==='available'&&(held.snapshot.status==='ended'||held.snapshot.status==='cancelled');
+  const auction=usePageRead(auctionRead(id),{follow:over?false:'steady'});
   const read=auction.data;
   const skew=read?.state==='available'?Date.parse(read.snapshot.server_time)-auction.dataUpdatedAt:0;
   // A failed refresh withdraws the last figure rather than letting it stand as current.
-  const line=auction.isError?t.auctionLineUnavailable:read&&tick?auctionLine(read,tick+(Number.isFinite(skew)?skew:0),locale,t):null;
+  // An auction that cannot be asked for until the connection returns says so, instead of a check that never ends.
+  const line=auction.isError?t.auctionLineUnavailable:auction.isPending&&auction.fetchStatus==='paused'?t.auctionWaitingConnection:read&&tick?auctionLine(read,tick+(Number.isFinite(skew)?skew:0),locale,t):null;
   const below=Boolean(bidHref&&line!==null&&!auction.isError&&read?.state==='available'&&read.snapshot.status==='open');
   return <p className={className??'discovery-listing-line'} aria-busy={line===null||undefined}>{below?<a className="discovery-text-link" href={bidHref}>{t.auctionLiveBelow}</a>:line??<span className="sr-only">{t.auctionChecking}</span>}</p>;
 }
@@ -72,7 +80,9 @@ export function AuctionSummary({id,className,bidHref}:{id:string;className?:stri
 /** Who is selling, read from the watch's own record until the list carries it. */
 function SellerSummary({id,t}:{id:string;t:Copy}) {
   const detail=usePageRead(watchRead(id));
-  return <p className="discovery-listing-seller" aria-busy={detail.isPending||undefined}>{detail.data?<>{sellerLine(detail.data.seller,t)}{detail.data.seller.kind!=='private'&&<BusinessNote name={detail.data.seller.display_name}/>}</>:detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>;
+  // A seller that cannot be asked for until the connection returns says so, instead of a check that never ends.
+  const waiting=detail.isPending&&detail.fetchStatus==='paused';
+  return <p className="discovery-listing-seller" aria-busy={(detail.isPending&&!waiting)||undefined}>{detail.data?<>{sellerLine(detail.data.seller,t)}{detail.data.seller.kind!=='private'&&<BusinessNote name={detail.data.seller.display_name}/>}</>:waiting?t.sellerWaitingConnection:detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>;
 }
 
 type Reservation = BuyerWorkspace['reservations']['items'][number];
@@ -82,7 +92,8 @@ function useReservations():Reservation[] {
   const permitted=Boolean(session.state==='authenticated'&&session.signedIn&&session.fingerprint&&!session.organizationId&&session.roles.includes('buyer'));
   const workspace=usePageRead(permitted&&session.fingerprint?buyerWorkspaceRead(session.fingerprint):null,{follow:'live'});
   const section=permitted?workspace.data?.reservations:undefined;
-  return section?.state==='available'?section.items:[];
+  // A care job is work on the buyer's own watch, not a watch held for sale, so it is never shown here.
+  return section?.state==='available'?section.items.filter(item=>!isCareJob(item.order_kind)):[];
 }
 function ReservedLink({reservation,locale,t}:{reservation:Reservation;locale:Locale;t:Copy}) {
   return <Link className="discovery-text-link" href={`/${locale}/checkout/${encodeURIComponent(reservation.reservation_id)}`}>{fill(t.reservedByYou,{date:beirutTime(reservation.expires_at,locale)})}</Link>;
@@ -93,7 +104,7 @@ function HeldWatch({reservation,locale,t}:{reservation:Reservation;locale:Locale
   const id=reservation.listing_id;
   const detail=usePageRead(watchRead(id));
   return <div className="discovery-held">
-    <p>{detail.data?<Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(id)}`}>{detail.data.title}</Link>:t.heldWatch} · <bdi dir="ltr">{formatMinor(reservation.total_minor,reservation.currency,locale)}</bdi></p>
+    <p>{detail.data?<Link className="discovery-text-link" href={`/${locale}/watches/${encodeURIComponent(id)}`}>{detail.data.title}</Link>:t.heldWatch} · <Figure>{formatMinor(reservation.total_minor,reservation.currency,locale)}</Figure></p>
     <ReservedLink reservation={reservation} locale={locale} t={t}/>
   </div>;
 }
@@ -110,7 +121,7 @@ function WatchCard({watch,eager,locale,t,compared,full,toggle,reservation}:{watc
       <div className="discovery-listing-copy">
         <div className="discovery-listing-meta"><span>{watch.brand}</span><Badge>{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</div>
         <h3>{watch.title}</h3>
-        <p><bdi dir="ltr">{watch.model}</bdi> · {watch.location}</p>
+        <p><Verbatim>{watch.model}</Verbatim> · {watch.location}</p>
         <SellerSummary id={watch.id} t={t}/>
         {watch.sale_mode==='auction'?<AuctionSummary id={watch.id}/>:<div><small className="discovery-help">{t.listingPrice}</small><strong className="discovery-listing-price">{watch.price?exactMoney(watch.price.amount,watch.price.currency,locale):t.listingPriceUnstated}</strong></div>}
       </div>
@@ -195,12 +206,14 @@ export default function SearchView() {
     {guest&&<GuestIntro locale={locale}/>}
     <section aria-labelledby="discovery-results" data-bt-glance="first">
       <div className="discovery-results-head"><h2 id="discovery-results">{t.results}</h2>
-        <p className="discovery-help" role="status">{!invalid&&query.data?.total!=null?`${t.total}: ${new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US').format(query.data.total)}`:null}</p>
+        <p className="discovery-help" role="status">{!invalid&&query.data?.total!=null?`${t.total}: ${formatNumber(query.data.total,locale)}`:null}</p>
         <Button raised variant="outline" size="sm" onClick={()=>void copySearch()}>{t.copy}</Button>
       </div>
       {refused&&<p className="notice" role="status">{t.refused}</p>}
       {unlisted.length>0&&<div className="discovery-reserved">{unlisted.map(reservation=><HeldWatch key={reservation.reservation_id} reservation={reservation} locale={locale} t={t}/>)}</div>}
       {invalid||failure?.code==='invalid_range'?<p className="notice" role="alert">{t.rangeError}</p>
+        // A list that cannot be asked for until the connection returns says so once, instead of a loading grid that never fills.
+        :query.isPending&&query.fetchStatus==='paused'?<State icon={WifiOff} headingLevel={3} title={t.waitingConnection}/>
         :query.isPending||(cleanKey!==null&&cleanKey!==key)?<GridSkeleton label={t.loading}/>
         :query.isError?<div role="alert"><State kind="error" title={query.error instanceof ApiError&&query.error.status===403?t.denied:t.unavailable} body={query.error instanceof ApiError&&query.error.status===403?t.deniedBody:query.error instanceof ApiError&&query.error.code==='invalid_cursor'?t.invalidCursor:t.unavailableBody}><Button raised onClick={()=>void query.refetch()}>{t.retry}</Button>{state.cursor&&<Link className="discovery-text-link" href={href({...state,cursor:''})}>{t.first}</Link>}</State></div>
         :!results.length?<State title={t.empty} body={t.emptyBody}><Link className="discovery-text-link" href={pathname} onClick={clearDraft}>{t.reset}</Link></State>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { Bell, Gavel, LockKeyhole, ShoppingBag, Trophy } from 'lucide-react';
-import { AnimatedList, Button, ButtonLink, Card, CardHead, CopySquare, RowSkeleton, Skeleton, State, StatusChip, formatDateTime, formatNumber, type ChipHue } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, ButtonLink, Card, CardHead, CopySquare, RowSkeleton, Skeleton, State, StatusChip, formatDateTime, formatNumber, type ChipHue, Figure, Verbatim } from '@beirut-time/ui/foundation';
 import type { BuyerWorkspace as Workspace } from '@contracts/contracts-comms/buyer-workspace';
 import type { AuctionMyBidV1, AuctionMyBidsV1 } from '@contracts/contracts-auction/core/my-bids';
 import type { Notice } from '@contracts/contracts-comms/inbox';
@@ -13,6 +13,7 @@ import { ApiError } from '@/lib/api/client';
 import { usePageRead } from '@/lib/page-speed/read';
 import { inboxBase, inboxRead } from '@/features/inbox/reads';
 import { watchRead } from '@/features/discovery/reads';
+import { CareDiagnosis, careJobName, isCareJob, useCareJob, type CareKind } from '@/features/orders/care-job';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest,refreshSession,signInHref,useBuyerSession } from './session';
@@ -65,6 +66,11 @@ function WatchName({listingId,locale,linked=true}:{listingId:string;locale:'en'|
   const name=watch.data?<bdi>{watch.data.title}</bdi>:watch.isError?(linked?t.viewWatch:t.watchUnavailable):<><Skeleton size="title"/><span className="bt-sr-only">{t.watchLoading}</span></>;
   return <h3 className="buyer-watch">{linked?<Link href={`/${locale}/watches/${encodeURIComponent(listingId)}`}>{name}</Link>:name}</h3>;
 }
+/** A care job, by its kind, its shop and the shop's diagnosis; it has no watch page to link to. */
+function CareJobName({orderId,kind,scope,locale}:{orderId:string;kind:CareKind;scope:string|null;locale:'en'|'ar'}) {
+  const job=useCareJob(scope,orderId,kind);
+  return <><h3 className="buyer-watch"><bdi>{careJobName(kind,job.data?.shop,locale)}</bdi></h3><CareDiagnosis diagnosis={job.data?.diagnosis} locale={locale} note/></>;
+}
 function Waiting({label}:{label:string}) {
   return <div role="status" aria-label={label}><RowSkeleton media="none"/><span className="bt-sr-only">{label}</span></div>;
 }
@@ -115,7 +121,7 @@ function Recovery({locale,reference,onRetry}:{locale:Locale;reference:string|nul
   const t=copyFor(locale);
   return <State kind="error" title={t.unavailable} body={t.keepGoing}>
     <Button raised onClick={onRetry}>{t.retry}</Button>
-    {reference&&<p className="buyer-note buyer-reference">{t.support}: <bdi dir="ltr">{reference}</bdi><CopySquare value={reference} label={t.copySupport} copiedMessage={t.supportCopied} failedMessage={t.copyRefused} failedDescription={reference}/></p>}
+    {reference&&<p className="buyer-note buyer-reference">{t.support}: <Verbatim>{reference}</Verbatim><CopySquare value={reference} label={t.copySupport} copiedMessage={t.supportCopied} failedMessage={t.copyRefused} failedDescription={reference}/></p>}
     <p className="buyer-note"><Link href={`/${locale}/checkout`}>{t.reservations}</Link> · <Link href={`/${locale}/inbox`}>{t.inbox}</Link></p>
   </State>;
 }
@@ -131,7 +137,7 @@ export default function BuyerWorkspace() {
   const results=useQuery({queryKey:['L06','buyer-results',session.fingerprint],enabled:permitted,retry:false,
     queryFn:({signal})=>readResults(session.fingerprint!,signal),refetchInterval:30000});
   const date=(instant:string)=><time dateTime={instant}>{formatDateTime(instant,locale)}</time>;
-  const money=(minor:number,currency:'USD'|'LBP')=><bdi dir="ltr">{formatMinor(minor,currency,locale)}</bdi>;
+  const money=(minor:number,currency:'USD'|'LBP')=><Figure>{formatMinor(minor,currency,locale)}</Figure>;
   // Read only the current access partition; no prior-owner placeholderData.
   const data=permitted?query.data:undefined;
   const finished=permitted?results.data:undefined;
@@ -150,7 +156,7 @@ export default function BuyerWorkspace() {
             <AnimatedList scopeKey={`reservations:${session.fingerprint}`} className="buyer-activity" items={data.reservations.items} getKey={reservation=>reservation.reservation_id} empty={<State headingLevel={3} title={t.emptyReservations} icon={ShoppingBag}/>}>
               {reservation=>{const href=`/${locale}/checkout/${encodeURIComponent(reservation.reservation_id)}`;return <article className="buyer-activity-row">
                 <div className="buyer-item-head"><StatusChip hue="orange">{t[reservation.state]}</StatusChip>{reservation.is_demo&&<StatusChip>{t.demo}</StatusChip>}</div>
-                <WatchName listingId={reservation.listing_id} locale={locale}/>
+                {isCareJob(reservation.order_kind)?<CareJobName orderId={reservation.reservation_id} kind={reservation.order_kind} scope={session.fingerprint} locale={locale}/>:<WatchName listingId={reservation.listing_id} locale={locale}/>}
                 <p>{reservation.total_minor===null?t.unknownTotal:money(reservation.total_minor,reservation.currency)}</p>
                 <p className="buyer-note">{reservation.expires_at?<>{t.expires} {date(reservation.expires_at)}</>:t.unknownExpiry}</p>
                 <div className="proxy-actions">{reservation.payment_available?<ButtonLink raised href={href}>{t.payNow}</ButtonLink>:<ButtonLink raised variant="outline" href={href}>{t.reviewReservation}</ButtonLink>}</div>

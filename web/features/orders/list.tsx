@@ -13,6 +13,7 @@ import { copy } from './copy';
 import { ReadFailed, SignedIn, type Session } from './gate';
 import { OrderLinks } from './links';
 import { orderTitle } from './order-title';
+import { CareDiagnosis, careJobName, isCareJob, useCareJob } from './care-job';
 import { orderWatchRead, ordersRead } from './read';
 import './styles.css';
 
@@ -37,18 +38,22 @@ function Orders({session}:{session:Session}) {
     {read.error?<ReadFailed error={read.error} retry={()=>void read.refetch()}/>
       :!read.data?<div role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>
       :<AnswerArrival view="orders">{read.data.items.length
-        ?<div className="orders-stack">{read.data.items.map(order=><OrderRow key={order.id} order={order} organization={organization} person={session.principal.actor.subject_id}/>)}
+        ?<div className="orders-stack">{read.data.items.map(order=><OrderRow key={order.id} order={order} organization={organization} person={session.principal.actor.subject_id} scope={scope}/>)}
           {read.data.items.length>=LISTED&&<p className="bt-caption">{t.recent}</p>}</div>
         :<State title={t.empty} body={t.emptyBody}><ButtonLink raised variant="outline" href={`/${locale}/watches`}>{t.browse}</ButtonLink></State>}</AnswerArrival>}
   </div>;
 }
-function OrderRow({order,organization,person}:{order:Order;organization:string;person:string}) {
+function OrderRow({order,organization,person,scope}:{order:Order;organization:string;person:string;scope:string}) {
   const locale=useLocale(),t=copy[locale];
-  const watch=usePageRead(order.listing_id?orderWatchRead(order.listing_id):null);
-  const name=orderTitle(watch.data?watchSummary(watch.data,locale).name:undefined,order.order_kind,t);
+  // A care job's listing id stands in for the customer's own watch and is never in the catalog.
+  const care=isCareJob(order.order_kind)?order.order_kind:null,mine=!organization&&order.buyer_id===person;
+  const watch=usePageRead(!care&&order.listing_id?orderWatchRead(order.listing_id):null);
+  const job=useCareJob(mine?scope:null,order.id,order.order_kind);
+  const name=care&&mine?careJobName(care,job.data?.shop,locale):orderTitle(watch.data?watchSummary(watch.data,locale).name:undefined,order.order_kind,t);
   const query=organization?`?organization_id=${encodeURIComponent(organization)}`:'';
   return <Card className="orders-row">
     <div className="orders-copy"><h2 className="bt-heading">{name}</h2>
+      {care&&<CareDiagnosis diagnosis={job.data?.diagnosis} locale={locale}/>}
       <p className="orders-meta"><Badge>{t[`state_${order.state}`]}</Badge><span className="bt-caption">{!organization&&order.buyer_id===person?t.buying:t.selling}</span></p>
       {!organization&&order.buyer_id===person&&<p className="bt-number">{formatMinor(order.total_minor,order.currency,locale)}</p>}
     </div>

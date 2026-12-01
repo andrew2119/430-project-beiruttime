@@ -15,7 +15,7 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42
 const WINNER='Bidder 3f2a9c1d';
 const watch={id:WATCH,revision:1,title:'Omega Speedmaster Professional Moonwatch',brand:'Omega',model:'Speedmaster',location:'Beirut',price:{amount:'4000.00',currency:'USD'},sale_mode:'auction',sale_state:'ended',thumbnail:null,published_at:'2026-11-01T00:00:00Z',ends_at:'2026-11-27T18:00:00Z',demo:false,description:'',condition:'Very good',included_items:[],modified:false,modified_parts:[],photos:[{id:'front',url:PHOTO,alt:'Front of the watch'}],media_state:'available',seller:{display_name:'Private seller',kind:'private',completed_sales:null,joined_at:null},assurance:{kind:'private_inspection',status:'unavailable'},history:null};
 
-type Outcome='sold'|'winner'|'loser'|'no_bids'|'reserve'|'review';
+type Outcome='sold'|'winner'|'loser'|'no_bids'|'reserve'|'review'|'pending';
 
 async function serve(page:Page,outcome:Outcome){
   const bid=outcome!=='no_bids',unsold=outcome==='no_bids'||outcome==='reserve';
@@ -23,7 +23,7 @@ async function serve(page:Page,outcome:Outcome){
   const lot={id:AUCTION,listing_id:WATCH,currency:'USD',opening_minor:400000,current_minor:amount,next_minimum_minor:amount+10000,increment_bands:[{from_minor:0,step_minor:10000}],starts_at:'2026-11-24T10:00:00Z',ends_at:'2026-11-27T18:00:00Z',server_time:NOW.toISOString(),revision:3,accepted_sequence:bid?1:0,rules_version:'fixed-end.v2',extension_policy:'never',high_value_minor:1000000,reserve_set:outcome==='reserve',leader:bid?WINNER:null,status:'ended',mode:unsold?'closed_no_sale':'closed_winner'};
   const money={amount:`${amount/100}.00`,currency:'USD'};
   const snapshot={auction_id:AUCTION,listing_id:WATCH,revision:3,last_sequence:bid?1:0,current_price:money,opening_price:{amount:'4000.00',currency:'USD'},server_time:NOW.toISOString(),starts_at:'2026-11-24T10:00:00Z',ends_at:'2026-11-27T18:00:00Z',end_version:1,status:'ended',bids:bid?[{sequence:1,bidder_label:WINNER,amount:money,accepted_at:'2026-11-27T17:40:00Z'}]:[],history_truncated:false};
-  const result={auction_id:AUCTION,end_version:1,close_version:1,status:outcome==='review'?'allocation_denied':unsold?'no_sale':'closed',reason:outcome==='no_bids'?'no_bids':outcome==='reserve'?'reserve_not_met':null,winner:unsold?null:WINNER,closing_minor:amount,currency:'USD',order_available:!unsold};
+  const result={auction_id:AUCTION,end_version:1,close_version:1,status:outcome==='review'?'allocation_denied':outcome==='pending'?'allocation_pending':unsold?'no_sale':'closed',reason:outcome==='no_bids'?'no_bids':outcome==='reserve'?'reserve_not_met':null,winner:unsold?null:WINNER,closing_minor:amount,currency:'USD',order_available:!unsold};
   await page.clock.setFixedTime(NOW);
   await page.route('**/api/**',async route=>{
     const request=route.request(),path=new URL(request.url()).pathname,key=`${request.method()} ${path}`;
@@ -106,9 +106,10 @@ for(const locale of ['en','ar'] as const){
       await page.locator('#discovery-live-auction').screenshot({path:`${shots}/auction-result-${outcome}-${locale}-390-close.png`});
     });
   }
-  test(`keeps a settled result when a later refresh fails in ${locale}`,async({page})=>{
+  // Only a result still being settled is asked again (a settled one is final), so the kept result is the winner whose order is being made.
+  test(`keeps a shown result when a later refresh fails in ${locale}`,async({page})=>{
     test.setTimeout(60000);
-    await serve(page,'sold');
+    await serve(page,'pending');
     await page.goto(`/${locale}/watches/${WATCH}`);
     const card=page.locator('.auction-result');
     await expect(card.getByText(WINNER,{exact:true})).toBeVisible({timeout:15000});

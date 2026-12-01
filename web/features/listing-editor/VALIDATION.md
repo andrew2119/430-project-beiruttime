@@ -23,7 +23,7 @@ On this Mac, screenshot writing through chrome-devtools-axi is unavailable. All 
 
 ## Integrated shared primitives
 
-Select, the full Pane HeaderTabs, RowSkeleton and their recipes now live in the shared UI package. Touch press/lift/cancel handlers live in `web/lib/press-look.ts`. ListingSkeleton remains a page-owned composition of the shared RowSkeleton. Direction-aware tab keyboard handling and longer marketplace-label wrapping are retained.
+Select, RowSkeleton and their recipes now live in the shared UI package; the step tabs are the foundation Segmented (the older Pane HeaderTabs is retired). Touch press/lift/cancel handlers live in `web/lib/press-look.ts`. ListingSkeleton remains a page-owned composition of the shared RowSkeleton. Direction-aware tab keyboard handling and longer marketplace-label wrapping are retained.
 
 The complete shared glass materials are centralized in the token file and full Pane stylesheet, without feature-local fallback shadows. Server-rendered ButtonLink now uses a server-safe recipe module. No duplicated visual primitive remains in this feature.
 

@@ -39,7 +39,6 @@ vi.mock("@beirut-time/ui/foundation", async importOriginal => ({
 }));
 vi.mock("@beirut-time/ui", () => ({
   Checkbox: ({children, ...props}: ComponentProps<"input">) => createElement("label", null, createElement("input", {...props, type: "checkbox"}), children),
-  BidiReference: ({children}: {children: ReactNode}) => children,
   Skeleton: () => null, Select: () => null,
 }));
 import Editor from "./editor";
