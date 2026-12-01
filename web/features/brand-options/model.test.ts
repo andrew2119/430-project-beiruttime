@@ -40,8 +40,15 @@ describe('engraving text', () => {
   it('counts a character outside the basic plane once', () => {
     expect(engravingLines('\u{1F570}'.repeat(24), 3, 24)).not.toBeNull();
   });
-  it('has no price change of its own', () => {
+  it('prices a dial design by its own listed change, and waits for the quote when it lists none', () => {
+    const design = {dial:{en:'Sector',ar:'قطاعي'},hands:{en:'Leaf',ar:'ورقية'},markers:{en:'Baton',ar:'خطية'},provenance:'original' as const,source_reference:'arz-dial-sector'};
+    expect(priceChange('dial', {...design,price_change_usd_minor:15000})).toBe(15000);
+    expect(priceChange('dial', design)).toBeNull();
+  });
+  it('has no price change of its own unless the brand lists one', () => {
     expect(priceChange('engraving', {position:'case_back',max_lines:3,max_line_length:24})).toBeNull();
+    expect(priceChange('engraving', {position:'case_back',max_lines:3,max_line_length:24,price_change_usd_minor:null})).toBeNull();
+    expect(priceChange('engraving', {position:'case_back',max_lines:3,max_line_length:24,price_change_usd_minor:15000})).toBe(15000);
   });
   it('treats a changed engraving as a different selection', () => {
     const body = {brand_id:'b',base_model:'m',caliber:'c',component:'case',option_id:'o',option_revision:1,expected_revision:0,reference_ids:[],engraving_text:'A'} as SelectionWrite;

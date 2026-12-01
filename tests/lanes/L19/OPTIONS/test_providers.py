@@ -78,12 +78,18 @@ def test_package_requires_defined_scope(field):
 
 
 @pytest.mark.parametrize('details', [{'position': 'dial'}, {'max_lines': 4}, {'max_line_length': 41},
-                                     {'max_lines': 0}, {'price_change_usd_minor': 100}])
-def test_engraving_stays_on_the_case_back_without_a_price(details):
+                                     {'max_lines': 0}, {'price_change_usd_minor': -1}, {'price_change_usd_minor': 1.5}])
+def test_engraving_stays_on_the_case_back(details):
     with pytest.raises(ValidationError):
         load('engraving').validate({**definition('engraving'), **details}, 'case')
     with pytest.raises(ValueError):
         load('engraving').validate(definition('engraving'), 'dial')
+
+
+def test_engraving_lists_a_price_only_when_the_brand_gives_one():
+    validate = load('engraving').validate
+    assert validate({**definition('engraving'), 'price_change_usd_minor': 15000}, 'case')['price_change_usd_minor'] == 15000
+    assert validate({**definition('engraving'), 'price_change_usd_minor': None}, 'case') == definition('engraving')
 
 
 @pytest.mark.parametrize('text,expected', [('  For Rami  ', 'For Rami'), ('Line one\r\nLine two\n', 'Line one\nLine two'),

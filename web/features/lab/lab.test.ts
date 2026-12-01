@@ -6,7 +6,11 @@ import { answerSeat, goToSeat, labDrawn, type SeatPlace } from './seats';
 import { barePath, currentStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick } from './progress';
 import { tourIds } from './tour-ids';
 import { reviewItems, tourSteps } from './tour';
-import type { LabStep } from './types';
+import { LAB_COPY } from './copy';
+import { guest, type LabStep, type SampleSeat } from './types';
+import auctionAr from '@/features/auction-management/ar.json';
+import auctionEn from '@/features/auction-management/en.json';
+import { GROWING_LIST_LATEST } from '@beirut-time/ui/foundation';
 
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
@@ -22,7 +26,7 @@ beforeEach(() => {
   vi.stubGlobal('window', { dispatchEvent: (event: Event) => { sent.push(event.type); return true; }, addEventListener() {}, removeEventListener() {} });
 });
 
-const step = (id: string, done: LabStep['done'], role: LabStep['sample']['role'] = 'buyer'): LabStep =>
+const step = (id: string, done: LabStep['done'], role: SampleSeat['role'] = 'buyer'): LabStep =>
   ({ id, title: { en: id, ar: id }, line: { en: id, ar: id }, sample: { set: 'demo', role }, path: '/watches', done });
 const steps = [step('one', { kind: 'route', path: '/watches' }), step('two', { kind: 'popup', deal: 'watch-reserved' }), step('three', { kind: 'route', path: '/offers/', prefix: true }, 'seller')];
 
@@ -98,6 +102,9 @@ describe('tour progress', () => {
     expect(seatFits(steps[2], { set: 'demo', role: 'buyer' })).toBe(false);
     expect(seatFits(steps[2], { set: 'click-test', role: 'seller' })).toBe(false);
     expect(seatFits(steps[2], null)).toBe(true);
+    const open = { ...steps[2], sample: guest };
+    expect(seatFits(open, { set: 'demo', role: 'buyer' })).toBe(true);
+    expect(seatFits(open, null)).toBe(true);
   });
 });
 
@@ -121,11 +128,46 @@ describe('tour content', () => {
       for (const entry of list) {
         expect(entry.title.en && entry.title.ar && entry.line.en && entry.line.ar).toBeTruthy();
         expect(samplePagePath(entry.path)).toBe(entry.path);
+        if (entry.sample === guest) continue;
         const seat = sampleTab(entry.sample.set, entry.sample.role);
         expect(seat.site || seat.email !== null).toBe(true);
       }
     }
     for (const entry of tourSteps) if (entry.done.kind === 'route') expect(entry.done.path.startsWith('/')).toBe(true);
+  });
+
+  it('sends the bidder to the whole bid history by the button\'s own label, in both languages', () => {
+    const step = tourSteps.find(entry => entry.id === 'auction-bid');
+    // The button reads "Show all bids (4)": the step names it as the page does, without the count,
+    // plain in English and in quotation marks in Arabic, like the tour's other buttons.
+    const label = (text: string) => text.replace(/\s*\(\{count\}\)$/, '');
+    expect(step?.line.en).toContain(`open ${label(auctionEn.showAllBids)}`);
+    expect(step?.line.ar).toContain(`«${label(auctionAr.showAllBids)}»`);
+    // The button shows only once the bids outnumber the latest few the list always shows, and the
+    // step says so in words, so a changed count must change the line too.
+    expect(GROWING_LIST_LATEST, 'the bid list shows the latest three before the button').toBe(3);
+    expect(step?.line.en).toContain('more than three bids');
+    expect(step?.line.ar).toContain('تزيد المزايدات على ثلاث');
+  });
+});
+
+describe('who each step runs as', () => {
+  it('names in every step line the person its button signs in as, or says no sign-in is needed', () => {
+    for (const step of tourSteps) {
+      if (step.sample === guest) {
+        expect(step.line.en, step.id).toContain('As a guest (no sign-in needed)');
+        expect(step.line.ar, step.id).toContain('كزائر (دون تسجيل الدخول)');
+        continue;
+      }
+      expect(step.line.en.toLowerCase(), step.id).toContain(`as ${LAB_COPY.en.roles[step.sample.role]}`);
+      expect(step.line.ar, step.id).toContain(LAB_COPY.ar.roles[step.sample.role]);
+    }
+  });
+  it('runs the personalize steps as the buyer, and step 16 names all the 3D watch shows', () => {
+    for (const id of ['personalize-options', 'personalize-3d']) expect(tourSteps.find(step => step.id === id)?.sample).toEqual({ set: 'demo', role: 'buyer' });
+    const turn = tourSteps.find(step => step.id === 'personalize-3d');
+    expect(turn?.line.en).toContain('your chosen case, dial, finishing and engraving');
+    expect(turn?.line.ar).toContain('العلبة والميناء والتشطيب والنقش');
   });
 });
 

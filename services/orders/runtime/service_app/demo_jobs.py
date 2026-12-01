@@ -14,6 +14,10 @@ and as often as wanted: it adds nothing twice. An unpaid job is released 48 hour
 `--brand` makes one job instead, at the demonstration's one made-up brand: a customer's own personalisation
 order with the watch received and a simulated payment held, so the brand's staff can record its work.
 BT_DEMO_JOBS_STAFF_ID is then the brand's sample staff account.
+
+Each job is bound to a quote id that Pricing must hold, or its buyer cannot read the agreed work and its
+warranty. For the business's pair, run `python -m service_app.demo_quotes` on the demonstration Pricing
+service with the same round and staff account.
 """
 import argparse
 import asyncio
@@ -21,7 +25,6 @@ import json
 import os
 import sys
 import time
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import UUID
@@ -38,30 +41,16 @@ from .orders_kernel import audit, lock_order
 from .payment_clock import deadline_for, initiated_until
 from .payment_notices import payments_operator
 
-BUSINESS = demo_seed.seed_id('DEMO-SEED-DEMO-BUSINESS-MAISONCADRANS')
+BUSINESS = demo_seed.SAMPLE_JOB_BUSINESS
 STAFF_SETTING = 'BT_DEMO_JOBS_STAFF_ID'
 REQUEST_ID = 'demo-jobs-v1'
 WAIT_SECONDS = 90
 
-
-@dataclass(frozen=True)
-class Job:
-    name: str
-    order_kind: str
-    price_minor: int
-    paid: bool
-    brand: bool = False
-
-
-JOBS = (
-    Job('requested', 'customization_job', 9500, False),
-    Job('in-progress', 'service_job', 18000, True),
-)
-BRAND_JOBS = (Job('personal', 'customization_job', 24000, True, brand=True),)
-
-
-def business_of(job: Job) -> UUID:
-    return demo_seed.customization_brand().id if job.brand else BUSINESS
+# Pricing keeps each job's agreed price under the same quote id (pricing's service_app.demo_quotes).
+Job = demo_seed.SampleJob
+JOBS = demo_seed.SAMPLE_JOBS
+BRAND_JOBS = demo_seed.SAMPLE_BRAND_JOBS
+business_of = demo_seed.sample_job_business
 
 
 def seller_type_of(job: Job) -> str:
@@ -73,7 +62,7 @@ class Refused(Exception):
 
 
 def sample_id(job: Job, round_number: int, item: str) -> UUID:
-    return demo_seed.seed_id(demo_seed.demo_key('demo', 'job', f'{job.name}-{round_number}-{item}'))
+    return demo_seed.sample_job_id(job, round_number, item)
 
 
 def binding(job: Job, round_number: int, staff: UUID) -> JobBinding:

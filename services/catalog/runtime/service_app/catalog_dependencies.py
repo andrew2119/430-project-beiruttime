@@ -194,8 +194,8 @@ async def service_request(request, dependency, method, path, **kwargs):
 
 
 async def upstream(request, dependency, method, path, *, absent_route_unavailable=False, **kwargs):
-    # absent_route_unavailable is for provider routes whose contract never refuses
-    # with 404 or 405: there those statuses mean the route is not served yet.
+    # Callers can opt to fail closed as unavailable on 404/405 when no prerequisite
+    # facts can be bound, whether the route is absent or the record no longer exists.
     prefix = error_prefix(dependency)
     # Pricing quotes belong to the acting human's personal context, even when
     # that human is preparing an authorized organization's listing.

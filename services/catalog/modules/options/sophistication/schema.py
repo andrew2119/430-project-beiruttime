@@ -15,4 +15,6 @@ def validate(details, component):
     forbidden = re.compile(r"tourbillon|chronograph|conversion|توربيون|كرونوغراف|تحويل", re.IGNORECASE)
     if any(forbidden.search(text) for entry in package.interventions for text in (entry.en, entry.ar)):
         raise ValueError("Complication conversion is outside defined finishing packages")
-    return package.model_dump(mode="json")
+    value = package.model_dump(mode="json")
+    # An unset case finish is left out, so packages published without one keep their stored shape.
+    return {key: entry for key, entry in value.items() if key != "case_finish" or entry is not None}
