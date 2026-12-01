@@ -9,12 +9,12 @@ import { refreshSession, useSession, useSessionState } from '@/features/identity
 import { usePageRead } from '@/lib/page-speed/read';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { ApiError } from '@/lib/api/client';
-import { issueGrant, reviewsRead, type ReviewItem } from './read';
+import { issueGrant, reviewsRead, type IssuedGrant, type ReviewItem } from './read';
 import { copy } from './copy';
 import './styles.css';
 
 const refused=(error:unknown)=>error instanceof ApiError&&(error.status===401||error.status===403);
-type Problem='notIndependent'|'consent'|'changed'|'unconfirmed';
+type Problem='notIndependent'|'denied'|'consent'|'changed'|'unconfirmed';
 
 export default function GrantsView() {
   const session=useSession(), state=useSessionState(), locale=useLocale(), t=copy[locale];
@@ -30,34 +30,43 @@ export default function GrantsView() {
 
 function Reviews({fingerprint}:{fingerprint:string}) {
   const locale=useLocale(), t=copy[locale];
-  const result=usePageRead(reviewsRead(fingerprint));
-  if(result.isPending)return <State kind="loading" title={t.loading}><RowSkeleton/></State>;
-  if(result.isError||!result.data)return refused(result.error)?<State kind="error" title={t.denied} body={t.deniedBody}/>
+  const [cursor,setCursor]=useState<string|null>(null), [earlier,setEarlier]=useState<ReviewItem[]>([]);
+  const result=usePageRead(reviewsRead(fingerprint,cursor));
+  if(!earlier.length&&result.isPending)return <State kind="loading" title={t.loading}><RowSkeleton/></State>;
+  if(!earlier.length&&(result.isError||!result.data))return refused(result.error)?<State kind="error" title={t.denied} body={t.deniedBody}/>
     : <State kind="error" title={t.unavailable} body={t.unavailableBody}><Button raised onClick={()=>{void result.refetch();}}>{t.retry}</Button></State>;
-  const items=result.data.items;
+  const items=[...earlier,...(result.data?.items??[]).filter(item=>!earlier.some(seen=>seen.quote_id===item.quote_id))];
+  const next=result.data?.next_cursor;
   return <AnswerArrival view="brand-grants"><Card as="section" aria-label={t.listTitle} className="grant-stack">
     <CardHead title={t.listTitle} icon={BadgeCheck} count={formatNumber(items.length,locale)} description={t.listNote}/>
     {items.length?<ul className="grant-list">{items.map(item=><li key={item.quote_id}>
       <Review item={item} fingerprint={fingerprint} busy={result.isFetching} reload={async()=>{await result.refetch();}}/>
     </li>)}</ul>:<State title={t.empty} body={t.emptyBody} headingLevel={3}/>}
+    {result.isError&&<p className="bt-text" role="alert">{t.unavailableBody}</p>}
+    {next?<div className="grant-more"><Button raised variant="outline" disabled={result.isFetching} onClick={()=>{setEarlier(items);setCursor(next);}}>{t.older}</Button></div>
+      :result.isError&&<div className="grant-more"><Button raised variant="outline" disabled={result.isFetching} onClick={()=>{void result.refetch();}}>{t.retry}</Button></div>}
   </Card></AnswerArrival>;
 }
+
+/** The review step is open while the quote has no grant, or its grant was replaced or ran out. */
+const open=(grant:ReviewItem['grant'])=>!grant||grant.status==='revoked'||grant.status==='expired';
 
 export function Review({item,fingerprint,busy,reload}:{item:ReviewItem;fingerprint:string;busy:boolean;reload:()=>Promise<void>}) {
   const locale=useLocale(), t=copy[locale];
   const [issuing,setIssuing]=useState(false);
   const [problem,setProblem]=useState<Problem|null>(null);
-  const [done,setDone]=useState(false);
-  const grant=item.grant;
+  const [issued,setIssued]=useState<IssuedGrant|null>(null);
+  const grant=issued?{status:issued.status,expires_at:issued.expires_at}:item.grant;
   async function issue() {
-    setIssuing(true);setProblem(null);setDone(false);
+    setIssuing(true);setProblem(null);setIssued(null);
     try {
-      await issueGrant(fingerprint,item.quote_id);
-      setDone(true);await reload();
+      setIssued(await issueGrant(fingerprint,item.quote_id));
+      await reload();
     } catch(error) {
       const status=error instanceof ApiError?error.status:0;
       const code=error instanceof ApiError?error.code:'';
-      setProblem(status===403?'notIndependent':status===409&&code==='consent_required'?'consent':status===409?'changed':'unconfirmed');
+      setProblem(code==='reviewer_not_independent'?'notIndependent':status===401||status===403?'denied'
+        :status===409&&code==='consent_required'?'consent':status===409?'changed':'unconfirmed');
       if(status===409&&code!=='consent_required')await reload();
     } finally {setIssuing(false);}
   }
@@ -69,11 +78,11 @@ export function Review({item,fingerprint,busy,reload}:{item:ReviewItem;fingerpri
       {label:t.accepted,value:<time dateTime={item.accepted_at}>{formatDateTime(item.accepted_at,locale)}</time>,key:'accepted'},
       ...(grant?.status==='valid'?[{label:t.expires,value:<time dateTime={grant.expires_at}>{formatDateTime(grant.expires_at,locale)}</time>,key:'expires'}]:[]),
     ]}/>
-    <CardActions main={grant?.status==='valid'?undefined
-      :<Button raised busy={issuing} disabled={issuing||busy} onClick={()=>{void issue();}}>{issuing?t.issuing:t.issue}</Button>}>
+    <CardActions main={open(grant)
+      ?<Button raised busy={issuing} disabled={issuing||busy} onClick={()=>{void issue();}}>{issuing?t.issuing:t.issue}</Button>:undefined}>
       <Badge tone={grant?.status==='valid'?'success':'neutral'}>{grant?t[grant.status]:t.none}</Badge>
     </CardActions>
-    {done&&!problem&&<State live icon={BadgeCheck} headingLevel={3} title={t.issued}/>}
+    {issued?.status==='valid'&&!problem&&<State live icon={BadgeCheck} headingLevel={3} title={t.issued}/>}
     {problem&&<State kind="error" headingLevel={3} title={t[problem]}/>}
   </div>;
 }

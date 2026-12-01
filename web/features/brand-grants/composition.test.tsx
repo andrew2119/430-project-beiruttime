@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -41,10 +40,17 @@ it('reads the accepted quotes once access is current',()=>{
   state.session=true;state.status='authenticated';
   const html=render();
   expect(html).toContain('Loading accepted quotes');
-  expect(reviewsRead).toHaveBeenCalledWith('current-access');
+  expect(reviewsRead).toHaveBeenCalledWith('current-access',null);
   expect(authenticatedRequest).not.toHaveBeenCalled();
 });
 
-it('has its page at the registered operations address',()=>{
-  expect(existsSync(new URL('../../app/(brand-grants)/operations/brand-grants/page.tsx',import.meta.url))).toBe(true);
+it('asks the proxy for the first page, then for the older page the last answer pointed to, under the current access',async()=>{
+  const signal=new AbortController().signal;
+  vi.mocked(authenticatedRequest).mockResolvedValue({items:[],next_cursor:null});
+  await reads.reviewsRead('current-access',null).ask(signal);
+  await reads.reviewsRead('current-access','2026-11-30T10:00:00+00:00|quote 1').ask(signal);
+  expect(vi.mocked(authenticatedRequest).mock.calls).toEqual([
+    ['/api/web/v1/eligibility/v1/brand-grants',{signal,accessFingerprint:'current-access'}],
+    ['/api/web/v1/eligibility/v1/brand-grants?cursor=2026-11-30T10%3A00%3A00%2B00%3A00%7Cquote%201',{signal,accessFingerprint:'current-access'}],
+  ]);
 });

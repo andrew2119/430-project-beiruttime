@@ -43,6 +43,7 @@ class World:
         self.quote, self.assessment = uuid4(), uuid4()
         self.request_revision = 1
         self.total = 125_000
+        self.next_cursor = None
         self.people = {}
 
     def user(self, subject, roles, permissions):
@@ -67,7 +68,7 @@ class World:
                 'quote_id': str(self.quote), 'quote_revision': 1, 'request_id': str(self.request),
                 'request_revision': self.request_revision, 'buyer_id': str(self.buyer),
                 'organization_id': str(self.brand), 'total_minor': self.total, 'currency': 'USD',
-                'accepted_at': '2026-11-30T10:00:00+00:00'}]})
+                'accepted_at': '2026-11-30T10:00:00+00:00'}], 'next_cursor': self.next_cursor})
         if path == f'/internal/v3/quotes/{self.quote}/validation':
             assert request.url.params['buyer_id'] == str(self.buyer)
             return httpx.Response(200, json={
@@ -97,7 +98,7 @@ async def eligibility(database_access, monkeypatch):
     app.state.pool = pool = await db.create_pool(database_access.runtime_url)
     world = World()
     for name in ('identity', 'catalog', 'pricing'):
-        setattr(app.state, name, DependencyClient(name, f'http://{name}', transport=httpx.MockTransport(world.respond)))
+        setattr(app.state, name, DependencyClient(name, f'http://{name}', transport=httpx.MockTransport(lambda request: world.respond(request))))
     owner = await asyncpg.connect(database_access.owner_url)
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://eligibility')
     try:
@@ -161,8 +162,11 @@ async def test_operator_review_issues_the_grant_catalog_reads_as_current(eligibi
     await consent(owner, world)
     listed = await client.get('/v1/brand-grants', headers=operator(world))
     assert listed.status_code == 200, listed.text
-    assert [(item['quote_id'], item['request_id'], item['total_minor'], item['grant']) for item in listed.json()['items']] \
-        == [(str(world.quote), str(world.request), world.total, None)]
+    # The page gets only what the operator reviews: no buyer, organization, revisions or grant identifiers.
+    assert listed.json() == {'items': [{'request_id': str(world.request), 'quote_id': str(world.quote),
+                                        'total_minor': world.total, 'currency': 'USD',
+                                        'accepted_at': '2026-11-30T10:00:00+00:00', 'grant': None}],
+                             'next_cursor': None}
     answer = await issue(client, world)
     assert answer.status_code == 201, answer.text
     answer = await current(client, world)
@@ -180,9 +184,14 @@ async def test_operator_review_issues_the_grant_catalog_reads_as_current(eligibi
     assert grant['revision'] >= 1
     assert datetime.fromisoformat(grant['expires_at']) > datetime.now(timezone.utc)
     again = await client.get('/v1/brand-grants', headers=operator(world))
-    assert again.json()['items'][0]['grant']['id'] == grant['id']
+    assert again.json()['items'][0]['grant'] == {'status': 'valid', 'expires_at': grant['expires_at']}
     # Issuing twice keeps the one open grant for the quote.
     assert (await issue(client, world)).json()['id'] == grant['id']
+    # A changed approver is a different scope: the old grant is replaced, never reused.
+    world.approver = uuid4()
+    replaced = await issue(client, world)
+    assert replaced.status_code == 201, replaced.text
+    assert replaced.json()['id'] != grant['id']
 
 
 @pytest.mark.asyncio
@@ -204,6 +213,12 @@ async def test_catalog_prepares_then_consumes_the_grant_once(eligibility):
     assert (await spend(client, 'prepare', 'operation-0001', command)).json()['status'] == 'succeeded'
     assert (await spend(client, 'prepare', 'operation-0002', command)).json()['status'] == 'denied'
     assert (await current(client, world)).json()['current'] is False
+    # The spent decision is closed: the review shows the grant used and repeating it issues nothing new.
+    listed = (await client.get('/v1/brand-grants', headers=operator(world))).json()
+    assert listed['items'][0]['grant']['status'] == 'consumed'
+    repeat = await issue(client, world)
+    assert repeat.status_code == 200, repeat.text
+    assert repeat.json()['id'] == grant['id'] and repeat.json()['status'] == 'consumed'
 
 
 @pytest.mark.asyncio
@@ -214,7 +229,7 @@ async def test_a_command_that_differs_from_the_grant_is_denied(eligibility):
     grant = (await current(client, world)).json()
     for change in ({'amount_minor': world.total + 1}, {'quote_revision': 2}, {'request_revision': 2},
                    {'subject_id': str(uuid4())}, {'watch_id': str(uuid4())}, {'consent_revision': 2},
-                   {'approver_id': str(world.operator)}):
+                   {'approver_id': str(world.operator)}, {'approver_id': str(uuid4())}):
         answer = await spend(client, 'prepare', 'operation-' + uuid4().hex, bindings(world, grant, **change))
         assert answer.status_code == 200, answer.text
         assert answer.json()['status'] == 'denied', change
@@ -234,6 +249,44 @@ async def test_withdrawn_consent_ends_the_grant(eligibility):
     after = (await current(client, world)).json()
     assert after['current'] is False and after['consent_status'] == 'withdrawal_pending'
     assert (await spend(client, 'prepare', 'operation-0004', bindings(world, grant))).json()['status'] == 'denied'
+    # The review page shows the same answer Catalog gets, not a usable grant.
+    listed = (await client.get('/v1/brand-grants', headers=operator(world))).json()
+    assert listed['items'][0]['grant']['status'] == 'revoked'
+
+
+@pytest.mark.asyncio
+async def test_a_prepared_grant_is_checked_again_after_consent_is_withdrawn(eligibility):
+    client, world, owner = eligibility
+    await consent(owner, world)
+    await issue(client, world)
+    grant = (await current(client, world)).json()
+    command = bindings(world, grant)
+    assert (await spend(client, 'prepare', 'operation-0006', command)).json()['status'] == 'prepared'
+    await owner.execute("UPDATE eligibility_consents SET status='withdrawal_pending',revision=2 WHERE request_id=$1",
+                        world.draft)
+    # A replayed prepare that has not been spent answers from consent as it is now, and so does consume.
+    replay = (await spend(client, 'prepare', 'operation-0006', command)).json()
+    assert (replay['status'], replay['current']) == ('denied', False)
+    assert (await spend(client, 'consume', 'operation-0006', command)).json()['status'] == 'denied'
+
+
+@pytest.mark.asyncio
+async def test_the_review_list_reaches_older_accepted_quotes(eligibility):
+    client, world, owner = eligibility
+    world.next_cursor = '2026-11-01T10:00:00+00:00|' + str(uuid4())
+    first = (await client.get('/v1/brand-grants', headers=operator(world))).json()
+    assert first['next_cursor'] == world.next_cursor
+    seen = []
+    original = world.respond
+
+    def recording(request):
+        seen.append(request.url.params.get('cursor'))
+        return original(request)
+    world.respond = recording
+    # The cursor is handed back to Pricing so the operator can page to older acceptances.
+    assert (await client.get('/v1/brand-grants', headers=operator(world),
+                             params={'cursor': world.next_cursor})).status_code == 200
+    assert seen == [world.next_cursor]
 
 
 @pytest.mark.asyncio
@@ -243,9 +296,15 @@ async def test_the_reviewer_is_independent_and_consent_is_required(eligibility):
     assert (await current(client, world)).status_code == 409
     await consent(owner, world)
     for person in (world.buyer, world.assessor, world.approver):
-        assert (await issue(client, world, person)).status_code == 403
+        refused = await issue(client, world, person)
+        assert refused.status_code == 403
+        # Only this refusal says the operator is on the request; a missing permission says something else.
+        assert refused.json()['error']['code'] == 'reviewer_not_independent'
     plain = world.user(uuid4(), ['buyer'], [])
     assert (await client.get('/v1/brand-grants', headers=plain)).status_code == 403
+    lapsed = world.user(uuid4(), ['operator'], [])
+    denied = await client.post('/v1/brand-grants', headers=lapsed, json={'quote_id': str(world.quote)})
+    assert denied.status_code == 403 and denied.json()['error']['code'] != 'reviewer_not_independent'
     assert (await client.post('/v1/brand-grants', headers=plain, json={'quote_id': str(world.quote)})).status_code == 403
     assert (await client.get('/v1/brand-grants')).status_code == 401
 

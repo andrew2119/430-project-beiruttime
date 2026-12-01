@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from bt_bulkheads import Unavailable
 from bt_contracts_core.errors import AccessDenied, PublicError
@@ -108,23 +108,52 @@ def state(grant, now):
 
 
 def summary(grant, now):
+    """The issue receipt: what the operator just issued, or the one grant already held for the quote."""
     return {'id': str(grant['id']), 'revision': grant['revision'], 'status': state(grant, now),
-            'reviewer_id': str(grant['reviewer_id']), 'quote_revision': grant['quote_revision'],
-            'expires_at': grant['expires_at'].isoformat(), 'created_at': grant['created_at'].isoformat()}
+            'quote_revision': grant['quote_revision'], 'expires_at': grant['expires_at'].isoformat()}
+
+
+def reviewed(grant, consent, item, now):
+    """What the review page shows for one accepted quote: the latest grant for the quote as it stands now.
+
+    A grant for an older quote or request revision is not this quote's grant, so the step is offered again.
+    A grant whose buyer consent is no longer the active one it was issued under shows as revoked, the same
+    answer Catalog gets, so the page never presents it as usable.
+    """
+    if (not grant or grant['quote_revision'] != item['quote_revision']
+            or grant['request_revision'] != item['request_revision']):
+        return None
+    status = state(grant, now)
+    if status == 'valid' and not (consent and consent['status'] == 'active'
+                                  and consent['revision'] == grant['consent_revision']):
+        status = 'revoked'
+    return {'status': status, 'expires_at': grant['expires_at'].isoformat()}
 
 
 @router.get('')
-async def review_list(request: Request):
+async def review_list(request: Request, cursor: str | None = Query(default=None, max_length=120)):
     await operator(request)
-    accepted = await call(request, 'pricing', '/internal/v1/brand-quotes/accepted')
+    accepted = await call(request, 'pricing', '/internal/v1/brand-quotes/accepted',
+                          {'cursor': cursor} if cursor else None)
     items = (accepted or {}).get('items', [])
     quotes = [UUID(item['quote_id']) for item in items]
     now = datetime.now(timezone.utc)
     async with request.app.state.pool.acquire() as tx:
-        rows = await tx.fetch('SELECT DISTINCT ON (quote_id) * FROM eligibility_grants WHERE quote_id = ANY($1::uuid[]) '
-                              'ORDER BY quote_id, created_at DESC', quotes)
-    grants = {str(row['quote_id']): summary(row, now) for row in rows}
-    return {'items': [{**item, 'grant': grants.get(item['quote_id'])} for item in items]}
+        rows = await tx.fetch(
+            'SELECT DISTINCT ON (g.quote_id) g.*, c.status AS consent_status, c.revision AS consent_current '
+            'FROM eligibility_grants g LEFT JOIN eligibility_consents c ON c.id=g.consent_id '
+            'WHERE g.quote_id = ANY($1::uuid[]) ORDER BY g.quote_id, g.created_at DESC', quotes)
+    grants = {str(row['quote_id']): row for row in rows}
+    shown = []
+    for item in items:
+        grant = grants.get(item['quote_id'])
+        consent = None
+        if grant is not None and grant['consent_status'] is not None:
+            consent = {'status': grant['consent_status'], 'revision': grant['consent_current']}
+        shown.append({'request_id': item['request_id'], 'quote_id': item['quote_id'],
+                      'total_minor': item['total_minor'], 'currency': item['currency'],
+                      'accepted_at': item['accepted_at'], 'grant': reviewed(grant, consent, item, now)})
+    return {'items': shown, 'next_cursor': (accepted or {}).get('next_cursor')}
 
 
 class Issue(BaseModel):
@@ -158,13 +187,15 @@ async def issue(body: Issue, request: Request, response: Response):
     buyer, brand = UUID(item['buyer_id']), UUID(item['organization_id'])
     assessor, approver = UUID(bound['assessor_id']), UUID(bound['approver_id'])
     if reviewer in (buyer, assessor, approver):
-        raise AccessDenied('The reviewer must be someone other than the buyer, assessor and approver')
+        raise PublicError('reviewer_not_independent',
+                          'The reviewer must be someone other than the buyer, assessor and approver.', status=403)
     request_id = UUID(item['request_id'])
     async with unit_of_work(request.app.state.pool, lock_key='grant-request:' + str(request_id)) as tx:
-        # The buyer's brand-request consent is recorded on the draft the request was submitted from.
+        # The buyer's brand-request consent is recorded on the draft the request was submitted from. Holding
+        # its row until commit means a withdrawal either lands first and is seen here, or waits for this grant.
         consent = await tx.fetchrow(
             "SELECT * FROM eligibility_consents WHERE buyer_id=$1 AND brand_id=$2 AND request_id=$3 "
-            "AND purpose='brand-request-identity' ORDER BY request_revision DESC, created_at DESC LIMIT 1",
+            "AND purpose='brand-request-identity' ORDER BY request_revision DESC, created_at DESC LIMIT 1 FOR SHARE",
             buyer, brand, UUID(subject['draft_id']))
         if not consent or consent['status'] != 'active':
             raise PublicError('consent_required', "The buyer's active consent is required.", status=409)
@@ -177,9 +208,19 @@ async def issue(body: Issue, request: Request, response: Response):
                 and open_grant['request_revision'] == item['request_revision']
                 and open_grant['amount_minor'] == item['total_minor'] and open_grant['consent_id'] == consent['id']
                 and open_grant['consent_revision'] == consent['revision']
-                and open_grant['watch_id'] == UUID(bound['watch_id'])):
+                and open_grant['watch_id'] == UUID(bound['watch_id'])
+                and open_grant['assessor_id'] == assessor and open_grant['approver_id'] == approver):
             response.status_code = 200
             return summary(open_grant, now)
+        # A grant Catalog already spent for this same quote and request revision closed that decision;
+        # repeating the review returns it instead of authorizing a second decision.
+        spent = await tx.fetchrow(
+            'SELECT * FROM eligibility_grants WHERE request_id=$1 AND purpose=$2 AND consumed_by IS NOT NULL '
+            'AND quote_id=$3 AND quote_revision=$4 AND request_revision=$5 ORDER BY created_at DESC LIMIT 1',
+            request_id, PURPOSE, body.quote_id, item['quote_revision'], item['request_revision'])
+        if spent:
+            response.status_code = 200
+            return summary(spent, now)
         # Any older open grant for this request stops authorizing anything.
         await tx.execute('UPDATE eligibility_grants SET revoked_at=$3 WHERE request_id=$1 AND purpose=$2 '
                          'AND revoked_at IS NULL AND consumed_by IS NULL', request_id, PURPOSE, now)
@@ -193,8 +234,10 @@ async def issue(body: Issue, request: Request, response: Response):
     return summary(grant, now)
 
 
-async def consent_of(tx, grant):
-    return await tx.fetchrow('SELECT status, revision FROM eligibility_consents WHERE id=$1', grant['consent_id'])
+async def consent_of(tx, grant, hold=False):
+    """The grant's consent row; held until commit when spending, so a withdrawal cannot slip in between."""
+    return await tx.fetchrow('SELECT status, revision FROM eligibility_consents WHERE id=$1'
+                             + (' FOR SHARE' if hold else ''), grant['consent_id'])
 
 
 def is_current(grant, consent, latest_id, now):
@@ -277,7 +320,7 @@ def matches(grant, body):
             and grant['quote_id'] == body.quote_id and grant['quote_revision'] == body.quote_revision
             and grant['revision'] == body.grant_revision and grant['amount_minor'] == body.amount_minor
             and grant['currency'] == body.currency and grant['consent_revision'] == body.consent_revision
-            and body.approver_id not in (grant['reviewer_id'], grant['buyer_id']))
+            and grant['approver_id'] == body.approver_id)
 
 
 @internal.post('/prepare')
@@ -287,12 +330,18 @@ async def prepare(request: Request):
         receipt = await tx.fetchrow('SELECT * FROM eligibility_grant_receipts WHERE operation_id=$1', body.operation_id)
         if receipt:
             same = receipt['grant_id'] == body.grant_id and json.loads(receipt['bindings']) == bindings
-            return answer(body, bindings, receipt['status'] if same else 'denied', same)
+            if not same:
+                return answer(body, bindings, 'denied', False)
+            if receipt['status'] == 'succeeded':
+                return answer(body, bindings, 'succeeded')
         grant = await tx.fetchrow('SELECT * FROM eligibility_grants WHERE id=$1 FOR UPDATE', body.grant_id)
         now = datetime.now(timezone.utc)
-        if (not grant or not matches(grant, body)
-                or not is_current(grant, await consent_of(tx, grant), await latest(tx, grant['request_id']), now)):
+        # A first prepare and a replay of an unspent one both answer from the grant and consent as they are now.
+        if (not grant or not matches(grant, body) or not is_current(
+                grant, await consent_of(tx, grant, hold=True), await latest(tx, grant['request_id']), now)):
             return answer(body, bindings, 'denied', False)
+        if receipt:
+            return answer(body, bindings, 'prepared')
         await tx.execute('INSERT INTO eligibility_grant_receipts(operation_id,grant_id,bindings,status) '
                          "VALUES($1,$2,$3::jsonb,'prepared')", body.operation_id, body.grant_id, json.dumps(bindings))
     return answer(body, bindings, 'prepared')
@@ -310,8 +359,8 @@ async def consume(request: Request):
             return answer(body, bindings, 'succeeded')
         grant = await tx.fetchrow('SELECT * FROM eligibility_grants WHERE id=$1 FOR UPDATE', body.grant_id)
         now = datetime.now(timezone.utc)
-        if (not matches(grant, body)
-                or not is_current(grant, await consent_of(tx, grant), await latest(tx, grant['request_id']), now)):
+        if (not matches(grant, body) or not is_current(
+                grant, await consent_of(tx, grant, hold=True), await latest(tx, grant['request_id']), now)):
             return answer(body, bindings, 'denied', False)
         await tx.execute('UPDATE eligibility_grants SET consumed_by=$2, consumed_at=$3 WHERE id=$1',
                          body.grant_id, body.operation_id, now)

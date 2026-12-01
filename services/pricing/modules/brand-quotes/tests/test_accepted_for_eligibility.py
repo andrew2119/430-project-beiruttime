@@ -5,6 +5,7 @@ quote-bound grant could be issued and Catalog's Approve and Reject stayed unavai
 """
 import json
 import time
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import asyncpg
@@ -25,6 +26,8 @@ PUBLIC = KEY.public_key().public_bytes(serialization.Encoding.PEM,
                                        serialization.PublicFormat.SubjectPublicKeyInfo).decode()
 ISSUER = 'beirut-time-identity'
 PATH = '/internal/v1/brand-quotes/accepted'
+# The buyer's acceptance time, set by the test so the list must report the decision time, not quote creation.
+DECIDED = datetime(2026, 11, 30, 10, 0, tzinfo=timezone.utc)
 
 
 def peer(sender, audience='pricing'):
@@ -34,7 +37,7 @@ def peer(sender, audience='pricing'):
     return {'Authorization': 'Bearer ' + token}
 
 
-async def quote(owner, *, kind='brand', state='accepted', decision='accepted', payable=125_000):
+async def quote(owner, *, kind='brand', state='accepted', decision='accepted', payable=125_000, decided=DECIDED):
     row = {'id': uuid4(), 'source': uuid4(), 'buyer': uuid4(), 'organization': uuid4()}
     await owner.execute(
         "INSERT INTO l14_assessed_quotes(id,kind,source_id,source_revision,buyer_id,organization_id,author_id,revision,"
@@ -43,9 +46,9 @@ async def quote(owner, *, kind='brand', state='accepted', decision='accepted', p
         json.dumps({'revision': 1, 'currency': 'USD'}), state)
     if decision:
         await owner.execute(
-            "INSERT INTO l14_quote_decisions(quote_id,actor_id,decision,selected_line_ids,amounts,terms_digest) "
-            "VALUES($1,$2,$3,'[]',$4::jsonb,'digest')", row['id'], row['buyer'], decision,
-            json.dumps({'payable_minor': payable}))
+            "INSERT INTO l14_quote_decisions(quote_id,actor_id,decision,selected_line_ids,amounts,terms_digest,decided_at) "
+            "VALUES($1,$2,$3,'[]',$4::jsonb,'digest',$5)", row['id'], row['buyer'], decision,
+            json.dumps({'payable_minor': payable}), decided)
     return row
 
 
@@ -72,14 +75,35 @@ async def test_eligibility_lists_only_buyer_accepted_brand_quotes(pricing):
     await quote(owner, kind='repair')
     answer = await client.get(PATH, headers=peer('eligibility'))
     assert answer.status_code == 200, answer.text
-    assert answer.json()['items'] == [{
+    body = answer.json()
+    assert datetime.fromisoformat(body['items'][0].pop('accepted_at')) == DECIDED
+    assert body['next_cursor'] is None
+    assert body['items'] == [{
         'quote_id': str(accepted['id']), 'quote_revision': 1, 'request_id': str(accepted['source']),
         'request_revision': 1, 'buyer_id': str(accepted['buyer']), 'organization_id': str(accepted['organization']),
-        'total_minor': 125_000, 'currency': 'USD', 'accepted_at': answer.json()['items'][0]['accepted_at']}]
+        'total_minor': 125_000, 'currency': 'USD'}]
     one = await client.get(PATH, headers=peer('eligibility'), params={'quote_id': str(accepted['id'])})
     assert [item['quote_id'] for item in one.json()['items']] == [str(accepted['id'])]
     none = await client.get(PATH, headers=peer('eligibility'), params={'quote_id': str(uuid4())})
     assert none.json()['items'] == []
+
+
+@pytest.mark.asyncio
+async def test_an_older_accepted_quote_stays_reachable_on_a_later_page(pricing):
+    client, owner = pricing
+    oldest = await quote(owner, decided=DECIDED - timedelta(days=30))
+    newer = [await quote(owner, decided=DECIDED + timedelta(minutes=minute)) for minute in range(60)]
+    seen, cursor = [], None
+    for _ in range(5):
+        answer = await client.get(PATH, headers=peer('eligibility'), params={'cursor': cursor} if cursor else {})
+        assert answer.status_code == 200, answer.text
+        seen += [item['quote_id'] for item in answer.json()['items']]
+        cursor = answer.json()['next_cursor']
+        if not cursor:
+            break
+    # Newest first across pages, each quote once, the month-old acceptance last.
+    assert seen == [str(row['id']) for row in reversed(newer)] + [str(oldest['id'])]
+    assert (await client.get(PATH, headers=peer('eligibility'), params={'cursor': 'not-a-cursor'})).status_code == 422
 
 
 @pytest.mark.asyncio

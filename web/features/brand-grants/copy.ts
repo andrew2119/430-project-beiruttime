@@ -12,7 +12,8 @@ export const copy = {
     notIndependent:'You are the buyer, the assessor or the approver on this request. Another operator must review it.',
     consent:'The buyer has no active consent for this request. Nothing was issued.',
     changed:'The quote or request changed. The list was read again; review the latest details.',
-    unconfirmed:'No grant is confirmed. Issue it again; a repeat returns the same grant.'
+    unconfirmed:'No grant is confirmed. Issue it again; a repeat returns the same grant.',
+    older:'Show older accepted quotes'
   },
   ar: {
     title:'موافقات العلامات التجارية', lead:'راجع عرض السعر الذي قبله المشتري، ثم أصدر الإذن الذي يُستخدم مرة واحدة لتوافق العلامة التجارية على الطلب أو ترفضه.',
@@ -27,6 +28,7 @@ export const copy = {
     notIndependent:'أنت المشتري أو المُقيِّم أو صاحب الموافقة في هذا الطلب. يجب أن يراجعه مشغّل آخر.',
     consent:'لا توجد موافقة سارية من المشتري لهذا الطلب. لم يُصدر شيء.',
     changed:'تغيّر عرض السعر أو الطلب. أُعيدت قراءة القائمة؛ راجع أحدث التفاصيل.',
-    unconfirmed:'لم يتأكد إصدار أي إذن. أصدره مرة أخرى؛ التكرار يعيد الإذن نفسه.'
+    unconfirmed:'لم يتأكد إصدار أي إذن. أصدره مرة أخرى؛ التكرار يعيد الإذن نفسه.',
+    older:'اعرض عروض الأسعار المقبولة الأقدم'
   }
 } as const;

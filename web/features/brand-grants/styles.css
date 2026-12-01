@@ -2,3 +2,4 @@
 .grant-list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; min-inline-size: 0; }
 .grant-row { display: grid; gap: var(--space-3); min-inline-size: 0; overflow-wrap: anywhere; }
 .grant-list > li + li { border-block-start: var(--bt-border-width) solid var(--bt-border); padding-block-start: var(--space-4); }
+.grant-more { display: flex; flex-wrap: wrap; gap: var(--bt-gap-group); }

@@ -10,30 +10,29 @@ import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
  */
 
 const path='/api/web/v1/eligibility/v1/brand-grants';
-const item={quote_id:'quote-0001',quote_revision:1,request_id:'request-0001',request_revision:1,buyer_id:'buyer-0001',
- organization_id:'brand-0001',total_minor:125000,currency:'USD',accepted_at:'2026-11-30T10:00:00Z',grant:null};
-const grant={id:'grant-0001',revision:1,status:'valid',reviewer_id:'operator',quote_revision:1,
- expires_at:'2026-12-07T10:00:00Z',created_at:'2026-11-30T11:00:00Z'};
+const item={request_id:'request-0001',quote_id:'quote-0001',total_minor:125000,currency:'USD',accepted_at:'2026-11-30T10:00:00Z',grant:null};
+const issuedGrant={id:'grant-0001',revision:1,status:'valid',quote_revision:1,expires_at:'2026-12-07T10:00:00Z'};
+const held={status:'valid',expires_at:'2026-12-07T10:00:00Z'};
 const TEXT={
  en:{title:'Brand approvals',issue:'Issue grant',held:'Grant issued',issued:'Grant issued. The brand can now approve or reject this request.',
-  refused:'Another operator must review it.'},
+  refused:'Another operator must review it.',denied:'Access denied'},
  ar:{title:'موافقات العلامات التجارية',issue:'أصدر الإذن',held:'تم إصدار الإذن',issued:'يمكن للعلامة التجارية الآن الموافقة على الطلب أو رفضه.',
-  refused:'يجب أن يراجعه مشغّل آخر.'},
+  refused:'يجب أن يراجعه مشغّل آخر.',denied:'الوصول مرفوض'},
 } as const;
 
 /** Answers the page's list and its one command; posts are counted so a second grant would show. */
-async function serveGrants(page:Page,refuse=false){
+async function serveGrants(page:Page,refuse:null|string=null){
  const posts:string[]=[];
  let issued=false;
  await page.route(`**${path}`,async route=>{
   const request=route.request();
   if(request.method()==='POST'){
    posts.push(request.postData()??'');
-   if(refuse)return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'forbidden',request_id:'support-test'}})});
+   if(refuse)return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:refuse,message:'refused',request_id:'support-test',details:{}}})});
    issued=true;
-   return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify(grant)});
+   return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify(issuedGrant)});
   }
-  await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[{...item,grant:issued?grant:null}]})});
+  await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[{...item,grant:issued?held:null}],next_cursor:null})});
  });
  return posts;
 }
@@ -63,12 +62,23 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
    test(`an operator on the request is refused with the reason in ${locale} ${theme}`,async({page,context,baseURL})=>{
     await chooseTheme(context,baseURL!,theme);
     await serveOperations(page,OPERATOR);
-    await serveGrants(page,true);
+    await serveGrants(page,'reviewer_not_independent');
     await page.goto(`/${locale}/operations/brand-grants`);
     const row=page.getByRole('group',{name:/request-0001/});
     await row.getByRole('button',{name:t.issue}).click();
     await expect(row.getByRole('alert')).toContainText(t.refused);
     await expect(row.getByRole('button',{name:t.issue}),'the step stays available to another operator').toBeVisible();
+   });
+
+   test(`an operator without the review permission is told access is denied, not to find another operator, in ${locale} ${theme}`,async({page,context,baseURL})=>{
+    await chooseTheme(context,baseURL!,theme);
+    await serveOperations(page,OPERATOR);
+    await serveGrants(page,'forbidden');
+    await page.goto(`/${locale}/operations/brand-grants`);
+    const row=page.getByRole('group',{name:/request-0001/});
+    await row.getByRole('button',{name:t.issue}).click();
+    await expect(row.getByRole('alert')).toContainText(t.denied);
+    await expect(row.getByRole('alert')).not.toContainText(t.refused);
    });
   }
  });
