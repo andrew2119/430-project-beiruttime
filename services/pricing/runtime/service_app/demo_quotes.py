@@ -11,8 +11,10 @@ Run by hand on the demonstration Pricing service, with the round and staff accou
 It adds nothing twice. Nothing is announced: the jobs already exist in Orders, and an announced acceptance
 would ask Orders to open another one.
 
-The made-up brand's job is left out: a brand quote is read back only against the brand's current
-customization request and assessment, which that sample job does not have.
+`--brand` holds the quote of the made-up brand's job instead (Orders' `demo_jobs --brand`), with
+BT_DEMO_JOBS_STAFF_ID the brand's sample staff account that job was made with. Its quote is kept as the
+business's sample personal job's is, at the repair desk: a quote at the brand desk is read back only against
+the brand's current customization request and assessment, which the sample job does not have.
 """
 import argparse
 import asyncio
@@ -98,11 +100,13 @@ async def keep(pool, job: demo_seed.SampleJob, round_number: int, staff: UUID) -
         return 'made'
 
 
-async def run(pool, *, staff: UUID, round_number: int = 1) -> dict:
-    """Hold the quote of each of the business's sample jobs and answer, per job, its id and whether it was made."""
+async def run(pool, *, staff: UUID, round_number: int = 1, brand: bool = False) -> dict:
+    """Hold the quote of each sample job, the business's pair or the made-up brand's job, and answer, per job,
+    its id and whether it was made."""
+    jobs = demo_seed.SAMPLE_BRAND_JOBS if brand else demo_seed.SAMPLE_JOBS
     return {job.name: {'quote_id': str(quote_id(job, round_number)),
                        'state': await keep(pool, job, round_number, staff)}
-            for job in demo_seed.SAMPLE_JOBS}
+            for job in jobs}
 
 
 async def main(arguments) -> int:
@@ -115,7 +119,8 @@ async def main(arguments) -> int:
         settings = Settings()
         pool = await db.create_pool(settings.database_url)
         try:
-            quotes = await run(pool, staff=staff, round_number=arguments.round)
+            quotes = await run(pool, staff=staff, round_number=arguments.round,
+                               brand=getattr(arguments, 'brand', False))
         finally:
             await pool.close()
     except Refused as refusal:
@@ -128,4 +133,5 @@ async def main(arguments) -> int:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(prog='python -m service_app.demo_quotes')
     parser.add_argument('--round', type=int, default=1, choices=range(1, 100), metavar='N')
+    parser.add_argument('--brand', action='store_true', help="the made-up brand's job instead")
     sys.exit(asyncio.run(main(parser.parse_args())))

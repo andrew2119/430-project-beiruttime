@@ -41,7 +41,8 @@ function History({ fingerprint }: { fingerprint: string }) {
 
 export function FinishedCard({ job, onRetry }: { job: FinishedJob; onRetry: () => void }) {
   const locale = useLocale(); const t = copyFor(locale);
-  const { finished, agreement } = job;
+  const { finished } = job;
+  const agreement = typeof job.agreement === 'object' ? job.agreement : null;
   const shop = finished.business_name;
   return <Card>
     <h2 className="bt-heading">{job.kind === 'customization_job' ? t.personalJob : t.serviceJob}</h2>
@@ -58,6 +59,7 @@ export function FinishedCard({ job, onRetry }: { job: FinishedJob; onRetry: () =
     {agreement ? <>
       <p className="bt-text">{shop ? t.givenBy.replace('{shop}', () => shop) : t.givenByShop}</p>
       <p className="bt-text bt-care-history-terms"><bdi>{agreement.terms}</bdi></p>
-    </> : <State kind="error" title={t.agreementTitle} body={t.agreementUnavailable} headingLevel={3}><Button raised onClick={onRetry}>{t.retry}</Button></State>}
+    </> : job.agreement === 'none' ? <p className="bt-text">{t.agreementNone}</p>
+      : <State kind="error" title={t.agreementTitle} body={t.agreementUnavailable} headingLevel={3}><Button raised onClick={onRetry}>{t.retry}</Button></State>}
   </Card>;
 }
