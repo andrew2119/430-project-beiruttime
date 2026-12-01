@@ -64,6 +64,7 @@ class Reservation(Record):
     revision: int = Field(strict=True, ge=1)
     expires_at: AwareDatetime
     is_demo: bool = Field(strict=True)
+    order_kind: Literal['sale', 'service_job', 'customization_job']
 
 
 class Reservations(Record):

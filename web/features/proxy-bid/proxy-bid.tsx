@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
-import { Gavel } from 'lucide-react';
+import { Gavel, WifiOff } from 'lucide-react';
 import {usePathname} from 'next/navigation';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {Button,ButtonLink,Card,CardHead,Dialog,DialogContent,Input,RowSkeleton,State, Figure, Verbatim, verbatim} from '@beirut-time/ui/foundation';
@@ -263,8 +263,10 @@ export default function ProxyBidSlot({locale,resourceId}:SlotContext) {
       }}>{form(true)}</DialogContent>
     </Dialog></>;
   } else if(query.isPending||auction||!query.isSuccess||!validPage) {
-    const message=query.isPending?t.loading:canonical&&auction.status==='scheduled'?t.auctionScheduled:canonical&&auction.status==='ended'?t.auctionEnded:t.unavailable;
-    maximum=<Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/><p>{t.privacy}</p>{query.isPending?<Waiting label={message}/>:<State headingLevel={3} title={message} kind={query.isError?'error':'empty'} icon={Gavel}>{query.isError&&<Button raised onClick={()=>void query.refetch()}>{t.retry}</Button>}</State>}{pageLink&&<div className="proxy-actions">{pageLink}</div>}</Card>;
+    // A read that cannot be asked for until the connection returns says so once, with nothing marked busy.
+    const waiting=query.isPending&&query.fetchStatus==='paused';
+    const message=waiting?t.waitingConnection:query.isPending?t.loading:canonical&&auction.status==='scheduled'?t.auctionScheduled:canonical&&auction.status==='ended'?t.auctionEnded:t.unavailable;
+    maximum=<Card className="proxy-panel"><CardHead title={t.privateMaximum} icon={Gavel}/><p>{t.privacy}</p>{waiting?<State headingLevel={3} title={message} icon={WifiOff}/>:query.isPending?<Waiting label={message}/>:<State headingLevel={3} title={message} kind={query.isError?'error':'empty'} icon={Gavel}>{query.isError&&<Button raised onClick={()=>void query.refetch()}>{t.retry}</Button>}</State>}{pageLink&&<div className="proxy-actions">{pageLink}</div>}</Card>;
   }
   if(!ownPage) return maximum;
   const headMaximum=!buyer?null:saved?t.headMaximum.replace('{amount}',bidMoney(saved.amount_minor,locale,saved.currency)):t.headMaximumUnknown;

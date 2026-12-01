@@ -7,6 +7,8 @@ export type BuyerBid = {
 export type BuyerReservation = {
   reservation_id: string; listing_id:string; state:'awaiting_payment'; total_minor:number;
   currency:'USD'|'LBP'; revision:number; expires_at:string; is_demo:boolean;
+  /** A care job is paid for on the customer's own watch; its listing id is never in the catalog. */
+  order_kind:'sale'|'service_job'|'customization_job';
   next_action:{kind:'review_reservation';href:string}; payment_available:false; delivery_available:false;
 };
 export type BuyerWorkspace = {

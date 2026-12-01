@@ -16,15 +16,24 @@ export function publicImageURL(url: string): string | null {
 }
 export function PublicPhoto({photo,fallback,eager=false}:{photo:Photo|null;fallback:string;eager?:boolean}) {
   const locale=useLocale(),t=locale==='ar'?ar:en;
-  const [failed,setFailed]=useState(false), [decoded,setDecoded]=useState(false),[attempt,setAttempt]=useState(0);
+  // `attempt` remounts the image for each reread; `spent` counts the quick rereads since the connection last returned.
+  const [failed,setFailed]=useState(false), [decoded,setDecoded]=useState(false),[attempt,setAttempt]=useState(0),[spent,setSpent]=useState(0);
   const url=photo&&publicImageURL(photo.url);
   useEffect(()=>{
-    if(!failed||!url||attempt>=2)return;
+    // Offline, a reread cannot succeed, so none is spent; the connection's return asks again below.
+    if(!failed||!url||spent>=2||!navigator.onLine)return;
     // Shed-load/media failures get two bounded, jittered rereads, not
     // an invented missing-photo state or an unbounded background retry loop.
-    const timer=setTimeout(()=>{setFailed(false);setDecoded(false);setAttempt(value=>value+1);},350+attempt*400+Math.random()*250);
+    const timer=setTimeout(()=>{setFailed(false);setDecoded(false);setSpent(value=>value+1);setAttempt(value=>value+1);},350+spent*400+Math.random()*250);
     return ()=>clearTimeout(timer);
-  },[failed,url,attempt]);
+  },[failed,url,spent]);
+  useEffect(()=>{
+    if(!failed||!url)return;
+    // A photo that failed while the connection was down is asked for once more when it returns, with fresh rereads.
+    const back=()=>{setFailed(false);setDecoded(false);setSpent(0);setAttempt(value=>value+1);};
+    window.addEventListener('online',back);
+    return ()=>window.removeEventListener('online',back);
+  },[failed,url]);
   const state=!photo?'missing':!url||failed?'unavailable':decoded?'ready':'loading';
   return <div className="discovery-photo" data-decoded={decoded} data-has-photo={!!photo} data-photo-state={state} aria-busy={state==='loading'}>
     {url&&!failed?/* Reserve aspect before fetch, reveal only decoded pixels. */
