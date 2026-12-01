@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Watch, Wrench } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authenticatedRequest, useSession } from '@/features/identity/session';
-import { Badge, Button, Card, CardHead, Facts, Input, Radio, State, formatAmount, formatDateTime, formatNumber } from '@beirut-time/ui/foundation';
+import { Badge, Button, Card, CardHead, Facts, Input, Radio, State, formatAmount, formatDateTime, formatNumber, Figure } from '@beirut-time/ui/foundation';
 import type { Locale } from '@beirut-time/i18n';
 import type { Quote, QuoteInput, QuotePage } from '@contracts/contracts-pricing/quotes';
 import type { WatchSummary } from '@contracts/contracts-catalog/discovery';
@@ -22,7 +22,7 @@ export function QuoteFees({quote,seller=true}:{quote:Quote;seller?:boolean}) {
   const rows=([['price_minor',t.base],['buyer_fee_minor',t.buyerFee],['shipping_minor',t.shipping],['tax_minor',t.tax],['payable_minor',t.payable],['seller_commission_minor',t.sellerCommission],['seller_net_minor',t.sellerNet]] as const).filter(([field])=>seller||(field!=='seller_commission_minor'&&field!=='seller_net_minor'));
   return <div className="l14-stack">
     <div className="l14-row"><Badge>{t.sample}</Badge>{quote.source_verified&&<Badge tone="success">{t.verifiedSource}</Badge>}</div>
-    <dl className="l14-fees">{rows.map(([field,label])=><div key={field} className={field==='payable_minor'?'l14-total':undefined}><dt>{label}</dt><dd><bdi dir="ltr">{money(quote[field],quote.currency,locale)}</bdi></dd></div>)}</dl>
+    <dl className="l14-fees">{rows.map(([field,label])=><div key={field} className={field==='payable_minor'?'l14-total':undefined}><dt>{label}</dt><dd><Figure>{money(quote[field],quote.currency,locale)}</Figure></dd></div>)}</dl>
     {seller&&<p className="l14-copy">{t.commissionBasis}</p>}
     <p className="l14-copy">{t.expires}: <time dateTime={quote.expires_at}>{when(quote.expires_at,locale)}</time></p>
   </div>;
@@ -38,7 +38,7 @@ function FeeCard({id,icon,title,rules,amounts,terms,help,anchor}:{id:string;icon
     <div className="l14-fee-rules">{rules.map(rule=><p key={rule} className="bt-text">{rule}</p>)}</div>
     <div className="l14-fee-example">
       <p className="bt-description">{t.feeExampleTitle}</p>
-      <Facts aria-label={`${title}: ${t.feeExampleTitle}`} items={amounts.map(([label,minor,total])=>({label,value:<bdi dir="ltr" className={total?'l14-total':undefined}>{money(minor,'USD',locale)}</bdi>}))}/>
+      <Facts aria-label={`${title}: ${t.feeExampleTitle}`} items={amounts.map(([label,minor,total])=>({label,value:<Figure className={total?'l14-total':undefined}>{money(minor,'USD',locale)}</Figure>}))}/>
     </div>
     <p className="bt-text">{terms}</p>
     <p className="bt-text">{t.feeFixed}</p>
@@ -100,7 +100,7 @@ function Prices({initialId}:{initialId?:string}) {
         {watch?<form className="l14-form" noValidate onSubmit={submit}>
           <Choice name="quote-purpose" legend={t.purpose} value={purpose} onChange={value=>{setPurpose(value);if(value!=='purchase')setSource('sample');}} options={(['purchase','offer','bid'] as const).map(p=>({value:p,label:t[p]}))}/>
           {listed&&<Choice name="quote-source" legend={t.source} value={source} onChange={value=>{setSource(value);if(value==='listing')setPurpose('purchase');}} options={[{value:'sample',label:t.sampleSource},{value:'listing',label:t.listingSource}]}/>}
-          {fromListing?<p className="bt-text">{t.price}: <bdi dir="ltr">{formatAmount(dollars(watch),locale,'USD',t.noPrice)}</bdi></p>:<Input name="price" label={t.price} required inputMode="decimal" autoComplete="off" value={amount} onValueChange={setAmount}/>}
+          {fromListing?<p className="bt-text">{t.price}: <Figure>{formatAmount(dollars(watch),locale,'USD',t.noPrice)}</Figure></p>:<Input name="price" label={t.price} required inputMode="decimal" autoComplete="off" value={amount} onValueChange={setAmount}/>}
           <div className="l14-actions"><Button raised type="submit" busy={create.isPending}>{create.isPending?t.working:t.createQuote}</Button></div>
         </form>:<p className="l14-copy">{t.chooseWatchFirst}</p>}
         <p className="l14-copy">{t.notBinding}</p>
@@ -120,7 +120,7 @@ function Prices({initialId}:{initialId?:string}) {
     <section className="l14-stack" aria-labelledby="price-history"><h2 id="price-history" className="bt-heading">{t.history}</h2>
       {data&&<p className="bt-text" role="status">{t.quoteCount}: {formatNumber(data.total,locale)}</p>}
       {history.isPending?<Loading/>:<Failure error={history.error} retry={()=>void history.refetch()}/>}
-      {history.isSuccess&&(data!.items.length===0?<State title={t.history} body={t.emptyQuotes} headingLevel={3}/>:<ul className="l14-lines">{data!.items.map(quote=><li key={quote.id} className="l14-line"><div className="l14-row"><strong><bdi dir="ltr">{money(quote.payable_minor,quote.currency,locale)}</bdi></strong><span className="l14-copy">{({purchase:t.purchase,offer:t.offer,bid:t.bid,business_quote:t.business_quote} as Record<string,string>)[quote.purpose]??t.purchase} · <time dateTime={quote.created_at}>{when(quote.created_at,locale)}</time></span><Button raised variant="ghost" onClick={()=>{open(quote.id);review.reset();}}>{t.viewQuote}</Button></div></li>)}</ul>)}
+      {history.isSuccess&&(data!.items.length===0?<State title={t.history} body={t.emptyQuotes} headingLevel={3}/>:<ul className="l14-lines">{data!.items.map(quote=><li key={quote.id} className="l14-line"><div className="l14-row"><strong><Figure>{money(quote.payable_minor,quote.currency,locale)}</Figure></strong><span className="l14-copy">{({purchase:t.purchase,offer:t.offer,bid:t.bid,business_quote:t.business_quote} as Record<string,string>)[quote.purpose]??t.purchase} · <time dateTime={quote.created_at}>{when(quote.created_at,locale)}</time></span><Button raised variant="ghost" onClick={()=>{open(quote.id);review.reset();}}>{t.viewQuote}</Button></div></li>)}</ul>)}
       {data&&data.total>data.page_size&&<div className="l14-actions"><Button raised variant="outline" disabled={page===1||history.isFetching} onClick={()=>setPage(current=>current-1)}>{t.previous}</Button><span className="bt-text">{t.page} {formatNumber(page,locale)} / {formatNumber(pages,locale)}</span><Button raised variant="outline" disabled={page>=pages||history.isFetching} onClick={()=>setPage(current=>current+1)}>{t.next}</Button></div>}
     </section>
   </>;

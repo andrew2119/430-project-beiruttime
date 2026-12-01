@@ -301,6 +301,8 @@ async def buyer_reservations(
             "revision": row["revision"],
             "expires_at": row["deadline"].isoformat() if row["deadline"] else None,
             "is_demo": row["is_demo"],
+            # A care job carries a stand-in listing that is never in the catalog, so its kind travels with it.
+            "order_kind": row["order_kind"],
         }
         for row in rows[:limit]
     ]

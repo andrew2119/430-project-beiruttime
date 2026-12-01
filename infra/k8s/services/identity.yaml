@@ -128,6 +128,8 @@ spec:
                   key: service-private-key
             - name: BT_LOCAL_HTTP
               value: "0"
+            - name: BT_ORDERS_URL
+              value: "http://orders:8000"
             - name: BT_SERVICE_AUTH_PUBLIC_KEY
               valueFrom:
                 secretKeyRef:
@@ -135,6 +137,8 @@ spec:
                   key: service-public-key
             - name: BT_SERVICE_NAME
               value: "identity"
+            - name: BT_TRUST_URL
+              value: "http://trust:8000"
             - name: BT_WEB_ORIGIN
               value: "http://localhost:3000"
           startupProbe:

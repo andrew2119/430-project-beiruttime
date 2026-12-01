@@ -58,7 +58,7 @@ test('the settings side menu stays below the condensed header', async ({ page })
   await expect.poll(() => reachOf(header)).toBeGreaterThan(1);
   await scrollTray(page, Math.ceil(await reachOf(header)) + 400);
   await expect(header).toHaveAttribute('data-sx-c');
-  const first = menu.locator('.bt-button').first();
+  const first = menu.locator('.bt-segment-item').first();
   await expect.poll(() => first.evaluate(node => {
     const box = node.getBoundingClientRect();
     return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 2));

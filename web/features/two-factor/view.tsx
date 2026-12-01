@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Card, Input, State, StatusBadge } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, State, StatusBadge, Verbatim } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useSession } from '@/features/identity/session';
@@ -112,7 +112,7 @@ function SecurityForm({fingerprint}: {fingerprint: string}) {
         <p role="status"><StatusBadge tone="success">{t.enabled}</StatusBadge></p>
         <p>{result?.recovery_codes ? t.codes : t.enabledBody}</p>
         {result?.recovery_codes ? <>
-          <ul className="grid gap-2 font-mono break-all">{result.recovery_codes.map(value=><li key={value}><bdi dir="ltr">{value}</bdi></li>)}</ul>
+          <ul className="grid gap-2 font-mono break-all">{result.recovery_codes.map(value=><li key={value}><Verbatim>{value}</Verbatim></li>)}</ul>
           <div className="account-actions"><Button raised onClick={()=>setResult({...result, recovery_codes: undefined})}>{t.done}</Button></div>
         </> : null}
       </> : <>

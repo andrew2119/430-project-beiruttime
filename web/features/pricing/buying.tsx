@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authenticatedRequest, useSession } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
-import { Badge, Button, ButtonLink, Card, Fold, Input, Radio, State } from '@beirut-time/ui/foundation';
+import { Badge, Button, ButtonLink, Card, Fold, Input, Radio, State, Figure, formatDateTime } from '@beirut-time/ui/foundation';
 import type { OfferDraft, QuotePage } from '@contracts/contracts-pricing/quotes';
 import type { BuyerReservation } from '@contracts/contracts-orders/allocation';
 import type { Readiness } from '@contracts/contracts-comms/inbox';
@@ -15,12 +15,11 @@ import { paymentDeadline } from './readiness';
 import { stableOperation } from './quote-commands';
 const base='/api/web/v1/communications/v1/buying';
 const pageSize=20;
-const when=(value:string,locale:string)=>new Date(value).toLocaleString(locale==='ar'?'ar-LB':'en-GB',{timeZone:'Asia/Beirut'});
 type ReservationPage={items:BuyerReservation[];next_cursor:string|null};
 
 function PaymentClock({value}:{value:unknown}) {
   const {locale,t}=useCopy(),deadline=paymentDeadline(value);
-  return <><p className="bt-text">{deadline.state==='known'?<>{t.deadline}: <time dateTime={deadline.value}>{when(deadline.value,locale)}</time></>:deadline.state==='notification_pending'?t.notificationPending:t.deadlineUnavailable}</p><p className="l14-copy">{t.paymentClock}</p></>;
+  return <><p className="bt-text">{deadline.state==='known'?<>{t.deadline}: <time dateTime={deadline.value}>{formatDateTime(deadline.value,locale)}</time></>:deadline.state==='notification_pending'?t.notificationPending:t.deadlineUnavailable}</p><p className="l14-copy">{t.paymentClock}</p></>;
 }
 /** One of the buyer's own records to pick from; the list is read only while it is open. */
 function Pick({label,name,value,none,choices,open,onOpenChange,onChange,state,more}:{label:string;name:string;value:string;none:string;choices:{value:string;label:string}[];open:boolean;onOpenChange:(open:boolean)=>void;onChange:(value:string)=>void;state:ReactNode;more?:ReactNode}) {
@@ -65,8 +64,8 @@ function Buying({reservationId,quoteId}:{reservationId?:string;quoteId?:string})
   const edit=(draft:OfferDraft)=>{setEditing(draft);setAmount(editableAmount(draft.amount_minor,draft.currency));setLocalError(null);save.reset();field.current?.focus();};
   const submit=(event:FormEvent)=>{event.preventDefault();setLocalError(null);if(!target)return;try {save.mutate({...target,amount_minor:parseMinor(amount,'USD'),currency:'USD',...(editing?{expected_revision:editing.revision}:{})});}catch(error){setLocalError(error);field.current?.focus();}};
   const reservationItems=reservations.data?.pages.flatMap(page=>page.items)??[];
-  const reservationChoices=reservationItems.filter(item=>item.currency==='USD').map(item=>({value:item.reservation_id,label:[money(item.total_minor,item.currency,locale),stateLabel(item.state),item.expires_at?`${t.deadline}: ${when(item.expires_at,locale)}`:'',item.is_demo?t.sampleWatch:''].filter(Boolean).join(' · ')}));
-  const quoteChoices=(quotes.data?.pages.flatMap(page=>page.items)??[]).filter(item=>item.currency==='USD').map(item=>({value:item.id,label:`${money(item.payable_minor,item.currency,locale)} · ${purposeLabel(item.purpose)} · ${when(item.created_at,locale)}`}));
+  const reservationChoices=reservationItems.filter(item=>item.currency==='USD').map(item=>({value:item.reservation_id,label:[money(item.total_minor,item.currency,locale),stateLabel(item.state),item.expires_at?`${t.deadline}: ${formatDateTime(item.expires_at,locale)}`:'',item.is_demo?t.sampleWatch:''].filter(Boolean).join(' · ')}));
+  const quoteChoices=(quotes.data?.pages.flatMap(page=>page.items)??[]).filter(item=>item.currency==='USD').map(item=>({value:item.id,label:`${money(item.payable_minor,item.currency,locale)} · ${purposeLabel(item.purpose)} · ${formatDateTime(item.created_at,locale)}`}));
   const listState=(query:{isPending:boolean;error:unknown;refetch:()=>unknown},count:number,empty:ReactNode)=>query.isPending?<Loading/>:query.error?<Failure error={query.error} retry={()=>void query.refetch()} next="/buying"/>:count===0?empty:null;
   const more=(query:{hasNextPage:boolean;isFetchingNextPage:boolean;fetchNextPage:()=>unknown})=>query.hasNextPage?<div className="l14-actions"><Button raised variant="outline" busy={query.isFetchingNextPage} onClick={()=>void query.fetchNextPage()}>{t.showMore}</Button></div>:undefined;
   const drafts=data?.drafts.filter(draft=>draft.currency==='USD')??[];
@@ -83,7 +82,7 @@ function Buying({reservationId,quoteId}:{reservationId?:string;quoteId?:string})
           {record?.currency==='USD'&&<div className="l14-stack">
             {record.is_demo&&<div className="l14-row"><Badge>{t.sampleWatch}</Badge></div>}
             <p className="bt-text">{t.state}: {stateLabel(record.state)}</p>
-            <p className="bt-text">{t.orderTotal}: <bdi dir="ltr">{money(record.total_minor,record.currency,locale)}</bdi></p>
+            <p className="bt-text">{t.orderTotal}: <Figure>{money(record.total_minor,record.currency,locale)}</Figure></p>
             <PaymentClock value={record.deadline}/>
             {/* The reservation is an order: its own page is where the person pays and follows it. */}
             <div className="l14-actions">{record.state==='awaiting_payment'&&<ButtonLink raised href={`/${locale}/checkout/${encodeURIComponent(record.id)}`}>{t.payNow}</ButtonLink>}<ButtonLink raised variant="outline" href={`/${locale}/checkout/${encodeURIComponent(record.id)}`}>{t.openReservation}</ButtonLink></div>
@@ -113,7 +112,7 @@ function Buying({reservationId,quoteId}:{reservationId?:string;quoteId?:string})
       <p className="l14-copy">{t.noCommitment}</p>
     </Card>
     <section className="l14-stack" aria-labelledby="buying-drafts"><h2 id="buying-drafts" className="bt-heading">{t.drafts}</h2>
-      {readiness.isSuccess&&(drafts.length===0?<State title={t.drafts} body={t.emptyDrafts} headingLevel={3}/>:<ul className="l14-lines">{drafts.map(draft=><li key={draft.id} className="l14-line"><div className="l14-row"><strong><bdi dir="ltr">{money(draft.amount_minor,draft.currency,locale)}</bdi></strong><Badge>{t.draft}</Badge><Button raised variant="ghost" disabled={save.isPending} onClick={()=>edit(draft)}>{t.edit}</Button></div></li>)}</ul>)}
+      {readiness.isSuccess&&(drafts.length===0?<State title={t.drafts} body={t.emptyDrafts} headingLevel={3}/>:<ul className="l14-lines">{drafts.map(draft=><li key={draft.id} className="l14-line"><div className="l14-row"><strong><Figure>{money(draft.amount_minor,draft.currency,locale)}</Figure></strong><Badge>{t.draft}</Badge><Button raised variant="ghost" disabled={save.isPending} onClick={()=>edit(draft)}>{t.edit}</Button></div></li>)}</ul>)}
     </section>
   </>;
 }

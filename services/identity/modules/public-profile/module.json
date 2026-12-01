@@ -3,10 +3,15 @@
   "id": "L10.public-profile",
   "dependencies": [
     "fastapi",
-    "asyncpg"
+    "asyncpg",
+    "httpx"
   ],
   "routes": [
     "routes.py:router",
-    "seller_pages.py:router"
+    "seller_pages.py:router",
+    "seller_facts.py:router"
+  ],
+  "workers": [
+    "seller_facts.py:run"
   ]
 }

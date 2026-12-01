@@ -1,4 +1,5 @@
 import type { Locale } from '@/lib/i18n';
+import { ownWords } from '@beirut-time/ui/foundation';
 import { money } from '@/features/pricing/money';
 import { businessLabel } from '@/shell/business-name';
 import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
@@ -23,8 +24,6 @@ export type Popup = { title: string; description: string; action: string; href: 
 
 type Shown = { name: string | null; seller: string | null; business: string | null };
 const NOTHING: Shown = { name: null, seller: null, business: null };
-/** Keeps a name, an amount or a Latin watch name in its own direction inside an Arabic line. */
-const apart = (text: string) => `\u2068${text}\u2069`;
 const quiet = async <T,>(work: () => Promise<T>): Promise<T | null> => { try { return await work(); } catch { return null; } };
 
 const COPY = {
@@ -98,7 +97,7 @@ const CASE_PAGES: ReadonlySet<string> = new Set(['/buyer', '/seller/verification
  * plain word in place; nothing is made up. */
 export async function popupFor(deal: Deal, locale: Locale, get: Get): Promise<Popup> {
   const copy = COPY[locale];
-  const inside = (text: string) => (locale === 'ar' ? apart(text) : text);
+  const inside = (text: string) => (locale === 'ar' ? ownWords(text) : text);
   const person = (id: string) => (PEOPLE[id] ? inside(PEOPLE[id][locale]) : copy.buyer);
   const shown = async (listingId: string | null): Promise<Shown> => {
     const watch = listingId ? await quiet(() => get<WatchDetail>(paths.watch(listingId))) : null;

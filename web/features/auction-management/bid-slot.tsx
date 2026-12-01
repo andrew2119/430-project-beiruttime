@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Card, CardHead, Checkbox, Facts, Input, isCommitEnter, NumberFlowLazy, State, StatusChip } from '@beirut-time/ui/foundation';
+import { WifiOff } from 'lucide-react';
+import { Button, ButtonLink, Card, CardHead, Checkbox, Facts, Input, isCommitEnter, NumberFlowLazy, State, StatusChip, Verbatim } from '@beirut-time/ui/foundation';
 import type { SlotContext } from '@/registry-types';
 import { ApiError } from '@/lib/api/client';
 import { authenticatedRequest, useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
@@ -165,11 +166,12 @@ function BidView({resourceId,locale,session,sessionState}:Pick<SlotContext,'reso
   if(!resourceId) return null;
   // A bid still waiting for its answer keeps its retry while the auction cannot be read.
   if(lots.isError&&!(uncertain&&lot)) return <Card className="auction-feature"><State kind="error" title={t.bid} body={errorCopy(lots.error,t)}><Button raised size="sm" onClick={()=>void lots.refetch()}>{t.retry}</Button></State></Card>;
-  if(!lot) return lots.isPending?<Card className="auction-feature"><State kind="loading" title={t.loadingAuction}/></Card>:null;
+  // An auction that cannot be asked for until the connection returns says so, instead of a check that never ends.
+  if(!lot) return lots.isPending?<Card className="auction-feature">{lots.fetchStatus==='paused'?<State icon={WifiOff} title={t.auctionWaitingConnection}/>:<State kind="loading" title={t.loadingAuction}/>}</Card>:null;
   const money=(value:number)=>bidMoney(value,locale,lot.currency);
   const timing=(lot.status==='scheduled'?t.starting:lot.status==='ended'?t.finished:t.started).replace('{start}',beirutTime(lot.starts_at,locale)).replace('{end}',beirutTime(lot.ends_at,locale));
   const facts=[
-    {label:t.highestBidder,value:!lot.leader?t.noBidder:lot.leader===known.data||mine.data?.my_status==='leading'&&lot.leader===mine.data.leader?t.you:<bdi dir="ltr">{lot.leader}</bdi>},
+    {label:t.highestBidder,value:!lot.leader?t.noBidder:lot.leader===known.data||mine.data?.my_status==='leading'&&lot.leader===mine.data.leader?t.you:<Verbatim>{lot.leader}</Verbatim>},
     ...(lot.status==='scheduled'?[{label:t.startsFact,value:beirutTime(lot.starts_at,locale)}]:[]),
     {label:lot.status==='ended'?t.endedFact:t.endsFact,value:beirutTime(lot.ends_at,locale)},
     {label:t.reserveFact,value:lot.reserve_set?t.reserveMustMeet:t.reserveOpen},
