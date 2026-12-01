@@ -39,6 +39,7 @@
   "copied": "Search link copied.",
   "copyFailed": "Copy the address from your browser to keep this search.",
   "loading": "Finding available watches…",
+  "waitingConnection": "The watches will show here when the connection returns.",
   "unavailable": "The collection is temporarily unavailable.",
   "unavailableBody": "We could not confirm current availability. Nothing has been purchased or reserved. Please try again.",
   "retry": "Try again",
