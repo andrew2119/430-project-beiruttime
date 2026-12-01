@@ -13,6 +13,7 @@ import { navigationIcons, type NavigationDestination } from '@/shell/navigation-
 import { DestinationLink } from './destination';
 import { SHELL_COPY } from './copy';
 import { shellPath } from './path';
+import { useChosenBusiness } from '@/shell/business-choice';
 /** Account and settings live in the footer, never in the destination list. */
 const FOOTER_IDS = ['account','settings'];
 const DOCK_SIZE = 3;
@@ -53,9 +54,11 @@ export function memberGrant(session:Session|null,selected:string|null = null) {
 const businessNames = new Map<string,string>(), asking = new Set<string>(), nameListeners = new Set<()=>void>();
 const subscribeNames = (run:()=>void)=>{nameListeners.add(run);return()=>{nameListeners.delete(run);};};
 /** The name of the person's business, read once per business and shared by the
- * sidebar, the phone menu and the profile; null until it is known. */
+ * sidebar, the phone menu and the profile; null until it is known. Without a
+ * business named by the page, it is the one last chosen on a business page. */
 export function useBusinessName(selected:string|null = null):string|null {
-  const id = memberGrant(useSession(),selected)?.organization_id ?? null;
+  const chosen = useChosenBusiness();
+  const id = memberGrant(useSession(),selected ?? chosen)?.organization_id ?? null;
   const name = useSyncExternalStore(subscribeNames,()=>id ? businessNames.get(id) ?? null : null,()=>null);
   useEffect(()=>{
     if (!id || businessNames.has(id) || asking.has(id)) return;

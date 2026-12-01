@@ -255,10 +255,11 @@ class Store:
         auth = await self.scoped(subject, actor, organization, now)
         return await self._observations(auth, organization, offset)
 
-    async def jobs(self, organization, limit, cursor):
+    async def jobs(self, organization, limit, cursor, actor, now):
         """Orders' page of this business's accepted jobs, passed on only when every item has the expected shape.
 
-        A job paused here reads as held, including while Orders has not yet confirmed its hold."""
+        A job paused here reads as held, including while Orders has not yet confirmed its hold.
+        A job whose work passed its quality check, by the same reading as its quality page, says so."""
         try:
             page = await asyncio.wait_for(self.provider.jobs(organization, limit, cursor), 2)
             items = [{'id': str(UUID(item['id'])), 'watch_id': str(UUID(item['watch_id'])),
@@ -272,12 +273,27 @@ class Store:
                 raise ValueError('shape')
             rows = await self.read('fetch', '''SELECT subject_id FROM l19_authorized_work_jobs
                 WHERE organization_id=$1 AND paused AND subject_id=ANY($2::uuid[])''', organization, [item['id'] for item in items])
+            # Only a job whose latest check passed can stand as passed; its full standing then decides.
+            latest = await self.read('fetch', '''SELECT DISTINCT ON (subject_id) subject_id, passed FROM l19_authorized_work_checks
+                WHERE organization_id=$1 AND subject_id=ANY($2::uuid[]) ORDER BY subject_id, seq DESC''',
+                organization, [item['id'] for item in items])
         except Refused as refusal:
             raise Rejected(refusal.code) from None
         except Exception:
             raise Rejected('unavailable') from None
         paused = {str(row['subject_id']) for row in rows}
-        return {'items': [{**item, 'held': item['held'] or item['id'] in paused} for item in items], 'next_cursor': following}
+        candidates = [str(row['subject_id']) for row in latest if row['passed'] and str(row['subject_id']) not in paused]
+        standings = await asyncio.gather(*(self._passed(UUID(subject), actor, organization, now) for subject in candidates))
+        passed = {subject for subject, done in zip(candidates, standings) if done}
+        return {'items': [{**item, 'held': item['held'] or item['id'] in paused, **({'quality_passed': True} if item['id'] in passed else {})}
+                          for item in items], 'next_cursor': following}
+
+    async def _passed(self, subject, actor, organization, now):
+        """Whether a job's work stands passed; a job Orders cannot answer for in time is not marked."""
+        try:
+            return (await self.quality(subject, actor, organization, now, False))['status'] == 'passed'
+        except Exception:
+            return False
 
     async def steps(self, subject):
         """What a job's customer sees: each recorded step and when it was noted, never the business's notes."""
