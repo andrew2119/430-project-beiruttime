@@ -52,6 +52,8 @@
   "uncertain": "Save not confirmed. Keep this page open and retry the same operation before changing details.",
   "revision": "Revision",
   "sample": "Sample business content",
+  "draftSent": "Sent",
+  "draftNotSent": "Not sent yet",
   "updated": "Last saved",
   "support": "Support reference",
   "openOptions": "Explore options",

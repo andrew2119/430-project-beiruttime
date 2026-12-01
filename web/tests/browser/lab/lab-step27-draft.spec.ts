@@ -7,7 +7,7 @@ import {tourSteps} from '../../../features/lab/tour';
  * first names the Resume draft click and the Lab walk's own draft, in the page's words, and with
  * that one unsent draft listed, that click shows the consent link the line asks for next.
  * Step 31 opens Brand quotes, where a buyer with no business sees no Acting as choice, so its line
- * names none.
+ * names the choice only as one to make if it shows.
  * In English and Arabic.
  */
 
@@ -81,9 +81,10 @@ for(const locale of ['en','ar'] as const){
   await page.screenshot({path:info.outputPath(`lab-step27-draft-${locale}.png`),animations:'disabled'});
  });
 
- test(`step 31 names no Acting as choice the buyer's page does not show, in ${locale}`,async({page})=>{
+ test(`step 31 offers Acting as only where the buyer's page shows it, and a buyer with no business sees none, in ${locale}`,async({page})=>{
   const step=stepOf('buyer-accepts-brand-quote');
-  expect(step.line[locale],'the line names no Acting as choice').not.toContain(t.actingAs);
+  // The line names the choice only as one that shows for a person with a business, never as a step of its own.
+  expect(step.line[locale],'the line says the choice shows only when it does').toContain(t.actingAs);
   // The page the step opens, as the buyer with no business: there is no Acting as choice on it.
   await page.setViewportSize({width:1440,height:900});
   await serve(page);

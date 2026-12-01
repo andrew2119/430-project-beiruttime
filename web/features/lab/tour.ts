@@ -14,7 +14,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'seller-applies',
     title: { en: 'Apply as a private seller', ar: 'قدّم طلبك كبائع خاص' },
-    line: { en: 'As the seller, open your seller check and send the application. You should see it waiting for review.', ar: 'بصفتك البائع، افتح صفحة التحقق وأرسل الطلب. سترى أنه بانتظار المراجعة.' },
+    line: { en: 'As the seller, open your seller check and fill in the five required boxes: Made-up identity name, Contact reference and Made-up payout reference, then a made-up text file under each of Made-up identity proof (.txt) and Made-up proof that you have the watch (.txt), each starting with DEMO:. Press Submit for private review. You should see it waiting for review.', ar: 'بصفتك البائع، افتح صفحة التحقق واملأ الخانات الخمس المطلوبة: «اسم هوية مختلَق» و«مرجع التواصل» و«مرجع دفع مختلَق»، ثم ملفاً نصياً مختلَقاً تحت كل من «إثبات هوية مختلَق (.txt)» و«إثبات مختلَق لحيازة الساعة (.txt)»، على أن يبدأ كل منهما بـ DEMO:. ثم اضغط «إرسال للمراجعة الخاصة». سترى أنه بانتظار المراجعة.' },
     sample: seller,
     path: '/seller/verification',
     done: { kind: 'route', path: '/seller/verification' },
@@ -22,7 +22,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'operator-approves-seller',
     title: { en: 'Approve the seller', ar: 'وافق على البائع' },
-    line: { en: 'As the operator, open the seller checks, read the application and approve it with a short note.', ar: 'بصفتك المشرف، افتح طلبات البائعين، واقرأ الطلب، ثم وافق عليه مع ملاحظة قصيرة.' },
+    line: { en: 'As the operator, open the seller checks and press Open review on the application. Under Decision choose Approved, type a Reason for this decision of at least 5 characters, and submit it.', ar: 'بصفتك المشرف، افتح طلبات البائعين واضغط «فتح المراجعة» على الطلب. تحت «القرار» اختر «مقبول»، واكتب «سبب هذا القرار» في خمسة أحرف على الأقل، ثم أرسله.' },
     sample: operator,
     path: '/operations/verification',
     done: { kind: 'action', action: 'decision-recorded' },
@@ -38,7 +38,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'browse-watches',
     title: { en: 'Browse the watches', ar: 'تصفّح الساعات' },
-    line: { en: 'As a guest (no sign-in needed), search, filter by price and sort the list. You should see the watches change with each choice.', ar: 'كزائر (دون تسجيل الدخول)، ابحث، وصفِّ حسب السعر، ورتّب القائمة. سترى الساعات تتغير مع كل اختيار.' },
+    line: { en: 'As a guest (no sign-in needed), type a search, open More filters to set Minimum price (USD) and Maximum price (USD), and pick an order under Sort by. The list changes only when you press Explore watches (on a phone, Show watches) or Enter in the search box. Then you should see the watches change.', ar: 'كزائر (دون تسجيل الدخول)، اكتب كلمة بحث، وافتح «فلاتر إضافية» لتضبط «السعر الأدنى» و«السعر الأقصى»، واختر ترتيباً من «الترتيب». لا تتغير القائمة إلا بعد أن تضغط «استعرض الساعات» (وعلى الهاتف «اعرض الساعات») أو Enter في خانة البحث. عندها سترى الساعات تتغير.' },
     sample: guest,
     path: '/watches',
     done: { kind: 'route', path: '/watches' },
@@ -54,7 +54,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'auction-bid',
     title: { en: 'Bid in an auction', ar: 'زايد في مزاد' },
-    line: { en: 'As the buyer, review the fees, enter a bid at or above the minimum and place it. You should see that you are the highest bidder. Once there are more than three bids, open Show all bids under them to see the whole history.', ar: 'بصفتك المشتري، راجع الرسوم، وأدخل مزايدة تساوي الحد الأدنى أو أكثر، ثم قدّمها. سترى أنك صاحب أعلى مزايدة. عندما تزيد المزايدات على ثلاث، افتح «عرض كل المزايدات» تحتها لرؤية السجل كله.' },
+    line: { en: 'As the buyer, enter a bid at or above the minimum, press Review exact fees, tick I reviewed this fee preview and current rules. and press Place bid. You should see that you are the highest bidder. Once there are more than three bids, open Show all bids under them to see the whole history.', ar: 'بصفتك المشتري، أدخل مزايدة تساوي الحد الأدنى أو أكثر، واضغط «مراجعة الرسوم الدقيقة»، وعلّم «راجعت الرسوم والقواعد الحالية.»، ثم اضغط «تقديم مزايدة». سترى أنك صاحب أعلى مزايدة. عندما تزيد المزايدات على ثلاث، افتح «عرض كل المزايدات» تحتها لرؤية السجل كله.' },
     sample: buyer,
     path: `/watches/${id.auctionWatch}`,
     done: { kind: 'action', action: 'bid-placed' },
@@ -62,7 +62,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'auction-outbid',
     title: { en: 'Outbid as a second buyer', ar: 'زايد بسعر أعلى كمشترٍ ثانٍ' },
-    line: { en: 'As the second buyer, place a higher bid on the same watch. You should become the highest bidder.', ar: 'بصفتك المشتري الثاني، قدّم مزايدة أعلى على الساعة نفسها. ستصبح صاحب أعلى مزايدة.' },
+    line: { en: 'As the second buyer, enter a higher bid on the same watch, press Review exact fees, tick I reviewed this fee preview and current rules. and press Place bid. You should become the highest bidder.', ar: 'بصفتك المشتري الثاني، أدخل مزايدة أعلى على الساعة نفسها، واضغط «مراجعة الرسوم الدقيقة»، وعلّم «راجعت الرسوم والقواعد الحالية.»، ثم اضغط «تقديم مزايدة». ستصبح صاحب أعلى مزايدة.' },
     sample: rival,
     path: `/watches/${id.auctionWatch}`,
     done: { kind: 'action', action: 'bid-placed' },
@@ -70,7 +70,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'auction-outbid-notice',
     title: { en: 'See the outbid notice', ar: 'شاهد إشعار تجاوز مزايدتك' },
-    line: { en: 'Back as the buyer, open your bids. You should see that you were outbid and a button to bid again.', ar: 'عد إلى حساب المشتري وافتح مزايداتك. سترى أن مزايدتك تُجووزت وزرًا للمزايدة من جديد.' },
+    line: { en: 'Back as the buyer, open your bids. Under Active bids you should see that you were outbid; press View auction, then Bid again on the watch to bid once more.', ar: 'عد إلى حساب المشتري وافتح مزايداتك. تحت «المزايدات النشطة» سترى أن مزايدتك تُجووزت؛ اضغط «عرض المزاد» ثم «زايد مجدداً» على الساعة لتزايد من جديد.' },
     sample: buyer,
     path: '/buyer',
     done: { kind: 'popup', deal: 'notice' },
@@ -78,7 +78,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'buy-now',
     title: { en: 'Buy Now', ar: 'اشترِ الآن' },
-    line: { en: 'As the buyer, press Buy Now on a dealer’s watch. You should see the watch reserved for you and the payment step.', ar: 'بصفتك المشتري، اضغط «اشترِ الآن» على ساعة لدى تاجر. سترى الساعة محجوزة لك وخطوة الدفع.' },
+    line: { en: 'As the buyer, press Buy now on a dealer’s watch. On the checkout, press See the total with fees, tick I accept this total of the amount shown, then press Reserve this watch. You should see the watch reserved for you and the payment step.', ar: 'بصفتك المشتري، اضغط «اشترِ الآن» على ساعة لدى تاجر. في صفحة الدفع اضغط «اعرض المجموع مع الرسوم»، وعلّم «أوافق على هذا المجموع» مع المبلغ الظاهر، ثم اضغط «احجز هذه الساعة». سترى الساعة محجوزة لك وخطوة الدفع.' },
     sample: buyer,
     path: `/watches/${id.buyNowWatch}`,
     done: { kind: 'route', path: '/orders/', prefix: true, keepsOrder: true },
@@ -86,7 +86,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'simulated-payment',
     title: { en: 'Pay with the practice payment', ar: 'ادفع بالدفع التجريبي' },
-    line: { en: 'As the buyer, pay with the practice payment; no money moves. You should see Paid and your receipt.', ar: 'بصفتك المشتري، ادفع بالدفع التجريبي، ولا تنتقل أي أموال. سترى «مدفوع» وإيصالك.' },
+    line: { en: 'As the buyer, open the order with View order. On its payment panel, tick I accept this total of the amount shown if it asks, press Pay, then press Complete the payment (simulated); no money moves. You should see Paid and your receipt.', ar: 'بصفتك المشتري، افتح الطلب بالضغط على «عرض الطلب». في لوحة الدفع علّم «أوافق على هذا المجموع» مع المبلغ إن طُلب منك، ثم اضغط «ادفع»، ثم «أكمل الدفع (تجريبي)»؛ ولا تنتقل أي أموال. سترى «مدفوع» وإيصالك.' },
     sample: buyer,
     path: '/orders',
     done: { kind: 'action', action: 'payment-made' },
@@ -103,7 +103,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'make-offer',
     title: { en: 'Make an offer', ar: 'قدّم عرضًا' },
-    line: { en: 'As the buyer, enter your price on a dealer’s watch and send the offer. You should see it waiting for the dealer.', ar: 'بصفتك المشتري، أدخل السعر الذي تقترحه على ساعة لدى تاجر وأرسل العرض. سترى أنه بانتظار رد التاجر.' },
+    line: { en: 'As the buyer, press Make an offer on a dealer’s watch. On Offers, type your price under Offer amount (USD), press Review exact fees, then press Send this offer. You should see it waiting for the dealer, shown as Awaiting seller.', ar: 'بصفتك المشتري، اضغط «تقديم عرض» على ساعة لدى تاجر. في صفحة العروض اكتب السعر تحت «قيمة العرض بالدولار الأمريكي»، واضغط «مراجعة الرسوم الدقيقة»، ثم «إرسال هذا العرض». سترى أنه بانتظار رد التاجر، ويظهر «بانتظار البائع».' },
     sample: buyer,
     path: `/watches/${id.offerWatch}`,
     done: { kind: 'action', action: 'offer-sent' },
@@ -111,7 +111,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'dealer-answers',
     title: { en: 'The dealer answers', ar: 'التاجر يرد' },
-    line: { en: 'As the shop staff, pick the shop at the top of Offers, then accept, counter or decline. The buyer’s tab shows the answer as it happens.', ar: 'بصفتك موظف المتجر، اختر المتجر أعلى صفحة العروض، ثم اقبل أو قدّم عرضًا مقابلًا أو ارفض. يظهر الرد في نافذة المشتري فورًا.' },
+    line: { en: 'As the shop staff, set Acting as at the top of Offers to the shop, then press Accept this offer, Reject offer or Send a counter price (a price higher than the one asked). The buyer’s tab shows the answer as it happens.', ar: 'بصفتك موظف المتجر، اضبط «التصرف باسم» أعلى صفحة العروض على المتجر، ثم اضغط «قبول هذا العرض» أو «رفض العرض» أو «إرسال سعر مقابل» (بسعر أعلى من المطلوب). يظهر الرد في نافذة المشتري فورًا.' },
     sample: staff,
     path: '/offers',
     done: { kind: 'action', action: 'offer-answered' },
@@ -119,7 +119,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'live-deal-popup',
     title: { en: 'Watch the live pop-up', ar: 'شاهد التنبيه المباشر' },
-    line: { en: 'As the second buyer, reserve another watch. The buyer’s tab should show a pop-up that the watch was just reserved.', ar: 'بصفتك المشتري الثاني، احجز ساعة أخرى. يجب أن تُظهر نافذة المشتري تنبيهًا بأن الساعة حُجزت للتو.' },
+    line: { en: 'As the second buyer, reserve another watch: press See the total with fees, tick I accept this total of the amount shown, then press Reserve this watch. The buyer’s tab should show a pop-up that the watch was just reserved.', ar: 'بصفتك المشتري الثاني، احجز ساعة أخرى: اضغط «اعرض المجموع مع الرسوم»، وعلّم «أوافق على هذا المجموع» مع المبلغ الظاهر، ثم اضغط «احجز هذه الساعة». يجب أن تُظهر نافذة المشتري تنبيهًا بأن الساعة حُجزت للتو.' },
     sample: rival,
     path: `/watches/${id.rivalWatch}`,
     done: { kind: 'popup', deal: 'watch-reserved' },
@@ -127,7 +127,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'personalize-options',
     title: { en: 'Personalize a watch', ar: 'خصّص ساعة' },
-    line: { en: 'As the buyer, choose a case and a dial. You should see the total change with each choice you make, then save it privately.', ar: 'بصفتك المشتري، اختر العلبة والميناء. سترى المجموع يتغير مع كل اختيار تقوم به، ثم احفظ اختيارك بشكل خاص.' },
+    line: { en: 'As the buyer, choose an Official brand, a Base model and a Movement first, then a case and a dial. You should see the Price change with each choice you make; then press Save my choices.', ar: 'بصفتك المشتري، اختر أولاً «العلامة الرسمية» و«طراز الأساس» و«الحركة»، ثم العلبة والميناء. سترى «فرق السعر» يتغير مع كل اختيار تقوم به؛ ثم اضغط «احفظ اختياراتي».' },
     sample: buyer,
     path: '/customize',
     done: { kind: 'route', path: '/customize' },
@@ -135,7 +135,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'personalize-3d',
     title: { en: 'Turn the 3D watch', ar: 'أدِر الساعة ثلاثية الأبعاد' },
-    line: { en: 'As the buyer, drag the 3D watch to turn it. You should see your chosen case, dial, finishing and engraving on it; reload and your choice is still there.', ar: 'بصفتك المشتري، اسحب الساعة ثلاثية الأبعاد لتديرها. سترى العلبة والميناء والتشطيب والنقش التي اخترتها، وبعد إعادة التحميل يبقى اختيارك محفوظًا.' },
+    line: { en: 'As the buyer, with your choices saved, also pick a Finishing and press Add an engraving, then press See it in 3D and drag the watch to turn it. You should see your chosen case, dial, finishing and engraving on it. Press Save my choices again; after a reload, choose your design under Open a saved design and your choice is still there.', ar: 'بصفتك المشتري، بعد حفظ اختياراتك اختر أيضًا «التشطيب» واضغط «أضف نقشًا»، ثم اضغط «شاهدها بالأبعاد الثلاثة» واسحب الساعة لتديرها. سترى العلبة والميناء والتشطيب والنقش التي اخترتها. اضغط «احفظ اختياراتي» مجدداً؛ وبعد إعادة التحميل اختر تصميمك تحت «افتح تصميماً محفوظاً» فيبقى اختيارك.' },
     sample: buyer,
     path: '/customize',
     done: { kind: 'route', path: '/customize' },
@@ -143,7 +143,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'care-request',
     title: { en: 'Ask a shop for care', ar: 'اطلب صيانة من متجر' },
-    line: { en: 'As the buyer, ask a service shop to care for your watch, accept the price and pay with the practice payment.', ar: 'بصفتك المشتري، اطلب من متجر صيانة أن يعتني بساعتك، ووافق على السعر، وادفع بالدفع التجريبي.' },
+    line: { en: 'As the buyer, ask a service shop to care for your watch: on My care jobs press Find a shop, then Choose a business and Choose a service. Once the shop’s staff have written their diagnosis with Save the diagnosis and sent the price, press Accept exact lines and terms, then Pay now with the practice payment.', ar: 'بصفتك المشتري، اطلب من متجر صيانة أن يعتني بساعتك: في «أعمال العناية بساعاتي» اضغط «ابحث عن متجر»، ثم «اختر مؤسسة» و«اختر خدمة». بعد أن يكتب موظفو المتجر تشخيصهم بـ«احفظ التشخيص» ويرسلوا السعر، اضغط «قبول البنود والشروط الدقيقة»، ثم «ادفع الآن» بالدفع التجريبي.' },
     sample: buyer,
     path: '/care/jobs',
     done: { kind: 'popup', deal: 'job' },
@@ -151,7 +151,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'business-job-work',
     title: { en: 'Do the job', ar: 'نفّذ العمل' },
-    line: { en: 'As the shop staff, open the work list, mark the watch received and record the work step.', ar: 'بصفتك موظف المتجر، افتح قائمة الأعمال، وسجّل استلام الساعة، ثم سجّل خطوة العمل.' },
+    line: { en: 'As the shop staff, open the work list and press Open job. Press Record watch received, fill in the watch, Where it is kept and Condition on arrival, and press Save arrival. Then fill in What happened (only your shop sees this) and What happens next, and press Record step.', ar: 'بصفتك موظف المتجر، افتح قائمة الأعمال واضغط «فتح المهمة». اضغط «تسجيل استلام الساعة»، واملأ الساعة و«مكان حفظها» و«حالتها عند الوصول»، ثم اضغط «حفظ الاستلام». بعدها املأ «ما الذي حدث (يراه متجرك فقط)» و«ما الذي يحدث بعد ذلك»، ثم اضغط «تسجيل الخطوة».' },
     sample: staff,
     path: '/business/work',
     done: { kind: 'action', action: 'job-step-saved' },
@@ -159,7 +159,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'business-job-quality',
     title: { en: 'See who may check the work', ar: 'اعرف من يحق له فحص العمل' },
-    line: { en: 'As the shop staff, open the quality check for the job you just worked on. You should see that you recorded work on this job, so another staff member must check it.', ar: 'بصفتك موظف المتجر، افتح فحص الجودة للمهمة التي عملت عليها للتو. سترى أنك سجّلت عملاً على هذه المهمة، لذا يجب أن يفحصها موظف آخر.' },
+    line: { en: 'As the shop staff, open the quality check for the job you just worked on. You should see that you recorded work on this job, so another staff member must check it. If the page says The check waits until every agreed line is recorded as done., record the remaining steps first.', ar: 'بصفتك موظف المتجر، افتح فحص الجودة للمهمة التي عملت عليها للتو. سترى أنك سجّلت عملاً على هذه المهمة، لذا يجب أن يفحصها موظف آخر. إذا ظهر «ينتظر الفحص تسجيل إنجاز كل بند متفق عليه.» فسجّل الخطوات المتبقية أولاً.' },
     sample: staff,
     path: '/business/quality',
     done: { kind: 'route', path: '/business/quality' },
@@ -167,7 +167,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'care-history',
     title: { en: 'See the care history', ar: 'شاهد سجل الصيانة' },
-    line: { en: 'Back as the buyer, open your care history. You should see your care jobs with each step recorded so far.', ar: 'عد إلى حساب المشتري وافتح سجل الصيانة. سترى أعمال الصيانة الخاصة بك مع كل خطوة سُجّلت حتى الآن.' },
+    line: { en: 'Back as the buyer, open your care history. It lists only finished and checked jobs, so it may say No finished work yet. Press My care jobs to see your care jobs with each step recorded so far.', ar: 'عد إلى حساب المشتري وافتح سجل الصيانة. يعرض فقط الأعمال المنتهية والمفحوصة، لذا قد يظهر «لا توجد أعمال منتهية بعد». اضغط «أعمال العناية بساعاتي» لترى أعمال الصيانة الخاصة بك مع كل خطوة سُجّلت حتى الآن.' },
     sample: buyer,
     path: '/care/history',
     done: { kind: 'route', path: '/care/history' },
@@ -175,7 +175,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'inspections',
     title: { en: 'Record an inspection', ar: 'سجّل نتيجة فحص' },
-    line: { en: 'As the operator, open the inspections assigned to you, record the result for the privately sold watch and send it.', ar: 'بصفتك المشرف، افتح الفحوصات المسندة إليك، وسجّل نتيجة فحص الساعة المبيعة بشكل خاص، ثم أرسلها.' },
+    line: { en: 'As the operator, open the inspections assigned to you for the privately sold watch. Press Sign the custody receipt if it is asked, then Open inspection. Press Upload evidence with a photo or document, choose a result for each check, write What you found and why, tick I examined this watch and the uploaded evidence, and press Record inspection result.', ar: 'بصفتك المشرف، افتح الفحوصات المسندة إليك للساعة المبيعة بشكل خاص. اضغط «توقيع إيصال الحيازة» إن طُلب منك، ثم «فتح الفحص». اضغط «رفع الدليل» مع صورة أو مستند، واختر نتيجة لكل فحص، واكتب «ما وجدته وسبب القرار»، وعلّم «فحصت هذه الساعة والأدلة المرفوعة»، ثم اضغط «تسجيل نتيجة الفحص».' },
     sample: operator,
     path: '/operations/inspections',
     done: { kind: 'action', action: 'inspection-recorded' },
@@ -183,7 +183,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'auction-exceptions',
     title: { en: 'Handle auction exceptions', ar: 'عالج استثناءات المزادات' },
-    line: { en: 'As the operator, open auction exceptions. You should see what each kind of exception means and what you may do.', ar: 'بصفتك المشرف، افتح استثناءات المزادات. سترى ما يعنيه كل نوع من الاستثناءات وما يمكنك فعله.' },
+    line: { en: 'As the operator, open auction exceptions. You should see No bid is changed from this page., with Your auctions for a seller to cancel their own auction and operations support for a problem with a bid.', ar: 'بصفتك المشرف، افتح استثناءات المزادات. سترى «لا تتغير أي مزايدة من هذه الصفحة.»، مع «إدارة المزادات» ليلغي البائع مزاده، و«دعم العمليات» لأي مشكلة في مزايدة.' },
     sample: operator,
     path: '/operations/auction-exceptions',
     done: { kind: 'route', path: '/operations/auction-exceptions' },
@@ -191,7 +191,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'report-listing',
     title: { en: 'Report a listing', ar: 'أبلغ عن إعلان' },
-    line: { en: 'As the buyer, on the sample watch, press Report, choose a reason and send it. You should see that your report was received.', ar: 'بصفتك المشتري، على الساعة التجريبية، اضغط «إبلاغ»، واختر السبب، ثم أرسل. سترى أن بلاغك وصل.' },
+    line: { en: 'As the buyer, on the sample watch, press Report this listing, choose a Reason, write What happened and press Submit report. You should see Report sent.', ar: 'بصفتك المشتري، على الساعة التجريبية، اضغط «أبلغ عن هذا الإعلان»، واختر «السبب»، واكتب «ماذا حدث»، ثم اضغط «إرسال البلاغ». سترى «تم إرسال البلاغ».' },
     sample: buyer,
     path: `/watches/${id.reportWatch}`,
     done: { kind: 'action', action: 'report-sent' },
@@ -199,7 +199,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'operator-handles-report',
     title: { en: 'Handle the report', ar: 'عالج البلاغ' },
-    line: { en: 'As the operator, claim the case, run the fraud check and record a decision.', ar: 'بصفتك المشرف، تولَّ الحالة، وشغّل فحص الاحتيال، ثم سجّل قرارك.' },
+    line: { en: 'As the operator, press Assign to me to claim the case, then choose a Decision, write a Reason for the decision and press Save decision. The fraud check is on Fraud signals: press Run check under Checks on this listing.', ar: 'بصفتك المشرف، اضغط «أسنده إليّ» لتتولى الحالة، ثم اختر «القرار»، واكتب «سبب القرار»، واضغط «احفظ القرار». فحص الاحتيال في «إشارات الاحتيال»: اضغط «شغّل الفحص» تحت «فحوصات هذا الإعلان».' },
     sample: operator,
     path: '/operations/moderation',
     done: { kind: 'action', action: 'decision-recorded' },
@@ -223,7 +223,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'buyer-sends-brand-request',
     title: { en: 'Send the personal order to the brand', ar: 'أرسل الطلب الشخصي إلى العلامة التجارية' },
-    line: { en: 'As the buyer, open your custom requests. Under Resume draft, press Sample watch for the Lab walk to open your saved draft. Press Give private consent for this request, choose a made-up text file that starts with DEMO: and press Agree. Back on the request, press Review your choices, then Send the reviewed request. Under Link your watch, choose a watch you bought here and press Link this watch. You should see Submitted for assessment and Linked.', ar: 'بصفتك المشتري، افتح طلباتك الخاصة. تحت «استئناف المسودة» اضغط «Sample watch for the Lab walk» لتفتح مسودتك المحفوظة. اضغط «امنح موافقتك الخاصة لهذا الطلب»، واختر ملفًا نصيًا مختلَقًا يبدأ بـ DEMO: ثم اضغط «أوافق». بعد العودة إلى الطلب اضغط «مراجعة اختياراتك» ثم «إرسال الطلب بعد مراجعته». وتحت «اربط ساعتك» اختر ساعة اشتريتها هنا واضغط «اربط هذه الساعة». سترى «تم الإرسال للمراجعة» و«تم الربط».' },
+    line: { en: 'As the buyer, open your custom requests. Under Resume draft, press Sample watch for the Lab walk, the one marked Not sent yet, to open your saved draft; one marked Sent is an earlier try and stays as it is. Press Give private consent for this request, choose a made-up text file that starts with DEMO: and press Agree. Back on the request, press Review your choices, then Send the reviewed request. Under Link your watch, choose a watch you bought here and press Link this watch. You should see Submitted for assessment and Linked.', ar: 'بصفتك المشتري، افتح طلباتك الخاصة. تحت «استئناف المسودة» اضغط «Sample watch for the Lab walk» التي عليها «لم تُرسل بعد» لتفتح مسودتك المحفوظة؛ أما التي عليها «أُرسلت» فمن محاولة سابقة وتبقى كما هي. اضغط «امنح موافقتك الخاصة لهذا الطلب»، واختر ملفًا نصيًا مختلَقًا يبدأ بـ DEMO: ثم اضغط «أوافق». بعد العودة إلى الطلب اضغط «مراجعة اختياراتك» ثم «إرسال الطلب بعد مراجعته». وتحت «اربط ساعتك» اختر ساعة اشتريتها هنا واضغط «اربط هذه الساعة». سترى «تم الإرسال للمراجعة» و«تم الربط».' },
     sample: buyer,
     path: '/custom-requests',
     done: { kind: 'route', path: '/custom-requests' },
@@ -247,7 +247,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'staff-sends-brand-quote',
     title: { en: 'Send the quote', ar: 'أرسل عرض السعر' },
-    line: { en: 'As the shop staff, press Send a quote on the recorded assessment. On Brand quotes, fill in each price and the lead time and press Send a quote. You should see Quote saved.', ar: 'بصفتك موظف المتجر، اضغط «إرسال عرض سعر» على التقييم المسجّل. في «عروض العلامة» املأ كل سعر ومدة التنفيذ، ثم اضغط «إرسال عرض سعر». سترى «حُفظ عرض السعر».' },
+    line: { en: 'As the shop staff, press Send a quote on the recorded assessment. On Brand quotes, if Acting as shows Personal, choose the shop’s business first, then fill in every box: type 150 under Workshop labor (or a price for each line shown), leave Disclosed assessment fee and Disclosed unrepaired return fee at 0, leave Indicative basis, not a valuation · Minimum and Indicative basis, not a valuation · Maximum at 0, and type 14 under Indicative lead time (days), the lead time from the recorded assessment. Then type a short text in each of Warranty terms, Modification terms and limits and Indicative basis, not a valuation, and press Send a quote. You should see Quote saved.', ar: 'بصفتك موظف المتجر، اضغط «إرسال عرض سعر» على التقييم المسجّل. في «عروض العلامة»، إذا ظهر «التصرف باسم» على «شخصي» فاختر نشاط المتجر أولاً، ثم املأ كل الخانات: اكتب 150 تحت «Workshop labor» (أو سعراً لكل بند معروض)، واترك «رسم الفحص المعلن» و«رسم الإرجاع دون إصلاح المعلن» على 0، واترك «أساس استرشادي وليس تقييماً · الحد الأدنى» و«أساس استرشادي وليس تقييماً · الحد الأقصى» على 0، واكتب 14 تحت «المدة الاسترشادية بالأيام»، وهي مدة التنفيذ من التقييم المسجّل. ثم اكتب نصاً قصيراً في كل من «شروط الضمان» و«شروط وحدود التعديل» و«أساس استرشادي وليس تقييماً»، ثم اضغط «إرسال عرض سعر». سترى «حُفظ عرض السعر».' },
     sample: staff,
     path: '/services',
     done: { kind: 'route', path: '/brand-quotes' },
@@ -255,7 +255,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'buyer-accepts-brand-quote',
     title: { en: 'Accept the brand quote', ar: 'اقبل عرض سعر العلامة التجارية' },
-    line: { en: 'As the buyer, open Brand quotes. On the brand’s quote, tick I accept only these selected current lines, the exact total and the displayed terms, and the assessment fee box if it shows, then press Accept exact lines and terms. You should see Accepted.', ar: 'بصفتك المشتري، افتح «عروض العلامة». على عرض سعر العلامة التجارية علّم «أقبل هذه البنود الحالية المختارة فقط والمجموع الدقيق والشروط المعروضة.»، وخانة رسم الفحص إن ظهرت، ثم اضغط «قبول البنود والشروط الدقيقة». سترى «مقبول».' },
+    line: { en: 'As the buyer, open Brand quotes. If Acting as shows above the quotes, choose Personal. On the brand’s quote, tick I accept only these selected current lines, the exact total and the displayed terms, and the assessment fee box if it shows, then press Accept exact lines and terms. You should see Accepted.', ar: 'بصفتك المشتري، افتح «عروض العلامة». إذا ظهر «التصرف باسم» فوق العروض فاختر «شخصي». على عرض سعر العلامة التجارية علّم «أقبل هذه البنود الحالية المختارة فقط والمجموع الدقيق والشروط المعروضة.»، وخانة رسم الفحص إن ظهرت، ثم اضغط «قبول البنود والشروط الدقيقة». سترى «مقبول».' },
     sample: buyer,
     path: '/brand-quotes',
     done: { kind: 'route', path: '/brand-quotes' },
