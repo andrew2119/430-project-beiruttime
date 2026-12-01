@@ -52,11 +52,17 @@ function facts(result:Result|undefined,locale:'en'|'ar',t:typeof copy['en'|'ar']
   return result.status==='no_sale'&&result.reason==='reserve_not_met'&&price?[{key:'price',label:t.highest,value:price}]:[];
 }
 
+// An auction that ended or was cancelled never runs again, so its lot is not asked for again.
+const over=(status:string|undefined)=>status==='ended'||status==='cancelled';
+// The result is asked again only while it moves on its own: before the close is recorded and while the winner's
+// order is being made. A sale, a no-sale or a result waiting on a person's review stays as shown until the page opens again.
+const settling=(status:string|undefined)=>status===undefined||status==='not_closed'||status==='allocation_pending';
+
 export default function WinnerSlot({resourceId,locale}:SlotContext){
   const session=useSession(),t=copy[locale];
-  const auction=useQuery({queryKey:['l13-close-lot',resourceId],queryFn:({signal})=>request<{items:{id:string;status?:'scheduled'|'live'|'ended'}[]}>('/api/web/v1/auction/v1/auctions?listing_id='+encodeURIComponent(resourceId!),{signal}),enabled:!!resourceId,retry:false,refetchInterval:10000});
+  const auction=useQuery({queryKey:['l13-close-lot',resourceId],queryFn:({signal})=>request<{items:{id:string;status?:'scheduled'|'live'|'ended'|'cancelled'}[]}>('/api/web/v1/auction/v1/auctions?listing_id='+encodeURIComponent(resourceId!),{signal}),enabled:!!resourceId,retry:false,refetchInterval:query=>over(query.state.data?.items[0]?.status)?false:10000});
   const lot=auction.data?.items[0],id=lot?.id,running=lot?.status==='live'||lot?.status==='scheduled';
-  const result=useQuery({queryKey:['l13-close',id],queryFn:({signal})=>request<Result>('/api/web/v1/auction/v1/auctions/'+id+'/fixed-end-result',{signal}),enabled:!!id&&!running,retry:false,refetchInterval:10000});
+  const result=useQuery({queryKey:['l13-close',id],queryFn:({signal})=>request<Result>('/api/web/v1/auction/v1/auctions/'+id+'/fixed-end-result',{signal}),enabled:!!id&&!running,retry:false,refetchInterval:query=>settling(query.state.data?.status)?10000:false});
   const mine=useQuery({queryKey:['l13-own-close',session?.access_fingerprint,id,result.data?.status],queryFn:({signal})=>authenticatedRequest<{won:boolean;order_id:string|null}>('/api/web/v1/auction/v1/auctions/'+id+'/my-fixed-end-result',{signal,accessFingerprint:session!.access_fingerprint}),enabled:!!id&&!running&&!!session&&session.principal.roles.includes('buyer')&&!session.principal.actor.organization_id,retry:false});
   // The block appears once the auction has closed. An ended auction with no result yet shows nothing; a result
   // that cannot be read says so, with a way to try again. A settled result stays when a later refresh fails.
