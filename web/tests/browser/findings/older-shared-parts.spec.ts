@@ -7,10 +7,10 @@ import requestEn from '../../../features/request-drafts/en.json';
 import requestAr from '../../../features/request-drafts/ar.json';
 
 /*
- * The older shared parts still in use, after their props were named one by one:
- * an error state is announced as an alert, the header's busy action turns with the
- * shared wait mark, the older text area on the private request form still types and
- * keeps its limits, and the older button link still leads where it says with its raised look.
+ * The shared parts that took over from the older ones keep their behaviour: an error
+ * state is announced as an alert, the header's busy action turns with the shared wait
+ * mark, the text area on the private request form still types and keeps its limits, and
+ * the button link still leads where it says with its raised look.
  * Each is checked at 1440 and 390 wide, in English and Arabic. Every record is sample data.
  */
 
@@ -97,17 +97,17 @@ test('a seller whose listings cannot load hears the error state as an alert', as
     const copy = locale === 'ar' ? listingAr : listingEn, { context, page } = await open(browser, baseURL!, locale, size, { signedIn: true, listingsDown: true });
     try {
       await page.goto(`/${locale}/seller/listings`);
-      const state = page.locator('main .state[data-kind="error"]');
+      const state = page.locator('main .bt-state[data-kind="error"]');
       await expect(state.getByRole('heading', { name: copy.errorTitle, exact: true })).toBeVisible();
       await expect(state, 'the error state itself is the alert').toHaveAttribute('role', 'alert');
-      await picture(page, info, `older-state-error-${locale}-${size.name}`);
+      await picture(page, info, `shared-state-error-${locale}-${size.name}`);
     } finally {
       await context.close();
     }
   }
 });
 
-test('the older text area on the private request form types within its limits', async ({ browser, baseURL }, info) => {
+test('the text area on the private request form types within its limits', async ({ browser, baseURL }, info) => {
   for (const size of SIZES) for (const locale of LOCALES) {
     const copy = locale === 'ar' ? requestAr : requestEn, { context, page } = await open(browser, baseURL!, locale, size, { signedIn: true });
     try {
@@ -115,10 +115,10 @@ test('the older text area on the private request form types within its limits', 
       const scope = page.locator('main').getByRole('textbox', { name: copy.scope, exact: true });
       await expect(scope).toHaveValue(privateRequest.scope_intent);
       await expect(scope).toHaveAttribute('maxlength', '1000');
-      await expect(scope).toHaveClass(/\bui-textarea\b/);
+      await expect(scope).toHaveClass(/\bbt-input\b/);
       await scope.fill('Engrave the case back with our initials.');
       await expect(scope).toHaveValue('Engrave the case back with our initials.');
-      await picture(page, info, `older-text-area-${locale}-${size.name}`);
+      await picture(page, info, `shared-text-area-${locale}-${size.name}`);
     } finally {
       await context.close();
     }
@@ -149,17 +149,17 @@ test('the busy save in the header turns with the shared wait mark', async ({ bro
   }
 });
 
-test('the older button link still leads to sign-in with its raised look', async ({ browser, baseURL }, info) => {
+test('the button link still leads to sign-in with its raised look', async ({ browser, baseURL }, info) => {
   for (const size of SIZES) for (const locale of LOCALES) {
     const copy = locale === 'ar' ? withdrawAr : withdrawEn, { context, page } = await open(browser, baseURL!, locale, size, { signedIn: false });
     try {
       await page.goto(`/${locale}/seller/withdrawals`);
       const link = page.locator('main').getByRole('link', { name: copy.signIn, exact: true });
       await expect(link).toHaveAttribute('href', `/${locale}/account?next=%2Fseller%2Fwithdrawals`);
-      await expect(link).toHaveClass(/\bui-chonk\b/);
-      await expect(link).toHaveClass(/\bpg-chonk-primary\b/);
+      await expect(link).toHaveClass(/\bbt-raised\b/);
+      await expect(link).toHaveAttribute('data-variant', 'default');
       await expect(link.locator('> span')).toHaveText(copy.signIn);
-      await picture(page, info, `older-button-link-${locale}-${size.name}`);
+      await picture(page, info, `shared-button-link-${locale}-${size.name}`);
     } finally {
       await context.close();
     }

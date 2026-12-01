@@ -195,7 +195,7 @@ describe('exclusive shell owner under bounded server/client snapshots, not a bro
         const marks=html.match(/<a [^>]*class="bt-shell-brand bt-pressable"[^>]*>/g) ?? [];
         expect(marks).toHaveLength(2);for (const mark of marks) expect(mark).toContain(`href="/${locale}${path}"`);
         // The back control shows the place and reads aloud as "Back to" that place.
-        const backLink=html.match(/<a [^>]*class="hx-back bt-back-control"[^>]*>/)?.[0] ?? '';
+        const backLink=html.match(/<a [^>]*class="hx-back bt-back-control bt-pressable"[^>]*>/)?.[0] ?? '';
         expect(backLink).toContain(`href="/${locale}${path}"`);expect(backLink).toContain(`aria-label="${back[locale][path]}"`);
         expect(html).not.toMatch(/Back to dashboard|لوحة التحكم/);
       }
