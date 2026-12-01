@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Children, isValidElement, type ReactElement } from 'react';
-import { Button, Dialog, DialogContent, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, Input, Popover, PopoverContent, ScrollRegion, Select, Sheet, SheetContent, State, type SelectProps } from '@beirut-time/ui/foundation';
+import { Button, Dialog, DialogContent, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, Input, Popover, PopoverContent, ScrollRegion, Select, Sheet, SheetCloseX, SheetContent, SheetDescription, SheetTitle, State, type SelectProps } from '@beirut-time/ui/foundation';
 import { SelectOptions } from '../../packages/ui/src/foundation/select-options';
 import { clearToasts, mountToastOutlet } from '../../packages/ui/src/foundation/toast-store';
 import { createDeliveryGate } from '../internal/components/select-delivery';
@@ -32,7 +32,9 @@ describe('actual prototype component/controller paths, not catalogue metadata or
       for (const kind of ['dialog','wide','bottom','end','responsive','phone'] as const) {
         hooks.slots = [];const view = render(()=>SurfaceCases({mode,locale,copy:example.copy,initialSurface:kind}));
         const root = elements(view).find(node=>(node.type === Dialog || node.type === Sheet) && node.props.open === true)!;expect(root,kind).toBeDefined();
-        const content = elements(root).find(node=>node.type === DialogContent || node.type === SheetContent)!;expect(content.props.title).toBe(example.title);expect(content.props.description).toBe(example.copy.surfaceBody);expect(content.props.closeLabel).toBe(example.copy.close);expect(elements(content).find(node=>typeof node.props.reopen === 'function')?.props.description).toBe(example.description);
+        const content = elements(root).find(node=>node.type === DialogContent || node.type === SheetContent)!;if (content.type === DialogContent) {expect(content.props.title).toBe(example.title);expect(content.props.description).toBe(example.copy.surfaceBody);expect(content.props.closeLabel).toBe(example.copy.close);}
+        else {expect(elements(content).find(node=>node.type === SheetTitle)?.props.children).toBe(example.title);expect(elements(content).find(node=>node.type === SheetDescription)?.props.children).toBe(example.copy.surfaceBody);expect(elements(content).find(node=>node.type === SheetCloseX)?.props.label).toBe(example.copy.close);}
+        expect(elements(content).find(node=>typeof node.props.reopen === 'function')?.props.description).toBe(example.description);
         if (kind === 'dialog' || kind === 'wide') expect(content.props.size).toBe(kind === 'wide' ? 'wide' : 'read');else expect(content.props.form).toBe(kind);
       }
       hooks.slots = [];const popup = render(()=>PopupExample({copy:example.copy,initialOpen:true}));expect(popup.props.open).toBe(true);expect(elements(popup).find(node=>node.type === PopoverContent)?.props.label).toBe(example.copy.popupLabel);expect(elements(popup).some(node=>node.type === 'p' && node.props.children === example.copy.surfaceBody)).toBe(true);

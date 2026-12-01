@@ -47,6 +47,8 @@ async function invoke<T>(path: string, options: RequestOptions, format: 'json'|'
       const details=envelope.error?.details;
       throw new ApiError(response.status,envelope.error?.code??'http_error',envelope.error?.request_id??response.headers.get('X-Request-ID')??'',details&&typeof details==='object'&&!Array.isArray(details)?details:{});
     }
+    // A 204 says there is nothing to answer (a guest's session restore), which is not an outage.
+    if(response.status===204) return null as T;
     const body=format==='blob'?await response.blob():await response.json();
     if(validating&&seen===writes) { const etag=response.headers.get('ETag'); if(etag) keep(path,etag,body); else validated.delete(path); }
     return body as T;

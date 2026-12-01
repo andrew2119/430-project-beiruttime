@@ -28,7 +28,7 @@ export function SelectOptions({id,label,hint,error,disabled,required,className,v
     <Popover open={open} initialInput={engagement.input} onOpenChange={next=>{setOpen(next);if (!next) setQuery('');}}>
       <PopoverTrigger ref={attachTrigger} id={id} role="combobox" required={required} invalid={error ? true : undefined} controls={`${id}-popup`} describedBy={description(id,hint,error)} label={`${label}: ${text}`} disabled={disabled} className="bt-select-trigger"
         onKeyDown={event=>{if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {event.preventDefault();setEdge(event.key === 'ArrowUp' ? 'last' : 'first');setOpen(true);}}}><SelectCaption text={text}/></PopoverTrigger>
-      <PopoverContent id={`${id}-popup`} label={label} closeLabel={messages.close} align="start" className="bt-select-popup" onOpenAutoFocus={event=>{
+      <PopoverContent id={`${id}-popup`} label={label} align="start" className="bt-select-popup" onOpenAutoFocus={event=>{
         event.preventDefault();
         if (showSearch) searchRef.current?.focus({preventScroll:true});
         else focusOption(selected < 0 ? nextChoice(filtered.map(option=>!!option.disabled),first,edge === 'last' ? 'End' : 'Home',direction.dir === 'rtl') : selected);

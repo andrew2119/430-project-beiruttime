@@ -2,9 +2,16 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {expect,it,vi} from 'vitest';
+import {watchRead} from '@/features/discovery/reads';
 import PrebidSlot from './prebid-slot';
 import en from './en.json';
 import ar from './ar.json';
+// The watch's name is the shared watch read's; it answers only what a test hands it and otherwise stays loading.
+const answers=vi.hoisted(()=>new Map<string,unknown>());
+vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:{key:readonly unknown[]}|null)=>{
+ const data=read?answers.get(JSON.stringify(read.key)):undefined;
+ return data===undefined?{data:undefined,isPending:true,isError:false}:{data,isPending:false,isError:false};
+}}));
 vi.mock('@/features/identity/session',()=>({useSession:()=>({access_fingerprint:'current-buyer',principal:{roles:['buyer'],actor:{subject_id:'current-buyer'}}}),useSessionState:()=>'authenticated',authenticatedRequest:vi.fn()}));
 function render(locale:'en'|'ar',operation:object|null,previous?:object){
  const cache=new QueryClient();
@@ -21,4 +28,8 @@ it.each(['en','ar'] as const)('keeps historical pending outcomes in %s without p
 it('never lets a different buyer restore another historical reference',()=>{
  const html=render('en',null,{status:'pending',order_id:'previous-order',quote_id:'previous-quote'});
  expect(html).toContain(en.outcomeNone);expect(html).not.toContain(en.pending);expect(html).not.toContain(en.history);expect(html).not.toContain('previous-');expect(html).not.toContain('/checkout');
+});
+it('names the watch from the shared watch read',()=>{
+ answers.set(JSON.stringify(watchRead('listing').key),{title:'Cedar Diver 40'});
+ try { expect(render('en',null)).toContain('Cedar Diver 40'); } finally { answers.clear(); }
 });

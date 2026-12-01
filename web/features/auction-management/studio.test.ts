@@ -29,7 +29,8 @@ it.each(['en','ar'] as const)('renders %s seller controls only with the canonica
   state.locale=locale;state.status='authenticated';state.session=signedIn(['identity.listings.publish']);
   const html=render(),copy=locale==='ar'?ar:en;
   expect(html).toContain(copy.title);expect(html).toContain(copy.addBand);expect(html).toContain(copy.reserve);
-  expect(html).toContain('datetime-local');expect(html).toContain('<form');expect(html).not.toContain('LBP');expect(state.selectOptions).not.toContain('LBP');
+  // The auction days are picked on a calendar and each time is typed beside it, in Beirut time.
+  expect(html).toContain('class="bt-calendar auction-span"');expect(html).toContain(`aria-label="${copy.days}"`);expect(html).toContain('type="time"');expect(html).not.toContain('datetime-local');expect(html).toContain('<form');expect(html).not.toContain('LBP');expect(state.selectOptions).not.toContain('LBP');
   // The seller picks a watch; nothing asks for a record number, and scheduling waits for the checked dates.
   expect(html).toContain(copy.chooseFirst);expect(html).not.toContain('pattern=');expect(html).not.toContain('UUID');
 });

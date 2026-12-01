@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authenticatedRequest, useSession } from '@/features/identity/session';
-import { Badge, Button, ButtonLink, Card, Checkbox, Input, State, Textarea } from '@beirut-time/ui/foundation';
+import { Badge, Button, ButtonLink, Card, Checkbox, Input, State, Textarea, Figure, Verbatim, formatNumber } from '@beirut-time/ui/foundation';
 import { ApiError } from '@/lib/api/client';
 import { normalizeDigits } from '@beirut-time/i18n';
 import type { RepairQuotePage } from '@contracts/contracts-pricing/repair-quotes';
@@ -21,7 +21,7 @@ type PendingIssue={body:unknown;key:string;error?:unknown};
 type PendingDecision={action:'accept'|'decline';body:ReturnType<typeof quoteDecision>;key:string;error?:unknown;resolved?:boolean};
 const tone=(state:string)=>state==='accepted'?'success':state==='issued'?'neutral':'warning';
 export function AmountReview({amounts,currency,policyRevision=2}:{amounts:Amounts;currency:'USD'|'LBP';policyRevision?:number}){
- const {locale,t}=useQuoteCopy();return <dl className="l14-fees">{([['parts_minor',t.parts],['labor_minor',t.labor],['assessment_fee_minor',t.assessment],['platform_fee_minor',policyRevision===2?t.businessFee:t.platformFee],['payable_minor',t.total],['seller_net_minor',policyRevision===2?t.businessNet:t.net]] as const).map(([field,label])=><div key={field} className={field==='payable_minor'?'l14-total':undefined}><dt>{label}</dt><dd><bdi dir="ltr">{money(amounts[field],currency,locale)}</bdi></dd></div>)}</dl>;
+ const {locale,t}=useQuoteCopy();return <dl className="l14-fees">{([['parts_minor',t.parts],['labor_minor',t.labor],['assessment_fee_minor',t.assessment],['platform_fee_minor',policyRevision===2?t.businessFee:t.platformFee],['payable_minor',t.total],['seller_net_minor',policyRevision===2?t.businessNet:t.net]] as const).map(([field,label])=><div key={field} className={field==='payable_minor'?'l14-total':undefined}><dt>{label}</dt><dd><Figure>{money(amounts[field],currency,locale)}</Figure></dd></div>)}</dl>;
 }
 /** An accepted price opens its care job. Asking again answers the job that is already open. */
 export function AgreedJob({quoteId,cacheKey}:{quoteId:string;cacheKey:string}){
@@ -67,21 +67,21 @@ export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{q
   <p className="bt-text l14-terms"><bdi>{quote.diagnosis}</bdi></p>
   <ul className="l14-lines">{quote.lines.map(line=><li className="l14-line" key={line.id}>
    <Checkbox label={`${line.label} · ${line.mandatory?t.mandatory:t.optional}`} checked={selected.includes(line.id)} disabled={!canDecide||line.mandatory||locked} onCheckedChange={checked=>{setConsent(false);setSelected(current=>checked?[...current,line.id]:current.filter(id=>id!==line.id));}}/>
-   <div className="l14-row"><span className="l14-copy">{line.kind==='part'?t.parts:t.labor}</span><bdi dir="ltr">{money(line.amount_minor,quote.currency,locale)}</bdi></div>
-   {line.part_reference&&<p className="l14-copy"><bdi dir="ltr">{line.part_reference}</bdi></p>}
+   <div className="l14-row"><span className="l14-copy">{line.kind==='part'?t.parts:t.labor}</span><Figure>{money(line.amount_minor,quote.currency,locale)}</Figure></div>
+   {line.part_reference&&<p className="l14-copy"><Verbatim>{line.part_reference}</Verbatim></p>}
   </li>)}</ul>
   {declined?<div className="l14-stack">
    <p className="bt-text">{t.acknowledgedFees}</p>
-   <p className="bt-text">{t.assessment}: <bdi dir="ltr">{money(quote.decision?.accepted_fee_lines?.assessment?quote.assessment_fee_minor:0,quote.currency,locale)}</bdi></p>
-   <p className="bt-text">{t.returnFee}: <bdi dir="ltr">{money(quote.decision?.accepted_fee_lines?.return_transport?quote.return_fee_minor:0,quote.currency,locale)}</bdi></p>
-   <p className="l14-copy">{t.assessment}: <bdi dir="ltr">{money(quote.assessment_fee_minor,quote.currency,locale)}</bdi></p>
+   <p className="bt-text">{t.assessment}: <Figure>{money(quote.decision?.accepted_fee_lines?.assessment?quote.assessment_fee_minor:0,quote.currency,locale)}</Figure></p>
+   <p className="bt-text">{t.returnFee}: <Figure>{money(quote.decision?.accepted_fee_lines?.return_transport?quote.return_fee_minor:0,quote.currency,locale)}</Figure></p>
+   <p className="l14-copy">{t.assessment}: <Figure>{money(quote.assessment_fee_minor,quote.currency,locale)}</Figure></p>
   </div>:<AmountReview amounts={quote.decision?.amounts&&status==='accepted'?quote.decision.amounts:totals} currency={quote.currency} policyRevision={quote.policy.revision}/>}
-  <p className="bt-text">{t.disclosedReturn}: <bdi dir="ltr">{money(quote.return_fee_minor,quote.currency,locale)}</bdi></p>
+  <p className="bt-text">{t.disclosedReturn}: <Figure>{money(quote.return_fee_minor,quote.currency,locale)}</Figure></p>
   <h3 className="bt-heading">{t.warranty}</h3><p className="bt-text l14-terms"><bdi>{quote.warranty_terms}</bdi></p>
   <h3 className="bt-heading">{t.modifications}</h3><p className="bt-text l14-terms"><bdi>{quote.modification_terms}</bdi></p>
-  <p className="bt-text">{t.indicative}: <bdi dir="ltr">{money(quote.indicative_min_minor,quote.currency,locale)} - {money(quote.indicative_max_minor,quote.currency,locale)}</bdi></p>
+  <p className="bt-text">{t.indicative}: <Figure>{money(quote.indicative_min_minor,quote.currency,locale)} - {money(quote.indicative_max_minor,quote.currency,locale)}</Figure></p>
   <p className="bt-text l14-terms"><bdi>{quote.indicative_basis}</bdi></p>
-  <p className="bt-text">{t.days}: <bdi dir="ltr">{quote.lead_time_days}</bdi></p>
+  <p className="bt-text">{t.days}: <Figure>{formatNumber(quote.lead_time_days,locale)}</Figure></p>
   {status==='accepted'?<p className="l14-copy">{t.frozenEconomics}</p>:<p className="l14-copy">{t.expires}: <bdi>{expiry(quote.expires_at,locale)}</bdi></p>}
   <p className="l14-copy">{quote.policy.revision===2?t.jobFeeTerms:t.legacyReadonly}</p>
   {personal&&status==='accepted'&&quote.policy.revision===2&&<AgreedJob quoteId={quote.id} cacheKey={draftId}/>}

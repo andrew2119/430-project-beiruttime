@@ -73,6 +73,16 @@ export function spacingProperties(sources) {
   return clean;
 }
 
+/** The number library sizes its own fade mask with `--number-flow-mask-height`
+ * (default 0.25em) and the run must be padded by exactly that, rounded to whole
+ * pixels, or the digits clip. This one declaration, in this one host, is the
+ * library's measure rather than ours; any other value is still a finding. */
+export const LIBRARY_SPACING = Object.freeze([Object.freeze({
+  file: 'web/styles/bt-components.css', prop: 'padding-block',
+  value: 'calc(round(nearest, calc(var(--number-flow-mask-height, 0.25em) / 2), 1px) * 2)',
+})]);
+const librarySpacing = (file, entry) => LIBRARY_SPACING.some(allowed => allowed.file === file && allowed.prop === entry.prop && allowed.value === entry.value.trim());
+
 const lineOf = (source, offset) => source.slice(0, offset).split('\n').length;
 const CLASS_ARBITRARY = /(?<![\w-])-?(?:m[trblxyse]?|p[trblxyse]?|gap(?:-[xy])?|space-[xy])-(?:\[([^\]\s'"`]+)\]|\((--[\w-]+)\))/g;
 const STYLE_KEY = /\b(?:margin|padding)(?:Top|Right|Bottom|Left|Inline|Block|InlineStart|InlineEnd|BlockStart|BlockEnd)?\s*:\s*(?:(['"`])((?:(?!\1).)*)\1|(-?\d+(?:\.\d+)?)(?![\w.]))|\b(?:gap|rowGap|columnGap)\s*:\s*(?:(['"`])((?:(?!\4).)*)\4|(-?\d+(?:\.\d+)?)(?![\w.]))/g;
@@ -81,7 +91,7 @@ const STYLE_KEY = /\b(?:margin|padding)(?:Top|Right|Bottom|Left|Inline|Block|Inl
 export function spacingIssues(file, source, cleanProperty = () => false) {
   const issues = [];
   if (file.endsWith('.css')) {
-    for (const entry of cssDeclarations(source)) if (SPACING_PROP.test(entry.prop) && !cleanSpacingValue(entry.value, cleanProperty)) issues.push({ line: lineOf(source, entry.offset), value: `${entry.prop}: ${entry.value}` });
+    for (const entry of cssDeclarations(source)) if (SPACING_PROP.test(entry.prop) && !librarySpacing(file, entry) && !cleanSpacingValue(entry.value, cleanProperty)) issues.push({ line: lineOf(source, entry.offset), value: `${entry.prop}: ${entry.value}` });
     return issues;
   }
   for (const match of source.matchAll(CLASS_ARBITRARY)) {

@@ -162,12 +162,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(buyer)/buyer/auctions/[listingId]/page.tsx": {
-    "sha256": "2164f43e4ccf601147cd38f936119caec704ff1d7bb40a680bb472ae779633ce",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(buyer)/buyer/page.tsx": {
     "sha256": "96a497b65ae11c539b0d0555a41f1acbca1cbf358b475e0b19ba3e6acdec8974",
     "counts": {
@@ -307,12 +301,6 @@
     "sha256": "0756e1c22615488935cc64c0be06fd989f2d3fa68f7a57f4c8dfbc7d2f84a64d",
     "counts": {
       "bt-focus-lost": 1
-    }
-  },
-  "web/styles/mobile.css": {
-    "sha256": "adf8d846648c2316e380657e605c32aa1423bcfb35c0610629add3e1b6acc423",
-    "counts": {
-      "bt-stack-escape": 1
     }
   },
   "web/styles/sticky.css": {

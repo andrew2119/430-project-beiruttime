@@ -58,6 +58,41 @@ async def test_saturation_timeout_and_cancellation_release_slots():
         await client.aclose()
 
 
+@pytest.mark.asyncio
+async def test_queued_calls_wait_in_order_inside_their_deadline():
+    # Without queue settings a busy client still turns calls away at once (above); with them a call
+    # waits for a freed place in arrival order, and a full queue or an expired wait is still saturated.
+    gate, order = asyncio.Event(), []
+    async def held(request):
+        order.append(request.url.path)
+        await gate.wait()
+        return httpx.Response(200)
+    client = DependencyClient('queued', 'http://queued', concurrency=1, timeout=.6, queue_limit=2, queue_wait=.8,
+                              failure_threshold=1, transport=httpx.MockTransport(held))
+    try:
+        first = asyncio.create_task(client.request('GET','/first'))
+        await asyncio.sleep(0)
+        second = asyncio.create_task(client.request('GET','/second'))
+        third = asyncio.create_task(client.request('GET','/third'))
+        await asyncio.sleep(0)
+        assert (await client.request('GET','/full')).reason == 'saturated'
+        gate.set()
+        assert [(await call).status_code for call in (first, second, third)] == [200, 200, 200]
+        assert order == ['/first', '/second', '/third']
+        gate.clear()
+        holding = asyncio.create_task(client.request('GET','/holding'))
+        await asyncio.sleep(0)
+        started = time.monotonic()
+        late = await client.request('GET','/late')
+        # The wait is capped at half the .6 s deadline even though queue_wait allows .8 s.
+        assert late.reason == 'saturated' and .25 < time.monotonic() - started < .45
+        assert client._opened_at is None
+        gate.set()
+        assert (await holding).status_code == 200
+    finally:
+        await client.aclose()
+
+
 def test_token_verification_is_fail_closed():
     private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public = private.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)

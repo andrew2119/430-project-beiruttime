@@ -81,8 +81,7 @@
         "flat-action": 8
       },
       "web/shell/foundation/shell.tsx": {
-        "clickable-box": 1,
-        "flat-action": 1
+        "clickable-box": 1
       },
       "web/shell/page-header.tsx": {
         "root-import": 1

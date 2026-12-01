@@ -13,7 +13,7 @@ export function splitMiddle(text:string, kind:MiddleKind):[head:string, tail:str
  * pointer reads it whole as the hover text. */
 export function MiddleTruncate({text, kind, className}: {text:string; kind:MiddleKind; className?:string}) {
   const [head, tail] = splitMiddle(text, kind);
-  return <span className={cn('bt-middle-truncate', className)} dir="ltr" title={text}>
+  return <span className={cn('bt-middle-truncate', className)} dir="ltr" title={text} data-verbatim="">
     <span className="bt-middle-truncate-head">{head}</span>
     {tail && <span className="bt-middle-truncate-tail">{tail}</span>}
   </span>;
