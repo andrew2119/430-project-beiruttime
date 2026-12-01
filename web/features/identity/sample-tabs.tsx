@@ -178,8 +178,7 @@ function isNotReady(code: string): code is 'sample_account_unavailable' | 'opera
 function SampleStatus({ set, role, signedOut = false, children }: { set: SampleSet; role: SampleRole; signedOut?: boolean; children: React.ReactNode }) {
   const { t } = useIdentityCopy();
   const { email, site } = sampleTab(set, role);
-  const marker = signedOut ? { 'data-sample-signed-out': role } : { 'data-sample-tab': role };
-  return <div className="account-stack" {...marker} data-sample-set={set}>
+  return <div className="account-stack" data-sample-signed-out={signedOut ? role : undefined} data-sample-tab={signedOut ? undefined : role} data-sample-set={set}>
     {site ? <><p>{t.sampleOperatorAccount}</p>{children}</>
       : email === null ? <p role="status">{t.sample_account_unavailable}</p> : <><p><bdi>{email}</bdi></p>{children}</>}
   </div>;

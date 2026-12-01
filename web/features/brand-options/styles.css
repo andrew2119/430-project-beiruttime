@@ -33,7 +33,7 @@
 .bo-option .ui-check-box{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);box-shadow:none}
 .bo-price{font-size:0.8125rem;color:var(--muted-foreground);font-variant-numeric:tabular-nums;text-align:end}
 .bo-swatch{inline-size:2.25rem;block-size:2.25rem;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border);flex-shrink:0}
-.bo-more{position:relative;z-index:1;inline-size:fit-content;max-inline-size:100%;font-size:0.75rem}
+.bo-more{position:relative;z-index:var(--bt-layer-content);inline-size:fit-content;max-inline-size:100%;font-size:0.75rem}
 .bo-more[open]{inline-size:auto}
 .bo-more summary{cursor:pointer;color:var(--muted-foreground);padding-block:var(--ds-space-2)}
 .bo-option-meta{font-size:0.6875rem;color:var(--muted-foreground);margin-block:var(--ds-space-2) 0}

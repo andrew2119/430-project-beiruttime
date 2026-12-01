@@ -70,7 +70,7 @@ export default function BrandOptions(initial: InitialState) {
   // Remount all local private state at the same synchronous identity boundary as query state.
   return <Configurator key={fingerprint ?? 'public'} fingerprint={fingerprint}
     identityPending={!session&&sessionState==='restoring'} identityError={!session&&sessionState==='unavailable'}
-    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} {...initial} />;
+    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} initialBrand={initial.initialBrand} initialConfiguration={initial.initialConfiguration} initialBase={initial.initialBase} initialCaliber={initial.initialCaliber} />;
 }
 
 type IdentityState = {fingerprint:string|null;identityPending:boolean;identityError:boolean;retryIdentity:()=>void};
@@ -251,7 +251,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   // One column puts the part tabs right under the watch, before the pickers; two columns keep them in the card under the pickers.
   // Each place renders its own copy and the other is display:none, so reading and keyboard order always follow what is seen.
-  const categories=(place?:'stacked'|'wide')=><div className={place?`bo-categories bo-categories-${place}`:'bo-categories'} inert={busy}><Segmented label={t.chooseKind} value={activeTab} locale={locale} onValueChange={value=>{setTab(value as Tab);setPart('');setMessage('');}} options={TABS.map(value=>({value,label:t[TAB_LABELS[value]],icon:TAB_ICONS[value]}))}/></div>;
+  const categories=(place?:'stacked'|'wide')=><div className={place==='stacked'?'bo-categories bo-categories-stacked':place==='wide'?'bo-categories bo-categories-wide':'bo-categories'} inert={busy}><Segmented label={t.chooseKind} value={activeTab} locale={locale} onValueChange={value=>{setTab(value as Tab);setPart('');setMessage('');}} options={TABS.map(value=>({value,label:t[TAB_LABELS[value]],icon:TAB_ICONS[value]}))}/></div>;
   const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} turnHint={t.turnHint} appearance={appearance} engraving={engraving} back={engravingStep||engravingBrand}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
