@@ -31,7 +31,11 @@ Pricing reads current record access at
 (RS256 service token, aud catalog, pricing only).
 It echoes actor_id, organization_id, request_id and request_revision.
 `allowed` is true only for the request's brand and an actor who is not the buyer.
-`assignment_current` is true only when the actor is also one of the current assessor, approver, quality reviewer or recovery operator.
+`assignment_current` is true only when `allowed` is true, the actor is the retained
+assessor, approver, quality reviewer or recovery operator, and the latest Service
+Operations assignment receipt records the current request revision. The receipt
+and request are read together. A correction makes the old assignment non-current
+until Service Operations publishes an assignment for the new revision.
 A request revision other than expected_revision answers 409; an unknown request answers 404.
 
 Connected publication from owned-watch and responsible-assignment operations, and

@@ -126,8 +126,15 @@ async def record_access(
 ):
     """Pricing's check that a brand member may act on this request now: in its brand and currently assigned to it."""
     service(request, {"pricing"})
-    async with request.app.state.pool.acquire() as tx:
-        row, _ = await current(tx, request_id)
+    row = await request.app.state.pool.fetchrow(
+        "SELECT r.*, (SELECT (h.result->>'request_revision')::integer "
+        "FROM catalog_request_binding_history h WHERE h.request_id=r.id AND h.producer='service-operations' "
+        "ORDER BY h.binding_revision DESC LIMIT 1) AS assignment_request_revision "
+        "FROM catalog_customization_requests r WHERE r.id=$1",
+        request_id,
+    )
+    if row is None:
+        raise PublicError("not_found", "Request not found.", status=404)
     if row["revision"] != expected_revision:
         raise PublicError("stale_revision", "The request revision changed.", status=409)
     allowed = organization_id == row["brand_id"] and actor_id != row["buyer_id"]
@@ -138,5 +145,5 @@ async def record_access(
         "request_id": str(row["id"]),
         "request_revision": row["revision"],
         "allowed": allowed,
-        "assignment_current": allowed and actor_id in assigned,
+        "assignment_current": allowed and row["assignment_request_revision"] == row["revision"] and actor_id in assigned,
     }
