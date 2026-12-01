@@ -1,4 +1,5 @@
 """Bounded public contract reads; publication is never an availability claim."""
+import asyncio
 from datetime import datetime, timezone
 from dataclasses import asdict
 from typing import Literal
@@ -84,6 +85,22 @@ async def request_model(client, path, model, *, params=None, request_id=None):
     except (ValueError,TypeError):return None
 
 
+# Readers that ask a peer the same question at the same moment share one call. Only a call still in
+# flight is joined; a finished answer is never reused, so every page sees current authority.
+_in_flight = {}
+
+
+async def shared_model(client, path, model, *, request_id=None):
+    if client is None:return None
+    key=(client,path)
+    call=_in_flight.get(key)
+    if call is None:
+        call=_in_flight[key]=asyncio.ensure_future(request_model(client,path,model,request_id=request_id))
+        call.add_done_callback(lambda _:_in_flight.pop(key,None))
+    # One reader giving up never cancels the call the others are waiting on.
+    return await asyncio.shield(call)
+
+
 class PublicFacts(PublicModel):
     schema_version: Literal['catalog-public-facts.v1']
     seller_id: UUID
@@ -120,13 +137,13 @@ class Reads:
         self.request_id=request_id
 
     async def availability(self, source):
-        result=await request_model(self.orders,'/v1/listings/'+str(source.id)+'/availability',Availability,request_id=self.request_id)
+        result=await shared_model(self.orders,'/v1/listings/'+str(source.id)+'/availability',Availability,request_id=self.request_id)
         if result is None or result.listing_id!=source.id or result.watch_id!=source.physical_watch_id or result.sale_mode!=source.registration.sale_mode or result.is_demo!=source.is_demo:return None
         return result
 
     async def business(self, source):
         if source.organization_id is None:return None
-        result=await request_model(self.identity,'/v1/businesses/'+str(source.organization_id),Business,request_id=self.request_id)
+        result=await shared_model(self.identity,'/v1/businesses/'+str(source.organization_id),Business,request_id=self.request_id)
         return result if result and result.id==source.organization_id and result.kind==source.seller_type else None
 
     async def search_total(self, filters, now):

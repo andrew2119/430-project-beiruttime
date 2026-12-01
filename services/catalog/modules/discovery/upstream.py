@@ -10,10 +10,13 @@ from .models import AuctionRead, AuctionSnapshot, PublicBid, PublicMoney
 
 
 async def lifecycle(app, stop):
-    client = DependencyClient('auction.public.v1', os.environ.get('AUCTION_API_URL', 'http://auction:8000'), timeout=.6, concurrency=6, failure_threshold=3, cooldown=5)
-    orders = DependencyClient('orders.availability.v1', os.environ.get('ORDERS_API_URL','http://orders:8000'), timeout=.35, concurrency=16, failure_threshold=3, cooldown=5)
-    identity = DependencyClient('identity.businesses.v1', os.environ.get('IDENTITY_API_URL','http://identity:8000'), timeout=.35, concurrency=8, failure_threshold=3, cooldown=5)
-    media = DependencyClient('catalog.public-media.v1', os.environ.get('CATALOG_MEDIA_API_URL','http://127.0.0.1:8000'), timeout=.35, concurrency=8, failure_threshold=3, cooldown=5)
+    # One list read checks a batch of listings at once, so a few readers arriving together pass the
+    # concurrency caps for a moment. Let those calls wait briefly for a free place, inside half
+    # their own deadline, instead of turning them away and failing the whole page.
+    client = DependencyClient('auction.public.v1', os.environ.get('AUCTION_API_URL', 'http://auction:8000'), timeout=.6, concurrency=6, failure_threshold=3, cooldown=5, queue_limit=64, queue_wait=.3)
+    orders = DependencyClient('orders.availability.v1', os.environ.get('ORDERS_API_URL','http://orders:8000'), timeout=.35, concurrency=16, failure_threshold=3, cooldown=5, queue_limit=64, queue_wait=.175)
+    identity = DependencyClient('identity.businesses.v1', os.environ.get('IDENTITY_API_URL','http://identity:8000'), timeout=.35, concurrency=8, failure_threshold=3, cooldown=5, queue_limit=64, queue_wait=.175)
+    media = DependencyClient('catalog.public-media.v1', os.environ.get('CATALOG_MEDIA_API_URL','http://127.0.0.1:8000'), timeout=.35, concurrency=8, failure_threshold=3, cooldown=5, queue_limit=64, queue_wait=.175)
     app.state.discovery_auction = client
     app.state.discovery_orders = orders
     app.state.discovery_identity = identity
