@@ -27,6 +27,8 @@ for(const {locale,theme} of PREFERENCES){
    const request=route.request(),key=`${request.method()} ${new URL(request.url()).pathname}`;
    let answer:{status:number;body:unknown}={status:503,body:{error:{code:'unavailable',request_id:'support-test'}}};
    if(key===`POST ${api}/identity/v1/accounts/refresh`)answer={status:401,body:{error:{code:'unauthorized',request_id:'support-test'}}};
+   // The official list only names brands still waiting to publish; here it names nobody.
+   else if(key===`GET ${api}/identity/v2/businesses`)answer={status:200,body:{items:[],total:0,page:1,page_size:25}};
    else if(key===`GET ${api}/catalog/v1/brand-options/brands`)answer={status:200,body:{items:[brand],next_after:null}};
    else if(key===`GET ${api}/catalog/v1/brand-options/brands/${BRAND_ORG}`){
     answer={status:200,body:{brand,items:[steel]}};

@@ -234,6 +234,9 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
     if(officialQuery.isError)void officialQuery.refetch();
     if(brandQuery.error||catalogQuery.error){void brandQuery.refetch();if(brand)void catalogQuery.refetch();}
   };
+  // Offer the retry only once every read has settled: a press while another read is still
+  // being asked again would be spent before that read fails, and the outage would never show.
+  const settling=brandQuery.isFetching||catalogQuery.isFetching||officialQuery.isFetching;
   const listFailed=brandQuery.isError&&!brandQuery.data;
   const failedRead=listFailed?brandQuery:brand&&catalogQuery.isError&&!catalogQuery.data?catalogQuery:null;
   const unread=failedRead?.error??null;
@@ -291,8 +294,8 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           </div>)}
           {brandQuery.hasNextPage&&<Button raised variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
           {catalogQuery.data?.brand.sample&&!engravingBrand&&<p className="notice">{t.sample}</p>}
-          {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
-          {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={retry}>{t.retry}</Button></div>)}
+          {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading||(settling&&!!(brandQuery.error||catalogQuery.error||officialQuery.isError)))&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
+          {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&!settling&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={retry}>{t.retry}</Button></div>)}
           {noBrandOffers&&<p className="notice">{t.noBrands}</p>}
           {awaiting.length>0&&<div className="bo-awaiting">
             {awaiting.length===1?<p className="notice"><span>{beforeName}<bdi>{businessLabel(awaiting[0].public_name,locale)}</bdi>{afterName}</span></p>
