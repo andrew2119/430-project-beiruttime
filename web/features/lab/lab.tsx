@@ -12,7 +12,7 @@ import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/pop
 import { LAB_COPY } from './copy';
 import { readLabKey, useLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
-import { actionDoes, barePath, currentStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
+import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
 import { hearLabSignals } from './signal';
 import { reviewItems, tourSteps } from './tour';
 import { guest, type LabStep, type ReviewItem, type SampleSeat, type StepPerson } from './types';
@@ -136,20 +136,21 @@ async function leaveAsGuest(signedIn: boolean) {
 }
 
 /** Names the person a step or review entry runs as, with the button that opens its page as
- * that person. A step with no sign-in opens in this tab as a guest and needs no kit key. */
-function OpenAs({ t, locale, sample, path, label }: { t: Copy; locale: Locale; sample: StepPerson; path: string; label: string }) {
+ * that person. A step with no sign-in opens in this tab as a guest and needs no kit key.
+ * `onOpen` runs as the button is pressed, before the page opens. */
+function OpenAs({ t, locale, sample, path, label, onOpen }: { t: Copy; locale: Locale; sample: StepPerson; path: string; label: string; onOpen?: () => void }) {
   const key = useLabKey();
   const open = useOpenSeat(locale);
   const router = useRouter();
   const session = useSession();
   if (sample === guest) return <div className="lab-open">
     <p className="lab-seat">{t.guest}</p>
-    <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => void leaveAsGuest(session !== null).then(() => router.push(`/${locale}${path}`)).catch(() => undefined)}>{t.open}</Button>
+    <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => { onOpen?.(); void leaveAsGuest(session !== null).then(() => router.push(`/${locale}${path}`)).catch(() => undefined); }}>{t.open}</Button>
   </div>;
   return <div className="lab-open">
     <p className="lab-seat">{t.signedInAs} {t.roles[sample.role]}</p>
     {key
-      ? <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => open(sample, path)}>{t.open}</Button>
+      ? <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => { onOpen?.(); open(sample, path); }}>{t.open}</Button>
       : <p role="status" className="lab-note">{t.keyNeeded}</p>}
   </div>;
 }
@@ -157,6 +158,8 @@ function OpenAs({ t, locale, sample, path, label }: { t: Copy; locale: Locale; s
 function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
   const progress = useProgress();
   const current = currentStep(tourSteps, progress);
+  // The step whose button was pressed last keeps its line in view, even once its page ticked it.
+  const opened = tourSteps.find(step => step.id === progress.opened) ?? null;
   const titleId = useId();
   const at = current ? tourSteps.indexOf(current) + 1 : tourSteps.length;
   return <section className="lab-panel" aria-labelledby={titleId}>
@@ -168,11 +171,10 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
     <ol className="lab-dots" aria-hidden="true">
       {tourSteps.map((step, index) => <li key={step.id} data-state={stateOf(step, current, progress.done)}>{index + 1}</li>)}
     </ol>
-    {current === null
-      ? <p className="lab-line" role="status">{t.allDone}</p>
-      : <ol className="lab-steps">
-        {tourSteps.map((step, index) => <TourStep key={step.id} t={t} locale={locale} step={step} number={index + 1} state={stateOf(step, current, progress.done)}/>)}
-      </ol>}
+    {current === null && <p className="lab-line" role="status">{t.allDone}</p>}
+    {(current !== null || opened !== null) && <ol className="lab-steps">
+      {tourSteps.map((step, index) => <TourStep key={step.id} t={t} locale={locale} step={step} number={index + 1} state={stateOf(step, current, progress.done)} opened={step === opened}/>)}
+    </ol>}
   </section>;
 }
 
@@ -181,15 +183,15 @@ function stateOf(step: LabStep, current: LabStep | null, done: readonly string[]
   return done.includes(step.id) ? 'done' : step === current ? 'now' : 'later';
 }
 
-function TourStep({ t, locale, step, number, state }: { t: Copy; locale: Locale; step: LabStep; number: number; state: StepState }) {
+function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale: Locale; step: LabStep; number: number; state: StepState; opened: boolean }) {
   const progress = useProgress();
-  return <li className="lab-step" data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
+  return <li className="lab-step" data-state={state} data-opened={opened ? '' : undefined} aria-current={state === 'now' ? 'step' : undefined}>
     <span className="lab-step-number" aria-hidden="true">{state === 'done' ? <Check/> : number}</span>
     <div className="lab-step-body">
       <h3>{step.title[locale]}{state === 'done' && <span className="lab-visually-hidden"> ({t.done})</span>}</h3>
-      {state === 'now' && <>
+      {(state === 'now' || opened) && <>
         <p className="lab-line">{step.line[locale]}</p>
-        <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]}/>
+        <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]} onOpen={() => openStep(step.id)}/>
       </>}
     </div>
   </li>;

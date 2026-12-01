@@ -3,7 +3,7 @@ import { samplePagePath, sampleTab } from '@/features/identity/sample-accounts';
 import { demoLabOn } from './demo-lab';
 import { keepLabKey, readLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, type SeatPlace } from './seats';
-import { barePath, currentStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick } from './progress';
+import { barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick } from './progress';
 import { tourIds } from './tour-ids';
 import { reviewItems, tourSteps } from './tour';
 import { LAB_COPY } from './copy';
@@ -51,9 +51,20 @@ describe('tour progress', () => {
     expect(currentStep(steps, readProgress())?.id).toBe('two');
     expect(sent).toContain('bt:lab-progress');
     setHidden(true);
-    expect(readProgress()).toEqual({ done: ['one'], hidden: true, order: null });
+    expect(readProgress()).toEqual({ done: ['one'], hidden: true, order: null, opened: null });
     restart();
-    expect(readProgress()).toEqual({ done: [], hidden: false, order: null });
+    expect(readProgress()).toEqual({ done: [], hidden: false, order: null, opened: null });
+  });
+  it('folds the panel when a step button is pressed and remembers that step until another is pressed', () => {
+    openStep('one');
+    expect(readProgress()).toEqual({ done: [], hidden: true, order: null, opened: 'one' });
+    tick(steps, 'one');
+    setHidden(false);
+    expect(readProgress()).toEqual({ done: ['one'], hidden: false, order: null, opened: 'one' });
+    openStep('two');
+    expect(readProgress().opened).toBe('two');
+    restart();
+    expect(readProgress().opened).toBeNull();
   });
   it('keeps the order the tour made and opens it as the shop that sold it', () => {
     const order = '0b7e5d1c-4a3f-4e2b-9c8d-7f6a5b4c3d2e';
@@ -63,7 +74,7 @@ describe('tour progress', () => {
     expect(orderOf(buy, '/orders/not-an-order')).toBeNull();
     expect(orderOf(shop, `/orders/${order}`)).toBeNull();
     tick([buy, shop], 'buy', orderOf(buy, `/orders/${order}`));
-    expect(readProgress()).toEqual({ done: ['buy'], hidden: false, order });
+    expect(readProgress()).toEqual({ done: ['buy'], hidden: false, order, opened: null });
     expect(stepPath(shop, readProgress())).toBe(`/orders/${order}?organization_id=org%201`);
     expect(samplePagePath(stepPath(shop, readProgress()))).not.toBeNull();
     restart();
