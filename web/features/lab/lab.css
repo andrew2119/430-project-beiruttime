@@ -115,6 +115,7 @@
     :where(.lab-panel) { flex: none; align-self: stretch; inline-size: auto; block-size: var(--lab-sheet-size); padding: var(--bt-space-3); }
     :where(.lab-dots) { display: flex; }
     :where(.lab-dots li) { inline-size: var(--bt-space-5); block-size: var(--bt-space-5); }
-    :where(.lab-step:not([data-state="now"])) { display: none; }
+    /* The step whose button was pressed last stays, so its line can still be read. */
+    :where(.lab-step:not([data-state="now"], [data-opened])) { display: none; }
   }
 }

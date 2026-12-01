@@ -5,14 +5,14 @@ import { guest, type LabStep, type SampleSeat } from './types';
 
 /** Tour progress lives in this browser's local storage, so every sample tab of one browser
  * shares it: a tick in the seller's tab shows in the buyer's tab through the storage event.
- * It holds step ids and the id of the one order the tour made, so the shop's step opens that
- * order; never a person or a key. */
+ * It holds step ids, the id of the one order the tour made, so the shop's step opens that
+ * order, and the step whose button was pressed last; never a person or a key. */
 const progressName = 'bt-lab-progress';
 /** Same-tab writes do not fire the storage event, so the store sends its own. */
 const changed = 'bt:lab-progress';
 
-export type Progress = { done: readonly string[]; hidden: boolean; order: string | null };
-const blank: Progress = { done: [], hidden: false, order: null };
+export type Progress = { done: readonly string[]; hidden: boolean; order: string | null; opened: string | null };
+const blank: Progress = { done: [], hidden: false, order: null, opened: null };
 const orderId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function parse(raw: string | null): Progress {
@@ -21,7 +21,8 @@ function parse(raw: string | null): Progress {
     if (!value || typeof value !== 'object') return blank;
     const done = Array.isArray(value.done) ? value.done.filter((id): id is string => typeof id === 'string') : [];
     const order = typeof value.order === 'string' && orderId.test(value.order) ? value.order : null;
-    return { done, hidden: value.hidden === true, order };
+    const opened = typeof value.opened === 'string' ? value.opened : null;
+    return { done, hidden: value.hidden === true, order, opened };
   } catch {
     return blank;
   }
@@ -92,6 +93,13 @@ export function restart() {
 /** Opens or closes the "How to try it" panel in every tab. */
 export function setHidden(hidden: boolean) {
   write({ ...read(), hidden });
+}
+
+/** A step's button was pressed: the panel folds in every tab, so it lies over nothing on the page
+ * the step opens, and when it opens again it still shows that step's line, even once reaching the
+ * page has ticked it, until another step's button is pressed. */
+export function openStep(id: string) {
+  write({ ...read(), hidden: true, opened: id });
 }
 
 /** The page path without its locale prefix: `/ar/offers/7` reads `/offers/7`. */

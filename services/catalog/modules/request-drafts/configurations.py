@@ -11,10 +11,14 @@ KINDS = {"color", "material", "dial", "sophistication", "engraving"}
 COMPONENTS = {"case", "bezel", "crystal", "dial", "hands", "markers", "crown", "strap", "bracelet", "package"}
 
 
-async def snapshot(request, configuration_id, revision):
+async def snapshot(request, configuration_id, revision, *, current=False):
+    """Read the owner's saved design at that exact revision, or, only when asked, as it was last saved."""
+    if revision is None and not current:
+        raise PublicError("configuration_unavailable", "A current owned configuration is required.", status=409)
+    pinned = "" if revision is None else f"?expected_revision={revision}"
     response = await clients(request.app)["options"].request(
         "GET",
-        f"/v1/brand-options/configurations/{configuration_id}?expected_revision={revision}",
+        f"/v1/brand-options/configurations/{configuration_id}{pinned}",
         headers={"Authorization": request.headers["Authorization"], "X-Request-ID": request.state.request_id},
     )
     if isinstance(response, Unavailable):
@@ -31,12 +35,25 @@ async def snapshot(request, configuration_id, revision):
         raise PublicError("configuration_unavailable", "A current owned configuration is required.", status=409)
     try:
         value = response.json()
-        if response.status_code != 200 or not isinstance(value, dict):
+        if response.status_code != 200:
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise PublicError(
+            "configuration_unavailable", "The source configuration cannot be confirmed.", status=503
+        ) from None
+    return confirmed(value, configuration_id, revision)
+
+
+def confirmed(value, configuration_id, revision):
+    """The saved design exactly as a draft may bind it, read from the options answer at that revision."""
+    try:
+        if not isinstance(value, dict):
             raise ValueError()
         if (
             UUID(value["id"]) != UUID(str(configuration_id))
             or type(value["revision"]) is not int
-            or value["revision"] != revision
+            or not 1 <= value["revision"] <= 2147483647
+            or (revision is not None and value["revision"] != revision)
         ):
             raise ValueError()
         brand = str(UUID(value["brand_id"]))
@@ -99,7 +116,7 @@ async def snapshot(request, configuration_id, revision):
         return {
             "id": str(configuration_id),
             "brand_id": brand,
-            "revision": revision,
+            "revision": value["revision"],
             "base_model": value["base_model"],
             "caliber": value["caliber"],
             "state": "saved_not_submitted",
@@ -131,7 +148,11 @@ def safe_intent(value):
 async def bind(request, content):
     if not content.get("configuration_id"):
         return content
-    value = await snapshot(request, content["configuration_id"], content["configuration_revision"])
+    return bound(content, await snapshot(request, content["configuration_id"], content["configuration_revision"]))
+
+
+def bound(content, value):
+    """The draft content carrying a confirmed saved design: its brand, its choices and the design itself."""
     if content.get("brand_id") not in (None, value["brand_id"]):
         raise PublicError("configuration_binding", "The source configuration belongs to a different brand.", status=409)
     for selection in value["selections"]:
