@@ -50,7 +50,6 @@
   .locale-control { font-size: 12px; color: var(--muted-foreground); margin-inline-end: auto; }
   .locale-control:hover { color: var(--foreground); }
   .pg-mobile-topbar, .pg-mobile-dock { display: none; }
-  .main-content { min-block-size: 0; outline: none; scroll-padding-block-start: 24px; }
   /* Beirut Time has no floating chat/companion. Reserve only actual toast room. */
   .pg-tray { --dock-room: var(--toast-room, 0px); }
   .pg-tray::after { block-size: var(--toast-room, 0px); }
@@ -72,9 +71,6 @@
   .ui-menu-radio-indicator { position: absolute; inset-inline-start: 8px; display: flex; inline-size: 14px; block-size: 14px; align-items: center; justify-content: center; }
   .ui-menu, .ui-popover { max-inline-size: calc(100vw - 24px); max-block-size: var(--radix-popper-available-height, calc(100dvh - 24px)); overflow-y: auto; }
   .ui-dialog-close { position: absolute; inset-block-start: 16px; inset-inline-end: 16px; }
-  .pg-toggle-item:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-  /* offsetLeft is a physical coordinate even in RTL. */
-  .pg-seg-thumb { inset-inline-start: auto; left: 0; }
 }
 @media (max-width:850px) {
   .pg-shell > .pg-tray-frame { grid-row: 2; }

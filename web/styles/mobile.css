@@ -450,30 +450,6 @@
     :is(.pg-tray, [role="dialog"]) :is(.pg-filter-pill, .pg-pill-strip > button, .pg-status-pill-trigger, .pg-phone-chip):focus-visible {
       outline-offset: -4px;
     }
-    /* ---- Segmented: a 36 px track, a 28 px thumb, 44 px option targets ----
-       Each option overhangs the track by its slop (negative margin), so the
-       track is drawn at the control height while every option keeps its full
-       target; the measured thumb is inset by the same slop. */
-    :is(.pg-tray, [role="dialog"]) .pg-toggle {
-      --_seg-slop: calc((var(--ds-hit-target) - var(--ds-phone-control)) / 2 + 0.25rem);
-      padding: 0.25rem;
-      border-radius: var(--radius-xl);
-    }
-    :is(.pg-tray, [role="dialog"]) .pg-toggle .pg-toggle-item {
-      margin-block: calc(-1 * var(--_seg-slop));
-      padding-block: 0;
-      border-block: var(--_seg-slop) solid transparent;
-      border-radius: var(--radius-lg) / calc(var(--radius-lg) + var(--_seg-slop));
-      background-clip: padding-box;
-    }
-    :is(.pg-tray, [role="dialog"]) .pg-toggle .pg-toggle-item:focus-visible {
-      outline-offset: calc(0.125rem - var(--_seg-slop));
-    }
-    :is(.pg-tray, [role="dialog"]) .pg-toggle > .pg-seg-thumb {
-      border-radius: var(--radius-lg);
-      transform: translate(var(--pg-seg-x), calc(var(--pg-seg-y) + var(--_seg-slop)));
-      block-size: calc(var(--pg-seg-h) - 2 * var(--_seg-slop));
-    }
   }
 }
 
