@@ -336,12 +336,6 @@
       "bt-style-opaque": 2
     }
   },
-  "web/features/discovery/styles.css": {
-    "sha256": "4e56656950a13ea644b640fbecc3ba7287ad122f374fd30cd03e60c4c392a9d5",
-    "counts": {
-      "bt-stack-escape": 2
-    }
-  },
   "web/features/identity/styles.css": {
     "sha256": "eeec448c26d567bba7d8252f8d2c77d3ec3458074c4ae16f80de84c4ebc5246c",
     "counts": {

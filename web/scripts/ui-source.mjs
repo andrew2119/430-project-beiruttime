@@ -32,6 +32,9 @@ export const MOTION_OWNER = 'web/styles/bt-motion.css';
 export const LEGACY_MOTION_OWNER = 'web/styles/motion.css';
 // Re-frozen without its reduced-motion block, which the one block in bt-motion.css replaced; it names no class outside the set below.
 export const LEGACY_MOTION_HASH = '081c716e9cec9f20f863326a3eda2eadcfc4088f4f46085b4199a382a4a46110';
+// Main's earlier reviewed pins. Reference bytes (main, a reviewed record, an unchanged HEAD copy) that hold one
+// still read as the frozen sheet; a proposed sheet must meet the current pin.
+const PRIOR_LEGACY_MOTION_HASHES = Object.freeze(['d3ac73f76f6af62d05b360b508b1f82a13b8172f78e14ce7c6b8c3b7457d885c']);
 const legacyMotionClasses = new Set(['pg-boot-shimmer', 'pg-card', 'pg-chonk', 'pg-dept-card', 'pg-dept-card-go', 'pg-dept-link', 'pg-detail-arrive', 'pg-iconbtn', 'pg-list-grid', 'pg-list-item', 'pg-modal', 'pg-nav-icon', 'pg-nav-icon-glyph', 'pg-nav-item', 'pg-overlay', 'pg-popover', 'pg-row', 'pg-seg-thumb', 'pg-skeleton', 'pg-skeleton-copy', 'pg-skeleton-row-composed', 'ui-image-frame-glyph', 'ui-image-frame-img', 'ui-image-frame-placeholder']);
 const legacyMotionFrames = new Set([
   'pg-slideUpAndFade', 'pg-fadeOut', 'pg-overlayIn', 'pg-overlayOut', 'pg-modalIn', 'pg-modalOut',
@@ -340,7 +343,8 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
   const add = (name, amount = 1) => { if (amount) issues[name] = (issues[name] ?? 0) + amount; };
   const count = (name, value, pattern) => add(name, [...value.matchAll(pattern)].length);
   const tokens = file === TOKEN_OWNER, motion = file === MOTION_OWNER;
-  const frozenMotion = file === LEGACY_MOTION_OWNER && createHash('sha256').update(source).digest('hex') === LEGACY_MOTION_HASH;
+  const motionDigest = file === LEGACY_MOTION_OWNER ? createHash('sha256').update(source).digest('hex') : '';
+  const frozenMotion = motionDigest === LEGACY_MOTION_HASH || (legacyMotionAllowed && PRIOR_LEGACY_MOTION_HASHES.includes(motionDigest));
   const legacyAllowed = legacyMotionAllowed || frozenMotion;
   if (file === LEGACY_MOTION_OWNER && !frozenMotion) add('bt-motion-legacy');
   const declaration = (prop, value, context = [], keyframe = false, sharedFold = false) => {
