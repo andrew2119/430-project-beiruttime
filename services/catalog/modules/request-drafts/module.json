@@ -1,1 +1,1 @@
-{"version":1,"id":"L08.request-drafts","dependencies":["fastapi","asyncpg","httpx"],"routes":["routes.py:router"],"migrations":["migrations/L08_0001_request_drafts.sql"],"workers":["dependencies.py:run"],"fixtures":{}}
+{"version":1,"id":"L08.request-drafts","dependencies":["fastapi","asyncpg","httpx"],"routes":["routes.py:router"],"migrations":["migrations/L08_0001_request_drafts.sql","migrations/L08_0002_retired_drafts.sql"],"workers":["dependencies.py:run"],"fixtures":{}}

@@ -35,7 +35,19 @@ async def snapshot(request, configuration_id, revision, *, current=False):
         raise PublicError("configuration_unavailable", "A current owned configuration is required.", status=409)
     try:
         value = response.json()
-        if response.status_code != 200 or not isinstance(value, dict):
+        if response.status_code != 200:
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise PublicError(
+            "configuration_unavailable", "The source configuration cannot be confirmed.", status=503
+        ) from None
+    return confirmed(value, configuration_id, revision)
+
+
+def confirmed(value, configuration_id, revision):
+    """The saved design exactly as a draft may bind it, read from the options answer at that revision."""
+    try:
+        if not isinstance(value, dict):
             raise ValueError()
         if (
             UUID(value["id"]) != UUID(str(configuration_id))
@@ -136,7 +148,11 @@ def safe_intent(value):
 async def bind(request, content):
     if not content.get("configuration_id"):
         return content
-    value = await snapshot(request, content["configuration_id"], content["configuration_revision"])
+    return bound(content, await snapshot(request, content["configuration_id"], content["configuration_revision"]))
+
+
+def bound(content, value):
+    """The draft content carrying a confirmed saved design: its brand, its choices and the design itself."""
     if content.get("brand_id") not in (None, value["brand_id"]):
         raise PublicError("configuration_binding", "The source configuration belongs to a different brand.", status=409)
     for selection in value["selections"]:

@@ -16,6 +16,9 @@ from . import directory
 router = APIRouter(tags=["private-request-drafts-v1"])
 
 
+LISTED = "NOT EXISTS (SELECT 1 FROM l08_retired_drafts r WHERE r.draft_id=d.id)"
+
+
 def view(row):
     content = json.loads(row["content"])
     content.pop("configuration_snapshot", None)
@@ -182,11 +185,12 @@ async def drafts(
                 "SELECT 1 FROM l08_request_drafts WHERE id=$1 AND owner_id=$2", before, owner
             ):
                 raise PublicError("invalid_cursor", "Reload the first drafts page.", status=422)
+            # Retired drafts stay stored and open by their own link; they only leave the list.
             total = await tx.fetchval(
-                "SELECT count(*) FROM l08_request_drafts WHERE owner_id=$1", owner
+                "SELECT count(*) FROM l08_request_drafts d WHERE owner_id=$1 AND " + LISTED, owner
             )
             rows = await tx.fetch(
-                "SELECT * FROM l08_request_drafts WHERE owner_id=$1 AND ($2::uuid IS NULL OR (updated_at,id)<(SELECT updated_at,id FROM l08_request_drafts WHERE id=$2)) ORDER BY updated_at DESC,id DESC LIMIT $3",
+                "SELECT * FROM l08_request_drafts d WHERE owner_id=$1 AND " + LISTED + " AND ($2::uuid IS NULL OR (updated_at,id)<(SELECT updated_at,id FROM l08_request_drafts WHERE id=$2)) ORDER BY updated_at DESC,id DESC LIMIT $3",
                 owner, before, limit + 1,
             )
     return {
