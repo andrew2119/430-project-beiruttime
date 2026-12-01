@@ -22,10 +22,11 @@ const SELLER='1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 const session={
  access_token:'test-token',token_type:'Bearer',expires_in:900,
  account:{id:SELLER,email:'seller.demo@example.test',display_name:'Test Seller'},
- principal:{actor:{subject_id:SELLER,session_id:'session-1',organization_id:null},roles:['private_seller'],permissions:[],organizations:[],organization_grants:[]},
+ principal:{actor:{subject_id:SELLER,session_id:'session-1',organization_id:null},roles:['buyer','private_seller'],permissions:[],organizations:[],organization_grants:[]},
  access_fingerprint:'fingerprint-1',
 };
-// Only a signed-in visitor has an inbox in the site's menu.
+// Only a signed-in visitor has an inbox in the site's menu (it comes with buying, which a private
+// seller's account can do too).
 const INBOX={en:'Inbox',ar:'الصندوق'} as const;
 const ids=tourSteps.map(step=>step.id);
 const STEP='browse-watches';
