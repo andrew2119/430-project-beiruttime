@@ -90,6 +90,7 @@ for(const locale of ['en','ar'] as const){
   const missing=required.filter(label=>label!==context.lines[0].label&&!line.includes(label));
   expect(missing,'required boxes the line does not name').toEqual([]);
   expect(line,'the lead time comes from the recorded assessment: 14 days').toContain('14');
+  expect(line,'the line names the Acting as choice where a person may still have to make it').toContain(t.actingAs);
   // Do exactly what the line says.
   await form.getByLabel(context.lines[0].label,{exact:true}).fill('150');
   await form.getByLabel(q.days,{exact:true}).fill('14');
@@ -110,5 +111,37 @@ for(const locale of ['en','ar'] as const){
   // The page's own words are the ones the line uses.
   expect(quoteWords[locale].scope,'the page calls the choice Acting as').toBe(t.actingAs);
   expect(quoteWords[locale].personal,'the page calls its personal choice Personal').toBe(t.personal);
+ });
+}
+
+/*
+ * Step 30 on a phone: the Send a quote link on the recorded assessment is followed inside the app,
+ * not by typing the address, and it carries the assessing business. The quotes page must open on
+ * that business with the send form, whatever the width, not on Personal with "Nothing here yet".
+ */
+for(const locale of ['en','ar'] as const)for(const [width,height] of [[1440,900],[390,844]] as const){
+ test(`step 30: an in-app Send a quote link opens the send form on its business, in ${locale} at ${width}`,async({page})=>{
+  const q=quoteWords[locale];
+  const ORG='2b1a0f9e-8d7c-4b6a-9f5e-4d3c2b1a0f9e',STAFF='6c1e4d2f-3b5a-4c7d-9e8f-1a2b3c4d5e6f';
+  const context={source_id:REQUEST,source_revision:1,assessment_id:'20ac9e6b-670f-453f-bded-c4bf9a2518bf',assessment_revision:1,currency:'USD',diagnosis:'Sample assessment',lines:[{id:'labor',label:'Workshop labor',kind:'labor',mandatory:true,part_reference:null}]};
+  await page.setViewportSize({width,height});
+  await serve(page,async(key,_url,json)=>{
+   if(key===`GET ${api}/identity/v1/businesses/${ORG}`){await json({id:ORG,public_name:'Sample Atelier',kind:'brand',capabilities:['customization'],state:'active',revision:1,sample:true,platform_onboarded:true,authenticated_business:true,independent_watch_authentication_required:false});return true;}
+   if(key===`GET ${api}/pricing/v1/brand-quotes/context`){await json(context);return true;}
+   if(key===`GET ${api}/pricing/v1/brand-quotes`){await json({items:[],unavailable:[],total:0,page:1,page_size:10});return true;}
+   return false;
+  },person(STAFF,[ORG],['brand']));
+  // Start on another page of the app, then follow a link the way the assessment's button does.
+  await page.goto(`/${locale}/offers`);
+  await expect(page.getByText(q.scope,{exact:true}).first(),'the app is up on another page').toBeVisible({timeout:20_000});
+  const target=`/${locale}/brand-quotes?source_id=${REQUEST}&source_revision=1&assessment_id=${context.assessment_id}&assessment_revision=1&organization_id=${ORG}`;
+  await page.evaluate(href=>{
+   const router=(window as unknown as {next?:{router?:{push:(to:string)=>void}}}).next?.router;
+   if(!router)throw new Error('the app router is not reachable');
+   router.push(href);
+  },target);
+  await expect(page,'the link lands on the quotes page').toHaveURL(url=>url.pathname===`/${locale}/brand-quotes`);
+  await expect(page.locator('form.l14-form'),'the send form is drawn for the business the link carries').toBeVisible({timeout:20_000});
+  await expect(page.getByText(words[locale].send,{exact:true}).first()).toBeVisible();
  });
 }
