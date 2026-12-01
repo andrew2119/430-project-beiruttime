@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AuctionSnapshot } from '@contracts/contracts-catalog/discovery';
 import { LocaleContext } from '@/shell/locale-context';
 import LiveAuction from './live-auction';
-import type { CloseResult } from './outcome';
+import { auctionResultKey, type CloseResult } from './outcome';
 import en from '../discovery/en.json';
 import ar from '../discovery/ar.json';
 import bidEn from '../auction-management/en.json';
@@ -22,7 +22,7 @@ const snapshot:AuctionSnapshot={auction_id:'auction',listing_id:'watch',revision
 function render(locale:'en'|'ar',value:AuctionSnapshot,result?:CloseResult) {
   harness.values=[value,'connected',{serverMs:Date.parse(value.server_time),receivedAt:0,roundTripMs:0},0];harness.position=0;
   const client=new QueryClient();
-  if(result)client.setQueryData(['discovery','public','auction-result',value.auction_id],result);
+  if(result)client.setQueryData(auctionResultKey(value.auction_id),result);
   return renderToStaticMarkup(createElement(QueryClientProvider,{client},createElement(LocaleContext,{value:locale},createElement(LiveAuction,{listingId:'watch'}))));
 }
 

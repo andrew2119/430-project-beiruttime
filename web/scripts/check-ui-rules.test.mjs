@@ -687,6 +687,29 @@ test('the reviewed ledger re-record is admitted once at its exact bytes, and eve
   assert.ok(caught(forged, committedHistory(root)).includes(`${file}: baseline file/hash cannot be added or replaced`));
 });
 
+test('the reviewed colour swatch paints only a strictly tested hex, and only in its own file', () => {
+  const SWATCH = 'web/features/brand-options/swatch.tsx';
+  const part = test => `export function Swatch({value}:{value:string}){return ${test}?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;}`;
+  const strict = part('/^#[0-9a-f]{6}$/i.test(value)');
+  assert.deepEqual(jsx(readFileSync(join(ROOT, SWATCH), 'utf8'), SWATCH), {}, 'the committed swatch passes');
+  assert.deepEqual(jsx(strict, SWATCH), {}, 'the reviewed swatch passes');
+  assert.equal(jsx(strict)['bt-style-opaque'], 1, 'the identical style in any other file still flags');
+  assert.equal(jsx(strict, 'web/features/brand-options/view.tsx')['bt-style-opaque'], 1, 'a sibling file is not the boundary');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){return <span style={{backgroundColor:value}}/>;}`, SWATCH)['bt-style-opaque'], 1, 'an unvalidated value inside the swatch file still flags');
+  assert.equal(jsx(`export function Swatch({value,other}:{value:string;other:string}){return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:other}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a value the test did not admit still flags');
+  for (const widened of ['/^#[0-9a-f]{3,8}$/i', '/#[0-9a-f]{6}/i', '/^.*$/', '/^#[0-9a-z]{6}$/i']) assert.equal(jsx(part(`${widened}.test(value)`), SWATCH)['bt-style-opaque'], 1, `a widened test ${widened} still flags`);
+  assert.equal(jsx(part('(/^#[0-9a-f]{6}$/i.test(value)||true)'), SWATCH)['bt-style-opaque'], 1, 'an escape hatch beside the test still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?null:<span style={{backgroundColor:value}}/>;}`, SWATCH)['bt-style-opaque'], 1, 'the failing branch never paints');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value,color:value}}/>:null;}`, SWATCH)['bt-style-opaque'] >= 1, true, 'any second property still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?<div style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'any other element still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){if(/^#[0-9a-f]{6}$/i.test(value))value='url(x)';return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a rebound value still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?([value]=['url(x)'],<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an array destructuring reassignment still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?(({value}={value:'url(x)'}),<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an object destructuring reassignment still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){const set=()=>{[value]=['url(x)'];};set();return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a nested function that reassigns still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){for(value of ['url(x)']);return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a loop target still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?(value++,<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an update still flags');
+});
+
 test('raw images are errors and the one root lint command fails a planted shared-package warning', async () => {
   const linter = new ESLint({cwd:ROOT, overrideConfigFile:join(ROOT,'web/eslint.config.mjs')});
   const [image] = await linter.lintText('export function ReviewImage(){return <img src="/demo/watches/review.webp" alt="Review"/>;}', {filePath:join(ROOT,'packages/ui/src/image-rule-probe.tsx')});

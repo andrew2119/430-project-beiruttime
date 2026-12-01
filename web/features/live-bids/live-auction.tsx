@@ -21,7 +21,8 @@ type Connection='connecting'|'connected'|'reconnecting'|'offline'|'not_started';
 function Price({money,locale}:{money:{amount:string;currency:string};locale:'en'|'ar'}) {
   if(!/^\d{1,13}(?:\.\d{1,2})?$/.test(money.amount))return <>{exactMoney(money.amount,money.currency,locale)}</>;
   const [whole,fraction='']=money.amount.split('.');
-  return <NumberFlowStill {...moneyFigure(Number(whole)*100+Number(fraction.padEnd(2,'0')),money.currency)} locale={locale}/>;
+  const figure=moneyFigure(Number(whole)*100+Number(fraction.padEnd(2,'0')),money.currency);
+  return <NumberFlowStill value={figure.value} suffix={figure.suffix} format={figure.format} locale={locale}/>;
 }
 type Bid=AuctionSnapshot['bids'][number];
 /** Says the new price when the top bid changes; the bids already there on arrival are not news. */

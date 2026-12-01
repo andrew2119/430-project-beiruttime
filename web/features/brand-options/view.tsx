@@ -24,6 +24,7 @@ import ConfigurationReview from './configuration-review';
 import en from './en.json';
 import ar from './ar.json';
 import { LISTS } from './lists';
+import { Swatch } from './swatch';
 
 // The parts a buyer can personalize, shown while no brand offers them yet.
 const EXPLAINED_PARTS: Component[] = ['case','bezel','crystal','dial','markers','hands','crown','strap'];
@@ -44,9 +45,6 @@ const engravingOnly = (brand:Brand) => !!brand.option_kinds?.length&&brand.optio
 function priceText(price:number|null, locale:'en'|'ar', t:Copy) {
   if(price===null)return t.quoted;
   return price===0?t.included:<Figure>{'+'+formatUsd(price,locale)}</Figure>;
-}
-function Swatch({value}:{value:unknown}) {
-  return typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;
 }
 export function errorCopy(error: unknown, t: Copy) {
   if (!(error instanceof ApiError)) return t.genericError;
@@ -70,7 +68,7 @@ export default function BrandOptions(initial: InitialState) {
   // Remount all local private state at the same synchronous identity boundary as query state.
   return <Configurator key={fingerprint ?? 'public'} fingerprint={fingerprint}
     identityPending={!session&&sessionState==='restoring'} identityError={!session&&sessionState==='unavailable'}
-    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} {...initial} />;
+    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} initialBrand={initial.initialBrand} initialConfiguration={initial.initialConfiguration} initialBase={initial.initialBase} initialCaliber={initial.initialCaliber} />;
 }
 
 type IdentityState = {fingerprint:string|null;identityPending:boolean;identityError:boolean;retryIdentity:()=>void};
@@ -236,6 +234,9 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
     if(officialQuery.isError)void officialQuery.refetch();
     if(brandQuery.error||catalogQuery.error){void brandQuery.refetch();if(brand)void catalogQuery.refetch();}
   };
+  // Offer the retry only once every read has settled: a press while another read is still
+  // being asked again would be spent before that read fails, and the outage would never show.
+  const settling=brandQuery.isFetching||catalogQuery.isFetching||officialQuery.isFetching;
   const listFailed=brandQuery.isError&&!brandQuery.data;
   const failedRead=listFailed?brandQuery:brand&&catalogQuery.isError&&!catalogQuery.data?catalogQuery:null;
   const unread=failedRead?.error??null;
@@ -251,15 +252,16 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   // One column puts the part tabs right under the watch, before the pickers; two columns keep them in the card under the pickers.
   // Each place renders its own copy and the other is display:none, so reading and keyboard order always follow what is seen.
-  const categories=(place?:'stacked'|'wide')=><div className={place?`bo-categories bo-categories-${place}`:'bo-categories'} inert={busy}><Segmented label={t.chooseKind} value={activeTab} locale={locale} onValueChange={value=>{setTab(value as Tab);setPart('');setMessage('');}} options={TABS.map(value=>({value,label:t[TAB_LABELS[value]],icon:TAB_ICONS[value]}))}/></div>;
+  const categories=(place?:'stacked'|'wide')=><div className={place==='stacked'?'bo-categories bo-categories-stacked':place==='wide'?'bo-categories bo-categories-wide':'bo-categories'} inert={busy}><Segmented label={t.chooseKind} value={activeTab} locale={locale} onValueChange={value=>{setTab(value as Tab);setPart('');setMessage('');}} options={TABS.map(value=>({value,label:t[TAB_LABELS[value]],icon:TAB_ICONS[value]}))}/></div>;
   const stage=<div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} turnHint={t.turnHint} appearance={appearance} engraving={engraving} back={engravingStep||engravingBrand}/></div>;
   if(empty) return <PageLayout className="bo-page">
     {header}
     <div className="bo-layout">
       <div className="bo-showcase">{stage}<p className="bo-note">{t.illustration}</p></div>
+      {categories('stacked')}
       <Card className="bo-explain">
         <p className="eyebrow">{t.emptyEyebrow}</p><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p>
-        {categories()}<h3>{t.emptyPartsTitle}</h3><ul className="bo-parts">{EXPLAINED_PARTS.map(component=><li key={component}>{l.parts[component]}</li>)}</ul>
+        {categories('wide')}<h3>{t.emptyPartsTitle}</h3><ul className="bo-parts">{EXPLAINED_PARTS.map(component=><li key={component}>{l.parts[component]}</li>)}</ul>
         <h3>{t.emptyStepsTitle}</h3><ol>{l.emptySteps.map(step=><li key={step}>{step}</li>)}</ol>
         <div className="bo-actions"><ButtonLink chonk href={`/${locale}/watches`}>{t.browse}</ButtonLink></div>
       </Card>
@@ -292,8 +294,8 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
           </div>)}
           {brandQuery.hasNextPage&&<Button raised variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
           {catalogQuery.data?.brand.sample&&!engravingBrand&&<p className="notice">{t.sample}</p>}
-          {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
-          {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={retry}>{t.retry}</Button></div>)}
+          {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading||(settling&&!!(brandQuery.error||catalogQuery.error||officialQuery.isError)))&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
+          {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&!settling&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={retry}>{t.retry}</Button></div>)}
           {noBrandOffers&&<p className="notice">{t.noBrands}</p>}
           {awaiting.length>0&&<div className="bo-awaiting">
             {awaiting.length===1?<p className="notice"><span>{beforeName}<bdi>{businessLabel(awaiting[0].public_name,locale)}</bdi>{afterName}</span></p>
@@ -312,7 +314,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
                 const key=choiceKey(option),checked=(picks[key]??saved.get(key)?.option_id)===option.id;
                 // The radio's label is stretched over the whole row in the stylesheet, so a press anywhere chooses it.
                 return <div className="bo-option" data-selected={checked}>
-                  <div className="bo-option-head"><Swatch value={option.kind==='color'||option.kind==='material'||option.kind==='dial'?option.details.swatch:null}/>
+                  <div className="bo-option-head"><Swatch value={(option.kind==='color'||option.kind==='material'||option.kind==='dial')&&typeof option.details.swatch==='string'?option.details.swatch:''}/>
                     <Radio className="bo-option-title" name={`bo-${key}`} value={option.id} checked={checked} disabled={!option.available} onChange={()=>choose(option)}>{option.label[locale]}</Radio>
                     <span className="bo-price">{priceText(priceChange(option.kind,option.details),locale,t)}</span></div>
                   <details className="bo-more"><summary>{t.details}</summary><OptionDetails option={option} locale={locale} t={t}/></details>

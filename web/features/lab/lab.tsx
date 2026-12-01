@@ -69,8 +69,12 @@ export function Lab() {
   // The panel shrinks with its X and opens again with one click beside the launcher.
   const panel = !progress.hidden;
   return <div className="lab" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} data-lab="">
-    {panel && <TourPanel t={t} locale={locale}/>}
-    {bar && <LabBar id={barId} t={t} locale={locale} onClose={() => setBar(false)}/>}
+    {/* The panel and the tools bar share one floating dock, so the panel always ends where the bar
+        begins and nothing has to measure the bar. */}
+    {(panel || bar) && <div className="lab-dock">
+      {panel && <TourPanel t={t} locale={locale}/>}
+      {bar && <LabBar id={barId} t={t} locale={locale} onClose={() => setBar(false)}/>}
+    </div>}
     <div className="lab-launch-row">
       <Button raised size="sm" className="lab-launcher" aria-expanded={bar} aria-controls={barId} aria-label={bar ? t.closeBar : t.openBar} onClick={() => setBar(!bar)}>
         <FlaskConical aria-hidden="true"/>{t.lab}
@@ -195,19 +199,7 @@ function LabBar({ id, t, locale, onClose }: { id: string; t: Copy; locale: Local
   const changeLocale = useLocaleChange();
   const [review, setReview] = useState(false);
   const reviewId = useId();
-  const box = useRef<HTMLElement>(null);
-  // The bar floats over the page and never takes room from it; the how to try it panel keeps clear
-  // of it, so it measures its height for the panel.
-  useLayoutEffect(() => {
-    const bar = box.current, root = document.documentElement;
-    if (!bar) return;
-    const measure = () => root.style.setProperty('--lab-bar-size', `${bar.getBoundingClientRect().height}px`);
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(bar);
-    return () => { watch.disconnect(); root.style.removeProperty('--lab-bar-size'); };
-  }, []);
-  return <section ref={box} id={id} className="lab-bar" aria-label={t.bar}>
+  return <section id={id} className="lab-bar" aria-label={t.bar}>
     <div className="lab-bar-row">
       <Button raised size="sm" aria-expanded={review} aria-controls={reviewId} onClick={() => setReview(open => !open)}>{t.review}</Button>
       <Button raised size="sm" onClick={restart}>{t.restart}</Button>

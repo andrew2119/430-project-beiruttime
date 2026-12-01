@@ -34,9 +34,6 @@
       "web/app/(browse)/watches/page.tsx": {
         "root-import": 1
       },
-      "web/app/(image-credits)/image-credits/page.tsx": {
-        "root-import": 1
-      },
       "web/features/brand-options/view.tsx": {
         "root-import": 1
       },
