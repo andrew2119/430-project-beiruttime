@@ -29,7 +29,8 @@ vi.mock('@tanstack/react-query',()=>({
     return {data:state.data[String(queryKey[1])],error:null,isLoading:false,isError:queryKey[1]==='official'&&state.officialError};
   },
 }));
-import BrandOptions, { OptionDetails } from './view';
+import BrandOptions, { errorCopy, OptionDetails } from './view';
+import { ApiError } from '@/lib/api/client';
 import ar from './ar.json';
 import en from './en.json';
 import { LISTS } from './lists';
@@ -230,6 +231,21 @@ describe('official brands with no published options',()=>{
     const html=render();
     expect(html).toContain(en.emptyTitle);
     expect(html).not.toContain(en.allBusinesses);
+  });
+  // On 2026-12-01 the server refused an engraving it would not engrave (422 invalid_engraving) and the page
+  // said the brand no longer offered the choice. The page now gives the server's own engraving reason.
+  it.each([
+    ['en',en,'Check the engraving lines and their length.'],
+    ['ar',ar,'تحقق من نص النقش: عدد الأسطر وطول كل سطر، ثم أعد الحفظ.'],
+  ] as const)('gives the engraving reason in %s when the server refuses the engraving text',(_,words,reason)=>{
+    expect(errorCopy(new ApiError(422,'invalid_engraving','r'),words)).toBe(reason);
+    expect(errorCopy(new ApiError(422,'invalid_engraving','r'),words)).not.toBe(words.invalid);
+    // Every other refusal reads as before.
+    expect(errorCopy(new ApiError(422,'invalid_option','r'),words)).toBe(words.invalid);
+    expect(errorCopy(new ApiError(409,'option_unavailable','r'),words)).toBe(words.invalid);
+    expect(errorCopy(new ApiError(422,'unsafe_reference','r'),words)).toBe(words.referenceError);
+    expect(errorCopy(new ApiError(409,'stale_option','r'),words)).toBe(words.stale);
+    expect(errorCopy(new ApiError(503,'unavailable','r'),words)).toBe(words.unavailable);
   });
   it('keeps the same translation keys',()=>{
     expect(Object.keys(en).sort()).toEqual(Object.keys(ar).sort());

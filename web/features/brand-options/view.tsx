@@ -48,7 +48,7 @@ function priceText(price:number|null, locale:'en'|'ar', t:Copy) {
 function Swatch({value}:{value:unknown}) {
   return typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;
 }
-function errorCopy(error: unknown, t: Copy) {
+export function errorCopy(error: unknown, t: Copy) {
   if (!(error instanceof ApiError)) return t.genericError;
   if (error.status === 401) return t.signIn;
   if (error.status === 403 || error.status === 404) return t.denied;
