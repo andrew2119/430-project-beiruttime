@@ -260,7 +260,7 @@ Frozen shared full-screen layer exceptions stay confined to `web/styles/ui.css`,
 New modal coverage is allowed only in `web/styles/bt-components.css`, in the components layer and exactly the `:where(.bt-surface-stage)` or `:where(.bt-surface-shade)` selector.
 These two shared hosts alone cover the viewport for focus-managed Dialog and Sheet composition; another file, selector union, wrapper or private host gets no allowance.
 The `second-tab-row` count reads every older tab or toggle part (`HeaderTabs`, `SegmentedGroup`, `SegmentedItem`, and a `Segmented` from anywhere but the foundation) and every `radiogroup` a page fills with its own buttons or links (a list of radios is allowed); main's counts are the ceilings and they only fall.
-Selected-thumb paint is confined to the foundation's Segmented and, until the older rows are gone, `packages/ui/src/segmented.tsx` and `packages/ui/src/segmented-thumb.tsx`.
+Selected-thumb paint is confined to the foundation's Segmented; the older rows and their thumb are retired, and the count still catches any part that returns under those names.
 Placing another file in the shared package grants neither exception.
 The image delivery boundary alone may forward its native `img` rest parameter in `packages/ui/src/image-frame.tsx`; this does not exempt caller spreads, other tags, other files or opaque style and animation expressions from review.
 
