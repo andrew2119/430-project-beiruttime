@@ -66,21 +66,21 @@ test('the page walk opens the bare address on the page it lands on, when its two
   await expect(page.locator('main h1')).toBeVisible();
 });
 
-for (const variant of ['stall', 'stall-hold'] as const) {
+for (const variant of ['late-stall', 'late-stall-hold'] as const) {
   test(`diagnostic only: how the bare address leaves after a stalled page (${variant}), twenty rounds`, async ({ browser, baseURL, browserName }) => {
     test.setTimeout(600_000);
     let failures = 0;
     for (let round = 0; round < 20; round++) {
       const context = await browser.newContext({ baseURL });
-      // The page's main thread stalls 1.2 s right after the bare address loads, as on a busy runner.
+      // The page's main thread stalls 1.3 s just after the bare address has loaded, as on a busy runner.
       await context.addInitScript(() => {
-        if (location.pathname.replace(/\/$/, '') === '/en') addEventListener('load', () => { const end = performance.now() + 1_200; while (performance.now() < end); });
+        if (location.pathname.replace(/\/$/, '') === '/en') addEventListener('load', () => setTimeout(() => { const end = performance.now() + 1_300; while (performance.now() < end); }, 0));
       });
       const page = await context.newPage();
       const start = Date.now();
       const events: string[] = [];
       const at = () => `${Date.now() - start}ms`;
-      if (variant === 'stall-hold') {
+      if (variant === 'late-stall-hold') {
         let release = () => {};
         const second = new Promise<void>(resolve => { release = resolve; });
         let asked = 0;
