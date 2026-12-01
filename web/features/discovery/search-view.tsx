@@ -70,7 +70,8 @@ export function AuctionSummary({id,className,bidHref}:{id:string;className?:stri
   const read=auction.data;
   const skew=read?.state==='available'?Date.parse(read.snapshot.server_time)-auction.dataUpdatedAt:0;
   // A failed refresh withdraws the last figure rather than letting it stand as current.
-  const line=auction.isError?t.auctionLineUnavailable:read&&tick?auctionLine(read,tick+(Number.isFinite(skew)?skew:0),locale,t):null;
+  // An auction that cannot be asked for until the connection returns says so, instead of a check that never ends.
+  const line=auction.isError?t.auctionLineUnavailable:auction.isPending&&auction.fetchStatus==='paused'?t.auctionWaitingConnection:read&&tick?auctionLine(read,tick+(Number.isFinite(skew)?skew:0),locale,t):null;
   const below=Boolean(bidHref&&line!==null&&!auction.isError&&read?.state==='available'&&read.snapshot.status==='open');
   return <p className={className??'discovery-listing-line'} aria-busy={line===null||undefined}>{below?<a className="discovery-text-link" href={bidHref}>{t.auctionLiveBelow}</a>:line??<span className="sr-only">{t.auctionChecking}</span>}</p>;
 }
@@ -78,7 +79,9 @@ export function AuctionSummary({id,className,bidHref}:{id:string;className?:stri
 /** Who is selling, read from the watch's own record until the list carries it. */
 function SellerSummary({id,t}:{id:string;t:Copy}) {
   const detail=usePageRead(watchRead(id));
-  return <p className="discovery-listing-seller" aria-busy={detail.isPending||undefined}>{detail.data?<>{sellerLine(detail.data.seller,t)}{detail.data.seller.kind!=='private'&&<BusinessNote name={detail.data.seller.display_name}/>}</>:detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>;
+  // A seller that cannot be asked for until the connection returns says so, instead of a check that never ends.
+  const waiting=detail.isPending&&detail.fetchStatus==='paused';
+  return <p className="discovery-listing-seller" aria-busy={(detail.isPending&&!waiting)||undefined}>{detail.data?<>{sellerLine(detail.data.seller,t)}{detail.data.seller.kind!=='private'&&<BusinessNote name={detail.data.seller.display_name}/>}</>:waiting?t.sellerWaitingConnection:detail.isPending?<span className="sr-only">{t.sellerChecking}</span>:null}</p>;
 }
 
 type Reservation = BuyerWorkspace['reservations']['items'][number];
