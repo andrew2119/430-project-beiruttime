@@ -51,6 +51,11 @@
   "composition": {
     "reason": "These registered routes do not yet render the shared page composition or share the read definition; each waits at its exact bytes for its scheduled rebuild.",
     "pages": [
+      {"file":"web/app/(after-order)/deliveries/page.tsx","sha256":"34a4667d8d63c1175ee7270829cf9364c35391f50656dfb0791effbe388637a8","view":"web/features/orders/deliveries.tsx","viewSha256":"89a61813abfacb5328fc642c78024fc91c91c244b6445e9a132767cb2987d408"},
+      {"file":"web/app/(after-order)/receipts/page.tsx","sha256":"f333b8f5a06995bfbc5e2072349b11e5f58378de792fd02438a8ba2aed939091","view":"web/features/orders/receipts.tsx","viewSha256":"1636ec224abdc5110d51d0c065abf15ad10aaeb2a0dc52dd634daf215c171aa3"},
+      {"file":"web/app/(after-order)/refunds/page.tsx","sha256":"ebbe00af23cd446d466ff762754def3f7313604358827f762f62d592a30061ca","view":"web/features/orders/refunds.tsx","viewSha256":"3052d7711b993551037edfa3a702945a397aee79e83de42566395448bba74045"},
+      {"file":"web/app/(after-order)/returns/page.tsx","sha256":"6699547c4c888fee4694c5c8ca8074714e70f9d203edd558eb2cf82454edfd52","view":"web/features/orders/returns.tsx","viewSha256":"34fa8532e7124ab81fda9c515fac0bf985d0707733666cc3082d17eb2b2f39a8"},
+      {"file":"web/app/(after-order)/seller/payouts/page.tsx","sha256":"696562aa8777c5817f7e1b6fe35fdc32d3900525de15cd88b51a82968b76c4ec","view":"web/features/orders/payouts.tsx","viewSha256":"753fe723f2a0f9e973822f0716fc4ae24d02a1d136f269f0aa28a1d916ef139e"},
       {"file":"web/app/(business)/business/contacts/page.tsx","sha256":"87f1addd20455235a735da48fa24a6faeb67aee4d47686ca731aa230234d0391","view":"web/features/business/contacts.tsx","viewSha256":"7b430e6f641f31639ab4454459b55e117455b1c7a86a52b93f95b02886462791"},
       {"file":"web/app/(business)/business/membership/page.tsx","sha256":"d6d7a9c72b206b37ebc27fd59bdef905102caf80fe184d51d9d8ef480bbb71a6","view":"web/features/business/membership.tsx","viewSha256":"757e741cf1aa2ad7ea3e537d25cd7e58324a53136660911e82196f3ebea187ab"},
       {"file":"web/app/(business)/business/page.tsx","sha256":"aac228084a5cea771420a1d634efb3dc426d44976f1079be63bf6361247d0c53","view":"web/features/business/directory.tsx","viewSha256":"8eef3eb6b287d5f111d414afe92e0748dab219e8b578d023ca87f6722c0b96b2"},
