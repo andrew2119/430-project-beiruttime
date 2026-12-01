@@ -257,9 +257,10 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
     {header}
     <div className="bo-layout">
       <div className="bo-showcase">{stage}<p className="bo-note">{t.illustration}</p></div>
+      {categories('stacked')}
       <Card className="bo-explain">
         <p className="eyebrow">{t.emptyEyebrow}</p><h2>{t.emptyTitle}</h2><p>{t.emptyBody}</p>
-        {categories()}<h3>{t.emptyPartsTitle}</h3><ul className="bo-parts">{EXPLAINED_PARTS.map(component=><li key={component}>{l.parts[component]}</li>)}</ul>
+        {categories('wide')}<h3>{t.emptyPartsTitle}</h3><ul className="bo-parts">{EXPLAINED_PARTS.map(component=><li key={component}>{l.parts[component]}</li>)}</ul>
         <h3>{t.emptyStepsTitle}</h3><ol>{l.emptySteps.map(step=><li key={step}>{step}</li>)}</ol>
         <div className="bo-actions"><ButtonLink chonk href={`/${locale}/watches`}>{t.browse}</ButtonLink></div>
       </Card>
