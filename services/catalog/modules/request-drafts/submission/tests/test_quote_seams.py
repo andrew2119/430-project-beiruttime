@@ -48,7 +48,7 @@ async def catalog(database_access):
         "actor_id,reason) VALUES($1,1,'digest','{}','{\"watch_context\": {}}',$2,'submission')", request_id, buyer)
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://catalog')
     try:
-        yield client, {'request': request_id, 'buyer': buyer, 'brand': brand}
+        yield client, {'request': request_id, 'buyer': buyer, 'brand': brand}, owner
     finally:
         await client.aclose()
         await owner.close()
@@ -79,7 +79,7 @@ async def access(client, facts, actor, organization=None, revision=1, sender='pr
 
 @pytest.mark.asyncio
 async def test_pricing_reads_the_bound_watch_on_the_internal_request_view(catalog):
-    client, facts = catalog
+    client, facts, _ = catalog
     path = f"/internal/v2/customization-requests/{facts['request']}"
     before = await client.get(path, headers=peer('pricing'), params={'expected_revision': 1})
     assert before.status_code == 200, before.text
@@ -93,7 +93,7 @@ async def test_pricing_reads_the_bound_watch_on_the_internal_request_view(catalo
 
 @pytest.mark.asyncio
 async def test_a_currently_assigned_brand_member_has_record_access(catalog):
-    client, facts = catalog
+    client, facts, _ = catalog
     people = await bind(client, facts, uuid4())
     for person in people.values():
         answer = await access(client, facts, person)
@@ -105,7 +105,7 @@ async def test_a_currently_assigned_brand_member_has_record_access(catalog):
 
 @pytest.mark.asyncio
 async def test_record_access_is_refused_off_assignment_or_outside_the_brand(catalog):
-    client, facts = catalog
+    client, facts, _ = catalog
     people = await bind(client, facts, uuid4())
     stranger = (await access(client, facts, uuid4())).json()
     assert stranger['allowed'] is True and stranger['assignment_current'] is False
@@ -113,20 +113,58 @@ async def test_record_access_is_refused_off_assignment_or_outside_the_brand(cata
     assert other['allowed'] is False and other['assignment_current'] is False
     buyer = (await access(client, facts, facts['buyer'])).json()
     assert buyer['allowed'] is False and buyer['assignment_current'] is False
-    # A new owned watch clears every assignment, so the assessor's access stops being current.
+    # A new owned watch clears every assignment.
     answer = await client.post(f"/internal/v2/customization-requests/{facts['request']}/owned-watch",
                                headers=peer('orders'), json={
                                    'operation_id': str(uuid4()), 'source_revision': 2, 'expected_binding_revision': 2,
                                    'request_revision': 1, 'buyer_id': str(facts['buyer']),
                                    'brand_id': str(facts['brand']), 'watch_id': str(uuid4())})
     assert answer.status_code == 200, answer.text
-    cleared = (await access(client, facts, people['assessor_id'])).json()
-    assert cleared['assignment_current'] is False
+    for person in people.values():
+        cleared = await access(client, facts, person)
+        assert cleared.status_code == 200, cleared.text
+        assert cleared.json()['allowed'] is True and cleared.json()['assignment_current'] is False
+
+
+@pytest.mark.asyncio
+async def test_correction_requires_a_new_assignment_receipt(catalog):
+    client, facts, owner = catalog
+    watch = uuid4()
+    people = await bind(client, facts, watch)
+    async with owner.transaction():
+        await owner.execute('UPDATE catalog_customization_requests SET revision=2 WHERE id=$1', facts['request'])
+        await owner.execute(
+            'INSERT INTO catalog_customization_revisions(request_id,revision,configuration_digest,configuration,content,'
+            'actor_id,reason) SELECT request_id,2,configuration_digest,configuration,content,$2,\'correction\' '
+            'FROM catalog_customization_revisions WHERE request_id=$1 AND revision=1',
+            facts['request'], people['assessor_id'],
+        )
+
+    path = f"/internal/v2/customization-requests/{facts['request']}"
+    corrected = await client.get(path, headers=peer('pricing'), params={'expected_revision': 2})
+    assert corrected.status_code == 200, corrected.text
+    assert corrected.json()['watch_id'] == str(watch)
+    for person in people.values():
+        stale = await access(client, facts, person, revision=2)
+        assert stale.status_code == 200, stale.text
+        assert stale.json()['request_revision'] == 2
+        assert stale.json()['allowed'] is True and stale.json()['assignment_current'] is False
+
+    rebound = await client.post(path + '/assignment', headers=peer('service-operations'), json={
+        'operation_id': str(uuid4()), 'source_revision': 2, 'expected_binding_revision': 2,
+        'request_revision': 2, 'buyer_id': str(facts['buyer']), 'brand_id': str(facts['brand']),
+        'watch_id': str(watch), **{name: str(value) for name, value in people.items()},
+    })
+    assert rebound.status_code == 200, rebound.text
+    for person in people.values():
+        fresh = await access(client, facts, person, revision=2)
+        assert fresh.status_code == 200, fresh.text
+        assert fresh.json()['allowed'] is True and fresh.json()['assignment_current'] is True
 
 
 @pytest.mark.asyncio
 async def test_record_access_is_for_pricing_and_the_current_revision_only(catalog):
-    client, facts = catalog
+    client, facts, _ = catalog
     people = await bind(client, facts, uuid4())
     assessor = people['assessor_id']
     assert (await access(client, facts, assessor, revision=2)).status_code == 409
