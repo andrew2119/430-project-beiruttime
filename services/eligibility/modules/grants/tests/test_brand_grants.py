@@ -280,7 +280,8 @@ async def test_the_review_list_reaches_older_accepted_quotes(eligibility):
     original = world.respond
 
     def recording(request):
-        seen.append(request.url.params.get('cursor'))
+        if request.url.path == '/internal/v1/brand-quotes/accepted':
+            seen.append(request.url.params.get('cursor'))
         return original(request)
     world.respond = recording
     # The cursor is handed back to Pricing so the operator can page to older acceptances.
