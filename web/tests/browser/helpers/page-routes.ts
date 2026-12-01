@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * Every page the app serves, read from web/app itself, so a page added later
@@ -36,8 +36,13 @@ export async function openRoute(page: Page, locale: string, route: string) {
   if (route === '/') {
     // The bare address has no page of its own: it hands a visitor on to their landing page,
     // sometimes only once the page has loaded, so the page judged is the one it lands on.
-    await page.goto(`/${locale}`);
-    return page.waitForURL(url => url.pathname.replace(/\/$/, '') !== `/${locale}`, { timeout: 15_000 });
+    // A streamed answer leaves twice, by the page's own redirect and by the server's one-second
+    // refresh, and on Safari's engine the later move can replace the earlier before it lands.
+    // So nothing here tracks one move's load: it reads the address the frame has landed on,
+    // then waits for that page's own load.
+    await page.goto(`/${locale}`, { waitUntil: 'commit' });
+    await expect.poll(() => new URL(page.url()).pathname.replace(/\/$/, ''), { timeout: 15_000 }).not.toBe(`/${locale}`);
+    return page.waitForLoadState('load');
   }
   if (!route.includes('[')) return page.goto(`/${locale}${route}`);
   const parent = route.slice(0, route.indexOf('/[')) || '/';
