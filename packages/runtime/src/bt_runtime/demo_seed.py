@@ -357,6 +357,40 @@ def customization_brand() -> MadeUpBrand:
                        CUSTOMIZATION_ID, legal_name, public_name)
 
 
+@dataclass(frozen=True)
+class SampleJob:
+    """One sample business job of the demonstration, made by Orders, with the price its buyer agreed in Pricing."""
+    name: str
+    order_kind: str
+    price_minor: int
+    paid: bool
+    work: str
+    warranty: str
+    brand: bool = False
+
+
+SAMPLE_JOB_BUSINESS = seed_id('DEMO-SEED-DEMO-BUSINESS-MAISONCADRANS')
+SAMPLE_JOBS = (
+    SampleJob('requested', 'customization_job', 9500, False, 'Engraved caseback',
+              'The engraving only, 12 months from the watch coming back'),
+    SampleJob('in-progress', 'service_job', 18000, True, 'Full movement service',
+              'The serviced movement and its seals, 24 months from the watch coming back'),
+)
+SAMPLE_BRAND_JOBS = (
+    SampleJob('personal', 'customization_job', 24000, True, 'Personalised dial',
+              'The fitted dial, 24 months from the watch coming back', brand=True),
+)
+
+
+def sample_job_business(job: SampleJob) -> UUID:
+    return customization_brand().id if job.brand else SAMPLE_JOB_BUSINESS
+
+
+def sample_job_id(job: SampleJob, round_number: int, item: str) -> UUID:
+    """The id of one part of a sample job in one round: Orders and Pricing name the same job alike."""
+    return seed_id(demo_key('demo', 'job', f'{job.name}-{round_number}-{item}'))
+
+
 def customization_key(kind: str) -> str:
     """The demo key of the brand's rows in one service: 'options' in Catalog, 'directory' in Service Operations."""
     return demo_key(CUSTOMIZATION_SET, kind, CUSTOMIZATION_ITEM)
