@@ -19,19 +19,28 @@ import asyncio
 import json
 import sys
 from datetime import datetime, timezone
-from uuid import UUID
+from pathlib import Path
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from . import bootstrap  # noqa: F401
+from bt_contracts.orders.journal.v2 import AcceptedMoney, percentage
+from bt_contracts.orders.journal.v3 import Movement, ReleaseAmounts, SavedSimulatedRecipient
 from bt_runtime import demo_seed
 from bt_runtime.app import db
 from bt_runtime.app.settings import Settings
+from bt_runtime.modules import Module
 from .orders_kernel import audit
 from .payment_notices import payments_operator
+from .retained_money import retained_money
 
 SAMPLE_SET = 'demo'
 PRICE_MINOR = 35000
-BUSINESS_FEE_MINOR = PRICE_MINOR * 5 // 100
 LOCK = 'demo-purchase'
+# The release is posted by the journal's own rule, so the books match what the seller's views read.
+entries = Module(
+    id='L13.journal', root=Path(__file__).resolve().parents[1] / 'modules' / 'journal',
+    routes=(), migrations=(), authorization=None, fixtures={}, hooks={}, workers=(),
+).load('movements.py:entries')
 
 
 class Refused(Exception):
@@ -44,6 +53,19 @@ def sample_id(item: str) -> UUID:
 
 ORDER, WATCH, LISTING, QUOTE = sample_id('order'), sample_id('watch'), sample_id('listing'), sample_id('quote')
 ATTEMPT, PAYMENT, RELEASE = sample_id('payment'), sample_id('payment-posting'), sample_id('release')
+RECEIPT = sample_id('receipt')
+
+
+def sale_money(buyer: UUID) -> tuple[dict, AcceptedMoney]:
+    """The accepted money of a private sale at the demo price, checked by the product's own policy."""
+    buyer_fee, commission = percentage(PRICE_MINOR, 300), percentage(PRICE_MINOR, 500)
+    snapshot = {
+        'id': str(QUOTE), 'revision': 1, 'owner_id': str(buyer), 'currency': 'USD', 'purpose': 'purchase',
+        'price_minor': PRICE_MINOR, 'buyer_fee_minor': buyer_fee, 'seller_commission_minor': commission,
+        'seller_net_minor': PRICE_MINOR - commission, 'shipping_minor': 0, 'tax_minor': 0,
+        'payable_minor': PRICE_MINOR + buyer_fee,
+    }
+    return snapshot, AcceptedMoney.model_validate(retained_money(snapshot, 'sale'))
 
 
 def answer(created: bool) -> dict:
@@ -64,6 +86,8 @@ async def run(pool) -> dict:
                 raise Refused('The sample purchase id is held by another order. Nothing was changed.')
             return answer(False)
         now = datetime.now(timezone.utc)
+        snapshot, money = sale_money(buyer)
+        total = money.payable_minor
         await tx.execute(
             """INSERT INTO l08_watches(id,listing_id,seller_id,listing_revision,sale_mode,status,seller_type,
             auction_committed,is_demo) VALUES($1,$2,$3,1,'fixed','reserved','private',false,true)""",
@@ -73,13 +97,12 @@ async def run(pool) -> dict:
             """INSERT INTO l08_orders(id,watch_id,buyer_id,seller_id,quote_id,state,currency,total_minor,deadline,
             listing_id,is_demo,order_kind,notified_at,payment_method)
             VALUES($1,$2,$3,$4,$5,'awaiting_payment','USD',$6,$7,$8,true,'sale',$7,'card')""",
-            ORDER, WATCH, buyer, seller, QUOTE, PRICE_MINOR, now, LISTING,
+            ORDER, WATCH, buyer, seller, QUOTE, total, now, LISTING,
         )
         await tx.execute(
             """INSERT INTO l13_order_quotes(order_id,quote_id,quote_revision,listing_revision,seller_type,snapshot)
             VALUES($1,$2,1,1,'private',$3::jsonb)""",
-            ORDER, QUOTE, json.dumps({'price_minor': PRICE_MINOR, 'buyer_fee_minor': 0, 'shipping_minor': 0,
-                                      'tax_minor': 0}),
+            ORDER, QUOTE, json.dumps(snapshot),
         )
         await tx.execute('INSERT INTO l13_payment_recovery_assignments(order_id,operator_id) VALUES($1,$2)',
                          ORDER, operator)
@@ -87,34 +110,47 @@ async def run(pool) -> dict:
         await tx.execute(
             """INSERT INTO l13_payment_attempts(id,order_id,buyer_id,quote_id,quote_revision,currency,total_minor,
             route,reference,state,sequence) VALUES($1,$2,$3,$4,1,'USD',$5,'card',$6,'confirmed',1)""",
-            ATTEMPT, ORDER, buyer, QUOTE, PRICE_MINOR, 'SIM-' + str(ATTEMPT),
+            ATTEMPT, ORDER, buyer, QUOTE, total, 'SIM-' + str(ATTEMPT),
         )
         await tx.execute(
             """INSERT INTO l13_journal_postings(id,order_id,attempt_id,currency,total_minor)
             VALUES($1,$2,$3,'USD',$4)""",
-            PAYMENT, ORDER, ATTEMPT, PRICE_MINOR,
+            PAYMENT, ORDER, ATTEMPT, total,
         )
         await tx.executemany(
             'INSERT INTO l13_journal_entries(group_id,account,amount_minor) VALUES($1,$2,$3)',
-            [(PAYMENT, 'simulated_clearing', PRICE_MINOR), (PAYMENT, 'buyer_held', -PRICE_MINOR)],
+            [(PAYMENT, 'simulated_clearing', total), (PAYMENT, 'buyer_held', -total)],
         )
-        await tx.execute("UPDATE l08_orders SET state='paid_held',revision=revision+1 WHERE id=$1", ORDER)
-        # The held money released to the seller, confirmed and posted: the purchase is complete.
-        await tx.execute(
+        revision = await tx.fetchval(
+            "UPDATE l08_orders SET state='paid_held',revision=revision+1 WHERE id=$1 RETURNING revision", ORDER)
+        # The held money released to the seller, as the release step writes it: the full request, the accepted
+        # money, the seller fee, then the confirmed posting. The purchase is complete.
+        recipient = uuid5(NAMESPACE_URL, 'bt:payout-recipient:' + f'{seller}:-')
+        fee, buyer_fee = money.seller_commission_minor, money.buyer_fee_minor
+        release = Movement(
+            operation_id=RELEASE, order_id=ORDER, watch_id=WATCH, actor_id=operator, organization_id=None,
+            expected_revision=revision, quote_id=QUOTE, quote_revision=1, source_id=RECEIPT, source_revision=1,
+            kind='release', amount_minor=total, recipient_id=seller,
+            destination=SavedSimulatedRecipient(id=recipient, owner_id=seller, organization_id=None, revision=1,
+                                                route='whish', reference='SIM-RECIPIENT-' + str(recipient)),
+            release_amounts=ReleaseAmounts(
+                gross_minor=total, business_fee_minor=fee, buyer_fee_minor=buyer_fee,
+                shipping_minor=money.shipping_minor, tax_minor=money.tax_minor,
+                transfer_minor=total - fee - buyer_fee - money.shipping_minor - money.tax_minor))
+        row = await tx.fetchrow(
             """INSERT INTO l13_money_operations(id,order_id,kind,request,money,amount_minor,fee_minor,state,sequence,
-            revision,next_actor) VALUES($1,$2,'release',$3::jsonb,'{}'::jsonb,$4,0,'confirmed',1,2,$5)""",
-            RELEASE, ORDER, json.dumps({'release_amounts': {
-                'transfer_minor': PRICE_MINOR - BUSINESS_FEE_MINOR, 'business_fee_minor': BUSINESS_FEE_MINOR}}),
-            PRICE_MINOR, operator,
+            revision,next_actor) VALUES($1,$2,'release',$3::jsonb,$4::jsonb,$5,$6,'confirmed',1,2,$7) RETURNING *""",
+            RELEASE, ORDER, release.model_dump_json(), money.model_dump_json(), total, fee, operator,
         )
+        await tx.execute('UPDATE l08_orders SET financial_revision=financial_revision+1 WHERE id=$1', ORDER)
         await tx.execute(
             """INSERT INTO l13_journal_postings(id,order_id,movement_id,currency,total_minor)
             VALUES($1,$2,$1,'USD',$3)""",
-            RELEASE, ORDER, PRICE_MINOR,
+            RELEASE, ORDER, total,
         )
         await tx.executemany(
             'INSERT INTO l13_journal_entries(group_id,account,amount_minor) VALUES($1,$2,$3)',
-            [(RELEASE, 'buyer_held', PRICE_MINOR), (RELEASE, 'simulated_clearing', -PRICE_MINOR)],
+            [(RELEASE, account, value) for account, value in entries(row)],
         )
         await audit(tx, ORDER, 'service:demo-seed', 'demo-purchase',
                     'Sample purchase completed for the demonstration', 2)
