@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { WifiOff } from 'lucide-react';
 import { usePageRead } from '@/lib/page-speed/read';
 import { Badge, Button, Card, Skeleton, State, formatNumber, Verbatim } from '@beirut-time/ui/foundation';
 import { PageHeader, PageLayout } from '@/shell/page-header';
@@ -21,6 +22,8 @@ import ar from './ar.json';
 export default function WatchView({id}:{id:string}) {
   const locale=useLocale(),t=locale==='ar'?ar:en;
   const query=usePageRead(watchRead(id),{follow:'live'});
+  // A watch that cannot be asked for until the connection returns says so once, instead of loading frames that never fill.
+  if(query.isPending&&query.fetchStatus==='paused')return <PageLayout className="discovery-page"><State icon={WifiOff} headingLevel={1} title={t.watchWaitingConnection}/></PageLayout>;
   if(query.isPending)return <PageLayout className="discovery-page"><div role="status"><span className="sr-only">{t.loading}</span><Skeleton size="title"/></div><div className="discovery-detail-grid" aria-hidden="true"><Skeleton size="card"/><Skeleton size="card"/></div></PageLayout>;
   const denied=query.error instanceof ApiError&&query.error.status===403;
   const watch=query.data,notFound=query.error instanceof ApiError&&query.error.status===404;
