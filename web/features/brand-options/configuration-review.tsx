@@ -9,9 +9,10 @@ import { useAccessContext } from '@/shell/access-context';
 import { ApiError } from '@/lib/api/client';
 import { configurationField } from './configuration-copy';
 import type { Validation } from '@contracts/contracts-catalog/request-drafts/v2';
-export type MovementBinding={id:string;revision:number};
+export type MovementBinding={id:string;revision:number;option_id?:string};
 export const configurationApi={
   movement:(brand:string,signal?:AbortSignal)=>authenticatedRequest<{selection:MovementBinding|null}>(`/api/web/v1/catalog/v1/options/movement/selections/current?brand_id=${encodeURIComponent(brand)}`,{signal}),
+  option:(id:string,signal?:AbortSignal)=>authenticatedRequest<{item:{label_en:string;label_ar:string}}>(`/api/web/v1/catalog/v1/options/movement/${encodeURIComponent(id)}`,{signal}),
   validate:(id:string,revision:number,movement:MovementBinding)=>authenticatedRequest<Validation>(`/api/web/v1/catalog/v1/configurations/${encodeURIComponent(id)}/validate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({configuration_revision:revision,movement_selection_id:movement.id,movement_revision:movement.revision})}),
 };
 export default function ConfigurationReview({id,revision,brand,sourcesCurrent=true}:{id:string;revision:number;brand:string;sourcesCurrent?:boolean}){
