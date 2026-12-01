@@ -451,6 +451,7 @@ async def test_buyer_workspace_feed_is_scoped_bounded_and_truthfully_labeled(mar
     all_items = first["items"] + second["items"]
     assert {row["reservation_id"] for row in all_items} == set(ids)
     assert all(row["buyer_id"] == str(buyer) and row["state"] == "awaiting_payment" for row in all_items)
+    assert all(row["order_kind"] == "sale" for row in all_items)
     assert sum(row["is_demo"] for row in all_items) == 2
     assert (await c.get("/v1/me/reservations", headers=seller_headers)).json() == {"items": [], "next_cursor": None}
     assert len((await c.get("/v1/orders", headers=seller_headers)).json()["items"]) == 3

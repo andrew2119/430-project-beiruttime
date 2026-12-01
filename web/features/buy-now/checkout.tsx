@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import Link from 'next/link';
 import {useInfiniteQuery,useQuery} from '@tanstack/react-query';
 import {AnimatedList,Badge,Button,ButtonLink,Card,Checkbox,ImageFrame,RowSkeleton,Skeleton,State,WatchImage} from '@beirut-time/ui/foundation';
@@ -12,11 +12,12 @@ import {readNonSecretDraft,saveNonSecretDraft} from '@/shell/private-state';
 import type {AllocationOperation,BuyerReservation,Order} from '@contracts/contracts-orders/allocation';
 import type {ExactQuote} from '@contracts/contracts-orders/payments';
 import {formatBeirutDateTime} from '../../../packages/ui/src/foundation/numbers';
-import {buyNowApi,watchSummary,type ReservationPage} from './api';
+import {buyNowApi,watchSummary,type ReservationPage,type WatchSummary} from './api';
 import {copy,errorText,feesHref,ownReservation,useNow} from './copy';
 import {formatDollarText,formatMinor} from './money';
 import {connectedCopy,fill} from './connected-copy';
 import {readQuoteSelection,rememberQuoteSelection,clearQuoteSelection} from './quote-memory';
+import {CareDiagnosis,careJobName,isCareJob,useCareJob,type CareKind} from '@/features/orders/care-job';
 
 type Copy=typeof connectedCopy.en;
 type Locale='en'|'ar';
@@ -166,15 +167,33 @@ function Reservations({owner,t,locale,reserved}:{owner:string;t:Copy;locale:Loca
 }
 
 function ReservationRow({reservation,t,locale}:{reservation:BuyerReservation;t:Copy;locale:Locale}){
+  // A care job's listing id stands in for the customer's own watch and is never in the catalog, so it is named by its kind and shop instead.
+  const kind=reservation.order_kind;
+  return isCareJob(kind)?<CareReservationRow reservation={reservation} kind={kind} t={t} locale={locale}/>:<WatchReservationRow reservation={reservation} t={t} locale={locale}/>;
+}
+
+function WatchReservationRow({reservation,t,locale}:{reservation:BuyerReservation;t:Copy;locale:Locale}){
   const read=useQuery({queryKey:['l08-watch',reservation.listing_id],queryFn:({signal})=>buyNowApi.watch(reservation.listing_id,signal),retry:false,staleTime:60_000});
   const summary=read.data?watchSummary(read.data,locale):null;
   // The public watch page answers 404 once a watch leaves the listings; the row says so instead of a bare "Watch".
   const name=summary?.name||(read.error instanceof ApiError&&read.error.status===404?t.unlisted:t.watchFallback);
+  return <ReservationCard reservation={reservation} t={t} locale={locale} name={name} photo={summary?.photo}
+    heading={read.data||read.error?<h3 className="bt-heading">{name}</h3>:<Skeleton size="title"/>}/>;
+}
+
+function CareReservationRow({reservation,kind,t,locale}:{reservation:BuyerReservation;kind:CareKind;t:Copy;locale:Locale}){
+  const job=useCareJob(useSession()?.access_fingerprint,reservation.reservation_id,kind);
+  const name=careJobName(kind,job.data?.shop,locale);
+  return <ReservationCard reservation={reservation} t={t} locale={locale} name={name}
+    heading={<><h3 className="bt-heading">{name}</h3><CareDiagnosis diagnosis={job.data?.diagnosis} locale={locale}/></>}/>;
+}
+
+function ReservationCard({reservation,t,locale,name,photo,heading}:{reservation:BuyerReservation;t:Copy;locale:Locale;name:string;photo?:WatchSummary['photo'];heading:ReactNode}){
   const payable=reservation.state==='awaiting_payment',action=payable?t.open:t.view;
   return <article className="checkout-reservation">
-    <ImageFrame className="checkout-reservation-photo" src={summary?.photo?.url} alt={summary?.photo?.alt??''} width={96} height={72} placeholder={<Watch className="bt-media-glyph" aria-hidden="true"/>}/>
+    <ImageFrame className="checkout-reservation-photo" src={photo?.url} alt={photo?.alt??''} width={96} height={72} placeholder={<Watch className="bt-media-glyph" aria-hidden="true"/>}/>
     <div className="checkout-reservation-copy">
-      {read.data||read.error?<h3 className="bt-heading">{name}</h3>:<Skeleton size="title"/>}
+      {heading}
       <p className="checkout-reservation-state"><Badge tone={payable?'warning':'neutral'}>{t[`state_${reservation.state}`]}</Badge>{reservation.expires_at&&<span className="bt-caption">{fill(t.heldUntil,{time:formatBeirutDateTime(reservation.expires_at,locale,t.zone)})}</span>}</p>
       <p className="bt-number">{formatMinor(reservation.total_minor,reservation.currency,locale)}</p>
       {reservation.is_demo&&<p className="bt-caption">{t.sample}</p>}
