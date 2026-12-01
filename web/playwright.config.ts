@@ -60,7 +60,10 @@ export default defineConfig({
     // hosted runner needs a longer budget per test.
     {
       name: 'phone-webkit',
-      testMatch: ['**/a11y/axe.spec.ts', '**/a11y/browser-bar.spec.ts', '**/shell/phone-navigation.spec.ts', '**/visual/computed.visual.ts', '**/locale-retention.spec.ts'],
+      // Proof only, never to land: the WebKit specs these fixes touch, twenty times each.
+      testMatch: ['**/a11y/axe.spec.ts', '**/shell/phone-navigation.spec.ts'],
+      grep: /about in .* shows all of its text|switches between rail and dock at 850px/,
+      repeatEach: 20,
       timeout: 90_000,
       use: { browserName: 'webkit', ...phone },
     },
@@ -75,19 +78,10 @@ export default defineConfig({
     // longer budget per test.
     {
       name: 'desktop-webkit',
-      testMatch: [
-        '**/a11y/axe.spec.ts',
-        '**/a11y/contrast-scan-decides.spec.ts',
-        '**/a11y/heading-focus-ring.spec.ts',
-        '**/a11y/muted-ink-contrast.spec.ts',
-        '**/a11y/shared-focus-ring.spec.ts',
-        '**/a11y/type-ladder.spec.ts',
-        '**/routing/front-door.spec.ts',
-        '**/shell/route-focus.spec.ts',
-        '**/shell/sidebar.spec.ts',
-        '**/visual/computed.visual.ts',
-        '**/locale-retention.spec.ts',
-      ],
+      // Proof only, never to land: the WebKit specs these fixes touch, twenty times each.
+      testMatch: ['**/a11y/axe.spec.ts', '**/shell/route-focus.spec.ts'],
+      grep: /about in .* shows all of its text|language-only change keeps focus|cross-fades once and settles/,
+      repeatEach: 20,
       timeout: 90_000,
       use: { browserName: 'webkit', viewport: desktop },
     },
