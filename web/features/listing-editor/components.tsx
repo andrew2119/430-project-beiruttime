@@ -4,8 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useLocale } from "@/shell/locale-context";
 import { signInHref, useSession } from "@/features/identity/session";
 import { ApiError } from "@/lib/api/client";
-import { AnimatedList, ImageFrame, State, StatusBadge } from "@beirut-time/ui";
-import { Button, ButtonLink, Figure, Verbatim, formatDateTime, formatMoney } from "@beirut-time/ui/foundation";
+import { AnimatedList, Button, ButtonLink, Figure, ImageFrame, State, StatusChip, Verbatim, formatDateTime, formatMoney } from "@beirut-time/ui/foundation";
 import { Watch, Wallet, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { coverPressLook } from '@/lib/press-look';
@@ -122,9 +121,9 @@ export function Failure({
 }
 export function Status({ row, t }: { row: Listing; t: Copy }) {
   return (
-    <StatusBadge hue={row.is_hidden ? "neutral" : row.status === "published" ? "green" : row.status === "publication_pending" || row.status === "paused" || row.status === "withdrawal_pending" ? "orange" : "neutral"}>
+    <StatusChip hue={row.is_hidden ? "neutral" : row.status === "published" ? "green" : row.status === "publication_pending" || row.status === "paused" || row.status === "withdrawal_pending" ? "orange" : "neutral"}>
       {row.is_hidden ? t.hidden : t[row.status]}
-    </StatusBadge>
+    </StatusChip>
   );
 }
 export function OwnerPhoto({
@@ -187,7 +186,7 @@ export function OwnerPhoto({
         </Button>
       )}
       {url && (
-        <ImageFrame localPreview src={url} alt={alt} className="ui-image-frame-fill" placeholder={<Watch aria-hidden="true" />} />
+        <ImageFrame localPreview fill src={url} alt={alt} className="ui-image-frame-fill" placeholder={<Watch aria-hidden="true" />} />
       )}
     </div>
   );
@@ -204,9 +203,9 @@ export function ListingCards({
   organization?: string | null;
 }) {
   return (
-    <AnimatedList items={rows} getKey={row => row.id} className="le-listing-rows">
+    <AnimatedList scopeKey={organization ?? "individual"} semantics="none" items={rows} getKey={row => row.id} className="le-listing-rows">
       {row => <article className="le-watch-row pg-row">
-        <Link className="le-row-open" href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization)} aria-label={`${row.status === "published" ? t.review : t.next}: ${row.facts.brand} ${row.facts.model}`} {...coverPressLook} />
+        <Link className="le-row-open" href={scopedHref(`/${locale}/seller/listings/${row.id}`, organization)} aria-label={`${row.status === "published" ? t.review : t.next}: ${row.facts.brand} ${row.facts.model}`} onPointerDown={coverPressLook.onPointerDown} onPointerUp={coverPressLook.onPointerUp} onPointerCancel={coverPressLook.onPointerCancel} onClickCapture={coverPressLook.onClickCapture} />
         <div className="le-row-chevron-spacer" aria-hidden="true" />
         <div className="le-row-cover">
           {row.cover_id ? <OwnerPhoto compact key={row.cover_id} listingId={row.id} assetId={row.cover_id} alt={`${row.facts.brand} ${row.facts.model}`} /> : <Watch aria-hidden="true" />}

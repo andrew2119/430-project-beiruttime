@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ButtonLink, Card, State, Figure, formatMoney, formatNumber } from "@beirut-time/ui/foundation";
+import { ButtonLink, Card, Figure, State, formatMoney, formatNumber } from "@beirut-time/ui/foundation";
 import { UnreadNotices } from "@/features/proxy-bid/buyer-workspace";
 import { memberGrant, useBusinessName } from "@/shell/foundation/navigation";
 import { signInHref, useSession, useSessionState } from "@/features/identity/session";

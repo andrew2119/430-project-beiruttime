@@ -60,7 +60,8 @@ describe('Beirut Time foundation contract',()=>{
  it('has one token owner, faithful motion steps, reduced motion and an exact 850px boundary',()=>{
   const tokens=read('../styles/tokens.css'), motion=read('../styles/motion.css');
   expect(tokens).toContain('--ds-motion-theme: 0.45s');expect(tokens).toContain('--ds-motion-image-reveal: 0.18s');expect(tokens).toContain('--bt-touch-target: 44px');expect(tokens).toContain('--bt-phone-control: 36px');
-  expect(motion).toContain('@media (prefers-reduced-motion: reduce)');expect(motion).toContain('::view-transition-new(*)');
+  const oneBlock=read('../styles/bt-motion.css');
+  expect(oneBlock).toContain('@media (prefers-reduced-motion: reduce)');expect(oneBlock).toContain('::view-transition-new(*)');expect(motion).not.toContain('prefers-reduced-motion');
   expect(read('../shell/theme-provider.tsx')).toContain('doc.startViewTransition(() =>');
   expect(read('../styles/mobile.css')).toContain('(max-width: 850px)');
   expect(read('../shell/foundation/shell.tsx')).toContain('</div>{!pageOwnsToasts(path) && <Toaster');

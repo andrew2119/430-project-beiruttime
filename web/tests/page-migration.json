@@ -63,7 +63,7 @@
       {"file":"web/app/(cancellations)/cancellations/page.tsx","sha256":"2cdb5f0314cd4f0451a44c724c3efa2cef32b608017ec0400a46f9ef4545e2e0","view":"web/features/cancellations/page.tsx","viewSha256":"e52f2ab3d739078acd5230546c649ffac44c8fcb2416d0864708e612602e548e"},
       {"file":"web/app/(passports)/passports/[passport_id]/page.tsx","sha256":"af473c75fef7164a901970e0abd476ebccf6619d5c668a7540ee54055e32c9c6","view":"web/features/passports/view.tsx","viewSha256":"b2727a6cdd2f308a313599cbf2e28518208c646373ef363e0cdae26a18aee2b8"},
       {"file":"web/app/(payout-recipients)/seller/payout-recipient/page.tsx","sha256":"4aa3743739c932ea8b3589fcdb8e252408832b479b59aa9edbff54723d057b1e","view":"web/features/payout-recipients/page.tsx","viewSha256":"2105fd7a5026d397fd254e6e0272da865d09b4028dffea4833f8a8f65236990f"},
-      {"file":"web/app/(private-seller)/seller/verification/page.tsx","sha256":"1cf4f1f34fbbb4c4fa8e10323078749b6c7f0336f38285c8c3a2443b9504426b","view":"web/features/identity/seller-view.tsx","viewSha256":"6de6260e690c70bd4de81dbd72ae9c80e125f481ada42596dca9a27883e445af"},
+      {"file":"web/app/(private-seller)/seller/verification/page.tsx","sha256":"191dddaef8a5b65dc64bacf2f54641604ae67a0d25598590d186fef61b7ab75b","view":"web/features/identity/seller-view.tsx","viewSha256":"4f456682ecef3f52bc581ac6b329124d6807ff7d40bd1fb0c60a9eaab45275ef"},
       {"file":"web/app/(verification)/operations/verification/page.tsx","sha256":"f6d34df2b1563d9914ab83194fe53aea22fd71e9a1806ad60a9920a3b599b9c4","view":"web/features/business/verification.tsx","viewSha256":"46b4b6cb91470da7c698f2d46335d6ddadf0d3025bf4bcb021923b8087447dce"}
     ]
   }
