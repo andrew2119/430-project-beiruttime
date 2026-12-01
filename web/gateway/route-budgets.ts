@@ -635,6 +635,14 @@ export const routeBudgets: readonly RouteBudget[] = [
   // the advisory lock, checks assignment, locks consent, audits and reads the file.
   ['eligibility', 'GET', '/v1/consents/:id/evidence/:evidenceId',
     standardCallMs + 1200 + transactionMs(5) + localWorkMs],
+  // grants/routes review_list uses the runtime's 1.2 s Identity deadline for
+  // the principal and Pricing's accepted list, then reads grants in one query.
+  ['eligibility', 'GET', '/v1/brand-grants', 2 * standardCallMs + pooledReadMs + localWorkMs],
+  // grants/routes issue reads the principal, Pricing's accepted list and quote
+  // validation, and Catalog's request and bindings, each under 1.2 s; the
+  // transaction takes the request lock, reads consent and the open grant,
+  // revokes older grants and inserts the new one.
+  ['eligibility', 'POST', '/v1/brand-grants', 5 * standardCallMs + transactionMs(5) + localWorkMs],
 
   // Pricing runtime main uses 1.2 s per peer call. quotes/routes create
   // resolves the principal, reads replay in the pool and can verify the

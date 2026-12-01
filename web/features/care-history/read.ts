@@ -15,8 +15,8 @@ const KINDS = ['service_job','customization_job'] as const;
 export type CareKind = (typeof KINDS)[number];
 export type Part = {reference:string;quantity:number;disposition:'installed'|'consumed'|'removed_return'|'unused_return'};
 export type Finished = {checked_at:string;quote_id:string;business_name:string|null;parts:Part[]};
-/** What the customer accepted: the work it covers and the warranty terms the shop gave with it. */
-export type Agreement = {work:string[];terms:string};
+/** What the customer accepted: the work it covers, the price paid for it and the warranty terms the shop gave with it. */
+export type Agreement = {work:string[];terms:string;price:{minor:number;currency:string}};
 /**
  * The agreement of a finished job, or why there is none to show: `none` when no accepted price is on record
  * (at neither quote desk, or never accepted), `unreadable` when it could not be read, so asking again may help.
@@ -33,7 +33,10 @@ async function agreementOf(signal:AbortSignal,fingerprint:string,kind:CareKind,q
       const answer = await authenticatedRequest<AssessedQuote>(`${pricing}/${desk}/${encodeURIComponent(quote)}`,{signal,accessFingerprint:fingerprint});
       const accepted = answer.decision?.selected_line_ids;
       if (!accepted) return 'none';
-      return {work:answer.lines.filter(line=>accepted.includes(line.id)).map(line=>line.label),terms:answer.warranty_terms};
+      // The warranty is given "as agreed with the price", so an acceptance whose amount cannot be read is not shown without it.
+      const minor = answer.decision?.amounts?.payable_minor, currency = answer.currency;
+      if (typeof minor !== 'number' || !Number.isSafeInteger(minor) || minor < 0 || typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) return 'unreadable';
+      return {work:answer.lines.filter(line=>accepted.includes(line.id)).map(line=>line.label),terms:answer.warranty_terms,price:{minor,currency}};
     } catch (error) {
       if (signal.aborted) throw error;
       // Only "not at this desk" is worth asking the other one.

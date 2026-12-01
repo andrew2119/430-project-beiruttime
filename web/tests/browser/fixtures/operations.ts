@@ -25,6 +25,7 @@ export const OPERATIONS_PAGES=[
  {href:'/operations/audit',menu:{en:'Audit',ar:'التدقيق'},tab:{en:'Audit',ar:'التدقيق'}},
  {href:'/operations/fraud-signals',menu:{en:'Fraud signals',ar:'إشارات الاحتيال'},tab:{en:'Fraud signals',ar:'إشارات الاحتيال'}},
  {href:'/operations/payouts',menu:{en:'Payouts',ar:'الدفعات'},tab:{en:'Payouts',ar:'الدفعات'}},
+ {href:'/operations/brand-grants',menu:{en:'Brand approvals',ar:'موافقات العلامات التجارية'},tab:{en:'Brand approvals',ar:'موافقات العلامات التجارية'}},
 ] as const;
 
 /** The one tab row operations pages share. */

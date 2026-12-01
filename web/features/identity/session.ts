@@ -234,7 +234,7 @@ export function safeReturnPath(value: string | null): string {
   const allowed = ['/watches','/search','/buyer','/seller/listings','/seller/dashboard','/seller/verification','/seller/auctions','/checkout','/orders','/deliveries','/returns','/cancellations','/custom-requests','/care','/appointments','/consent','/account','/inbox','/messages','/customize','/services','/prices','/buying','/business','/business-intake','/operations/verification','/operations/dashboard','/operations/moderation',
     '/about','/auction-policy','/help','/image-credits','/passports','/questions','/sell','/sellers','/settings','/seller/payout-recipient','/operations/auction-exceptions','/operations/audit','/operations/inspections','/operations/fraud-signals','/operations/payouts'];
   // Single pages: they come back with their query, and nothing exists below them.
-  const pages = ['/offers','/brand-quotes','/repair-quotes','/seller/import','/seller/withdrawals','/seller/lifecycle','/receipts','/refunds','/saved','/saved-searches','/following','/seller/payouts','/notification-devices', '/reviews', '/questions','/seller/records'];
+  const pages = ['/offers','/brand-quotes','/repair-quotes','/seller/import','/seller/withdrawals','/seller/lifecycle','/receipts','/refunds','/saved','/saved-searches','/following','/seller/payouts','/notification-devices', '/reviews', '/questions','/seller/records','/operations/brand-grants'];
   return pages.includes(path.split('?')[0]) || allowed.some(prefix => path === prefix || path.startsWith(prefix + '/') || path.startsWith(prefix + '?')) ? path : '/account';
 }
 /** Each person's own start page after sign-in. One home per role: operators

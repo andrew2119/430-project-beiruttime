@@ -26,8 +26,8 @@
   "removed_return": "Removed, kept to be returned",
   "unused_return": "Not used, kept to be returned",
   "warranty": "Warranty",
-  "givenBy": "Given by {shop}, as agreed with the price:",
-  "givenByShop": "Given by the shop, as agreed with the price:",
+  "givenBy": "Given by {shop}, as agreed with the price of {price}:",
+  "givenByShop": "Given by the shop, as agreed with the price of {price}:",
   "agreementTitle": "Work and warranty",
   "agreementUnavailable": "The agreed work and warranty could not be read right now.",
   "agreementNone": "No agreed work or warranty is recorded for this job."
