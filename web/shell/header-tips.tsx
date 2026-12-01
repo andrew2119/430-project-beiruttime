@@ -151,8 +151,13 @@ export function TipBubble({ tip }: { tip: Tip | null }) {
 }
 
 
+/**
+ * How the page title fits its row, or null until the row has been measured on screen. Server HTML
+ * and a streamed part React has not yet hydrated stay null, so a reader can tell "fits on one
+ * line" from "not measured yet".
+ */
 export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
-  const [fit, setFit] = React.useState<"" | "tight" | "squeeze" | "wrap">("");
+  const [fit, setFit] = React.useState<"" | "tight" | "squeeze" | "wrap" | null>(null);
   const check = React.useCallback(() => {
     const el = row.current;
     const wrap = el?.closest<HTMLElement>(".hx-wrap");

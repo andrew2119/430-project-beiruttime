@@ -47,6 +47,8 @@ export async function waitForFrame(page: Page) {
 export async function settleAtRest(page: Page) {
   await expect(page.locator('.bt-page-wait')).toHaveCount(0);
   await expect(page.locator('.bt-placeholder:visible')).toHaveCount(0);
+  // A title row is drawn one-line until hydrated code measures it; a streamed part can hydrate late.
+  await expect(page.locator('.hx-titlerow:visible:not([data-bt-fit-ready])')).toHaveCount(0);
   await finishTimedMotion(page);
   await settleHeaderFold(page);
 }
