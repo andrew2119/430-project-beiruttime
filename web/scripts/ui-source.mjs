@@ -30,7 +30,8 @@ export const RATCHET_CHECKS = Object.freeze(['bt-palette-step']);
 export const TOKEN_OWNER = 'web/styles/tokens.css';
 export const MOTION_OWNER = 'web/styles/bt-motion.css';
 export const LEGACY_MOTION_OWNER = 'web/styles/motion.css';
-export const LEGACY_MOTION_HASH = '2ab68a120b043689fa40c5707dd4f3e0d8c522242a2f9a90f48fd6429b6bec52';
+// Main's sheet after PR 444 moved page and theme motion onto one timing scale; a change here is a reviewed change.
+export const LEGACY_MOTION_HASH = 'd3ac73f76f6af62d05b360b508b1f82a13b8172f78e14ce7c6b8c3b7457d885c';
 const legacyMotionClasses = new Set(['pg-boot-shimmer', 'pg-card', 'pg-chonk', 'pg-dept-card', 'pg-dept-card-go', 'pg-dept-link', 'pg-detail-arrive', 'pg-iconbtn', 'pg-list-grid', 'pg-list-item', 'pg-modal', 'pg-nav-icon', 'pg-nav-icon-glyph', 'pg-nav-item', 'pg-overlay', 'pg-popover', 'pg-row', 'pg-seg-thumb', 'pg-skeleton', 'pg-skeleton-copy', 'pg-skeleton-row-composed', 'ui-image-frame-glyph', 'ui-image-frame-img', 'ui-image-frame-placeholder']);
 const legacyMotionFrames = new Set([
   'pg-slideUpAndFade', 'pg-fadeOut', 'pg-overlayIn', 'pg-overlayOut', 'pg-modalIn', 'pg-modalOut',
@@ -310,6 +311,30 @@ function defaultFunction(tree, constants) {
   }
 }
 
+/** three is allowed only as the watch viewer's lazily loaded part (BT-UI-64): an import()
+ * inside web/features/watch3d/, or a type-only import there, which the build erases. A static
+ * import that loads code, or any import of it elsewhere, still counts. */
+export const LAZY_THREE_OWNER = 'web/features/watch3d/';
+const THREE = /^three(?:\/|$)/;
+export const lazyThree = (file, specifier) => file.startsWith(LAZY_THREE_OWNER) && THREE.test(specifier);
+/** Every place a source names three, and whether that place is allowed by lazyThree. */
+export function threeReferences(file, source) {
+  if (!source.includes('three')) return [];
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, /\.tsx$/.test(file) ? ts.ScriptKind.TSX : /\.[cm]?jsx?$/.test(file) ? ts.ScriptKind.JSX : ts.ScriptKind.TS);
+  const found = [];
+  const note = (node, specifier, lazy) => { if (THREE.test(specifier)) found.push({ line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1, allowed: lazy && lazyThree(file, specifier) }); };
+  const visit = node => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) note(node, node.moduleSpecifier.text, ts.isImportDeclaration(node) && !!node.importClause?.isTypeOnly);
+    else if (ts.isCallExpression(node) && node.arguments[0]) {
+      const argument = node.arguments[0], text = ts.isStringLiteralLike(argument) ? argument.text : null;
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) { if (text === null) { if (argument.getText(tree).includes('three')) found.push({ line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1, allowed: false }); } else note(node, text, true); }
+      else if (node.expression.getText(tree) === 'require' && text !== null) note(node, text, false);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) note(node, node.argument.literal.text, true);
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return found;
+}
 export function inspectSource(file, source, { layers = new Set(), legacyMotionAllowed = false } = {}) {
   const issues = {};
   const add = (name, amount = 1) => { if (amount) issues[name] = (issues[name] ?? 0) + amount; };
@@ -471,8 +496,8 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
     const normalized = target.replace(/\.[cm]?[jt]sx?$/, '').replace(/\/index$/, '');
     return LEGACY_ENTRIES.has(specifier) || ['/packages/ui/src','/web/shell/primitives'].includes(normalized);
   };
-  const scanSpecifier = (specifier, dynamic = false) => {
-    if (/^(?:chart\.js|three|gsap|next\/font\/google)(?:\/|$)|fonts\.googleapis|material-symbols/.test(specifier)) add('bt-runtime-weight');
+  const scanSpecifier = (specifier, dynamic = false, lazy = false) => {
+    if (/^(?:chart\.js|three|gsap|next\/font\/google)(?:\/|$)|fonts\.googleapis|material-symbols/.test(specifier) && !(lazy && lazyThree(file, specifier))) add('bt-runtime-weight');
     const target = specifier.startsWith('.') ? resolve('/', dirname(file), specifier) : '';
     const internal = /(?:^@beirut-time\/ui\/|(?:^|\/)alternate-ui(?:\/|$)|(?:^|\/)ui-private(?:\/|$))/.test(specifier) || target.startsWith('/packages/ui/src/');
     const publicBarrel = target === '/packages/ui/src/index' || target === '/packages/ui/src/index.tsx' || ['@beirut-time/ui/motion', '@beirut-time/ui/motion-easing', FOUNDATION_ENTRY].includes(specifier);
@@ -481,7 +506,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
   };
   for (const node of tree.statements) if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
     const specifier = node.moduleSpecifier.text;
-    scanSpecifier(specifier);
+    scanSpecifier(specifier, false, ts.isImportDeclaration(node) && !!node.importClause?.isTypeOnly);
     if (legacyEntry(specifier) && !legacyMotionAllowed) {
       const names = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
       if (!names || ts.isNamespaceImport(names) || ts.isNamespaceExport(names) || (ts.isImportDeclaration(node) && node.importClause?.name)) add('bt-control-detour');
@@ -647,7 +672,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
       }
     }
     if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText(tree) === 'require')) {
-      const specifier = values(node.arguments[0]); if (specifier.opaque) add('bt-style-opaque'); else for (const text of specifier.words) scanSpecifier(text, true);
+      const specifier = values(node.arguments[0]); if (specifier.opaque) add('bt-style-opaque'); else for (const text of specifier.words) scanSpecifier(text, true, node.expression.kind === ts.SyntaxKind.ImportKeyword);
     }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       for (const spread of attrs(node).filter(ts.isJsxSpreadAttribute)) if (!safeSpread(node, spread)) add('bt-style-opaque');
