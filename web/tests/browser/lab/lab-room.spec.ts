@@ -152,7 +152,8 @@ for(const locale of ['en','ar'] as const)for(const width of WIDTHS){
    await page.setViewportSize(size);
    await serve(page,who==='signed in');
    await page.goto(`/${locale}/${path}`);
-   await expect(page.locator(ready).first()).toBeVisible();
+   // The first page of a fresh build can take a while to draw.
+   await expect(page.locator(ready).first()).toBeVisible({timeout:20_000});
    const shot=(state:string)=>page.screenshot({path:info.outputPath(`lab-tools-${path.split('#')[0]}-${who.replace(' ','-')}-${state}-${locale}-${width}.png`),animations:'disabled'});
    await expect(page.locator('.lab-panel'),'the how to try it panel shows').toBeVisible();
    const withPanel=await frames(page);
@@ -164,18 +165,19 @@ for(const locale of ['en','ar'] as const)for(const width of WIDTHS){
    await shot('open');
    const withTools=await frames(page);
    console.log(`lab boxes ${who} ${path.split('#')[0]} ${locale} ${width}: closed ${JSON.stringify(closed)} panel ${JSON.stringify(withPanel)} tools ${JSON.stringify(withTools)}`);
-   expect(withTools,'the site keeps its size and place with the Lab tools open').toEqual(closed);
+   // Each rule is read on its own, so a failure names every rule the bar breaks.
+   expect.soft(withTools,'the site keeps its size and place with the Lab tools open').toEqual(closed);
    if(width===390){
     const tall=await page.locator('.lab-bar').evaluate(node=>node.getBoundingClientRect().height);
-    expect(tall,'on a phone the closed-review tools bar is a slim strip, not a third of the screen').toBeLessThanOrEqual(size.height*0.2);
+    expect.soft(tall,'on a phone the closed-review tools bar is a slim strip, not a third of the screen').toBeLessThanOrEqual(size.height*0.2);
    }
-   expect(await hiddenButtons(page),'every Lab button is whole, in view and on top').toEqual([]);
-   await expect(page.locator('.lab button').filter({hasText:SHOW_HOW_TO[locale]}),'one button shows the how to try it panel again').toHaveCount(1);
+   expect.soft(await hiddenButtons(page),'every Lab button is whole, in view and on top').toEqual([]);
+   await expect.soft(page.locator('.lab button').filter({hasText:SHOW_HOW_TO[locale]}),'one button shows the how to try it panel again').toHaveCount(1);
    await page.locator('.lab-reopen').click();
    await expect(page.locator('.lab-panel'),'the panel opens again in one click').toBeVisible();
    await shot('open-with-panel');
-   expect(await frames(page),'and the site still keeps its size with the panel and the tools open').toEqual(closed);
-   expect(await hiddenButtons(page),'every Lab button is still whole, in view and on top').toEqual([]);
+   expect.soft(await frames(page),'and the site still keeps its size with the panel and the tools open').toEqual(closed);
+   expect.soft(await hiddenButtons(page),'every Lab button is still whole, in view and on top').toEqual([]);
    await page.locator('.lab-bar .lab-close').click();
    await expect(page.locator('.lab-bar'),'the X closes the Lab tools').toHaveCount(0);
    expect(await frames(page),'and closing the tools leaves the site as it was').toEqual(closed);
