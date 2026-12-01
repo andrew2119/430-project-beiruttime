@@ -47,7 +47,7 @@ export function Gallery({photos,unavailable=false}:{photos:Photo[];unavailable?:
     </div>
     {count>1&&<Segmented className="discovery-thumbnails" label={t.choosePhoto} value={String(current)} onValueChange={choose} options={choices} locale={locale}/>}
     {photo?.credit&&<p className="discovery-help">{photo.credit}</p>}
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent size="wide" className="discovery-zoom" title={count>1?number(current):t.zoom} closeLabel={t.close}
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent size="wide" className="discovery-zoom bt-surface-zoom" title={count>1?number(current):t.zoom} closeLabel={t.close}
       onCloseAutoFocus={event=>{event.preventDefault();trigger.current?.focus({preventScroll:true});}}
       onOpenAutoFocus={()=>{requestAnimationFrame(()=>{const el=zoom.current?.querySelector<HTMLElement>('.bt-scroll-region');if(el)el.scrollTo({left:(el.scrollWidth-el.clientWidth)/2*(locale==='ar'?-1:1),top:(el.scrollHeight-el.clientHeight)/2});});}}>
       <div ref={zoom} className="discovery-zoom-scroll"><ScrollRegion axis="both" label={t.photo}><PublicPhoto key={photo?.id} photo={photo} fallback={t.noPhoto} eager/></ScrollRegion></div>

@@ -121,6 +121,4 @@ export function SurfaceContent({title,description,closeLabel,children,form,size,
     <ScrollRegion label={title} className="bt-surface-body">{children}</ScrollRegion>
   </SurfaceFrame>;
 }
-// The watch photo zoom keeps its own screen-wide window here too, as the older Dialog gave it.
-const zoomClass = (className?:string) => className?.split(' ').includes('discovery-zoom') ? cn(className,'bt-surface-zoom') : className;
-export function DialogContent({title,description,closeLabel,children,size,className,role,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside,onEscapeKeyDown}:SurfaceContentProps) {return <SurfaceContent title={title} description={description} closeLabel={closeLabel} size={size} className={zoomClass(className)} role={role} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside} onEscapeKeyDown={onEscapeKeyDown}>{children}</SurfaceContent>;}
+export function DialogContent({title,description,closeLabel,children,size,className,role,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside,onEscapeKeyDown}:SurfaceContentProps) {return <SurfaceContent title={title} description={description} closeLabel={closeLabel} size={size} className={className} role={role} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside} onEscapeKeyDown={onEscapeKeyDown}>{children}</SurfaceContent>;}
