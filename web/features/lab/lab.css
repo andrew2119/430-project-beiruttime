@@ -103,6 +103,9 @@
     }
     :where(.lab-launch-row) { inset-block: max(var(--bt-space-2), env(safe-area-inset-top)) auto; }
     :where(.lab-bar) { inset-block-end: auto; inset-block-start: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)); max-block-size: 60dvh; gap: var(--bt-space-2); padding: var(--bt-space-2) var(--bt-space-3); }
+    /* The language switch keeps its own width beside the close button, not a full row of its own,
+       so the strip stays slim. */
+    .lab-bar-row .bt-segmented { inline-size: auto; }
     :where(.lab-panel) {
       inset-block: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)) auto;
       inset-inline: max(var(--bt-space-2), env(safe-area-inset-left)) max(var(--bt-space-2), env(safe-area-inset-right));

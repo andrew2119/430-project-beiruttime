@@ -147,12 +147,13 @@ for(const locale of ['en','ar'] as const)for(const width of WIDTHS){
  // The Lab tools bar floats on top like the panel: the site measures the same with the Lab closed,
  // the panel open and the tools open, for a guest and a signed-in buyer, and every Lab button
  // stays whole and reachable. On a phone the bar stays a slim strip.
- for(const [name,path,ready] of [['watches list','watches','.discovery-listing'],['kit page','sample-tabs#set=demo','[data-sample-kit="demo"] .bt-card']] as const)for(const who of ['guest','signed in'] as const){
+ for(const [name,path,ready] of [['watches list','watches','.discovery-listing'],['kit page','sample-tabs#set=demo','[data-sample-kit] p']] as const)for(const who of ['guest','signed in'] as const){
   test(`the Lab tools bar floats over the ${name} and leaves the site its size, ${who}, in ${locale} at ${width}`,async({page},info)=>{
    await page.setViewportSize(size);
    await serve(page,who==='signed in');
    await page.goto(`/${locale}/${path}`);
-   // The first page of a fresh build can take a while to draw.
+   // The first page of a fresh build can take a while to draw. A signed-in kit page may draw its
+   // no-set view instead of the cards; either way the site's frame is what is measured here.
    await expect(page.locator(ready).first()).toBeVisible({timeout:20_000});
    const shot=(state:string)=>page.screenshot({path:info.outputPath(`lab-tools-${path.split('#')[0]}-${who.replace(' ','-')}-${state}-${locale}-${width}.png`),animations:'disabled'});
    await expect(page.locator('.lab-panel'),'the how to try it panel shows').toBeVisible();
