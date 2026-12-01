@@ -39,26 +39,45 @@ async function workerInCharge(page: Page) {
 }
 const fetchedAhead = (page: Page, path: string) => page.waitForResponse((response) => !!response.request().headers()['next-router-prefetch'] && new URL(response.url()).pathname === path, { timeout: 15_000 });
 /**
- * Counts every ask for one watch page from the first load on. A watch page is a page per watch: the app may ask for
- * it as soon as its link is on screen, or when a pointer rests on the link, and an ask still streaming when the
- * connection drops holds nothing. `held` rests the pointer on the link, then waits until every ask has ended and at
- * least one arrived whole.
+ * Opens a page and holds one watch page linked from it. A watch page is a page per watch: the app may ask for it as
+ * soon as its link is on screen, or when a pointer rests on the link, and an ask still streaming when the connection
+ * drops holds nothing. The app asks for a page once per few minutes, so an early ask that was cut short (the card
+ * under the link redrew) is not repeated by the pointer rest; the page is then opened afresh and the ask tried again.
+ * Resolves with the link once every ask has ended and at least one arrived whole; a failure names each ask's end.
  */
-function watchPage(page: Page, path: string) {
-  let asked = 0, ended = 0, whole = 0;
+async function holdWatchPage(page: Page, path: string, open: () => Promise<Locator>) {
   const mine = (request: Request) => !!request.headers()['rsc'] && new URL(request.url()).pathname === path;
-  page.on('request', (request) => { if (mine(request)) asked += 1; });
-  page.on('requestfinished', (request) => { if (mine(request)) { ended += 1; whole += 1; } });
-  page.on('requestfailed', (request) => { if (mine(request)) ended += 1; });
-  return {
-    async held(link: Locator) {
+  const kind = (request: Request) => Object.keys(request.headers()).filter((name) => name.startsWith('next-router')).join('+') || 'page';
+  const tries: string[] = [];
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const asks = new Map<Request, string>();
+    const started = Date.now();
+    const asked = (request: Request) => { if (mine(request)) asks.set(request, `${Date.now() - started}ms ${kind(request)}: asked`); };
+    const whole = (request: Request) => { if (asks.has(request)) asks.set(request, asks.get(request)!.replace(/asked$/, 'whole')); };
+    const cut = (request: Request) => { if (asks.has(request)) asks.set(request, asks.get(request)!.replace(/asked$/, request.failure()?.errorText ?? 'failed')); };
+    page.on('request', asked); page.on('requestfinished', whole); page.on('requestfailed', cut);
+    const held = () => {
+      const ends = [...asks.values()];
+      return ends.some((end) => end.endsWith('whole')) && !ends.some((end) => end.endsWith('asked'));
+    };
+    const settled = async (until: number) => {
+      while (Date.now() < until) { if (held()) return true; await page.waitForTimeout(100); }
+      return held();
+    };
+    try {
+      const link = await open();
       await link.hover();
-      for (let settled = 0; settled < 2; settled += 1) {
-        await expect.poll(() => whole > 0 && ended === asked, { message: `${path} is held`, timeout: 15_000 }).toBe(true);
+      if (await settled(Date.now() + 10_000)) {
+        // Still held half a second later: no new ask started in between, or the one that did has ended whole.
         await page.waitForTimeout(500);
+        if (await settled(Date.now() + 10_000)) return link;
       }
-    },
-  };
+    } finally {
+      page.off('request', asked); page.off('requestfinished', whole); page.off('requestfailed', cut);
+    }
+    tries.push(`try ${attempt}: ${[...asks.values()].join(', ') || 'never asked'}`);
+  }
+  throw new Error(`${path} was never held: ${tries.join('; ')}`);
 }
 
 for (const locale of ['en', 'ar'] as const) {
@@ -99,6 +118,8 @@ for (const locale of ['en', 'ar'] as const) {
     test(`a watch page whose record is not held waits for the connection and opens by itself (${locale} ${size.width})`, async ({ page, context, browserName }) => {
       test.skip(browserName !== 'chromium', 'the worker is driven through Chromium only');
       await page.setViewportSize(size);
+      // Holding the watch page may take up to three fresh loads.
+      test.setTimeout(120_000);
       await serveCatalog(page, [listing(1), listing(2), listing(3)]);
       // The page may ask ahead for a linked watch's record; refusing that early ask keeps the record from being held,
       // as for any watch page reached before its record was ever fetched.
@@ -106,11 +127,11 @@ for (const locale of ['en', 'ar'] as const) {
       await page.route((url) => url.pathname === `${catalog}/watch-2`, (route) => ahead
         ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'unavailable', request_id: 'test' } }) })
         : route.fallback());
-      const next = watchPage(page, `/${locale}/watches/watch-2`);
-      await page.goto(`/${locale}/watches/watch-1`);
-      await workerInCharge(page);
-      const link = page.locator('#main-content').getByRole('link', { name: /Steel diver 2/ }).filter({ visible: true }).first();
-      await next.held(link);
+      const link = await holdWatchPage(page, `/${locale}/watches/watch-2`, async () => {
+        await page.goto(`/${locale}/watches/watch-1`);
+        await workerInCharge(page);
+        return page.locator('#main-content').getByRole('link', { name: /Steel diver 2/ }).filter({ visible: true }).first();
+      });
 
       await context.setOffline(true);
       ahead = false;
@@ -132,15 +153,17 @@ for (const locale of ['en', 'ar'] as const) {
     test(`a held watch page says its similar watches wait for the connection (${locale} ${size.width})`, async ({ page, context, browserName }) => {
       test.skip(browserName !== 'chromium', 'the worker is driven through Chromium only');
       await page.setViewportSize(size);
+      // Holding the watch page may take up to three fresh loads.
+      test.setTimeout(120_000);
       await serveCatalog(page, [listing(1), listing(2), listing(3)]);
-      const next = watchPage(page, `/${locale}/watches/watch-1`);
-      await page.goto(`/${locale}/watches`);
-      await workerInCharge(page);
-      // Each card asks for its own record, so the watch itself is held; its similar watches are a separate list.
-      await expect(page.locator(`${cards} .discovery-listing-seller`, { hasText: SELLER })).toHaveCount(3, { timeout: 15_000 });
-      await page.waitForLoadState('networkidle');
-      const link = page.locator(cards).filter({ hasText: 'Steel diver 1' }).getByRole('link').first();
-      await next.held(link);
+      const link = await holdWatchPage(page, `/${locale}/watches/watch-1`, async () => {
+        await page.goto(`/${locale}/watches`);
+        await workerInCharge(page);
+        // Each card asks for its own record, so the watch itself is held; its similar watches are a separate list.
+        await expect(page.locator(`${cards} .discovery-listing-seller`, { hasText: SELLER })).toHaveCount(3, { timeout: 15_000 });
+        await page.waitForLoadState('networkidle');
+        return page.locator(cards).filter({ hasText: 'Steel diver 1' }).getByRole('link').first();
+      });
 
       await context.setOffline(true);
       await link.click();
