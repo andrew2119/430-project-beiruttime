@@ -1351,6 +1351,17 @@ if (LANDING === 'D125' || CUSTOMIZE) await journey('L', 'customize-guest', async
         const store = Object.keys(localStorage).concat(Object.keys(sessionStorage).map((k) => `session:${k}`)).map((k) => { const v = k.startsWith('session:') ? sessionStorage.getItem(k.slice(8)) : localStorage.getItem(k); return `${k}=${String(v).slice(0, 160)}`; });
         return {ctl, store, html: lab ? lab.outerHTML.replace(/<li class="lab-step" data-state="later">.*?<\/li>/g, '').slice(0, 2500) : null};
     }).catch((e) => ({err: String(e).slice(0, 120)}));
+    facts.labSeed = [];
+    for (const n of [15, 16]) for (const form of ['number', 'string']) {
+        const done = Array.from({length: n - 1}, (_, i) => form === 'number' ? i + 1 : String(i + 1));
+        await page.evaluate((d) => localStorage.setItem('bt-lab-progress', JSON.stringify({done: d, hidden: false, order: null})), done);
+        await page.reload({waitUntil: 'networkidle'}).catch(() => {});
+        await page.waitForTimeout(1500);
+        const got = await page.evaluate(() => { const lab = document.querySelector('.lab-panel'); const c = lab?.querySelector('.lab-step[aria-current=step]'); return {count: lab?.querySelector('.lab-count')?.textContent || null, current: c ? c.innerText.replace(/\s+/g, ' ').trim().slice(0, 500) : null, seat: c?.querySelector('.lab-seat')?.textContent || null, store: localStorage.getItem('bt-lab-progress')}; }).catch((e) => ({err: String(e).slice(0, 120)}));
+        facts.labSeed.push({n, form, ...got});
+        if (got.current && got.current.trim().startsWith(String(n))) { await picture(page, 'L', tag(`lab-seed-${n}`), {screen: true}); break; }
+    }
+    await page.evaluate(() => localStorage.removeItem('bt-lab-progress')).catch(() => {});
     facts.lab = [];
     for (const n of [15, 16]) {
         const step = page.locator('.lab-panel li').filter({hasText: new RegExp(`^\\s*(${n}|${'٠١٢٣٤٥٦٧٨٩'[Math.floor(n / 10)]}${'٠١٢٣٤٥٦٧٨٩'[n % 10]})`)}).last();
