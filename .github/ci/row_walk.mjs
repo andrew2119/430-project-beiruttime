@@ -812,7 +812,7 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L489';
+const LANDING = 'D125';
 const CUSTOMIZE = false;
 const BASE = LANDING.startsWith('D') ? DEMO : origin;
 const RELOOK = ['L5103', 'L435', 'L450'].includes(LANDING);
@@ -1354,6 +1354,17 @@ if (LANDING === 'D125' || CUSTOMIZE) await journey('L', 'customize-guest', async
             const bubble = page.locator('.lab-panel').locator('button, [role=button], [role=tab]').filter({visible: true}).filter({hasText: new RegExp(`^\\s*(${n}|${digits[Math.floor(n / 10)]}${digits[n % 10]})\\s*$`)}).first();
             if (await bubble.count()) await bubble.click({timeout: 4000}).catch((e) => { one.clickFail = clip(e.message, 80); });
             else await step.click({timeout: 4000}).catch((e) => { one.clickFail = clip(e.message, 80); });
+            await page.waitForTimeout(1200);
+            one.dom = await page.evaluate((n) => {
+                const lab = document.querySelector('.lab-panel'); if (!lab) return null;
+                const ar = '٠١٢٣٤٥٦٧٨٩'; const want = [String(n), ar[Math.floor(n / 10)] + ar[n % 10]];
+                const li = [...lab.querySelectorAll('li')].filter((x) => want.some((w) => (x.textContent || '').trim().startsWith(w))).pop();
+                const bub = [...lab.querySelectorAll('button, [role=button], [role=tab]')].find((x) => want.includes((x.textContent || '').trim()));
+                const out = {li: li ? li.outerHTML.slice(0, 600) : null, bub: bub ? bub.outerHTML.slice(0, 300) : null};
+                const target = bub || li?.querySelector('button, [role=button], summary, a') || li;
+                if (target) { target.scrollIntoView({block: 'center'}); target.click(); out.clicked = target.tagName; }
+                return out;
+            }, n).catch((e) => ({err: String(e).slice(0, 120)}));
             await page.waitForTimeout(1200);
             one.current = await page.evaluate(() => { const lab = document.querySelector('.lab-panel'); const c = lab?.querySelector('.lab-step[data-state=current], [aria-current=step], [aria-current=true]'); return {head: lab?.innerText.replace(/\s+/g, ' ').slice(0, 60), current: c ? c.innerText.replace(/\s+/g, ' ').trim().slice(0, 500) : null}; });
             one.text = clip(await step.innerText().catch(() => ''), 500);
