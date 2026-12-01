@@ -2,7 +2,7 @@
 import asyncio
 import hashlib
 import json
-from uuid import uuid4
+from uuid import UUID, uuid4, uuid5
 from datetime import datetime, timedelta, timezone
 from bt_runtime.app.db import unit_of_work
 
@@ -10,6 +10,7 @@ ASSESSMENT_KEYS = ('assessment_id', 'assessment_revision', 'assessor_id')
 FOLLOWUP_KEYS = ('responsible_operator_id', 'next_action', 'escalation_at')
 DIMENSIONS = {'color_finish', 'material_grade', 'movement', 'dial_hands_markers', 'finishing_package'}
 FOLLOWUP_SECONDS = 1.2
+LABOR = 'Workshop labor'
 
 
 class Rejected(Exception):
@@ -259,3 +260,51 @@ class Assessment:
             await save(conn, subject, r['organization_id'], body)
             await conn.execute('UPDATE l17_assessment_receipts SET body=$2::jsonb WHERE operation_id=$1', operation, body)
             await conn.execute('UPDATE l17_assessment_outbox SET delivered=true WHERE operation_id=$1', operation)
+
+
+async def recorded(pool, assessment_id):
+    """The record that holds this assessment now; reassignment, release and correction clear it."""
+    async with pool.acquire(timeout=2) as conn:
+        body = await conn.fetchval("SELECT body FROM l17_assessment_records WHERE body->>'assessment_id'=$1", assessment_id)
+    return json.loads(body) if body is not None else None
+
+
+def optional_id(value):
+    return str(UUID(str(value))) if value is not None else None
+
+
+def scope_lines(record):
+    """Each assessed part is a mandatory part line, plus one mandatory workshop labor line; ids are stable per assessment."""
+    root = UUID(record['assessment_id'])
+    lines = [{'id': str(uuid5(root, f'part:{index}')), 'label': part.strip()[:160], 'kind': 'part',
+              'mandatory': True, 'part_reference': None} for index, part in enumerate(record['parts'])]
+    lines.append({'id': str(uuid5(root, 'labor')), 'label': LABOR, 'kind': 'labor', 'mandatory': True,
+                  'part_reference': None})
+    return lines
+
+
+def current_view(record, request, binding):
+    """One recorded assessment as Catalog and Pricing bind it, judged against Catalog's current request facts."""
+    assessor = record['assessor_id']
+    approver = optional_id(binding['approver_id'])
+    watch = optional_id(binding['watch_id'])
+    buyer = optional_id(request['buyer_id'])
+    qualified = optional_id(binding['assessor_id']) == assessor and record['claimant'] == assessor
+    scope_current = (request['id'] == binding['request_id'] == record['subject_id']
+                     and request['revision'] == record['request_revision'] == binding['request_revision']
+                     and watch == record['watch_id'])
+    assignment_current = scope_current and qualified
+    current = (assignment_current and record['state'] == 'assessed'
+               and record['capability_revision'] == request['revision']
+               and optional_id(request['brand_id']) == record['organization_id'])
+    lines = scope_lines(record)
+    return {'id': record['assessment_id'], 'revision': record['assessment_revision'],
+            'request_id': record['subject_id'], 'request_revision': record['request_revision'],
+            'organization_id': record['organization_id'], 'buyer_id': buyer, 'watch_id': record['watch_id'],
+            'status': record['feasibility'],
+            'current': current, 'qualified': qualified, 'assignment_current': assignment_current,
+            'assessor_id': assessor, 'assignment_revision': record['assignment_revision'],
+            'capability_revision': record['capability_revision'], 'approver_id': approver,
+            'approval_assignment_current': scope_current and approver is not None and approver not in (assessor, buyer),
+            'currency': 'USD', 'lines': lines, 'line_ids': [line['id'] for line in lines],
+            'technical_summary': record['limitations'].strip()[:2000]}
