@@ -118,7 +118,7 @@ async def catalog_page(request, organization, before):
 async def assessments(request, organization, before, wanted):
     """Open assessments in Catalog's order (newest first), over a bounded number of Catalog pages.
 
-    A feasible assessed request stays listed, because staff send its brand quote from it.
+    A feasible assessed request stays listed so staff can still open it to send its brand quote.
     Pricing keeps one open quote per request, so opening it again after sending never makes a second.
 
     Answers None when Catalog refuses this business, else (items, next position or None once every request was seen)."""
