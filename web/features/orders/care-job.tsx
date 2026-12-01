@@ -67,8 +67,9 @@ export function useCareJob(scope:string|null|undefined,orderId:string,kind:strin
   return usePageRead(care&&scope?careJobRead(scope,orderId):null);
 }
 
-/** The shop's diagnosis, said as the shop's own words, or nothing when it cannot be read. */
-export function CareDiagnosis({diagnosis,locale,className='bt-caption'}:{diagnosis:string|null|undefined;locale:'en'|'ar';className?:string}) {
+/** The shop's diagnosis, said as the shop's own words, or nothing when it cannot be read.
+ * In the buyer's workspace it reads as one of that page's notes. */
+export function CareDiagnosis({diagnosis,locale,note=false}:{diagnosis:string|null|undefined;locale:'en'|'ar';note?:boolean}) {
   if (!diagnosis) return null;
-  return <p className={className}>{words[locale].diagnosis}: <bdi>{diagnosis}</bdi></p>;
+  return <p className={note?'buyer-note':'bt-caption'}>{words[locale].diagnosis}: <bdi>{diagnosis}</bdi></p>;
 }
