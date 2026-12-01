@@ -3,6 +3,7 @@ import path from 'node:path';
 import { chromium, expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import en from '../../../features/brand-options/en.json';
 import ar from '../../../features/brand-options/ar.json';
+import { LISTS } from '../../../features/brand-options/lists';
 
 /*
  * The demo Personalize, served the demo brand exactly as the demo publishes it (demo/customization.json),
@@ -93,6 +94,9 @@ async function open(browser: Browser, baseURL: string | undefined, size: { width
 }
 
 const tab = (page: Page, name: string) => page.locator('.bo-categories:visible .bt-segmented').getByRole('radio', { name }).click();
+// The Finishing tab can hold more than one part (a case back engraving sits on the case), so a buyer picks the finishing part.
+const finishingPart = (page: Page, locale: 'en' | 'ar') =>
+  page.locator('.bo-part-row .bt-segmented').getByRole('radio', { name: LISTS[locale].parts.package, exact: true }).click();
 const total = (page: Page, where: 'showcase' | 'summary') => page.locator(`.bo-${where} .bo-total strong`);
 
 /** Picks the option, waits for the watch to draw it, and checks the drawn watch differs from every earlier look. */
@@ -159,6 +163,7 @@ for (const size of SIZES) for (const locale of LOCALES) {
       await tab(page, t.tabMaterial);
       await pickAndLook(page, page.locator('.bo-options .bo-option').first(), 'the polished steel case', seen);
       await tab(page, t.tabFinishing);
+      await finishingPart(page, locale);
       const options = page.locator('.bo-options .bo-option');
       await expect(options, 'the Finishing tab offers the demo brand\'s finishing packages').toHaveCount(Math.max(finishings.length, 2), { timeout: 20_000 });
       for (let index = 0; index < finishings.length; index++) {
@@ -176,6 +181,7 @@ for (const size of SIZES) for (const locale of LOCALES) {
       const page = await open(browser, baseURL, size, locale);
       const pick = async (name: string, index: number) => {
         await tab(page, name);
+        if (name === t.tabFinishing) await finishingPart(page, locale);
         const option = page.locator('.bo-options .bo-option').nth(index);
         await option.locator('.bo-option-head').click();
         await expect(option).toHaveAttribute('data-selected', 'true');
