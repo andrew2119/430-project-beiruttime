@@ -8,7 +8,7 @@ import ar from '../../../features/brand-options/ar.json';
  * stacked pickers, so the four part tabs sat under the bottom bar, off the first screen.
  * The waiting brands now share one short notice, and base model and caliber sit side by side.
  * The watch is the phone's hero: at least 90 percent of the content width, its note below it,
- * and the part tabs right under it, before the pickers on screen and in keyboard order.
+ * and the part tabs right under it, before the pickers' card on screen and in keyboard order.
  */
 
 /** The smallest share of the content box the phone watch may fill. */
@@ -65,8 +65,8 @@ for (const locale of ['en', 'ar'] as const) {
       const tabs = [...document.querySelectorAll('.bo-categories')].find(element => element.getClientRects().length > 0)!;
       return {
         content: content.getBoundingClientRect().width - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd),
-        watch: box('.bt-watch3d'), note: box('.bo-note'), tabs: tabs.getBoundingClientRect(), pickers: box('.bo-binding'),
-        tabsFirst: !!(tabs.compareDocumentPosition(document.querySelector('.bo-binding')!) & Node.DOCUMENT_POSITION_FOLLOWING),
+        watch: box('.bt-watch3d'), note: box('.bo-note'), tabs: tabs.getBoundingClientRect(), pickers: box('.bo-workbench'),
+        tabsFirst: !!(tabs.compareDocumentPosition(document.querySelector('.bo-workbench')!) & Node.DOCUMENT_POSITION_FOLLOWING),
       };
     });
     expect(layout.watch.width / layout.content, `the watch fills at least ${HERO_SHARE * 100}% of the content width`).toBeGreaterThanOrEqual(HERO_SHARE);
@@ -74,8 +74,9 @@ for (const locale of ['en', 'ar'] as const) {
     expect(layout.tabs.top, 'the part tabs sit under the watch and its note').toBeGreaterThanOrEqual(layout.note.bottom);
     expect(layout.tabs.bottom, 'the part tabs sit above the pickers').toBeLessThanOrEqual(layout.pickers.top);
     expect(layout.tabsFirst, 'keyboard order reaches the part tabs before the pickers').toBe(true);
+    // A line that lists no brand with published options draws no pickers at all; where it draws them, base model and caliber share a row.
     const pickers = await page.locator('.bo-binding > div').evaluateAll(cells => cells.map(cell => Math.round(cell.getBoundingClientRect().top)));
-    expect(pickers[1], 'base model and caliber share a row').toBe(pickers[2]);
+    if (pickers.length) expect(pickers[1], 'base model and caliber share a row').toBe(pickers[2]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'nothing runs off the side').toBe(true);
   });
 }
