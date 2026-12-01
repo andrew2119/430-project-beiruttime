@@ -251,6 +251,19 @@ test('a page body never plays an entrance on arrival: route changes are frequent
   assert.equal(entrances('.shop-content { animation: none; }').length,0);
 });
 
+// The frozen older sheet also hands its kept lengths to the live shared controls. Feature sheets style those every day,
+// so the checker flags them nowhere. Every other old class the sheet names is retired motion the checker must flag.
+const LIVE_CONTROLS=new Set(['ui-btn','ui-check-box','ui-check-glyph','ui-input','ui-menu-item','ui-menu-radio-item','ui-scroll-box','ui-select','ui-textarea']);
+const unflaggedOldNames=(names,isFlagged)=>[...names].filter(name=>!LIVE_CONTROLS.has(name) && !isFlagged(name));
+
+test('the old-name check fails when the checker forgets one old name the frozen sheet still holds', () => {
+  const before=new Set(['pg-modal','pg-row','ui-btn']);
+  const checker=name=>(inspectSource('web/styles/probe.css',`.${name} { opacity: 1; }`)['bt-motion-legacy']??0)>0;
+  assert.deepEqual(unflaggedOldNames(before,checker),[]);
+  const forgetful=name=>name!=='pg-row' && checker(name);
+  assert.deepEqual(unflaggedOldNames(before,forgetful),['pg-row']);
+});
+
 test('reduced motion is decided in one block: the old motion sheet keeps no reduced-motion block of its own', () => {
   const reducedBlocks=source=>[...source.matchAll(/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/g)].length;
   assert.equal(reducedBlocks(readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8')),0,`${LEGACY_MOTION_OWNER} holds a second reduced-motion block`);
@@ -272,8 +285,12 @@ test('reduced motion is decided in one block: the old motion sheet keeps no redu
   // inside the one block in bt-motion.css (and after it), in the frozen older sheet (its hash no longer matches),
   // and in another sheet this change edits.
   const flagged=(file,source)=>(inspectSource(file,source)['bt-motion-legacy']??0)>0;
-  const known=[...before].filter(name=>flagged('web/styles/probe.css',`.${name} { opacity: 1; }`));
-  assert.ok(known.length>=20,`the checker knows the old names (${known.length})`);
+  const probe=name=>flagged('web/styles/probe.css',`.${name} { opacity: 1; }`);
+  assert.ok(before.size>0,'the frozen older sheet at main names old classes');
+  assert.deepEqual(unflaggedOldNames(before,probe),[],'every old class the frozen sheet at main names is flagged, apart from the live controls');
+  for (const name of before) if (LIVE_CONTROLS.has(name)) assert.equal(probe(name),false,`${name} is a live control and stays usable`);
+  const known=[...before].filter(probe);
+  assert.ok(known.length>0,'the checker knows the old names');
   const legacy=readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8');
   const OTHER='web/features/discovery/styles.css';
   const other=readFileSync(join(ROOT,OTHER),'utf8');
