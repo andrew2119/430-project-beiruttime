@@ -251,18 +251,6 @@
       "bt-style-opaque": 1
     }
   },
-  "web/features/brand-options/view.tsx": {
-    "sha256": "9736aa2c23bb5da971680bab39ec49d3a2bf5abc4302e3f59893cd5f4471d236",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
-  "web/features/discovery/search-view.tsx": {
-    "sha256": "455d7f96bce6464986ec7f06036c2babc37ba1e9afb859ebdd250acf665b709a",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
   "web/features/identity/styles.css": {
     "sha256": "eeec448c26d567bba7d8252f8d2c77d3ec3458074c4ae16f80de84c4ebc5246c",
     "counts": {
