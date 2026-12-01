@@ -55,6 +55,8 @@ export function errorCopy(error: unknown, t: Copy) {
   if (error.code.startsWith('stale_') || error.code === 'idempotency_conflict') return t.stale;
   if (error.status >= 500) return t.unavailable;
   if (error.code.includes('reference')) return t.referenceError;
+  // The server's own words for an engraving it will not engrave.
+  if (error.code === 'invalid_engraving') return t.engravingRefused;
   if (error.status === 409 || error.status === 422) return t.invalid;
   return t.genericError;
 }
