@@ -2,6 +2,7 @@
   "title": "Buy now",
   "eyebrow": "Buy Now",
   "loading": "Checking current state…",
+  "waitingConnection": "The current state will show when the connection returns.",
   "unavailable": "A required service is unavailable. No reservation is confirmed.",
   "available": "Reserve it now and pay within the stated deadline",
   "reserved": "This watch is already reserved",

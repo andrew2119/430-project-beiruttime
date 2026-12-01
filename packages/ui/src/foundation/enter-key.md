@@ -37,7 +37,7 @@ export function TagEntry({ onAdd }: { onAdd: (tag: string) => void }) {
 
 ### Other exports
 
-- `isCommitEnter(event: ReactKeyboardEvent | KeyboardEvent): boolean`
+- `isCommitEnter(event: ReactKeyboardEvent \| KeyboardEvent): boolean`
 <!-- props:end -->
 
 ## Rules

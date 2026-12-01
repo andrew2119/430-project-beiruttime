@@ -129,7 +129,10 @@ for (const locale of ['en', 'ar'] as const) {
       expect([avatar.width, avatar.height]).toEqual([28, 28]);
       expect(px((await styleOf(identity.locator('.bt-profile-name'), 'font-size'))['font-size'])).toBe(12);
       expect(px((await styleOf(identity.locator('.bt-profile-detail'), 'font-size'))['font-size'])).toBe(10);
-      for (const button of await identity.locator('a, button').all()) {
+      // PR 413 raised the settings action to the small raised size; the theme options stay 28px.
+      const settings = (await identity.locator('.bt-profile-action').boundingBox())!;
+      expect([settings.width, settings.height]).toEqual([32, 32]);
+      for (const button of await identity.locator('.bt-theme-switch .bt-segment-item').all()) {
         const box = (await button.boundingBox())!;
         expect([box.width, box.height]).toEqual([28, 28]);
       }

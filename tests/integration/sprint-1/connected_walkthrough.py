@@ -870,6 +870,57 @@ class Walkthrough:
                     row['seller_type'] != 'private'):
                 raise RuntimeError('Publication does not match the reviewed draft, watch and revision')
 
+    def catalog_provider(self, provider):
+        """The address Catalog itself is configured to reach a provider at (native-v1.json)."""
+        config = json.loads((self.run_dir / 'native-v1.json').read_text())
+        return config['services']['catalog']['env'][provider.upper() + '_API_URL']
+
+    def verify_catalog_provider_routes(self, listings):
+        """Every provider read behind Catalog's public watch page is a route its owner serves.
+
+        Catalog folds any failed provider read into 'unavailable', so a route nobody serves reads
+        exactly like an outage. Each read Reads makes in services/catalog/modules/discovery/
+        dependencies.py is asked here directly, at Catalog's own configured address, for a real
+        published listing of each seller kind; a 404 fails, because the route must exist for it.
+        """
+        if self.backend != 'native':
+            return
+        for kind in ('private', 'dealer'):
+            row = next(item for item in listings if item['seller_type'] == kind)
+            detail = self.call('catalog', 'GET', '/v1/discovery/watches/' + row['id'])
+            reads = [
+                ('identity', '/v1/public/sellers/{seller_id}/facts', '/v1/public/sellers/' + detail['seller']['id'] + '/facts',
+                 {'watch_id': row['physical_watch_id'], 'listing_revision': detail['revision']}),
+                ('orders', '/v1/listings/{listing_id}/availability', '/v1/listings/' + row['id'] + '/availability', None),
+            ]
+            if kind == 'dealer':
+                reads.append(('identity', '/v1/businesses/{organization_id}',
+                              '/v1/businesses/' + detail['seller']['profile_id'], None))
+            for provider, route, path, params in reads:
+                response = httpx.get(self.catalog_provider(provider) + path, params=params, timeout=10)
+                self.evidence.append({'service': provider, 'method': 'GET', 'route': route, 'status': response.status_code})
+                if response.status_code == 404:
+                    raise RuntimeError(f'Catalog reads {provider} {route}, which {provider} does not serve '
+                                       f'for a published {kind} listing; the watch page would show it as an outage')
+
+    def verify_seller_facts(self, listings):
+        """Each published watch page states its seller's facts and an explicit inspection state.
+
+        Catalog composes them from Identity's public seller facts read
+        (packages/contracts-catalog/discovery/CURRENT_V2.md). The watch record comes from the same
+        read: with no recorded entries it is an empty record, never an unavailable one. This course
+        records no independent inspection, so a private watch reads pending, never unavailable.
+        """
+        for row in listings:
+            detail = self.call('catalog', 'GET', '/v1/discovery/watches/' + row['id'])
+            seller, status = detail['seller'], detail['assurance']['status']
+            missing = [name for name in ('joined_at', 'completed_sales', 'review_distribution') if seller.get(name) is None]
+            missing += [name for name in ('history', 'history_revision') if detail.get(name) is None]
+            if missing:
+                raise RuntimeError(f'A published {row["seller_type"]} watch page lacks its seller facts: ' + ', '.join(missing))
+            if row['seller_type'] == 'private' and status != 'pending':
+                raise RuntimeError(f'A private watch with no inspection reads {status}, not pending')
+
     def publication(self):
         for name in ['seller','dealer']:
             self.login(name)
@@ -907,6 +958,8 @@ class Walkthrough:
         self.state['listings']=listings
         discovery=self.call('catalog','GET','/v1/discovery/watches')
         assert discovery['items'] and all(item['demo'] for item in discovery['items'])
+        self.verify_catalog_provider_routes(listings)
+        self.verify_seller_facts(listings)
         self.save()
         print(f'{len(listings)} labeled sample listings published; auctions enter browse after scheduling.')
 

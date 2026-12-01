@@ -31,9 +31,6 @@
       "web/features/auction-policy/styles.css"
     ],
     "files": {
-      "packages/ui/src/header-tabs.tsx": {
-        "raw-button": 1
-      },
       "web/app/(browse)/watches/page.tsx": {
         "root-import": 1
       },
@@ -54,9 +51,6 @@
         "root-import": 1
       },
       "web/features/listing-editor/components.tsx": {
-        "root-import": 1
-      },
-      "web/features/listing-editor/dashboard.tsx": {
         "root-import": 1
       },
       "web/features/listing-editor/editor.tsx": {

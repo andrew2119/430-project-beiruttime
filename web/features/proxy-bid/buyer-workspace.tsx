@@ -13,6 +13,7 @@ import { ApiError } from '@/lib/api/client';
 import { usePageRead } from '@/lib/page-speed/read';
 import { inboxBase, inboxRead } from '@/features/inbox/reads';
 import { watchRead } from '@/features/discovery/reads';
+import { CareDiagnosis, careJobName, isCareJob, useCareJob, type CareKind } from '@/features/orders/care-job';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest,refreshSession,signInHref,useBuyerSession } from './session';
@@ -64,6 +65,11 @@ function WatchName({listingId,locale,linked=true}:{listingId:string;locale:'en'|
   const watch=usePageRead(watchRead(listingId));
   const name=watch.data?<bdi>{watch.data.title}</bdi>:watch.isError?(linked?t.viewWatch:t.watchUnavailable):<><Skeleton size="title"/><span className="bt-sr-only">{t.watchLoading}</span></>;
   return <h3 className="buyer-watch">{linked?<Link href={`/${locale}/watches/${encodeURIComponent(listingId)}`}>{name}</Link>:name}</h3>;
+}
+/** A care job, by its kind, its shop and the shop's diagnosis; it has no watch page to link to. */
+function CareJobName({orderId,kind,scope,locale}:{orderId:string;kind:CareKind;scope:string|null;locale:'en'|'ar'}) {
+  const job=useCareJob(scope,orderId,kind);
+  return <><h3 className="buyer-watch"><bdi>{careJobName(kind,job.data?.shop,locale)}</bdi></h3><CareDiagnosis diagnosis={job.data?.diagnosis} locale={locale} note/></>;
 }
 function Waiting({label}:{label:string}) {
   return <div role="status" aria-label={label}><RowSkeleton media="none"/><span className="bt-sr-only">{label}</span></div>;
@@ -150,7 +156,7 @@ export default function BuyerWorkspace() {
             <AnimatedList scopeKey={`reservations:${session.fingerprint}`} className="buyer-activity" items={data.reservations.items} getKey={reservation=>reservation.reservation_id} empty={<State headingLevel={3} title={t.emptyReservations} icon={ShoppingBag}/>}>
               {reservation=>{const href=`/${locale}/checkout/${encodeURIComponent(reservation.reservation_id)}`;return <article className="buyer-activity-row">
                 <div className="buyer-item-head"><StatusChip hue="orange">{t[reservation.state]}</StatusChip>{reservation.is_demo&&<StatusChip>{t.demo}</StatusChip>}</div>
-                <WatchName listingId={reservation.listing_id} locale={locale}/>
+                {isCareJob(reservation.order_kind)?<CareJobName orderId={reservation.reservation_id} kind={reservation.order_kind} scope={session.fingerprint} locale={locale}/>:<WatchName listingId={reservation.listing_id} locale={locale}/>}
                 <p>{reservation.total_minor===null?t.unknownTotal:money(reservation.total_minor,reservation.currency)}</p>
                 <p className="buyer-note">{reservation.expires_at?<>{t.expires} {date(reservation.expires_at)}</>:t.unknownExpiry}</p>
                 <div className="proxy-actions">{reservation.payment_available?<ButtonLink raised href={href}>{t.payNow}</ButtonLink>:<ButtonLink raised variant="outline" href={href}>{t.reviewReservation}</ButtonLink>}</div>
