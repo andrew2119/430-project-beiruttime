@@ -13,7 +13,7 @@ function settled(view:CrossfadeView,next:Locale):Promise<void>{
   return new Promise(resolve=>{
     const done=()=>{view.clearTimeout(timer);view.removeEventListener(LOCALE_SETTLED,hear);resolve();};
     const hear=(event:Event)=>{if((event as CustomEvent<Locale>).detail===next)done();};
-    const timer=view.setTimeout(done,SETTLE_LIMIT);
+    const timer=view.setTimeout(()=>{(globalThis as unknown as {__btDiag?:unknown[]}).__btDiag?.push({k:'settle-timer',t:Math.round(performance.now())});done();},SETTLE_LIMIT);
     view.addEventListener(LOCALE_SETTLED,hear);
   });
 }
@@ -37,6 +37,7 @@ function holdScroll(next:Locale,view:CrossfadeView):void{
   for(const act of acts)view.document.addEventListener(act,reader,{capture:true,passive:true});
   void settled(view,next).then(()=>{
     for(const act of acts)view.document.removeEventListener(act,reader,{capture:true});
+    (globalThis as unknown as {__btDiag?:unknown[]}).__btDiag?.push({k:'restore',t:Math.round(performance.now()),want:top,top:main.scrollTop,reach:main.scrollHeight-main.clientHeight,moved});
     if(!moved&&main.isConnected&&main.scrollTop!==top)main.scrollTo({top,behavior:'instant'});
   });
 }

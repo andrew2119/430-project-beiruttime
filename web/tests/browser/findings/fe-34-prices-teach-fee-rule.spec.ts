@@ -242,3 +242,31 @@ for(const locale of ['en','ar'] as const)for(const [size,viewport] of [['1440',{
   await info.attach(name,{path:file,contentType:'image/png'});
  });
 }
+
+// Diagnostic only, not for main: where the Show more press goes while the watch list is still opening.
+test.describe('diagnostic show more', () => {
+ for (const [name, slow, wait, rounds] of [['old steps, slowed opening', true, false, 4], ['old steps', false, false, 16], ['waits for the opening, slowed opening', true, true, 4]] as const) {
+  for (let round = 0; round < rounds; round++) test(`diagnostic show more: ${name} round ${round}`, async ({page}) => {
+   const seen = await serve(page, true, (key, address) => {
+    if (key === `GET ${api}/pricing/v1/quotes`) return {body: {items: [], total: 0, page: 1, page_size: 20}};
+    if (key !== `GET ${api}/catalog/v1/discovery/watches`) return undefined;
+    return address.searchParams.get('cursor') ? {status: 422, body: {error: {code: 'invalid_cursor', request_id: 'finding-test'}}}
+     : {body: {items: [published], next_cursor: 'old-page', server_time: '2026-11-28T10:00:00Z'}};
+   });
+   await openAtRest(page, '/en/prices');
+   if (slow) await page.addStyleTag({content: '.bt-fold{transition-duration:1500ms!important}'});
+   await page.evaluate(() => {
+    const d: unknown[] = []; (window as unknown as {__btDiag: unknown[]}).__btDiag = d;
+    addEventListener('pointerdown', e => { const b = document.evaluate("//button[normalize-space()='Show more']", document, null, 9, null).singleNodeValue as HTMLElement | null; const r = b?.getBoundingClientRect(); const fc = b?.closest('.bt-fold-content'); d.push({k: 'down', t: Math.round(performance.now()), x: e.clientX, y: e.clientY, hit: (e.target as Element).tagName + '.' + (e.target as Element).className, btnTop: r && Math.round(r.top), btnBottom: r && Math.round(r.bottom), foldScroll: fc?.scrollTop, foldH: fc?.clientHeight}); }, true);
+    addEventListener('click', e => d.push({k: 'click', t: Math.round(performance.now()), hit: (e.target as Element).tagName + '.' + (e.target as Element).className}), true);
+   });
+   await page.getByRole('button', {name: en.chooseWatch, exact: true}).click();
+   if (wait) await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => undefined))));
+   await page.getByRole('button', {name: en.showMore, exact: true}).click();
+   await page.waitForTimeout(1500);
+   const cursors = seen.filter(item => item.address.pathname === `${api}/catalog/v1/discovery/watches`).map(item => item.address.searchParams.get('cursor'));
+   console.log(`DIAG show more ${name} round ${round} cursors=${JSON.stringify(cursors)} ${JSON.stringify(await page.evaluate(() => (window as unknown as {__btDiag: unknown[]}).__btDiag))}`);
+   expect(cursors).toEqual([null, 'old-page', null]);
+  });
+ }
+});

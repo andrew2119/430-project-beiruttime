@@ -84,3 +84,38 @@ test.describe('reduced motion', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-bt-theme-transition', '');
   });
 });
+
+// Diagnostic only, not for main: the page's scroll and height through a language-only change.
+for (let round = 0; round < 20; round++) test(`diagnostic language scroll round ${round}`, async ({ page, browserName }) => {
+  test.skip(browserName !== 'webkit', 'diagnostic for the engine that fails');
+  await page.addInitScript(() => {
+    const d: unknown[] = []; (window as unknown as { __btDiag: unknown[] }).__btDiag = d;
+    let last = '';
+    const look = (k: string) => { const m = document.querySelector('main'); if (!m) return; const now = `${m.scrollTop}/${m.scrollHeight - m.clientHeight}`; if (k === 'f' && now === last) return; last = now; d.push({ k, t: Math.round(performance.now()), top: m.scrollTop, reach: m.scrollHeight - m.clientHeight, lang: document.documentElement.lang, fade: document.documentElement.hasAttribute('data-bt-theme-transition') }); };
+    const beat = () => { look('f'); requestAnimationFrame(beat); }; requestAnimationFrame(beat);
+    addEventListener('bt:locale-settled', e => look(`settled:${(e as CustomEvent).detail}`));
+    addEventListener('keydown', () => look('key'), true);
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/en/watches');
+  let room = -1;
+  await expect.poll(async () => {
+    const now = await page.locator('main').evaluate(node => node.scrollHeight - node.clientHeight);
+    const settled = now > 0 && now === room;
+    room = now;
+    return settled;
+  }).toBe(true);
+  await page.locator('main').evaluate(node => node.scrollTo({ top: 200, behavior: 'instant' }));
+  const before = await page.locator('main').evaluate(node => node.scrollTop);
+  const language = page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' });
+  await language.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/ar\/watches$/);
+  await expect(page.locator('main h1')).not.toBeFocused();
+  await expect(page.locator('.bt-shell-rail').getByRole('button', { name: 'English' })).toBeFocused();
+  const after = await page.locator('main').evaluate(node => ({ top: node.scrollTop, reach: node.scrollHeight - node.clientHeight, t: Math.round(performance.now()) }));
+  await page.waitForTimeout(2500);
+  const late = await page.locator('main').evaluate(node => ({ top: node.scrollTop, reach: node.scrollHeight - node.clientHeight }));
+  console.log(`DIAG language round ${round} before=${before} read=${JSON.stringify(after)} late=${JSON.stringify(late)} ${JSON.stringify(await page.evaluate(() => (window as unknown as { __btDiag: unknown[] }).__btDiag))}`);
+  expect(after.top).toBeCloseTo(Math.min(before, after.reach), -1);
+});
