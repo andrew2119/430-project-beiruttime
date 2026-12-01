@@ -56,10 +56,11 @@
   to { opacity: 1; transform: none; }
 }
 /* The placeholder breathes between two flat tones; the light tone keeps most
-   of the muted ground and mixes toward the card, so it reads in every theme. */
+   of the muted ground and mixes toward the card, so it reads in every theme.
+   The light tone is its own layer that fades in and out, so each frame only composites. */
 @keyframes bt-placeholder-pulse {
-  0%, 100% { background-color: var(--bt-muted); }
-  50% { background-color: color-mix(in oklab, var(--bt-muted) 65%, var(--bt-card)); }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 @keyframes bt-icon-greet {
   0% { transform: none; }
@@ -215,7 +216,8 @@
   :where(:where(.bt-image-pixels, .bt-image-placeholder)) { transition: opacity var(--bt-motion-image) var(--bt-ease-out); }
   :where(.bt-image-pixels[data-instant], .bt-image-placeholder[data-instant]) { transition: none; }
   :where(.bt-row-motion[data-enter] .bt-image-pixels[data-instant], .bt-row-motion[data-enter] .bt-image-placeholder[data-instant]) { transition: opacity var(--bt-motion-image) var(--bt-ease-soft); }
-  :where(:where(.bt-placeholder)) { background: var(--bt-muted); animation: bt-placeholder-pulse var(--bt-motion-pulse) var(--bt-ease-standard) infinite; }
+  :where(:where(.bt-placeholder)) { position: relative; background: var(--bt-muted); }
+  :where(:where(.bt-placeholder))::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in oklab, var(--bt-muted) 65%, var(--bt-card)); opacity: 0; animation: bt-placeholder-pulse var(--bt-motion-pulse) var(--bt-ease-standard) infinite; }
 
   :where(:where(.bt-nav-icon)[data-motion="greet"]) { --bt-icon-frame: bt-icon-greet; }
   :where(:where(.bt-nav-icon)[data-motion="notice"]) { --bt-icon-frame: bt-icon-notice; }
@@ -274,7 +276,7 @@
      keeps its resting lift on hover, so the hover rise lands at once, and a
      press still sinks it. */
   :where(.bt-image-pixels, .bt-image-placeholder, .bt-segment-thumb, .bt-fold) { transition: none; }
-  :where(.bt-placeholder) { animation: none; }
+  :where(.bt-placeholder)::after { animation: none; }
   :where(.bt-pressable, .bt-icon-press:active svg) { transform: none; }
   :where(.bt-nav-icon:not([data-motion="wind"][data-pending]) .bt-nav-glyph) { animation: none; transform: none; opacity: 1; }
   :where(.bt-nav-icon)::before { transition: none; }

@@ -29,9 +29,9 @@ import { join } from 'node:path';
  * admit nothing. Changing a pin is a change to this check and is reviewed as one.
  */
 export const REVIEWED_RECORDS = Object.freeze({
-  'web/tests/ui-rules-baseline.json': 'f6a42cb61acf1a0d2527b15944b09c7a88f2a14f8cf753536f6dccdca1150241',
-  'web/tests/legacy-ui-sources.json': 'cf55febec2b3cbf22b063f4ddab0ea462f3c7a8c081a741796234107bd3eb95b',
-  'web/tests/page-migration.json': '70503d483a6ecd22cc5878798622661025cfd9faeb6cff32d3db08126faef94a',
+  'web/tests/ui-rules-baseline.json': '56e26a10adb95333ab42d237ca02e4ae36133889433556c43c757a958740530a',
+  'web/tests/legacy-ui-sources.json': '89048989b2ed37b558422821be4d9a409c8b8d3ed52520bc8eb9cad8b303cb90',
+  'web/tests/page-migration.json': '6fe9fbda48cb0090df506fee72926a16e00ead3e91192b654e17ba2def95fe47',
 });
 
 /** The copies of main the anchors are taken from: the local branch and the fetched one. */

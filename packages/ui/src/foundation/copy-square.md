@@ -58,8 +58,8 @@ export function CopyLink({ href }: { href: string }) {
 
 ### Other exports
 
-- `COPIED_HOLD_MS`: `1400`
 - `copyText(value: string): Promise<boolean>`
+- `COPIED_HOLD_MS`: `1400`
 - Types: `CopySquareProps`
 <!-- props:end -->
 
