@@ -17,6 +17,7 @@ link it.
 import argparse
 import asyncio
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,11 +37,14 @@ from .retained_money import retained_money
 SAMPLE_SET = 'demo'
 PRICE_MINOR = 35000
 LOCK = 'demo-purchase'
-# The release is posted by the journal's own rule, so the books match what the seller's views read.
-entries = Module(
-    id='L13.journal', root=Path(__file__).resolve().parents[1] / 'modules' / 'journal',
-    routes=(), migrations=(), authorization=None, fixtures={}, hooks={}, workers=(),
-).load('movements.py:entries')
+
+
+def entries(row) -> list:
+    """The release is posted by the journal's own rule, so the books match what the seller's views read."""
+    return Module(
+        id='L13.journal', root=Path(os.environ.get('BT_MODULES_PATH', '/app/modules')) / 'journal',
+        routes=(), migrations=(), authorization=None, fixtures={}, hooks={}, workers=(),
+    ).load('movements.py:entries')(row)
 
 
 class Refused(Exception):
