@@ -118,6 +118,9 @@ async def catalog_page(request, organization, before):
 async def assessments(request, organization, before, wanted):
     """Open assessments in Catalog's order (newest first), over a bounded number of Catalog pages.
 
+    A feasible assessed request stays listed, because staff send its brand quote from it.
+    Pricing keeps one open quote per request, so opening it again after sending never makes a second.
+
     Answers None when Catalog refuses this business, else (items, next position or None once every request was seen)."""
     found = []
     for _ in range(CATALOG_SCANS):
@@ -131,8 +134,10 @@ async def assessments(request, organization, before, wanted):
         records = {row['subject_id']: json.loads(row['body']) for row in rows}
         for index, item in enumerate(items):
             before = item['id']
-            state = status(item, records.get(item['id']))
-            if state == 'assessed':
+            record = records.get(item['id'])
+            state = status(item, record)
+            # Only an assessment with no quote to send leaves the list.
+            if state == 'assessed' and record.get('feasibility') != 'feasible':
                 continue
             found.append({'kind': 'assessment', 'id': item['id'], 'reference': item['id'], 'status': state, 'date': item['created_at']})
             if len(found) == wanted:
