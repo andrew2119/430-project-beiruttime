@@ -102,7 +102,8 @@ for(const {locale,theme} of PREFERENCES){
   await chooseTheme(context,baseURL!,theme);
   await serve(page);
   await page.goto(`/${locale}/buyer/auctions/${WATCH}`);
-  const lead=page.locator('.bt-page-header .hx-lead'),back=lead.locator('a.bt-back-control');
+  // In main: while the page streams, React keeps a hidden copy outside main until it reveals it.
+  const lead=page.locator('main .bt-page-header .hx-lead'),back=lead.locator('a.bt-back-control');
   // The same back control as Settings, the watch page and the listing editor: an arrow and the place, read aloud as "Back to" it.
   await expect(back).toHaveText(t.workspace);
   await expect(back).toHaveAccessibleName(BACK[locale]);

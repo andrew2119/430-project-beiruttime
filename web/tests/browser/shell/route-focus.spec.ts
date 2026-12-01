@@ -41,6 +41,14 @@ for (const locale of ['en', 'ar'] as const) {
 test('a language-only change keeps focus on the language row and the scroll where it was', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/en/watches');
+  // The watches must have filled the page first: its scroll room holds still between two looks.
+  let room = -1;
+  await expect.poll(async () => {
+    const now = await page.locator('main').evaluate(node => node.scrollHeight - node.clientHeight);
+    const settled = now > 0 && now === room;
+    room = now;
+    return settled;
+  }).toBe(true);
   await page.locator('main').evaluate(node => node.scrollTo({ top: 200, behavior: 'instant' }));
   const before = await page.locator('main').evaluate(node => node.scrollTop);
   const language = page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' });

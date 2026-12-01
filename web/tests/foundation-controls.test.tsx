@@ -155,7 +155,7 @@ describe('the one button: raised for every action, flat only where it asks', () 
     expect(css).toMatch(/@media \(pointer: coarse\) \{\n(?: {4}.*\n)* {4}:where\(\.bt-button:not\(\[data-raised\]\)\) \{ min-inline-size: var\(--bt-hit-target\); min-block-size: var\(--bt-hit-target\); \}/);
   });
   it('turns the browser tap flash off once for every element', () => {
-    const base = readFileSync(new URL('../styles/foundation.css',import.meta.url),'utf8');
+    const base = readFileSync(new URL('../styles/base.css',import.meta.url),'utf8');
     expect(base).toContain('html, *, ::before, ::after { -webkit-tap-highlight-color: transparent; }');
   });
 });

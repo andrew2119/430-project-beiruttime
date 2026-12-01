@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useCallback, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { markMotionInput } from '../motion-tokens';
+import { inlineStartShift, readsRtl } from '../inline-start';
 import { cn } from '../utils';
 import { nextChoice } from './choice';
 import { formatNumber } from './numbers';
@@ -67,8 +68,11 @@ function place(row: HTMLElement, glide: boolean) {
   row.toggleAttribute('data-placing', still);
   row.toggleAttribute('data-measured', Boolean(active));
   const vertical = isVertical(row);
+  const rtl = !vertical && readsRtl(row);
   const length = active ? (vertical ? active.offsetHeight : active.offsetWidth) : 0;
-  const at = active ? (vertical ? active.offsetTop : active.offsetLeft) : 0;
+  const at = active ? (vertical ? active.offsetTop : inlineStartShift(active, row, rtl)) : 0;
+  // The thumb hangs from the row's inline-start side, so a size glide scales from that edge: the right one when the row reads right to left.
+  if (!vertical) thumb.style.transformOrigin = rtl ? '100% 50%' : '';
   if (active && !still && fromLength > 0 && length > 0 && fromLength !== length) {
     row.setAttribute('data-placing', '');
     if (vertical) thumb.style.minHeight = `${length}px`; else thumb.style.width = `${length}px`;
