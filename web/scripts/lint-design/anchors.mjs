@@ -31,7 +31,7 @@ import { join } from 'node:path';
 export const REVIEWED_RECORDS = Object.freeze({
   'web/tests/ui-rules-baseline.json': '7faa141c17e2ef53f14a5ca1ede4facfb858825d10e0c1f3caed150ac83b42af',
   'web/tests/legacy-ui-sources.json': 'cf55febec2b3cbf22b063f4ddab0ea462f3c7a8c081a741796234107bd3eb95b',
-  'web/tests/page-migration.json': '965e045043743d513424c073b97f8f0b62dffd248aca4058e988094d842d60cc',
+  'web/tests/page-migration.json': '2697f230df5937a71c18a65dccc64a1a66ad1987388bd2c9f6314a84c52def17',
 });
 
 /** The copies of main the anchors are taken from: the local branch and the fetched one. */
