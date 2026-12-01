@@ -1,5 +1,6 @@
 'use client';
 import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useLocale } from '@/shell/locale-context';
 import { businessLabel } from '@/shell/business-name';
 import { Gem, Tag, Wrench } from 'lucide-react';
@@ -42,6 +43,11 @@ function organizationInUrl(){
  if(typeof window==='undefined')return '';const value=new URLSearchParams(window.location.search).get('organization_id')??'';
  return validReference(value)?value:'';
 }
+/** The business the page was opened with, read from the router's address. Following a link inside the app
+ * renders the new page before the browser's own address changes, so the window still shows the old page then. */
+function organizationOpened(params:{get:(name:string)=>string|null}|null){
+ const value=params?.get('organization_id')??'';return validReference(value)?value:'';
+}
 /** Where sign-in brings the person back to: the page, what it was opened with and the business chosen by now. */
 export function returnPath(path:string,query:string){
  const search=new URLSearchParams(query),organization=organizationInUrl();if(organization)search.set('organization_id',organization);
@@ -65,7 +71,7 @@ export function QuoteFailure({error,retry,write=false}:{error:unknown;retry?:()=
  return <State kind="error" title={title} body={body}>{retry&&!invalid&&!denied&&<Retry onRetry={retry}/>}</State>;
 }
 export function useQuoteScope(){
- const session=useSession();const [saved,setOrganizationState]=useState(organizationInUrl);
+ const session=useSession(),opened=organizationOpened(useSearchParams());const [saved,setOrganizationState]=useState(opened);
  // A saved link can name a business the signed-in person does not belong to; they get their own view.
  const organization=saved&&session&&!session.principal.organizations?.includes(saved)?'':saved;
  const setOrganization=(value:string)=>{const url=new URL(window.location.href);if(value)url.searchParams.set('organization_id',value);else url.searchParams.delete('organization_id');window.history.replaceState(window.history.state,'',url);setOrganizationState(value);};
