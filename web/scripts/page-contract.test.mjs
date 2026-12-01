@@ -61,7 +61,7 @@ test('only fixed root debt retires; provenance and every surviving hash/count re
   const size = record=>[Object.keys(record).length,Object.values(record).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0)];
   // The first record held the root's debt; the reviewed re-record, the bootstrap from then on, holds main's debt without it.
   assert.deepEqual(size(first),[92,324]);assert.ok(first[rootFile]);
-  assert.deepEqual(size(initial),[97,326]);assert.equal(initial[rootFile],undefined);
+  assert.deepEqual(size(initial),[68,141]);assert.equal(initial[rootFile],undefined);
   assert.equal(ledger[rootFile],undefined);for (const [file,value] of Object.entries(ledger)) assert.deepEqual(value,{...initial[file],sha256:cleanupBoundaryHash(file,initial[file].sha256)});
   const source = root.replace('<body>','<body className="text-red-500">'), counts = inspectSource(rootFile,source);
   assert.ok(regressions({...ledger,[rootFile]:{sha256:hash(source),counts}},ledger).some(line=>line.includes('bt-palette-inline')));

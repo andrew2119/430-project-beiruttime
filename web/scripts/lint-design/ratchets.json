@@ -52,9 +52,6 @@
       "web/features/listing-editor/components.tsx": {
         "root-import": 1
       },
-      "web/features/listing-editor/dashboard.tsx": {
-        "root-import": 1
-      },
       "web/features/listing-editor/editor.tsx": {
         "root-import": 1
       },

@@ -7,7 +7,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 // The shared package is part of the same interface and follows the same lint bar.
 export default defineConfig([
   ...[...next, ...ts].map(config => ({ ...config, basePath: root })),
-  globalIgnores(['**/.next/**', '**/next-env.d.ts', '**/registry.generated.ts']),
+  // The page-size test's scratch folders come and go while lint walks the tree.
+  globalIgnores(['**/.next/**', '**/next-env.d.ts', '**/registry.generated.ts', '**/.size-probe-*/**']),
   {
     basePath: root,
     settings: { next: { rootDir: `${root}web/` } },
