@@ -76,6 +76,11 @@ describe('brand decision availability and private scope',()=>{
   it('provides honest recovery when current rules could not load',()=>{
     state.rules={error:new ApiError(503,'unavailable','')};expect(render()).toContain(en.ruleError);
   });
+  // Regression (inbox 172, 3): the Arabic decision page showed each choice's revision in Latin digits ("· 1").
+  it('writes each chosen option revision in Arabic digits on the Arabic decision page',()=>{
+    state.locale='ar';const scope=render().match(/<dl class="bd-scope"[\s\S]*?<\/dl>/)?.[0]??'';
+    expect(scope).toContain('١');expect(scope).not.toMatch(/[0-9]/);
+  });
   it('renders unavailable prerequisites and rule errors in Arabic',()=>{
     state.locale='ar';state.rules={error:new ApiError(503,'unavailable','')};const html=render();expect(html).toContain(ar.prerequisitesUnavailable);expect(html).toContain(ar.ruleError);
   });
