@@ -6,6 +6,8 @@ const seller: SampleSeat = { set: 'demo', role: 'seller' };
 const staff: SampleSeat = { set: 'demo', role: 'staff' };
 const operator: SampleSeat = { set: 'demo', role: 'operator' };
 const rival: SampleSeat = { set: 'demo', role: 'rival' };
+// The demo brand's approver, Rami Haddad: a different person from the sample staff, who assesses the request.
+const approver: SampleSeat = { set: 'demo', role: 'approver' };
 
 /** The "How to try it" tour, in story order: one step per screen. */
 export const tourSteps: readonly LabStep[] = [
@@ -219,6 +221,46 @@ export const tourSteps: readonly LabStep[] = [
     done: { kind: 'route', path: '/settings' },
   },
   {
+    id: 'buyer-sends-brand-request',
+    title: { en: 'Send the personal order to the brand', ar: 'أرسل الطلب الشخصي إلى العلامة التجارية' },
+    line: { en: 'As the buyer, open your custom requests. Press Give private consent for this request, choose a made-up text file that starts with DEMO: and press Agree. Back on the request, press Review your choices, then Send the reviewed request. Under Link your watch, choose a watch you bought here and press Link this watch. You should see Submitted for assessment and Linked.', ar: 'بصفتك المشتري، افتح طلباتك الخاصة. اضغط «امنح موافقتك الخاصة لهذا الطلب»، واختر ملفًا نصيًا مختلَقًا يبدأ بـ DEMO: ثم اضغط «أوافق». بعد العودة إلى الطلب اضغط «مراجعة اختياراتك» ثم «إرسال الطلب بعد مراجعته». وتحت «اربط ساعتك» اختر ساعة اشتريتها هنا واضغط «اربط هذه الساعة». سترى «تم الإرسال للمراجعة» و«تم الربط».' },
+    sample: buyer,
+    path: '/custom-requests',
+    done: { kind: 'route', path: '/custom-requests' },
+  },
+  {
+    id: 'staff-chooses-brand-people',
+    title: { en: 'Choose who handles the request', ar: 'اختر من يتولى الطلب' },
+    line: { en: 'As the shop staff, open Customization decisions and the buyer’s request. Under Who handles this request, choose Elie Daher for Assesses the request, Rami Haddad for Approves the work, Nadim Azar for Checks the quality and Elie Daher for Steps in if something goes wrong, then press Save these people. You should see Saved.', ar: 'بصفتك موظف المتجر، افتح «قرارات التخصيص» ثم طلب المشتري. تحت «من يتولى هذا الطلب» اختر Elie Daher لـ«يقيّم الطلب»، وRami Haddad لـ«يوافق على العمل»، وNadim Azar لـ«يتحقق من الجودة»، وElie Daher لـ«يتدخل إن حدث خطأ»، ثم اضغط «احفظ هؤلاء الأشخاص». سترى «تم الحفظ».' },
+    sample: staff,
+    path: '/business/customizations',
+    done: { kind: 'route', path: '/business/customizations' },
+  },
+  {
+    id: 'staff-assesses-brand-request',
+    title: { en: 'Assess the request', ar: 'قيّم الطلب' },
+    line: { en: 'As the shop staff, open Official care. Under Business jobs, press Open assessment on the brand request, then Claim request. Choose Feasible, fill in Technical limitations and Lead-time basis, and press Record assessment. You should see Recorded.', ar: 'بصفتك موظف المتجر، افتح «العناية الرسمية». تحت «أعمال المنشأة» اضغط «فتح التقييم» على طلب العلامة التجارية، ثم «تولّي الطلب». اختر «قابل للتنفيذ»، واملأ «القيود الفنية» و«أساس مدة التنفيذ»، ثم اضغط «تسجيل التقييم». سترى «تم التسجيل».' },
+    sample: staff,
+    path: '/services',
+    done: { kind: 'route', path: '/services' },
+  },
+  {
+    id: 'staff-sends-brand-quote',
+    title: { en: 'Send the quote', ar: 'أرسل عرض السعر' },
+    line: { en: 'As the shop staff, press Send a quote on the recorded assessment. On Brand quotes, fill in each price and the lead time and press Send a quote. You should see Quote saved.', ar: 'بصفتك موظف المتجر، اضغط «إرسال عرض سعر» على التقييم المسجّل. في «عروض العلامة» املأ كل سعر ومدة التنفيذ، ثم اضغط «إرسال عرض سعر». سترى «حُفظ عرض السعر».' },
+    sample: staff,
+    path: '/services',
+    done: { kind: 'route', path: '/brand-quotes' },
+  },
+  {
+    id: 'buyer-accepts-brand-quote',
+    title: { en: 'Accept the brand quote', ar: 'اقبل عرض سعر العلامة التجارية' },
+    line: { en: 'As the buyer, open Brand quotes with Acting as set to Personal. On the brand’s quote, tick I accept only these selected current lines, the exact total and the displayed terms, and the assessment fee box if it shows, then press Accept exact lines and terms. You should see Accepted.', ar: 'بصفتك المشتري، افتح «عروض العلامة» مع «التصرف باسم» على «شخصي». على عرض سعر العلامة التجارية علّم «أقبل هذه البنود الحالية المختارة فقط والمجموع الدقيق والشروط المعروضة.»، وخانة رسم الفحص إن ظهرت، ثم اضغط «قبول البنود والشروط الدقيقة». سترى «مقبول».' },
+    sample: buyer,
+    path: '/brand-quotes',
+    done: { kind: 'route', path: '/brand-quotes' },
+  },
+  {
     id: 'operator-issues-brand-grant',
     title: { en: 'Issue the brand approval grant', ar: 'أصدر إذن موافقة العلامة التجارية' },
     line: { en: 'As the operator, open Brand approvals, review the brand quote the buyer accepted and press Issue grant. You should see Grant issued; an operator who is the buyer, the assessor or the approver is told another operator must review it.', ar: 'بصفتك المشرف، افتح «موافقات العلامات التجارية»، وراجع عرض السعر الذي قبله المشتري، ثم اضغط «أصدر الإذن». سترى «تم إصدار الإذن»؛ أما المشرف الذي هو المشتري أو المقيّم أو المعتمِد فيُبلَّغ بأن مشرفًا آخر يجب أن يراجعه.' },
@@ -229,8 +271,8 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'brand-approves-request',
     title: { en: 'Approve or reject as the brand', ar: 'وافق أو ارفض بصفتك العلامة التجارية' },
-    line: { en: 'As the shop staff, open the brand’s personalization requests, read the request with its grant and press Approve current scope or Reject current scope with a reason. You should see the decision recorded.', ar: 'بصفتك موظف المتجر، افتح طلبات التخصيص لدى العلامة التجارية، واقرأ الطلب مع إذنه، ثم اضغط «الموافقة على النطاق الحالي» أو «رفض النطاق الحالي» مع ذكر السبب. سترى أن القرار سُجّل.' },
-    sample: staff,
+    line: { en: 'As the brand approver, open Customization decisions, read the request with its grant, write a Decision reason and press Approve current scope or Reject current scope. You should see the decision recorded.', ar: 'بصفتك معتمِد العلامة التجارية، افتح «قرارات التخصيص»، واقرأ الطلب مع إذنه، واكتب «سبب القرار» ثم اضغط «الموافقة على النطاق الحالي» أو «رفض النطاق الحالي». سترى أن القرار سُجّل.' },
+    sample: approver,
     path: '/business/customizations',
     done: { kind: 'route', path: '/business/customizations' },
   },
@@ -256,7 +298,7 @@ export const reviewItems: readonly ReviewItem[] = [
   { id: 'offer-declined', title: { en: 'Offer declined', ar: 'العرض مرفوض' }, line: { en: 'The dealer declined, or the offer was below the private minimum.', ar: 'رفض التاجر العرض، أو كان العرض أقل من الحد الأدنى الخاص.' }, sample: buyer, path: '/offers' },
   { id: 'dealer-offers', title: { en: 'Dealer’s offers', ar: 'عروض التاجر' }, line: { en: 'The shop’s list of offers to answer.', ar: 'قائمة العروض التي على المتجر الرد عليها.' }, sample: staff, path: '/offers' },
   { id: 'personalize-saved', title: { en: 'Personalized and saved', ar: 'تخصيص محفوظ' }, line: { en: 'Chosen options with their price, saved privately.', ar: 'خيارات مختارة مع سعرها، محفوظة بشكل خاص.' }, sample: buyer, path: '/customize' },
-  { id: 'personalize-requests', title: { en: 'Personalization requests', ar: 'طلبات التخصيص' }, line: { en: 'The brand’s list of personalization requests.', ar: 'قائمة طلبات التخصيص لدى العلامة التجارية.' }, sample: staff, path: '/business/customizations' },
+  { id: 'personalize-requests', title: { en: 'Customization decisions', ar: 'قرارات التخصيص' }, line: { en: 'The brand’s list of customization requests to decide.', ar: 'قائمة طلبات التخصيص التي على العلامة التجارية البتّ فيها.' }, sample: staff, path: '/business/customizations' },
   { id: 'job-work', title: { en: 'Job in progress', ar: 'عمل قيد التنفيذ' }, line: { en: 'The shop’s work list with a job in progress.', ar: 'قائمة أعمال المتجر مع عمل قيد التنفيذ.' }, sample: staff, path: '/business/work' },
   { id: 'job-quality', title: { en: 'Check by another staff member', ar: 'الفحص من موظف آخر' }, line: { en: 'The staff member who recorded the work is told another staff member must check it.', ar: 'يُبلَّغ الموظف الذي سجّل العمل بأن موظفًا آخر يجب أن يفحصه.' }, sample: staff, path: '/business/quality' },
   { id: 'job-changes', title: { en: 'Change requests', ar: 'طلبات التعديل' }, line: { en: 'Changes the buyer asked for on a job.', ar: 'التعديلات التي طلبها المشتري على عمل.' }, sample: staff, path: '/business/job-changes' },

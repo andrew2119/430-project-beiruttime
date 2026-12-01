@@ -1264,7 +1264,8 @@ async def test_the_sign_in_owner_check_tells_owned_foreign_stale_and_missing(dat
         async with owner_connection(database_owner_url) as conn:
             async with conn.transaction():
                 return {(sample_set, role): await demo_seed.account_owner(conn, sample_set, role)
-                        for sample_set in demo_seed.SETS for role in demo_seed.SIGN_IN_ROLES}
+                        for sample_set in demo_seed.SETS for role in demo_seed.SIGN_IN_ROLES
+                        if role in demo_seed.ROLES or sample_set == "demo"}
 
     assert set((await owners()).values()) == {"missing"}
     buyer, rival = demo_seed.account("demo", "buyer"), demo_seed.account("click-test", "rival")

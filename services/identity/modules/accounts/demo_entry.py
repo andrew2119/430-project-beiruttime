@@ -41,7 +41,7 @@ OWNER_ANSWERS = ('owned', 'foreign', 'stale', 'missing')
 class DemoEntry(BaseModel):
     model_config = ConfigDict(extra='forbid')
     set: Literal['demo', 'click-test']
-    role: Literal['buyer', 'seller', 'staff', 'operator', 'rival']
+    role: Literal['buyer', 'seller', 'staff', 'operator', 'rival', 'approver']
     key: str = Field(min_length=1, max_length=200)
 
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sampleList from '@contracts/contracts-identity/accounts/sample-accounts.v1.json';
-import { backupRoles, dropSampleKey, heldSampleKit, heldSampleTab, holdSampleKit, holdSampleTab, primaryRoles, sampleFragment, sampleSets, sampleTab, sampleTabHref, useHeldSampleTab, type SampleRole } from './sample-accounts';
+import { backupRoles, dropSampleKey, heldSampleKit, heldSampleTab, holdSampleKit, holdSampleTab, primaryRoles, sampleFragment, sampleSets, sampleTab, sampleTabHref, staffRoles, useHeldSampleTab, type SampleRole } from './sample-accounts';
 
 const { invoke, access, ApiError } = vi.hoisted(() => ({
   invoke: vi.fn(), access: vi.fn(),
@@ -49,11 +49,12 @@ describe('sample accounts', () => {
     expect(roles.length).toBeGreaterThan(0);
     expect([...sampleSets].sort()).toEqual(named('SETS').sort());
     expect([...primaryRoles, ...backupRoles].sort()).toEqual([...roles].sort());
-    // The list names every role but the operator: the Operator tab is the site's own account.
-    expect([...listedRoles].sort()).toEqual(roles.filter(role => role !== 'operator').sort());
+    // The list names every role but the operator: the Operator tab is the site's own account. It also names the
+    // shop staff a sample tab may hold, the demo set's brand approver, which the kit shows no card for.
+    expect([...listedRoles].sort()).toEqual([...roles.filter(role => role !== 'operator'), ...staffRoles].sort());
     const entries = sampleList.accounts as { set: string; role: string; email: string; account_id: string }[];
     const listed = new Map(entries.map(entry => [`${entry.set}:${entry.role}`, entry.email]));
-    for (const set of sampleSets) for (const role of roles as SampleRole[]) {
+    for (const set of sampleSets) for (const role of [...roles, ...staffRoles] as SampleRole[]) {
       expect(sampleTab(set, role).email).toBe(role === 'operator' ? null : listed.get(`${set}:${role}`) ?? null);
       expect(sampleTab(set, role).site).toBe(role === 'operator');
     }

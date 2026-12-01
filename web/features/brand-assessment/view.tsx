@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Input, Textarea, State, Select, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Input, Textarea, State, Select, formatDateTime } from '@beirut-time/ui/foundation';
 import { PageFrame, PageHeader, PageBody, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
@@ -136,6 +136,7 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
         <Button raised disabled={busy} onClick={() => void recoverOperation()}>{t.retry}</Button>
       </State>}
       <SavedAssessment current={current} embedded={embedded}/>
+      <QuoteLink current={current} organizationId={organizationId}/>
       <Select label={t.feasibility} value={feasibility} onValueChange={value => setFeasibility(value as Feasibility)}
         options={(['feasible', 'incompatible', 'parts_unavailable', 'manual'] as const).map(value => ({ value, label: t[value] }))}
         messages={{ ...selectMessages(t), placeholder: t.feasibility }}/>
@@ -159,6 +160,22 @@ export function AssessmentView() {
   const selected = grants.some(grant => grant.organization_id === business) ? business : grants[0].organization_id;
   const picker = grants.length > 1 ? <Select label={t.business} value={selected} onValueChange={setBusiness} messages={selectMessages(t)} options={grants.map(grant => ({ value: grant.organization_id, label: grant.organization_id }))}/> : null;
   return <AssessmentForm key={`${access.fingerprint}:${selected}`} organizationId={selected} picker={picker}/>;
+}
+
+/** Opens the brand quote form for a feasible recorded assessment. Pricing prices the request at its current revision
+ * against this assessment, and the quote page opens its form only from these four values and the business it acts
+ * for, so this is the way from a recorded assessment to its quote. */
+function QuoteLink({ current, organizationId }: { current: Current; organizationId: string }) {
+  const locale = useLocale(), t = words[locale];
+  if (current.feasibility !== 'feasible' || !current.assessment_id || !current.assessment_revision) return null;
+  const query = new URLSearchParams({
+    source_id: current.subject_id,
+    source_revision: String(current.current_request_revision ?? current.request_revision),
+    assessment_id: current.assessment_id,
+    assessment_revision: String(current.assessment_revision),
+    organization_id: organizationId,
+  });
+  return <ButtonLink raised href={`/${locale}/brand-quotes?${query}`}>{t.sendQuote}</ButtonLink>;
 }
 
 export function SavedAssessment({ current, embedded = false }: { current: Current; embedded?: boolean }) {

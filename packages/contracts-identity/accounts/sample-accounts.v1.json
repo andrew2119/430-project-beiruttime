@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "The demo sample accounts a sample tab may hold, copied from the demo seed's accounts.json without the seed's operator account, which no link opens. Every entry is an account the deploy-applied demo seed creates, named by its set, its role (buyer, seller, staff or rival), its fixed seed id (uuid5 of the seed's public demo key) and its made-up @example.test address. Never a password, key or token.",
+  "about": "The demo sample accounts a sample tab may hold, copied from the demo seed's accounts.json without the seed's operator account, which no link opens. Every entry is an account the deploy-applied demo seed creates, named by its set, its role (buyer, seller, staff or rival, and in the demo set only the brand approver, a made-up shop staff member), its fixed seed id (uuid5 of the seed's public demo key) and its made-up @example.test address. Never a password, key or token.",
   "accounts": [
     {
       "set": "demo",
@@ -25,6 +25,12 @@
       "role": "staff",
       "email": "staff.demo@example.test",
       "account_id": "27fe364e-a31a-5e87-bd1b-5849dd4a217c"
+    },
+    {
+      "set": "demo",
+      "role": "approver",
+      "email": "approver.demo@example.test",
+      "account_id": "8dec47be-0192-5554-b345-95c3946ee9ca"
     },
     {
       "set": "click-test",

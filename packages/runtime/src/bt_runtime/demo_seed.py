@@ -123,15 +123,17 @@ STAFF_CAPABILITIES = ('business.stock.write', 'business.records.read')
 # The demo set's made-up shop staff (decision 307): each is a member of one business only, a profile business or
 # the made-up customization brand, by role key item, made-up name, that business's key item and what the
 # membership may do. Maya Haddad looks after Maison Cadrans's care jobs and stock; Dana Khalil looks after
-# Boutique961's stock; Nadim Azar moves Atelier Arz's personal-order jobs on and reads its records, with no stock.
-# None is on the sample list, so no sample tab enters them; a short staff sign-in for one of them holds only that
-# one business's grant.
+# Boutique961's stock; Nadim Azar moves Atelier Arz's personal-order jobs on and reads its records, with no stock;
+# Rami Haddad approves Atelier Arz's personal orders. Only Rami Haddad (SAMPLE_STAFF) is on the sample list, so the
+# Lab's approval step signs in as a request's approver and never as its assessor, the sample staff; no sample tab
+# enters the others. A short staff sign-in for one of them holds only that one business's grant.
 SHOP_STAFF = {
     'demo': (
         ('service-staff', 'Maya Haddad', 'maisoncadrans',
          ('business.stock.write', 'business.jobs.write', 'business.records.read')),
         ('sales-staff', 'Dana Khalil', 'boutique961', STAFF_CAPABILITIES),
         ('brand-staff', 'Nadim Azar', CUSTOMIZATION_ITEM, ('business.jobs.write', 'business.records.read')),
+        ('approver', 'Rami Haddad', CUSTOMIZATION_ITEM, ('business.jobs.write', 'business.records.read')),
         # The made-up staff who list the other selling profiles' catalogue watches (demo_catalogue); shop_staff()
         # has only those whose profile the catalogue has watches for.
         *((role, name, item, STAFF_CAPABILITIES) for role, name, item in demo_catalogue.SELLING_STAFF['demo']),
@@ -179,8 +181,10 @@ HANDOFF_ASSERTION_LIMIT = 4096
 HANDOFF_SEQUENCE = 'demo_seed_handoff_seq'
 # A module's optional removal step, run first inside the removal's own transaction (Identity's withdrawals).
 REMOVE_ENTRY = 'deploy-remove'
+# The shop staff a sample tab enters, by role: the demo set's brand approver only.
+SAMPLE_STAFF = ('approver',)
 # The roles the sample sign-in may sign in; the Operator tab is its own separately reviewed link (decision 252).
-SIGN_IN_ROLES = ('buyer', 'seller', 'rival', 'staff')
+SIGN_IN_ROLES = ('buyer', 'seller', 'rival', 'staff', *SAMPLE_STAFF)
 
 
 def demo_key(sample_set: str, kind: str, item: str) -> str:
@@ -294,6 +298,19 @@ def accounts(role: str | None = None) -> list[Account]:
 
 def account(sample_set: str, role: str) -> Account:
     return next(item for item in accounts(role) if item.sample_set == sample_set)
+
+
+def sign_in_account(sample_set: str, role: str) -> Account:
+    """The account the sample sign-in enters for this set and role: a sample role's own, or a sample shop staff
+    member's (SAMPLE_STAFF) in a set that has one. Anything else raises ValueError."""
+    if sample_set not in SETS or role not in SIGN_IN_ROLES:
+        raise ValueError('Not a sample sign-in account')
+    if role in ROLES:
+        return account(sample_set, role)
+    found = [item.account for item in shop_staff() if (item.account.sample_set, item.account.role) == (sample_set, role)]
+    if not found:
+        raise ValueError('Not a sample sign-in account')
+    return found[0]
 
 
 def businesses() -> list[Business]:
@@ -756,18 +773,17 @@ async def account_owner(tx, sample_set: str, role: str) -> str:
 
     Call it on the entry route's own transaction before it signs anyone in, and sign in only on 'owned', still
     checking the account's status is 'active'. It locks FOR UPDATE the row at the pinned id and any row at the
-    pinned address, so neither can change before that transaction ends. account(sample_set, role) gives the
-    pinned id (.id) and address (.email). It returns:
+    pinned address, so neither can change before that transaction ends. sign_in_account(sample_set, role) gives
+    the pinned id (.id) and address (.email). It returns:
     'owned': the row at the pinned id has the pinned address, is recorded under the account's demo key and is
       still the row the seed inserted (the same incarnation);
     'foreign': a row at the pinned id or address that the record does not hold at all, or holds for another row;
     'stale': the record holds the pinned id, but the row there is gone, made again, or no longer at the address;
     'missing': no row and no record.
-    An unknown set, or a role outside SIGN_IN_ROLES, raises ValueError.
+    An unknown set, a role outside SIGN_IN_ROLES, or a sample shop staff role in a set without one, raises
+    ValueError.
     """
-    if sample_set not in SETS or role not in SIGN_IN_ROLES:
-        raise ValueError('Not a sample sign-in account')
-    person = account(sample_set, role)
+    person = sign_in_account(sample_set, role)
     rows = await tx.fetch(f'''SELECT t.id, t.email, {await born(tx, 'identity_accounts')} AS born,
         EXISTS(SELECT 1 FROM {LEDGER} r WHERE r.table_name='identity_accounts'
           AND r.row_key=jsonb_build_object('id', t.id::text)) AS held

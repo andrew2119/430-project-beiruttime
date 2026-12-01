@@ -71,11 +71,15 @@ def test_the_shipped_list_names_every_listed_seed_account_of_both_sets_and_no_op
     shipped = session_slots.sample_list()
     assert session_slots.ROLES == ('buyer', 'seller', 'staff', 'operator', 'rival')
     # The Operator link is bound by its own setting, so the list never names an operator.
-    assert session_slots.LISTED_ROLES == ('buyer', 'seller', 'staff', 'rival')
+    assert session_slots.LISTED_ROLES == ('buyer', 'seller', 'staff', 'rival', 'approver')
+    # The brand approver is a demo shop staff member, listed in the demo set only, so the Lab's approval step signs
+    # in as a request's approver and never as its assessor, the sample staff.
+    assert session_slots.LISTED_STAFF == (('demo', 'approver'),)
     assert session_slots.OPERATOR_SETTING == 'BT_DEMO_OPERATOR_EMAIL'
     assert session_slots.SETS == ('demo', 'click-test')
     assert sorted((item.sample_set, item.role) for item in shipped) == sorted(
-        (name, role) for name in session_slots.SETS for role in session_slots.LISTED_ROLES)
+        [*((name, role) for name in session_slots.SETS for role in ('buyer', 'seller', 'staff', 'rival')),
+         *session_slots.LISTED_STAFF])
     assert all((item.account_id, item.email) == session_slots.seed_account(item.sample_set, item.role) for item in shipped)
 
 
@@ -285,7 +289,7 @@ def test_no_seed_account_is_ever_the_operator_links_account(monkeypatch, sample_
 def test_the_seed_accounts_are_exactly_the_deploy_seeds_own():
     found = session_slots.seed_accounts()
     shop = len(session_slots.SHOP_STAFF)
-    assert len(found) == len(set(found)) == len(session_slots.SETS) * len(session_slots.ROLES) + shop == 20
+    assert len(found) == len(set(found)) == len(session_slots.SETS) * len(session_slots.ROLES) + shop == 21
     if getattr(demo_seed, 'shop_staff', None) is None:
         pytest.skip("needs the deploy seed's account list")
     made = [*demo_seed.accounts(), *(item.account for item in demo_seed.shop_staff())]
@@ -293,7 +297,8 @@ def test_the_seed_accounts_are_exactly_the_deploy_seeds_own():
     # The shop staff are seed accounts, so the Operator link never opens one, and no sample tab names one.
     for item in demo_seed.shop_staff():
         assert session_slots.is_seed_account({'id': item.account.id, 'email': item.account.email})
-        assert item.account.role not in session_slots.LISTED_ROLES
+        listed = (item.account.sample_set, item.account.role) in session_slots.LISTED_STAFF
+        assert listed == (item.account.role in session_slots.LISTED_ROLES)
     if hasattr(demo_seed, 'SIGN_IN_ROLES'):
         assert set(demo_seed.SIGN_IN_ROLES) == set(session_slots.LISTED_ROLES)
 

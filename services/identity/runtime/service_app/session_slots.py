@@ -44,12 +44,18 @@ except ImportError:  # a build without the deploy seed: no sample role can enter
 SLOT_HEADER = 'x-bt-session-slot'
 SLOT_PATTERN = re.compile(r'[A-Za-z0-9_-]{22}')
 ROLES = ('buyer', 'seller', 'staff', 'operator', 'rival')
+# The demo set's brand approver: a made-up shop staff member of the customization brand whom a sample tab
+# enters, so the Lab's approval step signs in as a request's approver, never as its assessor (the sample staff).
+# Listed for the demo set only.
+LISTED_STAFF = (('demo', 'approver'),)
 # The roles the sample list may name; the Operator link is bound by OPERATOR_SETTING instead.
-LISTED_ROLES = ('buyer', 'seller', 'staff', 'rival')
+LISTED_ROLES = ('buyer', 'seller', 'staff', 'rival', 'approver')
+if {role for _set, role in LISTED_STAFF} - set(LISTED_ROLES):
+    raise RuntimeError('Every listed shop staff role is a listed role')
 # The demo set's made-up shop staff accounts (decision 307), by set and role, the catalogue's listing staff
-# (bt_runtime.demo_catalogue.SELLING_STAFF) included: seed accounts, never listed, so neither a sample tab nor
-# the Operator link opens them.
-SHOP_STAFF = (('demo', 'service-staff'), ('demo', 'sales-staff'), ('demo', 'brand-staff'),
+# (bt_runtime.demo_catalogue.SELLING_STAFF) included: seed accounts the Operator link never opens, and none
+# listed but the brand approver (LISTED_STAFF).
+SHOP_STAFF = (('demo', 'service-staff'), ('demo', 'sales-staff'), ('demo', 'brand-staff'), *LISTED_STAFF,
               ('demo', 'chronora-staff'), ('demo', 'avant-staff'), ('demo', 'atamian-staff'),
               ('demo', 'chronaq-staff'), ('demo', 'tedoro-staff'), ('demo', 'tabbah-staff'),
               ('demo', 'mouawad-staff'))
@@ -125,7 +131,8 @@ def parse_sample_list(document) -> tuple[SampleAccount, ...]:
         if not isinstance(item, dict) or set(item) != {'set', 'role', 'email', 'account_id'}:
             raise ValueError('Each sample account needs exactly set, role, email and account_id.')
         name, role, email, raw = item['set'], item['role'], item['email'], item['account_id']
-        if name not in SETS or role not in LISTED_ROLES or (name, role) in roles:
+        if (name not in SETS or role not in LISTED_ROLES or (name, role) in roles
+                or role in {staff for _set, staff in LISTED_STAFF} and (name, role) not in LISTED_STAFF):
             raise ValueError('Each sample role must be a listed role, listed once per known set.')
         if not isinstance(email, str) or not SAMPLE_EMAIL.fullmatch(email) or email in emails:
             raise ValueError('Each sample address must be a lowercase @example.test address, listed once.')
