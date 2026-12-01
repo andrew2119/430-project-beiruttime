@@ -37,6 +37,10 @@
       "web/app/(image-credits)/image-credits/page.tsx": {
         "root-import": 1
       },
+      "web/features/brand-options/view.tsx": {
+        "clickable-box": 1,
+        "root-import": 1
+      },
       "web/features/listing-editor/editor.tsx": {
         "root-import": 1
       },

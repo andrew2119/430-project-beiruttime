@@ -3,14 +3,14 @@ import { PageHeader, PageLayout } from '@/shell/page-header';
 import Image from 'next/image';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatedList, Button, ButtonLink, Card, Figure, Radio, Segmented, Select, Skeleton, State, Verbatim, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
+import { Card, Input, Select, Label, Radio, Skeleton, AnimatedList } from '@beirut-time/ui';
+import { Button, ButtonLink, Segmented, Card as SurfaceCard, State, Figure, Verbatim, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
 import { CircleDot, Gem, Layers, Palette } from 'lucide-react';
 import type { Configuration, Kind, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
 import { businessLabel } from '@/shell/business-name';
 import { useSession, useSessionState, refreshSession, signInHref } from '@/features/identity/session';
-import { selectMessages } from '@/features/service-directory/select-messages';
 import { hasRoute } from '@/registry-loader';
 import { optionsApi } from './api';
 import { officialBusinesses, offering } from '@/features/business/official-list';
@@ -49,7 +49,7 @@ export default function BrandOptions(initial: InitialState) {
   // Remount all local private state at the same synchronous identity boundary as query state.
   return <Configurator key={fingerprint ?? 'public'} fingerprint={fingerprint}
     identityPending={!session&&sessionState==='restoring'} identityError={!session&&sessionState==='unavailable'}
-    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} initialBrand={initial.initialBrand} initialConfiguration={initial.initialConfiguration} initialBase={initial.initialBase} initialCaliber={initial.initialCaliber} />;
+    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} {...initial} />;
 }
 
 type IdentityState = {fingerprint:string|null;identityPending:boolean;identityError:boolean;retryIdentity:()=>void};
@@ -179,7 +179,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   </State></div>:null;
   // One column puts the part tabs right under the watch, before the pickers; two columns keep them in the card under the pickers.
   // Each place renders its own copy and the other is display:none, so reading and keyboard order always follow what is seen.
-  const categories=(place:'stacked'|'wide')=><div className={place==='stacked'?'bo-categories bo-categories-stacked':'bo-categories bo-categories-wide'} inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>;
+  const categories=(place:'stacked'|'wide')=><div className={`bo-categories bo-categories-${place}`} inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>;
   // With no brand to choose and no saved design, the form below would have nothing to work with.
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   return <PageLayout className="bo-page">
@@ -188,19 +188,19 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
       <figure className="bo-showcase"><div className="bo-stage"><WatchStage label={t.watchFace} turnLabel={t.turn} turnHint={t.turnHint} appearance={appearance}/></div><figcaption className="bo-note">{t.illustration}</figcaption></figure>
       {categories('stacked')}
       <div className="bo-main">
-      <Card as="section" className="bo-workbench">
+      <Card className="bo-workbench">
         <section className="bo-binding" aria-label={t.brand}>
-          <div><input type="hidden" name="brand" value={brand}/><Select id="bo-brand" label={t.brand} value={brand||null} messages={{...selectMessages(locale),placeholder:t.chooseBrand}} disabled={busy||!!ack}
+          <div><Label htmlFor="bo-brand">{t.brand}</Label><input type="hidden" name="brand" value={brand}/><Select id="bo-brand" value={brand} placeholder={t.chooseBrand} disabled={busy||!!ack}
             onValueChange={value=>{setBrand(value);setBase('');setCaliber('');setChosen('');updateUrl('',value);updateBindings('','');}}
             options={[...(selectedBrand&&catalogQuery.data?[{value:selectedBrand,label:businessLabel(catalogQuery.data.brand.name[locale],locale)}]:[]),...listedBrands.map(b=>({value:b.organization_id,label:businessLabel(b.name[locale],locale)}))]}/></div>
-          <div><input type="hidden" name="base_model" value={base}/><Select id="bo-base" label={t.base} value={base||null} messages={{...selectMessages(locale),placeholder:t.chooseBase}} disabled={!brand||busy||!!ack}
+          <div><Label htmlFor="bo-base">{t.base}</Label><input type="hidden" name="base_model" value={base}/><Select id="bo-base" value={base} placeholder={t.chooseBase} disabled={!brand||busy||!!ack}
             onValueChange={value=>{setBase(value);setCaliber('');setChosen('');updateBindings(value,'');}} options={bases.map(value=>({value,label:value}))}/></div>
-          <div><input type="hidden" name="caliber" value={caliber}/><Select id="bo-caliber" label={t.caliber} value={caliber||null} messages={{...selectMessages(locale),placeholder:t.chooseCaliber}} disabled={!base||busy||!!ack}
+          <div><Label htmlFor="bo-caliber">{t.caliber}</Label><input type="hidden" name="caliber" value={caliber}/><Select id="bo-caliber" value={caliber} placeholder={t.chooseCaliber} disabled={!base||busy||!!ack}
             onValueChange={value=>{setCaliber(value);setChosen('');updateBindings(base,value);}} options={calibers.map(value=>({value,label:value}))}/></div>
         </section>
         {brandQuery.hasNextPage&&<Button raised variant="outline" disabled={brandQuery.isFetchingNextPage||busy} onClick={()=>void brandQuery.fetchNextPage()}>{brandQuery.isFetchingNextPage?t.loading:t.moreBrands}</Button>}
         {catalogQuery.data?.brand.sample&&<p className="notice">{t.sample}</p>}
-        {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton size="card"/>{t.loading}</div>}
+        {(brandQuery.isLoading||catalogQuery.isLoading||officialQuery.isLoading)&&<div role="status" className="bo-loading"><Skeleton/>{t.loading}</div>}
         {outage??((brandQuery.error||catalogQuery.error||officialQuery.isError)&&<div className="notice" role="alert"><p>{t.unavailable}</p><Button raised variant="outline" onClick={retry}>{t.retry}</Button></div>)}
         {allListed&&roster&&!listedBrands.length&&!awaiting.length&&<p className="notice">{t.noBrands}</p>}
         {awaiting.length>0&&<div className="bo-awaiting">
@@ -210,14 +210,14 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         </div>}
         {categories('wide')}
         {!base||!caliber?<p className="bo-empty">{t.noSelection}</p>:<fieldset className="bo-options" disabled={busy}><legend className="sr-only">{t[kind]}</legend>
-          {supported.length?<AnimatedList scopeKey={`${fingerprint??'public'}:${base}:${caliber}:${kind}`} semantics="none" items={supported} getKey={option=>option.id}>{option=><div className="bo-option" data-selected={chosen===option.id}>
-            <Radio className="bo-option-title" label={option.label[locale]} name="brand-option" value={option.id} checked={chosen===option.id} disabled={!option.available} onCheckedChange={()=>{setChosen(option.id);setMessage('');}}/>
+          {supported.length?<AnimatedList items={supported} getKey={option=>option.id}>{option=><div className="bo-option" data-selected={chosen===option.id} onClick={event=>{if(!busy&&option.available){setChosen(option.id);setMessage('');event.currentTarget.querySelector('input')?.focus();}}}>
+            <Radio className="bo-option-title" name="brand-option" value={option.id} checked={chosen===option.id} disabled={!option.available} onChange={()=>{setChosen(option.id);setMessage('');}}>{option.label[locale]}</Radio>
             <p className="bo-option-meta">{t.component}: {t[option.component]} · {t.revision} <Figure>{formatNumber(option.revision,locale)}</Figure></p>
             <OptionDetails option={option} locale={locale} t={t}/>
             {!option.available&&<p className="notice">{t.invalid}</p>}
           </div>}</AnimatedList>:<p className="bo-empty">{t.empty}</p>}
         </fieldset>}
-        {kind==='dial'&&<section className="bo-reference"><h2>{t.privateReference}</h2><p id="bo-reference-help">{t.referenceHelp}</p><input name="private_dial_reference" ref={fileInput} type="file" accept="image/png" disabled={!ack||!fingerprint||busy||references.length>=3} aria-label={t.upload} aria-describedby="bo-reference-help" onChange={e=>{void upload(e.target.files?.[0]);}}/><p>{t.references}: <Figure>{formatNumber(references.length,locale)} / {formatNumber(3,locale)}</Figure></p>{ack&&<div className="bo-private-images">{references.map(id=><PrivateReference key={id} configurationId={ack.id} referenceId={id} label={t.privateReference} failureLabel={t.referenceUnavailable} retryLabel={t.retry}/>)}</div>}</section>}
+        {kind==='dial'&&<section className="bo-reference"><h2>{t.privateReference}</h2><p id="bo-reference-help">{t.referenceHelp}</p><Input name="private_dial_reference" ref={fileInput} type="file" accept="image/png" disabled={!ack||!fingerprint||busy||references.length>=3} aria-label={t.upload} aria-describedby="bo-reference-help" onChange={e=>{void upload(e.target.files?.[0]);}}/><p>{t.references}: <Figure>{formatNumber(references.length,locale)} / {formatNumber(3,locale)}</Figure></p>{ack&&<div className="bo-private-images">{references.map(id=><PrivateReference key={id} configurationId={ack.id} referenceId={id} label={t.privateReference} failureLabel={t.referenceUnavailable} retryLabel={t.retry}/>)}</div>}</section>}
         {identityPending&&<p className="bo-feedback" role="status">{t.loadingSaved}</p>}
         {!!identityError&&<div className="notice" role="alert"><p>{t.identityUnavailable}</p><Button raised variant="outline" onClick={retryIdentity}>{t.retry}</Button></div>}
         {!fingerprint&&!identityPending&&!identityError&&<div className="bo-signin"><ButtonLink raised href={signInHref('/customize'+(returnQuery.size?'?'+returnQuery:''),locale)}>{t.signIn}</ButtonLink><p>{t.signInBody}</p></div>}
@@ -227,10 +227,10 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         {activeError&&<div role="alert" className="notice"><p>{errorCopy(activeError,t)}</p>{activeError instanceof ApiError&&activeError.requestId&&<Verbatim>{activeError.requestId}</Verbatim>}
           <Button raised variant="outline" disabled={busy} onClick={()=>{setFailure(null);void catalogQuery.refetch();void savedQuery.refetch();if(configurationId)void configurationQuery.refetch();}}>{t.refresh}</Button></div>}
       </Card>
-      <Card as="aside" kind="summary" className="bo-summary" aria-label={t.summary}>
+      <SurfaceCard as="aside" kind="summary" className="bo-summary" aria-label={t.summary}>
         <section><p className="eyebrow">{t.notApproved}</p><h2>{t.summary}</h2>{ack?<><p>{t.savedRevision} <Figure>{formatNumber(ack.revision,locale)}</Figure></p><dl className="bo-saved">{ack.selections.map(s=><div key={`${s.kind}-${s.component}`}><dt>{t[s.kind]} · {t[s.component]}</dt><dd>{s.definition.label[locale]} <small>{t.revision} <Figure>{formatNumber(s.option_revision,locale)}</Figure></small>{!s.current&&<p className="notice">{t.needsReview}</p>}</dd></div>)}</dl>{hasRoute('/custom-requests')&&<ButtonLink raised variant="outline" href={`/${locale}/custom-requests?configuration=${ack.id}&revision=${ack.revision}`}>{t.next}</ButtonLink>}</>:<p>{t.summaryEmpty}</p>}</section>
-        {!!savedQuery.data?.items.length&&<div className="bo-resume"><input type="hidden" name="saved_configuration" value={configurationId}/><Select id="bo-resume" label={t.resume} value={configurationId||null} messages={selectMessages(locale)} disabled={busy} onValueChange={value=>{setBrand(brand);setBase(base);setCaliber(caliber);setConfigurationId(value);setChosen('');setFailure(null);setOperation(null);updateUrl(value,'');}} options={savedQuery.data.items.map(c=>({value:c.id,label:`${c.base_model} · ${c.id.slice(0,8)} · ${c.revision}`}))}/></div>}
-      </Card>
+        {!!savedQuery.data?.items.length&&<div className="bo-resume"><Label htmlFor="bo-resume">{t.resume}</Label><input type="hidden" name="saved_configuration" value={configurationId}/><Select id="bo-resume" value={configurationId} disabled={busy} onValueChange={value=>{setBrand(brand);setBase(base);setCaliber(caliber);setConfigurationId(value);setChosen('');setFailure(null);setOperation(null);updateUrl(value,'');}} options={savedQuery.data.items.map(c=>({value:c.id,label:`${c.base_model} · ${c.id.slice(0,8)} · ${c.revision}`}))}/></div>}
+      </SurfaceCard>
       </div>
     </div>
     {ack&&<div className="bo-five-review"><MovementOption key={`${fingerprint}:${ack.brand_id}`} brandId={ack.brand_id} sample={catalogQuery.data?.brand.sample??false}/><ConfigurationReview key={`${fingerprint}:${ack.id}:${ack.revision}`} id={ack.id} revision={ack.revision} brand={ack.brand_id} sourcesCurrent={ack.selections.every(selection=>selection.current)}/></div>}
@@ -255,7 +255,7 @@ function PrivateReference({configurationId,referenceId,label,failureLabel,retryL
   },[configurationId,referenceId,token,requestKey]);
   if(current?.failed)return <div><p role="status">{failureLabel}</p><Button raised variant="outline" onClick={()=>setAttempt(prior=>prior+1)}>{retryLabel}</Button></div>;
   // Memory-only private data must never enter the public image optimizer.
-  return current?.url?<Image unoptimized src={current.url} alt={label} width={120} height={120} onError={()=>setResult({key:requestKey,url:'',failed:true})}/>:<div role="status" aria-label={label} className="bo-private-wait"><Skeleton size="card"/></div>;
+  return current?.url?<Image unoptimized src={current.url} alt={label} width={120} height={120} onError={()=>setResult({key:requestKey,url:'',failed:true})}/>:<Skeleton role="status" aria-label={label} aria-hidden={false}/>;
 }
 
 export function OptionDetails({option,locale,t}: {option:Option;locale:'en'|'ar';t:Copy}) {
