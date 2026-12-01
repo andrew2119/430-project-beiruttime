@@ -379,14 +379,19 @@ test('hash isolation and latest-accepted history forbid reducing then restoring 
 
 // Main's foundation sheet after PRs 393 and 444, with the tap-flash rule moved to base.css; a change here is a reviewed change.
 const FOUNDATION_AT_MAIN = '9543cc9ee8bf7f1c54f42ecf97a7a8d5d98c722c4d0d7ea18649d30ebf5ce13e';
+// Main's last commit before PR 444 retired the sheet's recorded finding.
+const BEFORE_FOUNDATION_RETIRED = 'fb4be81b3c65117ef76e7001312cc99502f0798c';
 const showGit = args => spawnSync('git', args, {cwd:ROOT, encoding:'utf8'}).stdout;
 test('the single committed cleanup cannot admit later edits, copied paths, count growth or retired findings', async () => {
   const file = 'web/styles/foundation.css', pair = cleanupBoundary(file);
   assert.ok(pair && pair.before !== pair.after);
   const history = committedHistory(), ledger = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
-  const initial = {[file]:history.initial[file]}, accepted = {[file]:history.accepted[file]}, active = cleanupLedgerHashes(initial);
-  // The ledger follows main's later bytes, measured as they are.
-  assert.equal(ledger[file].sha256,FOUNDATION_AT_MAIN);
+  // PR 444 retired the sheet's last finding, so the probes replay the entry as the record held it just before.
+  const retired = JSON.parse(showGit(['show',`${BEFORE_FOUNDATION_RETIRED}:${LEDGER}`]))[file];
+  assert.deepEqual(retired.counts,{'bt-focus-lost':1});
+  assert.equal(ledger[file],undefined);assert.equal(history.initial[file],undefined);
+  assert.ok(ledgerRegressions({[file]:retired},ledger).length,'The retired finding cannot return');
+  const initial = {[file]:retired}, accepted = initial, active = cleanupLedgerHashes(initial);
   // The file's palette steps are ratchet debt, held by its own ceiling and not by the hash ledger.
   const ceilings = {'bt-palette-step': {[file]: JSON.parse(readFileSync(join(ROOT,RATCHETS),'utf8')).checks['bt-palette-step'][file]}};
   assert.deepEqual(cleanupLedgerHashes(initial),active);
