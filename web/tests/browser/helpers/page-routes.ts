@@ -37,7 +37,8 @@ export async function openRoute(page: Page, locale: string, route: string) {
     // The bare address has no page of its own: it hands a visitor on to their landing page,
     // sometimes only once the page has loaded, so the page judged is the one it lands on.
     // A streamed answer leaves twice, by the page's own redirect and by the server's one-second
-    // refresh, and on Safari's engine the later move can replace the earlier before it lands.
+    // refresh counted from load. When the page's move comes late, as the refresh starts, Safari's
+    // engine drops the refresh's load and fails any wait tracking it ("Frame load interrupted").
     // So nothing here tracks one move's load: it reads the address the frame has landed on,
     // then waits for that page's own load.
     await page.goto(`/${locale}`, { waitUntil: 'commit' });
