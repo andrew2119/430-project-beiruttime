@@ -689,7 +689,7 @@ test('the reviewed ledger re-record is admitted once at its exact bytes, and eve
 
 test('the reviewed colour swatch paints only a strictly tested hex, and only in its own file', () => {
   const SWATCH = 'web/features/brand-options/swatch.tsx';
-  const part = test => `export function Swatch({value}:{value:unknown}){return typeof value==='string'&&${test}?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;}`;
+  const part = test => `export function Swatch({value}:{value:string}){return ${test}?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;}`;
   const strict = part('/^#[0-9a-f]{6}$/i.test(value)');
   assert.deepEqual(jsx(readFileSync(join(ROOT, SWATCH), 'utf8'), SWATCH), {}, 'the committed swatch passes');
   assert.deepEqual(jsx(strict, SWATCH), {}, 'the reviewed swatch passes');
@@ -703,6 +703,11 @@ test('the reviewed colour swatch paints only a strictly tested hex, and only in 
   assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value,color:value}}/>:null;}`, SWATCH)['bt-style-opaque'] >= 1, true, 'any second property still flags');
   assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?<div style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'any other element still flags');
   assert.equal(jsx(`export function Swatch({value}:{value:string}){if(/^#[0-9a-f]{6}$/i.test(value))value='url(x)';return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a rebound value still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?([value]=['url(x)'],<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an array destructuring reassignment still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?(({value}={value:'url(x)'}),<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an object destructuring reassignment still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){const set=()=>{[value]=['url(x)'];};set();return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a nested function that reassigns still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){for(value of ['url(x)']);return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a loop target still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?(value++,<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an update still flags');
 });
 
 test('raw images are errors and the one root lint command fails a planted shared-package warning', async () => {

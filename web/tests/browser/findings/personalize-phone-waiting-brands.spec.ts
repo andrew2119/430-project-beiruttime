@@ -17,6 +17,27 @@ const HERO_SHARE = 0.9;
 const api = '/api/web/v1';
 const brands = ['Atelier Arz', 'Chronaq', 'Sample Brand'];
 
+/** A brand that has published one case material for Base-1 with CAL-1. */
+const published = { organization_id: '00000000-0000-4000-8000-000000000021', name: { en: 'Sample Brand', ar: 'علامة تجريبية' }, kind: 'brand', status: 'active', offerings: ['material'], sample: false };
+const gold = { id: '00000000-0000-4000-8000-000000000022', revision: 1, kind: 'material', component: 'case', label: { en: 'Sample gold', ar: 'ذهب تجريبي' }, base_models: ['Base-1'], calibers: ['CAL-1'], available: true,
+  details: { material: { en: 'Gold', ar: 'ذهب' }, grade: '18K', construction: 'solid', substrate: null, thickness_micrometers: null, swatch: '#c9a35c' } };
+
+/** A guest with one brand that has published options; anything unlisted is an outage. */
+async function servePublished(page: Page) {
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url());
+    const answers: Record<string, unknown> = {
+      [`${api}/catalog/v1/brand-options/brands`]: { items: [published], next_after: null },
+      [`${api}/catalog/v1/brand-options/brands/${published.organization_id}`]: { brand: published, items: [gold] },
+      [`${api}/identity/v2/businesses`]: { items: [], page: 1, page_size: 25, total: 0 },
+    };
+    const known = url.pathname in answers;
+    const status = known ? 200 : url.pathname === `${api}/identity/v1/accounts/refresh` ? 401 : 503;
+    const body = known ? answers[url.pathname] : { error: { code: status === 401 ? 'unauthorized' : 'unavailable', request_id: 'personalize-published' } };
+    await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+}
+
 /** A guest on live today: three customizing brands, none with published options. */
 async function serve(page: Page) {
   const items = brands.map((public_name, index) => ({
@@ -74,9 +95,21 @@ for (const locale of ['en', 'ar'] as const) {
     expect(layout.tabs.top, 'the part tabs sit under the watch and its note').toBeGreaterThanOrEqual(layout.note.bottom);
     expect(layout.tabs.bottom, 'the part tabs sit above the pickers').toBeLessThanOrEqual(layout.pickers.top);
     expect(layout.tabsFirst, 'keyboard order reaches the part tabs before the pickers').toBe(true);
-    // A line that lists no brand with published options draws no pickers at all; where it draws them, base model and caliber share a row.
-    const pickers = await page.locator('.bo-binding > div').evaluateAll(cells => cells.map(cell => Math.round(cell.getBoundingClientRect().top)));
-    if (pickers.length) expect(pickers[1], 'base model and caliber share a row').toBe(pickers[2]);
+    // No brand here has published options, so the line draws no pickers at all; the next test proves the row.
+    await expect(page.locator('.bo-binding > div'), 'no pickers without published options').toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'nothing runs off the side').toBe(true);
+  });
+
+  test(`a brand with published options puts base model and caliber in one row in ${locale} at 390`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await servePublished(page);
+    await page.goto(`/${locale}/customize`);
+    await expect(page.locator('#bo-base')).toBeVisible();
+    await expect(page.locator('#bo-caliber')).toBeVisible();
+    const cells = page.locator('.bo-binding > div');
+    await expect(cells).toHaveCount(3);
+    const tops = await cells.evaluateAll(list => list.map(cell => Math.round(cell.getBoundingClientRect().top)));
+    expect(tops[1], 'base model and caliber share a row').toBe(tops[2]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'nothing runs off the side').toBe(true);
   });
 }
