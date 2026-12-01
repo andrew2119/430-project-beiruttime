@@ -1345,6 +1345,12 @@ if (LANDING === 'D125' || CUSTOMIZE) await journey('L', 'customize-guest', async
     if (facts.showHow) { await showHow.click().catch(() => {}); await page.waitForTimeout(900); }
     const launcher = page.locator('.lab-launcher').first();
     if (!(await page.locator('.lab-panel').first().isVisible().catch(() => false)) && await launcher.isVisible().catch(() => false)) { await launcher.click().catch(() => {}); await page.waitForTimeout(900); }
+    facts.labMap = await page.evaluate(() => {
+        const lab = document.querySelector('.lab-panel');
+        const ctl = lab ? [...lab.querySelectorAll('button, a, [role], [tabindex], input, select')].map((x) => `${x.tagName.toLowerCase()} ${x.className || ''} ${x.getAttribute('role') || ''} ${x.getAttribute('aria-label') || ''} | ${(x.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40)}`).slice(0, 60) : null;
+        const store = Object.keys(localStorage).concat(Object.keys(sessionStorage).map((k) => `session:${k}`)).map((k) => { const v = k.startsWith('session:') ? sessionStorage.getItem(k.slice(8)) : localStorage.getItem(k); return `${k}=${String(v).slice(0, 160)}`; });
+        return {ctl, store, html: lab ? lab.outerHTML.replace(/<li class="lab-step" data-state="later">.*?<\/li>/g, '').slice(0, 2500) : null};
+    }).catch((e) => ({err: String(e).slice(0, 120)}));
     facts.lab = [];
     for (const n of [15, 16]) {
         const step = page.locator('.lab-panel li').filter({hasText: new RegExp(`^\\s*(${n}|${'٠١٢٣٤٥٦٧٨٩'[Math.floor(n / 10)]}${'٠١٢٣٤٥٦٧٨٩'[n % 10]})`)}).last();
