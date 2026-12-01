@@ -26,18 +26,24 @@ Authorized buyers and current brand staff can read `/v2/customization-requests/{
 and `/bindings/revisions` (the latest 100 immutable binding revisions). The decision
 module reads watch_id and recovery_operator_id from the current request row.
 
+Connected publication from owned-watch and responsible-assignment operations, and
+current binding fencing in the decision lifecycle, require the respective source
+and decision changes. Until those are connected, absence remains unavailable.
+
+## Pricing record access
+
 Pricing reads current record access at
 `GET /internal/v1/customization-requests/{id}/access?actor_id=...&organization_id=...&expected_revision=...`
-(RS256 service token, aud catalog, pricing only).
-It echoes actor_id, organization_id, request_id and request_revision.
-`allowed` is true only for the request's brand and an actor who is not the buyer.
+(RS256 service token, audience `catalog`, subject `pricing` only).
+The query requires UUIDs for `actor_id` and `organization_id` and a positive integer
+`expected_revision`. The response echoes `actor_id`, `organization_id`, and
+`request_id`, and returns the current `request_revision` as an integer.
+`allowed` is true only if `organization_id` matches the request's brand and
+`actor_id` is not the buyer. Pricing checks membership and permission separately.
 `assignment_current` is true only when `allowed` is true, the actor is the retained
 assessor, approver, quality reviewer or recovery operator, and the latest Service
 Operations assignment receipt records the current request revision. The receipt
 and request are read together. A correction makes the old assignment non-current
 until Service Operations publishes an assignment for the new revision.
-A request revision other than expected_revision answers 409; an unknown request answers 404.
-
-Connected publication from owned-watch and responsible-assignment operations, and
-current binding fencing in the decision lifecycle, require the respective source
-and decision changes. Until those are connected, absence remains unavailable.
+A revision mismatch returns `409 stale_revision`; an unknown request returns
+`404 not_found`.
