@@ -35,6 +35,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
+      batch: ${{ steps.batch.outputs.batch }}
+      branch: ${{ steps.batch.outputs.branch }}
     steps:
       - name: Check the pull request number
         if: inputs.pr
@@ -68,6 +70,25 @@ jobs:
             echo "Testing pull request $PR at \`$sha\` ($SOURCE), with the CI files of \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Testing \`$GITHUB_SHA\` ($GITHUB_EVENT_NAME)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # Only a run of a batch group branch itself makes the pinned proof: a group pull request, or a
+      # dispatch on that branch with no pull request number. The branch name is data, never code.
+      - name: Decide whether this run makes the pinned proof
+        id: batch
+        env:
+          PR: ${{ inputs.pr }}
+          BRANCH: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          batch=false
+          if [ -z "$PR" ] && [ "$REF_TYPE" = branch ] && [[ "$BRANCH" =~ ^bt/group-batch-[A-Za-z0-9._-]+$ ]]; then batch=true; fi
+          echo "batch=$batch" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          if [ "$batch" = true ]; then
+            echo "Pinned proof: this is a batch group run of \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Pinned proof: not made. Only a run of a batch group branch makes it." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   services:
@@ -151,6 +172,62 @@ jobs:
         with:
           name: report-lanes
           path: ${{ runner.temp }}/reports/lanes.json
+          retention-days: 3
+          overwrite: true
+          if-no-files-found: ignore
+
+  # The cases pinned in .github/ci/pinned-tests.json: lane test files under their service's
+  # runtime profile, and named service, integration and web cases, each file alone and checked
+  # case by case. Pinning another set means replacing that one file.
+  pinned:
+    name: pinned tests
+    needs: target
+    if: needs.target.outputs.batch == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17.6-alpine@sha256:747d5ed1fdeeb124b880fbe3d7c6557d2c4064ae41d6b6297d417882effce4be
+        env:
+          POSTGRES_PASSWORD: local-bootstrap-only
+        ports: ["54329:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+          persist-credentials: false
+      - name: Fetch this workflow's CI files
+        if: inputs.pr
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-self
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Use this workflow's CI files
+        if: inputs.pr
+        run: |
+          if [ -e .github ]; then mv .github "$RUNNER_TEMP/tested-github"; fi
+          mv .ci-self/.github .github && mv .ci-self "$RUNNER_TEMP/ci-self"
+      - uses: ./.github/actions/python-env
+      - uses: ./.github/actions/node-env
+      # The navigation index is generated and kept out of git; the web scripts make it before use.
+      - name: Generate the navigation index
+        working-directory: web
+        run: node scripts/generate-nav.mjs
+      - name: Create the service databases
+        run: bash .github/ci/db-init.sh
+      - name: Run every pinned test file
+        env:
+          BT_CI_BRANCH: ${{ needs.target.outputs.branch }}
+        run: mkdir -p "$RUNNER_TEMP/reports" && python .github/ci/pinned.py "$RUNNER_TEMP/reports/pinned.json"
+      - name: Publish the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-pinned
+          path: ${{ runner.temp }}/reports/pinned.json
           retention-days: 3
           overwrite: true
           if-no-files-found: ignore
@@ -476,7 +553,7 @@ jobs:
 
   verify:
     name: every required test ran
-    needs: [target, services, lanes, web, vitest, build, images, stages, n01]
+    needs: [target, services, lanes, pinned, web, vitest, build, images, stages, n01]
     if: always() && (github.event_name != 'pull_request' || startsWith(github.head_ref, 'bt/group-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5

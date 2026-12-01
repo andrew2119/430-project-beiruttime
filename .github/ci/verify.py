@@ -16,7 +16,9 @@ says ok, and the report shows every required test or step ran and passed, nothin
     an order-independent identity sum;
   - each pinned web gap was reported skipped exactly once, and no other test was skipped;
   - every stage part reports exactly its pinned steps, no step ran in two parts, and the browser
-    parts together ran every pinned browser check exactly once.
+    parts together ran every pinned browser check exactly once;
+  - in full mode, every case pinned-tests.json names was collected, ran and passed, file by
+    file, in a file with its pinned sha256, and no file reported a case the pin does not name.
 In light mode only the suites the plan reached are required; the others must be skipped.
 """
 from collections import Counter
@@ -28,6 +30,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bt_ci import NAMES  # noqa: E402
+import pinned  # noqa: E402
 import vitest  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -40,7 +43,7 @@ def stage_parts():
     return [part for parts in REQUIRED['stages'].values() for part in parts]
 
 
-def expected_reports(mode, plan):
+def expected_reports(mode, plan, batch=False):
     if mode == 'full':
         services, web, lanes, stages = REQUIRED['services'], True, True, True
     else:
@@ -52,6 +55,8 @@ def expected_reports(mode, plan):
         names += ['web', *(f"shard{i}" for i in range(1, REQUIRED['vitest_shards'] + 1))]
     if stages:
         names += ['images', *stage_parts(), 'n01']
+        if batch:
+            names.append('pinned')
     return names
 
 
@@ -62,9 +67,20 @@ def check_pins():
     return []
 
 
+def is_batch(mode, needs):
+    """Whether the target job decided this run is a batch group run, the only run that makes the pinned proof."""
+    return mode == 'full' and needs.get('target', {}).get('outputs', {}).get('batch') == 'true'
+
+
 def check_jobs(mode, needs, plan):
     problems = []
+    batch = is_batch(mode, needs)
     for job in REQUIRED['jobs'][mode]:
+        if job == 'pinned' and not batch:
+            result = needs.get(job, {}).get('result', 'missing')
+            if result != 'skipped':
+                problems.append(f'job pinned: {result} on a run that makes no pinned proof')
+            continue
         result = needs.get(job, {}).get('result', 'missing')
         reached = True
         if mode == 'light' and job != 'plan':
@@ -101,6 +117,43 @@ def check_stages(reports):
         problems.append(f'browser: checks missing {sorted(wanted - checks)}, repeated or unexpected '
                         f'{sorted(checks - wanted)}')
     return problems, sum(checks.values())
+
+
+def check_pinned(report, branch):
+    """Every pinned case reported collected and passed, file by file, against the tested commit's pin list."""
+    try:
+        data, digest, head = pinned.committed_manifest()
+    except Exception as error:  # noqa: BLE001 - an unreadable or uncommitted pin list is a red check
+        return [f'pinned: {error}'], 'no pin list'
+    files = data['files']
+    problems = []
+    if data['branch'] != branch or report.get('branch') != branch:
+        problems.append(f"pinned: branch {report.get('branch')!r} reported, {data['branch']!r} pinned, {branch!r} tested")
+    if report.get('manifest_sha256') != digest or report.get('head') != head:
+        problems.append('pinned: the report names a different pin list or commit than the tested one')
+    if report.get('migration', {}).get('ok') is not True:
+        problems.append('pinned: the Pricing migration check did not pass')
+    listed = report.get('results')
+    if not isinstance(listed, list) or not all(isinstance(r, dict) for r in listed):
+        return problems + ['pinned: unreadable result entries'], 'unreadable report'
+    results = {r.get('file'): r for r in listed}
+    if len(results) != len(listed) or set(results) != {f['file'] for f in files}:
+        problems.append(f'pinned: reported files {sorted(map(str, results))[:3]} differ from pinned-tests.json')
+    for entry in files:
+        result = results.get(entry['file'], {})
+        passed = result.get('passed')
+        passed = passed if isinstance(passed, list) else []
+        meta = (result.get('kind'), result.get('service', ''), result.get('config', ''), result.get('sha256'),
+                result.get('pinned'), result.get('collected'))
+        want = (entry['kind'], entry.get('service', ''), entry.get('config', ''), entry['sha256'],
+                len(entry['tests']), len(entry['tests']))
+        if meta != want or result.get('ok') is not True or sorted(passed) != sorted(pinned.wanted(entry)):
+            problems.append(f"pinned {entry['file']}: {len(passed)} of {len(entry['tests'])} pinned cases passed, "
+                            'or its report metadata differs from the pin')
+    total = sum(len(f['tests']) for f in files)
+    if report.get('cases') != total or report.get('passed') != total or report.get('files') != len(files):
+        problems.append(f"pinned: {report.get('passed')} of {report.get('cases')} reported, {total} pinned")
+    return problems, f"{report.get('passed')} of {total} pinned cases passed in {len(files)} files"
 
 
 def check_vitest(reports):
@@ -183,7 +236,8 @@ def main(mode, needs_file, folder):
             return 1
     problems = check_pins() + check_jobs(mode, needs, plan)
     reports, rows = {}, []
-    for name in expected_reports(mode, plan):
+    batch = is_batch(mode, needs)
+    for name in expected_reports(mode, plan, batch):
         path = Path(folder) / f'{name}.json'
         try:
             report = json.loads(path.read_text().splitlines()[0])
@@ -198,6 +252,9 @@ def main(mode, needs_file, folder):
             problems += check_tests(name, report)
             detail = (f"{report.get('passed')} passed of {report.get('collected')}, {report.get('floor')} declared, "
                       f"ids {report.get('ids_sha256')}")
+        elif name == 'pinned':
+            found, detail = check_pinned(report, needs.get('target', {}).get('outputs', {}).get('branch', ''))
+            problems += found
         elif name in REQUIRED['steps']:
             steps = report.get('steps', [])
             if steps != REQUIRED['steps'][name]:
@@ -210,12 +267,14 @@ def main(mode, needs_file, folder):
             units = report.get('units', [])
             detail = f"{sum(u.get('ran', 0) for u in units)} tests in {len(units)} parts"
         rows.append((name, 'ok' if report.get('ok') is True else 'failed', detail))
+    if mode == 'full' and not batch:
+        rows.append(('pinned', 'not run', 'no pinned proof was made: only a batch group run makes it'))
     if mode == 'full':
         found, checks = check_stages(reports)
         problems += found
         rows.append(('stage parts', 'ok' if not found else 'failed',
                      f'{len(stage_parts())} parts, {checks} browser checks'))
-    if any(name.startswith('shard') for name in expected_reports(mode, plan)):
+    if any(name.startswith('shard') for name in expected_reports(mode, plan, batch)):
         found, web_rows = check_vitest(reports)
         problems += found
         rows += web_rows

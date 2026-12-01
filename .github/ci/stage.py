@@ -130,6 +130,7 @@ def steps(part, run):
         'native': lambda: [('readiness', 'ready', 30, {})],
         'smokes': lambda: [
             ('http smokes', 'smokes', 60, {}),
+            ('built routes and client bytes', 'built-bytes', 60, {}),
             (SCRIPTED_WALKTHROUGH, [PYTHON, '.github/ci/walkthrough.py', str(run), 'http://localhost:3000'], 620, {}),
         ],
         # Each proof copies the tree and makes its own production web build first.
@@ -171,6 +172,9 @@ def execute(name, command, seconds, extra, env):
         elif command == 'smokes':
             passed, problems = checks_http.smokes()
             ok, detail = not problems and len(passed) == 24, '; '.join(problems)
+        elif command == 'built-bytes':
+            pages, chunks = checks_http.built_bytes()
+            ok, detail = True, f'{pages} distinct pages, {chunks} client files equal to the build'
         else:
             code = subprocess.run(command, cwd=ROOT, env=dict(env, **extra), timeout=seconds).returncode
             ok, detail = code == 0, f'exit {code}'

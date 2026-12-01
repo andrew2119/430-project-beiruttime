@@ -52,6 +52,7 @@ Every matrix sets `fail-fast: false`.
 | --- | --- |
 | `service (<name>)` x 9 | that service's full pytest profile against its own PostgreSQL |
 | `integration lanes` | the sprint-1 integration lane tests |
+| `pinned tests` | batch group runs only: the Pricing migration on a fresh database, then every case `pinned-tests.json` names, each file alone under its own runner (see below) |
 | `web lint and types` | lint, type check and the money format test |
 | `tested commit` | the commit under test, written to its job summary |
 | `web tests (n/4)` x 4 | this shard's share of the web Vitest suites |
@@ -59,7 +60,7 @@ Every matrix sets `fail-fast: false`.
 | `images and container smoke` | every Compose image, built from the layers in the Actions cache, then `scripts/smoke.sh`; it reads the cache and never writes it |
 | `image cache (n/4)` x 4 | this shard's share of the images, built only to write their layers to the Actions cache for later runs; shard 1 is the web image alone |
 | `stage (native)` | the nine services and the web from the build, readiness of each |
-| `stage (smokes)` | the HTTP smokes and the connected walkthrough, with a scripted possession review that is not physical inspection (see below) |
+| `stage (smokes)` | the HTTP smokes, the check that the running web server serves distinct pages and the exact client files the build emitted, and the connected walkthrough, with a scripted possession review that is not physical inspection (see below) |
 | `stage (origin-proof)` | the origin proof, with its own production web build |
 | `stage (proxy-proof)` | the proxy proof, with its own production web build |
 | `stage (browser-desktop)` | the desktop browser matrix and its four locale and theme screenshots in headless Chrome |
@@ -75,8 +76,21 @@ Each stage part starts its own stack from the build artifact on its own PostgreS
 Nothing else passes between jobs, so rerunning only the failed jobs is always valid.
 Two jobs stay whole on purpose: the container smoke needs every image in the same Docker engine, and the native stack lifecycle is one start-to-stop run of the same stack.
 The container smoke stays short anyway: uploading the image layers is the slow part, and the four image cache jobs do it beside the smoke instead of before it.
-A Tests run has 33 jobs and a Light checks run at most 17, each within the account's 40 jobs at a time.
+A batch group run has 34 jobs, any other Tests run 33, and a Light checks run at most 17, each within the account's 40 jobs at a time.
 Pushes to `main` queue one after another; a new push to a group pull request cancels its run in progress.
+
+### The pinned tests
+
+`pinned-tests.json` names test files, the sha256 each must have, and every case in each file that must pass.
+`pinned.py` runs each file in a fresh process and records every case it reports:
+
+- `lane`: a file under `tests/lanes/`, run with `-c services/<service>/runtime/pyproject.toml -p bt_runtime.testing` from the repository root, so it loads under that service's runtime profile;
+- `service`: a test file of a service, run from that service's runtime folder;
+- `unittest`: a `unittest` file, with each case recorded by its full id;
+- `vitest`: a web test file, run alone with the named Vitest config.
+
+A file passes only when its sha256 matches and it reports exactly its pinned cases, each once, each passed.
+To pin another set of cases, replace the whole file; the job and the check job read only that file.
 
 ### The web shards
 
@@ -135,6 +149,7 @@ The last job of each workflow reads those reports and `required.json` and fails 
 - the web shards did not list every web suite of the tree exactly once, did not run every part of every suite exactly once, or the tests they ran differ from the listed tests in count or identity;
 - a web test was skipped, pending, todo or failed, unless it is a known gap pinned in `required.json`;
 - a pinned gap was not reported skipped exactly once: it passed, went missing, was renamed or was reported twice;
+- a file in `pinned-tests.json` has a different sha256, or did not report exactly its pinned cases, each once and passed;
 - a stage part did not report exactly its pinned steps, a step ran in two parts, or the two browser parts did not run every pinned browser check exactly once;
 - `required.json` names different services from `scripts/native-services.json`.
 
@@ -153,6 +168,15 @@ A pinned gap is never counted as run or passed.
 The check job lists each as `NOT PASSED` in its output and job summary.
 Remove the entry from `required.json` when its test is fixed to run, or the run turns red.
 
+### What the hosted run does not cover
+
+The hosted run is not the server run: it uses Node 22.21.1, a job-local database and its own time limits, so it is never reported as identical to it.
+These parts of the server proof are not ported and stay there:
+
+- the exact wire assertion census and journal reconciliation of the connected walkthrough (N05) and of the origin and proxy proofs (N07), which the hosted run checks only through each proof's own exit code;
+- the native transport and preparation validation of E06 beyond its contract tests and manifest, and the input checks of E04 beyond its synthetic restore;
+- the provider-backed parts of the scenarios, and N02, N04, N06, N08 native, N09 and N10, which stay deferred exactly as on the server.
+
 ### Comparing two runs of the same tree
 
 The check job prints, per suite, the counts and the sha256 of its sorted test identities (`ids`), then the tested commit, its tree, and its tree without `.github`.
@@ -168,6 +192,7 @@ Each helper's usage is at the top of its file.
 | `lanes.py <report>` | the `python-env` action |
 | `web-checks.sh <report>` and `vitest.py <shard> <total> <report>` | the `node-env` action |
 | `stage.py <part> <report>` | both environments, the database and a production build in `web/.next` |
+| `pinned.py <report>` | both environments, `db-init.sh` on PostgreSQL 17 at 127.0.0.1:54329 and `node scripts/generate-nav.mjs` run in `web` |
 | `n01.py <report>` | both environments, the build, PostgreSQL 17 in `/usr/lib/postgresql/17/bin`, port 54329 free and `sudo` |
 | `images.py build` then `images.py smoke <report>`, and `images.py cache <shard> <count>` | Docker with Buildx; `build` and `cache` also need the Actions cache settings, so the workflow starts them from `actions/github-script` |
 | `walkthrough.py <run-dir> <origin>` | the stack `stage.py smokes` starts, with its run folder |

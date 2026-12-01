@@ -3,16 +3,18 @@
 Usage: python .github/ci/checks_http.py smokes <report.json>
 """
 from html.parser import HTMLParser
+import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bt_ci import NAMES, SERVICES, write_report  # noqa: E402
+from bt_ci import NAMES, ROOT, SERVICES, write_report  # noqa: E402
 
 WEB = 'http://localhost:3000'
 
@@ -60,6 +62,42 @@ class Page(HTMLParser):
             self.html = attrs
         if tag == 'main' and attrs.get('id') == 'main-content':
             self.mains += 1
+
+
+CHUNK = re.compile(r'/_next/(static/[A-Za-z0-9_./-]+\.(?:js|css))')
+
+
+def web_listener():
+    """The process id that owns the web listener on port 3000, read from the kernel's socket table."""
+    out = subprocess.run(['ss', '-H', '-ltnp', 'sport = :3000'], capture_output=True, text=True, check=True).stdout
+    pids = set(re.findall(r'pid=(\d+)', out))
+    if len(pids) != 1:
+        raise ValueError(f'expected one process on port 3000, found {sorted(pids)}')
+    return pids.pop()
+
+
+def built_bytes():
+    """The running web server serves distinct pages and the exact client files the build emitted."""
+    owner = web_listener()
+    pages = {}
+    for locale in ('en', 'ar'):
+        for theme in ('light', 'dark'):
+            pages[f'{locale} {theme}'] = get(f'{WEB}/{locale}', cookie=f'bt-theme={theme}', timeout=10)
+    digests = {hashlib.sha256(raw.encode()).hexdigest() for raw in pages.values()}
+    if len(digests) != len(pages):
+        raise ValueError('the production routes did not render distinct pages')
+    names = sorted({m for raw in pages.values() for m in CHUNK.findall(raw)})
+    if not names:
+        raise ValueError('the pages link no client chunk')
+    emitted = ROOT / 'web/.next'
+    for name in names:
+        with urlopen(Request(f'{WEB}/_next/{name}', headers={'Accept-Encoding': 'identity'}), timeout=10) as response:
+            served = response.read()
+        if response.status != 200 or served != (emitted / name).read_bytes():
+            raise ValueError(f'/_next/{name} is not the file the build emitted')
+    if web_listener() != owner:
+        raise ValueError('the web listener changed while the pages and chunks were read')
+    return len(pages), len(names)
 
 
 def smokes():
