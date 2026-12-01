@@ -52,7 +52,6 @@
 
 /* Shared with the watch page's buy and auction slots and the request drafts readiness card. */
 .checkout-slot { display:grid; gap:var(--ds-space-3); min-inline-size:0; }
-.checkout-slot .buyer-card-head { margin:0; }
 .checkout-slot > p { color:var(--muted-foreground); font-size:.75rem; }
 .checkout-slot .bt-button { justify-self:start; }
 .auction-result > .auction-result-line { color:var(--bt-foreground); font-size:var(--bt-text-body); overflow-wrap:anywhere; }

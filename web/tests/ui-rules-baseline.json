@@ -23,12 +23,6 @@
       "bt-style-opaque": 2
     }
   },
-  "packages/ui/src/foundation/popover.tsx": {
-    "sha256": "865c9a110259b0acdace5b59431a0116765cd0f741d26acd05c334cec1f3ba18",
-    "counts": {
-      "bt-style-opaque": 2
-    }
-  },
   "packages/ui/src/foundation/segmented.tsx": {
     "sha256": "bea36b9df777b141e8760bd016182b1ba185fae10d24c94c59acfd3240e5d14f",
     "counts": {
@@ -346,12 +340,6 @@
     "sha256": "ad4c5bb0786f5a2cef143c68bbb5151ead58d85e5d15c433346b2a76b93ab8f2",
     "counts": {
       "bt-control-detour": 1
-    }
-  },
-  "web/features/listing-editor/components.tsx": {
-    "sha256": "7da32968b6e2f24787811926246d0201fd0317ab3794429315dbc4fe1683bfac",
-    "counts": {
-      "bt-style-opaque": 1
     }
   },
   "web/features/live-bids/live-auction.tsx": {

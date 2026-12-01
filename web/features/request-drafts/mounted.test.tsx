@@ -72,18 +72,15 @@ vi.mock('./api', () => ({ draftApi: {
   readiness: async () => ({draft,options:null}),
   save: async () => ({draft}),
 } }));
-vi.mock('@beirut-time/ui', () => {
-  const Box = ({children}:{children?:ReactNode}) => <div>{children}</div>;
-  return { Card:Box, StatusBadge:Box, ButtonLink:Box,
-    Button:({children,onClick,disabled,type}:{children?:ReactNode;onClick?:()=>void;disabled?:boolean;type?:'submit'})=><button onClick={onClick} disabled={disabled} type={type}>{children}</button>,
-    Input:({name,value,dir}:{name?:string;value:string;dir?:string})=><input name={name} value={value} dir={dir} readOnly/>, Textarea:({value}:{value:string})=><textarea value={value} readOnly/>,
-    State:({body,children}:{body:string;children?:ReactNode})=><div>{body}{children}</div>,
-    Select:({value,options,'aria-label':label}:{value?:string;options?:{value:string;label:string}[];'aria-label'?:string})=><span aria-label={label} data-value={value} data-options={JSON.stringify(options??[])}/>, AnimatedList:({items,children}:{items:typeof draft[];children:(item:typeof draft)=>ReactNode})=><div>{items.map(item=><div key={item.id}>{children(item)}</div>)}</div>,
-  };
-});
 vi.mock('@beirut-time/ui/foundation', async () => {
   const { Figure, Verbatim, formatDateTime, formatNumber } = await vi.importActual<typeof import('@beirut-time/ui/foundation')>('@beirut-time/ui/foundation');
-  return { Figure, Verbatim, formatDateTime, formatNumber, Segmented:()=><div/>, State:({body,children}:{body:string;children?:ReactNode})=><div>{body}{children}</div> };
+  const Box = ({children}:{children?:ReactNode}) => <div>{children}</div>;
+  return { Figure, Verbatim, formatDateTime, formatNumber, Card:Box, StatusChip:Box, ButtonLink:Box,
+    Button:({children,onClick,disabled,type}:{children?:ReactNode;onClick?:()=>void;disabled?:boolean;type?:'submit'})=><button onClick={onClick} disabled={disabled} type={type}>{children}</button>,
+    Input:({name,value,dir}:{name?:string;value:string;dir?:string})=><input name={name} value={value} dir={dir} readOnly/>, Textarea:({value}:{value:string})=><textarea value={value} readOnly/>,
+    State:({body,children}:{body:string;children?:ReactNode})=><div>{body}{children}</div>, Segmented:()=><div/>,
+    Select:({value,options,label}:{value?:string;options?:{value:string;label:string}[];label?:string})=><span aria-label={label} data-value={value} data-options={JSON.stringify(options??[])}/>, AnimatedList:({items,children}:{items:typeof draft[];children:(item:typeof draft)=>ReactNode})=><div>{items.map(item=><div key={item.id}>{children(item)}</div>)}</div>,
+  };
 });
 vi.mock('@/shell/page-header', () => ({ PageLayout:({children}:{children:ReactNode})=><div>{children}</div>, PageHeader:()=>null }));
 // The sign-in wall draws real design-system links, which this minimal document cannot host.
