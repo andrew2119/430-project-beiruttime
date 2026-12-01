@@ -1,4 +1,5 @@
 [
   {"route":"/internal/components","file":"web/app/internal/components/page.tsx","kind":"static","reason":"Local component examples have no server data.","content":".bt-board","read":"none","proof":"owed"},
-  {"route":"/internal/page","file":"web/app/internal/page/page.tsx","view":"web/internal/page/view.tsx","kind":"reads","reason":"Public synthetic review records only; never market answers.","content":"[data-page-answer]","read":"page-demo","proof":"owed"}
+  {"route":"/internal/page","file":"web/app/internal/page/page.tsx","view":"web/internal/page/view.tsx","kind":"reads","reason":"Public synthetic review records only; never market answers.","content":"[data-page-answer]","read":"page-demo","proof":"owed"},
+  {"route":"/internal/watch3d","file":"web/app/internal/watch3d/page.tsx","view":"web/internal/watch3d/view.tsx","kind":"static","reason":"Unlisted render stage for the watch model; it draws from local model files and reads no data.","content":".bt-watch3d","read":"none","proof":"owed"}
 ]

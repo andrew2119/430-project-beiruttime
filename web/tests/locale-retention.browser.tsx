@@ -35,7 +35,7 @@ export async function checkLocaleRetention(container: HTMLElement) {
     for (const via of ['header', 'settings']) {
       await act(async () => {
         const control = via === 'header' ? container.querySelector<HTMLElement>('.bt-locale-control') :
-          Array.from(container.querySelectorAll<HTMLElement>('#settings-language button')).find(node => node.textContent === 'العربية');
+          Array.from(container.querySelectorAll<HTMLElement>('#settings-language button')).find(node => node.querySelector('.bt-segment-label')?.textContent === 'العربية');
         assert(control, 'Language control is available'); control!.click();
       });
       assert(document.documentElement.lang === 'ar', 'Language changed');

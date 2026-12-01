@@ -1,0 +1,12 @@
+[
+  {
+    "route": "/image-credits",
+    "file": "web/app/(image-credits)/image-credits/page.tsx",
+    "view": "web/features/image-credits/view.tsx",
+    "kind": "static",
+    "reason": "The demo pictures' credits come from files shipped with the site; the page reads no data.",
+    "content": ".discovery-grid",
+    "read": "none",
+    "proof": "owed"
+  }
+]

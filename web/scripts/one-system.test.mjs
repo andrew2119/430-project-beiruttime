@@ -275,3 +275,19 @@ test('a shell navigation row is a foundation part with the exact destination cla
   // A root Button with the class is not a foundation part, so it stays flat in the shell folder too.
   fails(shell, `import { Button } from "@beirut-time/ui"; export default function Review() { return <Button className="bt-destination">Install</Button>; }`, 'flat-action');
 });
+
+// Files another change owns, held at their exact record until that change lands: the listing
+// editor's old field imports move with its own field change, the page header stays frozen with the
+// shell until the shell is rebuilt, the Watches page stays frozen until it is rebuilt under its
+// page contract, and the brand options page keeps its root import until its own change lands.
+const HELD = {
+  'web/app/(browse)/watches/page.tsx': { 'root-import': 1 },
+  'web/features/brand-options/view.tsx': { 'root-import': 1 },
+  'web/features/listing-editor/editor.tsx': { 'root-import': 1 },
+  'web/shell/page-header.tsx': { 'root-import': 1 },
+};
+test('every page and shared part holds one system, so nothing but the held files is left on the ratchet', () => {
+  const recorded = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8')).oneSystem;
+  assert.deepEqual(audit(), HELD, 'a page or shared part still breaks the one system');
+  assert.deepEqual(recorded.files, HELD, 'the ratchet records files to migrate beyond the held ones');
+});

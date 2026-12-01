@@ -6,11 +6,11 @@ import { spawnSync } from 'node:child_process';
 import ts from 'typescript';
 import { ESLint } from 'eslint';
 import nextVitals from 'eslint-config-next/core-web-vitals';
-import { LONG_TIMES, SEMANTIC_PLUGIN, SEMANTIC_RULES } from './ui-source.mjs';
-import { cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
+import { LONG_TIMES, SEMANTIC_PLUGIN, SEMANTIC_RULES, threeReferences } from './ui-source.mjs';
+import { CLEANUP_MAIN, cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
 import { reviewedRecord } from './lint-design/anchors.mjs';
 import { scratchHistory } from './lint-design/scratch-history.mjs';
-import { INTERFACE_CHECKS, LEDGER, RATCHETS, RATCHET_CHECKS, ROOT, RULE_COUNT, SPACING_GATE, acceptedRatchets, census, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, measureReference, metadataIssues, motionTokenMs, ratchetIssues, regressions, rulebookIssues, sourceFiles, spacingGateIssues, verifyMeasurements } from './check-ui-rules.mjs';
+import { INTERFACE_CHECKS, LEDGER, RATCHETS, RATCHET_CHECKS, ROOT, RULE_COUNT, SPACING_GATE, acceptedRatchets, census, ledgerDebt, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, metadataIssues, motionTokenMs, ratchetIssues, regressions, rulebookIssues, sourceFiles, spacingGateIssues, verifyMeasurements } from './check-ui-rules.mjs';
 
 const layers = new Set(['--z-skip-link']);
 const css = (source, file = 'web/features/review/styles.css') => inspectSource(file, source, { layers });
@@ -91,6 +91,8 @@ const probes = [
   ['unassociated label', 'tsx', view('<label>Review</label>'), 'jsx-a11y'],
   ['raw numeric stack', 'css', '.review { z-index: 999; }', 'bt-stack-escape'],
   ['dependency import', 'tsx', 'import { scene } from "three"; export default () => null;', 'bt-runtime-weight'],
+  ['lazy three outside the watch viewer', 'tsx', 'export const load = () => import("three");', 'bt-runtime-weight'],
+  ['static three inside the watch viewer', 'tsx', 'import { Scene } from "three"; export default () => null;', 'bt-runtime-weight', 'web/features/watch3d/viewer.tsx'],
   ['off system timing', 'tsx', view('<span className="duration-700" />'), 'bt-timing-detour'],
   ['private CSS frames', 'css', '@keyframes review { from { opacity: 0 } to { opacity: 1 } }', 'bt-motion-owner'],
   ['opaque consumer style', 'tsx', 'export default ({paint}) => <div style={paint} />;', 'bt-style-opaque'],
@@ -375,11 +377,21 @@ test('hash isolation and latest-accepted history forbid reducing then restoring 
   assert.ok(ledgerRegressions({'old.tsx': record('original', {'bt-loop-detour':1})}, reduced).length);
 });
 
+// Main's foundation sheet after PRs 393 and 444, with the tap-flash rule moved to base.css; a change here is a reviewed change.
+const FOUNDATION_AT_MAIN = '9543cc9ee8bf7f1c54f42ecf97a7a8d5d98c722c4d0d7ea18649d30ebf5ce13e';
+// Main's last commit before PR 444 retired the sheet's recorded finding.
+const BEFORE_FOUNDATION_RETIRED = 'fb4be81b3c65117ef76e7001312cc99502f0798c';
+const showGit = args => spawnSync('git', args, {cwd:ROOT, encoding:'utf8'}).stdout;
 test('the single committed cleanup cannot admit later edits, copied paths, count growth or retired findings', async () => {
   const file = 'web/styles/foundation.css', pair = cleanupBoundary(file);
   assert.ok(pair && pair.before !== pair.after);
   const history = committedHistory(), ledger = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
-  const initial = {[file]:history.initial[file]}, accepted = {[file]:history.accepted[file]}, active = {[file]:ledger[file]};
+  // PR 444 retired the sheet's last finding, so the probes replay the entry as the record held it just before.
+  const retired = JSON.parse(showGit(['show',`${BEFORE_FOUNDATION_RETIRED}:${LEDGER}`]))[file];
+  assert.deepEqual(retired.counts,{'bt-focus-lost':1});
+  assert.equal(ledger[file],undefined);assert.equal(history.initial[file],undefined);
+  assert.ok(ledgerRegressions({[file]:retired},ledger).length,'The retired finding cannot return');
+  const initial = {[file]:retired}, accepted = initial, active = cleanupLedgerHashes(initial);
   // The file's palette steps are ratchet debt, held by its own ceiling and not by the hash ledger.
   const ceilings = {'bt-palette-step': {[file]: JSON.parse(readFileSync(join(ROOT,RATCHETS),'utf8')).checks['bt-palette-step'][file]}};
   assert.deepEqual(cleanupLedgerHashes(initial),active);
@@ -394,8 +406,12 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
   const directory = mkdtempSync(join(ROOT,'.bt-cleanup-probe-'));
   const write = (path,text)=>{mkdirSync(dirname(join(directory,path)),{recursive:true});writeFileSync(join(directory,path),text);};
   try {
-    const source = readFileSync(join(ROOT,file),'utf8');assert.equal(hashSource(source),pair.after);
-    write(file,source);assert.deepEqual(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings),[]);
+    // Main changed the sheet after the cleanup (PRs 393 and 444); the tree now holds main's bytes plus the tap-flash move, and the probes replay the cleanup's own bytes.
+    assert.equal(hashSource(readFileSync(join(ROOT,file),'utf8')),FOUNDATION_AT_MAIN);
+    const source = showGit(['show',`${CLEANUP_MAIN}:${file}`]);assert.equal(hashSource(source),pair.after);
+    write(file,readFileSync(join(ROOT,file),'utf8'));assert.deepEqual(verifyMeasurements(await measure(directory),{},{initial:{},accepted:{}},false,ceilings),[],'main\'s sheet carries only its palette ceiling');
+    // Once main moved on, the cleanup's own bytes are no longer the tree's: putting them back returns legacy motion.
+    write(file,source);assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings).some(line=>line.includes('bt-motion-legacy')));
     write(file,source+'\n/* later edit */');
     assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings).some(line=>line.includes('changed file must be clean')));
     const forged = {[file]:record(source+'\n/* later edit */',active[file].counts)};
@@ -622,10 +638,11 @@ test('the role tokens and the status hues are not palette steps', () => {
   assert.equal(jsx(view('<div className="bg-bordeaux text-sand" />'))['bt-palette-step'], undefined);
 });
 
-test('main-derived bootstrap and both committed ceilings agree with the real measured tree', async () => {
+test('the committed bootstrap and both committed ceilings agree with the real measured tree', async () => {
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER), 'utf8'));
   const ratchets = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8'));
-  const initial = await measureReference();
+  // The bootstrap is the checked tree's own measure, so it and the ledger agree on one set of bytes.
+  const initial = ledgerDebt(await measure());
   assert.deepEqual(ledgerRegressions(ledger, initial), []);
   const history = committedHistory() ?? {initial, accepted:initial};
   assert.deepEqual(verifyMeasurements(await measure(), ledger, history, false, ratchets.checks), []);
@@ -670,6 +687,29 @@ test('the reviewed ledger re-record is admitted once at its exact bytes, and eve
   assert.ok(caught(forged, committedHistory(root)).includes(`${file}: baseline file/hash cannot be added or replaced`));
 });
 
+test('the reviewed colour swatch paints only a strictly tested hex, and only in its own file', () => {
+  const SWATCH = 'web/features/brand-options/swatch.tsx';
+  const part = test => `export function Swatch({value}:{value:string}){return ${test}?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;}`;
+  const strict = part('/^#[0-9a-f]{6}$/i.test(value)');
+  assert.deepEqual(jsx(readFileSync(join(ROOT, SWATCH), 'utf8'), SWATCH), {}, 'the committed swatch passes');
+  assert.deepEqual(jsx(strict, SWATCH), {}, 'the reviewed swatch passes');
+  assert.equal(jsx(strict)['bt-style-opaque'], 1, 'the identical style in any other file still flags');
+  assert.equal(jsx(strict, 'web/features/brand-options/view.tsx')['bt-style-opaque'], 1, 'a sibling file is not the boundary');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){return <span style={{backgroundColor:value}}/>;}`, SWATCH)['bt-style-opaque'], 1, 'an unvalidated value inside the swatch file still flags');
+  assert.equal(jsx(`export function Swatch({value,other}:{value:string;other:string}){return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:other}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a value the test did not admit still flags');
+  for (const widened of ['/^#[0-9a-f]{3,8}$/i', '/#[0-9a-f]{6}/i', '/^.*$/', '/^#[0-9a-z]{6}$/i']) assert.equal(jsx(part(`${widened}.test(value)`), SWATCH)['bt-style-opaque'], 1, `a widened test ${widened} still flags`);
+  assert.equal(jsx(part('(/^#[0-9a-f]{6}$/i.test(value)||true)'), SWATCH)['bt-style-opaque'], 1, 'an escape hatch beside the test still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?null:<span style={{backgroundColor:value}}/>;}`, SWATCH)['bt-style-opaque'], 1, 'the failing branch never paints');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value,color:value}}/>:null;}`, SWATCH)['bt-style-opaque'] >= 1, true, 'any second property still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?<div style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'any other element still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:string}){if(/^#[0-9a-f]{6}$/i.test(value))value='url(x)';return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a rebound value still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?([value]=['url(x)'],<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an array destructuring reassignment still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?(({value}={value:'url(x)'}),<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an object destructuring reassignment still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){const set=()=>{[value]=['url(x)'];};set();return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a nested function that reassigns still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){for(value of ['url(x)']);return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a loop target still flags');
+  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?(value++,<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an update still flags');
+});
+
 test('raw images are errors and the one root lint command fails a planted shared-package warning', async () => {
   const linter = new ESLint({cwd:ROOT, overrideConfigFile:join(ROOT,'web/eslint.config.mjs')});
   const [image] = await linter.lintText('export function ReviewImage(){return <img src="/demo/watches/review.webp" alt="Review"/>;}', {filePath:join(ROOT,'packages/ui/src/image-rule-probe.tsx')});
@@ -684,4 +724,16 @@ test('raw images are errors and the one root lint command fails a planted shared
   } finally { unlinkSync(probe); }
   const clean = run(); assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.equal(JSON.parse(readFileSync(join(ROOT,'web/package.json'),'utf8')).scripts.lint, 'cd .. && web/node_modules/.bin/eslint --config web/eslint.config.mjs web packages/ui/src --max-warnings 0');
+});
+
+test('three loads only as the watch viewer lazy import', () => {
+  const lazy = 'export const load = async () => { const THREE = await import("three"); return THREE; };';
+  const viewer = 'web/features/watch3d/viewer.tsx';
+  assert.equal(jsx(lazy, viewer)['bt-runtime-weight'], undefined, 'a lazy import() inside the watch viewer passes');
+  assert.equal(jsx(lazy)['bt-runtime-weight'], 1, 'a lazy import() anywhere else fails');
+  assert.equal(jsx('import { Scene } from "three"; export default () => null;', viewer)['bt-runtime-weight'], 1, 'a static import fails even inside the viewer');
+  assert.deepEqual(threeReferences(viewer, lazy).map(reference => reference.allowed), [true]);
+  assert.deepEqual(threeReferences('web/features/review/view.tsx', lazy).map(reference => reference.allowed), [false]);
+  assert.deepEqual(threeReferences(viewer, 'const THREE = require("three");').map(reference => reference.allowed), [false]);
+  assert.deepEqual(threeReferences(viewer, 'const load = name => import(name + "three");').map(reference => reference.allowed), [false]);
 });
