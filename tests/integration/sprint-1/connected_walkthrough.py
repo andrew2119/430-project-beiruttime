@@ -431,7 +431,11 @@ class Walkthrough:
             h['Authorization'] = 'Bearer ' + result['access_token']
             response = self.client.request(method, f'/api/web/v1/{service}'+route, json=body, content=content, headers=h)
             self.evidence.append({'service':service,'method':method,'route':route.split('?')[0],'status':response.status_code,'request_id':response.headers.get('x-request-id')})
-        assert response.status_code in expected, (service,method,route.split('?')[0],response.status_code)
+        if response.status_code not in expected:
+            # Diagnostic only (bt/diag-catalog-503): name the answer's error code and request id.
+            try: code = (response.json().get('error') or {}).get('code')
+            except ValueError: code = None
+            raise AssertionError((service,method,route.split('?')[0],response.status_code,code,response.headers.get('x-request-id')))
         if raw:
             return response
         result = response.json()

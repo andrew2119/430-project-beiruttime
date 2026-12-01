@@ -206,6 +206,16 @@ def main(part, report):
                     browser_leftovers(browser_temp(part))
         if part == 'smokes' and problems:
             publication_records(run)
+            # Diagnostic only (bt/diag-catalog-503): the catalog service's own log.
+            catalog = run / 'catalog.log'
+            if catalog.is_file():
+                lines = catalog.read_text(errors='replace').splitlines()
+                print('::group::catalog.log, discovery diagnosis lines')
+                print('\n'.join(line for line in lines if 'DIAG-CATALOG-503' in line))
+                print('::endgroup::')
+                print('::group::catalog.log, last 120 lines')
+                print('\n'.join(lines[-120:]))
+                print('::endgroup::')
         if part.startswith('browser-') and (run / 'browser.json').is_file():
             browser = json.loads((run / 'browser.json').read_text())
             checks = browser.get('checks', [])

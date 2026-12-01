@@ -1,5 +1,8 @@
 """Compose current public reads without inventing stock, assurance or auction time."""
 import asyncio
+import contextvars
+import sys
+import time
 from dataclasses import dataclass
 from bt_contracts_core.errors import PublicError
 from . import search as repository
@@ -9,6 +12,21 @@ from .upstream import money
 
 
 def unavailable():return PublicError('unavailable','Current marketplace information is unavailable.',status=503)
+
+
+# Diagnostic only (bt/diag-catalog-503, never landed): which stage of a page search ended in 503.
+_stages=contextvars.ContextVar('diag_stages',default=None)
+
+
+def _mark(stage, started, **detail):
+    stages=_stages.get()
+    if stages is not None:stages.append((stage,round((time.monotonic()-started)*1000),detail))
+
+
+def _diag(outcome, started):
+    stages=_stages.get() or []
+    print('DIAG-CATALOG-503', outcome, f'total_ms={round((time.monotonic()-started)*1000)}',
+          ' '.join(f'{name}={ms}ms{detail or ""}' for name,ms,detail in stages), file=sys.stderr, flush=True)
 
 
 def business_eligible(business):
@@ -79,26 +97,43 @@ async def _read_candidates(pool, filters, cursor):
 
 
 async def find(pool, reads, filters, cursor=''):
+    started=time.monotonic();_stages.set([])
     try:
         async with asyncio.timeout(.95):
             page = await _ending_search(pool,reads,filters,cursor)if filters.sort=='ending_soon'else await _catalog_search(pool,reads,filters,cursor)
+            t=time.monotonic()
             try:
                 async with asyncio.timeout(.15):page.total = await reads.search_total(filters,page.server_time)
-            except (TimeoutError,OSError):pass
+            except (TimeoutError,OSError):_mark('total_dropped',t)
+            _mark('total',t)
+            _diag('ok',started)
             return page
-    except(TimeoutError,OSError,*repository.UNAVAILABLE_SOURCE):raise unavailable()from None
+    except(TimeoutError,OSError,*repository.UNAVAILABLE_SOURCE)as error:
+        _diag(f'503 exception={type(error).__module__}.{type(error).__name__}:{str(error)[:160]!r}',started)
+        raise unavailable()from None
+    except PublicError as error:
+        _diag(f'{error.status if hasattr(error,"status") else "?"} public={getattr(error,"code",error)!s}',started)
+        raise
 
 
 async def _catalog_search(pool, reads, filters, cursor):
+    t=time.monotonic()
     candidates,more,window,now=await _read_candidates(pool,filters,cursor)
+    _mark('candidates',t,n=len(candidates),more=more);t=time.monotonic()
     ids=[source.id for source,_ in candidates if source.facts.sale_mode=='auction']
     timings,missing=await reads.timing_batch(ids)
+    _mark('timing_batch',t,ids=len(ids),known=timings is not None)
     cache={};found=[];last_scanned=None
     for start in range(0,len(candidates),4):
         batch=candidates[start:start+4]
+        t=time.monotonic()
         resolved=await resolve([source for source,_ in batch],reads,timings,missing,cache)
+        _mark(f'resolve{start}',t)
         for result,(_,position)in zip(resolved,batch):
-            if not result.authority_known:raise unavailable()
+            if not result.authority_known:
+                _mark('authority_unknown',t,listing=str(result.source.id),seller_type=result.source.seller_type,sale_mode=result.source.facts.sale_mode,
+                      availability=result.availability is not None,business=result.business is not None,timing_known=result.timing_known)
+                raise unavailable()
             last_scanned=(result.source,position)
             if result.state=='available':found.append((summary(result),position))
             if len(found)>filters.limit:break
