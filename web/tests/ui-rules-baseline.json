@@ -167,12 +167,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(cancellations)/cancellations/page.tsx": {
-    "sha256": "2cdb5f0314cd4f0451a44c724c3efa2cef32b608017ec0400a46f9ef4545e2e0",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(consent)/consent/page.tsx": {
     "sha256": "1fe247651f6401fbd67f5027563b1edc4fb752f855658e459d051cfa1463246d",
     "counts": {
