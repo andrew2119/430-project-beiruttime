@@ -99,6 +99,12 @@ describe('gesture math and logical single-choice focus', () => {
 });
 
 describe('actual touch engine with bounded mocked geometry, not browser feel', () => {
+  it('marks the panel ready once its touch handling is in place, and unmarks it when detached', () => {
+    const panel = new Part(), detach = attachDragDismiss(element(panel),{shade:()=>null,dismiss:()=>{},allowed:()=>true});
+    expect(panel.dataset.btDragReady).toBe('');
+    detach();
+    expect(panel.dataset.btDragReady).toBeUndefined();
+  });
   it('tracks one-to-one on the panel, derives shade from that progress and never uses parent variables', () => {
     const {panel,shade} = surface();touch(panel,'touchstart',10,10,0);
     const moved = touch(panel,'touchmove',10,50,100);
