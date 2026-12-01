@@ -44,65 +44,33 @@ test('the brand mark returns to Watches from any page', async ({ page }) => {
   await expect(page).toHaveURL(/\/en\/watches$/);
 });
 
-test('the page walk opens the bare address on the page it lands on, when its two moves away overlap', async ({ page }) => {
-  // A guest's bare address answers in a stream, so it leaves twice: the page's own redirect
-  // and the one-second refresh the server writes as its fallback. Holding the landing page's
-  // first request until the second move asks for it makes them overlap, as a slow runner does:
-  // the second replaces the first before it lands.
-  let release = () => {};
-  const second = new Promise<void>(resolve => { release = resolve; });
-  let asked = 0;
-  await page.route(url => url.pathname === '/en/watches', async route => {
-    if (!route.request().isNavigationRequest()) return route.continue();
-    if (++asked > 1) release();
-    // The refresh is due one second after the page is read; three is past it.
-    else await Promise.race([second, new Promise(resolve => setTimeout(resolve, 3_000))]);
-    // The replaced move's request is gone by the time it is let through.
-    await route.continue().catch(() => {});
-  });
-  await openRoute(page, 'en', '/');
-  await expect(page).toHaveURL(/\/en\/watches$/);
-  expect(await page.evaluate(() => document.readyState)).toBe('complete');
-  await expect(page.locator('main h1')).toBeVisible();
-});
-
-// Each sweep stalls the page just after its load for a length near the refresh's one-second mark,
-// so the page's own move starts inside, just before or just after the refresh's own start.
-const SWEEPS = {
-  coarse: Array.from({ length: 31 }, (_, step) => 850 + step * 10),
-  fine: Array.from({ length: 31 }, (_, step) => 970 + step * 2),
-};
-for (const [sweep, stalls] of Object.entries(SWEEPS)) {
-  test(`diagnostic only: the bare address with its move near the refresh mark (${sweep})`, async ({ browser, baseURL, browserName }) => {
-    test.setTimeout(900_000);
-    let failures = 0;
-    for (const stall of stalls) {
+// A guest's bare address answers in a stream, so it leaves twice: by the page's own redirect once
+// the page runs, and by the one-second refresh the server writes as its fallback, counted from load.
+// On a busy runner the page's move can come late, just as the refresh starts, and on Safari's engine
+// it then interrupts the refresh's load ("Frame load interrupted"). Holding the page's main thread
+// just after load for a length near the refresh's mark puts the page's move there.
+const STALLS = Array.from({ length: 3 }, () => Array.from({ length: 21 }, (_, step) => 850 + step * 3)).flat();
+test('the page walk opens the bare address on the page it lands on, when its move away starts as the refresh does', async ({ browser, baseURL }) => {
+  test.setTimeout(600_000);
+  for (const [round, stall] of STALLS.entries()) {
+    await test.step(`round ${round + 1}: the page held ${stall}ms after load`, async () => {
       const context = await browser.newContext({ baseURL });
       await context.addInitScript(length => {
-        if (location.pathname.replace(/\/$/, '') === '/en') addEventListener('load', () => setTimeout(() => { const end = performance.now() + length; while (performance.now() < end); }, 0));
+        if (location.pathname.replace(/\/$/, '') !== '/en') return;
+        addEventListener('load', () => setTimeout(() => {
+          const end = performance.now() + length;
+          while (performance.now() < end);
+        }, 0));
       }, stall);
-      const page = await context.newPage();
-      const start = Date.now();
-      const events: string[] = [];
-      const at = () => `${Date.now() - start}ms`;
-      page.on('request', request => { if (request.isNavigationRequest()) events.push(`${at()} ask ${new URL(request.url()).pathname}`); });
-      page.on('requestfailed', request => { if (request.isNavigationRequest()) events.push(`${at()} dropped ${new URL(request.url()).pathname} ${request.failure()?.errorText}`); });
-      page.on('framenavigated', frame => { if (frame === page.mainFrame()) events.push(`${at()} at ${new URL(frame.url()).pathname}`); });
-      page.on('load', () => events.push(`${at()} load ${new URL(page.url()).pathname}`));
-      let error = '';
       try {
-        await page.goto('/en');
-        events.push(`${at()} goto done`);
-        await page.waitForURL(url => url.pathname.replace(/\/$/, '') !== '/en', { timeout: 15_000 });
-        events.push(`${at()} wait done`);
-      } catch (caught) {
-        error = String((caught as Error).message).split('\n')[0];
-        failures++;
+        const page = await context.newPage();
+        await openRoute(page, 'en', '/');
+        await expect(page).toHaveURL(/\/en\/watches$/);
+        expect(await page.evaluate(() => document.readyState)).toBe('complete');
+        await expect(page.locator('main h1')).toBeVisible();
+      } finally {
+        await context.close();
       }
-      await page.waitForTimeout(2_500);
-      console.log(`[diag ${browserName} ${sweep} ${stall}] ${error ? `FAILED ${error}` : 'ok'} | ${events.join(' | ')}`);
-      await context.close();
-    }
-    console.log(`[diag ${browserName} ${sweep}] failures ${failures} of ${stalls.length}`);
-  });
-}
+    });
+  }
+});
