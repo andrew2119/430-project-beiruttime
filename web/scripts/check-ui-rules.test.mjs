@@ -409,7 +409,7 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
     // Main changed the sheet after the cleanup (PRs 393 and 444); the tree now holds main's bytes plus the tap-flash move, and the probes replay the cleanup's own bytes.
     assert.equal(hashSource(readFileSync(join(ROOT,file),'utf8')),FOUNDATION_AT_MAIN);
     const source = showGit(['show',`${CLEANUP_MAIN}:${file}`]);assert.equal(hashSource(source),pair.after);
-    write(file,readFileSync(join(ROOT,file),'utf8'));assert.equal((await measure(directory))[file],undefined,'main\'s sheet carries no finding');
+    write(file,readFileSync(join(ROOT,file),'utf8'));assert.deepEqual(verifyMeasurements(await measure(directory),{},{initial:{},accepted:{}},false,ceilings),[],'main\'s sheet carries only its palette ceiling');
     // Once main moved on, the cleanup's own bytes are no longer the tree's: putting them back returns legacy motion.
     write(file,source);assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings).some(line=>line.includes('bt-motion-legacy')));
     write(file,source+'\n/* later edit */');
