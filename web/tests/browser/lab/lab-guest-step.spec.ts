@@ -15,6 +15,9 @@ test.skip(process.env.BT_DEMO_LAB!=='on','the Lab is drawn only on the demo copy
 const api='/api/web/v1';
 const NOW='2026-12-01T10:00:00Z';
 const MADE_UP_KEY=`made-up-key-${'0'.repeat(32)}`;
+const WATCH='0d4c8a52-6f1e-4b3a-9c7d-2e5f8a1b3c4d';
+// A page other than the step's own, so arriving there never ticks the step.
+const SELLER_PAGE=`/watches/${WATCH}`;
 const SELLER='1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 const session={
  access_token:'test-token',token_type:'Bearer',expires_in:900,
@@ -53,9 +56,9 @@ for(const locale of ['en','ar'] as const)for(const [width,height] of [[1440,900]
    sessionStorage.setItem('lab-guest-check','1');
    localStorage.setItem('bt-lab-progress',JSON.stringify({done,hidden:false}));
   },ids.slice(0,ids.indexOf(STEP)));
-  // The seller's tab, as a step button opens it: it signs in and goes to the seller's start page.
-  await page.goto(`/${locale}/sample-tabs#${new URLSearchParams({set:'demo',role:'seller',k:MADE_UP_KEY})}`);
-  await expect(page,'the seller tab reaches the seller start page').toHaveURL(new RegExp(`/${locale}/seller/verification$`),{timeout:20_000});
+  // The seller's tab, as a step button opens it: it signs in and goes to the page it was opened for.
+  await page.goto(`/${locale}/sample-tabs#${new URLSearchParams({set:'demo',role:'seller',k:MADE_UP_KEY,next:SELLER_PAGE})}`);
+  await expect(page,'the seller tab reaches its page').toHaveURL(new RegExp(`/${locale}${SELLER_PAGE}$`),{timeout:20_000});
   const inbox=page.locator('.bt-shell-rail, .bt-shell-dock').getByText(INBOX[locale]);
   await expect(inbox.first(),'the seller tab is signed in').toBeVisible();
   const slot=await page.evaluate(()=>sessionStorage.getItem('bt-session-slot'));
