@@ -243,10 +243,13 @@ for(const locale of ['en','ar'] as const)for(const [size,viewport] of [['1440',{
  });
 }
 
-// Diagnostic only, not for main: where the Show more press goes while the watch list is still opening.
+// Diagnostic only, not for main: the Show more press taken in the steps a click makes, with the
+// watch list held part-way open between them. A click first brings the control into view, which
+// scrolls the list's clipped inside; the list then finishes opening, which takes that scroll back,
+// and the press lands where the control was a moment before.
 test.describe('diagnostic show more', () => {
- for (const [name, slow, wait, rounds] of [['old steps, slowed opening', true, false, 4], ['old steps', false, false, 16], ['waits for the opening, slowed opening', true, true, 4]] as const) {
-  for (let round = 0; round < rounds; round++) test(`diagnostic show more: ${name} round ${round}`, async ({page}) => {
+ for (const [name, early] of [['press while the list opens', true], ['press once the list has opened', false]] as const) {
+  for (let round = 0; round < 4; round++) test(`diagnostic show more: ${name} round ${round}`, async ({page}) => {
    const seen = await serve(page, true, (key, address) => {
     if (key === `GET ${api}/pricing/v1/quotes`) return {body: {items: [], total: 0, page: 1, page_size: 20}};
     if (key !== `GET ${api}/catalog/v1/discovery/watches`) return undefined;
@@ -254,19 +257,26 @@ test.describe('diagnostic show more', () => {
      : {body: {items: [published], next_cursor: 'old-page', server_time: '2026-11-28T10:00:00Z'}};
    });
    await openAtRest(page, '/en/prices');
-   if (slow) await page.addStyleTag({content: '.bt-fold{transition-duration:1500ms!important}'});
-   await page.evaluate(() => {
-    const d: unknown[] = []; (window as unknown as {__btDiag: unknown[]}).__btDiag = d;
-    addEventListener('pointerdown', e => { const b = document.evaluate("//button[normalize-space()='Show more']", document, null, 9, null).singleNodeValue as HTMLElement | null; const r = b?.getBoundingClientRect(); const fc = b?.closest('.bt-fold-content'); d.push({k: 'down', t: Math.round(performance.now()), x: e.clientX, y: e.clientY, hit: (e.target as Element).tagName + '.' + (e.target as Element).className, btnTop: r && Math.round(r.top), btnBottom: r && Math.round(r.bottom), foldScroll: fc?.scrollTop, foldH: fc?.clientHeight}); }, true);
-    addEventListener('click', e => d.push({k: 'click', t: Math.round(performance.now()), hit: (e.target as Element).tagName + '.' + (e.target as Element).className}), true);
-   });
-   await page.getByRole('button', {name: en.chooseWatch, exact: true}).click();
-   if (wait) await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => undefined))));
-   await page.getByRole('button', {name: en.showMore, exact: true}).click();
-   await page.waitForTimeout(1500);
+   await page.addStyleTag({content: '.bt-fold{transition-duration:3000ms!important}'});
+   const open = page.getByRole('button', {name: en.chooseWatch, exact: true});
+   await open.click();
+   const fold = page.locator(`[id="${await open.getAttribute('aria-controls')}"]`);
+   if (early) await fold.evaluate(node => { for (const motion of node.getAnimations()) { motion.pause(); motion.currentTime = 900; } });
+   else await fold.evaluate(node => Promise.all(node.getAnimations().map(motion => { motion.finish(); return motion.finished; })));
+   const more = page.getByRole('button', {name: en.showMore, exact: true});
+   await more.scrollIntoViewIfNeeded();
+   const inside = page.locator(`[id="${await open.getAttribute('aria-controls')}"] .bt-fold-content`);
+   const scrolled = await inside.evaluate(node => node.scrollTop);
+   const box = (await more.boundingBox())!;
+   await fold.evaluate(node => Promise.all(node.getAnimations().map(motion => { motion.finish(); return motion.finished; })));
+   const after = {scroll: await inside.evaluate(node => node.scrollTop), box: await more.boundingBox()};
+   const hit = await page.evaluate(([x, y]) => { const node = document.elementFromPoint(x, y); return node ? `${node.tagName}.${node.className}` : null; }, [box.x + box.width / 2, box.y + box.height / 2]);
+   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+   await page.waitForTimeout(1000);
    const cursors = seen.filter(item => item.address.pathname === `${api}/catalog/v1/discovery/watches`).map(item => item.address.searchParams.get('cursor'));
-   console.log(`DIAG show more ${name} round ${round} cursors=${JSON.stringify(cursors)} ${JSON.stringify(await page.evaluate(() => (window as unknown as {__btDiag: unknown[]}).__btDiag))}`);
-   expect(cursors).toEqual([null, 'old-page', null]);
+   console.log(`DIAG show more ${name} round ${round} scrolled=${scrolled} box=${JSON.stringify(box)} after=${JSON.stringify(after)} hit=${hit} cursors=${JSON.stringify(cursors)}`);
+   // Every round fails on purpose, so the gate keeps its record.
+   expect({cursors, recorded: true}).toEqual({cursors: early ? [null] : [null, 'old-page', null], recorded: false});
   });
  }
 });
