@@ -2,20 +2,20 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ClipboardList } from "lucide-react";
 import { describe, expect, it } from "vitest";
-import { HeaderTabs, Select } from '@beirut-time/ui';
+import { Select } from '@beirut-time/ui';
+import { Segmented } from '@beirut-time/ui/foundation';
 import { ListingSkeleton } from './row-skeleton';
 
 describe("Shared seller controls", () => {
-  it.each(["Watch details", "تفاصيل الساعة"])('keeps the translated "%s" tab and locked Pane anatomy', label => {
-    const html = renderToStaticMarkup(createElement(HeaderTabs, {
-      items: [{ id: "facts", label, icon: ClipboardList }, { id: "review", label: "Review", icon: ClipboardList }],
-      value: "facts", onChange: () => {}, label,
+  it.each(["Watch details", "تفاصيل الساعة"])('keeps the translated "%s" step tab in the one tab row', label => {
+    const html = renderToStaticMarkup(createElement(Segmented, {
+      semantics: "tabs", label, value: "facts", onValueChange: () => {},
+      options: [{ value: "facts", label, icon: createElement(ClipboardList) }, { value: "review", label: "Review", icon: createElement(ClipboardList) }],
     }));
-    expect(html).toContain('data-look="pane"');
     expect(html).toContain('role="tablist"');
     expect(html).toContain('role="tab" aria-selected="true"');
     expect(html).toContain('role="tab" aria-selected="false"');
-    expect(html).toContain('hx-tabs-rulerbox');
+    expect(html).toContain('bt-segmented');
     expect(html).toContain(label);
   });
   it("reserves the source cover geometry while announcing loading once", () => {

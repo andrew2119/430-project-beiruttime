@@ -71,7 +71,6 @@ export const LAYER_SLOTS = Object.freeze([
 ]);
 // Trust only these implementations for screen-covering layers or local choice paint.
 const surfaceOwners = new Set(['web/styles/ui.css', 'packages/ui/src/dialog.tsx', 'packages/ui/src/sheet.tsx']);
-const choiceOwners = new Set(['packages/ui/src/segmented.tsx', 'packages/ui/src/segmented-thumb.tsx']);
 const numberText = '[+-]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:e[+-]?\\d+)?';
 const reflowProperty = /^(?:(?:min-|max-)?(?:width|height|inline-size|block-size)|top|left|right|bottom|inset(?:-[\w-]+)?|margin(?:-[\w-]+)?|padding(?:-[\w-]+)?|font-(?:size|weight|stretch)|border-(?:(?:(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?-)?width|spacing)|(?:row-|column-)?gap|grid-(?:template|auto)-(?:rows|columns)|grid-(?:row|column)(?:-(?:start|end))?|flex-(?:basis|grow|shrink)|line-height|letter-spacing|word-spacing|text-indent|vertical-align|column-(?:count|width)|aspect-ratio)$/;
 const paletteClass = /^(?:bg|text|border|ring|fill|stroke|from|via|to)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?(?:\/\d+)?$/;
@@ -483,7 +482,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
         const inside = withoutVariables(base).replace(/_/g, ' ');
         count('bt-motion-literal', inside, new RegExp(`${numberText}(?:ms|s)\\b|\\b(?:cubic-bezier|steps)\\(|\\b(?:ease(?:-in-out|-in|-out)?|linear)\\b`, 'gi'));
       }
-      if (!choiceOwners.has(file) && /(?:-toggle-item-active|^bt-segment-active$)/.test(base)) add('bt-choice-detour');
+      if (/(?:-toggle-item-active|^bt-segment-active$)/.test(base)) add('bt-choice-detour');
     }
     if (!surfaceOwners.has(file) && list.includes('fixed') && (list.includes('inset-0') || ['top-0', 'right-0', 'bottom-0', 'left-0'].every(part => list.includes(part)))) add('bt-modal-detour');
   }
@@ -690,7 +689,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
           if (/(?:^|[\s:])outline-(?:none|0)(?:\s|$)/.test(text) && !actualFocus(text)) add('bt-focus-lost');
         }
       }
-      if (!choiceOwners.has(file) && node.tagName.getText(tree) === 'button' && ['aria-pressed', 'aria-selected', 'aria-checked'].some(name => /===|==/.test(attribute(node, name)?.getText(tree) ?? '')) && attribute(node, 'onClick') && attrValues(node, 'className').words.some(value => /(?:^|\s)(?:bg-|[\w-]*(?:active|selected))/.test(value))) add('bt-choice-detour');
+      if (node.tagName.getText(tree) === 'button' && ['aria-pressed', 'aria-selected', 'aria-checked'].some(name => /===|==/.test(attribute(node, name)?.getText(tree) ?? '')) && attribute(node, 'onClick') && attrValues(node, 'className').words.some(value => /(?:^|\s)(?:bg-|[\w-]*(?:active|selected))/.test(value))) add('bt-choice-detour');
       for (const name of ['color', 'fill', 'stroke', 'transform']) if (attribute(node, name)) {
         const result = attrValues(node, name);
         if (result.opaque) add('bt-style-opaque');
@@ -710,7 +709,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
       }
       // A local choice group owning native pressed/checked buttons and selected paint is not the shared segmented control.
       const role = attrValues(opening, 'role').words;
-      if (!choiceOwners.has(file) && role.some(value => ['group', 'radiogroup', 'tablist'].includes(value))) {
+      if (role.some(value => ['group', 'radiogroup', 'tablist'].includes(value))) {
         let selected = false, painted = false;
         const childScan = child => {
           if (ts.isJsxOpeningElement(child) || ts.isJsxSelfClosingElement(child)) {

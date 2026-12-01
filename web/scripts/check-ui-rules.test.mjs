@@ -273,7 +273,7 @@ test('tokens, semantic utilities, local literals outside styling, and comments d
   assert.deepEqual(jsx(view('<div className="fixed inset-0" />'), 'packages/ui/src/dialog.tsx'), {});
   assert.ok(jsx(view('<div className="fixed inset-0" />'), 'packages/ui/src/anything.tsx')['bt-modal-detour']);
   assert.ok(jsx('export default function Wrapped({className}) { return <span className={unknownClass(className)} />; }', 'packages/ui/src/anything.tsx')['bt-style-opaque']);
-  assert.deepEqual(jsx(view('<button className="bt-toggle-item-active">Review</button>'), 'packages/ui/src/segmented.tsx'), {});
+  assert.ok(jsx(view('<button className="bt-toggle-item-active">Review</button>'), 'packages/ui/src/segmented.tsx')['bt-choice-detour']);
 });
 
 test('base focus pairs, explicit transition properties and token-based bulk writes remain clean', () => {
@@ -351,11 +351,12 @@ test('one-letter and one-grapheme titles are valid; missing/opaque/conditional b
   assert.equal(meta('export default () => null;').missing, 1);
 });
 
-test('error evidence follows every returned path; shared-State alert behavior remains explicit debt', () => {
+test('error evidence follows every returned path; the shared State announces its error as an alert', () => {
   assert.ok(jsx(quietError, 'web/app/review/error.tsx')['bt-boundary-quiet']);
   assert.ok(jsx('export default function Error(){ const hidden = <p role="alert">Error</p>; return <p>Quiet</p>; }', 'web/app/global-error.tsx')['bt-boundary-quiet']);
   const actual = readFileSync(join(ROOT, 'packages/ui/src/index.tsx'), 'utf8');
-  assert.ok(jsx(actual, 'packages/ui/src/index.tsx')['bt-state-alert-gap']);
+  assert.equal(jsx(actual, 'packages/ui/src/index.tsx')['bt-state-alert-gap'], undefined);
+  assert.ok(jsx(actual.replace("kind === 'error' ? 'alert' : ", ''), 'packages/ui/src/index.tsx')['bt-state-alert-gap']);
 });
 
 const record = (source, counts) => ({sha256: hashSource(source), counts});

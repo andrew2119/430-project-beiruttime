@@ -234,7 +234,6 @@
   .pg-list-item[data-list-enter],
   .pg-list-item[data-list-exit] { animation: none; }
   .pg-list-item[data-list-flip] { transition: none; transform: none; }
-  .pg-seg-thumb { transition: none; }
   /* Pop-ups and windows fade in and out in place on the fast step instead of
      popping or rising; the backdrop keeps its own fade. */
   .pg-popover[data-state="open"],

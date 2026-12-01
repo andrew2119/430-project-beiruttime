@@ -39,7 +39,7 @@
     {"file":"web/app/(withdrawals)/seller/withdrawals/page.tsx","route":"/seller/withdrawals","sha256":"fb3d5b4ee70bff28ee29a42069e3b17bc560b9018ef105e8d0ce72e61cbe75bf"}
   ],
   "shell": {
-    "web/shell/page-header.tsx":"d65ca3d5b40f21c157d004b55fe0d1557ee0ea63202c8a4357cb6590de8497d4",
+    "web/shell/page-header.tsx":"8452d899129bc076d18a83c4d217c7af55dafc9ce882fee759f2d28e221d5f50",
     "web/shell/navigation.tsx":"f1d9f164eb79ee619b3d03b437c04e7f8ba5257145ff5e4c54b8e6eeb5b8c3ef",
     "web/shell/profile-block.tsx":"458c32a716076ffeea58b85a6359905c35364a2982c46ce57d3038e426d1ef45",
     "web/shell/providers.tsx":"22a3f2ae5212f17f2613a1815ab51c30ef6e9035b0aef273bb4628a2a83e4cd1",

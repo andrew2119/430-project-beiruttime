@@ -121,3 +121,29 @@ async def test_a_business_that_cannot_be_confirmed_never_shows_as_for_sale(monke
              'auction.public.v1': (missing, .03), 'catalog.public-media.v1': (missing, .03)}
     pages = await read_list(monkeypatch, 8, peers)
     assert [outcome(page) for page in pages] == [503] * 8
+
+
+@pytest.mark.asyncio
+async def test_a_finished_call_is_never_joined():
+    # A call that has ended but is still listed for a moment must not hand its answer to a new reader.
+    asked = []
+
+    def answer(request):
+        asked.append(request.url.path)
+        return identity(request)
+
+    client = DependencyClient('identity.businesses.v1', 'http://identity', transport=httpx.MockTransport(answer))
+    source = next(iter(SOURCES.values()))
+    path = '/v1/businesses/' + str(source.organization_id)
+    finished = asyncio.get_running_loop().create_future()
+    finished.set_result(None)
+    dependencies._in_flight[(client, path)] = finished
+    try:
+        business = await dependencies.Reads(identity=client).business(source)
+        assert asked == [path]
+        assert business is not None and business.id == source.organization_id
+        await asyncio.sleep(0)
+        assert (client, path) not in dependencies._in_flight
+    finally:
+        dependencies._in_flight.pop((client, path), None)
+        await client.aclose()
