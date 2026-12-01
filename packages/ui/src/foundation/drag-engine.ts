@@ -143,5 +143,7 @@ export function attachDragDismiss(panel:HTMLElement, parts:DragParts): ()=>void 
   attached.add(panel);
   panel.addEventListener('touchstart',start,{passive:true}); panel.addEventListener('touchmove',move,{passive:false});
   panel.addEventListener('touchend',end,{passive:true}); panel.addEventListener('touchcancel',end,{passive:true}); panel.addEventListener('click',click,true);
-  return () => {live = false; gesture = null; stopSettle(); attached.delete(panel); panel.removeEventListener('touchstart',start); panel.removeEventListener('touchmove',move); panel.removeEventListener('touchend',end); panel.removeEventListener('touchcancel',end); panel.removeEventListener('click',click,true); clean();};
+  // Says the touch handling is in place, which happens after the panel first shows.
+  panel.setAttribute('data-bt-drag-ready','');
+  return () => {live = false; panel.removeAttribute('data-bt-drag-ready'); gesture = null; stopSettle(); attached.delete(panel); panel.removeEventListener('touchstart',start); panel.removeEventListener('touchmove',move); panel.removeEventListener('touchend',end); panel.removeEventListener('touchcancel',end); panel.removeEventListener('click',click,true); clean();};
 }

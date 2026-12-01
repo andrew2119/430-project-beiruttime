@@ -10,6 +10,7 @@ a separate conditional accepted line, excluded from the job total.
 ## Operations
 
 - `GET /v1/brand-quotes/context` resolves current source and assessment revisions.
+  Its `current_quote` names the quote already sent for exactly those revisions while it stands (issued and unexpired, or accepted), so staff see that quote instead of a second send; it is `null` when a new quote may be sent.
 - `POST /v1/brand-quotes` issues the complete assessed configuration.
 - `GET /v1/brand-quotes?page=1&page_size=10` returns items, unavailable, total, page and page_size.
   Stale records expose an opaque quote reference and recovery code, with revision
