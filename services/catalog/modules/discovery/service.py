@@ -1,6 +1,7 @@
 """Compose current public reads without inventing stock, assurance or auction time."""
 import asyncio
 import contextvars
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ def unavailable():return PublicError('unavailable','Current marketplace informat
 
 # Diagnostic only (bt/diag-catalog-503, never landed): which stage of a page search ended in 503.
 _stages=contextvars.ContextVar('diag_stages',default=None)
+_CF=os.environ.get('DIAG_CF','')
 
 
 def _mark(stage, started, **detail):
@@ -67,6 +69,7 @@ async def resolve(sources, reads: Reads, timings, missing, business_cache):
         availability_task=asyncio.create_task(reads.availability(source))
         if business_task:availability,business=await asyncio.gather(availability_task,business_task)
         else:availability,business=await availability_task,None
+        if _CF=='authority' and _stages.get() is not None:availability=None
         needs_timing=source.facts.sale_mode=='auction'
         known=not needs_timing or(timings is not None and(source.id in timings or source.id in missing))
         return Resolved(source,availability,business,timings.get(source.id)if timings else None,known)
@@ -99,7 +102,7 @@ async def _read_candidates(pool, filters, cursor):
 async def find(pool, reads, filters, cursor=''):
     started=time.monotonic();_stages.set([])
     try:
-        async with asyncio.timeout(.95):
+        async with asyncio.timeout(.2 if _CF=='budget' else .95):
             page = await _ending_search(pool,reads,filters,cursor)if filters.sort=='ending_soon'else await _catalog_search(pool,reads,filters,cursor)
             t=time.monotonic()
             try:

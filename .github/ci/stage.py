@@ -204,6 +204,11 @@ def main(part, report):
                 problems.append(f"{name}: {row['detail']}")
                 if part.startswith('browser-'):
                     browser_leftovers(browser_temp(part))
+        if part == 'smokes':
+            print('::group::DIAG-CATALOG-503 lines')
+            if (run / 'catalog.log').is_file():
+                print('\n'.join(l for l in (run / 'catalog.log').read_text(errors='replace').splitlines() if 'DIAG-CATALOG-503' in l))
+            print('::endgroup::')
         if part == 'smokes' and problems:
             publication_records(run)
             # Diagnostic only (bt/diag-catalog-503): the catalog service's own log.

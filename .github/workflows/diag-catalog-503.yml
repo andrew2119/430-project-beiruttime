@@ -30,14 +30,18 @@ jobs:
           overwrite: true
           if-no-files-found: error
   smokes:
-    name: smokes round ${{ matrix.round }}
+    name: smokes round ${{ matrix.round }} ${{ matrix.cf }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
-        round: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        round: [1, 2, 3, 4, 5, 6, 7, 8]
+        cf: ['']
+        include:
+          - { round: 9, cf: budget }
+          - { round: 10, cf: authority }
     services:
       postgres:
         image: postgres:17.6-alpine@sha256:747d5ed1fdeeb124b880fbe3d7c6557d2c4064ae41d6b6297d417882effce4be
@@ -60,4 +64,6 @@ jobs:
       - name: Create the service databases
         run: bash .github/ci/db-init.sh
       - name: Run the smokes stage
+        env:
+          DIAG_CF: ${{ matrix.cf }}
         run: mkdir -p "$RUNNER_TEMP/reports" && python .github/ci/stage.py smokes "$RUNNER_TEMP/reports/smokes.json"
