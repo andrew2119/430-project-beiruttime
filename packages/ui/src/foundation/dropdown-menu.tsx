@@ -1,6 +1,6 @@
 'use client';
 
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, KeyboardEventHandler, PointerEventHandler, ReactNode } from 'react';
 import * as Primitive from '@radix-ui/react-dropdown-menu';
 import { Check } from 'lucide-react';
 import { cn } from '../utils';
@@ -13,11 +13,12 @@ function Root({children}: {children:ReactNode}) {const state = useSurface(), dir
 export function DropdownMenu({open,onOpenChange,children}: {open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode}) {return <SurfaceProvider open={open} onOpenChange={onOpenChange}><Root>{children}</Root></SurfaceProvider>;}
 /** A trigger with no look of its own: the caller passes its own control with
  * asChild, and the trigger only records whether a pointer or a key opened the menu. */
-export function DropdownMenuTrigger({onPointerDown,onKeyDown,...props}: ComponentProps<typeof Primitive.Trigger>) {
+type BareTriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
+export function DropdownMenuTrigger({asChild,children,disabled,className,'aria-label':label,onPointerDown,onKeyDown}: BareTriggerProps) {
   const state = useSurface();
-  return <Primitive.Trigger {...props}
+  return <Primitive.Trigger asChild={asChild} disabled={disabled} className={className} aria-label={label}
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
-    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}/>;
+    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}>{children}</Primitive.Trigger>;
 }
 /** The same bare trigger, under the name older callers import. */
 export const DropdownMenuBareTrigger = DropdownMenuTrigger;

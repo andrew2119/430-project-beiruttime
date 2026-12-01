@@ -38,8 +38,6 @@
     :where(.bt-button[data-raised]:hover)::after, :where(.bt-button[data-raised]:hover :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transform: translateY(calc(-1 * var(--bt-raised-lift-hover))); }
   }
   :where(.bt-button[data-raised]:active)::after, :where(.bt-button[data-raised]:active :is(.bt-button-label, .bt-button-progress, .bt-button-result)) { transform: translateY(calc(-1 * var(--bt-raised-lift-press))); }
-  /* A press moves the layers, never the whole button. */
-  :where(.bt-button[data-raised]):active { scale: none; }
   /* On a phone the layers are drawn at the phone control height inside the larger touch box. */
   @media (max-width: 850px) {
     :where(:is(.pg-tray, [role="dialog"]) .bt-button[data-raised]:not([data-size^="icon"])) { padding-inline: calc(var(--bt-space-3) + var(--bt-space-half)); }
@@ -58,7 +56,7 @@
   :where(.bt-button-reason) { color: var(--bt-muted-foreground); font-size: var(--bt-text-small); line-height: var(--bt-leading-body); text-align: start; overflow-wrap: anywhere; }
   :where(.bt-button:not([data-raised]):focus-visible, .bt-input:focus-visible, .bt-scroll-region:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }
   /* A raised button's ring sits one pixel off its edge. The older class names already draw that ring. */
-  :where(.bt-button[data-raised]:not(.ui-chonk, .ui-btn):focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-border-width); }
+  :where(.bt-button[data-raised]:not(.ui-chonk):focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-border-width); }
   @media (hover: hover) and (pointer: fine) {
     :where(.bt-button:not([data-raised]):not(:disabled):not([aria-disabled="true"]):hover) { box-shadow: var(--bt-shadow-key); }
     :where(.bt-button:not([data-raised])[data-variant="ghost"]:not(:disabled):hover) { background: var(--bt-muted); color: var(--bt-foreground); }
@@ -204,7 +202,6 @@
   :where(.bt-scroll-content) { min-inline-size: 0; overflow-wrap: anywhere; }
   :where(.bt-fold-body) { min-inline-size: 0; padding-block: var(--bt-space-3); }
   :where(.bt-segmented) { position: relative; display: flex; align-items: stretch; gap: var(--bt-space-half); inline-size: max-content; max-inline-size: 100%; min-inline-size: 0; padding: var(--bt-space-1); overflow-x: auto; overscroll-behavior-x: auto; touch-action: manipulation; scrollbar-width: none; border-radius: var(--bt-radius-xl); background: linear-gradient(var(--bt-glass-milk), var(--bt-glass-milk)), var(--bt-background); box-shadow: var(--bt-glass-edge), var(--bt-glass-drop); }
-  :where(.bt-segmented)::-webkit-scrollbar { display: none; }
   :where(.bt-segmented[data-overflow]) { overscroll-behavior-x: contain; }
   :where(.bt-segment-thumb) { position: absolute; left: 0; inset-block: var(--bt-space-1); inline-size: 0; transform-origin: 0 50%; border-radius: var(--bt-radius-lg); background: var(--bt-glass-smoke); box-shadow: inset 0 1px 0 var(--bt-glass-rim), inset 0 0 0 1px var(--bt-hairline), inset 0 -1px 0 var(--bt-glass-under); pointer-events: none; opacity: 0; }
   :where(.bt-segmented[data-measured] .bt-segment-thumb) { opacity: 1; }
@@ -272,9 +269,6 @@
     :where(.bt-calendar-grid) { inline-size: 100%; }
     :where(.bt-calendar-day) { inline-size: 100%; block-size: var(--bt-hit-target); }
   }
-  /* In a page header the row sits inside the card: no underline, no outdent, the card keeps its bottom space. */
-  .hx-head[data-opt="A"][data-nav]:has(> .hx-navrow .bt-segmented) { padding-block-end: var(--bt-pad-header-block); }
-  .hx-head[data-opt="A"] > .hx-navrow:has(.bt-segmented) { margin-inline: 0; padding-inline: 0; box-shadow: none; }
   :where(.bt-surface-stage) { position: fixed; inset: 0; z-index: var(--bt-layer-window); display: grid; place-items: center; padding-block: max(var(--bt-space-4), env(safe-area-inset-top, 0px)) max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-4), env(safe-area-inset-right, 0px)); pointer-events: none; }
   :where(.bt-surface-shade) { position: fixed; inset: 0; z-index: var(--bt-layer-shade); background: var(--bt-scrim); pointer-events: auto; }
   :where(.bt-surface-panel) { position: relative; z-index: var(--bt-layer-window); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--bt-space-4); box-sizing: border-box; inline-size: min(100%, var(--bt-window-read)); min-inline-size: 0; max-block-size: 100%; padding: var(--bt-space-6); border: var(--bt-border-width) solid var(--bt-border); border-radius: var(--bt-radius-2xl); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-dialog); pointer-events: auto; touch-action: auto; }
@@ -306,7 +300,7 @@
   :where(.bt-surface-body) { min-block-size: 0; padding: var(--bt-space-1); margin: calc(-1 * var(--bt-space-1)); }
   :where(.bt-sheet-handle) { position: absolute; inset-block-start: var(--bt-space-2); left: calc(50% - var(--bt-space-4)); inline-size: var(--bt-space-8); block-size: var(--bt-space-1); border-radius: var(--bt-radius-pill); background: var(--bt-muted-foreground); touch-action: pan-x; user-select: none; -webkit-user-select: none; }
   /* The grab handle belongs to a bottom sheet: the two forms that become one on a phone hide it while they are a window or a side drawer. */
-  :where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: none; }
+  :where(.bt-surface-panel[data-form="responsive"] > .bt-sheet-handle, .bt-surface-panel[data-form="phone"] > .bt-sheet-handle) { display: none; }
   :where(.bt-surface-stage[data-form="bottom"]) { align-items: end; padding: 0; }
   :where(.bt-surface-panel[data-form="bottom"]) { inline-size: 100%; max-block-size: 90dvh; border-radius: var(--bt-radius-2xl) var(--bt-radius-2xl) 0 0; padding-block-end: max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-6), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-6), env(safe-area-inset-right, 0px)); }
   :where(.bt-surface-stage[data-form="start"], .bt-surface-stage[data-form="end"], .bt-surface-stage[data-form="responsive"]) { place-items: stretch; padding: 0; }
@@ -378,7 +372,7 @@
      their motion switches, so the layout and the travel always agree. */
   @media (max-width: 640px) {
     :where(.bt-surface-stage[data-form="responsive"], .bt-surface-stage[data-form="phone"]) { align-items: end; justify-items: stretch; padding: 0; }
-    :where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: block; }
+    :where(.bt-surface-panel[data-form="responsive"] > .bt-sheet-handle, .bt-surface-panel[data-form="phone"] > .bt-sheet-handle) { display: block; }
     :where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) { inline-size: 100%; block-size: auto; max-block-size: 90dvh; padding: var(--bt-space-6) var(--bt-space-4) max(var(--bt-space-4), env(safe-area-inset-bottom, 0px)); padding-left: max(var(--bt-space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--bt-space-4), env(safe-area-inset-right, 0px)); border-radius: var(--bt-radius-2xl) var(--bt-radius-2xl) 0 0; }
   }
 }

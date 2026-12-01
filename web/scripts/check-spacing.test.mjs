@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { ROOT, sourceFiles } from './check-ui-rules.mjs';
-import { SPACING_LEDGER, acceptedSpacing, cleanSpacingValue, measureSpacing, run, spacingIssues, spacingProperties, spacingRegressions, spacingSourcesAt } from './check-spacing.mjs';
+import { LIBRARY_SPACING, SPACING_LEDGER, acceptedSpacing, cleanSpacingValue, measureSpacing, run, spacingIssues, spacingProperties, spacingRegressions, spacingSourcesAt } from './check-spacing.mjs';
 import { scratchHistory } from './lint-design/scratch-history.mjs';
 
 const ONE = '.a { margin: 12px; }\n';
@@ -158,4 +158,19 @@ test('main is measured from the same files the working tree check reads', t => {
 test('the repository record stays within the ceiling its anchors and main allow', () => {
   const ledger = JSON.parse(readFileSync(join(ROOT, SPACING_LEDGER), 'utf8'));
   assert.deepEqual(spacingRegressions(measureSpacing(ROOT), ledger, acceptedSpacing(ROOT)), []);
+});
+
+test('only the number library mask padding, exactly, in its one host, is spared', () => {
+  const [{ file, prop, value }] = LIBRARY_SPACING;
+  assert.equal(LIBRARY_SPACING.length, 1);
+  const host = body => `@layer components { :where(.bt-number-flow-run) { ${body} } }`;
+  assert.deepEqual(spacingIssues(file, host(`${prop}: ${value};`)), []);
+  for (const body of [
+    `${prop}: ${value.replace('0.25em', '0.3em')};`,
+    `${prop}: ${value.replace('1px', '2px')};`,
+    `padding-inline: ${value};`,
+    'padding-block: 3px;',
+    'margin: 0.625rem;',
+  ]) assert.equal(spacingIssues(file, host(body)).length, 1, body);
+  assert.equal(spacingIssues('web/styles/bt-shell.css', host(`${prop}: ${value};`)).length, 1);
 });
