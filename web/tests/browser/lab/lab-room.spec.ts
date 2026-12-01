@@ -2,10 +2,11 @@ import {expect,test,type Page} from '@playwright/test';
 
 /*
  * The demo Lab never changes the site. With the Lab on (the demo copy, BT_DEMO_LAB=on), the how to
- * try it panel floats over the page: the site keeps exactly the size and place it has with the panel
- * hidden. With the panel hidden, neither the Lab's launch row nor the Lab tools bar once opened may
- * cover a menu item, a card, a link or button of the page, or the footer line, at the top of a page
- * or scrolled to its end. All at 1440 and 390, in English and Arabic. The pages are the two the
+ * try it panel and the Lab tools bar float over the page: the site keeps exactly the size and place
+ * it has with them closed. With both closed, the Lab's launch row may not cover a menu item, a card,
+ * a link or button of the page, or the footer line, at the top of a page or scrolled to its end.
+ * With the panel hidden there is exactly one button that shows it again, and every Lab button stays
+ * whole, in view and on top. All at 1440 and 390, in English and Arabic. The pages are the two the
  * class starts on: the watches list and the kit page the professor's link opens.
  * Runs only where the Lab is drawn: the Demo Lab look workflow serves the build with the Lab on.
  */
@@ -17,13 +18,22 @@ const NOW='2026-11-28T10:00:00Z';
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==','base64');
 const watches=Array.from({length:9},(_,index)=>({id:`7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c${String(index).padStart(2,'0')}`,revision:1,title:`Sample watch ${index+1}`,brand:'Omega',model:'Speedmaster',location:'Beirut',price:{amount:`${1000+index*100}.00`,currency:'USD'},sale_mode:'fixed',sale_state:'available',thumbnail:null,published_at:'2026-11-01T00:00:00Z',ends_at:null,demo:true}));
 
-/** A signed-out visitor: the watches list answers, anything else is an outage the page must ride out. */
-async function serve(page:Page){
+const BUYER='0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e';
+const session={
+ access_token:'test-token',token_type:'Bearer',expires_in:900,
+ account:{id:BUYER,email:'buyer@example.test',display_name:'Test Buyer'},
+ principal:{actor:{subject_id:BUYER,session_id:'session-1',organization_id:null},roles:['buyer'],permissions:[],organizations:[],organization_grants:[]},
+ access_fingerprint:'fingerprint-1',
+};
+
+/** A guest, or a signed-in buyer: the watches list answers, anything else is an outage the page
+ * must ride out. */
+async function serve(page:Page,signedIn=false){
  await page.route('**/api/**',async route=>{
   const request=route.request(),path=new URL(request.url()).pathname,key=`${request.method()} ${path}`;
   const json=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
   if(request.resourceType()==='image')return route.fulfill({contentType:'image/png',body:PNG});
-  if(key===`POST ${api}/identity/v1/accounts/refresh`)return json({error:{code:'unauthenticated',request_id:'lab-room'}},401);
+  if(key===`POST ${api}/identity/v1/accounts/refresh`)return signedIn?json(session):json({error:{code:'unauthenticated',request_id:'lab-room'}},401);
   if(key===`GET ${api}/catalog/v1/discovery/watches`)return json({items:watches,next_cursor:null,server_time:NOW});
   return json({error:{code:'unavailable',request_id:'lab-room'}},503);
  });
@@ -98,33 +108,82 @@ async function openTools(page:Page){
  await expect(page.locator('.lab-bar'),'the Lab tools bar shows').toBeVisible();
 }
 
+/** Every Lab button that is not whole inside the screen or that something else lies over: the
+ * point at its middle must belong to the button itself. */
+function hiddenButtons(page:Page){
+ return page.evaluate(()=>[...document.querySelectorAll<HTMLElement>('.lab button')].filter(node=>node.getClientRects().length>0).flatMap(button=>{
+  const box=button.getBoundingClientRect(),name=(button.getAttribute('aria-label')??button.textContent??'').trim();
+  if(box.left<-0.5||box.top<-0.5||box.right>innerWidth+0.5||box.bottom>innerHeight+0.5)return [`${name}: not whole in view`];
+  const hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+  return hit&&button.contains(hit)?[]:[`${name}: under ${hit?.className||hit?.tagName||'nothing'}`];
+ }));
+}
+
+const SHOW_HOW_TO={en:'Show how to try it',ar:'اعرض خطوات التجربة'} as const;
+
 const WIDTHS=[1440,390] as const;
 for(const locale of ['en','ar'] as const)for(const width of WIDTHS){
  const size={width,height:width===390?844:900};
 
- // Closed, then with the Lab tools bar opened from the Lab button: on first load, before any
- // scroll, and at the end of the page.
- for(const tools of [false,true]){
-  const named=tools?' with the Lab tools open':'',file=tools?'-tools':'';
+ // With the Lab closed: on first load, before any scroll, and at the end of the page.
+ test(`the Lab covers nothing on the watches list in ${locale} at ${width}`,async({page},info)=>{
+  await page.setViewportSize(size);
+  await serve(page);
+  await page.goto(`/${locale}/watches`);
+  await expect(page.locator('.discovery-listing').first()).toBeVisible();
+  await checkBothEnds(page);
+  await page.screenshot({path:info.outputPath(`lab-room-watches-${locale}-${width}.png`),animations:'disabled'});
+ });
 
-  test(`the Lab covers nothing on the watches list${named} in ${locale} at ${width}`,async({page},info)=>{
-   await page.setViewportSize(size);
-   await serve(page);
-   await page.goto(`/${locale}/watches`);
-   await expect(page.locator('.discovery-listing').first()).toBeVisible();
-   if(tools)await openTools(page);
-   await checkBothEnds(page);
-   await page.screenshot({path:info.outputPath(`lab-room-watches${file}-${locale}-${width}.png`),animations:'disabled'});
-  });
+ test(`the Lab covers nothing on the kit page in ${locale} at ${width}`,async({page},info)=>{
+  await page.setViewportSize(size);
+  await serve(page);
+  await page.goto(`/${locale}/sample-tabs#set=demo`);
+  await expect(page.locator('[data-sample-kit="demo"] .bt-card').first()).toBeVisible();
+  await checkBothEnds(page);
+  await page.screenshot({path:info.outputPath(`lab-room-kit-${locale}-${width}.png`),animations:'disabled'});
+ });
 
-  test(`the Lab covers nothing on the kit page${named} in ${locale} at ${width}`,async({page},info)=>{
+ // The Lab tools bar floats on top like the panel: the site measures the same with the Lab closed,
+ // the panel open and the tools open, for a guest and a signed-in buyer, and every Lab button
+ // stays whole and reachable. On a phone the bar stays a slim strip.
+ for(const [name,path,ready] of [['watches list','watches','.discovery-listing'],['kit page','sample-tabs#set=demo','[data-sample-kit="demo"] .bt-card']] as const)for(const who of ['guest','signed in'] as const){
+  test(`the Lab tools bar floats over the ${name} and leaves the site its size, ${who}, in ${locale} at ${width}`,async({page},info)=>{
    await page.setViewportSize(size);
-   await serve(page);
-   await page.goto(`/${locale}/sample-tabs#set=demo`);
-   await expect(page.locator('[data-sample-kit="demo"] .bt-card').first()).toBeVisible();
-   if(tools)await openTools(page);
-   await checkBothEnds(page);
-   await page.screenshot({path:info.outputPath(`lab-room-kit${file}-${locale}-${width}.png`),animations:'disabled'});
+   await serve(page,who==='signed in');
+   await page.goto(`/${locale}/${path}`);
+   // The first page of a fresh build can take a while to draw. The kit page must show its cards,
+   // signed in too: its no-set view is a broken kit link, never a page to measure.
+   await expect(page.locator(ready).first()).toBeVisible({timeout:20_000});
+   const shot=(state:string)=>page.screenshot({path:info.outputPath(`lab-tools-${path.split('#')[0]}-${who.replace(' ','-')}-${state}-${locale}-${width}.png`),animations:'disabled'});
+   await expect(page.locator('.lab-panel'),'the how to try it panel shows').toBeVisible();
+   const withPanel=await frames(page);
+   await hidePanel(page);
+   const closed=await frames(page);
+   await info.attach(`boxes-${who.replace(' ','-')}-${path.split('#')[0]}-${locale}-${width}`,{body:JSON.stringify({closed,withPanel},null,1),contentType:'application/json'});
+   expect(withPanel,'the site keeps its size and place with the panel open').toEqual(closed);
+   await openTools(page);
+   await shot('open');
+   const withTools=await frames(page);
+   console.log(`lab boxes ${who} ${path.split('#')[0]} ${locale} ${width}: closed ${JSON.stringify(closed)} panel ${JSON.stringify(withPanel)} tools ${JSON.stringify(withTools)}`);
+   // Each rule is read on its own, so a failure names every rule the bar breaks.
+   expect.soft(withTools,'the site keeps its size and place with the Lab tools open').toEqual(closed);
+   if(width===390){
+    const tall=await page.locator('.lab-bar').evaluate(node=>node.getBoundingClientRect().height);
+    expect.soft(tall,'on a phone the closed-review tools bar is a slim strip, not a third of the screen').toBeLessThanOrEqual(size.height*0.2);
+   }
+   expect.soft(await hiddenButtons(page),'every Lab button is whole, in view and on top').toEqual([]);
+   await expect.soft(page.locator('.lab button').filter({hasText:SHOW_HOW_TO[locale]}),'one button shows the how to try it panel again').toHaveCount(1);
+   await page.locator('.lab-reopen').click();
+   await expect(page.locator('.lab-panel'),'the panel opens again in one click').toBeVisible();
+   await shot('open-with-panel');
+   expect.soft(await frames(page),'and the site still keeps its size with the panel and the tools open').toEqual(closed);
+   expect.soft(await hiddenButtons(page),'every Lab button is still whole, in view and on top').toEqual([]);
+   await page.locator('.lab-bar .lab-close').click();
+   await expect(page.locator('.lab-bar'),'the X closes the Lab tools').toHaveCount(0);
+   expect(await frames(page),'and closing the tools leaves the site as it was').toEqual(closed);
+   // A signed-in kit page draws again once the sign-in is restored; it must still show its set.
+   if(path.startsWith('sample-tabs'))await expect(page.locator('[data-sample-kit="demo"] .bt-card').first(),'the kit page keeps its cards to the end').toBeVisible();
   });
  }
 
