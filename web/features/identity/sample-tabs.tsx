@@ -39,21 +39,8 @@ export default function SampleTabsView() {
   useLayoutEffect(() => {
     if (read.current) return;
     read.current = true;
-    const bare = !window.location.hash;
-    if (bare && opened) { setEntry(opened); return; }
-    const { set, role, key, next } = sampleFragment(window.location.hash);
-    if (!bare) window.history.replaceState(null, '', window.location.pathname);
-    if (set && role) holdSampleTab(set, role, key);
-    // Any demo link with the kit key (the kit link or a role link from it) gives the key to the
-    // Lab, so every step button works even in a browser that never opened the kit link.
-    if (key) keepLabKey(key);
-    // The kit link's set is noted too, so the page drawn again once a sign-in is restored keeps it.
-    if (set && !role) holdSampleKit(set);
-    // A reload finds no fragment: a tab still holding its key has not signed in, so it tries again.
-    const held = bare ? heldSampleTab() : null;
-    const tab = set && role ? { set, role, key, next } : held?.key ? { ...held, next: null } : null;
-    // Drawn again with no link in the address, the kit shows the set its link named in this tab.
-    const drawn: Entry = tab ? { mode: 'tab', ...tab, slot: openSessionSlot() } : { mode: 'kit', set: set ?? (bare ? heldSampleKit() : null), key };
+    // Drawn again with no link in the address, the page takes back the tab this load opened.
+    const drawn = !window.location.hash && opened ? opened : readEntry();
     opened = drawn.mode === 'tab' ? drawn : null;
     setEntry(drawn);
   }, []);
@@ -63,6 +50,25 @@ export default function SampleTabsView() {
       : entry.mode === 'kit' ? <SampleKit set={entry.set} demoKey={entry.key}/>
       : <SampleTab tab={entry}/>}</PageBody>
   </PageFrame>;
+}
+
+/** What the address and this tab's own storage name: a sample tab, or the kit. The link is
+ * stripped from the address bar once read. */
+function readEntry(): Entry {
+  const bare = !window.location.hash;
+  const { set, role, key, next } = sampleFragment(window.location.hash);
+  if (!bare) window.history.replaceState(null, '', window.location.pathname);
+  if (set && role) holdSampleTab(set, role, key);
+  // Any demo link with the kit key (the kit link or a role link from it) gives the key to the
+  // Lab, so every step button works even in a browser that never opened the kit link.
+  if (key) keepLabKey(key);
+  // The kit link's set is noted too, so the page drawn again once a sign-in is restored keeps it.
+  if (set && !role) holdSampleKit(set);
+  // A reload finds no fragment: a tab still holding its key has not signed in, so it tries again.
+  const held = bare ? heldSampleTab() : null;
+  const tab = set && role ? { set, role, key, next } : held?.key ? { ...held, next: null } : null;
+  // Drawn again with no link in the address, the kit shows the set its link named in this tab.
+  return tab ? { mode: 'tab', ...tab, slot: openSessionSlot() } : { mode: 'kit', set: set ?? (bare ? heldSampleKit() : null), key };
 }
 
 function SampleKit({ set, demoKey: linked }: { set: SampleSet | null; demoKey: string | null }) {
