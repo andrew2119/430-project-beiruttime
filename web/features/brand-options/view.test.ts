@@ -6,6 +6,7 @@ import type { Session } from '@contracts/contracts-identity/accounts';
 const state=vi.hoisted(()=>({
   session:null as Session|null,
   status:'signed-out',
+  locale:'en' as 'en'|'ar',
   data:{} as Record<string,unknown>,
   brands:[] as unknown[],
   reads:vi.fn(),refresh:vi.fn(),officialError:false,
@@ -14,7 +15,7 @@ vi.mock('@/features/identity/session',()=>({
   useSession:()=>state.session,useSessionState:()=>state.status,
   refreshSession:state.refresh,signInHref:()=>'/en/account?next=%2Fcustomize',
 }));
-vi.mock('@/shell/locale-context',()=>({useLocale:()=> 'en'}));
+vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/registry-loader',()=>({hasRoute:()=>false}));
 vi.mock('./watch-stage',()=>({default:({appearance,engraving,back}:{appearance:object;engraving?:string;back?:boolean})=>createElement('div',{'data-stage':JSON.stringify(appearance),'data-engraving':engraving??'','data-back':String(!!back)})}));
 vi.mock('@/features/movement-option/view',()=>({default:({brandId}:{brandId:string})=>createElement('section',{'data-movement-brand':brandId})}));
@@ -52,7 +53,7 @@ function signIn() {
 }
 describe('canonical option view state without effect mirrors',()=>{
   beforeEach(()=>{
-    state.session=null;state.status='signed-out';state.data={};state.brands=[];state.reads.mockClear();state.refresh.mockClear();
+    state.session=null;state.status='signed-out';state.locale='en';state.data={};state.brands=[];state.reads.mockClear();state.refresh.mockClear();
     state.data.catalog={brand:{organization_id:saved.brand_id,name:{en:'Sample Atelier',ar:'مشغل نموذجي'},sample:true},
       items:[{...definition,kind:'color',id:saved.selections[0].option_id,revision:2}]};
   });
@@ -143,6 +144,15 @@ describe('canonical option view state without effect mirrors',()=>{
     expect(html).toContain(en.engravingLimits.replace('{lines}','3').replace('{length}','24'));
     expect(html).not.toContain(en.sample);expect(html).not.toContain('id="bo-base"');
     expect(html).not.toContain('data-movement-brand');
+  });
+  it('writes the engraving limits in Arabic digits on the Arabic page',()=>{
+    signIn();state.locale='ar';
+    state.data.catalog={brand:{organization_id:engravingBrand,name:{en:'Engraving House',ar:'دار النقش'},sample:false},
+      items:[{kind:'engraving',id:'60000000-0000-4000-8000-000000000009',revision:1,component:'case',label:{en:'Engraving',ar:'نقش'},
+        base_models:['house-watch'],calibers:['as-fitted'],available:true,details:{position:'case_back',max_lines:3,max_line_length:24}}]};
+    const html=render({initialBrand:engravingBrand});
+    expect(html).toContain(ar.engravingLimits.replace('{lines}','٣').replace('{length}','٢٤'));
+    expect(html).not.toContain(ar.engravingLimits.replace('{lines}','3').replace('{length}','24'));
   });
   it('shows a saved engraving and turns the watch to its case back',()=>{
     signIn();

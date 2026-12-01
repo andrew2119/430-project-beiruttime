@@ -107,7 +107,9 @@ for (const size of SIZES) for (const locale of ['en', 'ar'] as const) {
       const block = page.locator('.bo-engraving');
       await expect(block, 'Finishing offers the engraving').toBeVisible({ timeout: 20_000 });
       const field = block.getByRole('textbox');
-      const limits = t.engravingLimits.replace('{lines}', String(engraving?.details.max_lines)).replace('{length}', String(engraving?.details.max_line_length));
+      // The limits are written in the page's own digits: Arabic-Indic on the Arabic page.
+      const digits = (value: unknown) => locale === 'ar' ? String(value).replace(/[0-9]/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]) : String(value);
+      const limits = t.engravingLimits.replace('{lines}', digits(engraving?.details.max_lines)).replace('{length}', digits(engraving?.details.max_line_length));
       await expect(block.locator('.bo-option-meta')).toHaveText(limits);
       const price = block.locator('.bo-price');
       await expect(price, 'the engraving lists a price, not one left to the quote').not.toHaveText(t.quoted);
