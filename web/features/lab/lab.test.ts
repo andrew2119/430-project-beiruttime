@@ -8,6 +8,9 @@ import { tourIds } from './tour-ids';
 import { reviewItems, tourSteps } from './tour';
 import { LAB_COPY } from './copy';
 import { guest, type LabStep, type SampleSeat } from './types';
+import auctionAr from '@/features/auction-management/ar.json';
+import auctionEn from '@/features/auction-management/en.json';
+import { GROWING_LIST_LATEST } from '@beirut-time/ui/foundation';
 
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
@@ -131,6 +134,20 @@ describe('tour content', () => {
       }
     }
     for (const entry of tourSteps) if (entry.done.kind === 'route') expect(entry.done.path.startsWith('/')).toBe(true);
+  });
+
+  it('sends the bidder to the whole bid history by the button\'s own label, in both languages', () => {
+    const step = tourSteps.find(entry => entry.id === 'auction-bid');
+    // The button reads "Show all bids (4)": the step names it as the page does, without the count,
+    // plain in English and in quotation marks in Arabic, like the tour's other buttons.
+    const label = (text: string) => text.replace(/\s*\(\{count\}\)$/, '');
+    expect(step?.line.en).toContain(`open ${label(auctionEn.showAllBids)}`);
+    expect(step?.line.ar).toContain(`«${label(auctionAr.showAllBids)}»`);
+    // The button shows only once the bids outnumber the latest few the list always shows, and the
+    // step says so in words, so a changed count must change the line too.
+    expect(GROWING_LIST_LATEST, 'the bid list shows the latest three before the button').toBe(3);
+    expect(step?.line.en).toContain('more than three bids');
+    expect(step?.line.ar).toContain('تزيد المزايدات على ثلاث');
   });
 });
 
