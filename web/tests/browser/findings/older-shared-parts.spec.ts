@@ -3,18 +3,23 @@ import listingEn from '../../../features/listing-editor/en.json';
 import listingAr from '../../../features/listing-editor/ar.json';
 import withdrawEn from '../../../features/withdrawal/en.json';
 import withdrawAr from '../../../features/withdrawal/ar.json';
+import requestEn from '../../../features/request-drafts/en.json';
+import requestAr from '../../../features/request-drafts/ar.json';
 
 /*
  * The older shared parts still in use, after their props were named one by one:
  * an error state is announced as an alert, the header's busy action turns with the
- * shared wait mark, the older text area still types and keeps its limits, and the
- * older button link still leads where it says with its raised look.
+ * shared wait mark, the older text area on the private request form still types and
+ * keeps its limits, and the older button link still leads where it says with its raised look.
  * Each is checked at 1440 and 390 wide, in English and Arabic. Every record is sample data.
  */
 
 const API = '/api/web/v1';
 const REFRESH = `${API}/identity/v1/accounts/refresh`;
 const BASE = `${API}/catalog/v1/seller/listings`;
+const DRAFTS = `${API}/catalog/v1/request-drafts`;
+const REQUEST = '3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b';
+const BRAND = '6c1e4d2f-3b5a-4c7d-9e8f-1a2b3c4d5e6f';
 const LISTING = '7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f';
 const SUBJECT = '0000000a-3b5c-4d7e-8f9a-00000000000a';
 const SIZES = [
@@ -40,9 +45,15 @@ const draft = {
   },
 };
 
+const request = {
+  id: REQUEST, revision: 1, updated_at: '2026-11-28T09:00:00Z', status: 'draft', approved: false, payment_authority: false, submitted_request_id: null,
+  configuration_id: null, configuration_revision: null, brand_id: BRAND, kind: 'customization', watch_context: 'undecided', watch_reference: '',
+  scope_intent: '', notes: 'Engrave the case back.', options: {},
+};
+
 type Answers = { signedIn: boolean; listingsDown?: boolean };
 
-/** Answers the seller's session, the draft and its empty photos; a save is held open; anything else is missing. */
+/** Answers the seller's session, the draft and its empty photos, and one private request; a save is held open; anything else is missing. */
 async function serve(page: Page, { signedIn, listingsDown = false }: Answers) {
   await page.route('**/api/**', async (route) => {
     const request = route.request(), where = new URL(request.url()).pathname;
@@ -55,6 +66,10 @@ async function serve(page: Page, { signedIn, listingsDown = false }: Answers) {
     if (signedIn && request.method() === 'PUT' && where === `${BASE}/${LISTING}`) return new Promise<void>(() => {});
     if (signedIn && where === `${BASE}/${LISTING}`) return reply(draft);
     if (signedIn && where === `${BASE}/${LISTING}/media`) return reply({ items: [] });
+    if (signedIn && where === DRAFTS) return reply({ items: [request], total: 1, next_cursor: null });
+    if (signedIn && where === `${DRAFTS}/${REQUEST}`) return reply(request);
+    if (signedIn && where === `${DRAFTS}/${REQUEST}/readiness`) return reply({ draft: request, brand: { status: 'available' }, options: { status: 'available', data: { items: [] } }, intake: { status: 'unavailable' }, sections: {} });
+    if (signedIn && where === `${API}/catalog/v1/request-draft-catalogue`) return reply({ status: 'available', data: { items: [{ id: BRAND, name: 'Atelier Cedar' }], next_after: null } });
     return reply({ error: { code: 'unavailable', request_id: 'older-parts' } }, 404);
   });
 }
@@ -92,18 +107,32 @@ test('a seller whose listings cannot load hears the error state as an alert', as
   }
 });
 
-test('the older text area types within its limits and the busy save turns with the shared wait mark', async ({ browser, baseURL }, info) => {
+test('the older text area on the private request form types within its limits', async ({ browser, baseURL }, info) => {
+  for (const size of SIZES) for (const locale of LOCALES) {
+    const copy = locale === 'ar' ? requestAr : requestEn, { context, page } = await open(browser, baseURL!, locale, size, { signedIn: true });
+    try {
+      await page.goto(`/${locale}/custom-requests?draft=${REQUEST}`);
+      const notes = page.locator('main').getByRole('textbox', { name: copy.notes, exact: true });
+      await expect(notes).toHaveValue(request.notes);
+      await expect(notes).toHaveAttribute('maxlength', '4000');
+      await expect(notes).toHaveClass(/\bui-textarea\b/);
+      await notes.fill('Engrave the case back with our initials.');
+      await expect(notes).toHaveValue('Engrave the case back with our initials.');
+      await picture(page, info, `older-text-area-${locale}-${size.name}`);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('the busy save in the header turns with the shared wait mark', async ({ browser, baseURL }, info) => {
   for (const size of SIZES) for (const locale of LOCALES) {
     const copy = locale === 'ar' ? listingAr : listingEn, { context, page } = await open(browser, baseURL!, locale, size, { signedIn: true });
     try {
       await page.goto(`/${locale}/seller/listings/${LISTING}`);
-      const main = page.locator('main'), notes = main.getByRole('textbox', { name: copy.condition, exact: true });
+      const notes = page.locator('main').getByRole('textbox', { name: copy.condition, exact: true });
       await expect(notes).toHaveValue(draft.facts.condition);
-      await expect(notes).toHaveAttribute('maxlength', '2000');
-      await expect(notes).toHaveAttribute('rows', '4');
-      await expect(notes).toHaveClass(/\bui-textarea\b/);
       await notes.fill('Light marks on the clasp. Serviced in 2025.');
-      await expect(notes).toHaveValue('Light marks on the clasp. Serviced in 2025.');
 
       const save = page.locator('.hx-act-primary');
       await expect(save).toBeEnabled();
