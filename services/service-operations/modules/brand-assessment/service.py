@@ -51,10 +51,15 @@ class Assessment:
         facts = await self.resolve(actor, organization, subject)
         if not facts:
             raise Rejected('unavailable')
-        if not (facts['active'] and facts['technical'] and facts['official_brand']
+        if not (facts['active'] and facts['official_brand']
                 and facts['organization_id'] == organization and facts['actor_id'] == actor
                 and facts['subject_id'] == subject and facts['brand_id'] == organization
                 and actor not in (facts['approver_id'], facts['quality_reviewer_id'])):
+            raise Rejected('denied')
+        if facts['assessor_id'] is None or facts['watch_id'] is None:
+            # The brand's own member is told the request has no watch or people yet, never refused as a stranger.
+            raise Rejected('awaiting_people')
+        if not facts['technical']:
             raise Rejected('denied')
         return facts
 
