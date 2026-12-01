@@ -69,7 +69,7 @@ function WatchName({listingId,locale,linked=true}:{listingId:string;locale:'en'|
 /** A care job, by its kind, its shop and the shop's diagnosis; it has no watch page to link to. */
 function CareJobName({orderId,kind,scope,locale}:{orderId:string;kind:CareKind;scope:string|null;locale:'en'|'ar'}) {
   const job=useCareJob(scope,orderId,kind);
-  return <><h3 className="buyer-watch"><bdi>{careJobName(kind,job.data?.shop,locale)}</bdi></h3><CareDiagnosis diagnosis={job.data?.diagnosis} locale={locale} className="buyer-note"/></>;
+  return <><h3 className="buyer-watch"><bdi>{careJobName(kind,job.data?.shop,locale)}</bdi></h3><CareDiagnosis diagnosis={job.data?.diagnosis} locale={locale} note/></>;
 }
 function Waiting({label}:{label:string}) {
   return <div role="status" aria-label={label}><RowSkeleton media="none"/><span className="bt-sr-only">{label}</span></div>;
