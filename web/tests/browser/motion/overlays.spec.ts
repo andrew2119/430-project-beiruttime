@@ -284,6 +284,9 @@ test.describe('on a phone', () => {
     await page.waitForTimeout(200);
     await touch(cdp, 'touchEnd');
     await expect.poll(() => offset(nested)).toEqual({ x: 0, y: 0 });
+    // The written offset reads zero as soon as the way back starts; wait until the window has
+    // actually come to rest, so the next press lands on its title and not beside a lowered window.
+    await expect.poll(() => nested.evaluate(node => (node as HTMLElement).style.translate)).toBe('');
     const size = (await nested.boundingBox())!.height;
     await drag(page, cdp, from, 0, size * 0.4, { steps: 14, hold: 200 });
     await expect(nested).toHaveCount(0);
