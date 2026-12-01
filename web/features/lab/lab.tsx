@@ -173,12 +173,12 @@ function TourStep({ t, locale, step, number, state }: { t: Copy; locale: Locale;
 }
 
 function LabBar({ id, t, locale, onClose }: { id: string; t: Copy; locale: Locale; onClose: () => void }) {
-  const progress = useProgress();
   const changeLocale = useLocaleChange();
   const [review, setReview] = useState(false);
   const reviewId = useId();
   const box = useRef<HTMLElement>(null);
-  // The page keeps a band free under its frame as tall as the bar, so the bar covers nothing.
+  // The bar floats over the page and never takes room from it; the how to try it panel keeps clear
+  // of it, so it measures its height for the panel.
   useLayoutEffect(() => {
     const bar = box.current, root = document.documentElement;
     if (!bar) return;
@@ -190,7 +190,6 @@ function LabBar({ id, t, locale, onClose }: { id: string; t: Copy; locale: Local
   }, []);
   return <section ref={box} id={id} className="lab-bar" aria-label={t.bar}>
     <div className="lab-bar-row">
-      <Button raised size="sm" onClick={() => setHidden(!progress.hidden)}>{progress.hidden ? t.showHowTo : t.hideHowTo}</Button>
       <Button raised size="sm" aria-expanded={review} aria-controls={reviewId} onClick={() => setReview(open => !open)}>{t.review}</Button>
       <Button raised size="sm" onClick={restart}>{t.restart}</Button>
       <Segmented label={t.language} locale={locale} value={locale} options={[{ value: 'en', label: 'English' }, { value: 'ar', label: 'العربية' }]}

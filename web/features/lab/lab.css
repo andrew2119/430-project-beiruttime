@@ -13,11 +13,10 @@
   }
 
   /* The Lab never sits on the page: while it is drawn, the page's frame gives up a band for the
-     launch row, and while the how to try it panel shows, room for the panel too. The page reflows
-     into what is left, so no menu item, card or footer line is ever hidden under the Lab.
-     On a desktop the row has a band under the frame; on a phone it sits above the frame's top bar.
-     The how to try it panel floats over the page and never takes room from it, so the site keeps
-     the same size and layout with the panel shown or hidden. */
+     launch row alone, and the page reflows into what is left, so no menu item, card or footer line
+     is ever hidden under the row. On a desktop the band is under the frame; on a phone it is above
+     the frame's top bar. The how to try it panel and the Lab tools bar float over the page and never
+     take room from it, so the site keeps the same size and layout with either shown or hidden. */
   :where(:root:has(.lab)) {
     --lab-row: var(--bt-raised-block-small);
     --lab-panel-size: 22rem;
@@ -26,12 +25,8 @@
   :root:has(.lab) :where(.bt-shell) {
     padding-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-4));
   }
-  /* The open tools bar stands on the row, so the band under the frame grows by the bar's own
-     height (the bar measures itself into --lab-bar-size). */
-  :root:has(.lab-bar) :where(.bt-shell) {
-    padding-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-2) + var(--lab-bar-size, 0px) + var(--bt-space-4));
-  }
-  /* The floating panel ends above the bar too, so the two never overlap. */
+  /* The open tools bar floats on the row; the floating panel ends above it (the bar measures
+     itself into --lab-bar-size), so the two never overlap. */
   @media (min-width: 851px) {
     :root:has(.lab-bar) :where(.lab-panel) {
       inset-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-2) + var(--lab-bar-size, 0px) + var(--bt-space-4));
@@ -98,19 +93,16 @@
   :where(.lab-dots) { display: none; flex-wrap: wrap; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
   :where(.lab-visually-hidden) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  /* On a phone the launch row and the open tools bar sit above the page's top bar, in room the
-     frame gives up; the panel floats over the top of the page under them and shows numbered dots
-     and only the current step. */
+  /* On a phone the launch row sits above the page's top bar, in room the frame gives up. The open
+     tools bar floats over the top of the page as a slim strip under the row, and the panel floats
+     under them both, showing numbered dots and only the current step. */
   @media (max-width: 850px) {
     :root:has(.lab) :where(.bt-shell) {
       padding-block: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)) 0;
       padding-left: max(var(--bt-space-2), env(safe-area-inset-left)); padding-right: max(var(--bt-space-2), env(safe-area-inset-right));
     }
-    :root:has(.lab-bar) :where(.bt-shell) {
-      padding-block-start: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2) + var(--lab-bar-size, 0px) + var(--bt-space-2));
-    }
     :where(.lab-launch-row) { inset-block: max(var(--bt-space-2), env(safe-area-inset-top)) auto; }
-    :where(.lab-bar) { inset-block-end: auto; inset-block-start: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)); max-block-size: 60dvh; }
+    :where(.lab-bar) { inset-block-end: auto; inset-block-start: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)); max-block-size: 60dvh; gap: var(--bt-space-2); padding: var(--bt-space-2) var(--bt-space-3); }
     :where(.lab-panel) {
       inset-block: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)) auto;
       inset-inline: max(var(--bt-space-2), env(safe-area-inset-left)) max(var(--bt-space-2), env(safe-area-inset-right));
