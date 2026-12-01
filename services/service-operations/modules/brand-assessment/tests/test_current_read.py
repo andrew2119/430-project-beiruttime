@@ -141,6 +141,34 @@ async def current(client, assessment, sender='catalog'):
     return await client.get(f'/internal/v1/brand-assessments/{assessment}/current', headers=peer(sender))
 
 
+async def opened(client):
+    return await client.get(f'/v1/brand-assessments/{REQUEST}', params={'organization_id': ORG},
+                            headers={'Authorization': 'Bearer staff'})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('missing', ['assessor', 'watch'])
+async def test_brand_member_is_told_the_request_awaits_its_watch_and_people_not_denied(live, missing):
+    """Regression (inbox 173 A): staff opening a sent request with no linked watch or people got a bare 403."""
+    client, catalog = live
+    setattr(catalog, missing, None)
+    answer = await opened(client)
+    assert answer.status_code == 409, answer.text
+    assert answer.json()['error']['code'] == 'awaiting_people'
+
+
+@pytest.mark.asyncio
+async def test_brand_member_who_is_not_the_chosen_assessor_is_still_denied(live):
+    client, catalog = live
+    catalog.assessor = NEXT
+    answer = await opened(client)
+    assert answer.status_code == 403 and answer.json()['error']['code'] == 'denied'
+    catalog.assessor = None
+    catalog.approver = STAFF
+    answer = await opened(client)
+    assert answer.status_code == 403 and answer.json()['error']['code'] == 'denied'
+
+
 @pytest.mark.asyncio
 async def test_catalog_and_pricing_read_the_current_assessment_by_its_id(live):
     client, _ = live
