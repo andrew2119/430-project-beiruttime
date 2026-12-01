@@ -20,8 +20,8 @@ const DRAFT='3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b';
 const LAB_DRAFT='Sample watch for the Lab walk';
 // The page's own words, written out here so a changed catalog cannot move the expectation with it.
 const words={
- en:{resume:'Resume draft',consent:'Give private consent for this request',actingAs:'Acting as',refresh:'Refresh'},
- ar:{resume:'استئناف المسودة',consent:'امنح موافقتك الخاصة لهذا الطلب',actingAs:'التصرف باسم',refresh:'تحديث'},
+ en:{resume:'Resume draft',consent:'Give private consent for this request',actingAs:'Acting as',empty:'Nothing here yet'},
+ ar:{resume:'استئناف المسودة',consent:'امنح موافقتك الخاصة لهذا الطلب',actingAs:'التصرف باسم',empty:'لا شيء هنا بعد'},
 } as const;
 const session={
  access_token:'test-token',token_type:'Bearer',expires_in:900,
@@ -43,6 +43,7 @@ async function serve(page:Page){
   if(key===`GET ${api}/catalog/v1/request-drafts/${DRAFT}`)return json(draft);
   if(key===`GET ${api}/catalog/v1/request-drafts/${DRAFT}/readiness`)return json(readiness);
   if(key===`GET ${api}/eligibility/v1/consents`)return json({consents:[]});
+  if(key===`GET ${api}/pricing/v1/brand-quotes`)return json({items:[],unavailable:[],total:0,page:1,page_size:10});
   return json({error:{code:'unavailable',request_id:'lab-step27'}},503);
  });
  // Where the Lab is drawn, its panel stays folded here: this check reads the page, not the panel.
@@ -87,8 +88,8 @@ for(const locale of ['en','ar'] as const){
   await page.setViewportSize({width:1440,height:900});
   await serve(page);
   await page.goto(`/${locale}${step.path}`);
-  // Signed in, the quotes desk draws its Refresh button; the Acting as choice would sit above it.
-  await expect(page.getByRole('button',{name:t.refresh,exact:true}).first(),'the buyer\'s brand quotes are drawn').toBeVisible({timeout:20_000});
+  // Signed in with no quotes yet, the desk says so; the Acting as choice would sit above that.
+  await expect(page.getByText(t.empty,{exact:true}).first(),'the buyer\'s brand quotes are drawn').toBeVisible({timeout:20_000});
   await expect(page.locator('.l14-scope'),'the buyer has no Acting as choice').toHaveCount(0);
   await expect(page.getByText(t.actingAs,{exact:true})).toHaveCount(0);
  });
