@@ -26,6 +26,14 @@ Authorized buyers and current brand staff can read `/v2/customization-requests/{
 and `/bindings/revisions` (the latest 100 immutable binding revisions). The decision
 module reads watch_id and recovery_operator_id from the current request row.
 
+Pricing reads current record access at
+`GET /internal/v1/customization-requests/{id}/access?actor_id=...&organization_id=...&expected_revision=...`
+(RS256 service token, aud catalog, pricing only).
+It echoes actor_id, organization_id, request_id and request_revision.
+`allowed` is true only for the request's brand and an actor who is not the buyer.
+`assignment_current` is true only when the actor is also one of the current assessor, approver, quality reviewer or recovery operator.
+A request revision other than expected_revision answers 409; an unknown request answers 404.
+
 Connected publication from owned-watch and responsible-assignment operations, and
 current binding fencing in the decision lifecycle, require the respective source
 and decision changes. Until those are connected, absence remains unavailable.

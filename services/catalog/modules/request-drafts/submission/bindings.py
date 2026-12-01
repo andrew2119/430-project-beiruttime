@@ -2,7 +2,7 @@
 
 import json
 from uuid import UUID
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from bt_contracts.catalog.request_drafts.bindings import WatchBinding, AssignmentBinding, CurrentBinding
 from bt_contracts_core.errors import AccessDenied, PublicError
 from bt_runtime.app.db import unit_of_work
@@ -114,3 +114,29 @@ async def history(request_id: UUID, request: Request):
             "ORDER BY binding_revision DESC LIMIT 100", request_id,
         )
     return {"binding_revision": row["binding_revision"], "items": [decode(item["result"]) for item in rows]}
+
+
+@router.get("/internal/v1/customization-requests/{request_id}/access")
+async def record_access(
+    request_id: UUID,
+    request: Request,
+    actor_id: UUID,
+    organization_id: UUID,
+    expected_revision: int = Query(ge=1),
+):
+    """Pricing's check that a brand member may act on this request now: in its brand and currently assigned to it."""
+    service(request, {"pricing"})
+    async with request.app.state.pool.acquire() as tx:
+        row, _ = await current(tx, request_id)
+    if row["revision"] != expected_revision:
+        raise PublicError("stale_revision", "The request revision changed.", status=409)
+    allowed = organization_id == row["brand_id"] and actor_id != row["buyer_id"]
+    assigned = {row[name] for name in ("assessor_id", "approver_id", "quality_reviewer_id", "recovery_operator_id")}
+    return {
+        "actor_id": str(actor_id),
+        "organization_id": str(organization_id),
+        "request_id": str(row["id"]),
+        "request_revision": row["revision"],
+        "allowed": allowed,
+        "assignment_current": allowed and actor_id in assigned,
+    }
