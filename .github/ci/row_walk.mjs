@@ -812,11 +812,11 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L494';
+const LANDING = 'L423';
 const CUSTOMIZE = false;
 const BASE = LANDING.startsWith('D') ? DEMO : origin;
 const RELOOK = ['L5103', 'L435', 'L450'].includes(LANDING);
-const LPAGES = ['D098', 'D410', 'D125'].includes(LANDING) ? [] : ['L455', 'L494'].includes(LANDING) ? [['ended', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9'], ['watches', '/watches'], ['buying', '/buying']] : LANDING === 'L384' ? [['watches', '/watches'], ['watch', null], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['help', '/help']] : LANDING === 'L436' ? [['watches', '/watches'], ['watch', null], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['policy', '/auction-policy']] : LANDING === 'D447' ? [['buyer-auction', '/buyer/auctions/5c3ae5cd-b77e-47e1-bda7-0591203857aa'], ['buyer', '/buyer']] : LANDING === 'L447' ? [['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['buyer-auction1', '/buyer/auctions/e87347a1-1c58-4524-8899-0c279f54c308'], ['buyer', '/buyer']] : LANDING === 'L110' ? [['home', ''], ['watches', '/watches'], ['watch', null], ['account', '/account'], ['help', '/help'], ['customize', '/customize']] : LANDING === 'D473' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['help', '/help'], ['watch', null]] : ['L421', 'L482', 'L477'].includes(LANDING) ? [['watches', '/watches'], ['watch', null]] : ['L485', 'L489'].includes(LANDING) ? [['watches', '/watches'], ['watch', null], ['prices', '/prices']] : ['L442', 'L484'].includes(LANDING) ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L393' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LPAGES = ['D098', 'D410', 'D125'].includes(LANDING) ? [] : LANDING === 'L423' ? [['help', '/help'], ['customize', '/customize']] : ['L455', 'L494'].includes(LANDING) ? [['ended', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9'], ['watches', '/watches'], ['buying', '/buying']] : LANDING === 'L384' ? [['watches', '/watches'], ['watch', null], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['help', '/help']] : LANDING === 'L436' ? [['watches', '/watches'], ['watch', null], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['policy', '/auction-policy']] : LANDING === 'D447' ? [['buyer-auction', '/buyer/auctions/5c3ae5cd-b77e-47e1-bda7-0591203857aa'], ['buyer', '/buyer']] : LANDING === 'L447' ? [['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['buyer-auction1', '/buyer/auctions/e87347a1-1c58-4524-8899-0c279f54c308'], ['buyer', '/buyer']] : LANDING === 'L110' ? [['home', ''], ['watches', '/watches'], ['watch', null], ['account', '/account'], ['help', '/help'], ['customize', '/customize']] : LANDING === 'D473' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['help', '/help'], ['watch', null]] : ['L421', 'L482', 'L477'].includes(LANDING) ? [['watches', '/watches'], ['watch', null]] : ['L485', 'L489'].includes(LANDING) ? [['watches', '/watches'], ['watch', null], ['prices', '/prices']] : ['L442', 'L484'].includes(LANDING) ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L393' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -918,6 +918,45 @@ for (const [name, path] of LPAGES) {
             const runs = [...document.querySelectorAll('main *')].filter((n) => n.children.length === 0 && /[0-9\u0660-\u0669]/.test(n.textContent) && /[A-Za-z\u0600-\u06FF]/.test(n.textContent)).map((n) => n.textContent.replace(/\s+/g, ' ').trim()).filter((t) => t.length < 90).slice(0, 14);
             return {isolated: iso.length, styledIsolate: styled.length, samples: iso.slice(0, 8).map((n) => n.textContent.replace(/\s+/g, ' ').trim().slice(0, 60)), runs};
         });
+        if (LANDING === 'L423') {
+            const measure = () => page.evaluate(() => [...document.querySelectorAll('.bt-segmented')].filter((n) => n.getBoundingClientRect().width > 0).map((row) => {
+                const thumb = row.querySelector('.bt-segment-thumb'), cur = row.querySelector('[aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [aria-current]');
+                const t = thumb?.getBoundingClientRect(), c = cur?.getBoundingClientRect();
+                return {label: row.getAttribute('aria-label'), role: row.getAttribute('role'), fit: row.getAttribute('data-fit'), overflow: row.hasAttribute('data-overflow'), scrollLeft: Math.round(row.scrollLeft),
+                    current: (cur?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 30), thumb: !!thumb, gap: t && c ? Math.round(Math.max(Math.abs(t.left - c.left), Math.abs(t.width - c.width)) * 10) / 10 : null,
+                    origin: thumb ? getComputedStyle(thumb).transformOrigin : null, start: thumb ? getComputedStyle(thumb).insetInlineStart : null, dir: thumb ? getComputedStyle(thumb).direction : null};
+            }));
+            facts.thumbs = {load: await measure(), picks: []};
+            const rows = page.locator('.bt-segmented:visible');
+            const nrows = await rows.count();
+            for (let r = 0; r < nrows; r++) {
+                const opts = rows.nth(r).locator('[role=radio], [role=tab], button');
+                const n = Math.min(await opts.count(), 5);
+                for (let i = n - 1; i >= 0; i--) {
+                    await opts.nth(i).click({timeout: 4000}).catch((e) => facts.thumbs.picks.push({row: r, i, fail: clip(e.message, 80)}));
+                    await page.waitForTimeout(700);
+                    facts.thumbs.picks.push({row: r, i, now: (await measure())[r]});
+                    if (i === n - 1) await picture(page, 'L', `l423-${name}-row${r}-last`);
+                }
+            }
+            if (page.viewportSize().width < 500 && nrows) {
+                await rows.first().evaluate((node) => { node.parentElement.style.maxInlineSize = '96px'; });
+                await page.waitForTimeout(700);
+                const opts = rows.first().locator('[role=radio], [role=tab], button');
+                const n = Math.min(await opts.count(), 5);
+                facts.thumbs.narrow = [];
+                for (let i = 0; i < n; i++) {
+                    await opts.nth(i).click({timeout: 4000}).catch(() => {});
+                    await page.waitForTimeout(700);
+                    facts.thumbs.narrow.push((await measure())[0]);
+                    if (i === n - 1) await picture(page, 'L', `l423-${name}-narrow`);
+                }
+                await rows.first().evaluate((node) => { node.parentElement.style.maxInlineSize = ''; });
+                await page.waitForTimeout(500);
+            }
+            facts.overflowAfter = await overflow(page);
+            facts.errors = [...new Set(errors)].slice(0, 8); facts.bad = [...new Set(bad)].slice(0, 12);
+        }
         if (LANDING === 'L494' && name !== 'watches' && name !== 'buying') {
             facts.state = await page.evaluate(() => (document.querySelector('main')?.innerText || '').replace(/\s+/g, ' ').slice(0, 400)).catch(() => null);
             const start = reads.length;
