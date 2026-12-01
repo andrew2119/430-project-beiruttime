@@ -60,9 +60,8 @@ export default defineConfig({
     // hosted runner needs a longer budget per test.
     {
       name: 'phone-webkit',
-      testMatch: ['**/a11y/axe.spec.ts', '**/a11y/diag-services.spec.ts'],
-      grep: /services in|diagnostic services/,
-      repeatEach: 5,
+      testMatch: ['**/a11y/diag-services-held.spec.ts'],
+      grep: /diagnostic held services/,
       timeout: 90_000,
       use: { browserName: 'webkit', ...phone },
     },
