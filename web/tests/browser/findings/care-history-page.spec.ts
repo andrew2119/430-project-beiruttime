@@ -53,6 +53,29 @@ for(const {locale,theme} of PREFERENCES){
   await shot(page,`care-history-phone-${locale}-${theme}`,{fullPage:true});
  });
 
+ // On 2026-12-01 a finished personal job whose price was never recorded said its agreed work "could not be read"
+ // and offered a Try again that could not help. A price at neither desk now says nothing was agreed on record.
+ test(`a finished job with no recorded agreement says so, without Try again, in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await page.route('**/api/**',async route=>{
+   const request=route.request(),key=`${request.method()} ${new URL(request.url()).pathname}`;
+   const missing=key.startsWith(`GET ${api}/pricing/v1/`)&&key.endsWith(`/${PERSONAL}`);
+   const body=key===`POST ${api}/identity/v1/accounts/refresh`?session:missing?undefined:answers[key];
+   await route.fulfill({status:body?200:missing?404:503,contentType:'application/json',
+    body:JSON.stringify(body??{error:{code:missing?'not_found':'unavailable',request_id:'finding-test'}})});
+  });
+  await page.goto(`/${locale}/care/history`);
+  const main=page.locator('main'),jobs=main.locator('.bt-care-history-jobs > li');
+  await expect(jobs).toHaveCount(2);
+  await expect(jobs.nth(0).getByText('Twelve months on the work done.',{exact:true})).toBeVisible();
+  await expect(jobs.nth(1).getByText(t.agreementNone,{exact:true})).toBeVisible();
+  await expect(jobs.nth(1).getByText(t.agreementUnavailable,{exact:true})).toHaveCount(0);
+  await expect(jobs.nth(1).getByRole('button',{name:t.retry})).toHaveCount(0);
+  await expect(main.locator('.bt-state[data-kind="error"]')).toHaveCount(0);
+  expect(await page.evaluate(fits),'nothing runs off the side').toBe(true);
+  await shot(page,`care-history-no-agreement-${locale}-${theme}`,{fullPage:true});
+ });
+
  test(`a visitor is offered sign-in for the service history in ${locale} ${theme}`,async({page,context,baseURL})=>{
   await chooseTheme(context,baseURL!,theme);
   await page.route('**/api/**',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:{code:'unauthenticated',request_id:'finding-test'}})}));

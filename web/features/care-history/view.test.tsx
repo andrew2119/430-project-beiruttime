@@ -45,7 +45,18 @@ describe('the customer service history', () => {
       '/mine/new': { finished: null }, '/repair-quotes/q1': refused(503) });
     const page = await read();
     expect(page.incomplete).toBe(true);
-    expect(page.jobs.map(job => [job.id, job.agreement])).toEqual([['old', null]]);
+    expect(page.jobs.map(job => [job.id, job.agreement])).toEqual([['old', 'unreadable']]);
+  });
+
+  // On 2026-12-01 a finished personal job whose price was never recorded showed "could not be read right now"
+  // with a Try again that could not help, because a missing price, a read error and no acceptance all read the same.
+  it('tells a job with no recorded agreement apart from one whose agreement cannot be read', async () => {
+    answers({ ...listed, '/mine/old': { finished: finished('q1', '2026-10-01T08:00:00Z') }, '/mine/open': { finished: finished('q3', '2026-09-01T08:00:00Z') },
+      '/mine/new': { finished: finished('q2', '2026-11-01T08:00:00Z') }, '/repair-quotes/q1': { ...quote, decision: null }, '/brand-quotes/q3': refused(503) });
+    const page = await read();
+    expect(page.incomplete).toBe(false);
+    // q2 is at neither desk, q1 was never accepted, and q3 could not be read.
+    expect(page.jobs.map(job => [job.id, job.agreement])).toEqual([['new', 'none'], ['old', 'none'], ['open', 'unreadable']]);
   });
 
   it('passes a refused account on to the page', async () => {
@@ -62,5 +73,20 @@ describe('the customer service history', () => {
     for (const text of ['Hamra Watch House', 'Crown seal', 'Full service', 'Twelve months on the movement.', words.installed, words.warranty]) expect(html).toContain(text);
     expect(html).not.toContain('7d1c0a52');
     expect(html).not.toContain('9a2b0a52');
+  });
+
+  it.each([['en', en], ['ar', ar]] as const)('offers Try again in %s only when the agreed work could not be read', (locale, words) => {
+    asked.locale = locale;
+    const card = (agreement: FinishedJob['agreement']) => renderToStaticMarkup(<FinishedCard onRetry={() => undefined} job={{ id: 'j', kind: 'customization_job',
+      finished: finished('q', '2026-10-01T08:00:00Z') as FinishedJob['finished'], agreement }}/>);
+    const none = card('none'), unreadable = card('unreadable');
+    expect(words.agreementNone).toBeTruthy();
+    expect(none).toContain(words.agreementNone);
+    expect(none).not.toContain(words.agreementUnavailable);
+    expect(none).not.toContain(words.retry);
+    expect(none).not.toContain('data-kind="error"');
+    expect(unreadable).toContain(words.agreementUnavailable);
+    expect(unreadable).toContain(words.retry);
+    expect(unreadable).not.toContain(words.agreementNone);
   });
 });

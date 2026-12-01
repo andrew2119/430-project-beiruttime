@@ -97,3 +97,80 @@ async def test_each_sample_job_reads_back_its_accepted_work_and_warranty(databas
         await client.aclose()
         await app.state.identity.aclose()
         await pool.close()
+
+
+@pytest.mark.asyncio
+async def test_the_brand_sample_job_reads_back_its_accepted_work_and_warranty(database_access, monkeypatch):
+    """The made-up brand's personal job showed its buyer 'could not be read' for the agreed work and warranty.
+
+    On 2026-12-01 the demonstration's care history said 'The agreed work and warranty could not be read right now'
+    for the Atelier Arz personal job: Orders bound that job to a quote id, but the seed made quotes only for the
+    business's pair, so Pricing answered 'not found' at both desks. The seed now also holds the brand job's quote,
+    read back as the business's sample personal job is, and adds nothing when run again.
+    """
+    settings = Settings(database_url=database_access.runtime_url, service_name='pricing')
+    app = create_app(settings)
+    app.state.pool = pool = await db.create_pool(database_access.runtime_url)
+    buyer = str(demo_seed.account('demo', 'buyer').id)
+
+    def identity(request):
+        if request.url.path != '/internal/v1/principal':
+            return httpx.Response(404)
+        return httpx.Response(200, json={
+            'actor': {'subject_id': buyer, 'session_id': 'proof', 'organization_id': None},
+            'roles': ['buyer'], 'permissions': [], 'organizations': [], 'organization_grants': []})
+
+    app.state.identity = DependencyClient('identity', 'http://identity', transport=httpx.MockTransport(identity))
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://pricing')
+    owner = await asyncpg.connect(database_access.owner_url)
+    brand_staff = uuid4()
+    (job,) = demo_seed.SAMPLE_BRAND_JOBS
+
+    async def read(round_number):
+        """What the care history page reads for a personal job: the brand desk first, then the repair desk."""
+        for desk in ('brand', 'repair'):
+            answer = await client.get(f'/v1/{desk}-quotes/{demo_seed.sample_job_id(job, round_number, "quote")}',
+                                      headers={'Authorization': 'Bearer proof'})
+            if answer.status_code != 404:
+                return answer
+        return answer
+
+    async def held():
+        return await owner.fetchval('SELECT count(*) FROM l14_assessed_quotes') + await owner.fetchval(
+            'SELECT count(*) FROM l14_quote_decisions') + await owner.fetchval('SELECT count(*) FROM outbox')
+
+    try:
+        before = await held()
+        monkeypatch.delenv(demo_seed.SWITCH, raising=False)
+        monkeypatch.setenv(demo_quotes.STAFF_SETTING, str(brand_staff))
+        assert await demo_quotes.main(Namespace(round=1, brand=True)) == 2
+        assert await held() == before
+
+        made = await demo_quotes.run(pool, staff=brand_staff, round_number=1, brand=True)
+        assert {name: entry['state'] for name, entry in made.items()} == {job.name: 'made'}
+        assert await held() == before + 2
+        answer = await read(1)
+        assert answer.status_code == 200, f'the {job.name} job: {answer.status_code} {answer.text}'
+        quote = answer.json()
+        line = str(demo_seed.sample_job_id(job, 1, 'line'))
+        assert quote['id'] == made[job.name]['quote_id'] == str(demo_seed.sample_job_id(job, 1, 'quote'))
+        assert quote['buyer_id'] == buyer
+        assert quote['organization_id'] == str(demo_seed.customization_brand().id)
+        assert quote['author_id'] == str(brand_staff)
+        assert quote['state'] == 'accepted'
+        assert quote['decision']['selected_line_ids'] == [line]
+        assert quote['decision']['amounts']['payable_minor'] == job.price_minor
+        assert [entry['label'] for entry in quote['lines']] == [job.work]
+        assert quote['warranty_terms'] == job.warranty
+
+        # Run again it adds nothing.
+        after = await held()
+        again = await demo_quotes.run(pool, staff=brand_staff, round_number=1, brand=True)
+        assert again == {job.name: {'quote_id': made[job.name]['quote_id'], 'state': 'kept'}}
+        assert await held() == after
+    finally:
+        await owner.close()
+        await client.aclose()
+        await app.state.identity.aclose()
+        await pool.close()
+
