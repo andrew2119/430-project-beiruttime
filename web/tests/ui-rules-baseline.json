@@ -397,16 +397,9 @@
       "bt-style-opaque": 1
     }
   },
-  "web/features/watch3d/watch-model.ts": {
-    "sha256": "8c9fbb826e17980691068e6652f0bdcd728f319d18076055f44ab5064b9e4d6f",
-    "counts": {
-      "bt-runtime-weight": 1
-    }
-  },
   "web/features/watch3d/watch-viewer.tsx": {
     "sha256": "f5eb8d149acf6a33a6c818033dfca9b8cf6d52725526b65ff1068b78120a551f",
     "counts": {
-      "bt-runtime-weight": 2,
       "bt-style-opaque": 1
     }
   },

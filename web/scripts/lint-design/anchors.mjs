@@ -29,7 +29,7 @@ import { join } from 'node:path';
  * admit nothing. Changing a pin is a change to this check and is reviewed as one.
  */
 export const REVIEWED_RECORDS = Object.freeze({
-  'web/tests/ui-rules-baseline.json': '56e26a10adb95333ab42d237ca02e4ae36133889433556c43c757a958740530a',
+  'web/tests/ui-rules-baseline.json': 'e1e5f2c94ad7d838452dfaf9f35aa9596dab48672b54ae0f21256d936a33d7db',
   'web/tests/legacy-ui-sources.json': '89048989b2ed37b558422821be4d9a409c8b8d3ed52520bc8eb9cad8b303cb90',
   'web/tests/page-migration.json': '8d09ac637fa612126153fcf2caeed3719722769f06d8425624de30d9247dc0f1',
 });

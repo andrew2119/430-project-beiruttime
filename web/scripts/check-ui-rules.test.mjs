@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import ts from 'typescript';
 import { ESLint } from 'eslint';
 import nextVitals from 'eslint-config-next/core-web-vitals';
-import { LONG_TIMES, SEMANTIC_PLUGIN, SEMANTIC_RULES } from './ui-source.mjs';
+import { LONG_TIMES, SEMANTIC_PLUGIN, SEMANTIC_RULES, threeReferences } from './ui-source.mjs';
 import { cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
 import { reviewedRecord } from './lint-design/anchors.mjs';
 import { scratchHistory } from './lint-design/scratch-history.mjs';
@@ -91,6 +91,8 @@ const probes = [
   ['unassociated label', 'tsx', view('<label>Review</label>'), 'jsx-a11y'],
   ['raw numeric stack', 'css', '.review { z-index: 999; }', 'bt-stack-escape'],
   ['dependency import', 'tsx', 'import { scene } from "three"; export default () => null;', 'bt-runtime-weight'],
+  ['lazy three outside the watch viewer', 'tsx', 'export const load = () => import("three");', 'bt-runtime-weight'],
+  ['static three inside the watch viewer', 'tsx', 'import { Scene } from "three"; export default () => null;', 'bt-runtime-weight', 'web/features/watch3d/viewer.tsx'],
   ['off system timing', 'tsx', view('<span className="duration-700" />'), 'bt-timing-detour'],
   ['private CSS frames', 'css', '@keyframes review { from { opacity: 0 } to { opacity: 1 } }', 'bt-motion-owner'],
   ['opaque consumer style', 'tsx', 'export default ({paint}) => <div style={paint} />;', 'bt-style-opaque'],
@@ -683,4 +685,16 @@ test('raw images are errors and the one root lint command fails a planted shared
   } finally { unlinkSync(probe); }
   const clean = run(); assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.equal(JSON.parse(readFileSync(join(ROOT,'web/package.json'),'utf8')).scripts.lint, 'cd .. && web/node_modules/.bin/eslint --config web/eslint.config.mjs web packages/ui/src --max-warnings 0');
+});
+
+test('three loads only as the watch viewer lazy import', () => {
+  const lazy = 'export const load = async () => { const THREE = await import("three"); return THREE; };';
+  const viewer = 'web/features/watch3d/viewer.tsx';
+  assert.equal(jsx(lazy, viewer)['bt-runtime-weight'], undefined, 'a lazy import() inside the watch viewer passes');
+  assert.equal(jsx(lazy)['bt-runtime-weight'], 1, 'a lazy import() anywhere else fails');
+  assert.equal(jsx('import { Scene } from "three"; export default () => null;', viewer)['bt-runtime-weight'], 1, 'a static import fails even inside the viewer');
+  assert.deepEqual(threeReferences(viewer, lazy).map(reference => reference.allowed), [true]);
+  assert.deepEqual(threeReferences('web/features/review/view.tsx', lazy).map(reference => reference.allowed), [false]);
+  assert.deepEqual(threeReferences(viewer, 'const THREE = require("three");').map(reference => reference.allowed), [false]);
+  assert.deepEqual(threeReferences(viewer, 'const load = name => import(name + "three");').map(reference => reference.allowed), [false]);
 });
