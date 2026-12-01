@@ -1904,7 +1904,7 @@ if (LANDING === 'D139' && size === 'desktop') await journey('L', 'cb-diag', asyn
     await probe('demo-guide-open');
     const words = /^\s*(Hide|Close|إخفاء|أخفِ|اخف|إغلاق|أغلق)/i;
     const hide = page.locator('.lab-panel button, .lab-bar button').filter({hasText: words});
-    const shut = page.locator(['.lab-panel', '.lab-bar'].flatMap((w) => ['ide', 'lose', 'إخفاء', 'إغلاق', 'أغلق'].map((t) => `${w} button[aria-label*="${t}" i]`)).join(', '));
+    const shut = page.locator(['.lab-panel', '.lab-bar'].flatMap((w) => ['Hide how', 'أخفِ خطوات', 'إخفاء'].map((t) => `${w} button[aria-label*="${t}" i]`)).join(', '));
     if (await hide.count()) { facts.hideBy = 'text: ' + (await hide.first().innerText()).trim().slice(0, 30); await hide.first().click({timeout: 4000}).catch((e) => { facts.hideFail = clip(e.message, 200); }); }
     else if (await shut.count()) { facts.hideBy = 'label: ' + await shut.first().getAttribute('aria-label'); await shut.first().click({timeout: 4000}).catch((e) => { facts.hideFail = clip(e.message, 200); }); }
     else if (await page.locator('.lab-launcher').count()) { facts.hideBy = 'launcher'; await page.locator('.lab-launcher').first().click({timeout: 4000}).catch((e) => { facts.hideFail = clip(e.message, 200); }); }
