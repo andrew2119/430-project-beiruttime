@@ -164,10 +164,12 @@ class NativeWalkthroughTests(unittest.TestCase):
         rows, _ = self.published()
         facts = {'joined_at': '2026-01-01T00:00:00Z', 'completed_sales': 0, 'review_distribution': [0, 0, 0, 0, 0]}
 
-        def pages(private_status, seller=facts):
+        def pages(private_status, seller=facts, record=()):
+            record = list(record) if record is not None else None
             statuses = {'listing-private': private_status, 'listing-dealer': 'onboarded'}
             return lambda service, method, route, *args, **kwargs: {
-                'seller': dict(seller), 'assurance': {'status': statuses[route.rsplit('/', 1)[1]]}}
+                'seller': dict(seller), 'assurance': {'status': statuses[route.rsplit('/', 1)[1]]},
+                'history': record, 'history_revision': 1}
 
         with patch.object(self.walk, 'call', side_effect=pages('pending')):
             self.walk.verify_seller_facts(rows)
@@ -176,6 +178,10 @@ class NativeWalkthroughTests(unittest.TestCase):
                 self.walk.verify_seller_facts(rows)
         with patch.object(self.walk, 'call', side_effect=pages('pending', dict(facts, joined_at=None))):
             with self.assertRaisesRegex(RuntimeError, 'lacks its seller facts: joined_at'):
+                self.walk.verify_seller_facts(rows)
+        # An empty watch record is a record; an absent one is the unavailable read.
+        with patch.object(self.walk, 'call', side_effect=pages('pending', record=None)):
+            with self.assertRaisesRegex(RuntimeError, 'lacks its seller facts: history'):
                 self.walk.verify_seller_facts(rows)
 
     def test_incomplete_publication_is_rejected(self):

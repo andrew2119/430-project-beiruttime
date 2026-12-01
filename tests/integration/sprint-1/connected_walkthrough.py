@@ -907,13 +907,15 @@ class Walkthrough:
         """Each published watch page states its seller's facts and an explicit inspection state.
 
         Catalog composes them from Identity's public seller facts read
-        (packages/contracts-catalog/discovery/CURRENT_V2.md). This course records no independent
-        inspection, so a private watch reads pending, never unavailable.
+        (packages/contracts-catalog/discovery/CURRENT_V2.md). The watch record comes from the same
+        read: with no recorded entries it is an empty record, never an unavailable one. This course
+        records no independent inspection, so a private watch reads pending, never unavailable.
         """
         for row in listings:
             detail = self.call('catalog', 'GET', '/v1/discovery/watches/' + row['id'])
             seller, status = detail['seller'], detail['assurance']['status']
             missing = [name for name in ('joined_at', 'completed_sales', 'review_distribution') if seller.get(name) is None]
+            missing += [name for name in ('history', 'history_revision') if detail.get(name) is None]
             if missing:
                 raise RuntimeError(f'A published {row["seller_type"]} watch page lacks its seller facts: ' + ', '.join(missing))
             if row['seller_type'] == 'private' and status != 'pending':
