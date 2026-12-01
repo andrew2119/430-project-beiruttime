@@ -148,6 +148,15 @@ def test_private_inspection_and_business_membership_are_distinct():
     assert service.Resolved(business, SimpleNamespace(status='available'), membership, None, True).state == 'unavailable'
 
 
+def test_a_private_watch_without_an_inspection_result_reads_pending_only_once_facts_answer():
+    service = importlib.import_module(NAME + '.service')
+    assert run().inspection is None
+    assert service.private_inspection(run()) == 'pending'
+    assert service.private_inspection(run({**FACTS, 'inspection': 'passed'})) == 'passed'
+    # Without the facts read nothing is known, so nothing is stated, not even pending.
+    assert service.private_inspection(None) == 'unavailable'
+
+
 def test_document_and_gallery_source_bindings():
     row = dict(
         id=str(UUID(int=1)), seller_id=str(UUID(int=2)), organization_id=None, seller_type='private', seller_label='Sample seller',
