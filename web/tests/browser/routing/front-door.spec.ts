@@ -66,33 +66,49 @@ test('the page walk opens the bare address on the page it lands on, when its two
   await expect(page.locator('main h1')).toBeVisible();
 });
 
-test('diagnostic only: how the bare address leaves, forty rounds', async ({ browser, baseURL, browserName }) => {
-  test.setTimeout(600_000);
-  let failures = 0;
-  for (let round = 0; round < 40; round++) {
-    const context = await browser.newContext({ baseURL });
-    const page = await context.newPage();
-    const start = Date.now();
-    const events: string[] = [];
-    const at = () => `${Date.now() - start}ms`;
-    page.on('request', request => { if (request.isNavigationRequest()) events.push(`${at()} ask ${new URL(request.url()).pathname}`); });
-    page.on('requestfailed', request => { if (request.isNavigationRequest()) events.push(`${at()} dropped ${new URL(request.url()).pathname} ${request.failure()?.errorText}`); });
-    page.on('response', response => { if (response.request().isNavigationRequest()) events.push(`${at()} answer ${new URL(response.url()).pathname} ${response.status()}`); });
-    page.on('framenavigated', frame => { if (frame === page.mainFrame()) events.push(`${at()} at ${new URL(frame.url()).pathname}`); });
-    page.on('load', () => events.push(`${at()} load ${new URL(page.url()).pathname}`));
-    let error = '';
-    try {
-      const first = await page.goto('/en');
-      events.push(`${at()} goto done ${first?.status()} meta=${await page.locator('#__next-page-redirect').count()}`);
-      await page.waitForURL(url => url.pathname.replace(/\/$/, '') !== '/en', { timeout: 15_000 });
-      events.push(`${at()} wait done`);
-    } catch (caught) {
-      error = String((caught as Error).message).split('\n')[0];
-      failures++;
+for (const variant of ['stall', 'stall-hold'] as const) {
+  test(`diagnostic only: how the bare address leaves after a stalled page (${variant}), twenty rounds`, async ({ browser, baseURL, browserName }) => {
+    test.setTimeout(600_000);
+    let failures = 0;
+    for (let round = 0; round < 20; round++) {
+      const context = await browser.newContext({ baseURL });
+      // The page's main thread stalls 1.2 s right after the bare address loads, as on a busy runner.
+      await context.addInitScript(() => {
+        if (location.pathname.replace(/\/$/, '') === '/en') addEventListener('load', () => { const end = performance.now() + 1_200; while (performance.now() < end); });
+      });
+      const page = await context.newPage();
+      const start = Date.now();
+      const events: string[] = [];
+      const at = () => `${Date.now() - start}ms`;
+      if (variant === 'stall-hold') {
+        let release = () => {};
+        const second = new Promise<void>(resolve => { release = resolve; });
+        let asked = 0;
+        await page.route(url => url.pathname === '/en/watches', async route => {
+          if (!route.request().isNavigationRequest()) return route.continue();
+          if (++asked > 1) release();
+          else await Promise.race([second, new Promise(resolve => setTimeout(resolve, 3_000))]);
+          await route.continue().catch(() => {});
+        });
+      }
+      page.on('request', request => { if (request.isNavigationRequest()) events.push(`${at()} ask ${new URL(request.url()).pathname}`); });
+      page.on('requestfailed', request => { if (request.isNavigationRequest()) events.push(`${at()} dropped ${new URL(request.url()).pathname} ${request.failure()?.errorText}`); });
+      page.on('framenavigated', frame => { if (frame === page.mainFrame()) events.push(`${at()} at ${new URL(frame.url()).pathname}`); });
+      page.on('load', () => events.push(`${at()} load ${new URL(page.url()).pathname}`));
+      let error = '';
+      try {
+        await page.goto('/en');
+        events.push(`${at()} goto done`);
+        await page.waitForURL(url => url.pathname.replace(/\/$/, '') !== '/en', { timeout: 15_000 });
+        events.push(`${at()} wait done`);
+      } catch (caught) {
+        error = String((caught as Error).message).split('\n')[0];
+        failures++;
+      }
+      await page.waitForTimeout(3_500);
+      console.log(`[diag ${browserName} ${variant}] round ${round} ${error ? `FAILED ${error}` : 'ok'} | ${events.join(' | ')}`);
+      await context.close();
     }
-    await page.waitForTimeout(1_500);
-    console.log(`[diag ${browserName}] round ${round} ${error ? `FAILED ${error}` : 'ok'} | ${events.join(' | ')}`);
-    await context.close();
-  }
-  console.log(`[diag ${browserName}] failures ${failures} of 40`);
-});
+    console.log(`[diag ${browserName} ${variant}] failures ${failures} of 20`);
+  });
+}
