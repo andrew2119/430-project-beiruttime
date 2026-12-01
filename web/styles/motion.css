@@ -4,9 +4,11 @@
    - Keyframes stay top level (they are not cascaded).
    - The class vocabulary sits in @layer components so co-applied Tailwind
      utilities win at mixed call sites (the cascade footgun fix).
-   - The one reduced-motion baseline lives in styles/bt-motion.css; the block
-     at the end of this sheet only names the older parts that keep a short
-     fade or their colour change, the same way that sheet names its own.
+   - Reduced motion is decided in one block, in styles/bt-motion.css. This
+     sheet keeps no block of its own: an older part that moves reads that
+     block's switch next to its own move (`--bt-if-reduced-motion`, empty
+     under reduced motion and unset otherwise), and the parts that keep a
+     short fade or their colour change name their keep lengths below.
    Every duration and curve comes from the token sheets; no literals here.
    ========================================================================== */
 
@@ -80,11 +82,14 @@
   /* Radix popover/dropdown: open on the popover step with overshoot, close as
      a fade in place on the fast step. transform-origin follows the popper side. */
   .pg-popover { transform-origin: var(--radix-popper-transform-origin); }
+  /* Under reduced motion both fade in place on the fast step. */
   .pg-popover[data-state="open"] {
-    animation: pg-slideUpAndFade var(--ds-motion-popover) var(--ease-overshoot);
+    --_reduced: var(--bt-if-reduced-motion) bt-fade-in var(--ds-motion-fast) var(--bt-ease-out) both;
+    animation: var(--_reduced, pg-slideUpAndFade var(--ds-motion-popover) var(--ease-overshoot));
   }
   .pg-popover[data-state="closed"] {
-    animation: pg-fadeOut var(--ds-motion-fast) var(--bt-ease-out);
+    --_reduced: var(--bt-if-reduced-motion) pg-fadeOut var(--ds-motion-fast) var(--bt-ease-out) both;
+    animation: var(--_reduced, pg-fadeOut var(--ds-motion-fast) var(--bt-ease-out));
   }
 
   /* Detail body: arrives on entry and on every keyed sub-tab change with the
@@ -98,9 +103,16 @@
   /* The entrance still ends at the backdrop's own opacity (1); backwards fill
      then stops, so inline drag opacity wins normally. */
   .pg-overlay[data-state="open"] { animation: pg-overlayIn var(--ds-motion-overlay) var(--ease-out-soft) backwards; }
-  .pg-modal[data-state="open"] { animation: pg-modalIn var(--ds-motion-overlay) var(--ease-settle) both; }
+  /* Under reduced motion the window fades in and out in place, with no scale. */
+  .pg-modal[data-state="open"] {
+    --_reduced: var(--bt-if-reduced-motion) bt-fade-in var(--ds-motion-fast) var(--bt-ease-out) both;
+    animation: var(--_reduced, pg-modalIn var(--ds-motion-overlay) var(--ease-settle) both);
+  }
   .pg-overlay[data-state="closed"] { animation: pg-overlayOut var(--ds-motion-fast) var(--bt-ease-out) both; }
-  .pg-modal[data-state="closed"] { animation: pg-modalOut var(--ds-motion-fast) var(--bt-ease-out) both; }
+  .pg-modal[data-state="closed"] {
+    --_reduced: var(--bt-if-reduced-motion) pg-fadeOut var(--ds-motion-fast) var(--bt-ease-out) both;
+    animation: var(--_reduced, pg-modalOut var(--ds-motion-fast) var(--bt-ease-out) both);
+  }
   /* A backdrop a drag let go of finishes over the longer step. */
   [data-drag-leave][data-state="closed"] { animation-duration: var(--ds-motion-overlay); }
 
@@ -123,7 +135,10 @@
   .pg-iconbtn svg {
     transition: transform var(--ds-motion-fast) var(--ease-overshoot);
   }
-  .pg-iconbtn:active svg { transform: translateY(0) scale(0.96); }
+  .pg-iconbtn:active svg {
+    --_reduced: var(--bt-if-reduced-motion) none;
+    transform: var(--_reduced, translateY(0) scale(0.96));
+  }
 
   /* Nav item hover: color eases in, label nudges (0.15s ladder). The nudge is
      hover-capability guarded (mockup law: no hover transforms on touch). */
@@ -162,8 +177,10 @@
   .pg-list-item[data-list-enter] .ui-image-frame-placeholder {
     transition: opacity var(--ds-motion-image-reveal) var(--ease-out-soft);
   }
+  /* Under reduced motion a leaving row goes at once, with no held fade. */
   .pg-list-item[data-list-exit] {
-    animation: pg-listOut var(--ds-motion-fast) var(--bt-ease-out) both;
+    --_reduced: var(--bt-if-reduced-motion) none;
+    animation: var(--_reduced, pg-listOut var(--ds-motion-fast) var(--bt-ease-out) both);
     pointer-events: none;
   }
   .pg-list-item[data-list-flip] {
@@ -171,8 +188,8 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .pg-iconbtn:hover svg { transform: translateY(-1px) scale(1.08); }
-    .pg-nav-item:hover { transform: translateX(2px); }
+    .pg-iconbtn:hover svg { --_reduced: var(--bt-if-reduced-motion) none; transform: var(--_reduced, translateY(-1px) scale(1.08)); }
+    .pg-nav-item:hover { --_reduced: var(--bt-if-reduced-motion) none; transform: var(--_reduced, translateX(2px)); }
   }
 
   /* Theme cross-fade gate: while the View Transition snapshots run, the
@@ -186,86 +203,27 @@
 }
 
 /* ============================================================================
-   Named reduced-motion exceptions for the older parts (unlayered on purpose).
-   The one baseline in styles/bt-motion.css zeroes every duration; reduced
-   motion takes away movement, not every change, so the parts below keep a
-   short fade or their colour change on the fast step and drop every move.
-   Each sets the keep length that baseline reads. Document snapshots stop
-   here too.
+   Keep lengths for the older parts (unlayered, as the one block that reads
+   them is). The reduced-motion block in styles/bt-motion.css reads these and
+   nothing else does, so outside reduced motion they change nothing. Pop-ups,
+   windows, the backdrop and the detail body keep their fade on the fast step;
+   the older controls keep their colour change on the fast step, and where a
+   control also moves, the move (listed last in its transition) lands at once.
    ========================================================================== */
-@media (prefers-reduced-motion: reduce) {
-  /* Image reveal is atomic under reduced motion: no fade at all, the decoded
-     picture simply replaces the placeholder. */
-  .ui-image-frame-img,
-  .ui-image-frame-placeholder,
-  .ui-image-frame-glyph {
-    transition: none;
-  }
-  /* The theme and language cross-fades stop: the new look lands at once. */
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none;
-  }
-  /* End-state resets for the shared vocabulary. */
-  .pg-skeleton,
-  .pg-boot-shimmer,
-  .pg-skeleton-row-composed::before,
-  .pg-skeleton-copy::before,
-  .pg-skeleton-copy::after { animation: none; }
-  .pg-iconbtn:active svg { transform: none; }
-  .pg-nav-icon .pg-nav-icon-glyph { animation: none; transform: none; opacity: 1; }
-  .pg-dept-link:active .pg-dept-card,
-  .pg-dept-card-go { transform: none; }
-  /* These hover moves exist only on mouse screens, so the reset that cancels
-     them sits behind the same query. */
-  @media (hover: hover) and (pointer: fine) {
-    .pg-nav-item:hover,
-    .pg-iconbtn:hover svg,
-    .pg-dept-link:hover .pg-dept-card { transform: none; }
-  }
-  /* The raised button lifts on every screen, a tap included, so its resting
-     height is held on every screen too; the press still sinks it. */
-  .pg-chonk:not(:active)::after,
-  .pg-chonk:not(:active) > span { transform: translateY(-2px); }
-  .pg-nav-icon::before { transition: none; }
-  /* Lists mount and unmount atomically; the primitive also skips the exit
-     hold and the FLIP under this query. */
-  .pg-list-item[data-list-enter],
-  .pg-list-item[data-list-exit] { animation: none; }
-  .pg-list-item[data-list-flip] { transition: none; transform: none; }
-  /* Pop-ups and windows fade in and out in place on the fast step instead of
-     popping or rising; the backdrop keeps its own fade. */
-  .pg-popover[data-state="open"],
-  .pg-modal[data-state="open"] {
-    animation-name: bt-fade-in;
-    animation-fill-mode: both;
-    --bt-motion-kept-animation: var(--ds-motion-fast);
-  }
-  .pg-popover[data-state="closed"],
-  .pg-modal[data-state="closed"] {
-    animation-name: pg-fadeOut;
-    animation-fill-mode: both;
-    --bt-motion-kept-animation: var(--ds-motion-fast);
-  }
-  .pg-overlay[data-state] { --bt-motion-kept-animation: var(--ds-motion-fast); }
-  /* The detail body's arrival is already a plain fade, so it stays. */
-  .pg-detail-arrive { --bt-motion-kept-animation: var(--ds-motion-fast); }
-  /* Older controls keep their colour changes and drop the moving property. */
-  .ui-btn,
-  .ui-check-glyph,
-  .pg-nav-item {
-    transition-property: background-color, box-shadow, color, opacity;
-  }
-  .ui-btn,
-  .ui-check-box,
-  .ui-check-glyph,
-  .ui-input,
-  .ui-textarea,
-  .ui-menu-item,
-  .ui-menu-radio-item,
-  .ui-select,
-  .ui-scroll-box,
-  .pg-row,
-  .pg-nav-item { --bt-motion-kept-transition: var(--ds-motion-fast); }
-}
+.pg-popover[data-state],
+.pg-modal[data-state],
+.pg-overlay[data-state],
+.pg-detail-arrive { --bt-motion-kept-animation: var(--ds-motion-fast); }
+.ui-check-box,
+.ui-input,
+.ui-textarea,
+.ui-menu-item,
+.ui-menu-radio-item,
+.ui-select,
+.ui-scroll-box,
+.pg-row { --bt-motion-kept-transition: var(--ds-motion-fast); }
+/* background-color, box-shadow, then the press scale */
+.ui-btn { --bt-motion-kept-transition: var(--ds-motion-fast), var(--ds-motion-fast), var(--bt-motion-reduced); }
+/* opacity, then the scale; color, then the nudge */
+.ui-check-glyph,
+.pg-nav-item { --bt-motion-kept-transition: var(--ds-motion-fast), var(--bt-motion-reduced); }
