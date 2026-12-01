@@ -5,7 +5,9 @@ import {expect,test,type Page} from '@playwright/test';
  * A save that works must show only its true outcome: the Saving line while it runs, then Saved.
  * It must never first say "We could not confirm the choice yet" (which belongs to a save that
  * really could not be confirmed). A save that does fail to confirm still says so.
- * In English and Arabic.
+ * A request whose people cannot be read for a moment (the service says unavailable) gets its people
+ * list by itself, with nobody pressing Reload, so the person going on to step 29 has chosen them.
+ * In English and Arabic, at 1440 and 390.
  */
 
 const api='/api/web/v1';
@@ -14,8 +16,8 @@ const STAFF='6c1e4d2f-3b5a-4c7d-9e8f-1a2b3c4d5e6f',BUYER='0b1c2d3e-4f5a-4b6c-8d7
 const P1='11111111-1111-4111-8111-111111111111',P2='22222222-2222-4222-8222-222222222222',P3='33333333-3333-4333-8333-333333333333';
 const REQUEST='4f1a2f5f-f8ed-41e2-b38d-b0896ce91513',WATCH='b05dce85-b8c7-49ff-8b64-ca01b9c8a088',DRAFT='3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b';
 const words={
- en:{save:'Save these people',saving:'Saving your choice',saved:'Saved',unconfirmed:'We could not confirm the choice yet'},
- ar:{save:'احفظ هؤلاء الأشخاص',saving:'جارٍ حفظ اختيارك',saved:'تم الحفظ',unconfirmed:'تعذّر تأكيد الاختيار بعد'},
+ en:{save:'Save these people',saving:'Saving your choice',saved:'Saved',unconfirmed:'We could not confirm the choice yet',teamLost:'Your team could not be loaded. Try again.'},
+ ar:{save:'احفظ هؤلاء الأشخاص',saving:'جارٍ حفظ اختيارك',saved:'تم الحفظ',unconfirmed:'تعذّر تأكيد الاختيار بعد',teamLost:'تعذّر تحميل فريقك. أعد المحاولة.'},
 } as const;
 const session={access_token:'test-token',token_type:'Bearer',expires_in:900,account:{id:STAFF,email:'staff.demo@example.test',display_name:'Test Staff'},principal:{actor:{subject_id:STAFF,session_id:'session-1',organization_id:BRAND_ORG},roles:['brand'],permissions:[],organizations:[BRAND_ORG],organization_grants:[{organization_id:BRAND_ORG,roles:['brand'],permissions:[]}]},access_fingerprint:'fingerprint-1'};
 const part=(n:number)=>({option_id:`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`,option_revision:1,definition:{label:{en:'Sample part',ar:'قطعة تجريبية'}}});
@@ -25,8 +27,8 @@ const chosen={assessor_id:P1,approver_id:P2,quality_reviewer_id:P3,recovery_oper
 const current=(assigned:boolean)=>({request_id:REQUEST,buyer_id:BUYER,watch_context:'owned_watch',request_revision:1,binding_revision:1,watch_id:WATCH,candidates,...chosen,assignment:assigned?{operation_id:'op-1',state:'assigned',reason:null,...chosen}:null});
 
 /** Brand staff are signed in with one request whose people are picked; the save answers as told. */
-async function serve(page:Page,save:'works'|'fails'){
- let assigned=false;
+async function serve(page:Page,save:'works'|'fails',unreadable=0){
+ let assigned=false,reads=0;
  const release:{go:()=>void}={go:()=>{}};
  const held=new Promise<void>(resolve=>{release.go=resolve;});
  await page.route('**/api/**',async route=>{
@@ -38,7 +40,11 @@ async function serve(page:Page,save:'works'|'fails'){
   if(key===`GET ${api}/catalog/v1/customization-requests/${REQUEST}/decision`)return json({status:'not_decided',execution_authority:false});
   // The server's answer while no assessment stands yet: the page shows it as prerequisites.
   if(key===`GET ${api}/catalog/v1/customization-requests/${REQUEST}/decision-readiness`)return json({error:{code:'stale_scope',request_id:'lab-28'}},409);
-  if(key===`GET ${api}/service-operations/v1/customization-assignments/${REQUEST}`)return json(current(assigned));
+  if(key===`GET ${api}/service-operations/v1/customization-assignments/${REQUEST}`){
+   // The service can answer "unavailable" for a moment when many requests load at once.
+   if(++reads<=unreadable)return json({error:{code:'unavailable',request_id:'lab-28'}},503);
+   return json(current(assigned));
+  }
   if(key===`POST ${api}/service-operations/v1/customization-assignments/${REQUEST}`){
    await held;
    if(save==='fails')return json({error:{code:'unavailable',request_id:'lab-28'}},503);
@@ -83,5 +89,20 @@ for(const locale of ['en','ar'] as const){
   release.go();
   await expect(page.getByText(t.unconfirmed).first(),'a real failure to confirm says so').toBeVisible({timeout:20_000});
   await expect(page.getByText(t.saved,{exact:true}),'a failed save is never shown as Saved').toHaveCount(0);
+ });
+}
+
+for(const locale of ['en','ar'] as const)for(const [width,height] of [[1440,900],[390,844]] as const){
+ const t=words[locale];
+ test(`people that cannot be read for a moment load by themselves, in ${locale} at ${width}`,async({page})=>{
+  await page.setViewportSize({width,height});
+  const release=await serve(page,'works',2);
+  release.go();
+  await page.goto(`/${locale}/business/customizations`);
+  const button=page.getByRole('button',{name:t.save,exact:true});
+  await expect(button,'the people list arrives with nobody pressing Reload').toBeEnabled({timeout:20_000});
+  await expect(page.getByText(t.teamLost),'no load failure is left on the page').toHaveCount(0);
+  await button.click();
+  await expect(page.getByText(t.saved,{exact:true})).toBeVisible({timeout:20_000});
  });
 }
