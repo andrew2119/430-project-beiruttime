@@ -59,7 +59,8 @@ vi.mock('@/features/identity/session', () => ({
   },
 }));
 vi.mock('@/features/brand-options/configuration-review', () => ({ configurationApi: {
-  movement: async () => ({selection:{id:'movement',revision:1}}),
+  movement: async () => ({selection:{id:'movement',revision:1,option_id:'movement-option'}}),
+  option: async () => ({item:{label_en:'Sample automatic',label_ar:'حركة تجريبية'}}),
   validate: async () => ({status:'manual_assessment',digest:'a'.repeat(64),snapshot:{selections:{},reference_ids:[]}}),
 } }));
 vi.mock('@/features/brand-options/configuration-copy', () => ({ configurationField: () => '', configurationSelectionLabel: () => '' }));
@@ -76,9 +77,9 @@ vi.mock('@beirut-time/ui/foundation', async () => {
   const Box = ({children}:{children?:ReactNode}) => <div>{children}</div>;
   return { Figure, Verbatim, formatDateTime, formatNumber, Card:Box, StatusChip:Box, ButtonLink:Box,
     Button:({children,onClick,disabled,type}:{children?:ReactNode;onClick?:()=>void;disabled?:boolean;type?:'submit'})=><button onClick={onClick} disabled={disabled} type={type}>{children}</button>,
-    Input:({value}:{value:string})=><input value={value} readOnly/>, Textarea:({value}:{value:string})=><textarea value={value} readOnly/>,
+    Input:({name,value,dir}:{name?:string;value:string;dir?:string})=><input name={name} value={value} dir={dir} readOnly/>, Textarea:({value}:{value:string})=><textarea value={value} readOnly/>,
     State:({body,children}:{body:string;children?:ReactNode})=><div>{body}{children}</div>, Segmented:()=><div/>,
-    Select:Box, AnimatedList:({items,children}:{items:typeof draft[];children:(item:typeof draft)=>ReactNode})=><div>{items.map(item=><div key={item.id}>{children(item)}</div>)}</div>,
+    Select:({value,options,label}:{value?:string;options?:{value:string;label:string}[];label?:string})=><span aria-label={label} data-value={value} data-options={JSON.stringify(options??[])}/>, AnimatedList:({items,children}:{items:typeof draft[];children:(item:typeof draft)=>ReactNode})=><div>{items.map(item=><div key={item.id}>{children(item)}</div>)}</div>,
   };
 });
 vi.mock('@/shell/page-header', () => ({ PageLayout:({children}:{children:ReactNode})=><div>{children}</div>, PageHeader:()=>null }));
@@ -254,4 +255,21 @@ it('reopens the retained pending submission from another configuration resume li
   await click('Try the same request again');
   expect(state.commands).toHaveLength(2);
   expect(state.commands[1]).toEqual(operation);
+});
+
+// Regression (inbox 172, 3): the draft form said Movement "Not selected" while the review and history showed the saved movement.
+it('shows the buyer\'s saved movement on the draft form instead of Not selected',async()=>{
+  await mount();
+  const movement=nodes(container).find(node=>props(node)['aria-label']==='Movement');
+  expect(movement).toBeDefined();
+  expect(props(movement!)['data-value']).toBe('movement-option');
+  expect(JSON.parse(String(props(movement!)['data-options']))).toContainEqual({value:'movement-option',label:'Sample automatic'});
+});
+
+// Regression (inbox 172, 3): on the Arabic form at 390 an English watch reference was clipped at its start.
+it('lets the watch reference take its own direction so an English reference is not clipped on the Arabic form',async()=>{
+  await mount();state.locale='ar';await render();await settle();
+  const reference=nodes(container).find(node=>node.tagName==='INPUT'&&props(node).name==='watch_reference');
+  expect(reference).toBeDefined();
+  expect(props(reference!).dir).toBe('auto');
 });

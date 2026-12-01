@@ -6,7 +6,8 @@ import { chooseTheme, localePath, PREFERENCES } from '../fixtures/worst-case';
 import { describeBreaks, textBreaks } from '../helpers/bounded-boxes';
 import { engineFloor, rulebookFloors, versionAtLeast } from '../helpers/browser-floors';
 import { undersizedTargets } from '../helpers/touch-targets';
-import { openAtRest, PHONE_WIDTH } from '../visual/at-rest';
+import { openRoute } from '../helpers/route-open';
+import { openAtRest, PHONE_WIDTH, settleAtRest } from '../visual/at-rest';
 
 /**
  * Accessibility of every page that opens without signing in, in both locales
@@ -82,7 +83,10 @@ for (const { locale, theme } of PREFERENCES) {
         const path = localePath(locale, route);
         await chooseTheme(context, baseURL!, theme);
         readPolicy = await watchPolicy(page, path);
-        await openAtRest(page, path);
+        // A loaded runner can hold the engine for seconds before the page draws its heading, so the
+        // page opens the way every slow-runner route does (helpers/route-open.ts), then comes to rest.
+        await openRoute(page, path);
+        await settleAtRest(page);
       });
 
       // The same visit fails on any policy violation, whatever its test read.
