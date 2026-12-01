@@ -1,4 +1,4 @@
-import {expect,test,type Page} from '@playwright/test';
+import {expect,test,type Locator,type Page} from '@playwright/test';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 import en from '../../../features/auction-management/en.json';
 import ar from '../../../features/auction-management/ar.json';
@@ -51,11 +51,13 @@ const PRICE:Record<'en'|'ar',Record<string,string>>={
 /** A moment on the Beirut clock, to the second, as the browser writes it. */
 const beirut=(page:Page,locale:string,value:string)=>page.evaluate(({locale,value})=>new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',calendar:'gregory',numberingSystem:locale==='ar'?'arab':'latn',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(new Date(value)),{locale,value});
 const fits=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
+/** A price as it reads: plain text, or the name of the rolling digits once they draw it (their digit columns hold every numeral). */
+const figure=(price:Locator)=>price.evaluate(el=>el.querySelector('number-flow-react')?.getAttribute('aria-label')??el.textContent);
 
 for(const {locale,theme} of PREFERENCES){
  const t=locale==='ar'?ar:en;
  for(const route of [`watches/${WATCH}`,`buyer/auctions/${WATCH}`]){
-  test(`shows one history, newest first and unnumbered, on /${route.split('/')[0]} in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  test(`shows one history, newest first and unnumbered, on /${route.split('/')[0]} in ${locale} ${theme}`,async({page,context,baseURL},info)=>{
    await chooseTheme(context,baseURL!,theme);
    await serve(page,{snapshot:snapshot()});
    await page.goto(`/${locale}/${route}`);
@@ -76,12 +78,14 @@ for(const {locale,theme} of PREFERENCES){
     await expect(row.locator('time')).toHaveAttribute('datetime',item.accepted_at);
    }
    if(locale==='en')await expect(rows.first().locator('time'),'09:15:42 UTC is 11:15:42 in Beirut').toContainText(/Nov 28.*11:15:42/);
-   await expect(page.locator('.live-auction-stats strong').first()).toHaveText(PRICE[locale]['220']);
+   await expect.poll(()=>figure(page.locator('.live-auction-stats strong').first())).toBe(PRICE[locale]['220']);
    if(route.startsWith('watches')){
-    await expect(page.locator('.auction-bid-panel .auction-price strong'),'the bid form writes prices the same way').toHaveText(PRICE[locale]['220']);
+    await expect.poll(()=>figure(page.locator('.auction-bid-panel .auction-price strong')),'the bid form writes prices the same way').toBe(PRICE[locale]['220']);
     await expect(page.getByRole('region',{name:t.recordHistory}),'the watch record is its own section').toContainText(t.recordUnavailable);
    }
    expect(await fits(page),'nothing runs off the side').toBe(true);
+   // The live price, its bid form and the button sizes as a bidder sees them, in each language and theme.
+   await page.screenshot({path:`test-results/shots/${info.project.name}/fe-41-${route.split('/')[0]}-${locale}-${theme}.png`,fullPage:true});
   });
  }
 
@@ -97,7 +101,7 @@ for(const {locale,theme} of PREFERENCES){
   await expect(announcement).toHaveText(t.newBidAmount.replace('{amount}',PRICE[locale]['4300.5']),{timeout:10000});
   await expect(rows).toHaveCount(4);
   await expect(rows.first()).toHaveAttribute('data-sequence','12');
-  await expect(page.locator('.live-auction-stats strong').first()).toHaveText(PRICE[locale]['4300.5']);
+  await expect.poll(()=>figure(page.locator('.live-auction-stats strong').first())).toBe(PRICE[locale]['4300.5']);
  });
 
  test(`keeps the latest fifty rows as the window moves in ${locale} ${theme}`,async({page,context,baseURL})=>{

@@ -3,14 +3,15 @@ import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import { Gavel } from 'lucide-react';
 import {usePathname} from 'next/navigation';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {Button,ButtonLink,Card,CardHead,Dialog,DialogContent,Input,RowSkeleton,State} from '@beirut-time/ui/foundation';
+import {Button,ButtonLink,Card,CardHead,Dialog,DialogContent,Input,RowSkeleton,State, Figure, Verbatim, verbatim} from '@beirut-time/ui/foundation';
 import type {SlotContext} from '@/registry-types';
 import {ApiError} from '@/lib/api/client';
 import {amountText,bidMoney,takesBids} from '@/features/auction-management/api';
 import {BID_AGAIN,listingAuctionQuery,rememberSentBid,type BidAgain} from '@/features/auction-management/bid-slot';
 import bidEn from '@/features/auction-management/en.json';
 import bidAr from '@/features/auction-management/ar.json';
-import {discoveryApi} from '@/features/discovery/api';
+import {watchRead} from '@/features/discovery/reads';
+import {usePageRead} from '@/lib/page-speed/read';
 import {PublicPhoto} from '@/features/discovery/photo';
 import discoveryEn from '@/features/discovery/en.json';
 import discoveryAr from '@/features/discovery/ar.json';
@@ -161,11 +162,11 @@ function MaximumFormForBuyer({form,session}:{form:FormProps;session:ReturnType<t
   // A refusal about the amount is said beside the field; every other answer below it.
   const refused=state==='invalidAmount'||amountRefusal(state)!==undefined;
   const body=session.state==='restoring'?<Waiting label={t.loading}/>:session.state==='unavailable'?<State headingLevel={3} title={t.unavailable} kind="error"><Button raised onClick={()=>void refreshSession().catch(()=>{})}>{t.retry}</Button></State>:!allowed?<State headingLevel={3} title={session.signedIn?t.accessDenied:t.signIn} kind="locked">{!session.signedIn&&<ButtonLink raised href={signInHref(signInNext??'/buyer',locale)}>{t.account}</ButtonLink>}</State>:!getQuote?<State headingLevel={3} title={t.unavailable} kind="error"/>:<form onSubmit={event=>{event.preventDefault();void submit();}}>
-    <Input ref={field} id={`maximum-${auctionId}`} label={`${t.maximumLabel} (\u2066${currency}\u2069)`} hint={t.howItWorks} error={refused?t[state as 'invalidAmount']:undefined}
+    <Input ref={field} id={`maximum-${auctionId}`} label={`${t.maximumLabel} (${verbatim(currency)})`} hint={t.howItWorks} error={refused?t[state as 'invalidAmount']:undefined}
       inputMode="decimal" dir="ltr" autoComplete="off" value={value} disabled={frozen} onValueChange={next=>{setValue(next);setQuote(null);setState('idle');}}/>
     {quote&&<div className="proxy-quote"><p>{t.sampleFeePolicy}</p><p>{t.quoteBasis}</p><dl>
-      <div><dt>{t.quoteFee}</dt><dd><bdi dir="ltr">{bidMoney(quote.buyer_fee_minor,locale,quote.currency)}</bdi></dd></div>
-      <div><dt>{t.quoteTotal}</dt><dd><bdi dir="ltr">{bidMoney(quote.total_minor,locale,quote.currency)}</bdi></dd></div>
+      <div><dt>{t.quoteFee}</dt><dd><Figure>{bidMoney(quote.buyer_fee_minor,locale,quote.currency)}</Figure></dd></div>
+      <div><dt>{t.quoteTotal}</dt><dd><Figure>{bidMoney(quote.total_minor,locale,quote.currency)}</Figure></dd></div>
     </dl></div>}
     <p role="status" aria-live="polite">{state==='quoted'&&savedQuote&&!quote?t.stale:state==='idle'||refused?'':state==='sending'?t.sending:t[state]}</p>
     {paused&&<p role="status">{bidCopy.saleHeld}</p>}
@@ -181,10 +182,10 @@ function MaximumFormForBuyer({form,session}:{form:FormProps;session:ReturnType<t
 /** Names the watch at the top of the buyer's own auction page. */
 function AuctionHead({listingId,locale,maximum}:{listingId:string;locale:'en'|'ar';maximum:string|null}) {
   const t=locale==='ar'?ar:en,discovery=locale==='ar'?discoveryAr:discoveryEn;
-  const watch=useQuery({queryKey:['discovery','public','watch',listingId],queryFn:({signal})=>discoveryApi.detail(listingId,signal),retry:false});
+  const watch=usePageRead(watchRead(listingId));
   return <Card className="buyer-activity">
     {watch.data?<><PublicPhoto photo={watch.data.photos[0]??null} fallback={discovery.noPhoto} eager/>
-      <div><h2>{watch.data.title}</h2><p className="buyer-note">{watch.data.brand} · <bdi dir="ltr">{watch.data.model}</bdi></p></div></>
+      <div><h2>{watch.data.title}</h2><p className="buyer-note">{watch.data.brand} · <Verbatim>{watch.data.model}</Verbatim></p></div></>
       :watch.isError?<State title={t.watchUnavailable} kind="error"><Button raised onClick={()=>void watch.refetch()}>{t.retry}</Button></State>
       :<Waiting label={t.watchLoading}/>}
     {maximum&&<p><strong>{maximum}</strong></p>}

@@ -23,8 +23,8 @@ test('a rail destination row presses to 97% with no shading and no tap flash', a
   expect(resting.tap).toBe('rgba(0, 0, 0, 0)');
   const box = (await toggle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  // Read the hovered fill once its fade has settled, not while it is still coming in.
-  await page.waitForTimeout(350);
+  // The hover fill fades in; it is read once it has settled, not part way.
+  await toggle.evaluate(button => Promise.all(button.getAnimations().map(animation => animation.finished)));
   const hovered = await look();
   await page.mouse.down();
   try {

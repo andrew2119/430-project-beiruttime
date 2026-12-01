@@ -8,6 +8,7 @@ export type { CardKind, Fact, ChipHue, BadgeTone, CardAction, CardActionProblem,
 export { CopySquare, COPIED_HOLD_MS, copyText } from './copy-square';
 export type { CopySquareProps } from './copy-square';
 export { MiddleTruncate, splitMiddle } from './middle-truncate';
+export { Figure, Verbatim, ownWords, verbatim } from './isolate';
 export type { MiddleKind } from './middle-truncate';
 export { NumberFlowStill, NumberFlowLazy } from './number-flow';
 export type { NumberFlowValueProps } from './number-flow';
@@ -17,6 +18,8 @@ export { ScrollRegion, Fold, GrowingList, GROWING_LIST_LATEST, foldRepeats } fro
 export type { GrowingEntry } from './layout';
 export { Segmented } from './segmented';
 export type { SegmentedOption } from './segmented';
+export { RangeCalendar } from './range-calendar';
+export type { RangeCalendarMessages } from './range-calendar';
 export { initialsOf } from './initials';
 export { Dialog, DialogTrigger, DialogClose, DialogContent, DialogTitle, DialogDescription } from './dialog';
 export { Sheet, SheetTrigger, SheetClose, SheetCloseX, SheetContent, SheetTitle, SheetDescription, SheetHeader, SheetHeading } from './sheet';

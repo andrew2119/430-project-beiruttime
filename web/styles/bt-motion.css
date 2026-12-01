@@ -50,6 +50,11 @@
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
 }
+/* The range calendar's new month: in from the side it came from, mirrored right to left. */
+@keyframes bt-calendar-in {
+  from { opacity: 0; transform: translateX(calc(var(--bt-calendar-from, 0px) * var(--bt-calendar-from-sign, 1))); }
+  to { opacity: 1; transform: none; }
+}
 /* The placeholder breathes between two flat tones; the light tone keeps most
    of the muted ground and mixes toward the card, so it reads in every theme. */
 @keyframes bt-placeholder-pulse {
@@ -171,6 +176,7 @@
   :where(:where(.bt-fold) > :where(.bt-fold-content)) { min-block-size: 0; overflow: hidden; }
   :where(.bt-segment-thumb) { transition: transform var(--bt-motion-popover) var(--bt-ease-travel); }
   :where(.bt-segmented[data-placing] .bt-segment-thumb) { transition: none; }
+  :where(.bt-calendar-day) { transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour); }
   :where(:where(.bt-pressable)) { transition: transform var(--bt-motion-press) var(--bt-ease-out); }
   /* A select is drawn as a field, so its trigger takes no press. */
   :where(:where(.bt-pressable):not(.bt-select-trigger):active:not(:focus-visible)) { transform: scale(0.97); }

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, useState, type ComponentProps, type KeyboardEventHandler, type PointerEventHandler, type ReactNode } from 'react';
 import * as Primitive from '@radix-ui/react-dialog';
 import { cn } from './utils';
 import { Button } from './foundation/button';
@@ -17,9 +17,10 @@ function Dialog({open,defaultOpen = false,onOpenChange,children}:RootProps) {
 /** Any opener, including one passed through `asChild`, tells the window how it
  * was opened, so a keyboard opening appears without motion. Without `asChild`
  * the opener is the one raised Button. */
-function DialogTrigger({onPointerDown,onKeyDown,asChild,children,...props}: ComponentProps<typeof Primitive.Trigger>) {
+type TriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
+function DialogTrigger({onPointerDown,onKeyDown,asChild,children,disabled,className,'aria-label':label}: TriggerProps) {
   const state = useSurface();
-  return <Primitive.Trigger asChild {...props}
+  return <Primitive.Trigger asChild disabled={disabled} className={className} aria-label={label} aria-controls={state.contentId}
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
     onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}>
     {asChild ? children : <Button raised>{children}</Button>}

@@ -18,7 +18,7 @@ vi.mock('react', async importOriginal => ({
   },
   useEffect: (effect: () => void | (() => void)) => { harness.effects.push(effect); },
 }));
-vi.mock('@beirut-time/ui/foundation', () => ({ Button: 'button', State: 'output' }));
+vi.mock('@beirut-time/ui/foundation', () => ({ Button: 'button', State: 'output', Verbatim: 'bdi' }));
 vi.mock('./operation-v2', () => ({ BusinessOperation: class { constructor() { return { ...harness.operation, id: crypto.randomUUID() }; } } }));
 vi.mock('./components', () => ({
   Feedback: 'output',
