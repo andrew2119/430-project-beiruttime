@@ -1222,9 +1222,11 @@ if (LANDING === 'D125') await journey('L', 'customize-guest', async (page, all) 
     const tag = (name) => `d125-${name}`;
     const design = () => page.evaluate(() => {
         const h = [...document.querySelectorAll('h2,h3')].find((n) => /Your design|تصميمك/.test(n.innerText));
-        const text = h ? h.parentElement.innerText.replace(/\s+/g, ' ').trim() : null;
+        const box = h ? (h.closest('section, article, aside') || h.parentElement.parentElement) : null;
+        const text = box ? box.innerText.replace(/\s+/g, ' ').trim() : null;
         const main = (document.querySelector('main') || document.body).innerText.replace(/\s+/g, ' ');
-        const totals = main.match(/(Total|Estimated|المجموع|الإجمالي|التقدير)[^.]{0,80}/g) || [];
+        const label = [...document.querySelectorAll('main *')].find((n) => n.children.length === 0 && /^(Price change|فرق السعر)$/.test(n.innerText.trim()));
+        const totals = label ? [label.parentElement.innerText.replace(/\s+/g, ' ').trim().slice(0, 80)] : [];
         const w3 = document.querySelector('.bt-watch3d');
         return {design: text ? text.slice(0, 900) : null, totals: totals.slice(0, 6),
             w3: w3 ? [...w3.attributes].map((a) => `${a.name}=${a.value}`.slice(0, 80)).filter((a) => a.startsWith('data-')) : null,
@@ -1233,8 +1235,11 @@ if (LANDING === 'D125') await journey('L', 'customize-guest', async (page, all) 
     const options = () => page.evaluate(() => [...document.querySelectorAll('.bo-option')].filter((n) => n.getClientRects().length > 0)
         .map((n) => ({text: n.innerText.replace(/\s+/g, ' ').trim().slice(0, 90), selected: n.getAttribute('data-selected'), inputs: [...n.querySelectorAll('input')].map((i) => `${i.type}:${i.checked}`)})));
     // Hide the floating Lab panel while choosing, so it does not cover the options.
-    const hide = page.locator('.lab-panel button').filter({hasText: /^\s*(Hide|إخفاء|أخفِ)/}).first();
-    if (await hide.isVisible().catch(() => false)) await hide.click().catch(() => {});
+    const shut = page.locator('.lab-panel button[aria-label]').filter({visible: true}).first();
+    facts.labClose = await shut.getAttribute('aria-label').catch(() => null);
+    if (facts.labClose) await shut.click().catch(() => {});
+    await page.waitForTimeout(700);
+    facts.labOpenAfterClose = await page.locator('.lab-panel').first().isVisible().catch(() => false);
     const ask = page.locator('.bt-watch3d-turn button').first();
     if (await ask.isVisible().catch(() => false)) await ask.click().catch(() => {});
     facts.ready = await page.locator('.bt-watch3d[data-ready=true]').first().waitFor({timeout: 30000}).then(() => true, () => false);
@@ -1242,7 +1247,7 @@ if (LANDING === 'D125') await journey('L', 'customize-guest', async (page, all) 
     const look = async () => { await view.scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(1200); return view.screenshot({timeout: 8000}).catch(() => null); };
     facts.start = await design();
     await picture(page, 'L', tag('start'));
-    const tabs = page.locator('.bo-categories [role=tab], .bo-categories button, .bo-categories [role=radio]');
+    const tabs = page.locator('.bo-categories [role=tab], .bo-categories button, .bo-categories [role=radio]').filter({visible: true});
     facts.tabs = await tabs.allInnerTexts().catch(() => []);
     const openTab = async (re, index) => {
         const named = tabs.filter({hasText: re});
@@ -1317,7 +1322,7 @@ if (LANDING === 'D125') await journey('L', 'customize-guest', async (page, all) 
         // Turn the watch to its back to see the engraving.
         const back = page.locator('main button').filter({hasText: /back|الخلف|الظهر/i}).first();
         if (await back.count()) { facts.engraving.backButton = clip(await back.innerText(), 60); await back.click().catch(() => {}); await page.waitForTimeout(1500); }
-        else { await view.focus().catch(() => {}); for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(1500); }
+        else { await view.focus().catch(() => {}); for (let i = 0; i < 48; i++) await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(1500); }
         facts.engraving.backView = await design();
         await view.screenshot({path: join(out, 'shots/L-d125-caseback.jpg'), type: 'jpeg', quality: 85}).catch(() => {});
         await picture(page, 'L', tag('caseback'), {screen: true});
@@ -1330,8 +1335,12 @@ if (LANDING === 'D125') await journey('L', 'customize-guest', async (page, all) 
         const step = page.locator('.lab-panel li.lab-step').nth(n - 1);
         const one = {n, found: await step.count() > 0};
         if (one.found) {
-            await step.locator('button, [role=button], a').first().click({timeout: 4000}).catch(() => step.click({timeout: 4000}).catch((e) => { one.clickFail = clip(e.message, 80); }));
+            const digits = '٠١٢٣٤٥٦٧٨٩';
+            const bubble = page.locator('.lab-panel').locator('button, [role=button], [role=tab]').filter({visible: true}).filter({hasText: new RegExp(`^\\s*(${n}|${digits[Math.floor(n / 10)]}${digits[n % 10]})\\s*$`)}).first();
+            if (await bubble.count()) await bubble.click({timeout: 4000}).catch((e) => { one.clickFail = clip(e.message, 80); });
+            else await step.click({timeout: 4000}).catch((e) => { one.clickFail = clip(e.message, 80); });
             await page.waitForTimeout(1200);
+            one.current = await page.evaluate(() => { const lab = document.querySelector('.lab-panel'); const c = lab?.querySelector('.lab-step[data-state=current], [aria-current=step], [aria-current=true]'); return {head: lab?.innerText.replace(/\s+/g, ' ').slice(0, 60), current: c ? c.innerText.replace(/\s+/g, ' ').trim().slice(0, 500) : null}; });
             one.text = clip(await step.innerText().catch(() => ''), 500);
             one.buttons = await step.locator('button, a').evaluateAll((nodes) => nodes.map((x) => `${x.tagName.toLowerCase()} ${x.disabled ? 'disabled ' : ''}${x.getAttribute('aria-disabled') === 'true' ? 'aria-disabled ' : ''}| ${(x.innerText || x.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 80)}`)).catch(() => []);
             await picture(page, 'L', tag(`lab-${n}`), {screen: true});
