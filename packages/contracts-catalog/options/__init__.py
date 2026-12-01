@@ -97,8 +97,8 @@ class EngravingDetails(Contract):
     price_change_usd_minor: PriceChange | None = None
 
 
-# Control characters and direction overrides could hide or reorder what the brand engraves.
-_UNSAFE = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+# Control characters and direction marks, overrides and isolates could hide or reorder what the brand engraves.
+_UNSAFE = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
 
 def engraving_text(value: str, max_lines: int, max_line_length: int) -> str:
