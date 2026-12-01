@@ -2,15 +2,17 @@ import en from '../features/identity/en.json';
 import ar from '../features/identity/ar.json';
 import '../features/identity/styles.css';
 import '../features/consent/styles.css';
+import '../features/brand-grants/styles.css';
 import consentEn from '../features/consent/en.json';
 import consentAr from '../features/consent/ar.json';
 export default {
   lane:'L01', namespace:'identity',
-  routes:[{path:'/account',roles:['public'],area:'account'},{path:'/seller/verification',roles:['buyer','private_seller'],area:'seller'},{path:'/consent',roles:['buyer'],area:'account'},{path:'/account/security',roles:['buyer'],area:'account'}],
+  routes:[{path:'/account',roles:['public'],area:'account'},{path:'/seller/verification',roles:['buyer','private_seller'],area:'seller'},{path:'/consent',roles:['buyer'],area:'account'},{path:'/account/security',roles:['buyer'],area:'account'},{path:'/operations/brand-grants',roles:['operator'],area:'operator'}],
   navigation:[
     {id:'account',href:'/account',label:{en:'Account',ar:'حسابي'},order:70,area:'account',roles:['public'],bottom:true},
     {id:'private-verification',href:'/seller/verification',label:{en:'Private selling',ar:'البيع الفردي'},order:72,area:'seller',roles:['buyer','private_seller']},
-    {id:'private-consent',href:'/consent',label:{en:'Private consent',ar:'الموافقة الخاصة'},order:74,area:'account',roles:['buyer']}
+    {id:'private-consent',href:'/consent',label:{en:'Private consent',ar:'الموافقة الخاصة'},order:74,area:'account',roles:['buyer']},
+    {id:'operations-brand-grants',href:'/operations/brand-grants',label:{en:'Brand approvals',ar:'موافقات العلامات التجارية'},order:77,area:'operator',roles:['operator']}
   ],
   dictionaries:{en:{...en,...Object.fromEntries(Object.entries(consentEn).map(([key,value])=>['consent_'+key,value]))},ar:{...ar,...Object.fromEntries(Object.entries(consentAr).map(([key,value])=>['consent_'+key,value]))}},
   gateway:[
@@ -27,6 +29,7 @@ export default {
     {service:'identity',path:'/v1/private-seller/applications/:id/evidence/:evidenceId',methods:['GET'],roles:['buyer','operator']},
     {service:'eligibility',path:'/v1/consents',methods:['GET','POST'],roles:['buyer'],maxBodyBytes:450000},
     {service:'eligibility',path:'/v1/consents/:id/withdraw',methods:['POST'],roles:['buyer']},
-    {service:'eligibility',path:'/v1/consents/:id/evidence/:evidenceId',methods:['GET'],roles:['operator']}
+    {service:'eligibility',path:'/v1/consents/:id/evidence/:evidenceId',methods:['GET'],roles:['operator']},
+    {service:'eligibility',path:'/v1/brand-grants',methods:['GET','POST'],roles:['operator'],maxBodyBytes:4096}
   ], slots:[]
 } satisfies import('../registry-types').Registration;

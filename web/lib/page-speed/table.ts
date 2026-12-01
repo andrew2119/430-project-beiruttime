@@ -63,7 +63,7 @@ const ROWS:PageRow[] = [
     '/business/appointments','/business/cleaning','/business/contacts','/business/customizations','/business/job-changes','/business/membership',
     '/business/quality','/business/review-history','/business/work','/buyer','/buying','/cancellations','/care/cleaning','/care/enlargement',
     '/care/fit','/care/history','/care/jobs','/care/progress','/care/reduction','/consent','/custom-requests','/customize','/deliveries',
-    '/disputes','/following','/image-credits','/inbox','/inbox/email','/messages','/notification-devices','/offers','/operations/audit',
+    '/disputes','/following','/image-credits','/inbox','/inbox/email','/messages','/notification-devices','/offers','/operations/audit','/operations/brand-grants',
     '/operations/dashboard','/operations/fraud-signals','/operations/inspections','/operations/moderation','/operations/verification','/orders',
     '/prices','/questions','/receipts','/refunds','/repair-quotes','/returns','/reviews','/saved','/saved-searches','/seller/auctions',
     '/seller/dashboard','/seller/import','/seller/lifecycle','/seller/listings','/seller/payout-recipient','/seller/payouts','/seller/records',

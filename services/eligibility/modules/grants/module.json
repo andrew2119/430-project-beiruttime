@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "L01.grants",
+  "dependencies": [
+    "fastapi",
+    "asyncpg",
+    "PyJWT",
+    "cryptography"
+  ],
+  "migration_dependencies": [
+    "L01.consent"
+  ],
+  "routes": [
+    "routes.py:router",
+    "routes.py:internal"
+  ],
+  "migrations": [
+    "migrations/L01_0001_grants.sql"
+  ]
+}

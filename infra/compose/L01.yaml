@@ -32,6 +32,10 @@ services:
       BT_EVENT_PRIVATE_KEY: ${BT_EVENT_PRIVATE_KEY:-}
       BT_IDENTITY_API_URL: http://identity:8000
       BT_CATALOG_API_URL: http://catalog:8000
+      BT_PRICING_API_URL: http://pricing:8000
+      BT_SERVICE_AUTH_PRIVATE_KEY: ${BT_SERVICE_AUTH_PRIVATE_KEY:-}
+      # The brand approval grant routes; "0" switches them off and leaves their tables in place.
+      BT_ELIGIBILITY_GRANTS: "1"
   eligibility-migrate:
     image: beirut-time/eligibility:local
     build:

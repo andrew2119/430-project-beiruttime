@@ -1,5 +1,5 @@
 'use client';
-import { CheckCheck, ClipboardList, Gavel, LayoutDashboard, ShieldAlert, ShieldCheck, Watch } from 'lucide-react';
+import { BadgeCheck, CheckCheck, ClipboardList, Gavel, LayoutDashboard, ShieldAlert, ShieldCheck, Watch } from 'lucide-react';
 import { Segmented } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { stripLocale } from '@/shell/paths';
@@ -14,6 +14,7 @@ const OPERATIONS = [
   {href:'/operations/auction-exceptions',icon:Gavel,label:{en:'Auction exceptions',ar:'استثناءات المزاد'}},
   {href:'/operations/audit',icon:ClipboardList,label:{en:'Audit',ar:'التدقيق'}},
   {href:'/operations/fraud-signals',icon:ShieldAlert,label:{en:'Fraud signals',ar:'إشارات الاحتيال'}},
+  {href:'/operations/brand-grants',icon:BadgeCheck,label:{en:'Brand approvals',ar:'موافقات العلامات التجارية'}},
 ] as const;
 
 export function operationsTabItems(locale: Locale) {
