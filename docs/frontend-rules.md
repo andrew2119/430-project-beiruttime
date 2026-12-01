@@ -284,6 +284,8 @@ Even a named token must resolve to a finite nonnegative time.
 | `--bt-motion-icon` | Occasional single-play navigation icon arc. |
 | `--bt-motion-pulse` | Loading placeholder cycle, not an interaction delay. |
 | `--bt-motion-safety` | Safety deadline, not visible motion. |
+| `--bt-motion-highlight` | Single-play row highlight after a change. |
+| `--bt-motion-rise` | Single-play section arrival. |
 | `--ds-motion-theme` | Compatibility name for the document crossfade. |
 | `--ds-motion-expressive` | Compatibility name for the single-play icon arc. |
 | `--ds-motion-shimmer` | Compatibility name for the loading placeholder cycle. |

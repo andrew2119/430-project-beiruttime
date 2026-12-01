@@ -75,19 +75,25 @@ const answers: Record<string, unknown> = {
   [`GET ${api}/seller-follows`]: { items: sellers, total: sellers.length, page: 0, page_size: 50 },
   [`GET ${api}/seller-follows/notices`]: { items: publications, total: 1, unread: 1, page: 0, page_size: 50 },
   [`GET ${api}/seller-follows/sellers/${DEALER}`]: sellers[0],
-  [`GET ${web}/identity/v1/public-profiles/${DEALER}`]: { state: 'ready' },
-  [`GET ${web}/identity/v1/public-profiles/${PERSON}`]: { state: 'ready' },
   [`GET ${web}/catalog/v1/discovery/watches/${OMEGA}`]: detail,
   [`GET ${web}/catalog/v1/discovery/watches`]: { items: [], next_cursor: null, server_time: NOW.toISOString() },
+};
+
+/** Both followed sellers have their page under their own account. */
+const sellerPage = (path: string, asked: URLSearchParams) => {
+  if (path !== `${web}/identity/v1/public-seller-pages`) return undefined;
+  const account = asked.get('account');
+  const found = account === DEALER || account === PERSON;
+  return { schema_version: 'public-seller-page.v1', page: found ? 'account' : null, id: found ? account : null };
 };
 
 /** Answers only the listed reads. A guest's session refresh is refused and anything else is an outage. */
 async function serve(page: Page, signedIn: boolean) {
   await page.clock.setFixedTime(NOW);
   await page.route('**/api/**', async route => {
-    const request = route.request(), path = new URL(request.url()).pathname;
+    const request = route.request(), url = new URL(request.url()), path = url.pathname;
     const refresh = path === `${web}/identity/v1/accounts/refresh`;
-    const body = refresh ? (signedIn ? session : undefined) : signedIn || path.startsWith(`${web}/catalog/`) ? answers[`${request.method()} ${path}`] : undefined;
+    const body = refresh ? (signedIn ? session : undefined) : signedIn || path.startsWith(`${web}/catalog/`) ? answers[`${request.method()} ${path}`] ?? sellerPage(path, url.searchParams) : undefined;
     const status = body !== undefined ? 200 : refresh ? 401 : 503;
     await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body ?? { error: { code: status === 401 ? 'unauthorized' : 'unavailable', request_id: 'saved-lists' } }) });
   });
@@ -198,6 +204,9 @@ for (const viewport of SCREENS) for (const locale of ['en', 'ar'] as const) for 
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/${locale}/sellers/${published}`));
     await expect(page.locator('#main-content').getByText('Boutique961').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const address = new URL(page.url());
+    expect(`${address.pathname}${address.search}`, 'the seller address carries nothing after it').toBe(`/${locale}/sellers/${published}`);
     await page.screenshot({ path: `${folder}/seller-link-${shape}-following-page-${locale}-${viewport.width}.png`, fullPage: true });
   });
 }

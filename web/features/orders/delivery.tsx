@@ -1,11 +1,10 @@
 'use client';
-import { ButtonLink, Card } from '@beirut-time/ui/foundation';
+import { ButtonLink, Card, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { usePageRead } from '@/lib/page-speed/read';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
 import { afterCopy } from './after-copy';
 import { AfterLoading, selectedQuery, useWatchName } from './after-shared';
 import { copy } from './copy';

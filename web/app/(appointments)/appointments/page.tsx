@@ -6,7 +6,7 @@ import Appointments from '@/features/appointments/view';
 import en from '@/features/appointments/en.json';
 import ar from '@/features/appointments/ar.json';
 export async function generateMetadata():Promise<Metadata> {
-  return {title:{absolute:(await getLocale())==='ar'?`${ar.title} · بيروت تايم`:`${en.title} · Beirut Time`},robots:{index:false,follow:false}};
+  return {title:{absolute:(await getLocale())==='ar'?'المواعيد · بيروت تايم':'Visits · Beirut Time'},robots:{index:false,follow:false}};
 }
 export default async function Page() {
   const locale=await getLocale();

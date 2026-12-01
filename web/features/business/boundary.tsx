@@ -32,12 +32,12 @@ export default function BusinessBoundary({
           <BusinessLoading />
         ) : state === "unavailable" ? (
           <div role="alert"><State kind="error" title={t.retry} body={t.unavailable}>
-            <Button onClick={() => void refreshSession().catch(() => {})}>
+            <Button raised onClick={() => void refreshSession().catch(() => {})}>
               {t.retry}
             </Button>
           </State></div>
         ) : (
-          <State title={t.signin} body={t.contactIntro}><ButtonLink href={`/${locale}/account`}>{t.signin}</ButtonLink></State>
+          <State title={t.signin} body={t.contactIntro}><ButtonLink raised href={`/${locale}/account`}>{t.signin}</ButtonLink></State>
         )}
       </Workspace>
     );

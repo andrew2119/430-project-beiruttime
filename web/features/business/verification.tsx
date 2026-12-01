@@ -145,7 +145,8 @@ export default function VerificationDesk() {
                         ? t.identityProof
                         : t.possessionProof}
                     </span>
-                    <Button raised
+                    <Button
+                      raised
                       disabled={action.pending}
                       onClick={() =>
                         void action.run(async () => {

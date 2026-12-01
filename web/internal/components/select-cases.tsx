@@ -11,7 +11,7 @@ export function SelectDeliveryCase({copy,options}: {copy:BoardCopy;options:reado
   useEffect(()=>()=>gate.dispose(),[gate]);
   return <section className="bt-board-stack" data-review-example="select-delivery"><h3 className="bt-heading">{copy.deliveryTitle}</h3><p className="bt-text">{copy.deliveryHint}</p>
     <Select id={id} label={copy.select.placeholder} value={value} onValueChange={setValue} options={options} messages={copy.select} searchable loadGate={gate.wait}/>
-    <div className="bt-board-row"><Button variant="outline" onClick={()=>document.getElementById(id)?.focus({preventScroll:true})}>{copy.deliveryStart}</Button><Button variant="outline" disabled={phase !== 'waiting'} onClick={gate.fail}>{copy.deliveryFail}</Button><Button variant="outline" disabled={phase !== 'waiting'} onClick={gate.release}>{copy.deliveryRelease}</Button></div>
+    <div className="bt-board-row"><Button raised variant="outline" onClick={()=>document.getElementById(id)?.focus({preventScroll:true})}>{copy.deliveryStart}</Button><Button raised variant="outline" disabled={phase !== 'waiting'} onClick={gate.fail}>{copy.deliveryFail}</Button><Button raised variant="outline" disabled={phase !== 'waiting'} onClick={gate.release}>{copy.deliveryRelease}</Button></div>
     {phase !== 'idle' && phase !== 'closed' && <p className="bt-text" role="status">{phase === 'waiting' ? copy.deliveryWaiting : phase === 'failed' ? copy.deliveryFailed : copy.deliveryDone}</p>}
   </section>;
 }

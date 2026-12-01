@@ -10,5 +10,5 @@ import ar from './ar.json';
 export function DirectoryAvailability({children}:{children:ReactNode}) {
   const locale=useLocale(),t=locale==='ar'?ar:en;
   if(usesFoundationShell('/services'))return children;
-  return <PageFrame><PageHeader title={t.title} lead={t.eyebrow}/><PageBody><State kind="error" title={t.updateUnavailable} body={t.updateRecovery}><ButtonLink href={`/${locale}/services`}>{t.retry}</ButtonLink></State></PageBody></PageFrame>;
+  return <PageFrame><PageHeader title={t.title} lead={t.eyebrow}/><PageBody><State kind="error" title={t.updateUnavailable} body={t.updateRecovery}><ButtonLink raised href={`/${locale}/services`}>{t.retry}</ButtonLink></State></PageBody></PageFrame>;
 }

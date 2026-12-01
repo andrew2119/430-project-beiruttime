@@ -1,8 +1,8 @@
 import manifest from "../../../demo/images-manifest.json";
 import Image from "next/image";
-import { BidiReference } from "@beirut-time/ui";
 import { copy } from "./copy";
 import { PageHeader, PageLayout } from "@/shell/page-header";
+import { Verbatim } from "@beirut-time/ui/foundation";
 export default function Credits({ locale }: { locale: "en" | "ar" }) {
   const t = copy(locale);
   return (
@@ -24,11 +24,11 @@ export default function Credits({ locale }: { locale: "en" | "ar" }) {
             </div>
             <div className="le-credit-copy">
               <h2>
-                <BidiReference>{asset.title}</BidiReference>
+                <Verbatim>{asset.title}</Verbatim>
               </h2>
               <p>
-                <BidiReference>{asset.author}</BidiReference> ·{" "}
-                <BidiReference>{asset.license}</BidiReference>
+                <Verbatim>{asset.author}</Verbatim> ·{" "}
+                <Verbatim>{asset.license}</Verbatim>
               </p>
               <p>{t.changes}</p>
               <div className="le-inline">

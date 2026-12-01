@@ -17,6 +17,7 @@ import { answerCommand, askCommand, movedOn, type Wanted } from './command';
 import { SendNote, VisitCard, words } from './parts';
 import { TIMES, timeLabel } from './times';
 import { useVisitCommand } from './use-visit-command';
+import { retryFailed } from '@/lib/retry';
 
 const PURPOSES:Purpose[] = ['intake','assessment','fit','collection'];
 const LENGTHS = [15,30,45,60,90,120];
@@ -53,7 +54,7 @@ function Mine({fingerprint,person}:{fingerprint:string;person:string}) {
 
   const error = context.error ?? visits.error;
   if (error instanceof ApiError && error.code === 'buyer_required') return <State title={t.buyerOnlyTitle} body={t.buyerOnly}/>;
-  const down = <State kind="error" title={t.unavailableTitle} body={t.unavailableBody}><Button raised onClick={refresh}>{t.retry}</Button></State>;
+  const down = <State kind="error" title={t.unavailableTitle} body={t.unavailableBody}><Button raised onClick={()=>void retryFailed(context,visits)}>{t.retry}</Button></State>;
   if (visits.isError && !visits.data) return down;
   if (!visits.data) return <PageLoading label={t.loading}/>;
 

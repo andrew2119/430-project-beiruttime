@@ -56,6 +56,8 @@ const PRICE={
  en:{'210':'210.00 USD','300':'300.00 USD'},
  ar:{'210':'٢١٠٫٠٠ USD','300':'٣٠٠٫٠٠ USD'},
 } as const;
+/** How the shared back control reads aloud on this page. */
+const BACK={en:'Back to my buying',ar:'العودة إلى مشترياتي'} as const;
 const fits=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
 async function saveMaximum(page:Page,copy:typeof en){
  const field=page.locator('.proxy-panel input');
@@ -82,7 +84,8 @@ for(const {locale,theme} of PREFERENCES){
   await expect(stats.getByText(discovery.currentPrice,{exact:true})).toBeVisible();
   await expect(stats.locator('strong').first()).toHaveText(PRICE[locale]['210']);
   // From the fixed moment to the end is 56 hours; the countdown keeps running on the page's own timer.
-  await expect(stats.locator('strong').nth(1)).toHaveText(/5[56]:\d\d:\d\d/);
+  // The countdown uses the same digits as the price beside it.
+  await expect(stats.locator('strong').nth(1)).toHaveText(locale==='ar'?/٥[٥٦]:[٠-٩]{2}:[٠-٩]{2}/:/5[56]:\d\d:\d\d/);
   await expect(page.locator('.proxy-panel input')).toBeVisible();
   const ordered=await head.evaluate(node=>['.live-auction','.proxy-panel'].every(selector=>{
    const later=document.querySelector(selector);
@@ -93,6 +96,20 @@ for(const {locale,theme} of PREFERENCES){
   await expect(head.getByText(t.headMaximum.replace('{amount}',PRICE[locale]['300']),{exact:true})).toBeVisible();
   await expect(head.getByText(t.headMaximumUnknown,{exact:true})).toHaveCount(0);
   expect(await fits(page),'nothing runs off the side').toBe(true);
+ });
+
+ test(`goes back to My buying with the shared back control in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await serve(page);
+  await page.goto(`/${locale}/buyer/auctions/${WATCH}`);
+  const lead=page.locator('.bt-page-header .hx-lead'),back=lead.locator('a.bt-back-control');
+  // The same back control as Settings, the watch page and the listing editor: an arrow and the place, read aloud as "Back to" it.
+  await expect(back).toHaveText(t.workspace);
+  await expect(back).toHaveAccessibleName(BACK[locale]);
+  await expect(back).toHaveAttribute('href',`/${locale}/buyer`);
+  await expect(lead.getByRole('link'),'one way back, not a second button beside it').toHaveCount(1);
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/${locale}/buyer$`));
  });
 
  test(`links the watch page to the buyer’s auction page in ${locale} ${theme}`,async({page,context,baseURL})=>{
@@ -132,7 +149,7 @@ for(const {locale,theme} of PREFERENCES){
   await head.getByRole('button',{name:t.retry}).click();
   await expect(head.getByRole('heading',{name:watch.title})).toBeVisible();
   await expect(live.getByText(discovery.noBids,{exact:true})).toBeVisible({timeout:15000});
-  await expect(live.locator('[role=listitem]')).toHaveCount(0);
+  await expect(live.locator('.live-auction-history-row')).toHaveCount(0);
   expect(await fits(page),'nothing runs off the side').toBe(true);
  });
 

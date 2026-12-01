@@ -47,22 +47,17 @@
 .le-panel > p, .le-aside-note { color:var(--muted-foreground); font-size:.75rem; }
 .le-panel > p { margin-block-end:var(--ds-space-4); }
 .le-panel fieldset { padding:0; margin:0; border:0; min-inline-size:0; }
-.le-panel label:not(.ui-check) { display:flex; min-inline-size:0; flex-direction:column; gap:var(--ds-space-2); color:var(--muted-foreground); font-size:.6875rem; font-weight:var(--ds-weight-strong); }
-/* Calm field variant of the shared controls. */
-.le-panel :is(.ui-input,.ui-textarea,.ui-select) { inline-size:100%; border:.0625rem solid var(--input); border-radius:var(--radius-lg); font-size:.8125rem; font-weight:500; }
-.le-panel .ui-input { block-size:2.25rem; }
-.le-panel :is(.ui-input,.ui-textarea):hover { border-color:color-mix(in oklab,var(--ring) 50%,var(--input)); }
-.le-panel :is(.ui-input,.ui-textarea):focus-visible { border-color:var(--ring); }
+.le-panel label:not(.ui-check) { display:flex; min-inline-size:0; flex-direction:column; gap:var(--bt-space-2); color:var(--bt-foreground); font-size:var(--bt-text-small); font-weight:var(--bt-weight-strong); line-height:var(--bt-leading-body); overflow-wrap:anywhere; }
+/* Text fields come from the shared field; the older select still drawn here gets the same edge, size and 16px floor. */
+.le-panel .ui-select { inline-size:100%; min-inline-size:0; border:var(--bt-border-width) solid var(--bt-input); border-radius:var(--bt-radius-lg); background:var(--bt-card); color:var(--bt-card-foreground); font-size:var(--bt-text-body); font-weight:400; line-height:var(--bt-leading-body); }
+@media (max-width:48rem),(pointer:coarse) { .le-panel .ui-select { font-size:max(1rem,16px); } }
 .le-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-space-4) var(--ds-space-3); }
 .le-full { grid-column:1/-1; }
 .le-panel .le-check { margin-block:var(--ds-space-2); }
 .le-components { display:flex; flex-direction:column; gap:var(--ds-space-4); margin-block:var(--ds-space-6); }
 .le-component { padding:var(--ds-space-4); border-radius:var(--radius-xl); background:var(--muted); box-shadow:var(--ds-shadow-border); }
-.le-component > .ui-btn { margin-block-start:var(--ds-space-3); }
-.le-panel label.le-upload { position:relative; display:flex; inline-size:fit-content; flex-direction:row; align-items:center; justify-content:center; min-block-size:var(--ds-hit-target); padding:var(--ds-space-3) var(--ds-space-5); margin-block:var(--ds-space-3) var(--ds-space-5); border:.0625rem dashed var(--border); border-radius:var(--radius-xl); background:var(--muted); color:var(--foreground); cursor:pointer; }
-.le-upload:focus-within { outline:.125rem solid var(--ring); outline-offset:.125rem; }
-.le-upload input { position:absolute; inset:0; opacity:0; inline-size:100%; block-size:100%; cursor:pointer; }
-.le-disabled { opacity:.5; cursor:not-allowed; }
+.le-component > .bt-button { margin-block-start:var(--ds-space-3); }
+.le-upload { margin-block:var(--ds-space-3) var(--ds-space-5); }
 .le-photo-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-space-4); }
 .le-photo-item { min-inline-size:0; overflow:hidden; border-radius:var(--radius-xl); box-shadow:var(--ds-shadow-border); }
 .le-photo-item .le-inline { padding:var(--ds-space-2); gap:var(--ds-space-1); }
@@ -126,19 +121,17 @@
 }
 @media (max-width:850px) {
   .le-panel { padding:var(--ds-space-4); }
-  .le-panel :is(.ui-input,.ui-textarea,.ui-select) { font-size:1rem; }
   .le-workspace-summaries { gap:var(--ds-space-2); }
   .le-workspace-summaries .le-panel { padding:var(--ds-space-3); }
   .le-workspace-summaries strong { font-size:1.25rem; }
   .le-editor-footer { padding-block:var(--ds-space-4) max(var(--ds-space-4),env(safe-area-inset-bottom)); }
-  .le-panel label.le-upload { inline-size:100%; }
+  .le-upload > .bt-button { inline-size:100%; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .le-watch-row { transition:none; }
+  /* The colour change stays as a short fade; the row no longer moves. */
+  .le-watch-row { transition-property:color; --bt-motion-kept-transition:var(--bt-motion-fast); }
   .le-watch-row:active, .le-watch-row[data-pressed] { transform:none; }
-}
-@media (prefers-reduced-motion:reduce) and (hover:hover) and (pointer:fine) {
-  .le-watch-row:hover { transform:none; }
+  @media (hover:hover) and (pointer:fine) { .le-watch-row:hover { transform:none; } }
 }
 
 .le-current-facts > div { flex-wrap:wrap; min-inline-size:0; }
