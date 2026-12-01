@@ -18,7 +18,6 @@ import { COMPONENT_ORDER, KIND_ORDER, matchesAcknowledgedSelection, hasActivePri
 import { readPrivatePng } from './images';
 import { fencePrivateState } from './access-lease';
 import { previewAppearance, type PreviewChoice } from './preview';
-import { swatchStyle } from './swatch';
 import WatchStage from './watch-stage';
 import MovementOption from '@/features/movement-option/view';
 import ConfigurationReview from './configuration-review';
@@ -46,11 +45,8 @@ function priceText(price:number|null, locale:'en'|'ar', t:Copy) {
   if(price===null)return t.quoted;
   return price===0?t.included:<Figure>{'+'+formatUsd(price,locale)}</Figure>;
 }
-/** A catalogue colour is data, so it reaches the stylesheet only as the swatch's named colour
- * property, and only when it is a strict #rrggbb hex; the stylesheet paints from it. */
 function Swatch({value}:{value:unknown}) {
-  const style=swatchStyle(value);
-  return style?<span className="bo-swatch" style={style} aria-hidden="true"/>:null;
+  return typeof value==='string'&&/^#[\da-f]{6}$/i.test(value)?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;
 }
 export function errorCopy(error: unknown, t: Copy) {
   if (!(error instanceof ApiError)) return t.genericError;
