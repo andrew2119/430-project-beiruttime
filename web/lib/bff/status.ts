@@ -8,11 +8,12 @@ export const dependencies = new Map(serviceNames.map((name, index) => [name, new
 // sign-in or principal calls unavailable. Named identity for its route budget.
 // It admits one whole sample set at once, because the kit opens one tab per role and the
 // class may open them all together; nothing waits in a queue, so an entry beyond that is
-// refused at once and its sample tab retries it quietly.
+// refused at once and its sample tab retries it quietly. The demo set is the largest: its four
+// kit roles, its brand approver and the Operator tab.
 // Identity's 429 for a spent entry budget is its answer, passed through as itself: it is
 // neither a 503 nor a failure, so guessing a key can never open this breaker in front of
 // the right key.
-export const sampleEntryConcurrency = 5;
+export const sampleEntryConcurrency = 6;
 export const sampleEntry = new Dependency('identity', dependencies.get('identity')!.origin, 1200, sampleEntryConcurrency, 10000, 0);
 export async function serviceStatus(name: ServiceName, requestId: string): Promise<ServiceStatus> {
   const response = await dependencies.get(name)!.get('/health/ready', requestId);
