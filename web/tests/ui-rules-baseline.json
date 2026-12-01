@@ -23,12 +23,6 @@
       "bt-style-opaque": 2
     }
   },
-  "packages/ui/src/foundation/popover.tsx": {
-    "sha256": "865c9a110259b0acdace5b59431a0116765cd0f741d26acd05c334cec1f3ba18",
-    "counts": {
-      "bt-style-opaque": 2
-    }
-  },
   "packages/ui/src/foundation/segmented.tsx": {
     "sha256": "bea36b9df777b141e8760bd016182b1ba185fae10d24c94c59acfd3240e5d14f",
     "counts": {
@@ -215,12 +209,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(private-seller)/seller/verification/page.tsx": {
-    "sha256": "1cf4f1f34fbbb4c4fa8e10323078749b6c7f0336f38285c8c3a2443b9504426b",
-    "counts": {
-      "bt-title-format": 2
-    }
-  },
   "web/app/(repair-quotes)/repair-quotes/page.tsx": {
     "sha256": "481a05d524453ee18e5bc704f61041e7b5ac119b6b2ce36ff1f33c6201579474",
     "counts": {
@@ -330,12 +318,6 @@
       "bt-style-opaque": 2
     }
   },
-  "web/features/discovery/styles.css": {
-    "sha256": "4e56656950a13ea644b640fbecc3ba7287ad122f374fd30cd03e60c4c392a9d5",
-    "counts": {
-      "bt-stack-escape": 2
-    }
-  },
   "web/features/identity/styles.css": {
     "sha256": "eeec448c26d567bba7d8252f8d2c77d3ec3458074c4ae16f80de84c4ebc5246c",
     "counts": {
@@ -346,12 +328,6 @@
     "sha256": "ad4c5bb0786f5a2cef143c68bbb5151ead58d85e5d15c433346b2a76b93ab8f2",
     "counts": {
       "bt-control-detour": 1
-    }
-  },
-  "web/features/listing-editor/components.tsx": {
-    "sha256": "7da32968b6e2f24787811926246d0201fd0317ab3794429315dbc4fe1683bfac",
-    "counts": {
-      "bt-style-opaque": 1
     }
   },
   "web/features/live-bids/live-auction.tsx": {

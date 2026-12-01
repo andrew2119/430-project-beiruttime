@@ -1,7 +1,7 @@
 /* Shared review queue and settings section layout. Shared primitives own control
    paint, state transitions, typography family and all animation keyframes. */
 .ops-page { container-type: inline-size; min-inline-size: 0; }
-.ops-content { display: grid; gap: var(--ds-gap-content); min-inline-size: 0; animation: pg-contentIn var(--ds-motion-overlay) var(--ease-out-soft) both; }
+.ops-content { display: grid; gap: var(--ds-gap-content); min-inline-size: 0; }
 .ops-columns { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: var(--ds-space-5); align-items: start; }
 .ops-stack { display: grid; gap: var(--ds-space-4); min-inline-size: 0; }
 .ops-content .ui-card { min-inline-size: 0; display: grid; align-content: start; gap: var(--ds-space-4); }

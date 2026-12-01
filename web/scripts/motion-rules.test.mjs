@@ -233,3 +233,74 @@ test('the owner migration keeps debt exact through the one reviewed main cleanup
   assert.deepEqual(ledgerRegressions(active,initial),[]);
   assert.ok(first['web/app/layout.tsx'] && !active['web/app/layout.tsx'], 'the retired root stays retired');
 });
+
+test('a page body never plays an entrance on arrival: route changes are frequent, so the content is simply there', () => {
+  const sheets=execFileSync('git',['ls-files','web/*.css','packages/*.css'],{cwd:ROOT,encoding:'utf8'}).split('\n').filter(file=>file && !file.includes('node_modules/'));
+  // The element a rule styles is the last compound of each selector; what :not() and :has() name is only a condition.
+  const pageBody=/\.[a-z][\w-]*-(?:page|content|body|main|view)(?![\w-])/;
+  const subjects=selector=>selector.replace(/:(?:not|has)\((?:[^()]|\([^()]*\))*\)/g,'').split(',').map(part=>part.trim().split(/\s*[\s>+~]\s*/).at(-1));
+  const moving=entry=>/^animation(?:-name)?$/.test(entry.prop) && !/^none\b/i.test(entry.value.trim());
+  const entrances=source=>cssDeclarations(source).filter(entry=>moving(entry) && subjects(entry.context.at(-1) ?? '').some(subject=>pageBody.test(subject)));
+  const found=sheets.flatMap(file=>entrances(readFileSync(join(ROOT,file),'utf8')).map(entry=>`${file}: ${entry.context.at(-1)}`));
+  assert.deepEqual(found,[]);
+  assert.equal(entrances('.shop-content { animation: rise 1s; }').length,1);
+  assert.equal(entrances('.shop .shop-page, .x { animation: rise 1s; }').length,1);
+  assert.equal(entrances('.shop-content-card { animation: rise 1s; }').length,0);
+  assert.equal(entrances('.shop-content > .card { animation: rise 1s; }').length,0);
+  assert.equal(entrances('.bar > :not(.bar-body) { animation: rise 1s; }').length,0);
+  assert.equal(entrances('.shop-content { animation: none; }').length,0);
+});
+
+// The frozen older sheet also hands its kept lengths to the live shared controls. Feature sheets style those every day,
+// so the checker flags them nowhere. Every other old class the sheet names is retired motion the checker must flag.
+const LIVE_CONTROLS=new Set(['ui-btn','ui-check-box','ui-check-glyph','ui-input','ui-menu-item','ui-menu-radio-item','ui-scroll-box','ui-select','ui-textarea']);
+const unflaggedOldNames=(names,isFlagged)=>[...names].filter(name=>!LIVE_CONTROLS.has(name) && !isFlagged(name));
+
+test('the old-name check fails when the checker forgets one old name the frozen sheet still holds', () => {
+  const before=new Set(['pg-modal','pg-row','ui-btn']);
+  const checker=name=>(inspectSource('web/styles/probe.css',`.${name} { opacity: 1; }`)['bt-motion-legacy']??0)>0;
+  assert.deepEqual(unflaggedOldNames(before,checker),[]);
+  const forgetful=name=>name!=='pg-row' && checker(name);
+  assert.deepEqual(unflaggedOldNames(before,forgetful),['pg-row']);
+});
+
+test('reduced motion is decided in one block: the old motion sheet keeps no reduced-motion block of its own', () => {
+  const reducedBlocks=source=>[...source.matchAll(/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/g)].length;
+  assert.equal(reducedBlocks(readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8')),0,`${LEGACY_MOTION_OWNER} holds a second reduced-motion block`);
+  assert.equal(reducedBlocks(css),1,`${MOTION_OWNER} holds the one reduced-motion block`);
+  // Document snapshots stop in that one block too.
+  const reduced=entries.filter(entry=>entry.context.some(part=>/prefers-reduced-motion/.test(part)));
+  assert.ok(reduced.some(entry=>/::view-transition-new\(\*\)/.test(entry.context.at(-1)) && /^animation(?:-name)?$/.test(entry.prop) && /^none\b/.test(entry.value.trim())),'the theme and language cross-fades stop under reduced motion');
+  assert.equal(reducedBlocks('@media (prefers-reduced-motion: reduce) { a { x: 1 } } @media(prefers-reduced-motion:reduce){b{y:2}}'),2);
+  // The one block names no older class: it offers a switch the older sheet reads, and gives no old name an allowance.
+  assert.equal(inspectSource(MOTION_OWNER,css)['bt-motion-legacy']??0,0);
+  const named=css.replace('@media (prefers-reduced-motion: reduce) {','@media (prefers-reduced-motion: reduce) {\n  .pg-modal { opacity: 1; }');
+  assert.notEqual(named,css);
+  assert.ok(inspectSource(MOTION_OWNER,named)['bt-motion-legacy'],'an old name inside the one block still fails');
+  // The re-frozen older sheet names no class it did not name before.
+  const oldClasses=source=>new Set([...source.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/\.((?:pg|ui)-[\w-]+)/g)].map(match=>match[1]));
+  const before=oldClasses(execFileSync('git',['show',`main:${LEGACY_MOTION_OWNER}`],{cwd:ROOT,encoding:'utf8'}));
+  assert.deepEqual([...oldClasses(readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8'))].filter(name=>!before.has(name)),[]);
+  // No old name has an allowance anywhere. Each one the checker knows, planted in three places, still fails:
+  // inside the one block in bt-motion.css (and after it), in the frozen older sheet (its hash no longer matches),
+  // and in another sheet this change edits.
+  const flagged=(file,source)=>(inspectSource(file,source)['bt-motion-legacy']??0)>0;
+  const probe=name=>flagged('web/styles/probe.css',`.${name} { opacity: 1; }`);
+  assert.ok(before.size>0,'the frozen older sheet at main names old classes');
+  assert.deepEqual(unflaggedOldNames(before,probe),[],'every old class the frozen sheet at main names is flagged, apart from the live controls');
+  for (const name of before) if (LIVE_CONTROLS.has(name)) assert.equal(probe(name),false,`${name} is a live control and stays usable`);
+  const known=[...before].filter(probe);
+  assert.ok(known.length>0,'the checker knows the old names');
+  const legacy=readFileSync(join(ROOT,LEGACY_MOTION_OWNER),'utf8');
+  const OTHER='web/features/discovery/styles.css';
+  const other=readFileSync(join(ROOT,OTHER),'utf8');
+  assert.equal(flagged(LEGACY_MOTION_OWNER,legacy),false,'the frozen older sheet passes at its recorded content');
+  assert.equal(flagged(OTHER,other),false,`${OTHER} names no old class before the plant`);
+  for (const name of known) {
+    const plant=`\n.${name} { opacity: 1; }\n`;
+    assert.ok(flagged(MOTION_OWNER,css.replace('@media (prefers-reduced-motion: reduce) {',`@media (prefers-reduced-motion: reduce) {${plant}`)),`${name} inside the one block`);
+    assert.ok(flagged(MOTION_OWNER,`${css}${plant}`),`${name} outside the one block`);
+    assert.ok(flagged(LEGACY_MOTION_OWNER,`${legacy}${plant}`),`${name} added to the frozen older sheet`);
+    assert.ok(flagged(OTHER,`${other}${plant}`),`${name} added to ${OTHER}`);
+  }
+});

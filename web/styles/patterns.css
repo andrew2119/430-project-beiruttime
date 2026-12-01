@@ -23,6 +23,7 @@
 .buyer-notice { color:var(--muted-foreground); font-size:.75rem; line-height:1.5; }
 .buyer-notice .hx-notice-copy { display:block; }
 .buyer-notice p + p { margin-block-start:var(--ds-space-1); }
-@media(prefers-reduced-motion:reduce) { .buyer-section-state { animation:none; } }
+/* Reduced motion keeps the state card's plain fade and drops its rise. */
+@media(prefers-reduced-motion:reduce) { .buyer-section-state { --bt-motion-kept-animation:var(--bt-motion-fast); animation-name:bt-fade-in; } }
 
 }
