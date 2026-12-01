@@ -49,9 +49,8 @@ async function round(page: Page, locale: 'en' | 'ar', holdCode: boolean) {
   const note = (what: string) => page.evaluate((text) => (window as unknown as { __note?: (t: string) => void }).__note?.(text) ?? (window as unknown as { __diag: string[] }).__diag.push(`spec: ${text}`), what);
   await note('dock check');
   const field = page.locator('main input[enterkeyhint="search"]');
-  const present = await field.count();
-  await note(`field count ${present}`);
-  if (present) await field.focus();
+  await note(`field count ${await field.count()}`);
+  await field.focus();
   await note('focused');
   await page.evaluate(() => {
     Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => innerHeight * 0.5 });
@@ -74,8 +73,9 @@ async function round(page: Page, locale: 'en' | 'ar', holdCode: boolean) {
   return { hidden, log: await page.evaluate(() => (window as unknown as { __diag: string[] }).__diag) };
 }
 
+export function diagnoseKeyboardDock() {
 for (const holdCode of [false, true]) {
-  for (let index = 0; index < 8; index++) {
+  for (let index = 0; index < (holdCode ? 6 : 12); index++) {
     test(`diagnostic keyboard dock ${holdCode ? 'with the code held' : 'as the spec runs'} round ${index}`, async ({ page }, info) => {
       const { hidden, log } = await round(page, index % 2 ? 'ar' : 'en', holdCode);
       console.log(`DIAG ${info.project.name} ${holdCode ? 'held' : 'plain'} round ${index} hidden=${hidden}\n  ${log.join('\n  ')}`);
@@ -83,4 +83,5 @@ for (const holdCode of [false, true]) {
       expect({ hidden, recorded: true }).toEqual({ hidden, recorded: false });
     });
   }
+}
 }

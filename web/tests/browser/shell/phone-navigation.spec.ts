@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { TOUCH_TARGET, TOUCH_EPSILON, undersizedTargets } from '../helpers/touch-targets';
 import { textBreaks, describeBreaks } from '../helpers/bounded-boxes';
+import { diagnoseKeyboardDock } from './keyboard-dock-diag';
 
 /**
  * On a phone the dock and the drawer are the rail's collapsed state.
@@ -171,3 +172,5 @@ test('landscape phones keep the top bar and dock clear of the notch', async ({ p
   expect(bar.x).toBeGreaterThanOrEqual(0);
   expect(dock.y + dock.height).toBeLessThanOrEqual(390 + TOUCH_EPSILON);
 });
+
+diagnoseKeyboardDock();
