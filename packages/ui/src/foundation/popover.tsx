@@ -22,8 +22,10 @@ export function usePopoverTriggerPress(onKeyDown?:KeyboardEventHandler<HTMLButto
     press:(event:PointerEvent<HTMLButtonElement>)=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');},
     key:(event:KeyboardEvent<HTMLButtonElement>)=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}};
 }
-export function PopoverTrigger({children,label,disabled,ref,id,className,role,required,invalid,describedBy,controls,onKeyDown}:PopoverTriggerProps) {
+/** With `asChild` the caller's own child is the trigger and keeps its own look. */
+export function PopoverTrigger({children,asChild = false,label,disabled,ref,id,className,role,required,invalid,describedBy,controls,onKeyDown}:PopoverTriggerProps & {asChild?:boolean}) {
   const {state,press,key} = usePopoverTriggerPress(onKeyDown);
+  if (asChild) return <Primitive.Trigger asChild id={id ?? state.triggerId} aria-controls={controls ?? state.contentId} onPointerDown={press} onKeyDown={key}>{children}</Primitive.Trigger>;
   return <Primitive.Trigger ref={ref} id={id ?? state.triggerId} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={controls ?? state.contentId} className={cn('bt-button bt-pressable',className)} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Primitive.Trigger>;
 }
 type BareTriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
@@ -74,10 +76,10 @@ export function PopoverSheet({open,onOpenChange,children,initialInput}: {open:bo
 
 export function PopoverSheetTrigger({children,label,disabled,ref,id,className,role,required,invalid,describedBy,controls,onKeyDown}:PopoverTriggerProps) {
   const phone = useContext(OnPhone), {state,press,key} = usePopoverTriggerPress(onKeyDown);
-  const look = cn('bt-button bt-pressable',className), own = id ?? state.triggerId, points = controls ?? state.contentId;
+  const own = id ?? state.triggerId, points = controls ?? state.contentId;
   return phone
-    ? <Sheet.Trigger ref={ref} id={own} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={points} className={look} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Sheet.Trigger>
-    : <Primitive.Trigger ref={ref} id={own} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={points} className={look} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Primitive.Trigger>;
+    ? <Sheet.Trigger ref={ref} id={own} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={points} className={cn('bt-button bt-pressable',className)} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Sheet.Trigger>
+    : <Primitive.Trigger ref={ref} id={own} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={points} className={cn('bt-button bt-pressable',className)} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Primitive.Trigger>;
 }
 
 /** On a wide screen the content is a plain pop-up. On a phone the same content

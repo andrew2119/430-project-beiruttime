@@ -67,7 +67,7 @@ it.each(['en', 'ar'] as const)('keeps request draft controls, native POST and tr
   expect(html).toContain(locale === 'en' ? requestEn.title : requestAr.title);
   expect(html).toContain('method="post"');
   for (const name of ['kind', 'brand_id', 'watch_context', 'watch_reference', 'scope_intent', 'notes']) expect(html).toContain(`name="${name}"`);
-  expect(html).toContain('ui-textarea');
+  expect(html).toMatch(/<textarea\b[^>]*class="bt-input/);
   expect(html).toContain(`${locale === 'en' ? requestEn.totalDrafts : requestAr.totalDrafts}: <span class="bt-figure">${formatNumber(1234, locale)}</span>`);
   expect(html).toContain(locale === 'en' ? '>1,234<' : '>١٬٢٣٤<');
 });
