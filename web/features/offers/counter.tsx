@@ -3,7 +3,7 @@ import { labSignal } from '@/features/lab/signal';
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { authenticatedRequest } from '@/features/identity/session';
-import { Button, Facts, Input } from '@beirut-time/ui/foundation';
+import { Button, Facts, Input, Figure } from '@beirut-time/ui/foundation';
 import type { Quote } from '@contracts/contracts-pricing/quotes';
 import type { Offer, OfferOutcome } from '@contracts/contracts-pricing/offers';
 import { money, parseMinor } from '@/features/pricing/money';
@@ -17,7 +17,7 @@ type Props={offer:Offer;suffix:string;onDone:()=>void};
 export function CounterNote({offer}:{offer:Offer}){
  const {locale}=useQuoteCopy(),c=useOfferCopy(locale);
  if(offer.counter_minor==null)return null;
- const items=[{label:c.counter,value:<bdi dir="ltr">{money(offer.counter_minor,offer.quote.currency,locale)}</bdi>}];
+ const items=[{label:c.counter,value:<Figure>{money(offer.counter_minor,offer.quote.currency,locale)}</Figure>}];
  if(offer.state==='open'&&offer.counter_expires_at)items.push({label:c.counterBy,value:<bdi>{expiry(offer.counter_expires_at,locale)}</bdi>});
  return <Facts aria-label={c.counter} items={items}/>;
 }

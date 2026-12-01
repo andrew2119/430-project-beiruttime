@@ -36,7 +36,7 @@ describe.each(['en', 'ar'])('colleagues by name in %s', locale => {
     state.locale = locale;
     const html = renderToStaticMarkup(<StaffEditor data={workspace} member={workspace.items[0]} refresh={vi.fn()} />);
     expect(html).toMatch(/<h2><bdi>Sample Colleague Karim<\/bdi><\/h2>/);
-    expect(html).toContain('<span class="bt-middle-truncate" dir="ltr" title="karim@example.test"><span class="bt-middle-truncate-head">karim</span><span class="bt-middle-truncate-tail">@example.test</span></span>');
+    expect(html).toContain('<span class="bt-middle-truncate" dir="ltr" title="karim@example.test" data-verbatim=""><span class="bt-middle-truncate-head">karim</span><span class="bt-middle-truncate-tail">@example.test</span></span>');
     expect(html).not.toContain(`>${colleague}<`);
   });
   it('labels each responsible replacement by name', () => {
@@ -56,7 +56,7 @@ describe.each(['en', 'ar'])('colleagues by name in %s', locale => {
     state.locale = locale; const copy = locale === 'ar' ? ar : en;
     const html = renderToStaticMarkup(<PersonConfirmation people={[found]} data={workspace} onConfirm={vi.fn()} onSearchAgain={vi.fn()} />);
     expect(html).toContain(copy.confirmColleague); expect(html).toContain(copy.confirmColleagueAction);
-    expect(html).toContain('<bdi>Sample Stranger Lina</bdi>'); expect(html).toContain('<span class="bt-middle-truncate" dir="ltr" title="lina@example.test"><span class="bt-middle-truncate-head">lina</span><span class="bt-middle-truncate-tail">@example.test</span></span>');
+    expect(html).toContain('<bdi>Sample Stranger Lina</bdi>'); expect(html).toContain('<span class="bt-middle-truncate" dir="ltr" title="lina@example.test" data-verbatim=""><span class="bt-middle-truncate-head">lina</span><span class="bt-middle-truncate-tail">@example.test</span></span>');
     expect(html).toContain(copy.searchAgain); expect(html).not.toContain(stranger);
   });
   it('gives the confirmed person their first access by their reference without asking for it', () => {

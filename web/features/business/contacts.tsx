@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useBusinessRead, contactsRead } from "./reads";
-import { Button, ButtonLink, Card, Segmented, State, StatusBadge, formatDateTime } from "@beirut-time/ui/foundation";
+import { Button, ButtonLink, Card, Segmented, State, StatusBadge, formatDateTime, Verbatim } from "@beirut-time/ui/foundation";
 import { normalizeDigits } from "@beirut-time/i18n";
 import type {
   Contacts,
@@ -38,7 +38,7 @@ export default function ContactDetails() {
 /** The challenge deadline, in the one Beirut date and time form every page uses. */
 function ExpiresAt({ dateTime: value }: { dateTime: string }) {
   const { locale, t } = useIdentityCopy();
-  if (Number.isNaN(Date.parse(value))) return <bdi dir="ltr">{value}</bdi>;
+  if (Number.isNaN(Date.parse(value))) return <Verbatim>{value}</Verbatim>;
   const [before, after] = t.expiresAt.split("{time}");
   return <>{before}<time dateTime={value}>{formatDateTime(value, locale)}</time>{after}</>;
 }
@@ -117,7 +117,7 @@ export function ContactDetailsPanel({ readOnly = false }: { readOnly?: boolean }
               <Card key={channel}>
                 <h2>{t[channel]}</h2>
                 <p>
-                  {contacts[channel] ? <bdi dir="ltr">{contacts[channel]}</bdi> : t.notAdded}
+                  {contacts[channel] ? <Verbatim>{contacts[channel]}</Verbatim> : t.notAdded}
                 </p>
                 <StatusBadge tone={contacts[`${channel}_verified`] ? "success" : "warning"}>
                   {contacts[`${channel}_verified`]
@@ -203,7 +203,7 @@ export function ContactDetailsPanel({ readOnly = false }: { readOnly?: boolean }
             </form>
             {creating && creationReference && !action.pending && (
               <div>
-                <p>{t.actionReference}: <bdi dir="ltr">{creationReference}</bdi></p>
+                <p>{t.actionReference}: <Verbatim>{creationReference}</Verbatim></p>
                 <p>{t.operationHelp}</p>
                 <Button raised disabled={action.pending || denied || !contacts} onClick={() => void action.run(recoverCreation)}>{t.recoverAction}</Button>
               </div>
@@ -233,7 +233,7 @@ export function ContactDetailsPanel({ readOnly = false }: { readOnly?: boolean }
                     </Button>
                     {sampleCode && (
                       <p role="status">
-                        {t.sampleCodeIs} <bdi dir="ltr">{sampleCode}</bdi>
+                        {t.sampleCodeIs} <Verbatim>{sampleCode}</Verbatim>
                       </p>
                     )}
                   </>
@@ -280,7 +280,7 @@ export function ContactDetailsPanel({ readOnly = false }: { readOnly?: boolean }
                     });
                   }}
                 >
-                  {verifying && !action.pending && <p>{t.operationHelp} <bdi dir="ltr">{verificationReference}</bdi></p>}
+                  {verifying && !action.pending && <p>{t.operationHelp} <Verbatim>{verificationReference}</Verbatim></p>}
                   <fieldset disabled={verifying} className="business-command-fields">
                   <Field
                     name="code"

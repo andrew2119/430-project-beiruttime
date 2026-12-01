@@ -107,7 +107,7 @@ def create_router(store_dependency, scope_dependency, clock=lambda: datetime.now
 
     async def jobs(limit: int = Query(20, ge=1, le=50), cursor: str | None = Query(None, max_length=200),
                    scope=Depends(scope_dependency), store=Depends(store_dependency)):
-        return await invoke(lambda: store.jobs(scope.organization_id, limit, cursor))
+        return await invoke(lambda: store.jobs(scope.organization_id, limit, cursor, scope.actor_id, clock()))
 
     async def mine(subject_id: UUID, customer=Depends(customer_dependency), store=Depends(store_dependency)):
         async def steps():

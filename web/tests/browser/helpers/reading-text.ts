@@ -2,36 +2,33 @@ import { expect, type Page } from '@playwright/test';
 
 /**
  * Every page with its own address, for the checks that read what a page says.
- * A page that still formats dates, numbers or money itself is marked with the
- * page batch that restyles it; it joins the checks when that batch lands, as
- * its files leave the pending list in `web/tests/format-gate.test.ts`.
+ * Every one of them is read: no page formats dates, numbers or money itself any
+ * more (`web/tests/format-gate.test.ts` keeps it that way).
  * Pages whose address needs a record id are read through their components on
  * the board and in unit tests, not here. The home address only leads to Watches.
  */
-export const READING_ROUTES: readonly { route: string; pending?: true }[] = [
+export const READING_ROUTES: readonly { route: string }[] = [
   { route: '/about' }, { route: '/account' }, { route: '/account/data' }, { route: '/account/external' }, { route: '/account/security' },
   { route: '/appointments' },
-  { route: '/auction-policy', pending: true }, { route: '/brand-quotes', pending: true }, { route: '/business' },
+  { route: '/auction-policy' }, { route: '/brand-quotes' }, { route: '/business' },
   { route: '/business/appointments' },
-  { route: '/business-intake', pending: true }, { route: '/business/contacts' }, { route: '/business/customizations' },
+  { route: '/business-intake' }, { route: '/business/contacts' }, { route: '/business/customizations' },
   { route: '/business/cleaning' }, { route: '/business/job-changes' }, { route: '/business/membership' }, { route: '/business/payout-account' }, { route: '/business/quality' },
-  { route: '/business/review-history', pending: true },
-  { route: '/business/work' }, { route: '/buyer', pending: true }, { route: '/buying', pending: true },
-  { route: '/cancellations', pending: true }, { route: '/care/cleaning' }, { route: '/care/enlargement' }, { route: '/care/fit' }, { route: '/care/reduction' },
-  { route: '/checkout' }, { route: '/consent', pending: true }, { route: '/custom-requests', pending: true },
-  { route: '/customize', pending: true }, { route: '/disputes' }, { route: '/help' }, { route: '/image-credits' }, { route: '/inbox' }, { route: '/messages' },
+  { route: '/business/review-history' },
+  { route: '/business/work' }, { route: '/buyer' }, { route: '/buying' },
+  { route: '/cancellations' }, { route: '/care/cleaning' }, { route: '/care/enlargement' }, { route: '/care/fit' }, { route: '/care/reduction' },
+  { route: '/checkout' }, { route: '/consent' }, { route: '/custom-requests' },
+  { route: '/customize' }, { route: '/disputes' }, { route: '/help' }, { route: '/image-credits' }, { route: '/inbox' }, { route: '/messages' },
   { route: '/notification-devices' },
-  { route: '/offers', pending: true }, { route: '/operations/auction-exceptions' }, { route: '/operations/audit' },
-  { route: '/operations/dashboard', pending: true }, { route: '/operations/fraud-signals' }, { route: '/operations/payouts' }, { route: '/operations/inspections' }, { route: '/operations/moderation', pending: true },
-  { route: '/operations/verification', pending: true }, { route: '/prices', pending: true }, { route: '/questions' },
-  { route: '/repair-quotes', pending: true }, { route: '/search', pending: true }, { route: '/seller/auctions' },
-  { route: '/seller/dashboard', pending: true }, { route: '/seller/lifecycle' }, { route: '/seller/listings', pending: true },
+  { route: '/offers' }, { route: '/operations/auction-exceptions' }, { route: '/operations/audit' },
+  { route: '/operations/dashboard' }, { route: '/operations/fraud-signals' }, { route: '/operations/payouts' }, { route: '/operations/inspections' }, { route: '/operations/moderation' },
+  { route: '/operations/verification' }, { route: '/prices' }, { route: '/questions' },
+  { route: '/repair-quotes' }, { route: '/search' }, { route: '/seller/auctions' },
+  { route: '/seller/dashboard' }, { route: '/seller/lifecycle' }, { route: '/seller/listings' },
   { route: '/seller/payout-recipient' }, { route: '/seller/verification' }, { route: '/seller/withdrawals' }, { route: '/seller/import' },
-  { route: '/services' }, { route: '/settings' }, { route: '/watches', pending: true },
+  { route: '/services' }, { route: '/settings' }, { route: '/watches' },
   { route: '/inbox/email' },
 ];
-
-export const PENDING_NOTE = 'this page still formats directly; the page batch that restyles it closes the finding here';
 
 /** Opens a page in any frame, old or new, and waits until nothing is still loading. */
 export async function openForReading(page: Page, path: string) {
@@ -68,4 +65,24 @@ export function shownDates(page: Page): Promise<{ value: string; text: string }[
   return page.locator('#main-content time[datetime]').evaluateAll((nodes) =>
     nodes.filter((node) => node.checkVisibility({ checkVisibilityCSS: true }))
       .map((node) => ({ value: node.getAttribute('datetime') ?? '', text: (node.textContent ?? '').replace(/\s+/g, ' ').trim() })));
+}
+
+/**
+ * Text the page body forces left to right that is not a reference shown as
+ * written. Only the shared `Verbatim` part (marked `data-verbatim`) and typed
+ * fields force that direction; a number, an amount or a time inside a sentence
+ * keeps the page's direction and is written by the shared formatter.
+ */
+export function forcedLeftToRight(page: Page): Promise<string[]> {
+  return page.locator('#main-content').evaluate((root) => {
+    const own = '[data-verbatim], code, kbd, pre, samp, input, textarea, select, script, style, [aria-hidden="true"], [hidden]';
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), found: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement, text = node.textContent?.replace(/\s+/g, ' ').trim();
+      const forced = parent?.closest('[dir="ltr"]'), apart = parent?.closest(own);
+      if (!parent || !text || !forced || !root.contains(forced) || (apart && root.contains(apart)) || !parent.checkVisibility({ checkVisibilityCSS: true })) continue;
+      found.push(text);
+    }
+    return found;
+  });
 }

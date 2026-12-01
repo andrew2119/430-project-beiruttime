@@ -20,16 +20,13 @@ import HistoryList from './history';
 import CustomerRequests from './requests';
 import SignedOut from './signed-out';
 import BusinessSelect from './business-select';
-import { copyFor, comma, jobKind, refusal, isAccessDenied } from './words';
+import { chooseBusiness, useChosenBusiness } from '@/shell/business-choice';
+import { copyFor, comma, jobKind, refusal, isAccessDenied, workStatus } from './words';
 
-export { refusal };
+export { refusal, workStatus };
 
 // Orders decides what each business may see and do; these grants only decide whether to ask at all.
 export const WORK_PERMISSIONS = ['business.jobs.write', 'business.records.read'];
-/** Where a job stands, in the order the service checks it: a hold first, then the watch, then the payment. */
-export function workStatus(job: WorkJob) {
-  return job.payment_state === 'expired' ? 'work_expired' : job.payment_state === 'expired_review' ? 'work_payment_review' : job.held ? 'work_held' : !job.custody ? 'work_awaiting_custody' : job.payment_state === 'paid_held' ? 'work_authorized' : 'work_awaiting_payment';
-}
 
 export default function AuthorizedWork() {
   const locale = useLocale(); const t = copyFor(locale);
@@ -37,8 +34,12 @@ export default function AuthorizedWork() {
   const grants = session?.principal.organization_grants?.filter(grant => grant.permissions.some(permission => WORK_PERMISSIONS.includes(permission))) ?? [];
   const [business, setBusiness] = useState(params.get('organization_id') ?? '');
   const [locked, setLocked] = useState(false);
-  const grant = grants.find(row => row.organization_id === business) ?? grants[0];
+  // The business the link names or the person picks here, else the one last chosen on a business page.
+  const chosen = useChosenBusiness();
+  const grant = grants.find(row => row.organization_id === business) ?? grants.find(row => row.organization_id === chosen) ?? grants[0];
   const selected = grant?.organization_id;
+  const named = grants.some(row => row.organization_id === business) ? business : '';
+  useEffect(() => { if (named) chooseBusiness(named); }, [named]);
   const canWrite = grant?.permissions.includes('business.jobs.write') ?? false;
   // A link from the business jobs list opens its job directly, only inside the business it names.
   const linked = selected && selected === params.get('organization_id') ? (params.get('job') ?? '').slice(0, 36) : '';

@@ -11,19 +11,6 @@
       "bt-style-opaque": 1
     }
   },
-  "packages/ui/src/header-tabs.tsx": {
-    "sha256": "49979506dc7bcaf790d0799e1639fc47b6f0cfc5adbbc5eddac9138439f4cc19",
-    "counts": {
-      "bt-style-opaque": 2
-    }
-  },
-  "packages/ui/src/index.tsx": {
-    "sha256": "83c6cfe9a94d13a0e124911a8d72a3fb614071f9bc99d26b3d458fb0b941843d",
-    "counts": {
-      "bt-style-opaque": 3,
-      "bt-state-alert-gap": 1
-    }
-  },
   "packages/ui/src/input.tsx": {
     "sha256": "b4c1a7faf0da8891229780b5dcb5c08d4793f043bee28c69143bd53106e7f097",
     "counts": {
@@ -52,18 +39,6 @@
     "sha256": "8b1e844f6dbd5dd1272c1ad19dea96f13488c680080b3f45ea7f472886174977",
     "counts": {
       "bt-style-opaque": 1
-    }
-  },
-  "packages/ui/src/segmented-thumb.tsx": {
-    "sha256": "74eca9996f30d4e90625554c7a5100b9351d88278974f51f3307d90aedc3af04",
-    "counts": {
-      "bt-style-opaque": 4
-    }
-  },
-  "packages/ui/src/segmented.tsx": {
-    "sha256": "bdaa753664926ef41f252e83b8ce1ab8b1c6de0d64a732d5a8c5074977191f21",
-    "counts": {
-      "bt-style-opaque": 3
     }
   },
   "packages/ui/src/select-menu.tsx": {
@@ -271,13 +246,6 @@
       "bt-style-opaque": 1
     }
   },
-  "web/shell/page-header.tsx": {
-    "sha256": "ef8464183b18e485e3af4f53d20b06dd2ea6a3462841e1fbb99a54356c8fffc5",
-    "counts": {
-      "bt-loop-detour": 1,
-      "bt-style-opaque": 1
-    }
-  },
   "web/shell/route-icon.tsx": {
     "sha256": "b4506cd05af9d05776355e9282568730f9a99edb1db0603fe5af97300bdd98c6",
     "counts": {
@@ -289,12 +257,6 @@
     "counts": {
       "bt-force-priority": 1,
       "bt-style-opaque": 23
-    }
-  },
-  "web/styles/foundation.css": {
-    "sha256": "0756e1c22615488935cc64c0be06fd989f2d3fa68f7a57f4c8dfbc7d2f84a64d",
-    "counts": {
-      "bt-focus-lost": 1
     }
   },
   "web/styles/sticky.css": {
