@@ -114,6 +114,8 @@ spec:
                   key: user-public-key
             - name: BT_CATALOG_API_URL
               value: "http://catalog:8000"
+            - name: BT_ELIGIBILITY_GRANTS
+              value: "1"
             - name: BT_EVENT_PRIVATE_KEY
               valueFrom:
                 secretKeyRef:
@@ -121,6 +123,13 @@ spec:
                   key: service-private-key
             - name: BT_IDENTITY_API_URL
               value: "http://identity:8000"
+            - name: BT_PRICING_API_URL
+              value: "http://pricing:8000"
+            - name: BT_SERVICE_AUTH_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: signing-keys
+                  key: service-private-key
             - name: BT_SERVICE_AUTH_PUBLIC_KEY
               valueFrom:
                 secretKeyRef:

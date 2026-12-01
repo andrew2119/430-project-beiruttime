@@ -171,6 +171,20 @@ describe('who each step runs as', () => {
   });
 });
 
+describe('the brand approval steps', () => {
+  it('come after the earlier steps: the operator issues the grant, then the shop staff approves or rejects', () => {
+    // The grant must exist before the brand can decide, and the operator who issues it is a different person
+    // from the brand's staff, so the two steps run in this order as these two people.
+    const ids = tourSteps.map(step => step.id);
+    expect(ids.slice(-2)).toEqual(['operator-issues-brand-grant', 'brand-approves-request']);
+    const [grant, decide] = tourSteps.slice(-2);
+    expect(grant.sample).toEqual({ set: 'demo', role: 'operator' });
+    expect(grant.path).toBe('/operations/brand-grants');
+    expect(decide.sample).toEqual({ set: 'demo', role: 'staff' });
+    expect(decide.path).toBe('/business/customizations');
+  });
+});
+
 describe('the demo link', () => {
   const read = async (path: string) => (await import('node:fs')).readFileSync(new URL(path, import.meta.url), 'utf8');
   it('hands the kit key to the Lab from the kit link and from a role link, and strips the fragment from the address bar at once', async () => {
