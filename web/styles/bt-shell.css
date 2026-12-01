@@ -44,6 +44,7 @@
   :where(.bt-profile-identity .bt-theme-switch) { flex: none; inline-size: max-content; padding: var(--bt-space-half); }
   :where(.bt-profile-identity .bt-theme-switch .bt-segment-item) { flex: none; min-inline-size: 1.75rem; min-block-size: 1.75rem; padding: 0; }
   :where(.bt-profile-identity > .bt-profile-action) { margin-inline-start: auto; }
+  :where(.bt-profile-identity > .bt-profile-action) { inline-size: 1.75rem; min-inline-size: 1.75rem; block-size: 1.75rem; min-block-size: 1.75rem; padding: 0; }
   :where(.bt-profile-action svg) { inline-size: 1rem; block-size: 1rem; }
   :where(.bt-profile-identity .bt-profile-action[aria-current="page"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); }
   :where(.bt-destination-foot) { display: flex; align-items: center; justify-content: flex-start; gap: calc(var(--bt-space-2) + var(--bt-space-half)); inline-size: 100%; min-inline-size: 0; min-block-size: var(--bt-nav-foot-row-block, 1.75rem); padding: calc(var(--bt-space-1) + var(--bt-space-half)) calc(var(--bt-space-2) + var(--bt-space-half)); border: 0; border-radius: var(--bt-radius-md); background: transparent; box-shadow: none; color: var(--bt-muted-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-regular); line-height: 1rem; text-align: start; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
