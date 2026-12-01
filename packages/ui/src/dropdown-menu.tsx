@@ -28,14 +28,14 @@ function DropdownMenuContent({className,children,side,align,'aria-label':label,o
     onPointerDownCapture={()=>state.mark('pointer')} onKeyDownCapture={()=>state.mark('keyboard')}
     onPointerDownOutside={event=>{keepToastPress(event);onPointerDownOutside?.(event);}} onInteractOutside={event=>{keepToastPress(event);onInteractOutside?.(event);}}>{children}</Primitive.Content></Primitive.Portal>;
 }
-function DropdownMenuItem({className,...props}: ComponentProps<typeof Primitive.Item>) {return <Primitive.Item className={cn('bt-menu-item',className)} {...props}/>;}
+function DropdownMenuItem({className,children,disabled,onSelect}: {className?:string; children?:ReactNode; disabled?:boolean; onSelect?:(event:Event)=>void}) {return <Primitive.Item className={cn('bt-menu-item',className)} disabled={disabled} onSelect={onSelect}>{children}</Primitive.Item>;}
 const DropdownMenuRadioGroup = Primitive.RadioGroup;
-function DropdownMenuRadioItem({className,children,...props}: ComponentProps<typeof Primitive.RadioItem>) {
-  return <Primitive.RadioItem className={cn('bt-menu-item bt-menu-radio',className)} {...props}>
+function DropdownMenuRadioItem({className,children,value,disabled}: {className?:string; children?:ReactNode; value:string; disabled?:boolean}) {
+  return <Primitive.RadioItem className={cn('bt-menu-item bt-menu-radio',className)} value={value} disabled={disabled}>
     <span className="bt-menu-check" aria-hidden="true"><Primitive.ItemIndicator><Check/></Primitive.ItemIndicator></span><span className="bt-menu-label-copy">{children}</span>
   </Primitive.RadioItem>;
 }
-function DropdownMenuSeparator({className,...props}: ComponentProps<typeof Primitive.Separator>) {return <Primitive.Separator className={cn('bt-menu-separator',className)} {...props}/>;}
-function DropdownMenuLabel({className,...props}: ComponentProps<typeof Primitive.Label>) {return <Primitive.Label className={cn('bt-menu-label',className)} {...props}/>;}
+function DropdownMenuSeparator({className}: {className?:string}) {return <Primitive.Separator className={cn('bt-menu-separator',className)}/>;}
+function DropdownMenuLabel({className,children}: {className?:string; children?:ReactNode}) {return <Primitive.Label className={cn('bt-menu-label',className)}>{children}</Primitive.Label>;}
 
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuLabel };
