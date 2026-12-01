@@ -8,6 +8,7 @@ const starts = {
   staff: '/business',
   operator: '/operations/dashboard',
   rival: '/watches',
+  approver: '/business/customizations',
 } as const;
 export type SampleRole = keyof typeof starts;
 /** The demo seed's two sample sets: `demo` for the class, `click-test` for rehearsals. */
@@ -27,6 +28,9 @@ export function sampleTab(set: SampleSet, role: SampleRole): { email: string | n
 /** The four demo tabs in storyline order, then the backup. */
 export const primaryRoles = ['buyer', 'seller', 'staff', 'operator'] as const satisfies readonly SampleRole[];
 export const backupRoles = ['rival'] as const satisfies readonly SampleRole[];
+/** The made-up shop staff a sample tab may hold, listed for the demo set only: the brand approver, whom the Lab's
+ * approval step signs in as, so it is never the request's assessor (the sample staff). The kit shows no card for it. */
+export const staffRoles = ['approver'] as const satisfies readonly SampleRole[];
 const keyPattern = /^[A-Za-z0-9_-]{32,200}$/;
 
 export function sampleRole(value: string | null | undefined): SampleRole | null {

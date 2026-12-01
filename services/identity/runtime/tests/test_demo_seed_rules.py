@@ -302,8 +302,16 @@ def test_a_seed_is_complete_only_when_every_step_put_its_rows_in_place():
 
 def test_the_sign_in_owner_check_is_only_for_the_sample_sign_in_roles():
     # The Operator tab is its own separately reviewed link (decision 252): never a seed sign-in.
-    assert demo_seed.SIGN_IN_ROLES == ("buyer", "seller", "rival", "staff")
-    for sample_set, role in (("demo", "operator"), ("live", "buyer"), ("demo", "admin"), ("", "")):
+    assert demo_seed.SIGN_IN_ROLES == ("buyer", "seller", "rival", "staff", "approver")
+    assert demo_seed.SAMPLE_STAFF == ("approver",)
+    # The brand approver is the demo set's own shop staff member, so it is the demo set's only: the click-test set
+    # has no approver to sign in, and the other shop staff are never sign-in accounts.
+    approver = demo_seed.sign_in_account("demo", "approver")
+    assert (approver.display_name, approver.email) == ("Rami Haddad", "approver.demo@example.test")
+    assert str(approver.id) == "8dec47be-0192-5554-b345-95c3946ee9ca"
+    assert demo_seed.sign_in_account("demo", "buyer") == demo_seed.account("demo", "buyer")
+    for sample_set, role in (("demo", "operator"), ("live", "buyer"), ("demo", "admin"), ("", ""),
+                             ("click-test", "approver"), ("demo", "brand-staff"), ("demo", "service-staff")):
         with pytest.raises(ValueError):
             # Refused before it touches the transaction.
             asyncio.run(demo_seed.account_owner(None, sample_set, role))
@@ -402,18 +410,19 @@ def test_the_customization_file_must_name_the_made_up_brand(tmp_path):
 
 def test_the_made_up_shop_staff_each_work_at_their_one_listed_shop():
     """Decision 307: Maya Haddad at Maison Cadrans, Dana Khalil at Boutique961 and Nadim Azar at the made-up brand
-    Atelier Arz, each a member of that one business only."""
+    Atelier Arz, each a member of that one business only; Rami Haddad, the brand approver, also at Atelier Arz."""
     found = demo_seed.shop_staff()
-    assert [(item.account.display_name, item.business.public_name) for item in found[:3]] == [
-        ("Maya Haddad", "Maison Cadrans"), ("Dana Khalil", "Boutique961"), ("Nadim Azar", "Atelier Arz")]
-    maya, dana, nadim = found[:3]
+    assert [(item.account.display_name, item.business.public_name) for item in found[:4]] == [
+        ("Maya Haddad", "Maison Cadrans"), ("Dana Khalil", "Boutique961"), ("Nadim Azar", "Atelier Arz"),
+        ("Rami Haddad", "Atelier Arz")]
+    maya, dana, nadim, rami = found[:4]
     # The made-up staff who list the other selling profiles' catalogue watches follow, each at the one profile
     # they list for and only while the catalogue has watches for it; they keep stock as the sample staff do.
     listed = demo_catalogue.listed("demo")
-    assert [(item.account.role, item.account.display_name, item.business.key) for item in found[3:]] == [
+    assert [(item.account.role, item.account.display_name, item.business.key) for item in found[4:]] == [
         (role, name, demo_seed.demo_key("demo", "business", item))
         for role, name, item in demo_catalogue.SELLING_STAFF["demo"] if item in listed]
-    assert all(item.capabilities == demo_seed.STAFF_CAPABILITIES for item in found[3:])
+    assert all(item.capabilities == demo_seed.STAFF_CAPABILITIES for item in found[4:])
     assert str(maya.account.id) == "ad08e1d8-e95a-51c6-be08-6943bf24f648"
     assert str(maya.membership_id) == "475edb5a-d1ee-5829-bccc-9be44b4936a8"
     assert str(maya.business.id) == "cf8cd6ed-2807-5d90-9845-0eb928288245"
@@ -424,6 +433,9 @@ def test_the_made_up_shop_staff_each_work_at_their_one_listed_shop():
     # Nadim moves the brand's personal-order jobs on and reads its records; the brand sells nothing, so no stock.
     assert nadim.business == demo_seed.customization_brand()
     assert nadim.capabilities == ("business.jobs.write", "business.records.read")
+    # Rami approves the brand's personal orders: the same brand and permissions as Nadim, as another person.
+    assert rami.business == demo_seed.customization_brand() and rami.capabilities == nadim.capabilities
+    assert (rami.account.role, rami.account.email) == ("approver", "approver.demo@example.test")
     assert (maya.scope, dana.scope, nadim.scope) == (
         demo_seed.SHOP_SCOPES[(True, True)], demo_seed.SHOP_SCOPES[(True, False)], demo_seed.SHOP_SCOPES[(False, True)])
     # Their own accounts: never a sample tab's, a sample business's staff or each other's.

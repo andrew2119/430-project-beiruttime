@@ -458,14 +458,14 @@ async def test_every_row_it_inserts_is_recorded_and_a_rerun_only_renews_the_hand
             assert await conn.fetchval(
                 "SELECT count(*) FROM identity_access_grants WHERE organization_id=$1", business.id) == staffed
         # The made-up customization brand: an active brand that takes personal orders, under the legal name its
-        # data file gives it, whose one member and grant are its made-up staff member's.
+        # data file gives it, whose two members and grants are its made-up staff: Nadim Azar and Rami Haddad.
         brand = demo_seed.customization_brand()
         company = await conn.fetchrow("SELECT * FROM l02_businesses WHERE id=$1", brand.id)
         assert (company["public_name"], company["legal_name"], company["kind"], company["capabilities"]) == (
             "Atelier Arz", "Atelier Arz demonstration brand", "brand", ["customization"])
         assert (company["sample"], company["state"], company["created_by"]) == (True, "active", demo_seed.ACTOR)
-        assert await conn.fetchval("SELECT count(*) FROM l02_memberships WHERE business_id=$1", brand.id) == 1
-        assert await conn.fetchval("SELECT count(*) FROM identity_access_grants WHERE organization_id=$1", brand.id) == 1
+        assert await conn.fetchval("SELECT count(*) FROM l02_memberships WHERE business_id=$1", brand.id) == 2
+        assert await conn.fetchval("SELECT count(*) FROM identity_access_grants WHERE organization_id=$1", brand.id) == 2
     # Visible text carries made-up names, never a seed label; the record marks seed rows.
     visible = [*loaded("L01.private-seller", "deploy_seed.py:EVIDENCE").values(),
                loaded("L02.businesses", "deploy_seed.py:REASON"),
@@ -1264,7 +1264,8 @@ async def test_the_sign_in_owner_check_tells_owned_foreign_stale_and_missing(dat
         async with owner_connection(database_owner_url) as conn:
             async with conn.transaction():
                 return {(sample_set, role): await demo_seed.account_owner(conn, sample_set, role)
-                        for sample_set in demo_seed.SETS for role in demo_seed.SIGN_IN_ROLES}
+                        for sample_set in demo_seed.SETS for role in demo_seed.SIGN_IN_ROLES
+                        if role in demo_seed.ROLES or sample_set == "demo"}
 
     assert set((await owners()).values()) == {"missing"}
     buyer, rival = demo_seed.account("demo", "buyer"), demo_seed.account("click-test", "rival")

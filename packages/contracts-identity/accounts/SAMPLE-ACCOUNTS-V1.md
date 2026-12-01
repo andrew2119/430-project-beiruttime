@@ -8,6 +8,8 @@ Each entry is `{"set", "role", "email", "account_id"}`:
 
 - `set` is one of the seed's two sample sets, `demo` and `click-test`.
 - `role` is one of the seed's role names `buyer`, `seller`, `staff` and `rival`, and each role appears once per set.
+- The demo set alone also has `approver`: the made-up brand approver Rami Haddad, one of the seed's shop staff (`SHOP_STAFF`), so the Lab's brand approval step signs in as a request's approver and never as its assessor, the sample `staff`.
+  It is the only shop staff member on the list (`SAMPLE_STAFF` in the seed, `LISTED_STAFF` in Identity), and `click-test` has no `approver`.
 - `email` is the seed's made-up address for that role and set, `<role>.<set>@example.test`.
 - `account_id` is the seed's fixed id for that role and set: the canonical lowercase uuid5 of the public demo key `DEMO-SEED-<SET>-ACCOUNT-<ROLE>` (in capitals) in the seed's namespace, `uuid5(NAMESPACE_URL, "urn:beirut-time:demo-seed:v1")`.
 
@@ -31,7 +33,7 @@ The list never names an operator, and the seed's own operator accounts are never
 The Operator tab opens the one existing account that Identity's `BT_DEMO_OPERATOR_EMAIL` setting names, set only in the own settings of the throwaway demo environment the kit runs in, so the repository holds no address of it.
 Identity enters it only while all of these hold, and otherwise refuses the Operator tab with 409 `operator_link_unavailable`, with no fallback to any other account:
 
-- The Operator link's fixed cutoff has not passed: the end of Tuesday 1 December 2026 in Beirut, `2026-12-01T22:00:00Z`.
+- The Operator link's fixed cutoff has not passed: the end of Sunday 6 December 2026 in Beirut, `2026-12-06T22:00:00Z`.
   It is a constant in Identity's code, so no setting can move it later; an earlier `BT_DEMO_ENTRY_UNTIL` still ends the link sooner.
 - The account is active.
 - The account is none of the deploy seed's accounts: neither its id nor its address is any seed account's fixed id or address, for any set or role, the seed's two operator accounts included.

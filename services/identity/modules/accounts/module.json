@@ -17,7 +17,8 @@
     "migrations/L01_0002_reauthentication.sql",
     "migrations/L01_0003_operator_bootstrap.sql",
     "migrations/L01_0004_demo_seed.sql",
-    "migrations/L01_0005_demo_sessions.sql"
+    "migrations/L01_0005_demo_sessions.sql",
+    "migrations/L01_0006_demo_approver_sessions.sql"
   ],
   "workers": [
     "workers.py:run",
