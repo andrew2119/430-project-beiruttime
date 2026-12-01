@@ -52,7 +52,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'auction-bid',
     title: { en: 'Bid in an auction', ar: 'زايد في مزاد' },
-    line: { en: 'As the buyer, review the fees, enter a bid at or above the minimum and place it. You should see that you are the highest bidder.', ar: 'بصفتك المشتري، راجع الرسوم، وأدخل مزايدة تساوي الحد الأدنى أو أكثر، ثم قدّمها. سترى أنك صاحب أعلى مزايدة.' },
+    line: { en: 'As the buyer, review the fees, enter a bid at or above the minimum and place it. You should see that you are the highest bidder. Once there are more than three bids, open Show all bids under them to see the whole history.', ar: 'بصفتك المشتري، راجع الرسوم، وأدخل مزايدة تساوي الحد الأدنى أو أكثر، ثم قدّمها. سترى أنك صاحب أعلى مزايدة. عندما تزيد المزايدات على ثلاث، افتح «عرض كل المزايدات» تحتها لرؤية السجل كله.' },
     sample: buyer,
     path: `/watches/${id.auctionWatch}`,
     done: { kind: 'action', action: 'bid-placed' },
