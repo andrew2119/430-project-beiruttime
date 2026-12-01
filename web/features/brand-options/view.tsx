@@ -351,7 +351,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
 function EngravingField({option,locale,t,value,typed,onChange}: {option:Option&{kind:'engraving'};locale:'en'|'ar';t:Copy;value:string;typed:boolean;onChange:(text:string)=>void}) {
   const details:EngravingDetails=option.details, id=`bo-engraving-${option.id}`;
   const valid=engravingLines(value,details.max_lines,details.max_line_length)!==null;
-  const limits=t.engravingLimits.replace('{lines}',String(details.max_lines)).replace('{length}',String(details.max_line_length));
+  const limits=t.engravingLimits.replace('{lines}',formatNumber(details.max_lines,locale)).replace('{length}',formatNumber(details.max_line_length,locale));
   return <div className="bo-option bo-engraving" data-selected={valid}>
     <div className="bo-option-head"><Label htmlFor={id} className="bo-option-title">{option.label[locale]}</Label><span className="bo-price">{priceText(priceChange(option.kind,option.details),locale,t)}</span></div>
     <Textarea id={id} name="engraving_text" dir="auto" rows={details.max_lines} value={value} disabled={!option.available}
