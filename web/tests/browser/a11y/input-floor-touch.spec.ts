@@ -13,6 +13,8 @@ const FIELDS = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):n
 
 async function fieldSizes(page: Page, path: string) {
   await page.goto(path);
+  // The fields are read once the page has drawn its search, not the moment loading ends.
+  await expect(page.getByRole('search').locator('input[name="q"]')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const fields = await page.locator(FIELDS).all();
   return Promise.all(fields.map(field => field.evaluate(node => parseFloat(getComputedStyle(node).fontSize))));

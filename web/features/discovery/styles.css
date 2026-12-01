@@ -90,6 +90,8 @@
 .discovery-actions { border-block-start:1px solid var(--border); padding-block:var(--ds-space-4); display:grid; gap:var(--ds-gap-content); }
 .discovery-text-link { color:var(--primary-ink); }
 .discovery-text-link:hover { text-decoration:underline; }
+/* A press answers at once: the link darkens to the body ink while held. */
+.discovery-text-link:active { color:var(--foreground); }
 /* The credits link stands alone under the results, so it keeps a full touch target. */
 .discovery-help>.discovery-text-link { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); }
 .live-auction-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-space-4); }

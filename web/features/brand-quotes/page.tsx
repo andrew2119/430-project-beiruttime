@@ -71,7 +71,7 @@ function Review({quote,personal,suffix,onSaved,blocked,onPending,onResolved}:{qu
 }
 const zeroMinor=(value:string,currency:'USD')=>/^0(?:\.0{1,2})?$/.test(normalizeDigits(value).trim())?0:parseMinor(value,currency);
 export function Issue({kind,contextQuery,suffix,onSaved}:{kind:Kind;contextQuery:string;suffix:string;onSaved:()=>void}){
- const {t}=useQuoteCopy(),[fields,setFields]=useState<Record<string,string>>({assessment:'0',returnFee:'0',lead:'0',min:'0',max:'0',warranty:'',modifications:'',basis:''}),keys=useRef(new Map<string,string>());
+ const {locale,t}=useQuoteCopy(),[fields,setFields]=useState<Record<string,string>>({assessment:'0',returnFee:'0',lead:'0',min:'0',max:'0',warranty:'',modifications:'',basis:''}),keys=useRef(new Map<string,string>());
  const session=useSession();
  const attempt=useRef<{body:unknown;key:string}|null>(null);
  const context=useQuery({queryKey:['l14',session?.access_fingerprint,kind,'context',contextQuery,suffix],queryFn:({signal})=>authenticatedRequest<QuoteContext>(`${quoteBase}/${kind}-quotes/context?${contextQuery}${suffix?'&'+suffix.slice(1):''}`,{signal})});
@@ -93,8 +93,10 @@ export function Issue({kind,contextQuery,suffix,onSaved}:{kind:Kind;contextQuery
  const set=(id:string)=>(value:string)=>setFields(current=>({...current,[id]:value}));
  const amount=(id:string,label:string)=><Input key={id} name={`quote-${id}`} label={label} disabled={locked} required inputMode="decimal" autoComplete="off" value={fields[id]??''} onValueChange={set(id)}/>;
  const terms=(id:string,label:string)=><Textarea key={id} name={`quote-${id}`} label={label} disabled={locked} required value={fields[id]??''} onValueChange={set(id)}/>;
- return <Card className="l14-stack"><h2 className="bt-heading">{t.issue}</h2>
-  {context.isPending?<QuoteLoading/>:showContext&&context.data&&<form className="l14-form" onSubmit={event=>{event.preventDefault();save.mutate();}}>
+ // A quote already standing for this exact assessment is shown as sent, never offered a second send.
+ const standing=showContext&&!save.isSuccess?context.data?.current_quote:null;
+ return <Card className="l14-stack"><h2 className="bt-heading">{standing?t.quoteSentTitle:t.issue}</h2>
+  {context.isPending?<QuoteLoading/>:standing?<><p className="bt-text" role="status">{fill(standing.state==='accepted'?t.quoteSentAccepted:t.quoteSentIssued,{revision:formatNumber(standing.revision,locale)})}</p>{standing.state==='issued'&&<div className="l14-actions"><Button raised variant="outline" busy={context.isFetching} onClick={()=>void context.refetch()}>{t.refresh}</Button></div>}</>:showContext&&context.data&&<form className="l14-form" onSubmit={event=>{event.preventDefault();save.mutate();}}>
    <p className="bt-text l14-terms"><bdi>{context.data.diagnosis}</bdi></p>
    <p className="l14-copy">{t.usdAmount} · {t.validFor}</p>
    {context.data.lines.map(line=>amount(line.id,line.label))}
