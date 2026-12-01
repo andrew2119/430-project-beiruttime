@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRoute } from '../helpers/page-routes';
 
 /**
  * The front of the marketplace is Watches.
@@ -41,4 +42,26 @@ test('the brand mark returns to Watches from any page', async ({ page }) => {
   await page.goto('/en/about');
   await page.locator('.bt-shell-rail .bt-shell-brand').click();
   await expect(page).toHaveURL(/\/en\/watches$/);
+});
+
+test('the page walk opens the bare address on the page it lands on, when its two moves away overlap', async ({ page }) => {
+  // A guest's bare address answers in a stream, so it leaves twice: the page's own redirect
+  // and the one-second refresh the server writes as its fallback. Holding the landing page's
+  // first request until the second move asks for it makes them overlap, as a slow runner does:
+  // the second replaces the first before it lands.
+  let release = () => {};
+  const second = new Promise<void>(resolve => { release = resolve; });
+  let asked = 0;
+  await page.route(url => url.pathname === '/en/watches', async route => {
+    if (!route.request().isNavigationRequest()) return route.continue();
+    if (++asked > 1) release();
+    // The refresh is due one second after the page is read; three is past it.
+    else await Promise.race([second, new Promise(resolve => setTimeout(resolve, 3_000))]);
+    // The replaced move's request is gone by the time it is let through.
+    await route.continue().catch(() => {});
+  });
+  await openRoute(page, 'en', '/');
+  await expect(page).toHaveURL(/\/en\/watches$/);
+  expect(await page.evaluate(() => document.readyState)).toBe('complete');
+  await expect(page.locator('main h1')).toBeVisible();
 });
