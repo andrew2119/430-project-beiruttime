@@ -61,7 +61,7 @@ test('legacy components and styles keep exact reviewed bytes across the single m
   const paths = treeAt('main').filter(file => legacy.has(file) && !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...GONE].includes(file));
   assert.deepEqual(Object.keys(inventory), paths);
   for (const file of paths) {
-    assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
+    assert.equal(inventory[file], hashSource(readFileSync(join(ROOT, file), 'utf8')), file);
   }
   const original = JSON.parse(git('show',`${CLEANUP_FOUNDATION}:${LEGACY_UI_INVENTORY}`));
   assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !GONE.includes(file)));
