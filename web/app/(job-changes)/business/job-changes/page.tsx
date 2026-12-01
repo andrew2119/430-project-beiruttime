@@ -4,7 +4,7 @@ import en from '@/features/job-changes/en.json';
 import ar from '@/features/job-changes/ar.json';
 import { PageLoading } from '@/shell/foundation/page';
 import { getLocale } from '@/shell/locale';
-export async function generateMetadata(){const arabic=await getLocale()==='ar';return {title:{absolute:arabic?`${ar.title} · بيروت تايم`:`${en.title} · Beirut Time`}};}
+export async function generateMetadata(){return {title:{absolute:(await getLocale())==='ar'?'تغييرات العمل · بيروت تايم':'Job changes · Beirut Time'}};}
 export default async function Page(){
  const t=await getLocale()==='ar'?ar:en;
  return <Suspense fallback={<PageLoading label={t.loading}/>}><JobChanges/></Suspense>;

@@ -71,9 +71,10 @@ vi.mock('./api', () => ({ draftApi: {
   readiness: async () => ({draft,options:null}),
   save: async () => ({draft}),
 } }));
-vi.mock('@beirut-time/ui/foundation', () => {
+vi.mock('@beirut-time/ui/foundation', async () => {
+  const { Figure, Verbatim, formatDateTime, formatNumber } = await vi.importActual<typeof import('@beirut-time/ui/foundation')>('@beirut-time/ui/foundation');
   const Box = ({children}:{children?:ReactNode}) => <div>{children}</div>;
-  return { BidiReference:({children}:{children?:ReactNode})=><bdi>{children}</bdi>, Card:Box, StatusChip:Box, ButtonLink:Box,
+  return { Figure, Verbatim, formatDateTime, formatNumber, Card:Box, StatusChip:Box, ButtonLink:Box,
     Button:({children,onClick,disabled,type}:{children?:ReactNode;onClick?:()=>void;disabled?:boolean;type?:'submit'})=><button onClick={onClick} disabled={disabled} type={type}>{children}</button>,
     Input:({value}:{value:string})=><input value={value} readOnly/>, Textarea:({value}:{value:string})=><textarea value={value} readOnly/>,
     State:({body,children}:{body:string;children?:ReactNode})=><div>{body}{children}</div>, Segmented:()=><div/>,

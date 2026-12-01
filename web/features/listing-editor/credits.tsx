@@ -2,6 +2,7 @@ import manifest from "../../../demo/images-manifest.json";
 import Image from "next/image";
 import { copy } from "./copy";
 import { PageHeader, PageLayout } from "@/shell/page-header";
+import { Verbatim } from "@beirut-time/ui/foundation";
 export default function Credits({ locale }: { locale: "en" | "ar" }) {
   const t = copy(locale);
   return (
@@ -23,11 +24,11 @@ export default function Credits({ locale }: { locale: "en" | "ar" }) {
             </div>
             <div className="le-credit-copy">
               <h2>
-                <bdi dir="ltr">{asset.title}</bdi>
+                <Verbatim>{asset.title}</Verbatim>
               </h2>
               <p>
-                <bdi dir="ltr">{asset.author}</bdi> ·{" "}
-                <bdi dir="ltr">{asset.license}</bdi>
+                <Verbatim>{asset.author}</Verbatim> ·{" "}
+                <Verbatim>{asset.license}</Verbatim>
               </p>
               <p>{t.changes}</p>
               <div className="le-inline">

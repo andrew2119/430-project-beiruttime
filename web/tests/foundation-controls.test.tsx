@@ -134,9 +134,10 @@ describe('the one button: raised for every action, flat only where it asks', () 
     expect(css).toContain('--bt-button-base: oklch(from var(--bt-primary) calc(l - 0.10) c h)');
     expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\n {4}:where\(\.bt-button\[data-raised\]:hover\)::after/);
     expect(css).not.toMatch(/transition|prefers-reduced-motion/);
-    expect(css).toContain(':where(.bt-button[data-raised]):active { scale: none; }');
+    // A press moves the layers, never the whole button: nothing scales a raised button.
+    expect(css).not.toMatch(/data-raised[^{]*:active[^{]*\{[^}]*scale/);
     expect(css).toContain(':where(.bt-button:not([data-raised]):focus-visible, .bt-input:focus-visible, .bt-scroll-region:focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-space-half); }');
-    expect(css).toContain(':where(.bt-button[data-raised]:not(.ui-chonk, .ui-btn):focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-border-width); }');
+    expect(css).toContain(':where(.bt-button[data-raised]:not(.ui-chonk):focus-visible) { outline: var(--bt-space-half) solid var(--bt-ring); outline-offset: var(--bt-border-width); }');
     expect(css).toContain(':where(.bt-button[data-raised]:active)::after');expect(css).toContain('translateY(calc(-1 * var(--bt-raised-lift-press)))');
     expect(css.indexOf(':where(.bt-button[data-raised]:hover)::after')).toBeLessThan(css.indexOf(':where(.bt-button[data-raised]:active)::after'));
     expect(css).toMatch(/@media \(pointer: coarse\) \{\n {4}:where\(\.bt-button\[data-raised\] \.bt-button-label\)::before \{ content: ""; position: absolute; inset-block: calc\(50% - var\(--bt-hit-target\) \/ 2\);/);
@@ -154,7 +155,7 @@ describe('the one button: raised for every action, flat only where it asks', () 
     expect(css).toMatch(/@media \(pointer: coarse\) \{\n(?: {4}.*\n)* {4}:where\(\.bt-button:not\(\[data-raised\]\)\) \{ min-inline-size: var\(--bt-hit-target\); min-block-size: var\(--bt-hit-target\); \}/);
   });
   it('turns the browser tap flash off once for every element', () => {
-    const base = readFileSync(new URL('../styles/foundation.css',import.meta.url),'utf8');
+    const base = readFileSync(new URL('../styles/base.css',import.meta.url),'utf8');
     expect(base).toContain('html, *, ::before, ::after { -webkit-tap-highlight-color: transparent; }');
   });
 });

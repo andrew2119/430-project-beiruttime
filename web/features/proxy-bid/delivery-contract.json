@@ -1,0 +1,10 @@
+{
+  "route": "/buyer/auctions/[listingId]",
+  "file": "web/app/(buyer)/buyer/auctions/[listingId]/page.tsx",
+  "view": "web/features/proxy-bid/auction-page.tsx",
+  "kind": "reads",
+  "reason": "The buyer's own auction page asks the shared watch read as it opens, inside the shared header with the one way back to My buying; the slot below shows that same answer and keeps its auction reads on the shared definition.",
+  "content": ".proxy-panel",
+  "read": "discovery.watch.v1",
+  "proof": "owed"
+}

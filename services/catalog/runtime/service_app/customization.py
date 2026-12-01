@@ -67,7 +67,9 @@ def view(row, rev, *, internal=False):
     content = decode(rev["content"])
     if internal:
         configuration = {k: v for k, v in configuration.items() if k != "reference_ids"}
-        content = {"watch_context": content["watch_context"]}
+        # Pricing's brand quote binds the physical watch Orders retained for this request.
+        content = {"watch_context": content["watch_context"],
+                   "watch_id": str(row["watch_id"]) if row["watch_id"] else None}
     return {
         **content,
         "id": str(row["id"]),

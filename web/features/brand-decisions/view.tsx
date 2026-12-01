@@ -1,6 +1,6 @@
 'use client';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ButtonLink, Segmented, Select, State } from '@beirut-time/ui/foundation';
+import { ButtonLink, Segmented, Select, State, verbatim } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { businessLabel } from '@/shell/business-name';
@@ -30,7 +30,7 @@ export default function BrandDecisions(){
  const view=views.find(value=>value===params.get('tab'))??'requests';
  const names=usePageRead(brand?workspaceNamesRead(organizations.join(',')):null);
  const brandName=(id:string)=>names.data?.items.find(item=>item.id===id)?.public_name;
- const organizationLabel=(id:string)=>{const name=brandName(id);return name?businessLabel(name,locale):`\u2066${id}\u2069`;};
+ const organizationLabel=(id:string)=>{const name=brandName(id);return name?businessLabel(name,locale):verbatim(id);};
  const address=(organization:string,next:View)=>`/${locale}/business/customizations?organization_id=${encodeURIComponent(organization)}${next==='requests'?'':`&tab=${next}`}`;
  const scope=`${access.fingerprint}:${org}`;
  return <PageFrame>

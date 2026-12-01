@@ -56,6 +56,8 @@ const PRICE={
  en:{'210':'210.00 USD','300':'300.00 USD'},
  ar:{'210':'٢١٠٫٠٠ USD','300':'٣٠٠٫٠٠ USD'},
 } as const;
+/** How the shared back control reads aloud on this page. */
+const BACK={en:'Back to my buying',ar:'العودة إلى مشترياتي'} as const;
 const fits=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
 async function saveMaximum(page:Page,copy:typeof en){
  const field=page.locator('.proxy-panel input');
@@ -94,6 +96,21 @@ for(const {locale,theme} of PREFERENCES){
   await expect(head.getByText(t.headMaximum.replace('{amount}',PRICE[locale]['300']),{exact:true})).toBeVisible();
   await expect(head.getByText(t.headMaximumUnknown,{exact:true})).toHaveCount(0);
   expect(await fits(page),'nothing runs off the side').toBe(true);
+ });
+
+ test(`goes back to My buying with the shared back control in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await serve(page);
+  await page.goto(`/${locale}/buyer/auctions/${WATCH}`);
+  // In main: while the page streams, React keeps a hidden copy outside main until it reveals it.
+  const lead=page.locator('main .bt-page-header .hx-lead'),back=lead.locator('a.bt-back-control');
+  // The same back control as Settings, the watch page and the listing editor: an arrow and the place, read aloud as "Back to" it.
+  await expect(back).toHaveText(t.workspace);
+  await expect(back).toHaveAccessibleName(BACK[locale]);
+  await expect(back).toHaveAttribute('href',`/${locale}/buyer`);
+  await expect(lead.getByRole('link'),'one way back, not a second button beside it').toHaveCount(1);
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/${locale}/buyer$`));
  });
 
  test(`links the watch page to the buyer’s auction page in ${locale} ${theme}`,async({page,context,baseURL})=>{

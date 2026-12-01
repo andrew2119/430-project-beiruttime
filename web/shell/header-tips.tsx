@@ -142,7 +142,7 @@ export function TipBubble({ tip }: { tip: Tip | null }) {
       role="tooltip"
       className="hx-tip"
       data-below={tip.below || undefined}
-      style={{ left: tip.x + shift, insetBlockStart: tip.y }}
+      style={{ left: tip.x + shift, top: tip.y }}
     >
       {tip.label}
     </div>,

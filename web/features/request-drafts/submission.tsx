@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BidiReference, Button, ButtonLink, Card, State, StatusChip } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, Figure, State, StatusChip, formatDateTime, formatNumber } from '@beirut-time/ui/foundation';
 import { authenticatedRequest } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
@@ -35,7 +35,7 @@ export default function Submission({draftId,revision,configurationId,configurati
  return <Card className="request-form"><h2>{t.title}</h2><p>{t.body}</p>{submitted?<div role="status"><StatusChip hue="blue">{t.done}</StatusChip>{uncertain&&<Button raised disabled={busy} onClick={()=>void submit()}>{t.retry}</Button>}<RequestHistoryView request={submitted} onDenied={onDenied}/>{decision.data&&['approved','rejected','pending'].includes(decision.data.status)&&<p>{decision.data.status==='approved'?t.approved:decision.data.status==='rejected'?t.rejected:t.decisionPending}</p>}</div>:<>
  {(dirty||!configurationId||!movement.data?.selection)&&<p>{dirty?t.save:movement.error?t.error:t.missing}</p>}
  <div className="request-tools"><Button raised variant="outline" disabled={busy||dirty||!configurationId||!movement.data?.selection||!!movement.error||!requests.data||!!requests.error||uncertain} onClick={()=>void review()}>{t.review}</Button><Button raised disabled={busy||(!uncertain&&(dirty||!requests.data||!!requests.error||!validation||!['valid','manual_assessment'].includes(validation.status)))} onClick={()=>void submit()}>{uncertain?t.retry:t.submit}</Button></div>
- {shownValidation&&<><p role="status">{t[shownValidation.status]}</p><dl className="request-option-grid request-snapshot">{dimensions.map(dimension=>{const entry=shownValidation.snapshot.selections[dimension];return entry?<div key={dimension}><dt>{dimensionCopy[dimension]}</dt><dd>{configurationSelectionLabel(entry.definition,locale)}</dd></div>:null;})}</dl><p>{t.references}: <BidiReference>{shownValidation.snapshot.reference_ids.length}</BidiReference></p></>}
+ {shownValidation&&<><p role="status">{t[shownValidation.status]}</p><dl className="request-option-grid request-snapshot">{dimensions.map(dimension=>{const entry=shownValidation.snapshot.selections[dimension];return entry?<div key={dimension}><dt>{dimensionCopy[dimension]}</dt><dd>{configurationSelectionLabel(entry.definition,locale)}</dd></div>:null;})}</dl><p>{t.references}: <Figure>{formatNumber(shownValidation.snapshot.reference_ids.length,locale)}</Figure></p></>}
  {!!error&&<div role="alert"><p>{uncertain?t.pending:t.error}</p>{!!fields&&typeof fields==='object'&&<ul>{Object.entries(fields).map(([field,value])=><li key={field}>{configurationField(locale,field,value)}</li>)}</ul>}</div>}
  </>}
  <div className="request-tools"><ButtonLink raised variant="outline" href={`/${locale}/customize${configurationId?'?configuration='+encodeURIComponent(configurationId):''}`}>{t.open}</ButtonLink><Button raised variant="outline" onClick={()=>{void movement.refetch();void requests.refetch();}}>{t.reload}</Button></div>
@@ -58,8 +58,8 @@ function RequestHistoryView({request,onDenied}:{request:BrandRequest;onDenied:()
   {history.isPending&&<State kind="loading" title={t.history} body={t.loading}/>}
   {history.error&&<State kind="error" title={t.history} body={denied?t.historyDenied:t.historyUnavailable}><Button raised onClick={()=>void history.refetch()}>{t.reload}</Button></State>}
   {!denied&&history.data?.pages.flatMap(page=>page.items).map(item=><article key={item.revision} className="request-history-row">
-   <h4>{t.revision} {item.revision.toLocaleString(locale)}</h4>
-   <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString(locale,{timeZone:'Asia/Beirut'})}</time>
+   <h4>{t.revision} <Figure>{formatNumber(item.revision,locale)}</Figure></h4>
+   <time dateTime={item.created_at}>{formatDateTime(item.created_at,locale)}</time>
    <p>{t.reason}: <bdi>{item.reason==='Buyer submitted current configuration'?t.originalSubmission:item.reason}</bdi></p>
    <dl className="request-option-grid request-snapshot">{dimensions.map(dimension=>{
     const selection=item.configuration.selections[dimension];

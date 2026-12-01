@@ -1,5 +1,5 @@
 'use client';
-import { Button, ButtonLink, Card, RowSkeleton, State, formatBeirutDateTime } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, RowSkeleton, State, formatBeirutDateTime, Verbatim } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
@@ -55,7 +55,7 @@ function Receipt({record}:{record:OrderRecord}) {
     <dl className="orders-lines">
       <div className="orders-line"><dt className="bt-text">{t.paidAt}</dt><dd className="bt-caption"><time dateTime={receipt.paid_at}>{formatBeirutDateTime(receipt.paid_at,locale,t.zone)}</time></dd></div>
       {lines.map(([label,value])=><div className="orders-line" key={label}><dt className="bt-text">{label}</dt><dd className={value===null?'bt-caption':'bt-number'}>{value===null?t.notYet:formatMinor(value,'USD',locale)}</dd></div>)}
-      <div className="orders-line"><dt className="bt-text">{t.reference}</dt><dd className="bt-caption"><bdi dir="ltr">{record.order_id}</bdi></dd></div>
+      <div className="orders-line"><dt className="bt-text">{t.reference}</dt><dd className="bt-caption"><Verbatim>{record.order_id}</Verbatim></dd></div>
     </dl>
     <div className="orders-print"><Button raised variant="outline" onClick={()=>window.print()}>{t.print}</Button></div>
   </Card>;

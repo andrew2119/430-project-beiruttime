@@ -130,11 +130,9 @@ for (const locale of ['en', 'ar'] as const) {
       await settleAtRest(page);
       const dock = page.getByRole('navigation', { name: t.dock, exact: true });
       await expect(dock).toBeVisible();
+      // The page's own search field: a field planted into the page can be swept away when the page renders again.
+      await page.locator('main input[enterkeyhint="search"]').focus();
       await page.evaluate(() => {
-        const field = document.createElement('input');
-        field.setAttribute('aria-label', 'probe');
-        document.querySelector('main')!.prepend(field);
-        field.focus();
         Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => innerHeight * 0.5 });
         visualViewport!.dispatchEvent(new Event('resize'));
       });
