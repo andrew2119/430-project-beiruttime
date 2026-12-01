@@ -96,6 +96,11 @@ export function holdSampleTab(set: SampleSet, role: SampleRole, key: string | nu
     else sessionStorage.removeItem(heldKeyName);
   } catch { /* No storage: the tab cannot hold its slot either, so openSessionSlot fails and it cannot sign in. */ }
 }
+/** Forgets that this tab is a sample tab, with any key it still held: the tab goes on as an
+ * ordinary one and no longer answers for that person. */
+export function releaseSampleTab() {
+  try { sessionStorage.removeItem(heldName); sessionStorage.removeItem(heldKeyName); } catch { /* Nothing was held. */ }
+}
 // The kit page notes the set its link named the same way, so drawing the page again (the site does
 // once a sign-in is restored, after the link has left the address bar) or reloading it keeps the
 // set. A set is not a credential and opens nothing by itself.
