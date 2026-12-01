@@ -51,8 +51,6 @@ async def current(request, row, intent=None):
     form or a stale dashboard flag. Commands additionally compare the retained IDs.
     """
     request_id = str(row["id"])
-    # Grant and assessment providers refuse in the reply body or with 403, never
-    # with 404/405, so an unserved route stays unavailable instead of denied.
     grant = check_scope(
         await service_request(
             request,

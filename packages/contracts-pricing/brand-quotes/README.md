@@ -46,12 +46,11 @@ Fixtures are synthetic contract examples, not payment or completion evidence.
 ## Provider freeze
 
 `fixtures/providers.v1.json` specifies the current request, assessment and business
-read shapes consumed by this module. The proposed assessment read attests a
-qualified assessor, current assignment and positive assignment/capability versions.
-It binds the same physical watch and immutable request revision. Issued quotes
-retain the watch, assessor and those versions. A missing qualification fact never
-becomes permission through a fixture or an old projection. The provider must
-supply this exact freeze before connected acceptance.
+read shapes consumed by this module. See the [Brand Assessment current read](../../contracts-service/brand-assessment/README.md#current-read-for-catalog-and-pricing)
+for the assessment provider contract. Pricing requires explicit qualification, a
+current assignment, the same physical watch and request revision, and positive
+assignment and capability revisions. Issued quotes retain the watch, assessor and
+those versions. A fixture or an old projection cannot substitute for live facts.
 
 The three command schemas are published beside `models.py`. Deterministic
 operation cases are in `fixtures/operations.v1.json`; provider examples contain
