@@ -66,31 +66,25 @@ test('the page walk opens the bare address on the page it lands on, when its two
   await expect(page.locator('main h1')).toBeVisible();
 });
 
-for (const variant of ['late-stall', 'late-stall-hold'] as const) {
-  test(`diagnostic only: how the bare address leaves after a stalled page (${variant}), twenty rounds`, async ({ browser, baseURL, browserName }) => {
-    test.setTimeout(600_000);
+// Each sweep stalls the page just after its load for a length near the refresh's one-second mark,
+// so the page's own move starts inside, just before or just after the refresh's own start.
+const SWEEPS = {
+  coarse: Array.from({ length: 31 }, (_, step) => 850 + step * 10),
+  fine: Array.from({ length: 31 }, (_, step) => 970 + step * 2),
+};
+for (const [sweep, stalls] of Object.entries(SWEEPS)) {
+  test(`diagnostic only: the bare address with its move near the refresh mark (${sweep})`, async ({ browser, baseURL, browserName }) => {
+    test.setTimeout(900_000);
     let failures = 0;
-    for (let round = 0; round < 20; round++) {
+    for (const stall of stalls) {
       const context = await browser.newContext({ baseURL });
-      // The page's main thread stalls 1.3 s just after the bare address has loaded, as on a busy runner.
-      await context.addInitScript(() => {
-        if (location.pathname.replace(/\/$/, '') === '/en') addEventListener('load', () => setTimeout(() => { const end = performance.now() + 1_300; while (performance.now() < end); }, 0));
-      });
+      await context.addInitScript(length => {
+        if (location.pathname.replace(/\/$/, '') === '/en') addEventListener('load', () => setTimeout(() => { const end = performance.now() + length; while (performance.now() < end); }, 0));
+      }, stall);
       const page = await context.newPage();
       const start = Date.now();
       const events: string[] = [];
       const at = () => `${Date.now() - start}ms`;
-      if (variant === 'late-stall-hold') {
-        let release = () => {};
-        const second = new Promise<void>(resolve => { release = resolve; });
-        let asked = 0;
-        await page.route(url => url.pathname === '/en/watches', async route => {
-          if (!route.request().isNavigationRequest()) return route.continue();
-          if (++asked > 1) release();
-          else await Promise.race([second, new Promise(resolve => setTimeout(resolve, 3_000))]);
-          await route.continue().catch(() => {});
-        });
-      }
       page.on('request', request => { if (request.isNavigationRequest()) events.push(`${at()} ask ${new URL(request.url()).pathname}`); });
       page.on('requestfailed', request => { if (request.isNavigationRequest()) events.push(`${at()} dropped ${new URL(request.url()).pathname} ${request.failure()?.errorText}`); });
       page.on('framenavigated', frame => { if (frame === page.mainFrame()) events.push(`${at()} at ${new URL(frame.url()).pathname}`); });
@@ -105,10 +99,10 @@ for (const variant of ['late-stall', 'late-stall-hold'] as const) {
         error = String((caught as Error).message).split('\n')[0];
         failures++;
       }
-      await page.waitForTimeout(3_500);
-      console.log(`[diag ${browserName} ${variant}] round ${round} ${error ? `FAILED ${error}` : 'ok'} | ${events.join(' | ')}`);
+      await page.waitForTimeout(2_500);
+      console.log(`[diag ${browserName} ${sweep} ${stall}] ${error ? `FAILED ${error}` : 'ok'} | ${events.join(' | ')}`);
       await context.close();
     }
-    console.log(`[diag ${browserName} ${variant}] failures ${failures} of 20`);
+    console.log(`[diag ${browserName} ${sweep}] failures ${failures} of ${stalls.length}`);
   });
 }
