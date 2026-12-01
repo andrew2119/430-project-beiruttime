@@ -127,5 +127,8 @@
   "jobLapsed": "The time to pay for this job ran out. Ask the business for a new price.",
   "jobPaymentReview": "The time to pay ran out while a payment was still being checked. Do not pay again. My care jobs shows the result.",
   "jobAlreadyOpen": "A care job for this repair is already open, so this price opens no second one. If that job closes without payment, come back to this price.",
-  "chosenReadOnly": "Requests from customers who chose {business} for servicing are in Care jobs. A colleague who works on jobs writes what was found and sends the price."
+  "chosenReadOnly": "Requests from customers who chose {business} for servicing are in Care jobs. A colleague who works on jobs writes what was found and sends the price.",
+  "quoteSentTitle": "Quote already sent",
+  "quoteSentIssued": "Revision {revision} of this quote was sent and waits for the customer's decision. A new quote can be sent only if it lapses or is declined.",
+  "quoteSentAccepted": "The customer accepted revision {revision} of this quote. There is nothing more to send for this assessment."
 }
