@@ -5,6 +5,7 @@ import {request} from '@/lib/api/client';
 import {bidMoney} from '@/features/auction-management/api';
 import {authenticatedRequest,useSession} from '@/features/identity/session';
 import type {SlotContext} from '@/registry-types';
+import {auctionResultKey,readAuctionResult} from '@/features/live-bids/outcome';
 
 type Result={status:string;reason?:string|null;winner?:string|null;closing_minor?:number|null;currency?:string|null};
 
@@ -62,7 +63,7 @@ export default function WinnerSlot({resourceId,locale}:SlotContext){
   const session=useSession(),t=copy[locale];
   const auction=useQuery({queryKey:['l13-close-lot',resourceId],queryFn:({signal})=>request<{items:{id:string;status?:'scheduled'|'live'|'ended'|'cancelled'}[]}>('/api/web/v1/auction/v1/auctions?listing_id='+encodeURIComponent(resourceId!),{signal}),enabled:!!resourceId,retry:false,refetchInterval:query=>over(query.state.data?.items[0]?.status)?false:10000});
   const lot=auction.data?.items[0],id=lot?.id,running=lot?.status==='live'||lot?.status==='scheduled';
-  const result=useQuery({queryKey:['l13-close',id],queryFn:({signal})=>request<Result>('/api/web/v1/auction/v1/auctions/'+id+'/fixed-end-result',{signal}),enabled:!!id&&!running,retry:false,refetchInterval:query=>settling(query.state.data?.status)?10000:false});
+  const result=useQuery({queryKey:auctionResultKey(id??''),queryFn:({signal}):Promise<Result>=>readAuctionResult(id!,signal),enabled:!!id&&!running,retry:false,refetchInterval:query=>settling(query.state.data?.status)?10000:false});
   const mine=useQuery({queryKey:['l13-own-close',session?.access_fingerprint,id,result.data?.status],queryFn:({signal})=>authenticatedRequest<{won:boolean;order_id:string|null}>('/api/web/v1/auction/v1/auctions/'+id+'/my-fixed-end-result',{signal,accessFingerprint:session!.access_fingerprint}),enabled:!!id&&!running&&!!session&&session.principal.roles.includes('buyer')&&!session.principal.actor.organization_id,retry:false});
   // The block appears once the auction has closed. An ended auction with no result yet shows nothing; a result
   // that cannot be read says so, with a way to try again. A settled result stays when a later refresh fails.

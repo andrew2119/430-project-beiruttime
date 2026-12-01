@@ -30,7 +30,11 @@ export const RATCHET_CHECKS = Object.freeze(['bt-palette-step']);
 export const TOKEN_OWNER = 'web/styles/tokens.css';
 export const MOTION_OWNER = 'web/styles/bt-motion.css';
 export const LEGACY_MOTION_OWNER = 'web/styles/motion.css';
-export const LEGACY_MOTION_HASH = '2ab68a120b043689fa40c5707dd4f3e0d8c522242a2f9a90f48fd6429b6bec52';
+// Re-frozen without its reduced-motion block, which the one block in bt-motion.css replaced; it names no class outside the set below.
+export const LEGACY_MOTION_HASH = '081c716e9cec9f20f863326a3eda2eadcfc4088f4f46085b4199a382a4a46110';
+// Main's earlier reviewed pins. Reference bytes (main, a reviewed record, an unchanged HEAD copy) that hold one
+// still read as the frozen sheet; a proposed sheet must meet the current pin.
+const PRIOR_LEGACY_MOTION_HASHES = Object.freeze(['d3ac73f76f6af62d05b360b508b1f82a13b8172f78e14ce7c6b8c3b7457d885c']);
 const legacyMotionClasses = new Set(['pg-boot-shimmer', 'pg-card', 'pg-chonk', 'pg-dept-card', 'pg-dept-card-go', 'pg-dept-link', 'pg-detail-arrive', 'pg-iconbtn', 'pg-list-grid', 'pg-list-item', 'pg-modal', 'pg-nav-icon', 'pg-nav-icon-glyph', 'pg-nav-item', 'pg-overlay', 'pg-popover', 'pg-row', 'pg-seg-thumb', 'pg-skeleton', 'pg-skeleton-copy', 'pg-skeleton-row-composed', 'ui-image-frame-glyph', 'ui-image-frame-img', 'ui-image-frame-placeholder']);
 const legacyMotionFrames = new Set([
   'pg-slideUpAndFade', 'pg-fadeOut', 'pg-overlayIn', 'pg-overlayOut', 'pg-modalIn', 'pg-modalOut',
@@ -310,12 +314,37 @@ function defaultFunction(tree, constants) {
   }
 }
 
+/** three is allowed only as the watch viewer's lazily loaded part (BT-UI-64): an import()
+ * inside web/features/watch3d/, or a type-only import there, which the build erases. A static
+ * import that loads code, or any import of it elsewhere, still counts. */
+export const LAZY_THREE_OWNER = 'web/features/watch3d/';
+const THREE = /^three(?:\/|$)/;
+export const lazyThree = (file, specifier) => file.startsWith(LAZY_THREE_OWNER) && THREE.test(specifier);
+/** Every place a source names three, and whether that place is allowed by lazyThree. */
+export function threeReferences(file, source) {
+  if (!source.includes('three')) return [];
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, /\.tsx$/.test(file) ? ts.ScriptKind.TSX : /\.[cm]?jsx?$/.test(file) ? ts.ScriptKind.JSX : ts.ScriptKind.TS);
+  const found = [];
+  const note = (node, specifier, lazy) => { if (THREE.test(specifier)) found.push({ line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1, allowed: lazy && lazyThree(file, specifier) }); };
+  const visit = node => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) note(node, node.moduleSpecifier.text, ts.isImportDeclaration(node) && !!node.importClause?.isTypeOnly);
+    else if (ts.isCallExpression(node) && node.arguments[0]) {
+      const argument = node.arguments[0], text = ts.isStringLiteralLike(argument) ? argument.text : null;
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) { if (text === null) { if (argument.getText(tree).includes('three')) found.push({ line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1, allowed: false }); } else note(node, text, true); }
+      else if (node.expression.getText(tree) === 'require' && text !== null) note(node, text, false);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) note(node, node.argument.literal.text, true);
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return found;
+}
 export function inspectSource(file, source, { layers = new Set(), legacyMotionAllowed = false } = {}) {
   const issues = {};
   const add = (name, amount = 1) => { if (amount) issues[name] = (issues[name] ?? 0) + amount; };
   const count = (name, value, pattern) => add(name, [...value.matchAll(pattern)].length);
   const tokens = file === TOKEN_OWNER, motion = file === MOTION_OWNER;
-  const frozenMotion = file === LEGACY_MOTION_OWNER && createHash('sha256').update(source).digest('hex') === LEGACY_MOTION_HASH;
+  const motionDigest = file === LEGACY_MOTION_OWNER ? createHash('sha256').update(source).digest('hex') : '';
+  const frozenMotion = motionDigest === LEGACY_MOTION_HASH || (legacyMotionAllowed && PRIOR_LEGACY_MOTION_HASHES.includes(motionDigest));
   const legacyAllowed = legacyMotionAllowed || frozenMotion;
   if (file === LEGACY_MOTION_OWNER && !frozenMotion) add('bt-motion-legacy');
   const declaration = (prop, value, context = [], keyframe = false, sharedFold = false) => {
@@ -471,8 +500,8 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
     const normalized = target.replace(/\.[cm]?[jt]sx?$/, '').replace(/\/index$/, '');
     return LEGACY_ENTRIES.has(specifier) || ['/packages/ui/src','/web/shell/primitives'].includes(normalized);
   };
-  const scanSpecifier = (specifier, dynamic = false) => {
-    if (/^(?:chart\.js|three|gsap|next\/font\/google)(?:\/|$)|fonts\.googleapis|material-symbols/.test(specifier)) add('bt-runtime-weight');
+  const scanSpecifier = (specifier, dynamic = false, lazy = false) => {
+    if (/^(?:chart\.js|three|gsap|next\/font\/google)(?:\/|$)|fonts\.googleapis|material-symbols/.test(specifier) && !(lazy && lazyThree(file, specifier))) add('bt-runtime-weight');
     const target = specifier.startsWith('.') ? resolve('/', dirname(file), specifier) : '';
     const internal = /(?:^@beirut-time\/ui\/|(?:^|\/)alternate-ui(?:\/|$)|(?:^|\/)ui-private(?:\/|$))/.test(specifier) || target.startsWith('/packages/ui/src/');
     const publicBarrel = target === '/packages/ui/src/index' || target === '/packages/ui/src/index.tsx' || ['@beirut-time/ui/motion', '@beirut-time/ui/motion-easing', FOUNDATION_ENTRY].includes(specifier);
@@ -481,7 +510,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
   };
   for (const node of tree.statements) if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
     const specifier = node.moduleSpecifier.text;
-    scanSpecifier(specifier);
+    scanSpecifier(specifier, false, ts.isImportDeclaration(node) && !!node.importClause?.isTypeOnly);
     if (legacyEntry(specifier) && !legacyMotionAllowed) {
       const names = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
       if (!names || ts.isNamespaceImport(names) || ts.isNamespaceExport(names) || (ts.isImportDeclaration(node) && node.importClause?.name)) add('bt-control-detour');
@@ -587,6 +616,44 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
     for (let scope = node.parent; scope; scope = scope.parent) if (ts.isFunctionLike(scope)) return scope.parameters.some(parameter => ts.isObjectBindingPattern(parameter.name) && parameter.name.elements.some(part => part.dotDotDotToken && part.name.getText(tree) === 'props'));
     return false;
   }
+  // The reviewed colour swatch boundary paints one brand colour, and only a
+  // value its own strict six-digit hex test admitted. One file, one element,
+  // background-color only; the same style anywhere else stays opaque.
+  function reviewedSwatch(node, raw) {
+    if (file !== 'web/features/brand-options/swatch.tsx' || node.tagName.getText(tree) !== 'span') return false;
+    const object = unwrap(raw);
+    if (!object || !ts.isObjectLiteralExpression(object) || object.properties.length !== 1) return false;
+    const [part] = object.properties;
+    if (!ts.isPropertyAssignment(part) || propertyName(part.name) !== 'backgroundColor') return false;
+    const value = unwrap(part.initializer);
+    if (!value || !ts.isIdentifier(value)) return false;
+    // Returns the tested argument node, so its one mention can be allowed below.
+    const strictHex = condition => {
+      const test = unwrap(condition);
+      if (test && ts.isBinaryExpression(test) && test.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return strictHex(test.left) || strictHex(test.right);
+      return !!test && ts.isCallExpression(test) && ts.isPropertyAccessExpression(test.expression) && test.expression.name.text === 'test'
+        && test.expression.expression.kind === ts.SyntaxKind.RegularExpressionLiteral && test.expression.expression.getText(tree) === '/^#[0-9a-f]{6}$/i'
+        && test.arguments.length === 1 && ts.isIdentifier(unwrap(test.arguments[0])) && unwrap(test.arguments[0]).text === value.text && unwrap(test.arguments[0]);
+    };
+    let child = node, guarded = null, owner;
+    for (let scope = node.parent; scope; child = scope, scope = scope.parent) {
+      if (!guarded && ts.isConditionalExpression(scope) && scope.whenTrue === child) guarded = strictHex(scope.condition) || null;
+      if (ts.isFunctionLike(scope)) { owner = scope; break; }
+    }
+    if (!guarded || !owner) return false;
+    // The value is the part's own parameter, and the body names it only as the
+    // one tested argument and the one painted value. Any other
+    // mention (an assignment of any shape, a loop target, an update, a nested
+    // function) could change what is painted after the test, so it is refused.
+    const named = owner.parameters.some(parameter => ts.isObjectBindingPattern(parameter.name) && parameter.name.elements.some(item => !item.dotDotDotToken && ts.isIdentifier(item.name) && item.name.text === value.text));
+    let stray = false;
+    const scan = inner => {
+      if (ts.isIdentifier(inner) && inner.text === value.text && inner !== value && inner !== guarded) stray = true;
+      ts.forEachChild(inner, scan);
+    };
+    if (owner.body) scan(owner.body);
+    return named && !stray;
+  }
   function rendered(raw, kind, env = {}, seen = new Set()) {
     const node = unwrap(raw);
     if (!node) return false;
@@ -647,7 +714,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
       }
     }
     if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText(tree) === 'require')) {
-      const specifier = values(node.arguments[0]); if (specifier.opaque) add('bt-style-opaque'); else for (const text of specifier.words) scanSpecifier(text, true);
+      const specifier = values(node.arguments[0]); if (specifier.opaque) add('bt-style-opaque'); else for (const text of specifier.words) scanSpecifier(text, true, node.expression.kind === ts.SyntaxKind.ImportKeyword);
     }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       for (const spread of attrs(node).filter(ts.isJsxSpreadAttribute)) if (!safeSpread(node, spread)) add('bt-style-opaque');
@@ -672,7 +739,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
         for (const value of result.words) declaration(name, value);
       }
       const style = attribute(node, 'style');
-      if (style?.initializer && ts.isJsxExpression(style.initializer)) {
+      if (style?.initializer && ts.isJsxExpression(style.initializer) && !reviewedSwatch(node, style.initializer.expression)) {
         const entries = styleObject(style.initializer.expression);
         if (entries.some(entry => outlineReset(entry.prop, entry.value)) && !attrValues(node, 'className').words.every(text => actualFocus(text) && /(?:^|\s)(?:focus-visible|focus):ring(?:-|\s|$)/.test(text))) add('bt-focus-lost');
       }

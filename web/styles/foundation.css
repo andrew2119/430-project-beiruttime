@@ -3,8 +3,7 @@
   html, body { margin: 0; min-block-size: 100%; }
   body { font-size: 16px; line-height: 1.5; }
   button, input, select, textarea { font: inherit; }
-  /* The browser's tap flash is off once, for everything: every control draws its own pressed state. */
-  html, *, ::before, ::after { -webkit-tap-highlight-color: transparent; }
+  button, a { -webkit-tap-highlight-color: transparent; }
   button:not(:disabled) { cursor: pointer; }
   a { color: inherit; text-decoration: none; }
   h1, h2, h3, p, figure { margin: 0; }

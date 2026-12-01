@@ -5,7 +5,6 @@
     --lab-ground: var(--bt-foreground);
     --lab-soft: color-mix(in oklab, var(--lab-ink) 72%, var(--lab-ground));
     --lab-edge: color-mix(in oklab, var(--lab-ink) 16%, var(--lab-ground));
-    --lab-gap: var(--bt-space-4);
   }
   :where([data-theme="dark"] .lab) {
     --lab-ink: var(--bt-foreground);
@@ -18,34 +17,37 @@
      the frame's top bar. The how to try it panel and the Lab tools bar float over the page and never
      take room from it, so the site keeps the same size and layout with either shown or hidden. */
   :where(:root:has(.lab)) {
-    --lab-row: var(--bt-raised-block-small);
+    /* The launch row is one small raised button tall; the row is held to that size below. */
+    --lab-row: var(--bt-space-8);
     --lab-panel-size: 22rem;
     --lab-sheet-size: 13rem;
   }
   :root:has(.lab) :where(.bt-shell) {
     padding-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-4));
   }
-  /* The open tools bar floats on the row; the floating panel ends above it (the bar measures
-     itself into --lab-bar-size), so the two never overlap. */
-  @media (min-width: 851px) {
-    :root:has(.lab-bar) :where(.lab-panel) {
-      inset-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-2) + var(--lab-bar-size, 0px) + var(--bt-space-4));
-    }
+  /* The panel and the open tools bar float in one dock over the page, on the launch row. The bar
+     sits at the dock's end and the panel fills what is left above it, so the two never overlap
+     and nothing has to measure the bar. The dock itself lets clicks through to the page. */
+  :where(.lab-dock) {
+    position: fixed; z-index: var(--bt-layer-window);
+    inset-block: max(var(--bt-space-4), env(safe-area-inset-top)) calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-2));
+    inset-inline: max(var(--bt-space-4), env(safe-area-inset-left)) max(var(--bt-space-4), env(safe-area-inset-right));
+    display: flex; flex-direction: column; justify-content: flex-end; gap: var(--bt-space-4);
+    pointer-events: none;
   }
+  :where(.lab-dock > *) { pointer-events: auto; }
 
   :where(.lab-launch-row) {
     position: fixed; z-index: var(--bt-layer-window);
     inset-block-end: max(var(--bt-space-4), env(safe-area-inset-bottom));
-    inset-inline: 0; margin-inline: auto; inline-size: max-content;
+    inset-inline: 0; margin-inline: auto; inline-size: max-content; block-size: var(--lab-row);
     display: flex; align-items: center; gap: var(--bt-space-2);
   }
 
   :where(.lab-bar) {
-    position: fixed; z-index: var(--bt-layer-window);
-    inset-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-2));
-    inset-inline: 0; margin-inline: auto;
+    flex: none; align-self: center;
     display: grid; gap: var(--bt-space-3);
-    inline-size: min(calc(100% - 2 * var(--lab-gap)), 46rem); max-block-size: 70dvh; overflow: auto;
+    inline-size: min(100%, 46rem); max-block-size: 70dvh; overflow: auto;
     padding: var(--bt-space-3) var(--bt-space-4);
     border-radius: var(--bt-radius-xl); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-menu);
   }
@@ -57,9 +59,7 @@
   :where(.lab-review-entry h3) { margin: 0; font-size: var(--bt-text-body); font-weight: var(--bt-weight-strong); }
 
   :where(.lab-panel) {
-    position: fixed; z-index: var(--bt-layer-window);
-    inset-block: max(var(--bt-space-4), env(safe-area-inset-top)) calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-4));
-    inset-inline-end: max(var(--bt-space-4), env(safe-area-inset-right), env(safe-area-inset-left));
+    flex: 1 1 auto; min-block-size: 0; align-self: flex-end;
     display: grid; align-content: start; gap: var(--bt-space-3);
     inline-size: var(--lab-panel-size); overflow: auto; overscroll-behavior: contain;
     padding: var(--bt-space-4);
@@ -102,18 +102,17 @@
       padding-left: max(var(--bt-space-2), env(safe-area-inset-left)); padding-right: max(var(--bt-space-2), env(safe-area-inset-right));
     }
     :where(.lab-launch-row) { inset-block: max(var(--bt-space-2), env(safe-area-inset-top)) auto; }
-    :where(.lab-bar) { inset-block-end: auto; inset-block-start: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)); max-block-size: 60dvh; gap: var(--bt-space-2); padding: var(--bt-space-2) var(--bt-space-3); }
+    /* On a phone the dock hangs under the launch row: the tools bar first, then the panel. */
+    :where(.lab-dock) {
+      inset-block: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)) auto;
+      inset-inline: max(var(--bt-space-2), env(safe-area-inset-left)) max(var(--bt-space-2), env(safe-area-inset-right));
+      justify-content: flex-start; gap: var(--bt-space-2);
+    }
+    :where(.lab-bar) { order: -1; inline-size: 100%; max-block-size: 60dvh; gap: var(--bt-space-2); padding: var(--bt-space-2) var(--bt-space-3); }
     /* The language switch keeps its own width beside the close button, not a full row of its own,
        so the strip stays slim. */
     .lab-bar-row .bt-segmented { inline-size: auto; }
-    :where(.lab-panel) {
-      inset-block: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2)) auto;
-      inset-inline: max(var(--bt-space-2), env(safe-area-inset-left)) max(var(--bt-space-2), env(safe-area-inset-right));
-      inline-size: auto; block-size: var(--lab-sheet-size); padding: var(--bt-space-3);
-    }
-    :root:has(.lab-bar) :where(.lab-panel) {
-      inset-block-start: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2) + var(--lab-bar-size, 0px) + var(--bt-space-2));
-    }
+    :where(.lab-panel) { flex: none; align-self: stretch; inline-size: auto; block-size: var(--lab-sheet-size); padding: var(--bt-space-3); }
     :where(.lab-dots) { display: flex; }
     :where(.lab-dots li) { inline-size: var(--bt-space-5); block-size: var(--bt-space-5); }
     :where(.lab-step:not([data-state="now"])) { display: none; }

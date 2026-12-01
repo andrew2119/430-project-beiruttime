@@ -26,7 +26,7 @@ for (const row of ROWS) {
       const header = page.locator('.hx-head').first();
       await expect(page.locator('h1')).toHaveCount(1);
       await expect(header.locator('h1')).toBeVisible();
-      await expect(header.locator('.hx-lead')).toHaveCount(0);
+      await expect(header.locator('.hx-lead > :not(.bt-back-control)')).toHaveCount(0);
       const description = header.locator('.hx-count');
       if (await description.count()) {
         // The header can still be arriving: measure the description once it is on screen.

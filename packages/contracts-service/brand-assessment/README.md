@@ -8,6 +8,9 @@ The server resolves current identity, selected official business, technical scop
 qualified membership, capability, immutable five-option request, watch and assignment.
 The caller cannot supply these facts as authority. All provider calls have a bounded
 timeout. Missing authority is unavailable; mismatched authority is denied.
+A current member of the request's own brand, when the request has no linked watch or
+no chosen assessor yet, gets 409 awaiting_people instead of denied, so the page can say
+the request is waiting for its watch and people.
 
 Every command binds the fields in v1.py. A duplicate operation with different bytes
 conflicts. Identical retries return the retained result after current read authority

@@ -23,7 +23,7 @@ export type { RangeCalendarMessages } from './range-calendar';
 export { initialsOf } from './initials';
 export { Dialog, DialogTrigger, DialogClose, DialogContent, DialogTitle, DialogDescription } from './dialog';
 export { Sheet, SheetTrigger, SheetClose, SheetCloseX, SheetContent, SheetTitle, SheetDescription, SheetHeader, SheetHeading } from './sheet';
-export { DirectionProvider } from './direction';
+export { BidiReference, DirectionProvider } from './direction';
 export { Popover, PopoverTrigger, PopoverContent, PopoverSheet, PopoverSheetTrigger, PopoverSheetContent } from './popover';
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuLabel, DropdownMenuSeparator } from './dropdown-menu';
 export { Toaster, toast } from './toaster';

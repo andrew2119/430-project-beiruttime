@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({ locale: 'en', session: 'authenticated', data: null as unknown, denied: false, grants: ['brand'] }));
+const state = vi.hoisted(() => ({ locale: 'en', session: 'authenticated', data: null as unknown, denied: false, error: null as unknown, grants: ['brand'] }));
 vi.mock('@/shell/locale-context', () => ({ useLocale: () => state.locale }));
 vi.mock('@/shell/access-context', () => ({ useAccessContext: () => ({ fingerprint: 'scope-1' }) }));
 vi.mock('@/features/identity/session', () => ({ useSessionState: () => state.session,
   useSession: () => state.session === 'authenticated' ? { principal: { organization_grants: state.grants.map(organization_id => ({ organization_id, permissions: ['business.jobs.write'], roles: [] })) } } : null }));
-vi.mock('@/lib/page-speed/read', () => ({ usePageRead: () => ({ data: state.data, isError: state.denied, error: state.denied ? new ApiError(403, 'denied', '') : null, isLoading: false }) }));
+vi.mock('@/lib/page-speed/read', () => ({ usePageRead: () => ({ data: state.data, isError: state.denied || !!state.error, error: state.error ?? (state.denied ? new ApiError(403, 'denied', '') : null), isLoading: false }) }));
 vi.mock('@/features/brand-assessment/api', () => ({ assessmentRead: vi.fn(), submit: vi.fn(), lookupOperation: vi.fn(), jobsRead: vi.fn() }));
 import { ApiError } from '../../../../web/lib/api/client';
 import { AssessmentView, AssessmentForm, SavedAssessment, reconcileAssessment } from '../../../../web/features/brand-assessment/view';
@@ -104,6 +104,16 @@ describe('Assessment page', () => {
     expect(html).toContain('class="bt-assessment-scope"');
     for (const value of [...parts, limitations, basis, assessor]) expect(html).toContain(value);
   });
+  // Regression (inbox 173 A): staff opening a sent request with no linked watch or people saw a bare "Access denied".
+  it.each([['en', 'Waiting for the watch and people'], ['ar', 'بانتظار الساعة والأشخاص']] as const)(
+    'tells a brand member the request awaits its watch and people instead of denying access in %s', (locale, title) => {
+      state.locale = locale; state.error = new ApiError(409, 'awaiting_people', '');
+      const html = renderToStaticMarkup(<AssessmentForm organizationId="brand" initialSubject="request-1" embedded/>);
+      expect(html).toContain(title);
+      expect(html).not.toContain(words[locale].denied);
+      expect(html).not.toContain(words[locale].unavailable);
+      state.error = null;
+    });
   it('has complete parallel recovery and action text', () => {
     expect(Object.keys(words.en).sort()).toEqual(Object.keys(words.ar).sort());
     for (const text of Object.values(words.ar)) expect(text.trim().length).toBeGreaterThan(0);

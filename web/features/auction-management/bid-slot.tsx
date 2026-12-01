@@ -1,6 +1,7 @@
 'use client';
 import { labSignal } from '@/features/lab/signal';
 import { useEffect, useRef, useState } from 'react';
+import type { ComponentProps } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { WifiOff } from 'lucide-react';
 import { Button, ButtonLink, Card, CardHead, Checkbox, Facts, Input, isCommitEnter, NumberFlowLazy, State, StatusChip, Verbatim } from '@beirut-time/ui/foundation';
@@ -18,6 +19,12 @@ import { heldCopy } from './held';
 // and still open to bids or to a pending change; any other watch, including one with no auction
 // or whose auction ended, closed or was cancelled, is read once.
 const openModes:readonly (string|undefined)[]=[undefined,'bidding','first_bid_pending','listing_edit_pending','prebid_pending','prebid_reserved','cancellation_pending'];
+/** The lot's price as a rolling figure, its parts named so the styling stays readable. */
+function LotPrice({minor,currency,locale}:{minor:number;currency:string;locale:ComponentProps<typeof NumberFlowLazy>['locale']}) {
+  const figure=moneyFigure(minor,currency);
+  return <NumberFlowLazy value={figure.value} suffix={figure.suffix} format={figure.format} locale={locale}/>;
+}
+
 export const listingAuctionQuery=(resourceId?:string)=>({queryKey:['listing-auction',resourceId],enabled:!!resourceId,queryFn:({signal}:{signal:AbortSignal})=>readLots(resourceId,signal),retry:false as const,
   refetchInterval:(query:{state:{data?:Awaited<ReturnType<typeof readLots>>}})=>{const lot=query.state.data?.items?.[0];return lot&&(lot.status==='live'||lot.status==='scheduled')&&openModes.includes(lot.mode)?1000:false;}});
 
@@ -190,7 +197,7 @@ function BidView({resourceId,locale,session,sessionState}:Pick<SlotContext,'reso
       <Checkbox label={t.confirmFees} checked={reviewed} onCheckedChange={setReviewed}/></div>}
     <Button raised type="submit" disabled={pending||(!uncertain&&(!reviewed||!quote||lot.status!=='live'))}>{uncertain?t.retry:t.bid}</Button></form>;
   return <Card className="auction-feature auction-bid-panel"><CardHead title={t.bid} actions={<StatusChip hue={held?closed.hue:lot.status==='live'?'green':lot.status==='scheduled'?'blue':'neutral'}>{held?closed.status:t[lot.status]}</StatusChip>}/>
-    <div className="auction-price"><span>{t.current}</span><strong><NumberFlowLazy {...moneyFigure(lot.current_minor||lot.opening_minor,lot.currency)} locale={locale}/></strong><small>{t.next}: {money(lot.next_minimum_minor)}</small></div>
+    <div className="auction-price"><span>{t.current}</span><strong><LotPrice minor={lot.current_minor||lot.opening_minor} currency={lot.currency} locale={locale}/></strong><small>{t.next}: {money(lot.next_minimum_minor)}</small></div>
     <Facts items={facts}/>
     <details><summary>{t.rules}</summary><p>{timing}</p><p>{lot.reserve_set?t.reserveSet:t.reserveNone} · {t.extension}</p><p>{t.highValue} {money(lot.high_value_minor)}</p>
       <dl>{lot.increment_bands.map(b=><div key={b.from_minor}><dt>{t.bidStep}</dt><dd>{t.bidStepRule.replace('{amount}',money(b.from_minor)).replace('{step}',money(b.step_minor))}</dd></div>)}</dl></details>

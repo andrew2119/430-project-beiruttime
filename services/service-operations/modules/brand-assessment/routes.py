@@ -9,7 +9,8 @@ from .dependencies import assessment_store, peer_service, request_facts, scoped_
 
 UNAVAILABLE = (asyncpg.exceptions.LockNotAvailableError, asyncpg.exceptions.QueryCanceledError, TimeoutError)
 # The service's own closed outcome codes travel in the platform error envelope, so a client can tell stale from claimed.
-MESSAGES = {'unavailable': 'The assessment cannot be checked right now.', 'denied': 'This assessment is not available to you.'}
+MESSAGES = {'unavailable': 'The assessment cannot be checked right now.', 'denied': 'This assessment is not available to you.',
+            'awaiting_people': 'This request has no linked watch or chosen people yet, so it cannot be assessed.'}
 CONFLICT = 'The assessment changed or cannot take this step now.'
 
 

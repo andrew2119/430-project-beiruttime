@@ -108,6 +108,14 @@ async function openTools(page:Page){
  await expect(page.locator('.lab-bar'),'the Lab tools bar shows').toBeVisible();
 }
 
+/** How many pixels of the open panel lie over the open tools bar: the panel must end where the bar begins. */
+function panelOverBar(page:Page){
+ return page.evaluate(()=>{
+  const panel=document.querySelector('.lab-panel')!.getBoundingClientRect(),bar=document.querySelector('.lab-bar')!.getBoundingClientRect();
+  return Math.max(0,Math.min(panel.right,bar.right)-Math.max(panel.left,bar.left))*Math.max(0,Math.min(panel.bottom,bar.bottom)-Math.max(panel.top,bar.top));
+ });
+}
+
 /** Every Lab button that is not whole inside the screen or that something else lies over: the
  * point at its middle must belong to the button itself. */
 function hiddenButtons(page:Page){
@@ -179,6 +187,7 @@ for(const locale of ['en','ar'] as const)for(const width of WIDTHS){
    await shot('open-with-panel');
    expect.soft(await frames(page),'and the site still keeps its size with the panel and the tools open').toEqual(closed);
    expect.soft(await hiddenButtons(page),'every Lab button is still whole, in view and on top').toEqual([]);
+   expect.soft(await panelOverBar(page),'the panel and the tools bar never lie over each other').toBe(0);
    await page.locator('.lab-bar .lab-close').click();
    await expect(page.locator('.lab-bar'),'the X closes the Lab tools').toHaveCount(0);
    expect(await frames(page),'and closing the tools leaves the site as it was').toEqual(closed);

@@ -33,20 +33,20 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   const write = (file, source) => {mkdirSync(dirname(join(directory,file)), {recursive:true}); writeFileSync(join(directory,file), source);};
   try {
-    const file = 'web/shell/pwa.tsx', source = git('show', `HEAD:${file}`);
+    const file = 'web/shell/primitives.tsx', source = git('show', `HEAD:${file}`);
     write(file, source);
     assert.equal(census(directory)[file].counts['bt-control-detour'] ?? 0, 0);
     write(file, source + '\n/* changed */');
     assert.ok(census(directory)[file].counts['bt-control-detour']);
-    write('web/features/review/pwa.tsx', source);
-    assert.ok(census(directory)['web/features/review/pwa.tsx'].counts['bt-control-detour']);
+    write('web/features/review/primitives.tsx', source);
+    assert.ok(census(directory)['web/features/review/primitives.tsx'].counts['bt-control-detour']);
     write(file, source.replace("'@beirut-time/ui'", "'@beirut-time/ui/foundation'"));
     assert.equal(census(directory)[file].counts['bt-control-detour'] ?? 0, 0);
   } finally {rmSync(directory, {recursive:true, force:true});}
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/auth.css', 'web/styles/foundation.css', 'packages/ui/src/index.tsx', 'web/styles/base.css', 'web/styles/controls.css', 'web/styles/ar.css', 'web/styles/faces.css', 'web/styles/mobile.css', 'web/styles/motion.css', 'web/styles/page-header.css', 'web/styles/settings.css', 'web/styles/shell.css', 'web/styles/ui.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/checkbox.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/input.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/radio.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
+const RELEASED = ['web/styles/auth.css', 'web/styles/foundation.css', 'packages/ui/src/index.tsx', 'web/styles/base.css', 'web/styles/controls.css', 'web/styles/ar.css', 'web/styles/faces.css', 'web/styles/mobile.css', 'web/styles/motion.css', 'web/styles/page-header.css', 'web/styles/patterns.css', 'web/styles/settings.css', 'web/styles/shell.css', 'web/styles/ui.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/checkbox.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/input.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/radio.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
 // Sources deleted outright; each leaves the list together with its file.
 const REMOVED = ['web/styles/sidebar.css', 'web/styles/tabs.css', 'packages/ui/src/header-tabs.tsx', 'packages/ui/src/segmented.tsx', 'packages/ui/src/segmented-thumb.tsx'];
 const GONE = [...RELEASED, ...REMOVED];
@@ -61,7 +61,7 @@ test('legacy components and styles keep exact reviewed bytes across the single m
   const paths = treeAt('main').filter(file => legacy.has(file) && !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...GONE].includes(file));
   assert.deepEqual(Object.keys(inventory), paths);
   for (const file of paths) {
-    assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
+    assert.equal(inventory[file], hashSource(readFileSync(join(ROOT, file), 'utf8')), file);
   }
   const original = JSON.parse(git('show',`${CLEANUP_FOUNDATION}:${LEGACY_UI_INVENTORY}`));
   assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !GONE.includes(file)));

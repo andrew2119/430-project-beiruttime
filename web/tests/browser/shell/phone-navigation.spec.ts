@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { TOUCH_TARGET, TOUCH_EPSILON, undersizedTargets } from '../helpers/touch-targets';
 import { textBreaks, describeBreaks } from '../helpers/bounded-boxes';
+import { settleAtRest } from '../visual/at-rest';
 
 /**
  * On a phone the dock and the drawer are the rail's collapsed state.
@@ -125,13 +126,13 @@ for (const locale of ['en', 'ar'] as const) {
 
     test('the keyboard hides the dock only while text entry shrinks the visual viewport', async ({ page }) => {
       await phone(page, `/${locale}/watches`);
+      // The watch list streams in after the page loads; the probe field goes in once it has come to rest, so the reveal cannot take its focus.
+      await settleAtRest(page);
       const dock = page.getByRole('navigation', { name: t.dock, exact: true });
       await expect(dock).toBeVisible();
+      // The page's own search field: a field planted into the page can be swept away when the page renders again.
+      await page.locator('main input[enterkeyhint="search"]').focus();
       await page.evaluate(() => {
-        const field = document.createElement('input');
-        field.setAttribute('aria-label', 'probe');
-        document.querySelector('main')!.prepend(field);
-        field.focus();
         Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => innerHeight * 0.5 });
         visualViewport!.dispatchEvent(new Event('resize'));
       });
@@ -146,16 +147,24 @@ for (const locale of ['en', 'ar'] as const) {
   });
 }
 
+/** Sets the window's size and waits for the page to hear it. A page learns of a new size (its resize
+ * and media-query listeners run) only when it next draws, and Safari's engine on a busy machine can go
+ * seconds without drawing; waiting for one drawn frame waits for exactly that. */
+async function resizeTo(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => done())));
+}
+
 test('the shell switches between rail and dock at 850px and an open drawer closes on widening', async ({ page }) => {
   await page.setViewportSize({ width: 851, height: 900 });
   await page.goto('/en/watches');
   await expect(page.locator('.bt-shell-rail')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open navigation' })).toBeHidden();
-  await page.setViewportSize({ width: 850, height: 900 });
+  await resizeTo(page, 850, 900);
   await page.getByRole('button', { name: 'Open navigation' }).click();
   const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true });
   await expect(drawer).toBeVisible();
-  await page.setViewportSize({ width: 851, height: 900 });
+  await resizeTo(page, 851, 900);
   await expect(drawer).toHaveCount(0);
   await expect(page.locator('.bt-shell-rail')).toBeVisible();
   await expect(page.locator('.bt-shell-dock')).toBeHidden();

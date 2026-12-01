@@ -91,8 +91,9 @@ async function comeBack(page:Page) {
 async function reconnect(page:Page) {
   const asked=(request:Request)=>request.method()==='GET'&&new URL(request.url()).pathname===`${api}/identity/v1/two-factor`;
   for(let reading=0;reading<2;reading++)await expect(async()=>{
-    await Promise.all([page.waitForRequest(asked,{timeout:500}),
-      page.evaluate(()=>{window.dispatchEvent(new Event('offline'));window.dispatchEvent(new Event('online'));})]);
+    // The page reads the browser's own online flag (PR 426), so the connection really drops and returns.
+    await page.context().setOffline(true);
+    await Promise.all([page.waitForRequest(asked,{timeout:500}),page.context().setOffline(false)]);
   }).toPass();
 }
 
