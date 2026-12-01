@@ -54,11 +54,18 @@ test('a language-only change keeps focus on the language row and the scroll wher
   const before = await page.locator('main').evaluate(node => node.scrollTop);
   const language = page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' });
   await language.focus();
+  // The page takes the old scroll back once the new language has settled in (LOCALE_SETTLED in
+  // web/shell/locale-change.ts), which a busy machine can hold back past the address change.
+  await page.evaluate(() => {
+    const view = window as Window & { languageSettled?: boolean };
+    view.addEventListener('bt:locale-settled', event => { if ((event as CustomEvent<string>).detail === 'ar') view.languageSettled = true; });
+  });
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/ar\/watches$/);
   await expect(page.locator('main h1')).not.toBeFocused();
   const row = page.locator('.bt-shell-rail').getByRole('button', { name: 'English' });
   await expect(row).toBeFocused();
+  await page.waitForFunction(() => (window as Window & { languageSettled?: boolean }).languageSettled === true);
   // The new language's page may be shorter, so it keeps the old scroll as far as it can reach.
   const after = await page.locator('main').evaluate(node => ({ top: node.scrollTop, reach: node.scrollHeight - node.clientHeight }));
   expect(after.top).toBeCloseTo(Math.min(before, after.reach), -1);
