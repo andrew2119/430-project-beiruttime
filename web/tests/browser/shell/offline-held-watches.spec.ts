@@ -41,9 +41,10 @@ const fetchedAhead = (page: Page, path: string) => page.waitForResponse((respons
 /**
  * Opens a page and holds one watch page linked from it. A watch page is a page per watch: the app may ask for it as
  * soon as its link is on screen, or when a pointer rests on the link, and an ask still streaming when the connection
- * drops holds nothing. The app asks for a page once per few minutes, so an early ask that was cut short (the card
- * under the link redrew) is not repeated by the pointer rest; the page is then opened afresh and the ask tried again.
- * Resolves with the link once every ask has ended and at least one arrived whole; a failure names each ask's end.
+ * drops holds nothing. Next stops reading an ask itself once it has the part of the page it keeps, which the browser
+ * reports as aborted, so an ask counts as ended whether it arrived whole or Next cut it. Resolves with the link once
+ * the page was asked for and every ask has ended; if it was never asked for, the page is opened afresh, up to three
+ * times. A failure names each ask's end.
  */
 async function holdWatchPage(page: Page, path: string, open: () => Promise<Locator>) {
   const mine = (request: Request) => !!request.headers()['rsc'] && new URL(request.url()).pathname === path;
@@ -58,7 +59,7 @@ async function holdWatchPage(page: Page, path: string, open: () => Promise<Locat
     page.on('request', asked); page.on('requestfinished', whole); page.on('requestfailed', cut);
     const held = () => {
       const ends = [...asks.values()];
-      return ends.some((end) => end.endsWith('whole')) && !ends.some((end) => end.endsWith('asked'));
+      return ends.length > 0 && !ends.some((end) => end.endsWith('asked'));
     };
     const settled = async (until: number) => {
       while (Date.now() < until) { if (held()) return true; await page.waitForTimeout(100); }
@@ -68,7 +69,7 @@ async function holdWatchPage(page: Page, path: string, open: () => Promise<Locat
       const link = await open();
       await link.hover();
       if (await settled(Date.now() + 10_000)) {
-        // Still held half a second later: no new ask started in between, or the one that did has ended whole.
+        // Still held half a second later: no new ask started in between, or the one that did has ended.
         await page.waitForTimeout(500);
         if (await settled(Date.now() + 10_000)) return link;
       }
