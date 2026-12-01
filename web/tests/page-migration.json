@@ -62,7 +62,6 @@
       {"file":"web/app/(business)/business/review-history/page.tsx","sha256":"82dea774a25c79823eedab837e44194577cb904759dba8b864874a835ec132e7","view":"web/features/business/review-history.tsx","viewSha256":"4f557a3849deee8a521f7551b3841e8b780d636d1a0edad02c6b9e35562c0065"},
       {"file":"web/app/(passports)/passports/[passport_id]/page.tsx","sha256":"af473c75fef7164a901970e0abd476ebccf6619d5c668a7540ee54055e32c9c6","view":"web/features/passports/view.tsx","viewSha256":"b2727a6cdd2f308a313599cbf2e28518208c646373ef363e0cdae26a18aee2b8"},
       {"file":"web/app/(payout-recipients)/seller/payout-recipient/page.tsx","sha256":"5bab7c992f91dabf6369e816e3880d438ea2f429a3640713ef4080d72073c3d5","view":"web/features/payout-recipients/page.tsx","viewSha256":"b13764828200bb8235b3eb93271ab683d436dc38b487d24b6cb7c416baa465bc"},
-      {"file":"web/app/(private-seller)/seller/verification/page.tsx","sha256":"1cf4f1f34fbbb4c4fa8e10323078749b6c7f0336f38285c8c3a2443b9504426b","view":"web/features/identity/seller-view.tsx","viewSha256":"6de6260e690c70bd4de81dbd72ae9c80e125f481ada42596dca9a27883e445af"},
       {"file":"web/app/(verification)/operations/verification/page.tsx","sha256":"f6d34df2b1563d9914ab83194fe53aea22fd71e9a1806ad60a9920a3b599b9c4","view":"web/features/business/verification.tsx","viewSha256":"d40658dee888d5b32b2163a63ccbd45ed7a9fc98fb58e6b82e152481a66697f2"}
     ]
   }
