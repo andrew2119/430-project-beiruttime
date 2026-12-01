@@ -136,6 +136,7 @@ export const SHARED_COMPONENTS = [
   {name:'Fold', from, doc, recipes:['bt-fold']},
   {name:'GrowingList', from, doc, recipes:['bt-growing-list']},
   {name:'Segmented', from, doc, recipes:['bt-segmented', 'bt-segment']},
+  {name:'RangeCalendar', from, doc, recipes:['bt-calendar']},
 ];
 
 /** The type an element has when none is written: the HTML default. A type that is written but

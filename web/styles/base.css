@@ -5,6 +5,8 @@
    ========================================================================== */
 
 @layer base {
+  /* The browser's tap flash is off once, for everything: every control draws its own pressed state. */
+  html, *, ::before, ::after { -webkit-tap-highlight-color: transparent; }
   body {
     background: var(--background);
     color: var(--foreground);
