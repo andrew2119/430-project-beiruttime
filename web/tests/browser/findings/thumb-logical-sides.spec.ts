@@ -38,11 +38,13 @@ for(const locale of ['en','ar'] as const){
         await expect.poll(()=>gap(row)).toBeLessThan(1.5);
       }
       // The thumb hangs from the inline-start side: the right side in Arabic, the left in English.
+      // A glide between options of different widths scales it from that same side, so it never grows from the far edge.
       const anchored=await row.evaluate(node=>{
         const thumb=node.querySelector<HTMLElement>('.bt-segment-thumb')!,style=getComputedStyle(thumb);
-        return {direction:style.direction,start:style.insetInlineStart};
+        const origin=Number.parseFloat(style.transformOrigin.split(' ')[0]);
+        return {direction:style.direction,start:style.insetInlineStart,origin:Math.round(origin-(style.direction==='rtl'?thumb.offsetWidth:0))};
       });
-      expect(anchored).toEqual({direction:locale==='ar'?'rtl':'ltr',start:'0px'});
+      expect(anchored).toEqual({direction:locale==='ar'?'rtl':'ltr',start:'0px',origin:0});
     });
   });
 }
