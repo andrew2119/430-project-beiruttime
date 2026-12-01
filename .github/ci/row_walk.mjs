@@ -1225,7 +1225,7 @@ if (LANDING === 'D125') await journey('L', 'customize-guest', async (page, all) 
         const box = h ? (h.closest('section, article, aside') || h.parentElement.parentElement) : null;
         const text = box ? box.innerText.replace(/\s+/g, ' ').trim() : null;
         const main = (document.querySelector('main') || document.body).innerText.replace(/\s+/g, ' ');
-        const label = [...document.querySelectorAll('main *')].find((n) => n.children.length === 0 && /^(Price change|فرق السعر)$/.test(n.innerText.trim()));
+        const label = [...document.querySelectorAll('main *')].find((n) => n.children.length === 0 && /^(Price change|فرق السعر)$/.test((n.textContent || '').trim()));
         const totals = label ? [label.parentElement.innerText.replace(/\s+/g, ' ').trim().slice(0, 80)] : [];
         const w3 = document.querySelector('.bt-watch3d');
         return {design: text ? text.slice(0, 900) : null, totals: totals.slice(0, 6),
