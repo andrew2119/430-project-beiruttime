@@ -623,29 +623,32 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
     if (!ts.isPropertyAssignment(part) || propertyName(part.name) !== 'backgroundColor') return false;
     const value = unwrap(part.initializer);
     if (!value || !ts.isIdentifier(value)) return false;
+    // Returns the tested argument node, so its one mention can be allowed below.
     const strictHex = condition => {
       const test = unwrap(condition);
       if (test && ts.isBinaryExpression(test) && test.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return strictHex(test.left) || strictHex(test.right);
       return !!test && ts.isCallExpression(test) && ts.isPropertyAccessExpression(test.expression) && test.expression.name.text === 'test'
         && test.expression.expression.kind === ts.SyntaxKind.RegularExpressionLiteral && test.expression.expression.getText(tree) === '/^#[0-9a-f]{6}$/i'
-        && test.arguments.length === 1 && ts.isIdentifier(unwrap(test.arguments[0])) && unwrap(test.arguments[0]).text === value.text;
+        && test.arguments.length === 1 && ts.isIdentifier(unwrap(test.arguments[0])) && unwrap(test.arguments[0]).text === value.text && unwrap(test.arguments[0]);
     };
-    let child = node, guarded = false, owner;
+    let child = node, guarded = null, owner;
     for (let scope = node.parent; scope; child = scope, scope = scope.parent) {
-      if (!guarded && ts.isConditionalExpression(scope) && scope.whenTrue === child && strictHex(scope.condition)) guarded = true;
+      if (!guarded && ts.isConditionalExpression(scope) && scope.whenTrue === child) guarded = strictHex(scope.condition) || null;
       if (ts.isFunctionLike(scope)) { owner = scope; break; }
     }
     if (!guarded || !owner) return false;
-    // The value is the part's own parameter and nothing in the part rebinds it.
+    // The value is the part's own parameter, and the body names it only as the
+    // one tested argument and the one painted value. Any other
+    // mention (an assignment of any shape, a loop target, an update, a nested
+    // function) could change what is painted after the test, so it is refused.
     const named = owner.parameters.some(parameter => ts.isObjectBindingPattern(parameter.name) && parameter.name.elements.some(item => !item.dotDotDotToken && ts.isIdentifier(item.name) && item.name.text === value.text));
-    let rebound = false;
+    let stray = false;
     const scan = inner => {
-      if (ts.isBinaryExpression(inner) && inner.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && inner.operatorToken.kind <= ts.SyntaxKind.LastAssignment && ts.isIdentifier(unwrap(inner.left)) && unwrap(inner.left).text === value.text) rebound = true;
-      if (ts.isVariableDeclaration(inner) && ts.isIdentifier(inner.name) && inner.name.text === value.text) rebound = true;
+      if (ts.isIdentifier(inner) && inner.text === value.text && inner !== value && inner !== guarded) stray = true;
       ts.forEachChild(inner, scan);
     };
     if (owner.body) scan(owner.body);
-    return named && !rebound;
+    return named && !stray;
   }
   function rendered(raw, kind, env = {}, seen = new Set()) {
     const node = unwrap(raw);
