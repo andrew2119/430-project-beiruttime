@@ -45,7 +45,7 @@ const draft = {
   },
 };
 
-const request = {
+const privateRequest = {
   id: REQUEST, revision: 1, updated_at: '2026-11-28T09:00:00Z', status: 'draft', approved: false, payment_authority: false, submitted_request_id: null,
   configuration_id: null, configuration_revision: null, brand_id: BRAND, kind: 'customization', watch_context: 'undecided', watch_reference: '',
   scope_intent: 'Engrave the case back.', notes: '', options: {},
@@ -66,9 +66,9 @@ async function serve(page: Page, { signedIn, listingsDown = false }: Answers) {
     if (signedIn && request.method() === 'PUT' && where === `${BASE}/${LISTING}`) return new Promise<void>(() => {});
     if (signedIn && where === `${BASE}/${LISTING}`) return reply(draft);
     if (signedIn && where === `${BASE}/${LISTING}/media`) return reply({ items: [] });
-    if (signedIn && where === DRAFTS) return reply({ items: [request], total: 1, next_cursor: null });
-    if (signedIn && where === `${DRAFTS}/${REQUEST}`) return reply(request);
-    if (signedIn && where === `${DRAFTS}/${REQUEST}/readiness`) return reply({ draft: request, brand: { status: 'available' }, options: { status: 'available', data: { items: [] } }, intake: { status: 'unavailable' }, sections: {} });
+    if (signedIn && where === DRAFTS) return reply({ items: [privateRequest], total: 1, next_cursor: null });
+    if (signedIn && where === `${DRAFTS}/${REQUEST}`) return reply(privateRequest);
+    if (signedIn && where === `${DRAFTS}/${REQUEST}/readiness`) return reply({ draft: privateRequest, brand: { status: 'available' }, options: { status: 'available', data: { items: [] } }, intake: { status: 'unavailable' }, sections: {} });
     if (signedIn && where === `${API}/catalog/v1/request-draft-catalogue`) return reply({ status: 'available', data: { items: [{ id: BRAND, name: 'Atelier Cedar' }], next_after: null } });
     return reply({ error: { code: 'unavailable', request_id: 'older-parts' } }, 404);
   });
@@ -113,7 +113,7 @@ test('the older text area on the private request form types within its limits', 
     try {
       await page.goto(`/${locale}/custom-requests?draft=${REQUEST}`);
       const scope = page.locator('main').getByRole('textbox', { name: copy.scope, exact: true });
-      await expect(scope).toHaveValue(request.scope_intent);
+      await expect(scope).toHaveValue(privateRequest.scope_intent);
       await expect(scope).toHaveAttribute('maxlength', '1000');
       await expect(scope).toHaveClass(/\bui-textarea\b/);
       await scope.fill('Engrave the case back with our initials.');
