@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ComponentProps, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
+import { useId, type ChangeEventHandler, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '../utils';
 
@@ -43,9 +43,11 @@ export type InputProps = FieldProps & {
 export function Input({id: supplied, label, hint, error, disabled, required, className, dir, value, defaultValue, onValueChange, name, type = 'text', inputMode, placeholder, autoComplete, readOnly, min, max, step, maxLength, ref, onKeyDown, identifier, enterKeyHint}: InputProps) {
   const generated = useId(), id = supplied ?? generated;
   const side = dir ?? (TYPED_TEXT.has(type) ? 'auto' : undefined);
+  const keys: {enterKeyHint?:EnterKeyHint; autoCapitalize?:string; autoCorrect?:string; spellCheck?:boolean} = typedKeyboard(type, identifier, enterKeyHint);
   return <Field id={id} label={label} hint={hint} error={error} className={className}>
     <input ref={ref} id={id} name={name} type={type} dir={side} value={value} defaultValue={defaultValue} onChange={event => onValueChange?.(event.currentTarget.value)}
-      inputMode={inputMode} placeholder={emptyPlaceholder(side, placeholder)} autoComplete={autoComplete} {...typedKeyboard(type, identifier, enterKeyHint)}
+      inputMode={inputMode} placeholder={emptyPlaceholder(side, placeholder)} autoComplete={autoComplete} enterKeyHint={keys.enterKeyHint}
+      autoCapitalize={keys.autoCapitalize} autoCorrect={keys.autoCorrect} spellCheck={keys.spellCheck}
       disabled={disabled} required={required} readOnly={readOnly} min={min} max={max} step={step} maxLength={maxLength} onKeyDown={onKeyDown}
       aria-invalid={error ? true : undefined} aria-describedby={description(id, hint, error)} className="bt-input" />
   </Field>;
@@ -66,9 +68,15 @@ type CheckKind = 'checkbox'|'radio'|'switch';
 /** The one drawn box: the native input covers it invisibly and stays the control, the box fills
  * and the tick settles in when it is chosen. A checkbox and a radio draw the same box and tick;
  * a switch draws its track. `compact` draws only the box, for a row whose own label is the target. */
-export function CheckBox({kind, compact = false, ...input}: Omit<ComponentProps<'input'>, 'type'|'role'|'className'> & {kind:CheckKind; compact?:boolean}) {
+export type CheckBoxProps = {kind:CheckKind; compact?:boolean; id?:string; name?:string; value?:string; checked?:boolean; defaultChecked?:boolean;
+  onChange?:ChangeEventHandler<HTMLInputElement>; disabled?:boolean; required?:boolean; readOnly?:boolean;
+  'aria-label'?:string; 'aria-describedby'?:string; 'aria-invalid'?:boolean};
+export function CheckBox({kind, compact = false, id, name, value, checked, defaultChecked, onChange, disabled, required, readOnly,
+  'aria-label': label, 'aria-describedby': describedBy, 'aria-invalid': invalid}: CheckBoxProps) {
   return <span className="bt-check-control" data-kind={kind} data-compact={compact ? '' : undefined}>
-    <input type={kind === 'radio' ? 'radio' : 'checkbox'} role={kind === 'switch' ? 'switch' : undefined} className="bt-check" {...input}/>
+    <input type={kind === 'radio' ? 'radio' : 'checkbox'} role={kind === 'switch' ? 'switch' : undefined} className="bt-check"
+      id={id} name={name} value={value} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={disabled} required={required}
+      readOnly={readOnly} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid}/>
     <span className="bt-check-drawing" aria-hidden="true">{kind !== 'switch' && <Check className="bt-check-glyph" strokeWidth={3}/>}</span>
   </span>;
 }
