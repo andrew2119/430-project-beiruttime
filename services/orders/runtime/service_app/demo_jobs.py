@@ -16,8 +16,8 @@ order with the watch received and a simulated payment held, so the brand's staff
 BT_DEMO_JOBS_STAFF_ID is then the brand's sample staff account.
 
 Each job is bound to a quote id that Pricing must hold, or its buyer cannot read the agreed work and its
-warranty. For the business's pair, run `python -m service_app.demo_quotes` on the demonstration Pricing
-service with the same round and staff account.
+warranty. Run `python -m service_app.demo_quotes` on the demonstration Pricing service with the same round
+and staff account, and `--brand` for the brand's job.
 """
 import argparse
 import asyncio
