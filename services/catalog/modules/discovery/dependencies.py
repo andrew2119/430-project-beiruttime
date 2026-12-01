@@ -87,16 +87,23 @@ async def request_model(client, path, model, *, params=None, request_id=None):
 
 # Readers that ask a peer the same question at the same moment share one call. Only a call still in
 # flight is joined; a finished answer is never reused, so every page sees current authority.
+# A shared call carries the first reader's request reference, so the peer logs only that one.
 _in_flight = {}
+
+
+def _forget(key, call):
+    # An ended call leaves the list only if it is still the one listed, never a newer call.
+    if _in_flight.get(key) is call:
+        del _in_flight[key]
 
 
 async def shared_model(client, path, model, *, request_id=None):
     if client is None:return None
     key=(client,path)
     call=_in_flight.get(key)
-    if call is None:
+    if call is None or call.done():
         call=_in_flight[key]=asyncio.ensure_future(request_model(client,path,model,request_id=request_id))
-        call.add_done_callback(lambda _:_in_flight.pop(key,None))
+        call.add_done_callback(lambda done:_forget(key,done))
     # One reader giving up never cancels the call the others are waiting on.
     return await asyncio.shield(call)
 
