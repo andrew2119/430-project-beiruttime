@@ -223,7 +223,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'buyer-sends-brand-request',
     title: { en: 'Send the personal order to the brand', ar: 'أرسل الطلب الشخصي إلى العلامة التجارية' },
-    line: { en: 'As the buyer, open your custom requests. Press Give private consent for this request, choose a made-up text file that starts with DEMO: and press Agree. Back on the request, press Review your choices, then Send the reviewed request. Under Link your watch, choose a watch you bought here and press Link this watch. You should see Submitted for assessment and Linked.', ar: 'بصفتك المشتري، افتح طلباتك الخاصة. اضغط «امنح موافقتك الخاصة لهذا الطلب»، واختر ملفًا نصيًا مختلَقًا يبدأ بـ DEMO: ثم اضغط «أوافق». بعد العودة إلى الطلب اضغط «مراجعة اختياراتك» ثم «إرسال الطلب بعد مراجعته». وتحت «اربط ساعتك» اختر ساعة اشتريتها هنا واضغط «اربط هذه الساعة». سترى «تم الإرسال للمراجعة» و«تم الربط».' },
+    line: { en: 'As the buyer, open your custom requests. Under Resume draft, press Sample watch for the Lab walk to open your saved draft. Press Give private consent for this request, choose a made-up text file that starts with DEMO: and press Agree. Back on the request, press Review your choices, then Send the reviewed request. Under Link your watch, choose a watch you bought here and press Link this watch. You should see Submitted for assessment and Linked.', ar: 'بصفتك المشتري، افتح طلباتك الخاصة. تحت «استئناف المسودة» اضغط «Sample watch for the Lab walk» لتفتح مسودتك المحفوظة. اضغط «امنح موافقتك الخاصة لهذا الطلب»، واختر ملفًا نصيًا مختلَقًا يبدأ بـ DEMO: ثم اضغط «أوافق». بعد العودة إلى الطلب اضغط «مراجعة اختياراتك» ثم «إرسال الطلب بعد مراجعته». وتحت «اربط ساعتك» اختر ساعة اشتريتها هنا واضغط «اربط هذه الساعة». سترى «تم الإرسال للمراجعة» و«تم الربط».' },
     sample: buyer,
     path: '/custom-requests',
     done: { kind: 'route', path: '/custom-requests' },
@@ -255,7 +255,7 @@ export const tourSteps: readonly LabStep[] = [
   {
     id: 'buyer-accepts-brand-quote',
     title: { en: 'Accept the brand quote', ar: 'اقبل عرض سعر العلامة التجارية' },
-    line: { en: 'As the buyer, open Brand quotes with Acting as set to Personal. On the brand’s quote, tick I accept only these selected current lines, the exact total and the displayed terms, and the assessment fee box if it shows, then press Accept exact lines and terms. You should see Accepted.', ar: 'بصفتك المشتري، افتح «عروض العلامة» مع «التصرف باسم» على «شخصي». على عرض سعر العلامة التجارية علّم «أقبل هذه البنود الحالية المختارة فقط والمجموع الدقيق والشروط المعروضة.»، وخانة رسم الفحص إن ظهرت، ثم اضغط «قبول البنود والشروط الدقيقة». سترى «مقبول».' },
+    line: { en: 'As the buyer, open Brand quotes. On the brand’s quote, tick I accept only these selected current lines, the exact total and the displayed terms, and the assessment fee box if it shows, then press Accept exact lines and terms. You should see Accepted.', ar: 'بصفتك المشتري، افتح «عروض العلامة». على عرض سعر العلامة التجارية علّم «أقبل هذه البنود الحالية المختارة فقط والمجموع الدقيق والشروط المعروضة.»، وخانة رسم الفحص إن ظهرت، ثم اضغط «قبول البنود والشروط الدقيقة». سترى «مقبول».' },
     sample: buyer,
     path: '/brand-quotes',
     done: { kind: 'route', path: '/brand-quotes' },
