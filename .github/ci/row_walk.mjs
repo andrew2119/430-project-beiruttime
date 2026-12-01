@@ -812,8 +812,8 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L477';
-const CUSTOMIZE = true;
+const LANDING = 'D125';
+const CUSTOMIZE = false;
 const BASE = LANDING.startsWith('D') ? DEMO : origin;
 const RELOOK = ['L5103', 'L435', 'L450'].includes(LANDING);
 const LPAGES = ['D098', 'D410', 'D125'].includes(LANDING) ? [] : LANDING === 'L455' ? [['ended', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9'], ['watches', '/watches'], ['buying', '/buying']] : LANDING === 'L384' ? [['watches', '/watches'], ['watch', null], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['help', '/help']] : LANDING === 'L436' ? [['watches', '/watches'], ['watch', null], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['policy', '/auction-policy']] : LANDING === 'D447' ? [['buyer-auction', '/buyer/auctions/5c3ae5cd-b77e-47e1-bda7-0591203857aa'], ['buyer', '/buyer']] : LANDING === 'L447' ? [['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['buyer-auction1', '/buyer/auctions/e87347a1-1c58-4524-8899-0c279f54c308'], ['buyer', '/buyer']] : LANDING === 'L110' ? [['home', ''], ['watches', '/watches'], ['watch', null], ['account', '/account'], ['help', '/help'], ['customize', '/customize']] : LANDING === 'D473' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['help', '/help'], ['watch', null]] : ['L421', 'L482', 'L477'].includes(LANDING) ? [['watches', '/watches'], ['watch', null]] : LANDING === 'L485' ? [['watches', '/watches'], ['watch', null], ['prices', '/prices']] : ['L442', 'L484'].includes(LANDING) ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L393' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
@@ -1283,9 +1283,12 @@ if (LANDING === 'D125' || CUSTOMIZE) await journey('L', 'customize-guest', async
     }
     // 2: a Finishing change moves the 3D watch too.
     await openTab(/Finishing|التشطيب|اللمسة/, 3);
+    const part = page.locator('main button, main [role=tab]').filter({visible: true}).filter({hasText: /^\s*(Finishing|التشطيب)\s*$/}).last();
+    facts.finishPart = await part.count();
+    if (facts.finishPart) { await part.click({timeout: 4000}).catch(() => {}); await page.waitForTimeout(900); }
     facts.finishOptions = await options();
     facts.finish = [];
-    for (let i = 0; i < Math.min(2, facts.finishOptions.length); i++) {
+    for (let i = 0; i < Math.min(3, facts.finishOptions.length); i++) {
         const one = await choose(i);
         Object.assign(one, await design());
         const now = await look();
@@ -1305,6 +1308,10 @@ if (LANDING === 'D125' || CUSTOMIZE) await journey('L', 'customize-guest', async
         const toggle = page.locator('main button, main [role=switch], main label').filter({hasText: /Engrav|نقش|حفر/}).first();
         if (await toggle.count()) { facts.engraving.toggle = clip(await toggle.innerText(), 60); await toggle.click().catch(() => {}); await page.waitForTimeout(900); }
     }
+    if (!(await findField().count())) {
+        const casePart = page.locator('main button, main [role=tab]').filter({visible: true}).filter({hasText: /^\s*(Case|العلبة)\s*$/}).last();
+        if (await casePart.count()) { await casePart.click().catch(() => {}); await page.waitForTimeout(900); }
+    }
     const field = findField().first();
     facts.engraving.found = await field.count() > 0;
     if (facts.engraving.found) {
@@ -1323,17 +1330,24 @@ if (LANDING === 'D125' || CUSTOMIZE) await journey('L', 'customize-guest', async
         // Turn the watch to its back to see the engraving.
         const back = page.locator('main button').filter({hasText: /back|الخلف|الظهر/i}).first();
         if (await back.count()) { facts.engraving.backButton = clip(await back.innerText(), 60); await back.click().catch(() => {}); await page.waitForTimeout(1500); }
-        else { await view.focus().catch(() => {}); for (let i = 0; i < 48; i++) await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(1500); }
+        await view.focus().catch(() => {});
+        for (const step of [12, 24, 36, 48]) {
+            for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
+            await page.waitForTimeout(1500);
+            await view.screenshot({path: join(out, `shots/L-d125-turn-${step}.jpg`), type: 'jpeg', quality: 85}).then(() => rows.L.shots.push(`shots/L-d125-turn-${step}.jpg`)).catch(() => {});
+        }
         facts.engraving.backView = await design();
-        await view.screenshot({path: join(out, 'shots/L-d125-caseback.jpg'), type: 'jpeg', quality: 85}).catch(() => {});
         await picture(page, 'L', tag('caseback'), {screen: true});
     }
     // 4: Lab steps 15 and 16, the wording only (the step buttons stay off without the kit link).
+    const showHow = page.locator('button').filter({visible: true}).filter({hasText: /Show how to try it|اعرض خطوات التجربة|أظهر خطوات التجربة|خطوات التجربة/}).first();
+    facts.showHow = await showHow.count() ? clip(await showHow.innerText(), 60) : null;
+    if (facts.showHow) { await showHow.click().catch(() => {}); await page.waitForTimeout(900); }
     const launcher = page.locator('.lab-launcher').first();
     if (!(await page.locator('.lab-panel').first().isVisible().catch(() => false)) && await launcher.isVisible().catch(() => false)) { await launcher.click().catch(() => {}); await page.waitForTimeout(900); }
     facts.lab = [];
     for (const n of [15, 16]) {
-        const step = page.locator('.lab-panel li.lab-step').nth(n - 1);
+        const step = page.locator('.lab-panel li').filter({hasText: new RegExp(`^\\s*(${n}|${'٠١٢٣٤٥٦٧٨٩'[Math.floor(n / 10)]}${'٠١٢٣٤٥٦٧٨٩'[n % 10]})`)}).last();
         const one = {n, found: await step.count() > 0};
         if (one.found) {
             const digits = '٠١٢٣٤٥٦٧٨٩';
@@ -1343,6 +1357,7 @@ if (LANDING === 'D125' || CUSTOMIZE) await journey('L', 'customize-guest', async
             await page.waitForTimeout(1200);
             one.current = await page.evaluate(() => { const lab = document.querySelector('.lab-panel'); const c = lab?.querySelector('.lab-step[data-state=current], [aria-current=step], [aria-current=true]'); return {head: lab?.innerText.replace(/\s+/g, ' ').slice(0, 60), current: c ? c.innerText.replace(/\s+/g, ' ').trim().slice(0, 500) : null}; });
             one.text = clip(await step.innerText().catch(() => ''), 500);
+            one.panel = clip(await page.locator('.lab-panel').first().innerText().catch(() => ''), 700);
             one.buttons = await step.locator('button, a').evaluateAll((nodes) => nodes.map((x) => `${x.tagName.toLowerCase()} ${x.disabled ? 'disabled ' : ''}${x.getAttribute('aria-disabled') === 'true' ? 'aria-disabled ' : ''}| ${(x.innerText || x.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 80)}`)).catch(() => []);
             await picture(page, 'L', tag(`lab-${n}`), {screen: true});
         }
