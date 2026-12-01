@@ -1,5 +1,7 @@
 {
   "configurationUnavailable": "Your saved design changed or cannot be shown. Open it again before attaching it; your saved notes stay private.",
+  "configurationBehind": "You saved this design again after attaching it, so this draft still holds the older version. Use your current design to review and send this request; your notes stay with this draft.",
+  "useCurrentDesign": "Use my current design",
   "configurationChanged": "A saved option has changed since you chose it. Your earlier choice is kept as a wish only. Review it in Personalize.",
   "directoryReload": "Retry the official directory",
   "moreBusinesses": "Load more official businesses",

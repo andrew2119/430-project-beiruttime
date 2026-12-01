@@ -152,10 +152,13 @@ async def update(
 
 
 @router.get("/v1/request-draft-configurations/{configuration_id}")
-async def configuration_intent(configuration_id: UUID, revision: int, request: Request, actor=Depends(principal)):
-    if not 1 <= revision <= 2147483647:
+async def configuration_intent(
+    configuration_id: UUID, request: Request, revision: int | None = None, actor=Depends(principal)
+):
+    # With no revision this answers the design as last saved, so a draft behind it can take it.
+    if revision is not None and not 1 <= revision <= 2147483647:
         raise PublicError("invalid_revision", "Choose a current configuration revision.", status=422)
-    return safe_intent(await snapshot(request, configuration_id, revision))
+    return safe_intent(await snapshot(request, configuration_id, revision, current=revision is None))
 
 
 @router.get("/v1/request-draft-catalogue")
