@@ -33,7 +33,8 @@ export function BusinessNote({ name }: { name: Name }) {
   return hasBusinessNote(name) ? <small className="bt-micro bt-demo-business">{NOTE[locale]}</small> : null;
 }
 
-/** A business or seller name as a heading, with its note under it. A person never carries one. */
-export function BusinessName({ name, person = false, as: Heading = 'h2', className }: { name: string; person?: boolean; as?: 'h2' | 'h3'; className?: string }) {
-  return <><Heading className={className}><bdi>{name}</bdi></Heading>{!person && <BusinessNote name={name}/>}</>;
+/** A business or seller name as a heading, with its note under it. A person never carries one.
+ * The heading takes one of the two shared heading looks, named as written so the class stays readable. */
+export function BusinessName({ name, person = false, as: Heading = 'h2', className }: { name: string; person?: boolean; as?: 'h2' | 'h3'; className?: 'bt-card-title' | 'bt-heading' }) {
+  return <><Heading className={className === 'bt-card-title' ? 'bt-card-title' : className === 'bt-heading' ? 'bt-heading' : undefined}><bdi>{name}</bdi></Heading>{!person && <BusinessNote name={name}/>}</>;
 }

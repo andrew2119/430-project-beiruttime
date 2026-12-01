@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type KeyboardEventHandler, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type KeyboardEventHandler, type PointerEvent, type PointerEventHandler, type ReactNode, type Ref } from 'react';
 import * as Sheet from '@radix-ui/react-dialog';
 import * as Primitive from '@radix-ui/react-popover';
 import { cn } from '../utils';
@@ -14,24 +14,26 @@ import { usePopupFrame } from './use-popup-frame';
 function Root({children}: {children:ReactNode}) {const state = useSurface(); return <Primitive.Root open={state.open} onOpenChange={state.change}>{children}</Primitive.Root>;}
 export function Popover({open,onOpenChange,children,initialInput}: {open:boolean; onOpenChange:(open:boolean)=>void; children:ReactNode; initialInput?:SurfaceInput}) {return <SurfaceProvider open={open} onOpenChange={onOpenChange} initialInput={initialInput}><Root>{children}</Root></SurfaceProvider>;}
 export type PopoverTriggerProps = {children:ReactNode; label?:string; disabled?:boolean; ref?:Ref<HTMLButtonElement>; id?:string; className?:string; role?:'combobox'; required?:boolean; invalid?:boolean; describedBy?:string; controls?:string; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
-type TriggerSurface = Pick<ReturnType<typeof useSurface>,'triggerId'|'contentId'|'mark'>;
-/** The trigger's own button attributes, shared by every form the pop-up takes. */
-export function popoverTriggerAttributes({label,disabled,ref,id,className,role,required,invalid,describedBy,controls,onKeyDown}:Omit<PopoverTriggerProps,'children'>,state:TriggerSurface) {
-  return {ref,id:id ?? state.triggerId,type:'button' as const,disabled,'aria-label':label,role,'aria-required':required,'aria-invalid':invalid,'aria-describedby':describedBy,'aria-controls':controls ?? state.contentId,className:cn('bt-button bt-pressable',className),'data-variant':'outline',
-    onPointerDown:(event:PointerEvent<HTMLButtonElement>)=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');},
-    onKeyDown:(event:KeyboardEvent<HTMLButtonElement>)=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}};
-}
-export function PopoverTrigger({children,...props}:PopoverTriggerProps) {
+/** The trigger's press handlers, shared by every form the pop-up takes: they
+ * record whether a pointer or a key opened it. */
+export function usePopoverTriggerPress(onKeyDown?:KeyboardEventHandler<HTMLButtonElement>) {
   const state = useSurface();
-  return <Primitive.Trigger {...popoverTriggerAttributes(props,state)}>{children}</Primitive.Trigger>;
+  return {state,
+    press:(event:PointerEvent<HTMLButtonElement>)=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');},
+    key:(event:KeyboardEvent<HTMLButtonElement>)=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}};
 }
+export function PopoverTrigger({children,label,disabled,ref,id,className,role,required,invalid,describedBy,controls,onKeyDown}:PopoverTriggerProps) {
+  const {state,press,key} = usePopoverTriggerPress(onKeyDown);
+  return <Primitive.Trigger ref={ref} id={id ?? state.triggerId} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={controls ?? state.contentId} className={cn('bt-button bt-pressable',className)} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Primitive.Trigger>;
+}
+type BareTriggerProps = {asChild?:boolean; children?:ReactNode; disabled?:boolean; className?:string; 'aria-label'?:string; onPointerDown?:PointerEventHandler<HTMLButtonElement>; onKeyDown?:KeyboardEventHandler<HTMLButtonElement>};
 /** A trigger with no look of its own, for a caller's own child: it only records
  * whether a pointer or a key opened the pop-up. */
-export function PopoverBareTrigger({onPointerDown,onKeyDown,...props}: ComponentProps<typeof Primitive.Trigger>) {
+export function PopoverBareTrigger({asChild,children,disabled,className,'aria-label':label,onPointerDown,onKeyDown}: BareTriggerProps) {
   const state = useSurface();
-  return <Primitive.Trigger {...props}
+  return <Primitive.Trigger asChild={asChild} disabled={disabled} className={className} aria-label={label}
     onPointerDown={event=>{state.mark('pointer');markMotionInput(event.currentTarget,'pointer');onPointerDown?.(event);}}
-    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}/>;
+    onKeyDown={event=>{state.mark('keyboard');markMotionInput(event.currentTarget,'keyboard');onKeyDown?.(event);}}>{children}</Primitive.Trigger>;
 }
 type Native = ComponentProps<typeof Primitive.Content>;
 export type PopoverContentProps = {id?:string; label:string; children:ReactNode; className?:string; align?:'start'|'center'|'end'; side?:'top'|'right'|'bottom'|'left'; onOpenAutoFocus?:Native['onOpenAutoFocus']; onCloseAutoFocus?:Native['onCloseAutoFocus']; onPointerDownOutside?:Native['onPointerDownOutside']; onInteractOutside?:Native['onInteractOutside']};
@@ -70,18 +72,20 @@ export function PopoverSheet({open,onOpenChange,children,initialInput}: {open:bo
   return <OnPhone value={true}><SurfaceProvider open={open} onOpenChange={onOpenChange} initialInput={initialInput}><SheetRoot>{children}</SheetRoot></SurfaceProvider></OnPhone>;
 }
 
-export function PopoverSheetTrigger({children,...props}:PopoverTriggerProps) {
-  const phone = useContext(OnPhone), attributes = popoverTriggerAttributes(props,useSurface());
-  return phone ? <Sheet.Trigger {...attributes}>{children}</Sheet.Trigger> : <Primitive.Trigger {...attributes}>{children}</Primitive.Trigger>;
+export function PopoverSheetTrigger({children,label,disabled,ref,id,className,role,required,invalid,describedBy,controls,onKeyDown}:PopoverTriggerProps) {
+  const phone = useContext(OnPhone), {state,press,key} = usePopoverTriggerPress(onKeyDown);
+  const look = cn('bt-button bt-pressable',className), own = id ?? state.triggerId, points = controls ?? state.contentId;
+  return phone
+    ? <Sheet.Trigger ref={ref} id={own} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={points} className={look} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Sheet.Trigger>
+    : <Primitive.Trigger ref={ref} id={own} type="button" disabled={disabled} aria-label={label} role={role} aria-required={required} aria-invalid={invalid} aria-describedby={describedBy} aria-controls={points} className={look} data-variant="outline" onPointerDown={press} onKeyDown={key}>{children}</Primitive.Trigger>;
 }
 
 /** On a wide screen the content is a plain pop-up. On a phone the same content
  * rises as a floating sheet with its grip, its title and its close X, and drags
  * down to close. */
-export function PopoverSheetContent({closeLabel,...props}:PopoverContentProps & {closeLabel:string}) {
+export function PopoverSheetContent({closeLabel,id,label,children,className,align,side,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside}:PopoverContentProps & {closeLabel:string}) {
   const phone = useContext(OnPhone), state = useSurface();
-  if (!phone) return <PopoverContent {...props}/>;
-  const {id,label,children,className,onOpenAutoFocus,onCloseAutoFocus,onPointerDownOutside,onInteractOutside} = props;
+  if (!phone) return <PopoverContent id={id} label={label} className={className} align={align} side={side} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside}>{children}</PopoverContent>;
   return <SurfaceFrame form="bottom" free id={id ?? state.contentId} describedBy={undefined} className={cn('bt-popover-sheet',className)}
     onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} onPointerDownOutside={onPointerDownOutside} onInteractOutside={onInteractOutside}>
     <header className="bt-popup-header"><Sheet.Title className="bt-popup-title">{label}</Sheet.Title><SurfaceCloseX label={closeLabel}/></header>
