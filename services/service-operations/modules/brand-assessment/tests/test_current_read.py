@@ -2,6 +2,7 @@
 
 Regression for F46/F47: Approve and Reject stayed off because no service answered
 GET /internal/v1/brand-assessments/{id}/current, so Catalog read it as unavailable.
+The business jobs list keeps a feasible assessed request reachable, because staff send its quote from there.
 """
 import time
 from pathlib import Path
@@ -62,6 +63,10 @@ class Catalog:
             return httpx.Response(200, json={'id': path.rsplit('/', 1)[1], 'kind': 'brand', 'state': 'active',
                                              'platform_onboarded': True, 'authenticated_business': True,
                                              'capabilities': ['customization']})
+        if path == '/v2/customization-requests':
+            item = {'id': REQUEST, 'revision': self.revision, 'created_at': '2026-11-30T10:00:00+00:00',
+                    'assessor_id': self.assessor, 'bound_watch_id': self.watch}
+            return httpx.Response(200, json={'items': [item], 'next_cursor': None})
         if path.startswith('/internal/v2/customization-requests/'):
             if self.down:
                 return httpx.Response(503)
@@ -270,3 +275,29 @@ async def test_current_assessment_reports_invalid_catalog_json_as_unavailable(li
     catalog.invalid_json_path = f'/internal/v2/customization-requests/{REQUEST}{suffix}'
     answer = await current(client, assessment)
     assert answer.status_code == 503
+
+
+async def listed(client):
+    answer = await client.get('/v1/business-jobs', params={'organization_id': ORG}, headers={'Authorization': 'Bearer staff'})
+    assert answer.status_code == 200, answer.text
+    return [(item['kind'], item['id'], item['status']) for item in answer.json()['items']]
+
+
+@pytest.mark.asyncio
+async def test_feasible_assessed_request_stays_on_the_jobs_list_for_its_quote(live):
+    """Walk 2026-12-01: after Record assessment the request left the jobs list, so staff could not reach Send a quote."""
+    client, _ = live
+    await command(client)
+    assert await listed(client) == [('assessment', REQUEST, 'claimed')]
+    await assess(client, 'operation-2', 1)
+    assert await listed(client) == [('assessment', REQUEST, 'assessed')]
+
+
+@pytest.mark.asyncio
+async def test_assessed_request_with_no_quote_to_send_leaves_the_jobs_list(live):
+    client, _ = live
+    await command(client)
+    await command(client, operation_id='operation-2', kind='assess', expected_revision=1, assignment_revision=1,
+                  feasibility='incompatible', parts=[], limitations='The case cannot take this rotor.',
+                  lead_time_basis='No workshop time applies.')
+    assert await listed(client) == []
