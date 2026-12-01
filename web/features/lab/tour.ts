@@ -218,6 +218,22 @@ export const tourSteps: readonly LabStep[] = [
     path: '/settings',
     done: { kind: 'route', path: '/settings' },
   },
+  {
+    id: 'operator-issues-brand-grant',
+    title: { en: 'Issue the brand approval grant', ar: 'أصدر إذن موافقة العلامة التجارية' },
+    line: { en: 'As the operator, open Brand approvals, review the brand quote the buyer accepted and press Issue grant. You should see Grant issued; an operator who is the buyer, the assessor or the approver is told another operator must review it.', ar: 'بصفتك المشرف، افتح «موافقات العلامات التجارية»، وراجع عرض السعر الذي قبله المشتري، ثم اضغط «أصدر الإذن». سترى «تم إصدار الإذن»؛ أما المشرف الذي هو المشتري أو المقيّم أو المعتمِد فيُبلَّغ بأن مشرفًا آخر يجب أن يراجعه.' },
+    sample: operator,
+    path: '/operations/brand-grants',
+    done: { kind: 'route', path: '/operations/brand-grants' },
+  },
+  {
+    id: 'brand-approves-request',
+    title: { en: 'Approve or reject as the brand', ar: 'وافق أو ارفض بصفتك العلامة التجارية' },
+    line: { en: 'As the shop staff, open the brand’s personalization requests, read the request with its grant and press Approve current scope or Reject current scope with a reason. You should see the decision recorded.', ar: 'بصفتك موظف المتجر، افتح طلبات التخصيص لدى العلامة التجارية، واقرأ الطلب مع إذنه، ثم اضغط «الموافقة على النطاق الحالي» أو «رفض النطاق الحالي» مع ذكر السبب. سترى أن القرار سُجّل.' },
+    sample: staff,
+    path: '/business/customizations',
+    done: { kind: 'route', path: '/business/customizations' },
+  },
 ];
 
 /** Every screen state the class may want to look at, one click away. */

@@ -1,0 +1,10 @@
+{
+  "route": "/operations/brand-grants",
+  "file": "web/app/(brand-grants)/operations/brand-grants/page.tsx",
+  "view": "web/features/brand-grants/view.tsx",
+  "kind": "reads",
+  "reason": "Accepted quotes and grants are private to operators and must be read with the reviewer's current access.",
+  "content": "[data-page-answer]",
+  "read": "brand-grants.v1",
+  "proof": "owed"
+}

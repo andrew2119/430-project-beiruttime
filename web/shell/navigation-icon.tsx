@@ -1,7 +1,7 @@
 'use client';
 
 import { useLinkStatus } from 'next/link';
-import { Banknote, Watch, ShieldAlert, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ClipboardCheck, ShoppingBag, Inbox, CheckCheck, Settings, Bookmark, MessageSquare, CalendarDays, Sparkles, type LucideIcon, FileUp } from 'lucide-react';
+import { BadgeCheck, Banknote, Watch, ShieldAlert, Building2, CircleDollarSign, SlidersHorizontal, Wrench, Info, Image, UserRound, ShieldCheck, Gavel, LayoutDashboard, ClipboardList, ClipboardCheck, ShoppingBag, Inbox, CheckCheck, Settings, Bookmark, MessageSquare, CalendarDays, Sparkles, type LucideIcon, FileUp } from 'lucide-react';
 
 export type NavigationMotion = 'greet' | 'notice' | 'adjust' | 'wind' | 'reveal' | 'arrive' | 'hands' | 'strike' | 'lift' | 'balance' | 'confirm';
 export const navigationIcons = {
@@ -26,6 +26,7 @@ export const navigationIcons = {
   'operations-verification': {icon:CheckCheck, motion:'confirm'}, 'operations-inspections': {icon:Watch, motion:'adjust'},
   'operations-auction-exceptions': {icon:Gavel, motion:'strike'}, 'operations-audit': {icon:ClipboardList, motion:'notice'}, 'operations-fraud-signals': {icon:ShieldAlert, motion:'notice'},
   'operations-payouts': {icon:Banknote, motion:'balance'},
+  'operations-brand-grants': {icon:BadgeCheck, motion:'notice'},
   'business-work': {icon:ClipboardList, motion:'notice'},
   'business-quality': {icon:ClipboardCheck, motion:'confirm'},
   'my-care-jobs': {icon:Wrench, motion:'adjust'},
