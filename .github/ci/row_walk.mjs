@@ -812,7 +812,7 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L504';
+const LANDING = 'D139';
 // One demo walk for the twelve landings the demo build now carries.
 const DSET = LANDING === 'L504' ? ['L502'] : LANDING === 'DALL' ? ['L436', 'L384', 'L455', 'L484', 'L482', 'L485', 'L489', 'L494', 'L423', 'L444', 'L500', 'L502'] : [];
 const is = (key) => LANDING === key || DSET.includes(key);
@@ -820,7 +820,7 @@ const ONEWATCH = LANDING.startsWith('D') ? '0092e430-a0c5-5ef6-9d05-681a8594fc71
 const CUSTOMIZE = false;
 const BASE = LANDING.startsWith('D') ? DEMO : origin;
 const RELOOK = ['L5103', 'L435', 'L450'].includes(LANDING);
-const LPAGES = LANDING === 'L504' ? [['watches', '/watches'], ['help', '/help'], ['watch', null]] : LANDING === 'DALL' ? [['watches', '/watches'], ['watch', null], ['auction', '/watches/5c3ae5cd-b77e-47e1-bda7-0591203857aa'], ['help', '/help'], ['customize', '/customize'], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['policy', '/auction-policy']] : ['D098', 'D410', 'D125'].includes(LANDING) ? [] : is('L423') ? [['help', '/help'], ['customize', '/customize']] : LANDING === 'L502' ? [] : is('L444') ? [['help', '/help'], ['customize', '/customize'], ['watches', '/watches'], ['watch', null]] : ['L455', 'L494'].some(is) ? [['ended', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9'], ['watches', '/watches'], ['buying', '/buying']] : is('L384') ? [['watches', '/watches'], ['watch', null], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['help', '/help']] : is('L436') ? [['watches', '/watches'], ['watch', null], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['policy', '/auction-policy']] : LANDING === 'D447' ? [['buyer-auction', '/buyer/auctions/5c3ae5cd-b77e-47e1-bda7-0591203857aa'], ['buyer', '/buyer']] : LANDING === 'L447' ? [['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['buyer-auction1', '/buyer/auctions/e87347a1-1c58-4524-8899-0c279f54c308'], ['buyer', '/buyer']] : LANDING === 'L110' ? [['home', ''], ['watches', '/watches'], ['watch', null], ['account', '/account'], ['help', '/help'], ['customize', '/customize']] : LANDING === 'D473' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['help', '/help'], ['watch', null]] : ['L421', 'L482', 'L477'].some(is) ? [['watches', '/watches'], ['watch', null]] : ['L485', 'L489', 'L500'].some(is) ? [['watches', '/watches'], ['watch', null], ['prices', '/prices']] : ['L442', 'L484'].some(is) ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L393' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LPAGES = LANDING === 'L504' ? [['watches', '/watches'], ['help', '/help'], ['watch', null]] : LANDING === 'DALL' ? [['watches', '/watches'], ['watch', null], ['auction', '/watches/5c3ae5cd-b77e-47e1-bda7-0591203857aa'], ['help', '/help'], ['customize', '/customize'], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['policy', '/auction-policy']] : ['D098', 'D410', 'D125', 'D139'].includes(LANDING) ? [] : is('L423') ? [['help', '/help'], ['customize', '/customize']] : LANDING === 'L502' ? [] : is('L444') ? [['help', '/help'], ['customize', '/customize'], ['watches', '/watches'], ['watch', null]] : ['L455', 'L494'].some(is) ? [['ended', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9'], ['watches', '/watches'], ['buying', '/buying']] : is('L384') ? [['watches', '/watches'], ['watch', null], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['help', '/help']] : is('L436') ? [['watches', '/watches'], ['watch', null], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['policy', '/auction-policy']] : LANDING === 'D447' ? [['buyer-auction', '/buyer/auctions/5c3ae5cd-b77e-47e1-bda7-0591203857aa'], ['buyer', '/buyer']] : LANDING === 'L447' ? [['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['buyer-auction1', '/buyer/auctions/e87347a1-1c58-4524-8899-0c279f54c308'], ['buyer', '/buyer']] : LANDING === 'L110' ? [['home', ''], ['watches', '/watches'], ['watch', null], ['account', '/account'], ['help', '/help'], ['customize', '/customize']] : LANDING === 'D473' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['help', '/help'], ['watch', null]] : ['L421', 'L482', 'L477'].some(is) ? [['watches', '/watches'], ['watch', null]] : ['L485', 'L489', 'L500'].some(is) ? [['watches', '/watches'], ['watch', null], ['prices', '/prices']] : ['L442', 'L484'].some(is) ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L393' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -1852,6 +1852,68 @@ if (LANDING === 'L399' || RELOOK) await journey('L', 'demo-lab', async (page, al
         }
     }
     facts.errors = [...new Set(errors)].slice(0, 6);
+});
+
+// The 4th filter box on /watches at 1440: what sits on top of it, demo with the step guide open and hidden, and live.
+if (LANDING === 'D139' && size === 'desktop') await journey('L', 'cb-diag', async (page, all) => {
+    const facts = all['cb-diag'] = {};
+    const lab = () => page.evaluate(() => {
+        const seen = (n) => { const b = n.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+        const c = (q) => [...document.querySelectorAll(q)].filter(seen).length;
+        const p = document.querySelector('.lab-panel, .lab-bar'), b = p && seen(p) ? p.getBoundingClientRect() : null;
+        return {launcher: c('.lab-launcher'), bar: c('.lab-bar'), panel: c('.lab-panel'), labBox: b ? `${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}` : null,
+            buttons: [...document.querySelectorAll('.lab-panel button, .lab-bar button, .lab-launcher')].filter(seen).map((n) => (n.getAttribute('aria-label') || n.innerText).replace(/\s+/g, ' ').trim().slice(0, 30)).slice(0, 10)};
+    });
+    const probe = async (key) => {
+        const one = facts[key] = {url: page.url().replace(/^https?:\/\/[^/]+/, ''), lab: await lab(), boxes: []};
+        const boxes = page.locator('[role=switch]:visible, input[type=checkbox]:visible');
+        const n = Math.min(await boxes.count(), 4);
+        one.count = await boxes.count();
+        for (let i = 0; i < n; i += 1) {
+            const sw = boxes.nth(i);
+            await sw.scrollIntoViewIfNeeded({timeout: 3000}).catch(() => {});
+            await page.waitForTimeout(300);
+            const read = () => sw.evaluate((node) => {
+                const r = node.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+                const top = document.elementFromPoint(x, y);
+                const name = (el) => el ? `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : ''}` : null;
+                const chain = []; for (let up = top; up && chain.length < 6; up = up.parentElement) chain.push(name(up));
+                const st = getComputedStyle(node), label = node.closest('label') || node.labels?.[0];
+                return {label: (node.getAttribute('aria-label') || label?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40), on: node.getAttribute('aria-checked') ?? String(node.checked),
+                    box: `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`, centre: `${Math.round(x)},${Math.round(y)}`, view: `${innerWidth}x${innerHeight}`, opacity: st.opacity, pointer: st.pointerEvents,
+                    top: name(top), topChain: chain, topIsSelf: top === node, topInLabel: !!top && !!label && label.contains(top), topInLab: !!top?.closest('.lab-panel, .lab-bar, .lab-launcher'),
+                    topText: (top?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 60)};
+            });
+            const row = {before: await read()};
+            await sw.click({timeout: 4000}).catch((e) => { row.fail = clip(e.message, 600); });
+            await page.waitForTimeout(700);
+            row.after = (await read().catch(() => ({on: 'gone'}))).on;
+            if (row.after !== row.before.on) { await sw.click({timeout: 4000}).catch(() => {}); await page.waitForTimeout(500); row.back = (await read().catch(() => ({on: 'gone'}))).on; }
+            one.boxes.push(row);
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await picture(page, 'L', `d139-${key}`);
+    };
+    facts.demoStatus = await demoGo(page, `/${language}/watches`);
+    await page.waitForTimeout(3000);
+    facts.demoLoaded = await lab();
+    if (facts.demoLoaded.launcher && !facts.demoLoaded.panel && !facts.demoLoaded.bar) {
+        await page.locator('.lab-launcher').first().click({timeout: 4000}).catch((e) => { facts.openFail = clip(e.message, 200); });
+        await page.waitForTimeout(900);
+    }
+    await probe('demo-guide-open');
+    const words = /^\s*(Hide|Close|إخفاء|أخفِ|اخف|إغلاق|أغلق)/i;
+    const hide = page.locator('.lab-panel button, .lab-bar button').filter({hasText: words});
+    const shut = page.locator(['.lab-panel', '.lab-bar'].flatMap((w) => ['ide', 'lose', 'إخفاء', 'إغلاق', 'أغلق'].map((t) => `${w} button[aria-label*="${t}" i]`)).join(', '));
+    if (await hide.count()) { facts.hideBy = 'text: ' + (await hide.first().innerText()).trim().slice(0, 30); await hide.first().click({timeout: 4000}).catch((e) => { facts.hideFail = clip(e.message, 200); }); }
+    else if (await shut.count()) { facts.hideBy = 'label: ' + await shut.first().getAttribute('aria-label'); await shut.first().click({timeout: 4000}).catch((e) => { facts.hideFail = clip(e.message, 200); }); }
+    else if (await page.locator('.lab-launcher').count()) { facts.hideBy = 'launcher'; await page.locator('.lab-launcher').first().click({timeout: 4000}).catch((e) => { facts.hideFail = clip(e.message, 200); }); }
+    else facts.hideBy = 'none found';
+    await page.waitForTimeout(900);
+    await probe('demo-guide-hidden');
+    facts.liveStatus = await liveGo(page, `/${language}/watches`);
+    await page.waitForTimeout(3000);
+    await probe('live');
 });
 
 // Catalogue follow-up: every watch page's own photo credit matched to the credits page, the unpriced
