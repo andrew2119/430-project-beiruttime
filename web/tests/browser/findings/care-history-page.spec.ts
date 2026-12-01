@@ -22,8 +22,8 @@ const answers:Record<string,unknown>={
   parts:[{reference:'Crown seal',quantity:1,disposition:'installed'},{reference:'Old crown seal',quantity:1,disposition:'removed_return'}]}},
  [`GET ${api}/service-operations/v1/history/mine/${PERSONAL}`]:{job_id:PERSONAL,finished:{checked_at:'2026-10-12T09:00:00Z',quote_id:PERSONAL,business_name:'Achrafieh Atelier of Fine Watchmaking and Restoration',parts:[]}},
  [`GET ${api}/pricing/v1/repair-quotes/${PRICE}`]:{lines:[{id:'line-1',label:'Movement service',mandatory:true},{id:'line-2',label:'New crown seal',mandatory:true}],
-  warranty_terms:'Twelve months on the work done.',decision:{selected_line_ids:['line-1','line-2']}},
- [`GET ${api}/pricing/v1/brand-quotes/${PERSONAL}`]:{lines:[{id:'line-1',label:'Case back engraving',mandatory:true}],warranty_terms:'Six months on the engraving.',decision:{selected_line_ids:['line-1']}},
+  warranty_terms:'Twelve months on the work done.',currency:'USD',decision:{selected_line_ids:['line-1','line-2'],amounts:{payable_minor:18000}}},
+ [`GET ${api}/pricing/v1/brand-quotes/${PERSONAL}`]:{lines:[{id:'line-1',label:'Case back engraving',mandatory:true}],warranty_terms:'Six months on the engraving.',currency:'USD',decision:{selected_line_ids:['line-1'],amounts:{payable_minor:42000}}},
 };
 const fits=()=>document.documentElement.scrollWidth<=window.innerWidth+1;
 
@@ -43,6 +43,9 @@ for(const {locale,theme} of PREFERENCES){
   for(const text of ['Hamra Watch House','Crown seal','Movement service','Twelve months on the work done.'])
    await expect(jobs.nth(0).getByText(text,{exact:true}).first()).toBeVisible();
   await expect(jobs.nth(1).getByText(t.noParts,{exact:true})).toBeVisible();
+  // The warranty sentence names the price agreed for each job (2026-12-01: it ended at "price:" with no amount).
+  await expect(jobs.nth(0)).toContainText(locale==='ar'?'١٨٠٫٠٠ USD':'180.00 USD');
+  await expect(jobs.nth(1)).toContainText(locale==='ar'?'٤٢٠٫٠٠ USD':'420.00 USD');
   await expect(main.locator('.bt-state[data-kind="error"]')).toHaveCount(0);
   await expect(main).not.toContainText(JOB.slice(0,8));
   expect(await page.evaluate(fits),'nothing runs off the side').toBe(true);

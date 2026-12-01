@@ -1,5 +1,5 @@
 'use client';
-import { Button, ButtonLink, Card, State, formatDateTime, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Card, State, formatDateTime, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
 import { PageHeader, PageFrame, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
@@ -39,6 +39,12 @@ function History({ fingerprint }: { fingerprint: string }) {
   </section>;
 }
 
+/** The warranty sentence with the agreed amount kept whole in either reading direction. */
+function withPrice(sentence: string, price: string) {
+  const [before, after = ''] = sentence.split('{price}');
+  return <>{before}<bdi>{price}</bdi>{after}</>;
+}
+
 export function FinishedCard({ job, onRetry }: { job: FinishedJob; onRetry: () => void }) {
   const locale = useLocale(); const t = copyFor(locale);
   const { finished } = job;
@@ -57,7 +63,7 @@ export function FinishedCard({ job, onRetry }: { job: FinishedJob; onRetry: () =
     </li>)}</ul> : <p className="bt-text">{t.noParts}</p>}
     <h3>{t.warranty}</h3>
     {agreement ? <>
-      <p className="bt-text">{shop ? t.givenBy.replace('{shop}', () => shop) : t.givenByShop}</p>
+      <p className="bt-text">{withPrice(shop ? t.givenBy.replace('{shop}', () => shop) : t.givenByShop, formatMoney(agreement.price.minor, agreement.price.currency, locale))}</p>
       <p className="bt-text bt-care-history-terms"><bdi>{agreement.terms}</bdi></p>
     </> : job.agreement === 'none' ? <p className="bt-text">{t.agreementNone}</p>
       : <State kind="error" title={t.agreementTitle} body={t.agreementUnavailable} headingLevel={3}><Button raised onClick={onRetry}>{t.retry}</Button></State>}
