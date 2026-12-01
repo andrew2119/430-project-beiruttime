@@ -49,6 +49,14 @@ async function serve(page:Page,signedIn:boolean|string[],answer:(key:string,addr
  return seen;
 }
 
+/** Opens the watch list and waits for it to finish opening: a press on a control inside it while it still
+ * grows can land where the control was a moment before, and nothing is pressed. */
+async function openList(page:Page,name:string){
+ const button=page.getByRole('button',{name,exact:true});
+ await button.click();
+ await page.locator(`[id="${await button.getAttribute('aria-controls')}"]`).evaluate(fold=>Promise.all(fold.getAnimations().map(motion=>motion.finished.catch(()=>undefined))));
+}
+
 const before=async(page:Page,first:string,second:string)=>page.evaluate(([a,b])=>{
  const find=(text:string)=>Array.from(document.querySelectorAll('h2,h3')).find(node=>node.textContent===text);
  const x=find(a),y=find(b);return !!x&&!!y&&!!(x.compareDocumentPosition(y)&Node.DOCUMENT_POSITION_FOLLOWING);
@@ -127,7 +135,7 @@ test('a result page too old to follow reads the watch list again from its start'
    :{body:{items:[published],next_cursor:'old-page',server_time:'2026-11-28T10:00:00Z'}};
  });
  await openAtRest(page,'/en/prices');
- await page.getByRole('button',{name:en.chooseWatch,exact:true}).click();
+ await openList(page,en.chooseWatch);
  await page.getByRole('button',{name:en.showMore,exact:true}).click();
  await expect.poll(()=>seen.filter(item=>item.address.pathname===`${api}/catalog/v1/discovery/watches`).map(item=>item.address.searchParams.get('cursor'))).toEqual([null,'old-page',null]);
  await expect(page.getByRole('radio',{name:new RegExp(published.title)})).toBeVisible();
@@ -149,7 +157,7 @@ test('pressing Try again twice reads a failed page, and then an expired list, on
   await route.fulfill({status:again?422:503,contentType:'application/json',body:JSON.stringify(again?{error:{code:'invalid_cursor',request_id:'finding-test'}}:unavailable.body)});
  });
  await openAtRest(page,'/en/prices');
- await page.getByRole('button',{name:en.chooseWatch,exact:true}).click();
+ await openList(page,en.chooseWatch);
  await page.getByRole('button',{name:en.showMore,exact:true}).click();
  const again=page.getByRole('button',{name:en.retry,exact:true});
  await again.click();
@@ -171,14 +179,14 @@ test('a search too wide to answer asks for a narrower one and offers no retry',a
  });
  const searches=()=>seen.filter(item=>item.address.pathname===`${api}/catalog/v1/discovery/watches`).map(item=>item.address.searchParams.get('q'));
  await openAtRest(page,'/en/prices');
- await page.getByRole('button',{name:en.chooseWatch,exact:true}).click();
+ await openList(page,en.chooseWatch);
  await expect(page.getByRole('heading',{name:en.narrowSearch})).toBeVisible();
  await expect(page.getByRole('button',{name:en.retry,exact:true})).toHaveCount(0);
  await page.getByRole('main').getByRole('button',{name:en.search,exact:true}).click();
  // Shut and opened again, the refusal stays and nothing is sent.
  await page.getByRole('button',{name:en.chooseWatch,exact:true}).click();
  await expect(page.getByRole('searchbox',{name:en.searchWatches})).toBeHidden();
- await page.getByRole('button',{name:en.chooseWatch,exact:true}).click();
+ await openList(page,en.chooseWatch);
  await expect(page.getByRole('heading',{name:en.narrowSearch})).toBeVisible();
  await page.getByRole('searchbox',{name:en.searchWatches}).fill('Omega');
  await page.getByRole('main').getByRole('button',{name:en.search,exact:true}).click();
@@ -203,7 +211,7 @@ for(const locale of ['en','ar'] as const)for(const [size,viewport] of [['1440',{
   await expect(page.locator('input[name="subject"],input[name="subject_revision"]')).toHaveCount(0);
   await expect(page.getByRole('button',{name:t.createQuote})).toHaveCount(0);
   expect(seen.some(item=>item.address.pathname===`${api}/catalog/v1/discovery/watches`),'the list is read only when opened').toBe(false);
-  await page.getByRole('button',{name:t.chooseWatch,exact:true}).click();
+  await openList(page,t.chooseWatch);
   await page.getByRole('radio',{name:new RegExp(published.title)}).check();
   await page.getByRole('button',{name:t.useWatch,exact:true}).click();
   await expect(page.getByRole('button',{name:t.changeWatch,exact:true})).toBeFocused();

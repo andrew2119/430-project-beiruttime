@@ -13,7 +13,7 @@ export function PageHeader({title,back,lead,count,actions,tools,tabs,notice}: {t
   return <div ref={wrap} className="bt-page-header hx-wrap hx-sys hx-onpage"><TipBubble tip={tip}/><StickyHeader wrap={wrap}/><div className="hx-zone">
     <header className="hx-head" data-opt="A" data-nav={tabs ? '' : undefined}>
       {(back || lead) && <div className="hx-lead">{back && <BackControl locale={locale} {...back}/>}{lead}</div>}
-      <div ref={row} className="hx-titlerow" data-fit={fit || undefined}>
+      <div ref={row} className="hx-titlerow" data-fit={fit || undefined} data-bt-fit-ready={fit === null ? undefined : ''}>
         <div className="hx-ident"><div className="hx-tblock"><div className="hx-titleline"><h1 id="page-title" className="hx-title">{title}</h1></div>{count != null && <p className="hx-count">{count}</p>}</div></div>
         <div className="hx-actions">{actions}</div>
       </div>
