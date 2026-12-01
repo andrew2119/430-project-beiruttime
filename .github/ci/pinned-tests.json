@@ -1,0 +1,269 @@
+{
+  "schema": 2,
+  "about": "Pinned to one batch group branch: its runs only. The Pricing migration must apply on a fresh database with the pinned checksum, and every case below must be collected, run and passed exactly as named, in a file with this sha256. Replace the whole file, with its branch, to pin another set of cases.",
+  "branch": "bt/group-batch-06",
+  "pricing_migration": {"file": "services/pricing/modules/quotes/migrations/L07_0003_current_quote_binding.sql", "sha256": "486dc58912eae098725ebfbc8c42dca3eafce97bef522026305a2b2a2f69ce20", "rejected_sha256": "4b49a491dfbf13c27d615c5ffabeb2ab2ef04a61db68ca1395397b41ce38bfc7", "step": "L07.quotes/L07_0003_current_quote_binding.sql"},
+  "cases": 212,
+  "files": [
+    {"file": "tests/lanes/L12/A05/test_fixed_policy.py", "kind": "lane", "service": "auction", "sha256": "e510315cd58220315fb2664b1a9b9dad7e2f3882e0714aa8ba73fe1e75896477", "tests": [
+      ["", "test_contract_reserve_fixtures"],
+      ["", "test_invalid_reserve_basis_fails_closed[change0]"],
+      ["", "test_invalid_reserve_basis_fails_closed[change1]"],
+      ["", "test_invalid_reserve_basis_fails_closed[change2]"],
+      ["", "test_invalid_reserve_basis_fails_closed[change3]"],
+      ["", "test_invalid_reserve_basis_fails_closed[change4]"],
+      ["", "test_invalid_reserve_basis_fails_closed[change5]"],
+      ["", "test_invalid_reserve_basis_fails_closed[change6]"],
+      ["", "test_invalid_reserve_basis_fails_closed[change7]"],
+      ["", "test_naive_original_deadline_is_refused"],
+      ["", "test_original_end_wins_over_retained_end[last-two-minutes.v1--0.001]"],
+      ["", "test_original_end_wins_over_retained_end[last-two-minutes.v1-0.001]"],
+      ["", "test_original_end_wins_over_retained_end[last-two-minutes.v1-0]"],
+      ["", "test_original_end_wins_over_retained_end[last-two-minutes.v1-120]"],
+      ["", "test_original_end_wins_over_retained_end[last-two-minutes.v1-90]"],
+      ["", "test_original_end_wins_over_retained_end[none.v1--0.001]"],
+      ["", "test_original_end_wins_over_retained_end[none.v1-0.001]"],
+      ["", "test_original_end_wins_over_retained_end[none.v1-0]"],
+      ["", "test_original_end_wins_over_retained_end[none.v1-120]"],
+      ["", "test_original_end_wins_over_retained_end[none.v1-90]"],
+      ["", "test_private_ceiling_is_not_an_input"],
+      ["", "test_reserve_public_basis[0-None-1-False]"],
+      ["", "test_reserve_public_basis[400000-None-0-False]"],
+      ["", "test_reserve_public_basis[400000-None-1-True]"],
+      ["", "test_reserve_public_basis[430000-450000-2-False]"],
+      ["", "test_reserve_public_basis[449999-450000-2-False]"],
+      ["", "test_reserve_public_basis[450000-450000-0-False]"],
+      ["", "test_reserve_public_basis[450000-450000-2-True]"],
+      ["", "test_reserve_public_basis[450001-450000-2-True]"]
+    ]},
+    {"file": "tests/lanes/L15/C06/test_configuration.py", "kind": "lane", "service": "catalog", "sha256": "cc4e125214823a692e897f608260b99a3eb545b9ffafe64d0d9a3e06c25911e6", "tests": [
+      ["", "test_exact_rule_states[incompatible]"],
+      ["", "test_exact_rule_states[manual_assessment]"],
+      ["", "test_exact_rule_states[parts_unavailable]"],
+      ["", "test_exact_rule_states[valid]"],
+      ["", "test_foreign_or_unsupported_source_never_valid[change0-movement-other_brand]"],
+      ["", "test_foreign_or_unsupported_source_never_valid[change1-dial-unsupported_base]"],
+      ["", "test_foreign_or_unsupported_source_never_valid[change2-movement-unsupported_mounting]"],
+      ["", "test_invalid_rule_versions[-1]"],
+      ["", "test_invalid_rule_versions[0]"],
+      ["", "test_invalid_rule_versions[1.5]"],
+      ["", "test_invalid_rule_versions[True]"],
+      ["", "test_no_rule_is_manual_and_digest_is_deterministic"],
+      ["", "test_rule_ids_and_versions_must_be_exact"],
+      ["", "test_stale_and_missing_remain_correctable"],
+      ["", "test_unavailable_part"]
+    ]},
+    {"file": "tests/lanes/L15/L05/test_migrations.py", "kind": "lane", "service": "catalog", "sha256": "57b1689653cbeaebc3ae848cfbdb3f4f44427e581d5e4595a801eeb9e583549e", "tests": [
+      ["", "test_publication_abort_migration_is_registered_in_its_owning_module"]
+    ]},
+    {"file": "tests/lanes/L15/L05/test_module_loading.py", "kind": "lane", "service": "catalog", "sha256": "81d818caf6c0553251f87353cac95e695ea0c1c3c0f82ad801a3fa07035aa8de", "tests": [
+      ["", "test_revision_routes_load_as_an_independent_module"]
+    ]},
+    {"file": "tests/lanes/L16/WIRE-L16/test_runtime.py", "kind": "lane", "service": "trust", "sha256": "e8022ae1674226d9fa3c69871df0d75e48fba9e41b218b7f20a116324cd41fab", "tests": [
+      [".CompositionTests", "test_additive_full_module_plan"],
+      [".CompositionTests", "test_fixture_envelope"],
+      [".DependencyTests", "test_response_budget_and_origin"],
+      [".DependencyTests", "test_saturation_and_denied_stale_are_not_success"],
+      [".DependencyTests", "test_timeout_circuit_and_independent_dependency"]
+    ]},
+    {"file": "tests/lanes/L19/OPTIONS/test_module_discovery.py", "kind": "lane", "service": "catalog", "sha256": "a902203accee7c6e4d3bb37b5636ebd93151c36cb1b92c984a84abdbcbff00e0", "tests": [
+      ["", "test_catalog_discovery_preserves_movement_migration_ownership"]
+    ]},
+    {"file": "tests/lanes/L19/OPTIONS/test_providers.py", "kind": "lane", "service": "catalog", "sha256": "68b11cc426285175b53c36c69fb7b29ff329e0a5646305f6a9e8fe4ce2c9b07f", "tests": [
+      ["", "test_dial_meaning_retained[aftermarket]"],
+      ["", "test_dial_meaning_retained[original]"],
+      ["", "test_exact_dollar_input[0-0]"],
+      ["", "test_exact_dollar_input[1.01-101]"],
+      ["", "test_exact_dollar_input[9999999999.99-999999999999]"],
+      ["", "test_exact_dollar_input[\\u0661\\u0662\\u0663\\u066b\\u0664\\u0665-12345]"],
+      ["", "test_finishing_package_only_usd[EUR]"],
+      ["", "test_finishing_package_only_usd[LBP]"],
+      ["", "test_finishing_package_only_usd[None]"],
+      ["", "test_finishing_package_only_usd[]"],
+      ["", "test_finishing_price_is_integer_cents[-1]"],
+      ["", "test_finishing_price_is_integer_cents[1.1]"],
+      ["", "test_finishing_price_is_integer_cents[123]"],
+      ["", "test_finishing_price_is_integer_cents[True]"],
+      ["", "test_invalid_dollar_input[-1]"],
+      ["", "test_invalid_dollar_input[1,000]"],
+      ["", "test_invalid_dollar_input[1.001]"],
+      ["", "test_invalid_dollar_input[10000000000]"],
+      ["", "test_invalid_dollar_input[1e3]"],
+      ["", "test_invalid_dollar_input[]"],
+      ["", "test_invalid_dollar_input[nan]"],
+      ["", "test_legacy_currency_not_active"],
+      ["", "test_material_retains_substrate_and_thickness[coating]"],
+      ["", "test_material_retains_substrate_and_thickness[plating]"],
+      ["", "test_package_requires_defined_scope[exclusions]"],
+      ["", "test_package_requires_defined_scope[interventions]"],
+      ["", "test_package_requires_defined_scope[price_reference]"],
+      ["", "test_package_requires_defined_scope[required_tests]"],
+      ["", "test_provider_exact_roundtrip[color-case]"],
+      ["", "test_provider_exact_roundtrip[dial-dial]"],
+      ["", "test_provider_exact_roundtrip[material-case]"],
+      ["", "test_provider_exact_roundtrip[sophistication-package]"],
+      ["", "test_published_form_fixtures_match_provider"],
+      ["", "test_receipt_schema_and_outcome_fixtures"],
+      ["", "test_staff_form_contract[color]"],
+      ["", "test_staff_form_contract[dial]"],
+      ["", "test_staff_form_contract[material]"],
+      ["", "test_staff_form_contract[sophistication]"]
+    ]},
+    {"file": "tests/lanes/L20/BUSINESS/test_migration_registration.py", "kind": "lane", "service": "identity", "sha256": "62d8b4b07f5c09d632074f354afe3f4280d41620f646fcadb61c57d5e5b4f4c8", "tests": [
+      ["", "test_additive_migrations_use_their_own_lane"]
+    ]},
+    {"file": "tests/lanes/L23/DIRECTORY/test_discovery.py", "kind": "lane", "service": "service-operations", "sha256": "3c17c9c7acf7400f0271021112b90858e7b924e9f368249718260b3da1538024", "tests": [
+      ["", "test_catalog_module_discovery"],
+      ["", "test_movement_migration_registration"]
+    ]},
+    {"file": "tests/lanes/L07/communications/test_communications.py", "kind": "lane", "service": "communications", "sha256": "fb7bfa3734efbc22ca0beb92a8f63072f3ce75a540c4bc6c30e7feea32d59015", "tests": [
+      ["", "test_actual_order_wrapper_exact_quote_binding_and_buyer_scope"],
+      ["", "test_authenticated_dedupe_scope_and_canonical_markers"],
+      ["", "test_draft_races_revision_owner_release_and_restart"],
+      ["", "test_invalid_authenticated_event_rolls_back_receipt_and_domain_work"],
+      ["", "test_l05_bridge_authenticated_durable_dedupe_and_canonical_destination"],
+      ["", "test_malformed_upstream_success_stays_unavailable"],
+      ["", "test_real_upstream_contract_projection_and_fail_closed_link"],
+      ["", "test_reordered_notices_page_canonically_without_marking_read"],
+      ["", "test_required_preferences_foreign_links_and_cursor_scope"]
+    ]},
+    {"file": "tests/lanes/L13/orders/test_commitment.py", "kind": "lane", "service": "orders", "sha256": "574452d0157ea4347fe02038d4d3bcb71a0db3af8dfa47a44ec4013bd434dd6c", "tests": [
+      ["", "test_edit_fence_cannot_release_by_timeout_or_wrong_source"],
+      ["", "test_purchase_versus_withdraw_serializes_and_retains_history"],
+      ["", "test_v1_fence_remains_conservatively_committed"],
+      ["", "test_withdraw_against_first_bid_has_one_winner"]
+    ]},
+    {"file": "tests/lanes/L13/orders/test_edit_resolution.py", "kind": "lane", "service": "orders", "sha256": "a44556ac5fea109f839f39699253199e53b5659b7ff73eb45bc320bc68ea6cd0", "tests": [
+      ["", "test_legacy_receipt_is_backfilled_only_by_exact_original_command_replay"],
+      ["", "test_resolution_is_exact_read_only_and_minimal[1-succeeded]"],
+      ["", "test_resolution_is_exact_read_only_and_minimal[2-denied]"],
+      ["", "test_resolution_rejects_wrong_producer_source_key_kind_and_user"]
+    ]},
+    {"file": "tests/lanes/L13/orders/test_exact_allocation.py", "kind": "lane", "service": "orders", "sha256": "ffbee59e3a2e6c3b08f745002af0d51bfdbf29ceb77c1a6bdef82087227fa48a", "tests": [
+      ["", "test_client_amount_is_not_quote_authority"],
+      ["", "test_guarded_allocation_retains_exact_quote_once[offer]"],
+      ["", "test_guarded_allocation_retains_exact_quote_once[winner]"],
+      ["", "test_historical_preview_expiry_cannot_override_committed_economics"],
+      ["", "test_legacy_allocation_shapes_cannot_create_a_new_order[brand_job-orders-typed_job_binding_required]"],
+      ["", "test_legacy_allocation_shapes_cannot_create_a_new_order[prebid-auction-auction_purchase_removed]"],
+      ["", "test_retained_history_never_overrides_current_exact_binding[mutation0]"],
+      ["", "test_retained_history_never_overrides_current_exact_binding[mutation1]"],
+      ["", "test_retained_history_never_overrides_current_exact_binding[mutation2]"],
+      ["", "test_retained_history_never_overrides_current_exact_binding[mutation3]"],
+      ["", "test_retained_history_never_overrides_current_exact_binding[mutation4]"],
+      ["", "test_retained_history_never_overrides_current_exact_binding[mutation5]"],
+      ["", "test_retained_history_never_overrides_current_exact_binding[mutation6]"],
+      ["", "test_retained_history_never_overrides_current_exact_binding[mutation7]"],
+      ["", "test_retained_history_never_overrides_current_exact_binding[mutation8]"]
+    ]},
+    {"file": "tests/lanes/L13/orders/test_payments.py", "kind": "lane", "service": "orders", "sha256": "66b0afe697f5189d884062a671864d7a508ef818075531faa0ac1deb4c18a269", "tests": [
+      ["", "test_business_journal_requires_current_selected_organization_even_for_creator"],
+      ["", "test_cross_buyer_private_reads_and_simulation_deny"],
+      ["", "test_exact_5150_posts_once_restart_replay_and_balanced[card]"],
+      ["", "test_exact_5150_posts_once_restart_replay_and_balanced[omt]"],
+      ["", "test_exact_5150_posts_once_restart_replay_and_balanced[whish]"],
+      ["", "test_expired_unknown_result_holds_and_database_rejects_unbalanced"],
+      ["", "test_forgery_invalid_route_and_missing_signing_fail_closed"],
+      ["", "test_manual_unknown_hold_never_starts_a_competing_attempt"],
+      ["", "test_pending_declined_retry_and_old_attempt_cannot_post_twice"],
+      ["", "test_signed_confirmation_transaction_invariants"],
+      ["", "test_signed_wrong_binding_cannot_pay[buyer_id-<uuid4>]"],
+      ["", "test_signed_wrong_binding_cannot_pay[currency-LBP]"],
+      ["", "test_signed_wrong_binding_cannot_pay[order_id-<uuid4>]"],
+      ["", "test_signed_wrong_binding_cannot_pay[quote_id-<uuid4>]"],
+      ["", "test_signed_wrong_binding_cannot_pay[quote_revision-2]"],
+      ["", "test_signed_wrong_binding_cannot_pay[reference-SIM-wrong]"],
+      ["", "test_signed_wrong_binding_cannot_pay[route-omt]"],
+      ["", "test_signed_wrong_binding_cannot_pay[total_minor-515001]"]
+    ]},
+    {"file": "tests/lanes/L03/catalog/test_publication_diagnostics.py", "kind": "lane", "service": "catalog", "sha256": "ea05c5e85e6f849ce82e67313fdf7cf098f5b2715678b19df39f9ef518963070", "tests": [
+      ["", "test_policy_denial_is_runtime_403_and_not_a_publication_failure"],
+      ["", "test_publication_diagnostic_omits_caller_id_and_retains_typed_pending"],
+      ["", "test_publication_private_frame_projects_only_known_fields[429-not-a-known-code-upstream-None]"],
+      ["", "test_publication_private_frame_projects_only_known_fields[503-publication_review_pending-publication_review_pending-identity]"],
+      ["", "test_publication_private_frame_projects_only_known_fields[503-registration_pending-registration_pending-None]"]
+    ]},
+    {"file": "tests/lanes/L14/WIRE-L14/test_dependencies.py", "kind": "lane", "service": "auction", "sha256": "708799a1b747da9a3c6821a8b1af87945c9b34988d2354866a3e68013c6d3406", "tests": [
+      ["", "test_adapters_never_turn_denied_stale_or_lost_response_into_success[auction-403-denied]"],
+      ["", "test_adapters_never_turn_denied_stale_or_lost_response_into_success[auction-409-stale]"],
+      ["", "test_adapters_never_turn_denied_stale_or_lost_response_into_success[auction-503-unavailable]"],
+      ["", "test_adapters_never_turn_denied_stale_or_lost_response_into_success[pricing-403-denied]"],
+      ["", "test_adapters_never_turn_denied_stale_or_lost_response_into_success[pricing-409-stale]"],
+      ["", "test_adapters_never_turn_denied_stale_or_lost_response_into_success[pricing-503-unavailable]"],
+      ["", "test_each_dependency_times_out_opens_circuit_and_isolates_saturation[auction]"],
+      ["", "test_each_dependency_times_out_opens_circuit_and_isolates_saturation[pricing]"]
+    ]},
+    {"file": "tests/lanes/L14/WIRE-L14/test_event_destinations.py", "kind": "lane", "service": "auction", "sha256": "d9afa1c7d49e884889c85ecdfab38315e1078d17e6f8227f477c438b13829871", "tests": [
+      ["", "test_auction_relay_uses_fixed_paths_and_service_audiences[auction]"],
+      ["", "test_catalog_accepts_auction_command_events[auction]"]
+    ]},
+    {"file": "tests/lanes/L14/WIRE-L14/test_proxy.py", "kind": "lane", "service": "auction", "sha256": "6e1a74e5d4260f8b1d86be841a30efcb3ab7d65f49f7ea5c16b40dec14eef976", "tests": [
+      ["", "test_full_step_frozen_examples_do_not_mutate_private_input[420000-00000000-0000-4000-8000-000000000001-430000-auction]"],
+      ["", "test_full_step_frozen_examples_do_not_mutate_private_input[445000-00000000-0000-4000-8000-000000000002-445000-auction]"],
+      ["", "test_full_step_frozen_examples_do_not_mutate_private_input[450000-00000000-0000-4000-8000-000000000002-450000-auction]"]
+    ]},
+    {"file": "tests/lanes/L14/WIRE-L14/test_wiring.py", "kind": "lane", "service": "auction", "sha256": "27ad2978ccaf027728af209fefd4be7f1a144aa26a5869285ab6ddd84228e4cd", "tests": [
+      ["", "test_additive_migration_plan_is_stable_and_complete[auction]"],
+      ["", "test_additive_migration_plan_is_stable_and_complete[pricing]"],
+      ["", "test_full_inventory_registers_each_operation_once[auction]"],
+      ["", "test_full_inventory_registers_each_operation_once[pricing]"],
+      ["", "test_lane_range_absence_concurrency_and_duplicate_rejection[auction]"],
+      ["", "test_lane_range_absence_concurrency_and_duplicate_rejection[pricing]"],
+      ["", "test_packaging_rejects_escape_before_writing[auction]"],
+      ["", "test_packaging_rejects_escape_before_writing[pricing]"],
+      ["", "test_unsubscribed_destinations_stay_disabled"]
+    ]},
+    {"file": "services/pricing/modules/offers/tests/test_archived_terms.py", "kind": "service", "service": "pricing", "sha256": "999460b155dc0e3c4d194a3b8cdb3a3ecc7a99776bee084bc9668b6e8f4903c4", "tests": [
+      ["services.pricing.modules.offers.tests.test_archived_terms", "test_offer_archive_cutover_preserves_rows_keys_and_fences[core-only]"]
+    ]},
+    {"file": "services/pricing/modules/quotes/tests/test_quote_binding.py", "kind": "service", "service": "pricing", "sha256": "da4b4bc064c16a8d360721c0e16897d43089bb10f38de74abe4c538a59f88525", "tests": [
+      ["services.pricing.modules.quotes.tests.test_quote_binding", "test_upgrade_archives_history_and_accepts_current_quote[core-only]"]
+    ]},
+    {"file": "services/auction/runtime/tests/test_event_ingress.py", "kind": "service", "service": "auction", "sha256": "a34d6637e8aed389d4b01e39dac7331fdbe51ae4538cef440c6ead1190f394ad", "tests": [
+      ["services.auction.runtime.tests.test_event_ingress", "test_event_ingress_requires_service_purpose_audience_and_producer"],
+      ["services.auction.runtime.tests.test_event_ingress", "test_first_publication_serializes_with_admission"]
+    ]},
+    {"file": "tests/integration/sprint-1/test_native_walkthrough.py", "kind": "unittest", "sha256": "a560237bfdd39e92f2e537cd4e85fd9a545ce28c64946c8f1d2d88951f5af072", "tests": [
+      "test_native_walkthrough.NativeWalkthroughTests.test_all_rechecks_completed_onboarding_before_pending_phase",
+      "test_native_walkthrough.NativeWalkthroughTests.test_auction_phase_resumes_second_watch_without_aliasing_first",
+      "test_native_walkthrough.NativeWalkthroughTests.test_authoritative_live_poll_is_bounded",
+      "test_native_walkthrough.NativeWalkthroughTests.test_authority_rejection_renews_named_actor_and_retries_once",
+      "test_native_walkthrough.NativeWalkthroughTests.test_bid_phase_recovers_lost_second_response",
+      "test_native_walkthrough.NativeWalkthroughTests.test_bootstrap_fresh_login_and_checkpoint",
+      "test_native_walkthrough.NativeWalkthroughTests.test_checkpoint_failure_retains_pending_for_authority_reconciliation",
+      "test_native_walkthrough.NativeWalkthroughTests.test_committed_command_without_checkpoint_reconciles_current_authority",
+      "test_native_walkthrough.NativeWalkthroughTests.test_completed_bootstrap_rechecks_revoked_authority",
+      "test_native_walkthrough.NativeWalkthroughTests.test_completed_contacts_reject_current_unverified_state",
+      "test_native_walkthrough.NativeWalkthroughTests.test_completed_phase_cannot_introduce_mutation",
+      "test_native_walkthrough.NativeWalkthroughTests.test_completed_phase_without_current_reads_is_incomplete",
+      "test_native_walkthrough.NativeWalkthroughTests.test_completed_publication_checks_current_stock_without_import",
+      "test_native_walkthrough.NativeWalkthroughTests.test_container_default",
+      "test_native_walkthrough.NativeWalkthroughTests.test_existing_state_must_be_private",
+      "test_native_walkthrough.NativeWalkthroughTests.test_failure_redacts_output_and_does_not_seal",
+      "test_native_walkthrough.NativeWalkthroughTests.test_incomplete_publication_is_rejected",
+      "test_native_walkthrough.NativeWalkthroughTests.test_listing_review_refuses_a_preapproved_record",
+      "test_native_walkthrough.NativeWalkthroughTests.test_listing_review_uses_owning_requests_and_resumes_exact_publication_binding",
+      "test_native_walkthrough.NativeWalkthroughTests.test_live_poll_reads_current_state_after_interruption",
+      "test_native_walkthrough.NativeWalkthroughTests.test_main_closes_client_on_timeout_and_evidence_write_failure",
+      "test_native_walkthrough.NativeWalkthroughTests.test_order",
+      "test_native_walkthrough.NativeWalkthroughTests.test_pending_mutations_reuse_exact_command_after_restart",
+      "test_native_walkthrough.NativeWalkthroughTests.test_private_configuration_and_required_directory",
+      "test_native_walkthrough.NativeWalkthroughTests.test_proposed_competition_contract_not_provider_compatibility",
+      "test_native_walkthrough.NativeWalkthroughTests.test_publication_failure_and_timeout_write_only_allowlisted_fields",
+      "test_native_walkthrough.NativeWalkthroughTests.test_publication_plan_and_real_result_checks",
+      "test_native_walkthrough.NativeWalkthroughTests.test_timeout_is_redacted_and_pending_retry_does_not_execute",
+      "test_native_walkthrough.NativeWalkthroughTests.test_unauthenticated_rejection_is_not_retried",
+      "test_native_walkthrough.NativeWalkthroughTests.test_verification_reads_ignore_old_journal_and_check_access"
+    ]},
+    {"file": "web/features/proxy-bid/presentation.test.tsx", "kind": "vitest", "config": "web/features/proxy-bid/vitest.config.ts", "sha256": "4947e409bb50ce5d25385a828430bbff9328e07a22d1137ca7936b3769394fa4", "tests": [
+      [["Buyer-area presentation contract"], "keeps the controlled currency Select correct for USD → LBP → USD switch-back"],
+      [["Buyer-area presentation contract"], "renders the shared switch, unread status and independent notice actions in ar"],
+      [["Buyer-area presentation contract"], "renders the shared switch, unread status and independent notice actions in en"],
+      [["Buyer-area presentation contract"], "resolves the selected watch to its listing and keeps real order links in the shared checkout list"],
+      [["Buyer-area presentation contract"], "retains non-binding readiness, disabled payment and offer-send controls"],
+      [["Buyer-area presentation contract"], "retains permission-gated hold and intake forms with the shared textarea"],
+      [["Buyer-area presentation contract"], "uses shared page headers, true navigation links and menu-backed selects in ar"],
+      [["Buyer-area presentation contract"], "uses shared page headers, true navigation links and menu-backed selects in en"]
+    ]}
+  ]
+}
