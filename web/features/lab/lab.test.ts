@@ -11,6 +11,9 @@ import { guest, type LabStep, type SampleSeat } from './types';
 import auctionAr from '@/features/auction-management/ar.json';
 import auctionEn from '@/features/auction-management/en.json';
 import { GROWING_LIST_LATEST } from '@beirut-time/ui/foundation';
+import customizations from '@/registrations/L15';
+import decisionsEn from '@/features/brand-decisions/en.json';
+import decisionsAr from '@/features/brand-decisions/ar.json';
 
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
@@ -172,16 +175,68 @@ describe('who each step runs as', () => {
 });
 
 describe('the brand approval steps', () => {
-  it('come after the earlier steps: the operator issues the grant, then the shop staff approves or rejects', () => {
-    // The grant must exist before the brand can decide, and the operator who issues it is a different person
-    // from the brand's staff, so the two steps run in this order as these two people.
-    const ids = tourSteps.map(step => step.id);
-    expect(ids.slice(-2)).toEqual(['operator-issues-brand-grant', 'brand-approves-request']);
-    const [grant, decide] = tourSteps.slice(-2);
-    expect(grant.sample).toEqual({ set: 'demo', role: 'operator' });
-    expect(grant.path).toBe('/operations/brand-grants');
-    expect(decide.sample).toEqual({ set: 'demo', role: 'staff' });
-    expect(decide.path).toBe('/business/customizations');
+  // A tester following the Lab reaches an accepted quote through the product, and the grant and the
+  // brand's decision then run as people who are allowed to do them: Catalog lets only the request's
+  // approver decide and refuses the assessor (services/catalog/modules/brand-decisions/authority.py),
+  // and Eligibility refuses an operator who is the buyer, the assessor or the approver.
+  const order = ['buyer-sends-brand-request', 'staff-chooses-brand-people', 'staff-assesses-brand-request',
+    'staff-sends-brand-quote', 'buyer-accepts-brand-quote', 'operator-issues-brand-grant', 'brand-approves-request'];
+  const byId = (id: string) => {
+    const found = tourSteps.find(entry => entry.id === id);
+    if (!found) throw new Error(`no step ${id}`);
+    return found;
+  };
+  const seat = (entry: LabStep) => entry.sample === guest ? 'guest' : `${entry.sample.set}:${entry.sample.role}`;
+
+  it('run after every earlier step, in this order, each as its own person on its own page', () => {
+    expect(tourSteps.map(entry => entry.id).slice(-order.length)).toEqual(order);
+    const people = order.map(id => [id, seat(byId(id)), byId(id).path]);
+    expect(people).toEqual([
+      ['buyer-sends-brand-request', 'demo:buyer', '/custom-requests'],
+      ['staff-chooses-brand-people', 'demo:staff', '/business/customizations'],
+      ['staff-assesses-brand-request', 'demo:staff', '/services'],
+      ['staff-sends-brand-quote', 'demo:staff', '/services'],
+      ['buyer-accepts-brand-quote', 'demo:buyer', '/brand-quotes'],
+      ['operator-issues-brand-grant', 'demo:operator', '/operations/brand-grants'],
+      ['brand-approves-request', 'demo:approver', '/business/customizations'],
+    ]);
+    // The quote form opens from the recorded assessment, so reaching it ticks the quote step.
+    expect(byId('staff-sends-brand-quote').done).toEqual({ kind: 'route', path: '/brand-quotes' });
+  });
+
+  it('signs the approval in as a different person from the assessor, and keeps all five roles apart', () => {
+    const assessor = seat(byId('staff-assesses-brand-request'));
+    const approver = seat(byId('brand-approves-request'));
+    expect(approver).not.toBe(assessor);
+    // The people step chooses the sample staff to assess, the brand approver to approve and Nadim Azar,
+    // who has no sample tab, to check the quality.
+    const choose = byId('staff-chooses-brand-people');
+    // The picker shows each person's account name as the seed wrote it, in both languages.
+    for (const name of ['Elie Daher', 'Rami Haddad', 'Nadim Azar']) {
+      expect(choose.line.en, name).toContain(name);
+      expect(choose.line.ar, name).toContain(name);
+    }
+    const cast = [seat(byId('buyer-sends-brand-request')), assessor, approver, 'quality:Nadim Azar', seat(byId('operator-issues-brand-grant'))];
+    expect(new Set(cast).size).toBe(5);
+    // Every seat the steps open is a listed sample account the Lab can sign in as.
+    const tab = sampleTab('demo', 'approver');
+    expect(tab.email).toBe('approver.demo@example.test');
+  });
+
+  it('names the pages and buttons as the menu and the pages show them, in both languages', () => {
+    const menu = customizations.navigation[0].label;
+    const decide = byId('brand-approves-request');
+    expect(decide.line.en).toContain(`open ${menu.en}`);
+    expect(decide.line.ar).toContain(`«${menu.ar}»`);
+    expect(decide.line.en).not.toContain('personalization requests');
+    for (const locale of ['en', 'ar'] as const) {
+      const words = locale === 'en' ? decisionsEn : decisionsAr;
+      for (const label of [words.approve, words.reject]) expect(decide.line[locale]).toContain(label);
+      expect(byId('staff-chooses-brand-people').line[locale]).toContain(menu[locale]);
+    }
+    const review = reviewItems.find(entry => entry.id === 'personalize-requests');
+    expect(review?.title.en).toBe(menu.en);
+    expect(review?.title.ar).toBe(menu.ar);
   });
 });
 

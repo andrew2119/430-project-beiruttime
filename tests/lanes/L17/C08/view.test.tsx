@@ -132,3 +132,31 @@ describe('Saved assessment reconciliation', () => {
     expect(reconcileAssessment(saved as never, fresh as never)).toBe(fresh);
   });
 });
+
+describe('Sending the quote from a recorded assessment', () => {
+  // Pricing prices a brand request against Catalog's request at its revision and a feasible current
+  // assessment of it (services/pricing/modules/brand-quotes/routes.py, GET /v1/brand-quotes/context), and the
+  // quote page opens its form from exactly those four values plus the business it acts for
+  // (web/app/(brand-quotes)/brand-quotes/page.tsx and useQuoteScope). Without this link no page leads there.
+  const recorded = { subject_id: 'request-7', organization_id: 'brand-9', actor_id: 'person', watch_id: 'watch',
+    request_revision: 3, current_request_revision: 4, capability_revision: 1, assignment_revision: 1, revision: 2,
+    state: 'assessed', assessment_id: 'assessment-5', assessment_revision: 2, feasibility: 'feasible',
+    limitations: 'none', lead_time_basis: 'two weeks' };
+  const label = { en: 'Send a quote', ar: 'إرسال عرض سعر' } as const;
+  it.each(['en', 'ar'] as const)('links a feasible recorded assessment to its quote form in %s', locale => {
+    state.locale = locale; state.denied = false; state.data = recorded;
+    const html = renderToStaticMarkup(<AssessmentForm organizationId="brand-9" initialSubject="request-7" embedded/>);
+    const href = `/${locale}/brand-quotes?${new URLSearchParams({ source_id: 'request-7', source_revision: '4',
+      assessment_id: 'assessment-5', assessment_revision: '2', organization_id: 'brand-9' })}`;
+    expect(html).toContain(`href="${href.replaceAll('&', '&amp;')}"`);
+    expect(html).toContain(label[locale]);
+    state.data = null;
+  });
+  it.each(['incompatible', 'parts_unavailable', 'manual', undefined])('offers no quote for an assessment that is %s', feasibility => {
+    state.locale = 'en'; state.denied = false; state.data = { ...recorded, feasibility };
+    expect(renderToStaticMarkup(<AssessmentForm organizationId="brand-9" initialSubject="request-7" embedded/>)).not.toContain('brand-quotes');
+    state.data = { ...recorded, assessment_id: undefined, assessment_revision: undefined };
+    expect(renderToStaticMarkup(<AssessmentForm organizationId="brand-9" initialSubject="request-7" embedded/>)).not.toContain('brand-quotes');
+    state.data = null;
+  });
+});
