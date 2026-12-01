@@ -46,9 +46,9 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/auth.css', 'web/styles/base.css', 'web/styles/controls.css', 'web/styles/ar.css', 'web/styles/faces.css', 'web/styles/mobile.css', 'web/styles/motion.css', 'web/styles/page-header.css', 'web/styles/patterns.css', 'web/styles/settings.css', 'web/styles/shell.css', 'web/styles/ui.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/checkbox.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/input.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/radio.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
+const RELEASED = ['web/styles/auth.css', 'web/styles/foundation.css', 'packages/ui/src/index.tsx', 'web/styles/base.css', 'web/styles/controls.css', 'web/styles/ar.css', 'web/styles/faces.css', 'web/styles/mobile.css', 'web/styles/motion.css', 'web/styles/page-header.css', 'web/styles/patterns.css', 'web/styles/settings.css', 'web/styles/shell.css', 'web/styles/ui.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/checkbox.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/input.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/radio.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
 // Sources deleted outright; each leaves the list together with its file.
-const REMOVED = ['web/styles/sidebar.css', 'web/styles/tabs.css'];
+const REMOVED = ['web/styles/sidebar.css', 'web/styles/tabs.css', 'packages/ui/src/header-tabs.tsx', 'packages/ui/src/segmented.tsx', 'packages/ui/src/segmented-thumb.tsx'];
 const GONE = [...RELEASED, ...REMOVED];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
@@ -61,7 +61,7 @@ test('legacy components and styles keep exact reviewed bytes across the single m
   const paths = treeAt('main').filter(file => legacy.has(file) && !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...GONE].includes(file));
   assert.deepEqual(Object.keys(inventory), paths);
   for (const file of paths) {
-    assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
+    assert.equal(inventory[file], hashSource(readFileSync(join(ROOT, file), 'utf8')), file);
   }
   const original = JSON.parse(git('show',`${CLEANUP_FOUNDATION}:${LEGACY_UI_INVENTORY}`));
   assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !GONE.includes(file)));
@@ -163,11 +163,11 @@ test('the reviewed inventory re-record stands for every copy taken before it, an
   assert.deepEqual(copies(root), [prior, rehashed]);
 });
 
-test('canonical State announces errors without pretending the unchanged legacy gap is repaired', async () => {
+test('canonical and legacy State both announce errors, and the legacy gap leaves the ledger for good', async () => {
   const canonical = 'packages/ui/src/foundation/state.tsx';
   assert.ok(existsSync(join(ROOT,canonical)));
   assert.deepEqual(inspectSource(canonical, readFileSync(join(ROOT,canonical),'utf8')), {});
-  assert.equal(inspectSource('packages/ui/src/index.tsx', git('show','main:packages/ui/src/index.tsx'), {legacyMotionAllowed:true})['bt-state-alert-gap'], 1);
+  assert.equal(inspectSource('packages/ui/src/index.tsx', readFileSync(join(ROOT,'packages/ui/src/index.tsx'),'utf8'))['bt-state-alert-gap'], undefined);
   const ledger = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
   const {initial, first} = committedHistory(ROOT), reviewed = reviewedRecord(ROOT,LEDGER);
   // The reviewed re-record states main's debt exactly as main held it; the ledger may only lower it from there.
@@ -176,7 +176,7 @@ test('canonical State announces errors without pretending the unchanged legacy g
   assert.deepEqual(ledgerDebt(await measureReference(reviewed.commit ?? 'main')),cleanupLedgerHashes(initial));
   assert.deepEqual(ledgerRegressions(ledger,initial),[]);
   assert.ok(first['web/app/layout.tsx'] && !ledger['web/app/layout.tsx'], 'the retired root stays retired');
-  assert.equal(ledger['packages/ui/src/index.tsx'].counts['bt-state-alert-gap'],1);
+  assert.equal(ledger['packages/ui/src/index.tsx'], undefined, 'the repaired legacy State carries no recorded debt');
 });
 
 

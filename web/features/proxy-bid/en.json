@@ -34,6 +34,7 @@
   "demo": "Sample listing",
   "more": "Only the most recent ones are shown here.",
   "loading": "Loading your activity…",
+  "waitingConnection": "Your activity will show when the connection returns.",
   "privateMaximum": "Private maximum bid",
   "privacy": "Only you can see your maximum.",
   "maximumLabel": "Your maximum",

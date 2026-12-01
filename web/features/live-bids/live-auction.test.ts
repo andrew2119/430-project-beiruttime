@@ -16,6 +16,7 @@ vi.mock('react',async original=>{
   const react=await original<typeof import('react')>();
   return {...react,useEffect:()=>{},useState:(initial:unknown)=>harness.position<harness.values.length?[harness.values[harness.position++],()=>{}]:react.useState(initial)};
 });
+vi.mock('@/lib/page-speed/provider',()=>({usePageReadScope:()=>({key:'public',client:new QueryClient()})}));
 const snapshot:AuctionSnapshot={auction_id:'auction',listing_id:'watch',revision:7,last_sequence:1,current_price:{amount:'4300.00',currency:'USD'},server_time:'2026-01-01T00:02:00Z',ends_at:'2026-01-01T00:01:00Z',end_version:3,status:'ended',bids:[{sequence:1,bidder_label:'Bidder A19F',amount:{amount:'4300.00',currency:'USD'},accepted_at:'2026-01-01T00:00:00Z'}],history_truncated:false};
 function render(locale:'en'|'ar',value:AuctionSnapshot) {
   harness.values=[value,'connected',{serverMs:Date.parse(value.server_time),receivedAt:0,roundTripMs:0},0];harness.position=0;

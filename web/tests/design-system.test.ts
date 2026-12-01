@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
-import { Button, ButtonLink, Input, Label, Checkbox, Radio, Segmented, Skeleton } from '@beirut-time/ui';
-import { State } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Input, Label, Checkbox, Radio, Skeleton } from '@beirut-time/ui';
+import { Segmented, State } from '@beirut-time/ui/foundation';
 import { parseTheme, nextTheme, themeCookieString } from '@/lib/theme';
 import { canScrollBoxMove } from '../../packages/ui/src/scroll-box';
 import { areaForPath, permittedEntries } from '@/shell/navigation';
@@ -25,8 +25,8 @@ describe('Beirut Time foundation contract',()=>{
   expect(renderToStaticMarkup(h(Radio,{name:'choice',value:'a',children:'Choice'}))).toContain('type="radio"');
  });
  it('renders the selected segmented state before measurement and translated faces',()=>{
-  const markup=renderToStaticMarkup(h(Segmented,{value:'en',onChange:()=>{},options:[{value:'en',label:'English'},{value:'ar',label:'العربية'}],'aria-label':'Language'}));
-  expect(markup).toContain('data-seg-active=""');expect(markup).toContain('aria-pressed="true"');expect(markup).toContain('العربية');
+  const markup=renderToStaticMarkup(h(Segmented,{label:'Language',value:'en',onValueChange:()=>{},options:[{value:'en',label:'English'},{value:'ar',label:'العربية'}]}));
+  expect(markup).toContain('role="radiogroup"');expect(markup).toMatch(/aria-checked="true"[^>]*data-on="true"/);expect(markup).toContain('العربية');
   const face=renderToStaticMarkup(h(State,{title:'تعذر التحميل',body:'حاول مجددًا',kind:'error',headingLevel:1}));expect(face).toContain('bt-state');expect(face).toContain('role="alert"');expect(face).toContain('<h1');
   expect(renderToStaticMarkup(h(Skeleton,{label:'جارٍ التحميل'}))).toContain('role="status"');
  });

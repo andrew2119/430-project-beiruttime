@@ -1,13 +1,11 @@
 {
   "bt-design/no-native-control": {
-    "web/app/global-error.tsx": 1,
     "web/features/business/canonical-select.tsx": 1,
     "web/features/discovery/photo.tsx": 1,
     "web/shell/page-header.tsx": 1
   },
   "bt-design/no-wrapped-import": {},
   "bt-design/no-recipe-class": {
-    "web/features/comparison/view.tsx": 1,
     "web/features/message-photos/view.tsx": 1
   },
   "bt-design/icon-button-name": {}

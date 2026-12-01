@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { cn } from '../utils';
 import { Button } from './button';
+import { formatCalendarDay } from './numbers';
 
 type Locale = 'en' | 'ar';
 
@@ -47,17 +48,7 @@ export const ordered = (a: string, b: string): [string, string] => (a <= b ? [a,
 /** How many days a range holds, counting both ends. */
 export const daysBetween = (from: string, to: string) => Math.round(((dayTime(to) ?? 0) - (dayTime(from) ?? 0)) / DAY) + 1;
 
-const formats = new Map<string, Intl.DateTimeFormat>();
-function format(locale: Locale, options: Intl.DateTimeFormatOptions) {
-  const key = `${locale}:${JSON.stringify(options)}`;
-  let found = formats.get(key);
-  if (!found) {
-    found = new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'en-US', { ...options, timeZone: 'UTC', calendar: 'gregory', numberingSystem: locale === 'ar' ? 'arab' : 'latn' });
-    formats.set(key, found);
-  }
-  return found;
-}
-const write = (day: string, locale: Locale, options: Intl.DateTimeFormatOptions) => format(locale, options).format(dayTime(day) ?? 0);
+const write = (day: string, locale: Locale, options: Intl.DateTimeFormatOptions) => formatCalendarDay(dayTime(day) ?? 0, locale, options);
 const SHORT: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' };
 const FULL: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
 

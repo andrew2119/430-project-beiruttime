@@ -42,5 +42,5 @@ Own browser, web process and proof services were stopped after every completed r
 These are not inferred from fixture success:
 
 1. A live post-dispatch Orders denial followed by independently confirmed Auction abort/reconciliation. The live reserved-watch case proves pre-prepare denial; retained post-prepare/abort cases are covered by regression fixtures.
-2. Published Brand Assessment and Eligibility grant wire contracts, followed by a real current feasible-assessment/accepted-quote/independent-grant positive decision. Pricing already follows `pricing-current/v2`; the two missing provider adapters remain explicitly provisional and unavailable, never local-success fallbacks.
+2. Publish the Eligibility grant wire contract and demonstrate a real current feasible-assessment/accepted-quote/independent-grant positive decision. See the [Catalog decision provider dependencies](../../../packages/contracts-catalog/request-drafts/V2.md#brand-decision-handoff) for the provider boundaries; serving the assessment read is not proof of a connected decision.
 3. Downstream delivery after receiver subscriptions are published. New outbox destinations remain inactive until then; no all-outboxes-drained claim is made.
