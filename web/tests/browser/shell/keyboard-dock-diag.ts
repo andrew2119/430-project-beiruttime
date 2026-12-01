@@ -70,6 +70,14 @@ async function round(page: Page, locale: 'en' | 'ar', holdCode: boolean) {
     hidden = false;
   }
   await note(`final hidden=${hidden}`);
+  // Then follow the page until its search field is hydrated, to see whether hydrating it keeps the field and its focus.
+  const fieldHydrated = await page
+    .waitForFunction(() => { const node = document.querySelector('main input[enterkeyhint="search"]'); return !!node && Object.keys(node).some((key) => key.startsWith('__reactFiber')); }, undefined, { timeout: 5000 })
+    .then(() => true, () => false);
+  await note(`field hydrated=${fieldHydrated}`);
+  await page.waitForTimeout(500);
+  const after = await page.evaluate(() => ({ focused: document.activeElement?.matches('main input[enterkeyhint="search"]') ?? false, mark: document.documentElement.hasAttribute('data-keyboard-open'), dock: getComputedStyle(document.querySelector('.bt-shell-dock')!).display }));
+  await note(`after hydration ${JSON.stringify(after)}`);
   return { hidden, log: await page.evaluate(() => (window as unknown as { __diag: string[] }).__diag) };
 }
 
