@@ -4,7 +4,7 @@ import importlib
 import importlib.util
 from argparse import Namespace
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import asyncpg
 import httpx
@@ -13,10 +13,14 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from bt_bulkheads import DependencyClient
+from bt_contracts.orders.journal.v2 import AcceptedMoney
+from bt_contracts.orders.journal.v3 import Movement, MovementResult
 from bt_runtime import demo_seed
 from bt_runtime.app import db
 from bt_runtime.app.main import create_app
 from bt_runtime.app.settings import Settings
+from bt_runtime.modules import Module
+from service_app.orders_kernel import decoded
 
 # Catalog's request and binding double is the watch-link tests' own.
 _spec = importlib.util.spec_from_file_location(
@@ -29,6 +33,12 @@ ROWS = ("l08_watches", "l08_orders", "l13_order_quotes", "l13_payment_recovery_a
         "l13_payment_attempts", "l13_journal_postings", "l13_journal_entries", "l13_money_operations")
 
 
+def journal(target):
+    """The journal module's own code, the code the product reads a release with."""
+    return Module(id="L13.journal", root=Path(__file__).resolve().parents[2] / "journal", routes=(), migrations=(),
+                  authorization=None, fixtures={}, hooks={}, workers=()).load(target)
+
+
 async def counts(owner):
     return {table: await owner.fetchval(f"SELECT count(*) FROM {table}") for table in ROWS}
 
@@ -37,6 +47,7 @@ async def counts(owner):
 async def test_karim_has_one_linkable_purchase_and_a_second_seed_run_creates_nothing(database_access, monkeypatch):
     karim = demo_seed.account("demo", "buyer")
     assert karim.display_name == "Karim Nassar"
+    seller = demo_seed.account("demo", "seller")
     buyer = {"Authorization": "Bearer karim"}
 
     def identity(request):
@@ -86,10 +97,32 @@ async def test_karim_has_one_linkable_purchase_and_a_second_seed_run_creates_not
         monkeypatch.setenv("BT_PAYMENT_RECOVERY_OPERATOR_ID", str(uuid4()))
         made = await demo_purchase.run(pool)
         assert made["created"] is True
+
+        # The release reads back through the product exactly as a real one does. A private sale of 350.00 USD
+        # costs the buyer 350.00 plus the 3% buyer fee, and pays the seller 350.00 less the 5% seller fee.
+        async with pool.acquire() as tx:
+            release = await tx.fetchrow(
+                "SELECT * FROM l13_money_operations WHERE order_id=$1 AND kind='release'", UUID(made["order_id"]))
+            Movement.model_validate(decoded(release["request"]))
+            money = AcceptedMoney.model_validate(decoded(release["money"]))
+            assert (money.price_minor, money.buyer_fee_minor, money.seller_commission_minor) == (35000, 1050, 1750)
+            assert release["fee_minor"] == money.seller_commission_minor
+            answered = MovementResult.model_validate(journal("movements.py:result")(release))
+            assert answered.state == "confirmed" and answered.journal_group_id == release["id"]
+            assert (answered.amount_minor, answered.release_amounts.transfer_minor) == (36050, 33250)
+            posted = await tx.fetch(
+                "SELECT account,amount_minor FROM l13_journal_entries WHERE group_id=$1", release["id"])
+            lines = {row["account"]: row["amount_minor"] for row in posted}
+            assert sorted(lines.items()) == sorted(journal("movements.py:entries")(release))
+            assert lines == {"buyer_held": 36050, "simulated_clearing": -33250, "fee_income": -2800}
+            sold = [item for item in await journal("after_order.py:payouts")(tx, seller.id, None)
+                    if item["order_id"] == made["order_id"]]
+            assert [(item["state"], item["payout_minor"], item["fee_minor"]) for item in sold] == [
+                ("paid", -lines["simulated_clearing"], release["fee_minor"])]
         seeded = await counts(owner)
         assert {table: seeded[table] - empty[table] for table in ROWS} == {
             "l08_watches": 1, "l08_orders": 1, "l13_order_quotes": 1, "l13_payment_recovery_assignments": 1,
-            "l13_payment_attempts": 1, "l13_journal_postings": 2, "l13_journal_entries": 4,
+            "l13_payment_attempts": 1, "l13_journal_postings": 2, "l13_journal_entries": 5,
             "l13_money_operations": 1}
 
         # Karim now has exactly one completed purchase the link step offers.
