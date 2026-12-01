@@ -812,10 +812,10 @@ await journey('C1', 'search', async (page, facts) => {
 }, {serviceWorkers: 'block'});
 
 // Landing walk: what a guest sees on live after a landing (no sign-in, no write).
-const LANDING = 'L485';
+const LANDING = 'D125';
 const BASE = LANDING.startsWith('D') ? DEMO : origin;
 const RELOOK = ['L5103', 'L435', 'L450'].includes(LANDING);
-const LPAGES = ['D098', 'D410'].includes(LANDING) ? [] : LANDING === 'L455' ? [['ended', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9'], ['watches', '/watches'], ['buying', '/buying']] : LANDING === 'L384' ? [['watches', '/watches'], ['watch', null], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['help', '/help']] : LANDING === 'L436' ? [['watches', '/watches'], ['watch', null], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['policy', '/auction-policy']] : LANDING === 'D447' ? [['buyer-auction', '/buyer/auctions/5c3ae5cd-b77e-47e1-bda7-0591203857aa'], ['buyer', '/buyer']] : LANDING === 'L447' ? [['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['buyer-auction1', '/buyer/auctions/e87347a1-1c58-4524-8899-0c279f54c308'], ['buyer', '/buyer']] : LANDING === 'L110' ? [['home', ''], ['watches', '/watches'], ['watch', null], ['account', '/account'], ['help', '/help'], ['customize', '/customize']] : LANDING === 'D473' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['help', '/help'], ['watch', null]] : ['L421', 'L482'].includes(LANDING) ? [['watches', '/watches'], ['watch', null]] : LANDING === 'L485' ? [['watches', '/watches'], ['watch', null], ['prices', '/prices']] : ['L442', 'L484'].includes(LANDING) ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L393' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
+const LPAGES = ['D098', 'D410', 'D125'].includes(LANDING) ? [] : LANDING === 'L455' ? [['ended', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9'], ['watches', '/watches'], ['buying', '/buying']] : LANDING === 'L384' ? [['watches', '/watches'], ['watch', null], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['help', '/help']] : LANDING === 'L436' ? [['watches', '/watches'], ['watch', null], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['prices', '/prices'], ['buying', '/buying'], ['seller-listings', '/seller/listings'], ['policy', '/auction-policy']] : LANDING === 'D447' ? [['buyer-auction', '/buyer/auctions/5c3ae5cd-b77e-47e1-bda7-0591203857aa'], ['buyer', '/buyer']] : LANDING === 'L447' ? [['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['buyer-auction1', '/buyer/auctions/e87347a1-1c58-4524-8899-0c279f54c308'], ['buyer', '/buyer']] : LANDING === 'L110' ? [['home', ''], ['watches', '/watches'], ['watch', null], ['account', '/account'], ['help', '/help'], ['customize', '/customize']] : LANDING === 'D473' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['help', '/help'], ['watch', null]] : ['L421', 'L482'].includes(LANDING) ? [['watches', '/watches'], ['watch', null]] : LANDING === 'L485' ? [['watches', '/watches'], ['watch', null], ['prices', '/prices']] : ['L442', 'L484'].includes(LANDING) ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L393' ? [['seller-auctions', '/seller/auctions'], ['settings', '/settings'], ['watches', '/watches'], ['watch', null]] : LANDING === 'L432' ? [['seller-listings', '/seller/listings'], ['moderation', '/operations/moderation'], ['audit', '/operations/audit'], ['returns', '/returns']] : LANDING === 'L435' ? [['buyer', '/buyer'], ['buyer-auction', '/buyer/auctions/26ffaab6-0689-4517-b38c-302790994def'], ['watches', '/watches'], ['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['policy', '/auction-policy']] : LANDING === 'L426' ? [['watches', '/watches'], ['help', '/help']] : LANDING === 'L385' ? [['watches', '/watches']] : LANDING === 'L412' ? [['home', ''], ['watches', '/watches'], ['customize', '/customize']] : LANDING === 'L417' ? [['auction3', '/watches/26ffaab6-0689-4517-b38c-302790994def'], ['auction3b', '/watches/34e289d8-3d99-4323-95a5-97fc7fc774b2'], ['auction1', '/watches/e87347a1-1c58-4524-8899-0c279f54c308'], ['auction0', '/watches/debb2f1e-8e81-47c3-a48b-9e1bd06a81a9']] : [['home', ''], ['watches', '/watches'], ['watch', null], ['kit', '/sample-tabs'], ['customize', '/customize'], ['offers', '/offers']];
 for (const when of (LANDING === 'L413' ? ['commit', 'domcontentloaded'] : [])) {
     await journey('L', `offline-${when}`, async (page, all, context) => {
         const facts = all[`offline-${when}`] = {};
@@ -1210,6 +1210,139 @@ if (LANDING === 'L482') await journey('L', 'burst', async (page, all, context) =
     await pages[0].screenshot({path: join(out, 'shots/L-l482-burst.jpg'), type: 'jpeg', quality: 80}).then(() => all.__shots?.push?.('shots/L-l482-burst.jpg')).catch(() => {});
     await Promise.all(pages.map((p) => p.close().catch(() => {})));
 });
+// Message 125: the captain's Customize walk on the demo, guest half (Dial prices, 3D watch, engraving, Lab steps 15 and 16 wording).
+if (LANDING === 'D125') await journey('L', 'customize-guest', async (page, all) => {
+    const facts = all['customize-guest'] = {};
+    const errors = [], bad = [];
+    page.on('pageerror', (error) => errors.push(clip(String(error.message || error), 200)));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(clip(message.text(), 200)); });
+    page.on('response', (response) => { if (response.status() >= 400) bad.push(`${response.status()} ${response.url().replace(DEMO, '').split('?')[0].slice(0, 90)}`); });
+    facts.status = await demoGo(page, `/${language}/customize`);
+    await page.waitForTimeout(2500);
+    const tag = (name) => `d125-${name}`;
+    const design = () => page.evaluate(() => {
+        const h = [...document.querySelectorAll('h2,h3')].find((n) => /Your design|تصميمك/.test(n.innerText));
+        const text = h ? h.parentElement.innerText.replace(/\s+/g, ' ').trim() : null;
+        const main = (document.querySelector('main') || document.body).innerText.replace(/\s+/g, ' ');
+        const totals = main.match(/(Total|Estimated|المجموع|الإجمالي|التقدير)[^.]{0,80}/g) || [];
+        const w3 = document.querySelector('.bt-watch3d');
+        return {design: text ? text.slice(0, 900) : null, totals: totals.slice(0, 6),
+            w3: w3 ? [...w3.attributes].map((a) => `${a.name}=${a.value}`.slice(0, 80)).filter((a) => a.startsWith('data-')) : null,
+            w3label: document.querySelector('.bt-watch3d-view')?.getAttribute('aria-label') || null};
+    });
+    const options = () => page.evaluate(() => [...document.querySelectorAll('.bo-option')].filter((n) => n.getClientRects().length > 0)
+        .map((n) => ({text: n.innerText.replace(/\s+/g, ' ').trim().slice(0, 90), selected: n.getAttribute('data-selected'), inputs: [...n.querySelectorAll('input')].map((i) => `${i.type}:${i.checked}`)})));
+    // Hide the floating Lab panel while choosing, so it does not cover the options.
+    const hide = page.locator('.lab-panel button').filter({hasText: /^\s*(Hide|إخفاء|أخفِ)/}).first();
+    if (await hide.isVisible().catch(() => false)) await hide.click().catch(() => {});
+    const ask = page.locator('.bt-watch3d-turn button').first();
+    if (await ask.isVisible().catch(() => false)) await ask.click().catch(() => {});
+    facts.ready = await page.locator('.bt-watch3d[data-ready=true]').first().waitFor({timeout: 30000}).then(() => true, () => false);
+    const view = page.locator('.bt-watch3d-view').first();
+    const look = async () => { await view.scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(1200); return view.screenshot({timeout: 8000}).catch(() => null); };
+    facts.start = await design();
+    await picture(page, 'L', tag('start'));
+    const tabs = page.locator('.bo-categories [role=tab], .bo-categories button, .bo-categories [role=radio]');
+    facts.tabs = await tabs.allInnerTexts().catch(() => []);
+    const openTab = async (re, index) => {
+        const named = tabs.filter({hasText: re});
+        const tab = (await named.count()) ? named.first() : tabs.nth(index);
+        await tab.click({timeout: 4000}).catch(() => {});
+        await page.waitForTimeout(900);
+    };
+    const choose = async (n) => {
+        const card = page.locator('.bo-option').filter({visible: true}).nth(n);
+        const one = {option: clip(await card.innerText().catch(() => ''), 90)};
+        await card.scrollIntoViewIfNeeded().catch(() => {});
+        const radio = card.locator('input[type=radio], input[type=checkbox]').first();
+        if (await radio.count()) await radio.check({force: true, timeout: 4000}).catch((e) => { one.checkFail = clip(e.message, 80); });
+        if ((await card.getAttribute('data-selected').catch(() => null)) !== 'true') await card.click({timeout: 4000}).catch((e) => { one.clickFail = clip(e.message, 80); });
+        await page.waitForTimeout(1500);
+        one.selected = await card.getAttribute('data-selected').catch(() => null);
+        return one;
+    };
+    let last = await look();
+    // 1 and 2: each Dial option, the price and the 3D watch.
+    await openTab(/Dial|الميناء|المينا|القرص/, 2);
+    facts.dialOptions = await options();
+    facts.dial = [];
+    for (let i = 0; i < Math.min(5, facts.dialOptions.length); i++) {
+        const one = await choose(i);
+        Object.assign(one, await design());
+        const now = await look();
+        one.watchChanged = !!(last && now && !last.equals(now));
+        last = now;
+        await picture(page, 'L', tag(`dial-${i}`), {screen: true});
+        facts.dial.push(one);
+    }
+    // 2: a Finishing change moves the 3D watch too.
+    await openTab(/Finishing|التشطيب|اللمسة/, 3);
+    facts.finishOptions = await options();
+    facts.finish = [];
+    for (let i = 0; i < Math.min(2, facts.finishOptions.length); i++) {
+        const one = await choose(i);
+        Object.assign(one, await design());
+        const now = await look();
+        one.watchChanged = !!(last && now && !last.equals(now));
+        last = now;
+        await picture(page, 'L', tag(`finish-${i}`), {screen: true});
+        facts.finish.push(one);
+    }
+    // 3: engraving, wherever it sits.
+    facts.engraving = {};
+    const findField = () => page.locator('main input[type=text], main textarea, .bo-engraving input, .bo-engraving textarea').filter({visible: true});
+    if (!(await findField().count())) {
+        const named = tabs.filter({hasText: /Engrav|نقش|حفر/});
+        if (await named.count()) { await named.first().click().catch(() => {}); await page.waitForTimeout(900); }
+    }
+    if (!(await findField().count())) {
+        const toggle = page.locator('main button, main [role=switch], main label').filter({hasText: /Engrav|نقش|حفر/}).first();
+        if (await toggle.count()) { facts.engraving.toggle = clip(await toggle.innerText(), 60); await toggle.click().catch(() => {}); await page.waitForTimeout(900); }
+    }
+    const field = findField().first();
+    facts.engraving.found = await field.count() > 0;
+    if (facts.engraving.found) {
+        await field.scrollIntoViewIfNeeded().catch(() => {});
+        facts.engraving.block = await field.evaluate((n) => { const box = n.closest('.bo-engraving, fieldset, section, div'); return box ? box.innerText.replace(/\s+/g, ' ').trim().slice(0, 500) : null; });
+        facts.engraving.attrs = await field.evaluate((n) => [...n.attributes].map((a) => `${a.name}=${a.value}`.slice(0, 80)));
+        facts.engraving.before = await design();
+        const shotBefore = await look();
+        await field.fill(language === 'ar' ? 'بيروت ٢٠٢٦' : 'BEIRUT 2026').catch((e) => { facts.engraving.fillFail = clip(e.message, 80); });
+        await page.waitForTimeout(2000);
+        facts.engraving.after = await design();
+        facts.engraving.blockAfter = await field.evaluate((n) => { const box = n.closest('.bo-engraving, fieldset, section, div'); return box ? box.innerText.replace(/\s+/g, ' ').trim().slice(0, 500) : null; });
+        await picture(page, 'L', tag('engraved'), {screen: true});
+        const shotAfter = await look();
+        facts.engraving.watchChanged = !!(shotBefore && shotAfter && !shotBefore.equals(shotAfter));
+        // Turn the watch to its back to see the engraving.
+        const back = page.locator('main button').filter({hasText: /back|الخلف|الظهر/i}).first();
+        if (await back.count()) { facts.engraving.backButton = clip(await back.innerText(), 60); await back.click().catch(() => {}); await page.waitForTimeout(1500); }
+        else { await view.focus().catch(() => {}); for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(1500); }
+        facts.engraving.backView = await design();
+        await view.screenshot({path: join(out, 'shots/L-d125-caseback.jpg'), type: 'jpeg', quality: 85}).catch(() => {});
+        await picture(page, 'L', tag('caseback'), {screen: true});
+    }
+    // 4: Lab steps 15 and 16, the wording only (the step buttons stay off without the kit link).
+    const launcher = page.locator('.lab-launcher').first();
+    if (!(await page.locator('.lab-panel').first().isVisible().catch(() => false)) && await launcher.isVisible().catch(() => false)) { await launcher.click().catch(() => {}); await page.waitForTimeout(900); }
+    facts.lab = [];
+    for (const n of [15, 16]) {
+        const step = page.locator('.lab-panel li.lab-step').nth(n - 1);
+        const one = {n, found: await step.count() > 0};
+        if (one.found) {
+            await step.locator('button, [role=button], a').first().click({timeout: 4000}).catch(() => step.click({timeout: 4000}).catch((e) => { one.clickFail = clip(e.message, 80); }));
+            await page.waitForTimeout(1200);
+            one.text = clip(await step.innerText().catch(() => ''), 500);
+            one.buttons = await step.locator('button, a').evaluateAll((nodes) => nodes.map((x) => `${x.tagName.toLowerCase()} ${x.disabled ? 'disabled ' : ''}${x.getAttribute('aria-disabled') === 'true' ? 'aria-disabled ' : ''}| ${(x.innerText || x.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 80)}`)).catch(() => []);
+            await picture(page, 'L', tag(`lab-${n}`), {screen: true});
+        }
+        facts.lab.push(one);
+    }
+    facts.overflow = await overflow(page);
+    facts.errors = [...new Set(errors)].slice(0, 8);
+    facts.bad = [...new Set(bad)].slice(0, 12);
+});
+
 if (LANDING === 'D410') await journey('L', 'all-bids', async (page, all) => {
     const facts = all['all-bids'] = {};
     const errors = [];
