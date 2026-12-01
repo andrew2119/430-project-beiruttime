@@ -17,7 +17,7 @@ import { DemoSiteNotice } from '../demo-notice';
 import { LiveDealsGate } from '@/features/live-deals/gate';
 import { pageOwnsToasts } from './path';
 import { fitVisualViewport, watchKeyboard } from './viewport';
-const subscribePhone = (run:()=>void)=>{const media = window.matchMedia('(max-width: 850px)');media.addEventListener('change',run);return()=>media.removeEventListener('change',run);};
+const subscribePhone = (run:()=>void)=>{const media = window.matchMedia('(max-width: 850px)');(globalThis as unknown as {__btDiag?:unknown[]}).__btDiag?.push({k:'phone-sub',t:performance.now(),inner:innerWidth,m:media.matches});media.addEventListener('change',()=>{(globalThis as unknown as {__btDiag?:unknown[]}).__btDiag?.push({k:'phone-change',t:performance.now(),inner:innerWidth,m:media.matches});});media.addEventListener('change',run);return()=>media.removeEventListener('change',run);};
 const isPhone = ()=>window.matchMedia('(max-width: 850px)').matches;
 /** A new page announces itself by its main heading. Focus lands on the first h1
  * in the content frame, made focusable with tabindex -1, without scrolling; until
@@ -116,8 +116,8 @@ export function FoundationShell({locale,entries,path,children,accessRevision=0}:
   },[path]);
   useEffect(()=>{
     const media = window.matchMedia('(min-width: 851px)');
-    const resize = ()=>{if (media.matches && drawer === path) {navigating.current = true;setDrawer(null);content.current?.focus({preventScroll:true});}};
-    media.addEventListener('change',resize);return()=>media.removeEventListener('change',resize);
+    const resize = ()=>{(globalThis as unknown as {__btDiag?:unknown[]}).__btDiag?.push({k:'widen',t:performance.now(),inner:innerWidth,m:media.matches,drawer,path});if (media.matches && drawer === path) {navigating.current = true;setDrawer(null);content.current?.focus({preventScroll:true});}};
+    (globalThis as unknown as {__btDiag?:unknown[]}).__btDiag?.push({k:'widen-sub',t:performance.now(),drawer,path,m:media.matches});media.addEventListener('change',resize);return()=>media.removeEventListener('change',resize);
   },[drawer,path]);
   return <DirectionProvider dir={locale === 'ar' ? 'rtl' : 'ltr'}><div ref={attachFrame} className="bt-shell" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale}>
     <a href="#main-content" className="bt-shell-skip">{t.skip}</a>

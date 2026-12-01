@@ -153,9 +153,11 @@ export function TipBubble({ tip }: { tip: Tip | null }) {
 
 export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
   const [fit, setFit] = React.useState<"" | "tight" | "squeeze" | "wrap">("");
-  const check = React.useCallback(() => {
+  const check = React.useCallback((src?: unknown) => {
     const el = row.current;
     const wrap = el?.closest<HTMLElement>(".hx-wrap");
+    const diag = (globalThis as unknown as {__btDiag?: unknown[]}).__btDiag;
+    diag?.push({k: "fit", t: performance.now(), src: typeof src === "string" ? src : Array.isArray(src) ? "ro" : src instanceof Event ? src.type : "layout", el: !!el, wrap: !!wrap, wrapW: wrap?.clientWidth, rowW: el?.clientWidth, inner: innerWidth, hidden: !!el?.closest("[hidden]"), connected: el?.isConnected, title: el?.querySelector(".hx-title")?.scrollWidth, fs: el ? getComputedStyle(el.querySelector(".hx-title") ?? el).fontFamily.slice(0, 40) : null, was: el?.getAttribute("data-fit")});
     if (!el || !wrap || wrap.clientWidth === 0) return; // not on screen: keep the last answer
     if (wrap.clientWidth > 480 || el.hasAttribute("data-media")) return setFit("");
     const title = el.querySelector<HTMLElement>(".hx-title");
@@ -186,9 +188,10 @@ export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
     setFit(em * 20 + 12 + need <= room ? "" : em * 18 + 8 + need <= room ? "tight" : em * 18 + 8 + least <= room ? "squeeze" : "wrap");
   }, [row]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- measures the title row after layout, then picks how the title fits (the lab's own measure-then-draw step)
-  React.useLayoutEffect(check);
+  React.useLayoutEffect(() => check("layout"));
   React.useEffect(() => {
     const el = row.current;
+    (globalThis as unknown as {__btDiag?: unknown[]}).__btDiag?.push({k: "fit-effect", t: performance.now(), el: !!el, hidden: !!el?.closest("[hidden]"), wrapW: el?.closest<HTMLElement>(".hx-wrap")?.clientWidth});
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(check);
     ro.observe(el);
@@ -197,7 +200,7 @@ export function useTitleFit(row: React.RefObject<HTMLDivElement | null>) {
     // A font switch changes every width without resizing the row.
     const fonts = typeof document !== "undefined" ? document.fonts : undefined;
     fonts?.addEventListener?.("loadingdone", check);
-    const mo = new MutationObserver(check);
+    const mo = new MutationObserver(() => check("font-attr"));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-font"] });
     return () => {
       ro.disconnect();

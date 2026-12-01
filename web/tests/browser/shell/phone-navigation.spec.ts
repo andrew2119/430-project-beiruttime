@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { TOUCH_TARGET, TOUCH_EPSILON, undersizedTargets } from '../helpers/touch-targets';
 import { textBreaks, describeBreaks } from '../helpers/bounded-boxes';
+import { chooseTheme } from '../fixtures/worst-case';
+import { openAtRest } from '../visual/at-rest';
 
 /**
  * On a phone the dock and the drawer are the rail's collapsed state.
@@ -170,4 +172,56 @@ test('landscape phones keep the top bar and dock clear of the notch', async ({ p
   const bar = (await page.locator('.bt-shell-topbar').boundingBox())!, dock = (await page.locator('.bt-shell-dock').boundingBox())!;
   expect(bar.x).toBeGreaterThanOrEqual(0);
   expect(dock.y + dock.height).toBeLessThanOrEqual(390 + TOUCH_EPSILON);
+});
+
+// Diagnostic only, never for main: records when the page hears of its size on Safari's engine.
+test.describe('diagnostic sizes', () => {
+  test.skip(({ browserName }) => browserName !== 'webkit', 'Safari engine only');
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const diag: unknown[] = [];
+      (window as unknown as { __btDiag: unknown[] }).__btDiag = diag;
+      let last = performance.now();
+      const beat = () => { const now = performance.now(); if (now - last > 120) diag.push({ k: 'frame-gap', t: now, gap: Math.round(now - last), inner: innerWidth }); last = now; requestAnimationFrame(beat); };
+      requestAnimationFrame(beat);
+      addEventListener('resize', () => diag.push({ k: 'resize', t: performance.now(), inner: innerWidth }));
+      const media = matchMedia('(max-width: 850px)');
+      media.addEventListener('change', () => diag.push({ k: 'mql', t: performance.now(), inner: innerWidth, m: media.matches }));
+      document.addEventListener('visibilitychange', () => diag.push({ k: 'vis', t: performance.now(), v: document.visibilityState }));
+      addEventListener('DOMContentLoaded', () => {
+        diag.push({ k: 'dcl', t: performance.now(), inner: innerWidth });
+        new ResizeObserver(() => diag.push({ k: 'ro-html', t: performance.now(), w: document.documentElement.clientWidth })).observe(document.documentElement);
+        new MutationObserver((records) => { for (const r of records) for (const n of r.removedNodes) if (n instanceof HTMLElement && n.id === 'S:0') diag.push({ k: 'revealed', t: performance.now() }); }).observe(document.body, { childList: true });
+      });
+      addEventListener('load', () => diag.push({ k: 'load', t: performance.now(), inner: innerWidth }));
+    });
+  });
+  test.afterEach(async ({ page }, info) => {
+    const diag = await page.evaluate(() => (window as unknown as { __btDiag?: unknown[] }).__btDiag ?? []).catch((error) => [String(error)]);
+    const fit = await page.locator('.hx-titlerow').first().getAttribute('data-fit').catch(() => 'none');
+    console.log(`DIAG ${info.title} status=${info.status} fit=${fit} ${JSON.stringify(diag)}`);
+  });
+
+  for (let round = 0; round < 12; round++) {
+    test(`drawer widening round ${round}`, async ({ page }) => {
+      await page.setViewportSize({ width: 851, height: 900 });
+      await page.goto('/en/watches');
+      await expect(page.locator('.bt-shell-rail')).toBeVisible();
+      await page.setViewportSize({ width: 850, height: 900 });
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+      const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true });
+      await expect(drawer).toBeVisible();
+      await page.setViewportSize({ width: 851, height: 900 });
+      await expect(drawer).toHaveCount(0);
+    });
+
+    for (const theme of ['dark', 'light'] as const) {
+      test(`about title ${theme} round ${round}`, async ({ page, context, baseURL }) => {
+        await chooseTheme(context, baseURL!, theme);
+        await openAtRest(page, '/en/about');
+        const breaks = await textBreaks(page);
+        expect(breaks, describeBreaks(breaks)).toEqual([]);
+      });
+    }
+  }
 });
