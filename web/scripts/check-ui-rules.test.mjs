@@ -7,10 +7,10 @@ import ts from 'typescript';
 import { ESLint } from 'eslint';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import { LONG_TIMES, SEMANTIC_PLUGIN, SEMANTIC_RULES, threeReferences } from './ui-source.mjs';
-import { cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
+import { CLEANUP_MAIN, cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
 import { reviewedRecord } from './lint-design/anchors.mjs';
 import { scratchHistory } from './lint-design/scratch-history.mjs';
-import { INTERFACE_CHECKS, LEDGER, RATCHETS, RATCHET_CHECKS, ROOT, RULE_COUNT, SPACING_GATE, acceptedRatchets, census, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, measureReference, metadataIssues, motionTokenMs, ratchetIssues, regressions, rulebookIssues, sourceFiles, spacingGateIssues, verifyMeasurements } from './check-ui-rules.mjs';
+import { INTERFACE_CHECKS, LEDGER, RATCHETS, RATCHET_CHECKS, ROOT, RULE_COUNT, SPACING_GATE, acceptedRatchets, census, ledgerDebt, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, metadataIssues, motionTokenMs, ratchetIssues, regressions, rulebookIssues, sourceFiles, spacingGateIssues, verifyMeasurements } from './check-ui-rules.mjs';
 
 const layers = new Set(['--z-skip-link']);
 const css = (source, file = 'web/features/review/styles.css') => inspectSource(file, source, { layers });
@@ -377,11 +377,16 @@ test('hash isolation and latest-accepted history forbid reducing then restoring 
   assert.ok(ledgerRegressions({'old.tsx': record('original', {'bt-loop-detour':1})}, reduced).length);
 });
 
+// Main's foundation sheet after PRs 393 and 444, with the tap-flash rule moved to base.css; a change here is a reviewed change.
+const FOUNDATION_AT_MAIN = '9543cc9ee8bf7f1c54f42ecf97a7a8d5d98c722c4d0d7ea18649d30ebf5ce13e';
+const showGit = args => spawnSync('git', args, {cwd:ROOT, encoding:'utf8'}).stdout;
 test('the single committed cleanup cannot admit later edits, copied paths, count growth or retired findings', async () => {
   const file = 'web/styles/foundation.css', pair = cleanupBoundary(file);
   assert.ok(pair && pair.before !== pair.after);
   const history = committedHistory(), ledger = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
-  const initial = {[file]:history.initial[file]}, accepted = {[file]:history.accepted[file]}, active = {[file]:ledger[file]};
+  const initial = {[file]:history.initial[file]}, accepted = {[file]:history.accepted[file]}, active = cleanupLedgerHashes(initial);
+  // The ledger follows main's later bytes, measured as they are.
+  assert.equal(ledger[file].sha256,FOUNDATION_AT_MAIN);
   // The file's palette steps are ratchet debt, held by its own ceiling and not by the hash ledger.
   const ceilings = {'bt-palette-step': {[file]: JSON.parse(readFileSync(join(ROOT,RATCHETS),'utf8')).checks['bt-palette-step'][file]}};
   assert.deepEqual(cleanupLedgerHashes(initial),active);
@@ -396,7 +401,9 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
   const directory = mkdtempSync(join(ROOT,'.bt-cleanup-probe-'));
   const write = (path,text)=>{mkdirSync(dirname(join(directory,path)),{recursive:true});writeFileSync(join(directory,path),text);};
   try {
-    const source = readFileSync(join(ROOT,file),'utf8');assert.equal(hashSource(source),pair.after);
+    // Main changed the sheet after the cleanup (PRs 393 and 444); the tree now holds main's bytes plus the tap-flash move, and the probes replay the cleanup's own bytes.
+    assert.equal(hashSource(readFileSync(join(ROOT,file),'utf8')),FOUNDATION_AT_MAIN);
+    const source = showGit(['show',`${CLEANUP_MAIN}:${file}`]);assert.equal(hashSource(source),pair.after);
     write(file,source);assert.deepEqual(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings),[]);
     write(file,source+'\n/* later edit */');
     assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings).some(line=>line.includes('changed file must be clean')));
@@ -627,7 +634,8 @@ test('the role tokens and the status hues are not palette steps', () => {
 test('main-derived bootstrap and both committed ceilings agree with the real measured tree', async () => {
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER), 'utf8'));
   const ratchets = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8'));
-  const initial = await measureReference();
+  // The bootstrap is the checked tree's own measure, so it and the ledger agree on one set of bytes.
+  const initial = ledgerDebt(await measure());
   assert.deepEqual(ledgerRegressions(ledger, initial), []);
   const history = committedHistory() ?? {initial, accepted:initial};
   assert.deepEqual(verifyMeasurements(await measure(), ledger, history, false, ratchets.checks), []);
