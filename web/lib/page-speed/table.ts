@@ -30,7 +30,7 @@ const none = (route:string):PageRow=>({route,read:'none',warm:true});
  * to the signed-in person and are asked when the page opens.
  */
 const ROWS:PageRow[] = [
-  none('/'),none('/about'),none('/settings'),none('/help'),none('/sell'),none('/account/external'),none('/internal/components'),none('/internal/watch3d'),none('/sample-tabs'),
+  none('/'),none('/about'),none('/settings'),none('/help'),none('/sell'),none('/account/external'),none('/internal/components'),none('/internal/watch3d'),none('/image-credits'),none('/sample-tabs'),
   none('/operations/auction-exceptions'),
   {route:'/internal/page',read:'page-demo',warm:true,reads:async()=>{
     const {demoRead,demoRequest} = await import('@/internal/page/reads');
@@ -63,7 +63,7 @@ const ROWS:PageRow[] = [
     '/business/appointments','/business/cleaning','/business/contacts','/business/customizations','/business/job-changes','/business/membership','/business/payout-account',
     '/business/quality','/business/review-history','/business/work','/buyer','/buying','/cancellations','/care/cleaning','/care/enlargement',
     '/care/fit','/care/history','/care/jobs','/care/progress','/care/reduction','/consent','/custom-requests','/customize','/deliveries',
-    '/disputes','/following','/image-credits','/inbox','/inbox/email','/messages','/notification-devices','/offers','/operations/audit','/operations/brand-grants',
+    '/disputes','/following','/inbox','/inbox/email','/messages','/notification-devices','/offers','/operations/audit','/operations/brand-grants',
     '/operations/dashboard','/operations/fraud-signals','/operations/inspections','/operations/moderation','/operations/payouts','/operations/verification','/orders',
     '/prices','/questions','/receipts','/refunds','/repair-quotes','/returns','/reviews','/saved','/saved-searches','/seller/auctions',
     '/seller/dashboard','/seller/import','/seller/lifecycle','/seller/listings','/seller/payout-recipient','/seller/payouts','/seller/records',
