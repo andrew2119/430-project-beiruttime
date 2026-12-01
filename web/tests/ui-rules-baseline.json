@@ -35,12 +35,6 @@
       "bt-style-opaque": 1
     }
   },
-  "packages/ui/src/index.tsx": {
-    "sha256": "1291293ade58fbe7b9a4eec26fc7ba20f4857b002296a4599e826f5c2aa53164",
-    "counts": {
-      "bt-motion-legacy": 20
-    }
-  },
   "packages/ui/src/input.tsx": {
     "sha256": "ce80ea4f42203220b7242eb0c2c3289a42cf7f3f68977ff79a927965646368dc",
     "counts": {
@@ -366,12 +360,6 @@
       "bt-style-opaque": 1
     }
   },
-  "web/features/listing-editor/styles.css": {
-    "sha256": "e385ff1fac143201880aef215b3312034de2cc4eff38658a0a091a937f5d5206",
-    "counts": {
-      "bt-motion-legacy": 1
-    }
-  },
   "web/features/live-bids/live-auction.tsx": {
     "sha256": "6518bdea7e564fcaf9767feba393e14841cb4f97a98ca9d0d84a62fa6b319825",
     "counts": {
@@ -399,7 +387,6 @@
   "web/shell/page-header.tsx": {
     "sha256": "8452d899129bc076d18a83c4d217c7af55dafc9ce882fee759f2d28e221d5f50",
     "counts": {
-      "bt-control-detour": 1,
       "bt-style-opaque": 1
     }
   },
@@ -414,43 +401,6 @@
     "counts": {
       "bt-force-priority": 1,
       "bt-style-opaque": 23
-    }
-  },
-  "web/styles/ar.css": {
-    "sha256": "d400f4baae2de3c398bd0e75e1d1f27a20c5d7f3c67c9b61c4a9d7ce73e5f4bf",
-    "counts": {
-      "bt-motion-legacy": 5
-    }
-  },
-  "web/styles/controls.css": {
-    "sha256": "c2005b1542da48b70ac3916397ae1232052f13268906f612ef75b3860d8357a8",
-    "counts": {
-      "bt-motion-legacy": 1
-    }
-  },
-  "web/styles/foundation.css": {
-    "sha256": "9543cc9ee8bf7f1c54f42ecf97a7a8d5d98c722c4d0d7ea18649d30ebf5ce13e",
-    "counts": {
-      "bt-motion-legacy": 2
-    }
-  },
-  "web/styles/mobile.css": {
-    "sha256": "9a308ad28af40efd6aa7a94de2d846cf64fed06b65fcb37f4116f7272533a3cd",
-    "counts": {
-      "bt-motion-legacy": 9
-    }
-  },
-  "web/styles/motion.css": {
-    "sha256": "d3ac73f76f6af62d05b360b508b1f82a13b8172f78e14ce7c6b8c3b7457d885c",
-    "counts": {
-      "bt-motion-legacy": 89,
-      "bt-motion-owner": 12
-    }
-  },
-  "web/styles/page-header.css": {
-    "sha256": "a3a6ead58b225b24b54e713c6a2034796d08a0f285f259958c7d6c33592f2d3b",
-    "counts": {
-      "bt-motion-legacy": 21
     }
   },
   "web/styles/sticky.css": {
