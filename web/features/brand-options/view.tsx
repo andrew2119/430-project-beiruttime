@@ -310,7 +310,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
                 const key=choiceKey(option),checked=(picks[key]??saved.get(key)?.option_id)===option.id;
                 // The radio's label is stretched over the whole row in the stylesheet, so a press anywhere chooses it.
                 return <div className="bo-option" data-selected={checked}>
-                  <div className="bo-option-head"><Swatch value={option.kind==='color'||option.kind==='material'?option.details.swatch:null}/>
+                  <div className="bo-option-head"><Swatch value={option.kind==='color'||option.kind==='material'||option.kind==='dial'?option.details.swatch:null}/>
                     <Radio className="bo-option-title" name={`bo-${key}`} value={option.id} checked={checked} disabled={!option.available} onChange={()=>choose(option)}>{option.label[locale]}</Radio>
                     <span className="bo-price">{priceText(priceChange(option.kind,option.details),locale,t)}</span></div>
                   <details className="bo-more"><summary>{t.details}</summary><OptionDetails option={option} locale={locale} t={t}/></details>
@@ -353,7 +353,7 @@ function EngravingField({option,locale,t,value,typed,onChange}: {option:Option&{
   const valid=engravingLines(value,details.max_lines,details.max_line_length)!==null;
   const limits=t.engravingLimits.replace('{lines}',String(details.max_lines)).replace('{length}',String(details.max_line_length));
   return <div className="bo-option bo-engraving" data-selected={valid}>
-    <div className="bo-option-head"><Label htmlFor={id} className="bo-option-title">{option.label[locale]}</Label><span className="bo-price">{t.quoted}</span></div>
+    <div className="bo-option-head"><Label htmlFor={id} className="bo-option-title">{option.label[locale]}</Label><span className="bo-price">{priceText(priceChange(option.kind,option.details),locale,t)}</span></div>
     <Textarea id={id} name="engraving_text" dir="auto" rows={details.max_lines} value={value} disabled={!option.available}
       aria-describedby={`${id}-help`} aria-invalid={typed&&!!value&&!valid} onChange={event=>onChange(event.target.value)}/>
     <p id={`${id}-help`} className="bo-option-meta">{typed&&value&&!valid?t.engravingInvalid:limits}</p>
