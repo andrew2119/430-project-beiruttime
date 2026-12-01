@@ -47,10 +47,13 @@ def log_publication_failure(request, status, code=None):
 
 
 def clients(app):
+    # A page opens several reads together (every request card reads its decision and readiness at once),
+    # so a call that finds all four places taken waits briefly in line instead of being turned away.
     if not hasattr(app.state, "catalog_clients"):
         app.state.catalog_clients = {
             name: DependencyClient(
-                name, os.getenv(f"BT_{name.upper().replace('-', '_')}_URL", os.getenv(f"{name.upper().replace('-', '_')}_URL", f"http://{name}:8000")), timeout=2.5, concurrency=4
+                name, os.getenv(f"BT_{name.upper().replace('-', '_')}_URL", os.getenv(f"{name.upper().replace('-', '_')}_URL", f"http://{name}:8000")), timeout=2.5, concurrency=4,
+                queue_limit=32, queue_wait=0.3,
             )
             for name in ("identity", "pricing", "orders", "auction", "communications", "trust", "service-operations", "eligibility")
         }
