@@ -78,7 +78,8 @@ def missing(request):
 async def first_page(monkeypatch, unknown=frozenset()):
     """One cold first page through the shipped discovery clients, every peer read taking PEER_DELAY."""
     async def candidates(pool, filters, cursor):
-        return [(source, str(index)) for index, source in enumerate(SOURCES.values())], False, None, datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc)
+        return [(source, str(index)) for index, source in enumerate(SOURCES.values())], False, now, now
 
     def delayed(answer):
         async def handle(request):
@@ -117,8 +118,13 @@ async def test_a_cold_first_page_answers_inside_its_budget(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_an_unknown_authority_on_the_page_still_answers_503_and_names_its_stage(monkeypatch, caplog):
-    caplog.set_level(logging.WARNING, logger='beirut_time')
-    page = await first_page(monkeypatch, unknown={ref('0', 2)})
+    # The shipped app stops this logger propagating, so listen on it directly.
+    logger = logging.getLogger('beirut_time')
+    logger.addHandler(caplog.handler)
+    try:
+        page = await first_page(monkeypatch, unknown={ref('0', 2)})
+    finally:
+        logger.removeHandler(caplog.handler)
     assert isinstance(page, PublicError) and (page.status, page.code) == (503, 'unavailable')
     [record] = [r for r in caplog.records if r.getMessage() == 'catalog.discovery.unavailable']
     assert record.fields['stage'] == 'authority_unknown'
