@@ -3,8 +3,9 @@ import { catalog, listing, serveCatalog } from '../fixtures/catalog';
 
 /**
  * The second half of the fetched-ahead list check: what is already held on screen after the connection drops.
- * A card the list holds, the single watch page and its similar watches each say they wait for the connection,
- * instead of a busy line or loading frames that never resolve, and each fills by itself when the connection returns.
+ * A card the list holds, the single watch page, its similar watches and its own blocks (the auction, the private
+ * maximum, Buy Now and the seller's other listings) each say they wait for the connection, instead of a busy line or
+ * loading frames that never resolve, and each fills by itself when the connection returns; so does the watch's photo.
  */
 // Real cards only: while a read waits, the list shows loading placeholders built from the same card.
 const cards = '.discovery-grid:not([role="status"]) .discovery-listing';
@@ -16,6 +17,13 @@ const WORDS = {
     watch: 'This watch will show here when the connection returns.',
     similar: 'Similar watches will show here when the connection returns.',
     notOpen: 'Auction not open yet',
+    busy: ['Loading the auction…', 'Loading your activity…', 'Checking current state…', 'Finding available watches…'],
+    auctionWaits: 'The auction will show when the connection returns.',
+    activityWaits: 'Your activity will show when the connection returns.',
+    stateWaits: 'The current state will show when the connection returns.',
+    listingsWaits: "This seller's other listings will show when the connection returns.",
+    sellerListings: 'Available listings from this seller',
+    buyNow: 'Buy now',
   },
   ar: {
     watches: 'الساعات',
@@ -24,6 +32,13 @@ const WORDS = {
     watch: 'ستظهر هذه الساعة هنا عند عودة الاتصال.',
     similar: 'ستظهر الساعات المشابهة هنا عند عودة الاتصال.',
     notOpen: 'لم يُفتح المزاد بعد',
+    busy: ['جارٍ تحميل المزاد…', 'جارٍ تحميل نشاطك…', 'جارٍ التحقق من الحالة الحالية…', 'جارٍ البحث عن الساعات المتاحة…'],
+    auctionWaits: 'سيظهر المزاد عند عودة الاتصال.',
+    activityWaits: 'سيظهر نشاطك عند عودة الاتصال.',
+    stateWaits: 'ستظهر الحالة الحالية عند عودة الاتصال.',
+    listingsWaits: 'ستظهر إعلانات هذا البائع الأخرى عند عودة الاتصال.',
+    sellerListings: 'الإعلانات المتاحة لهذا البائع',
+    buyNow: 'اشترِ الآن',
   },
 } as const;
 const SIZES = [{ width: 1440, height: 900 }, { width: 390, height: 844 }] as const;
@@ -79,6 +94,55 @@ async function holdWatchPage(page: Page, path: string, open: () => Promise<Locat
     tries.push(`try ${attempt}: ${[...asks.values()].join(', ') || 'never asked'}`);
   }
   throw new Error(`${path} was never held: ${tries.join('; ')}`);
+}
+
+// The watch page's own blocks (Buy Now, the auction, the private maximum) take their listing's id, which is a uuid.
+const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const PHOTOS = '/demo/watches/offline-test/';
+// A one-pixel PNG, enough for the photo to decode.
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+const BUSY = '#main-content [aria-busy="true"], #main-content .bt-placeholder, #main-content .bt-skeleton, #main-content .pg-skeleton';
+
+/**
+ * Serves three fixed-price watches with a photo and a seller who has other listings, the reads of the watch page's own
+ * blocks (no auction, Buy Now available), and the photos, which fail while `net.down` is set: a photo the page asks
+ * for while the connection is down never arrives.
+ */
+async function serveWatchPages(page: Page) {
+  const net = { down: false };
+  const items = [1, 2, 3].map((n) => listing(n, { id: uuid(n) }));
+  await serveCatalog(page, items, { detail: (item) => ({
+    seller: { id: 'seller-1', display_name: SELLER, kind: 'dealer', completed_sales: 4, joined_at: null },
+    photos: [{ id: `photo-${item.id}`, url: `${PHOTOS}${item.id}.png`, alt: String(item.title), alt_ar: null, credit: null }],
+  }) });
+  await page.route((url) => url.pathname.startsWith(PHOTOS), (route) => net.down
+    ? route.abort('internetdisconnected')
+    : route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }));
+  await page.route((url) => url.pathname === '/api/web/v1/auction/v2/auctions', (route) => route.fulfill({ json: { items: [] } }));
+  await page.route((url) => /^\/api\/web\/v1\/orders\/v1\/listings\/[^/]+\/availability$/.test(url.pathname), (route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').slice(-2)[0]);
+    return route.fulfill({ json: { watch_id: id, listing_id: id, sale_mode: 'fixed', status: 'available', revision: 1 } });
+  });
+  return net;
+}
+
+/**
+ * Opens one watch page first, so the code of its own blocks is held by the worker, then holds the first watch's page
+ * from the Watches list, where each card has asked for its watch's record but nothing has asked for its blocks' reads.
+ */
+async function holdWatchFromList(page: Page, locale: 'en' | 'ar') {
+  await page.goto(`/${locale}/help`);
+  await workerInCharge(page);
+  await page.goto(`/${locale}/watches/${uuid(2)}`);
+  await expect(page.locator('.checkout-slot').getByRole('link', { name: WORDS[locale].buyNow }), 'a watch page with its own blocks opened first').toBeVisible({ timeout: 15_000 });
+  await page.waitForLoadState('networkidle');
+  return holdWatchPage(page, `/${locale}/watches/${uuid(1)}`, async () => {
+    await page.goto(`/${locale}/watches`);
+    await workerInCharge(page);
+    await expect(page.locator(`${cards} .discovery-listing-seller`, { hasText: SELLER })).toHaveCount(3, { timeout: 15_000 });
+    await page.waitForLoadState('networkidle');
+    return page.locator(cards).filter({ hasText: 'Steel diver 1' }).getByRole('link').first();
+  });
 }
 
 for (const locale of ['en', 'ar'] as const) {
@@ -181,6 +245,66 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(similar.getByRole('link', { name: /Steel diver 2/ }), 'similar watches arrive with no button pressed').toBeVisible({ timeout: 15_000 });
       await expect(similar.getByRole('heading', { name: WORDS[locale].similar, exact: true })).toHaveCount(0);
       await page.screenshot({ path: test.info().outputPath(`similar-returned-${locale}-${size.width}.png`) });
+    });
+
+    test(`a held watch page's own blocks wait for the connection and fill by themselves (${locale} ${size.width})`, async ({ page, context, browserName }) => {
+      test.skip(browserName !== 'chromium', 'the worker is driven through Chromium only');
+      await page.setViewportSize(size);
+      // Holding the watch page may take up to three fresh loads.
+      test.setTimeout(120_000);
+      const net = await serveWatchPages(page);
+      const link = await holdWatchFromList(page, locale);
+
+      net.down = true;
+      await context.setOffline(true);
+      await link.click();
+      await expect(page, 'the app opens the held page itself').toHaveURL(new RegExp(`/${locale}/watches/${uuid(1)}$`));
+      await expect(page.getByRole('heading', { level: 1, name: 'Steel diver 1' }), 'the held watch shows').toBeVisible();
+      await page.waitForTimeout(3000);
+      await page.screenshot({ path: test.info().outputPath(`blocks-offline-${locale}-${size.width}.png`), fullPage: true });
+      const words = WORDS[locale];
+      const listings = page.getByRole('heading', { level: 2, name: words.sellerListings, exact: true }).locator('xpath=..');
+      await expect.soft(page.locator(BUSY), 'nothing on the watch page claims to be on its way while offline').toHaveCount(0);
+      for (const busy of words.busy) await expect.soft(page.getByText(busy, { exact: true }), `no "${busy}" while offline`).toHaveCount(0);
+      await expect.soft(page.locator('.auction-feature').getByText(words.auctionWaits, { exact: true }), 'the auction block says it waits for the connection').toBeVisible();
+      await expect.soft(page.locator('.proxy-panel').getByText(words.activityWaits, { exact: true }), 'the private maximum block says it waits for the connection').toBeVisible();
+      await expect.soft(page.locator('.checkout-slot').getByText(words.stateWaits, { exact: true }), 'the Buy Now block says it waits for the connection').toBeVisible();
+      await expect.soft(listings.getByText(words.listingsWaits, { exact: true }), "the seller's other listings say they wait for the connection").toBeVisible();
+
+      net.down = false;
+      await context.setOffline(false);
+      await expect(page.locator('.checkout-slot').getByRole('link', { name: words.buyNow }), 'Buy Now arrives with no button pressed').toBeVisible({ timeout: 15_000 });
+      await expect(listings.getByRole('link', { name: 'Steel diver 2' }), "the seller's other listings arrive with no button pressed").toBeVisible({ timeout: 15_000 });
+      // This watch has no auction, so once the auction is read its two blocks have nothing to show.
+      await expect(page.locator('.auction-feature, .proxy-panel'), 'the auction blocks are read with no button pressed').toHaveCount(0, { timeout: 15_000 });
+      for (const wait of [words.auctionWaits, words.activityWaits, words.stateWaits, words.listingsWaits]) await expect(page.getByText(wait, { exact: true })).toHaveCount(0);
+      await expect(page.locator(BUSY)).toHaveCount(0, { timeout: 15_000 });
+      await page.screenshot({ path: test.info().outputPath(`blocks-returned-${locale}-${size.width}.png`), fullPage: true });
+    });
+
+    test(`a held watch page shows its photo when the connection returns (${locale} ${size.width})`, async ({ page, context, browserName }) => {
+      test.skip(browserName !== 'chromium', 'the worker is driven through Chromium only');
+      await page.setViewportSize(size);
+      // Holding the watch page may take up to three fresh loads.
+      test.setTimeout(120_000);
+      const net = await serveWatchPages(page);
+      const link = await holdWatchFromList(page, locale);
+
+      net.down = true;
+      await context.setOffline(true);
+      await link.click();
+      await expect(page, 'the app opens the held page itself').toHaveURL(new RegExp(`/${locale}/watches/${uuid(1)}$`));
+      const photo = page.locator('.discovery-hero-photo .discovery-photo');
+      await expect(photo, 'the photo cannot arrive while offline').toHaveAttribute('data-photo-state', 'unavailable', { timeout: 15_000 });
+      // Long enough for any quick retries to be spent while the connection is still down.
+      await page.waitForTimeout(3000);
+      await page.screenshot({ path: test.info().outputPath(`photo-offline-${locale}-${size.width}.png`) });
+
+      net.down = false;
+      await context.setOffline(false);
+      await expect(photo, 'the photo arrives with no button pressed').toHaveAttribute('data-photo-state', 'ready', { timeout: 15_000 });
+      await expect(photo.locator('img')).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath(`photo-returned-${locale}-${size.width}.png`) });
     });
   }
 }
