@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sampleList from '@contracts/contracts-identity/accounts/sample-accounts.v1.json';
-import { backupRoles, dropSampleKey, heldSampleTab, holdSampleTab, primaryRoles, sampleFragment, sampleSets, sampleTab, sampleTabHref, useHeldSampleTab, type SampleRole } from './sample-accounts';
+import { backupRoles, dropSampleKey, heldSampleKit, heldSampleTab, holdSampleKit, holdSampleTab, primaryRoles, sampleFragment, sampleSets, sampleTab, sampleTabHref, useHeldSampleTab, type SampleRole } from './sample-accounts';
 
 const { invoke, access, ApiError } = vi.hoisted(() => ({
   invoke: vi.fn(), access: vi.fn(),
@@ -129,6 +129,20 @@ describe('held sample tab', () => {
     expect(() => { holdSampleTab('demo', 'buyer', key); dropSampleKey(); }).not.toThrow();
     expect(heldSampleTab()).toBeNull();
     expect(useHeldSampleTab()).toBeNull();
+  });
+});
+
+describe('held kit set', () => {
+  it('keeps the set the kit link named in this tab, and only a real set', () => {
+    expect(heldSampleKit()).toBeNull();
+    holdSampleKit('demo');
+    expect(storage.get('bt-sample-kit')).toBe('demo');
+    expect(heldSampleKit()).toBe('demo');
+    storage.set('bt-sample-kit', 'sunday');
+    expect(heldSampleKit()).toBeNull();
+    vi.stubGlobal('sessionStorage', undefined);
+    expect(() => holdSampleKit('demo')).not.toThrow();
+    expect(heldSampleKit()).toBeNull();
   });
 });
 
