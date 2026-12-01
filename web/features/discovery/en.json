@@ -158,6 +158,7 @@
   "sellerBrand": "Sold by the brand · {name}",
   "sellerChecking": "Checking the seller",
   "sellerWaitingConnection": "The seller will show when the connection returns.",
+  "sellerListingsWaitingConnection": "This seller's other listings will show when the connection returns.",
   "auctionLive": "Live auction · current bid {price} · ends in {time}",
   "auctionClosing": "Live auction · current bid {price} · ending now",
   "auctionOpening": "Live auction · opening bid {price} · ends in {time}",

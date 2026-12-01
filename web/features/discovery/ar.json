@@ -158,6 +158,7 @@
   "sellerBrand": "تبيعها العلامة · {name}",
   "sellerChecking": "جارٍ التحقق من البائع",
   "sellerWaitingConnection": "سيظهر البائع عند عودة الاتصال.",
+  "sellerListingsWaitingConnection": "ستظهر إعلانات هذا البائع الأخرى عند عودة الاتصال.",
   "auctionLive": "مزاد مباشر · المزايدة الحالية {price} · ينتهي خلال {time}",
   "auctionClosing": "مزاد مباشر · المزايدة الحالية {price} · ينتهي الآن",
   "auctionOpening": "مزاد مباشر · مزايدة الافتتاح {price} · ينتهي خلال {time}",

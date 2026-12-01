@@ -17,25 +17,30 @@ export type Part = {reference:string;quantity:number;disposition:'installed'|'co
 export type Finished = {checked_at:string;quote_id:string;business_name:string|null;parts:Part[]};
 /** What the customer accepted: the work it covers and the warranty terms the shop gave with it. */
 export type Agreement = {work:string[];terms:string};
-export type FinishedJob = {id:string;kind:CareKind;finished:Finished;agreement:Agreement|null};
+/**
+ * The agreement of a finished job, or why there is none to show: `none` when no accepted price is on record
+ * (at neither quote desk, or never accepted), `unreadable` when it could not be read, so asking again may help.
+ */
+export type JobAgreement = Agreement|'none'|'unreadable';
+export type FinishedJob = {id:string;kind:CareKind;finished:Finished;agreement:JobAgreement};
 /** `incomplete` means at least one job could not be asked about, so the list may be missing one. */
 export type CareHistory = {jobs:FinishedJob[];incomplete:boolean};
 
-async function agreementOf(signal:AbortSignal,fingerprint:string,kind:CareKind,quote:string):Promise<Agreement|null> {
+async function agreementOf(signal:AbortSignal,fingerprint:string,kind:CareKind,quote:string):Promise<JobAgreement> {
   const desks = kind === 'customization_job' ? ['brand-quotes','repair-quotes'] : ['repair-quotes','brand-quotes'];
   for (const desk of desks) {
     try {
       const answer = await authenticatedRequest<AssessedQuote>(`${pricing}/${desk}/${encodeURIComponent(quote)}`,{signal,accessFingerprint:fingerprint});
       const accepted = answer.decision?.selected_line_ids;
-      if (!accepted) return null;
+      if (!accepted) return 'none';
       return {work:answer.lines.filter(line=>accepted.includes(line.id)).map(line=>line.label),terms:answer.warranty_terms};
     } catch (error) {
       if (signal.aborted) throw error;
       // Only "not at this desk" is worth asking the other one.
-      if (!(error instanceof ApiError && error.status === 404)) return null;
+      if (!(error instanceof ApiError && error.status === 404)) return 'unreadable';
     }
   }
-  return null;
+  return 'none';
 }
 
 export const careHistoryRead = definePageRead({
