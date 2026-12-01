@@ -14,7 +14,7 @@ import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
 import { actionDoes, barePath, currentStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
 import { hearLabSignals } from './signal';
 import { reviewItems, tourSteps } from './tour';
-import type { LabStep, ReviewItem, SampleSeat } from './types';
+import { guest, type LabStep, type ReviewItem, type SampleSeat, type StepPerson } from './types';
 import './lab.css';
 
 type Copy = (typeof LAB_COPY)[Locale];
@@ -120,9 +120,16 @@ function useOpenSeat(locale: Locale) {
   };
 }
 
-function OpenAs({ t, locale, sample, path, label }: { t: Copy; locale: Locale; sample: SampleSeat; path: string; label: string }) {
+/** Names the person a step or review entry runs as, with the button that opens its page as
+ * that person. A step with no sign-in opens in this tab and needs no kit key. */
+function OpenAs({ t, locale, sample, path, label }: { t: Copy; locale: Locale; sample: StepPerson; path: string; label: string }) {
   const key = useLabKey();
   const open = useOpenSeat(locale);
+  const router = useRouter();
+  if (sample === guest) return <div className="lab-open">
+    <p className="lab-seat">{t.guest}</p>
+    <Button raised size="sm" aria-label={`${label}: ${t.open}`} onClick={() => router.push(`/${locale}${path}`)}>{t.open}</Button>
+  </div>;
   return <div className="lab-open">
     <p className="lab-seat">{t.signedInAs} {t.roles[sample.role]}</p>
     {key

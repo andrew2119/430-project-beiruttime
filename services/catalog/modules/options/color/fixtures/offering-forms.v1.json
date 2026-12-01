@@ -626,6 +626,33 @@
             "minLength": 1,
             "title": "Source Reference",
             "type": "string"
+          },
+          "price_change_usd_minor": {
+            "anyOf": [
+              {
+                "maximum": 999999999999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price Change Usd Minor"
+          },
+          "swatch": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Swatch"
           }
         },
         "required": [
@@ -850,6 +877,23 @@
             "default": "none",
             "title": "Conversion",
             "type": "string"
+          },
+          "case_finish": {
+            "anyOf": [
+              {
+                "enum": [
+                  "polished",
+                  "brushed",
+                  "black"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Case Finish"
           }
         },
         "required": [
@@ -1002,7 +1046,7 @@
       },
       "details_schema": {
         "additionalProperties": false,
-        "description": "Buyer-typed text on the case back. The brand prices it in its quote, so no price is listed here.",
+        "description": "Buyer-typed text on the case back. A brand may list its price; with none listed, it is priced in the quote.",
         "properties": {
           "position": {
             "const": "case_back",
@@ -1023,6 +1067,20 @@
             "minimum": 1,
             "title": "Max Line Length",
             "type": "integer"
+          },
+          "price_change_usd_minor": {
+            "anyOf": [
+              {
+                "maximum": 999999999999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price Change Usd Minor"
           }
         },
         "title": "EngravingDetails",
