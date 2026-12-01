@@ -215,12 +215,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(private-seller)/seller/verification/page.tsx": {
-    "sha256": "1cf4f1f34fbbb4c4fa8e10323078749b6c7f0336f38285c8c3a2443b9504426b",
-    "counts": {
-      "bt-title-format": 2
-    }
-  },
   "web/app/(repair-quotes)/repair-quotes/page.tsx": {
     "sha256": "481a05d524453ee18e5bc704f61041e7b5ac119b6b2ce36ff1f33c6201579474",
     "counts": {
