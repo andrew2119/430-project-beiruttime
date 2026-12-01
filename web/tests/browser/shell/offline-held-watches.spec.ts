@@ -39,26 +39,26 @@ async function workerInCharge(page: Page) {
 }
 const fetchedAhead = (page: Page, path: string) => page.waitForResponse((response) => !!response.request().headers()['next-router-prefetch'] && new URL(response.url()).pathname === path, { timeout: 15_000 });
 /**
- * A watch page is a page per watch, so the early ask a link makes on sight may hold only its loading frame, and is
- * often cut short when the card under it redraws. A pointer resting on the link asks for the whole page; this waits
- * until every ask for that page has ended and at least one arrived whole.
+ * Counts every ask for one watch page from the first load on. A watch page is a page per watch: the app may ask for
+ * it as soon as its link is on screen, or when a pointer rests on the link, and an ask still streaming when the
+ * connection drops holds nothing. `held` rests the pointer on the link, then waits until every ask has ended and at
+ * least one arrived whole.
  */
-async function holdPage(page: Page, link: Locator, path: string) {
+function watchPage(page: Page, path: string) {
   let asked = 0, ended = 0, whole = 0;
   const mine = (request: Request) => !!request.headers()['rsc'] && new URL(request.url()).pathname === path;
-  const ask = (request: Request) => { if (mine(request)) asked += 1; };
-  const arrive = (request: Request) => { if (mine(request)) { ended += 1; whole += 1; } };
-  const fail = (request: Request) => { if (mine(request)) ended += 1; };
-  page.on('request', ask); page.on('requestfinished', arrive); page.on('requestfailed', fail);
-  try {
-    await link.hover();
-    for (let settled = 0; settled < 2; settled += 1) {
-      await expect.poll(() => whole > 0 && ended === asked, { message: `${path} is held`, timeout: 15_000 }).toBe(true);
-      await page.waitForTimeout(500);
-    }
-  } finally {
-    page.off('request', ask); page.off('requestfinished', arrive); page.off('requestfailed', fail);
-  }
+  page.on('request', (request) => { if (mine(request)) asked += 1; });
+  page.on('requestfinished', (request) => { if (mine(request)) { ended += 1; whole += 1; } });
+  page.on('requestfailed', (request) => { if (mine(request)) ended += 1; });
+  return {
+    async held(link: Locator) {
+      await link.hover();
+      for (let settled = 0; settled < 2; settled += 1) {
+        await expect.poll(() => whole > 0 && ended === asked, { message: `${path} is held`, timeout: 15_000 }).toBe(true);
+        await page.waitForTimeout(500);
+      }
+    },
+  };
 }
 
 for (const locale of ['en', 'ar'] as const) {
@@ -106,10 +106,11 @@ for (const locale of ['en', 'ar'] as const) {
       await page.route((url) => url.pathname === `${catalog}/watch-2`, (route) => ahead
         ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'unavailable', request_id: 'test' } }) })
         : route.fallback());
+      const next = watchPage(page, `/${locale}/watches/watch-2`);
       await page.goto(`/${locale}/watches/watch-1`);
       await workerInCharge(page);
       const link = page.locator('#main-content').getByRole('link', { name: /Steel diver 2/ }).filter({ visible: true }).first();
-      await holdPage(page, link, `/${locale}/watches/watch-2`);
+      await next.held(link);
 
       await context.setOffline(true);
       ahead = false;
@@ -132,13 +133,14 @@ for (const locale of ['en', 'ar'] as const) {
       test.skip(browserName !== 'chromium', 'the worker is driven through Chromium only');
       await page.setViewportSize(size);
       await serveCatalog(page, [listing(1), listing(2), listing(3)]);
+      const next = watchPage(page, `/${locale}/watches/watch-1`);
       await page.goto(`/${locale}/watches`);
       await workerInCharge(page);
       // Each card asks for its own record, so the watch itself is held; its similar watches are a separate list.
       await expect(page.locator(`${cards} .discovery-listing-seller`, { hasText: SELLER })).toHaveCount(3, { timeout: 15_000 });
       await page.waitForLoadState('networkidle');
       const link = page.locator(cards).filter({ hasText: 'Steel diver 1' }).getByRole('link').first();
-      await holdPage(page, link, `/${locale}/watches/watch-1`);
+      await next.held(link);
 
       await context.setOffline(true);
       await link.click();
