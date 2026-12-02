@@ -26,9 +26,10 @@ export type FinishedJob = {id:string;kind:CareKind;finished:Finished;agreement:J
 /** `incomplete` means at least one job could not be asked about, so the list may be missing one. */
 export type CareHistory = {jobs:FinishedJob[];incomplete:boolean};
 
-async function agreementOf(signal:AbortSignal,fingerprint:string,kind:CareKind,quote:string):Promise<JobAgreement> {
-  const desks = kind === 'customization_job' ? ['brand-quotes','repair-quotes'] : ['repair-quotes','brand-quotes'];
-  for (const desk of desks) {
+async function agreementOf(signal:AbortSignal,fingerprint:string,quote:string):Promise<JobAgreement> {
+  // Every care job that exists carries a repair quote, so the repair desk is asked first for any kind; the brand desk
+  // is kept for a job whose quote is a brand one. A desk that does not hold the quote answers 404, which the page logs.
+  for (const desk of ['repair-quotes','brand-quotes']) {
     try {
       const answer = await authenticatedRequest<AssessedQuote>(`${pricing}/${desk}/${encodeURIComponent(quote)}`,{signal,accessFingerprint:fingerprint});
       const accepted = answer.decision?.selected_line_ids;
@@ -67,7 +68,7 @@ export const careHistoryRead = definePageRead({
           incomplete = true;
           return;
         }
-        if (finished) jobs.push({...order,finished,agreement:await agreementOf(signal,fingerprint,order.kind,finished.quote_id)});
+        if (finished) jobs.push({...order,finished,agreement:await agreementOf(signal,fingerprint,finished.quote_id)});
       }));
     }
     // Newest finished work first.

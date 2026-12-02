@@ -279,7 +279,8 @@ test('a shell navigation row is a foundation part with the exact destination cla
 // Files another change owns, held at their exact record until that change lands: the listing
 // editor's old field imports move with its own field change, the page header stays frozen with the
 // shell until the shell is rebuilt, the Watches page stays frozen until it is rebuilt under its
-// page contract, and the brand options page keeps its root import until its own change lands.
+// page contract, and the brand options page still imports old root parts (Card, Input, Select,
+// Label, Radio, Skeleton, AnimatedList) until its own rebuild.
 const HELD = {
   'web/app/(browse)/watches/page.tsx': { 'root-import': 1 },
   'web/features/brand-options/view.tsx': { 'root-import': 1 },
