@@ -109,3 +109,41 @@ async def test_only_eligibility_with_a_service_token_may_withdraw(orders):
     assert (await orders.send(item, sub="catalog")).status_code == 403
     assert (await orders.send(item, aud="catalog")).status_code == 401
     assert await orders.owner.fetchval("SELECT count(*) FROM outbox") == 0
+
+
+@pytest.mark.asyncio
+async def test_a_fenced_request_revision_refuses_a_new_customization_allocation_but_not_a_new_revision(orders):
+    from bt_contracts.orders.allocation.guarded_v3 import JobBinding
+    from bt_contracts_core.errors import PublicError
+
+    allocate_job = next(m for m in orders.app.state.modules if m.id == "L08.allocation").load(
+        "commitment/jobs.py:allocate_job")
+
+    buyer, request = uuid4(), uuid4()
+    await orders.send(orders.event(buyer, request, 3))
+
+    def binding(revision):
+        return JobBinding(
+            operation_key="job:" + str(uuid4()), actor_id=uuid4(), organization_id=uuid4(), order_id=uuid4(),
+            watch_id=uuid4(), expected_revision=1, source_id=uuid4(), source_revision=1, quote_id=uuid4(),
+            quote_revision=1, policy_revision=1, order_kind="customization_job", buyer_id=buyer, request_id=request,
+            request_revision=revision, assessment_id=uuid4(), assessment_revision=1, consent_revision=1,
+            grant_id=uuid4(), grant_revision=1, accepted_terms_revision=1, accepted_line_ids=[uuid4()],
+            total_minor=1000, **{"currency": "USD"},
+        )
+
+    with pytest.raises(PublicError) as refused:
+        await allocate_job(orders.app.state.pool, binding(3), request_id="proof", authority=None)
+    assert refused.value.code == "consent_withdrawn"
+    with pytest.raises(PublicError) as other:
+        await allocate_job(orders.app.state.pool, binding(4), request_id="proof", authority=None)
+    assert other.value.code != "consent_withdrawn"
+    assert await orders.owner.fetchval("SELECT count(*) FROM l08_orders WHERE buyer_id=$1", buyer) == 0
+
+
+@pytest.mark.asyncio
+async def test_the_fence_record_is_permanent(orders):
+    buyer, request = uuid4(), uuid4()
+    await orders.send(orders.event(buyer, request, 1))
+    with pytest.raises(asyncpg.PostgresError):
+        await orders.owner.execute("DELETE FROM l20_consent_withdrawals WHERE buyer_id=$1", buyer)
