@@ -1,11 +1,10 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Badge, Button, Card, State, Textarea } from '@beirut-time/ui/foundation';
+import { Badge, Button, Card, State, Textarea, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
 import { authenticatedRequest } from '@/features/identity/session';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
 import en from './en.json';
 import ar from './ar.json';
 import { changesRoot, orderChangesRead, selected, type Change } from './read';
