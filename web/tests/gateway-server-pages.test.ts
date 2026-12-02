@@ -155,12 +155,51 @@ it('lets a private seller read their own payout recipient', async () => {
   expect(upstream('orders')).toEqual([{ method: 'GET', path: '/v1/payout-recipients', authorization: 'Bearer buyer-session-token', language: null }]);
 });
 
-it('refuses a payout recipient read to buyers and business accounts without reaching orders', async () => {
-  for (const roles of [['buyer'], ['buyer', 'dealer'], ['buyer', 'brand']]) {
+it('reads and saves a business payout account under the selected business', async () => {
+  principal(['buyer', 'dealer']);
+  const business = { ...saved, organization_id: 'shop-1' };
+  services.orders.mockImplementation(async () => Response.json(business));
+  const answer = await recipientRead({ ...recipientScope, organization: 'shop-1' }).ask(new AbortController().signal);
+  expect(answer).toEqual(business);
+  const headers = { Authorization: 'Bearer buyer-session-token', Origin: 'https://beirut.test', 'Content-Type': 'application/json' };
+  expect((await fetch(`${recipients}?organization_id=shop-1`, { method: 'POST', headers, body: '{}' })).status).toBe(200);
+  expect(upstream('orders')).toEqual([
+    { method: 'GET', path: '/v1/payout-recipients?organization_id=shop-1', authorization: 'Bearer buyer-session-token', language: null },
+    { method: 'POST', path: '/v1/payout-recipients?organization_id=shop-1', authorization: 'Bearer buyer-session-token', language: null },
+  ]);
+});
+
+it('refuses a payout recipient read to a buyer without reaching orders', async () => {
+  principal(['buyer']);
+  await expect(recipientRead(recipientScope).ask(new AbortController().signal)).rejects.toMatchObject({ status: 403, code: 'forbidden' });
+  expect(services.orders).not.toHaveBeenCalled();
+});
+
+it('passes a business account\'s payout account change to orders, which checks that it is the owner', async () => {
+  services.orders.mockImplementation(async () => Response.json(saved));
+  const headers = { Authorization: 'Bearer buyer-session-token', Origin: 'https://beirut.test', 'Content-Type': 'application/json' };
+  for (const roles of [['buyer', 'dealer'], ['buyer', 'brand']]) {
     principal(roles);
-    await expect(recipientRead(recipientScope).ask(new AbortController().signal)).rejects.toMatchObject({ status: 403, code: 'forbidden' });
+    expect((await fetch(recipients, { method: 'POST', headers, body: '{}' })).status).toBe(200);
+  }
+  expect(upstream('orders').map(call => call.path)).toEqual(['/v1/payout-recipients', '/v1/payout-recipients']);
+});
+
+it('passes a release to orders for the team member role only', async () => {
+  services.orders.mockImplementation(async () => Response.json({}));
+  const headers = { Authorization: 'Bearer buyer-session-token', Origin: 'https://beirut.test', 'Content-Type': 'application/json' };
+  const releases = '/api/web/v1/orders/v1/releases';
+  const one = `${releases}/00000000-0000-4000-8000-000000000022`;
+  for (const roles of [['buyer'], ['buyer', 'private_seller'], ['buyer', 'dealer'], ['buyer', 'brand']]) {
+    principal(roles);
+    expect((await fetch(releases, { method: 'POST', headers, body: '{}' })).status).toBe(403);
+    expect((await fetch(one, { headers })).status).toBe(403);
   }
   expect(services.orders).not.toHaveBeenCalled();
+  principal(['buyer', 'operator']);
+  expect((await fetch(releases, { method: 'POST', headers, body: '{}' })).status).toBe(200);
+  expect((await fetch(one, { headers })).status).toBe(200);
+  expect(upstream('orders').map(call => call.path)).toEqual(['/v1/releases', '/v1/releases/00000000-0000-4000-8000-000000000022']);
 });
 
 it('asks a visitor to sign in before the payout recipient, without reaching orders', async () => {
@@ -183,11 +222,9 @@ it('forwards a private seller\'s payout recipient change and its lookup to order
   ]);
   services.orders.mockClear();
   expect((await fetch('/api/web/v1/orders/internal/v1/payout-recipients', { headers })).status).toBe(404);
-  for (const roles of [['buyer'], ['buyer', 'dealer'], ['buyer', 'brand']]) {
-    principal(roles);
-    expect((await fetch(recipients, { method: 'POST', headers, body: '{}' })).status).toBe(403);
-    expect((await fetch(lookup, { headers })).status).toBe(403);
-  }
+  principal(['buyer']);
+  expect((await fetch(recipients, { method: 'POST', headers, body: '{}' })).status).toBe(403);
+  expect((await fetch(lookup, { headers })).status).toBe(403);
   expect(services.orders).not.toHaveBeenCalled();
 });
 

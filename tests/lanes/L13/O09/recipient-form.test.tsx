@@ -17,15 +17,17 @@ vi.mock('@/shell/foundation/page',()=>({PageBody:'main',PageFrame:'article',Page
 vi.mock('@beirut-time/ui/foundation',()=>({Button:'button',ButtonLink:'a',Card:'section',Input:'input',Radio:'radio',State:'output',Verbatim:'bdi'}));
 vi.mock('@/features/two-factor/step-up',()=>({SensitiveProofForm:'proof-form'}));
 vi.mock('@/features/two-factor/transport',()=>({factorStatus:hooks.factor}));
-import RecipientPage from '../../../../web/features/payout-recipients/page';
+import RecipientPage,{RecipientAccount} from '../../../../web/features/payout-recipients/page';
 import {ApiError} from '../../../../web/lib/api/client';
 
 type Node=ReactElement<{children?:Node|Node[];[key:string]:unknown}>;
 const root='/api/web/v1/orders/v1/payout-recipients';
 function render(){
  hooks.cursor=0;
- const page=RecipientPage();
- return (page.type as (props:typeof page.props)=>Node)(page.props);
+ const page=RecipientPage() as Node;
+ const account=nodes(page).find(node=>node.type===RecipientAccount)!;
+ const form=(account.type as (props:typeof account.props)=>Node)(account.props);
+ return {type:'page',props:{children:[page,(form.type as (props:typeof form.props)=>Node)(form.props)]}} as unknown as Node;
 }
 function nodes(node:Node):Node[]{
  if(!node||typeof node!=='object')return [];

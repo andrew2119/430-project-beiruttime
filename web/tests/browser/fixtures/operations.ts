@@ -24,6 +24,7 @@ export const OPERATIONS_PAGES=[
  {href:'/operations/auction-exceptions',menu:{en:'Auction exceptions',ar:'استثناءات المزاد'},tab:{en:'Auction exceptions',ar:'استثناءات المزاد'}},
  {href:'/operations/audit',menu:{en:'Audit',ar:'التدقيق'},tab:{en:'Audit',ar:'التدقيق'}},
  {href:'/operations/fraud-signals',menu:{en:'Fraud signals',ar:'إشارات الاحتيال'},tab:{en:'Fraud signals',ar:'إشارات الاحتيال'}},
+ {href:'/operations/payouts',menu:{en:'Payouts',ar:'الدفعات'},tab:{en:'Payouts',ar:'الدفعات'}},
 ] as const;
 
 /** The one tab row operations pages share. */
@@ -41,6 +42,7 @@ const answers:Record<string,unknown>={
  [`${api}/communications/v1/operator-workspace/queues`]:{queues:['verification','moderation','inspection','disputes','quality'].map(queue)},
  [`${api}/communications/v1/operator-workspace/queues/verification`]:queue('verification'),
  [`${api}/trust/v1/moderation/cases`]:{items:rows(8,index=>({id:uuid(8,index),target_kind:'listing',status:'open',revision:1,can_claim:true,assigned_to:null})),next_offset:null},
+ [`${api}/orders/v1/releases/assigned`]:{items:[]},
 };
 
 /** Signs the given person in (none means a guest) and answers the pages' reads. */

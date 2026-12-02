@@ -2,7 +2,8 @@
 
 The person is always the live account and session behind the bearer token; the body never names an
 actor or a session. Setting up a factor and every proof need the current password checked again in the
-same request. A proof is issued only for a private seller's own payout recipient, and only the orders
+same request. A proof is issued only for a payout recipient the person may change, which is a private
+seller's own or a business's when the person holds that business's owner permission, and only the orders
 service, signed with its service key, may consume it, once, under the same person's session.
 """
 import base64
@@ -25,6 +26,7 @@ from .repository import Repository
 clock = time.time
 ACCOUNTS = 'L01.accounts'
 CONSUMER = 'orders'
+OWNER = 'business.staff.manage'
 
 
 class Command(BaseModel):
@@ -55,6 +57,8 @@ class Consume(BaseModel):
     record_id: str = Field(min_length=1, max_length=80)
     record_revision: int = Field(ge=0, strict=True)
     proof_id: str = Field(min_length=1, max_length=80)
+    # Present only for a business payout recipient; the proof was issued for that business.
+    organization_id: str | None = Field(default=None, min_length=1, max_length=80)
 
 
 def accounts(app, reference):
@@ -119,10 +123,16 @@ class Provider:
                 seller = await tx.fetchval('''SELECT 1 FROM identity_access_grants WHERE subject_id=$1
                     AND organization_id IS NULL AND role='private_seller' AND revoked_at IS NULL LIMIT 1''',
                                            account['id'])
+                owner = await tx.fetchval('''SELECT 1 FROM identity_access_grants WHERE subject_id=$1
+                    AND organization_id::text=$2 AND revoked_at IS NULL AND $3=ANY(permissions) LIMIT 1''',
+                                          account['id'], command.organization_id, OWNER)
             allowed = command.actor_id == command.subject_id == str(account['id'])
             if command.kind in ('prove', 'consume'):
-                allowed = (allowed and bool(seller) and command.action == 'seller_payout'
+                private = (bool(seller) and command.action == 'seller_payout'
                            and command.organization_id is None)
+                business = (bool(owner) and command.action == 'business_payout'
+                            and command.organization_id is not None)
+                allowed = allowed and (private or business)
             elif command.kind not in ('enroll', 'confirm'):
                 allowed = False
             return Authority(allowed=allowed, session_id=current, password_fresh=fresh,
@@ -142,7 +152,8 @@ class Provider:
         subject = str(account['id'])
         fresh = False
         if body.kind in ('enroll', 'prove'):
-            if body.kind == 'prove' and (body.action != 'seller_payout' or body.organization_id is not None):
+            wanted = 'seller_payout' if body.organization_id is None else 'business_payout'
+            if body.kind == 'prove' and body.action != wanted:
                 raise Rejected('denied')
             fresh = await password_checked(request, account, body.current_password)
             if not fresh:
@@ -160,7 +171,9 @@ class Provider:
         repository = self.repository(request, False, producer)
         command = Command(operation_id=body.operation_id, actor_id=subject, subject_id=subject,
                           expected_revision=await self.revision(request, repository, subject, body.operation_id),
-                          kind='consume', action='seller_payout', record_id=body.record_id,
+                          organization_id=body.organization_id, kind='consume',
+                          action='seller_payout' if body.organization_id is None else 'business_payout',
+                          record_id=body.record_id,
                           record_revision=body.record_revision, proof_id=body.proof_id)
         return await repository.execute(command)
 

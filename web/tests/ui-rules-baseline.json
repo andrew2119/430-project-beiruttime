@@ -197,12 +197,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(payout-recipients)/seller/payout-recipient/page.tsx": {
-    "sha256": "5bab7c992f91dabf6369e816e3880d438ea2f429a3640713ef4080d72073c3d5",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(prices)/prices/page.tsx": {
     "sha256": "c625f3d4a46e03c3bb41b5132cca0945496338541b6b9cfe01e06cad08b683b7",
     "counts": {

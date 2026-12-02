@@ -1,6 +1,9 @@
 # Release module
 
-Compose router_for with the current identity dependency and Releases with the sole Orders journal implementation. No module-local balance, transfer sender, refund path or second allocation exists. There is deliberately no successful runtime fallback when a provider is absent.
+Orders composes it in native_routes.py: router_for with the signed-in operator, and Releases with journal.py, which reads the order, the buyer's receipt, holds, payment and the saved payout account, then records the release in the Orders money journal in demo money. Only the order's assigned money operator may read or release it, and never as the buyer, the seller or a member of the selling business. A shop sale releases after handover, the buyer's receipt and the 168 hour window, with the business confirmed and the owner's whish or omt payout account saved. A private sale stays blocked on the inspection pass, which this journal does not read yet. l24_release_bindings keeps each command with its answer.
+The operator desk Payouts page reads GET /v1/releases/assigned: the operator's received shop sales with no release or refund started, oldest receipt first, 25 at a time, so finished sales never push open ones off the page.
+
+No module-local balance, transfer sender, refund path or second allocation exists. There is deliberately no successful runtime fallback when a provider is absent.
 
 The journal reserve method invokes conditions inside its existing order/hold transaction. Current source bindings and current authority must be resolved there, including assigned independent private inspection, platform business assurance or actual job quality completion. Snapshot booleans describe current authoritative source assertions, never cached screen values. Sources must bind the current watch, work/scope, assignment and policy revisions. Inability to establish any assertion means sources_current is false or the call is unavailable.
 

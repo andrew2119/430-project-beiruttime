@@ -60,11 +60,11 @@ const ROWS:PageRow[] = [
   {...open('/orders/[id]'),params:{id:PART}},{...open('/deliveries/[id]'),params:{id:PART}},{...open('/returns/[id]'),params:{id:PART}},
   ...[
     '/account','/account/data','/account/security','/appointments','/auction-policy','/brand-quotes','/business','/business-intake',
-    '/business/appointments','/business/cleaning','/business/contacts','/business/customizations','/business/job-changes','/business/membership',
+    '/business/appointments','/business/cleaning','/business/contacts','/business/customizations','/business/job-changes','/business/membership','/business/payout-account',
     '/business/quality','/business/review-history','/business/work','/buyer','/buying','/cancellations','/care/cleaning','/care/enlargement',
     '/care/fit','/care/history','/care/jobs','/care/progress','/care/reduction','/consent','/custom-requests','/customize','/deliveries',
     '/disputes','/following','/image-credits','/inbox','/inbox/email','/messages','/notification-devices','/offers','/operations/audit',
-    '/operations/dashboard','/operations/fraud-signals','/operations/inspections','/operations/moderation','/operations/verification','/orders',
+    '/operations/dashboard','/operations/fraud-signals','/operations/inspections','/operations/moderation','/operations/payouts','/operations/verification','/orders',
     '/prices','/questions','/receipts','/refunds','/repair-quotes','/returns','/reviews','/saved','/saved-searches','/seller/auctions',
     '/seller/dashboard','/seller/import','/seller/lifecycle','/seller/listings','/seller/payout-recipient','/seller/payouts','/seller/records',
     '/seller/verification','/seller/withdrawals','/services',

@@ -1,0 +1,10 @@
+{
+  "route": "/operations/payouts",
+  "file": "web/app/(shop-payouts)/operations/payouts/page.tsx",
+  "view": "web/features/shop-payouts/view.tsx",
+  "kind": "reads",
+  "reason": "Private payouts require the signed-in money operator's current permission and assignment on every read.",
+  "content": "[data-page-answer]",
+  "read": "shop-payouts.v1",
+  "proof": "owed"
+}
