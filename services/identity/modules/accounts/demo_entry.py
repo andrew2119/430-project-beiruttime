@@ -9,6 +9,7 @@ and writes nothing else about it. There is no fallback to any other account.
 """
 import asyncio
 import logging
+import secrets
 from typing import Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -16,8 +17,9 @@ from bt_contracts_core.errors import PublicError
 from bt_runtime.app.db import unit_of_work
 from service_app.session_slots import (
     demo_key_matches, demo_switch, demo_values, is_seed_account, listed_role, operator_email, operator_link_open,
-    seed_owner_check, session_slot)
-from .security import attempts, audit, cookie, digest, limit, new_session, require_origin
+    RUN_SET, run_role, seed_owner_check, session_slot)
+from bt_runtime import demo_seed
+from .security import attempts, audit, cookie, digest, event, limit, new_session, require_origin
 
 router = APIRouter()
 logger = logging.getLogger('beirut_time')
@@ -40,7 +42,7 @@ OWNER_ANSWERS = ('owned', 'foreign', 'stale', 'missing')
 
 class DemoEntry(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    set: Literal['demo', 'click-test']
+    set: str = Field(pattern=r'^(demo|click-test|run-[0-9a-f]{8})$')
     role: Literal['buyer', 'seller', 'staff', 'operator', 'rival', 'approver']
     key: str = Field(min_length=1, max_length=200)
 
@@ -104,8 +106,11 @@ async def enter(request: Request, response: Response):
                 refusal = operator_unavailable('not-an-operator')
         else:
             # Only the exact row the seed inserted and recorded, read under the seed's own row locks.
-            check = seed_owner_check()
-            owner = await check(tx, body.set, body.role) if check else 'no-seed-check'
+            if RUN_SET.fullmatch(body.set):
+                owner = await run_owner(tx, body.set, body.role)
+            else:
+                check = seed_owner_check()
+                owner = await check(tx, body.set, body.role) if check else 'no-seed-check'
             if owner != 'owned':
                 answer = owner if owner in OWNER_ANSWERS or owner == 'no-seed-check' else 'unexpected'
                 logger.warning('demo-entry.sample-not-seed-owned', extra={'fields': {'owner': answer}})
@@ -125,6 +130,72 @@ async def enter(request: Request, response: Response):
         raise refusal
     cookie(response, refresh, slot=slot)
     return result
+
+
+# Fresh story runs: made at the kit key's request, a bounded number in a window. A run's people are the seed's
+# own derivation for its set (demo_seed.run_accounts), password-free like every sample account, and recorded in
+# identity_demo_run_accounts, which is what entry checks. The answer names the set and nothing else.
+RUN_BUDGET = 30
+RUN_SECONDS = 3600
+# Not a scrypt encoding, so no password can match it; the run record marks the account seed-only too.
+NO_PASSWORD = 'seed-only$no-password'
+
+
+class RunStart(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    key: str = Field(min_length=1, max_length=200)
+
+
+@router.post('/v1/demo-entry/runs', status_code=201)
+async def start_run(request: Request):
+    if demo_switch() is None:
+        raise HTTPException(404)
+    require_origin(request)
+    try:
+        body = RunStart.model_validate_json(await request.body())
+    except ValidationError:
+        raise PublicError('validation_error', 'Check the supplied fields.', status=422) from None
+    if not demo_key_matches(body.key):
+        async with request.app.state.pool.acquire() as tx:
+            await limit(tx, 'demo-entry-refused', maximum=REFUSED_BUDGET)
+        raise PublicError('demo_entry_refused', 'This sample link is not valid. Ask the presenter for the current kit link.', status=401)
+    await register_settings(request.app)
+    async with request.app.state.pool.acquire() as tx:
+        async with tx.transaction():
+            spent = await attempts(tx, 'demo-run-start', seconds=RUN_SECONDS)
+    if spent > RUN_BUDGET:
+        raise PublicError('try_later', 'Too many new runs, try again in a few minutes.', status=429)
+    async with unit_of_work(request.app.state.pool, lock_key='identity:demo-runs:v1') as tx:
+        if await tx.fetchval('SELECT activation FROM identity_demo_fence FOR SHARE') != demo_switch().activation:
+            raise HTTPException(404)
+        for _try in range(5):
+            name = 'run-' + secrets.token_hex(4)
+            if await tx.fetchval('INSERT INTO identity_demo_runs(run) VALUES($1) ON CONFLICT DO NOTHING RETURNING true', name):
+                break
+        else:
+            raise PublicError('try_later', 'Try again later.', status=503)
+        for account in demo_seed.run_accounts(name):
+            made = await tx.fetchval('''INSERT INTO identity_accounts(id,email,display_name,password_hash)
+                VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id''', account.id, account.email, account.display_name, NO_PASSWORD)
+            if made is None:
+                raise PublicError('try_later', 'Try again later.', status=503)
+            await tx.execute('INSERT INTO identity_demo_run_accounts(account_id,run,role) VALUES($1,$2,$3)', made, name, account.role)
+            await audit(tx, request, None, made, 'demo-run.account-create', 'accepted')
+            await event(tx, request, made, 'identity.account-registered.v1')
+    return {'set': name}
+
+
+async def run_owner(tx, sample_set: str, role: str) -> str:
+    """The run record's answer for one run person, in the seed's own words: 'owned' only for the account this
+    site made for that run and role, at its derived id and address."""
+    entry = run_role(sample_set, role)
+    if entry is None:
+        return 'missing'
+    row = await tx.fetchrow('''SELECT a.email, r.run, r.role FROM identity_accounts a
+        LEFT JOIN identity_demo_run_accounts r ON r.account_id=a.id WHERE a.id=$1''', entry.account_id)
+    if row is None:
+        return 'missing'
+    return 'owned' if (row['email'], row['run'], row['role']) == (entry.email, sample_set, role) else 'foreign'
 
 
 async def admit(tx, slot: str, sample_set: str, role: str):
