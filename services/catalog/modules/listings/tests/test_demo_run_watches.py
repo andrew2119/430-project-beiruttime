@@ -36,11 +36,19 @@ def demo_root(tmp_path, monkeypatch):
     return tmp_path
 
 
+def stock_digest(facts):
+    """The identity digest Catalog sends Identity (listings/eligibility.py): the facts that name one physical watch."""
+    identity = {key: facts.get(key) for key in ('brand', 'model', 'reference', 'year', 'modified', 'modifications')}
+    return hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+
+
 class World:
     """Catalog, Pricing and Auction as the setup call sees them: keyed commands answer once, whatever the repeats."""
 
-    def __init__(self):
+    def __init__(self, stock=None):
         self.listings, self.keys, self.lots, self.calls, self.fail_after = {}, {}, {}, [], None
+        # Identity's duplicate-stock register, shared by every run on one database: digest -> the listing holding it.
+        self.stock = {} if stock is None else stock
 
     def hit(self, name):
         self.calls.append(name)
@@ -71,6 +79,10 @@ class World:
             row.update(photo_ids=['photo-' + row['id']], revision=row['revision'] + 1)
             return httpx.Response(201, json={'listing': row})
         assert path.endswith('/publish') and key
+        # Identity holds a listing whose identity digest another listing already holds, and Catalog answers 409.
+        held = self.stock.setdefault(stock_digest(row['facts']), row['id'])
+        if held != row['id']:
+            return httpx.Response(409, json={'error': {'code': 'publication_review_pending'}})
         row.update(status='published', revision=row['revision'] + 1)
         return httpx.Response(200, json=row)
 
@@ -117,7 +129,7 @@ async def setup(database_access, demo_root):
     async def build(staff_business):
         app = create_app(Settings(database_url=database_access.runtime_url, service_name='catalog'))
         app.state.pool = pool = await db.create_pool(database_access.runtime_url)
-        world = World()
+        world = World(register)
         app.state.catalog_clients = {'identity': DependencyClient(
             'identity', 'http://identity', transport=httpx.MockTransport(identity_for(staff_business)))}
         app.state.demo_run_clients = {
@@ -126,7 +138,7 @@ async def setup(database_access, demo_root):
         client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://catalog')
         opened.append((client, pool))
         return client, world
-    opened = []
+    opened, register = [], {}
     yield build
     for client, pool in opened:
         await client.aclose()
@@ -226,3 +238,18 @@ async def test_a_second_call_while_one_is_running_is_asked_to_wait(setup, databa
     finally:
         await holder.execute('SELECT pg_advisory_unlock_all()')
         await holder.close()
+
+
+@pytest.mark.asyncio
+async def test_a_second_run_is_not_held_as_duplicate_stock_of_the_first(setup):
+    """w070: every run listed the same reference, so Identity held a later run's watches as duplicate stock
+    (409 at publish) and the story start answered 503 on any demo that had already run one story."""
+    one, world_one = await setup(demo_seed.run_business(RUN).id)
+    two, world_two = await setup(demo_seed.run_business(OTHER).id)
+    first = await call(one)
+    assert first.status_code == 200, first.text
+    second = await call(two, OTHER)
+    assert second.status_code == 200, second.text
+    assert all(world_two.listings[i]['status'] == 'published' for i in second.json().values())
+    references = [row['facts']['reference'] for row in (*world_one.listings.values(), *world_two.listings.values())]
+    assert len(set(references)) == 8 and all(ref.startswith((RUN, OTHER)) for ref in references)

@@ -66,7 +66,7 @@ async def make_watch(request, services, item, key, images, manifest, selected, b
     head = {'Authorization': bearer}
     created = await ask(services['catalog'], 'POST', '/v1/seller/listings', 'create', params=selected,
                         headers={**head, 'Idempotency-Key': key + ':create'},
-                        json={'facts': listing_facts(item), 'demo_key': key})
+                        json={'facts': listing_facts(item, key), 'demo_key': key})
     row = await ask(services['catalog'], 'GET', f"/v1/seller/listings/{created['id']}", 'read', params=selected, headers=head)
     if row['status'] != 'published':
         asset = manifest[item['image_ids'][0]]
