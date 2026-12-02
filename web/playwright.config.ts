@@ -32,7 +32,6 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  repeatEach: 40,
   workers: 2,
   reporter: [
     [process.env.CI ? 'dot' : 'list'],

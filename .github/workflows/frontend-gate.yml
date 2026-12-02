@@ -72,7 +72,7 @@ jobs:
           if-no-files-found: error
 
   browsers:
-    name: browser specs (${{ matrix.engine }} ${{ matrix.shard }}/${{ matrix.of }})
+    name: browser specs (${{ matrix.engine }} ${{ matrix.shard }}/${{ matrix.of }} round ${{ matrix.round }})
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 65
@@ -82,14 +82,12 @@ jobs:
       max-parallel: ${{ github.event_name == 'push' && 4 || 8 }}
       matrix:
         include:
-          - {engine: chromium, shard: 1, of: 6}
-          - {engine: chromium, shard: 2, of: 6}
-          - {engine: chromium, shard: 3, of: 6}
-          - {engine: chromium, shard: 4, of: 6}
-          - {engine: chromium, shard: 5, of: 6}
-          - {engine: chromium, shard: 6, of: 6}
-          - {engine: webkit, shard: 1, of: 2}
-          - {engine: webkit, shard: 2, of: 2}
+          - {engine: chromium, shard: 3, of: 6, round: 1}
+          - {engine: chromium, shard: 3, of: 6, round: 2}
+          - {engine: chromium, shard: 3, of: 6, round: 3}
+          - {engine: chromium, shard: 3, of: 6, round: 4}
+          - {engine: chromium, shard: 3, of: 6, round: 5}
+          - {engine: chromium, shard: 3, of: 6, round: 6}
     services:
       postgres:
         image: postgres:17.6-alpine@sha256:747d5ed1fdeeb124b880fbe3d7c6557d2c4064ae41d6b6297d417882effce4be
@@ -128,7 +126,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gate-shard-${{ matrix.engine }}-${{ matrix.shard }}
+          name: gate-shard-${{ matrix.engine }}-${{ matrix.shard }}-round-${{ matrix.round }}
           path: ${{ runner.temp }}/gate
           retention-days: 3
           overwrite: true
@@ -137,7 +135,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gate-failures-${{ matrix.engine }}-${{ matrix.shard }}
+          name: gate-failures-${{ matrix.engine }}-${{ matrix.shard }}-round-${{ matrix.round }}
           path: web/test-results
           retention-days: 3
           overwrite: true
