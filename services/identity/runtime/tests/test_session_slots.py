@@ -1243,5 +1243,18 @@ async def test_each_run_signs_in_on_a_budget_of_its_own(environment, sample, mon
             assert (await enter(client, 'buyer', key, sample_set=name)).status_code == 200
 
 
+@pytest.mark.asyncio
+async def test_new_runs_are_capped_so_a_stuck_button_cannot_flood_the_database(environment, sample, monkeypatch):
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    for _try in range(30):
+        assert (await start_run(client, key)).status_code == 201
+    before = await run_state(app)
+    refused = await start_run(client, key)
+    assert refused.status_code == 429 and refused.json()['error']['code'] == 'try_later'
+    assert 'Too many new runs, try again in a few minutes' in refused.text
+    assert await run_state(app) == before
+
+
 def demo_entry_role_budget():
     return 20

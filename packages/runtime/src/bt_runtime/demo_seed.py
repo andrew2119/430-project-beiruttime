@@ -300,6 +300,24 @@ def account(sample_set: str, role: str) -> Account:
     return next(item for item in accounts(role) if item.sample_set == sample_set)
 
 
+# A story run is one more sample set, made when the Lab starts the story: `run-` and eight hex digits. Its people are
+# the buyer, seller, rival and staff roles, named by the same keys and made-up names as any set's, so a run shares
+# no id or address with another set. The site's own Operator and the brand approver stay the demo set's.
+RUN_SET = re.compile(r'run-[0-9a-f]{8}\Z')
+RUN_ROLES = ('buyer', 'seller', 'rival', 'staff')
+
+
+def run_accounts(run_set: str) -> list[Account]:
+    """The people one story run holds, derived from its set name alone; raises ValueError for anything else."""
+    if not RUN_SET.fullmatch(run_set):
+        raise ValueError('Not a story run')
+    found = []
+    for name in RUN_ROLES:
+        key = demo_key(run_set, 'account', name)
+        found.append(Account(run_set, name, key, seed_id(key), f'{name}.{run_set}@example.test', PEOPLE['demo'][name]))
+    return found
+
+
 def sign_in_account(sample_set: str, role: str) -> Account:
     """The account the sample sign-in enters for this set and role: a sample role's own, or a sample shop staff
     member's (SAMPLE_STAFF) in a set that has one. Anything else raises ValueError."""
