@@ -1,5 +1,7 @@
 import { guest, type LabStep, type ReviewItem, type SampleSeat } from './types';
 import { tourIds as id } from './tour-ids';
+import { presenterLines } from './presenter-lines';
+import { pressLabels } from './chapters';
 
 const buyer: SampleSeat = { set: 'demo', role: 'buyer' };
 const seller: SampleSeat = { set: 'demo', role: 'seller' };
@@ -10,7 +12,7 @@ const rival: SampleSeat = { set: 'demo', role: 'rival' };
 const approver: SampleSeat = { set: 'demo', role: 'approver' };
 
 /** The "How to try it" tour, in story order: one step per screen. */
-export const tourSteps: readonly LabStep[] = [
+const baseSteps: readonly LabStep[] = [
   {
     id: 'seller-applies',
     title: { en: 'Apply as a private seller', ar: 'قدّم طلبك كبائع خاص' },
@@ -277,6 +279,9 @@ export const tourSteps: readonly LabStep[] = [
     done: { kind: 'route', path: '/business/customizations' },
   },
 ];
+
+/** The steps with the presenter's `see` and `say` lines added. */
+export const tourSteps: readonly LabStep[] = baseSteps.map(step => ({ ...step, ...presenterLines[step.id], ...(pressLabels[step.id] ? { press: pressLabels[step.id] } : {}) }));
 
 /** Every screen state the class may want to look at, one click away. */
 export const reviewItems: readonly ReviewItem[] = [

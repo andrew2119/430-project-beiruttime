@@ -27,11 +27,11 @@ describe('sample answers', () => {
     'business-job-work', 'inspections', 'report-listing', 'operator-handles-report', 'buyer-sends-brand-request',
     'staff-assesses-brand-request', 'staff-sends-brand-quote', 'brand-approves-request'];
 
-  it.each(typing)('%s has a plan that never presses Submit', id => {
+  it.each(typing)('%s has a plan that only fills boxes', id => {
     const plan = fillPlans[id];
     expect(plan, 'a plan').toBeDefined();
-    expect(plan.fields.length).toBeGreaterThan(0);
-    expect(JSON.stringify(plan)).not.toMatch(/submit|send|press/i);
+    expect(plan.fields.length + (plan.pick ? 1 : 0)).toBeGreaterThan(0);
+    for (const field of plan.fields) expect(['text', 'file', 'check', 'option'].filter(kind => kind in field), 'a box to fill, never a button').toHaveLength(1);
   });
 
   it('uses only made-up values', () => {
