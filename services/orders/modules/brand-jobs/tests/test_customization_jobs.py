@@ -269,12 +269,12 @@ async def test_an_accepted_and_approved_quote_opens_one_customization_job(world)
     case.approval["status"] = "approved"
 
     # A replacing quote of the same request opens nothing while that job can still be paid.
-    second = w.new_case(id=str(uuid4()), revision=2)
-    second.request, second.quote = case.request, uuid4()
-    second.quote_body.update(id=str(second.quote), revision=2, source_id=str(case.request), **case.accepted)
-    second.approval = case.approval | {"bindings": case.approval["bindings"] | {
-        "quote_id": str(second.quote), "quote_revision": 2}}
-    second.grant_body = case.grant_body | {"quote_id": str(second.quote), "quote_revision": 2}
+    # (the same request, now quoted again at a new revision, with its own approval and grant)
+    case.quote = uuid4()
+    case.quote_body.update(id=str(case.quote), revision=2)
+    case.approval["bindings"].update(quote_id=str(case.quote), quote_revision=2)
+    case.grant_body.update(quote_id=str(case.quote), quote_revision=2)
+    second = case
     refused(await w.open(second), 409, "job_already_open")
     assert await w.counts() == made
 

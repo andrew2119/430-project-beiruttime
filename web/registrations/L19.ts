@@ -35,6 +35,10 @@ export default {
     {service:'service-operations',path:'/v1/service-cases',methods:['GET'],roles:[...business]},
     {service:'service-operations',path:'/v1/service-cases/:id/diagnosis',methods:['PUT'],roles:[...business]},
     {service:'orders',path:'/v1/work-authority/jobs/from-quote',methods:['POST'],roles:['buyer']},
+    // A brand's customization job opens from the buyer's accepted quote; brand staff then authorize it to start.
+    {service:'orders',path:'/v1/customization-jobs',methods:['POST'],roles:['buyer']},
+    {service:'orders',path:'/v1/customization-jobs/:id/authorize',methods:['POST'],roles:[...business]},
+    {service:'orders',path:'/v1/customization-jobs/:id/authorization/:operation',methods:['GET'],roles:[...business]},
     // Fraud signals are answered by Trust.
     {service:'trust',path:'/v1/fraud-signals',methods:['GET'],roles:['operator']},
     {service:'trust',path:'/v1/fraud-signals/cases/:id',methods:['GET'],roles:['operator']},

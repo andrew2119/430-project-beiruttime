@@ -269,6 +269,9 @@ it.each([
   ['service-operations', 'GET', '/v1/service-cases', 7400],
   ['service-operations', 'PUT', '/v1/service-cases/test-record/diagnosis', 22400],
   ['orders', 'POST', '/v1/work-authority/jobs/from-quote', 69000],
+  ['orders', 'POST', '/v1/customization-jobs', 71400],
+  ['orders', 'POST', '/v1/customization-jobs/test-record/authorize', 39400],
+  ['orders', 'GET', '/v1/customization-jobs/test-record/authorization/test-key', 39400],
 ] as const)('assigns %s %s %s the expected override (%s)', (service, method, path, budget) => {
   expect(routeBudget(service, method, path)).toBe(budget);
 });
