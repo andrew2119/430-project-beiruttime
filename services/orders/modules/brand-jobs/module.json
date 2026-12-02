@@ -1,0 +1,1 @@
+{"version":1,"id":"L21.brand-jobs","dependencies":["fastapi","asyncpg","httpx","PyJWT"],"routes":["customization.py:router"],"migrations":["migrations/L21_0001_job_authorizations.sql"]}

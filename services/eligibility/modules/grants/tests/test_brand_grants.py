@@ -11,7 +11,7 @@ neither the buyer, the assessor nor the approver.
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import asyncpg
 import httpx
@@ -319,6 +319,46 @@ async def test_the_grant_routes_are_for_catalog_only(eligibility):
                              headers=peer('catalog', audience='catalog'))).status_code == 401
     assert (await current(client, world, sender='orders')).status_code == 403
     assert (await client.get(path, params={'purpose': 'other'}, headers=peer('catalog'))).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_orders_reads_whether_the_spent_grant_still_stands_for_execution(eligibility):
+    client, world, owner = eligibility
+    path = f'/internal/v1/grants/requests/{world.request}/execution'
+
+    async def execution(sender='orders'):
+        return await client.get(path, headers=peer(sender), params={'purpose': 'brand_approval'})
+
+    await consent(owner, world)
+    assert (await execution()).status_code == 404
+    await issue(client, world)
+    grant = (await current(client, world)).json()
+    # Unspent: approval has not happened, so nothing is executable yet.
+    unspent = (await execution()).json()
+    assert unspent['executable'] is False and unspent['consumed_by'] is None
+    command = bindings(world, grant)
+    assert (await spend(client, 'prepare', 'operation-0010', command)).json()['status'] == 'prepared'
+    assert (await spend(client, 'consume', 'operation-0010', command)).json()['status'] == 'succeeded'
+    spent = (await execution()).json()
+    assert spent['executable'] is True and spent['consumed_by'] == 'operation-0010'
+    assert spent['reviewer_id'] == str(world.operator) and spent['consent_status'] == 'active'
+    assert spent['id'] == grant['id'] and spent['revision'] == grant['revision']
+    # Only Orders reads it here, and Catalog's own read stays Catalog's.
+    assert (await execution('catalog')).status_code == 403
+    assert (await execution('identity')).status_code == 403
+    assert (await current(client, world, sender='orders')).status_code == 403
+    assert (await client.get(path, headers=peer('orders'), params={'purpose': 'other'})).status_code == 422
+    assert (await client.get(path, params={'purpose': 'brand_approval'})).status_code == 401
+    # The buyer's consent ending, or the grant being revoked or expiring, ends execution at once.
+    await owner.execute("UPDATE eligibility_consents SET status='withdrawal_pending',revision=2 WHERE request_id=$1",
+                        world.draft)
+    after = (await execution()).json()
+    assert after['executable'] is False and after['consent_status'] == 'withdrawal_pending'
+    await owner.execute("UPDATE eligibility_consents SET status='active',revision=1 WHERE request_id=$1", world.draft)
+    assert (await execution()).json()['executable'] is True
+    await owner.execute('UPDATE eligibility_grants SET expires_at=now()-interval \'1 minute\' WHERE id=$1',
+                        UUID(grant['id']))
+    assert (await execution()).json()['executable'] is False
 
 
 @pytest.mark.asyncio

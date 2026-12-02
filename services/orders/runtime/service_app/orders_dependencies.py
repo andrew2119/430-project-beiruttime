@@ -39,7 +39,7 @@ def clients(app):
                 timeout=1.2,
                 concurrency=4,
             )
-            for name in ("identity", "pricing", "catalog", "communications")
+            for name in ("identity", "pricing", "catalog", "eligibility", "communications")
         }
     return app.state.allocation_clients
 

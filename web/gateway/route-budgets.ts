@@ -847,6 +847,13 @@ export const routeBudgets: readonly RouteBudget[] = [
   // it is still current, reads the business, checks for the job, keeps the watch, then
   // allocates the job in one transaction.
   ['orders', 'POST', '/v1/work-authority/jobs/from-quote', 4 * standardCallMs + 2 * pooledReadMs + transactionMs(15) + localWorkMs],
+  // brand-jobs/customization opens a job like the repair agreement above, with the principal, Pricing, Identity,
+  // Catalog's decision and bindings and Eligibility's grant read: six calls.
+  ['orders', 'POST', '/v1/customization-jobs', 6 * standardCallMs + 2 * pooledReadMs + transactionMs(15) + localWorkMs],
+  // Authorizing and its lookup resolve the principal, read the job rows, then run the coordinator whose five
+  // steps (access, current scope, receipt, effect and the held recovery) each answer within 2 s.
+  ['orders', 'POST', '/v1/customization-jobs/:id/authorize', standardCallMs + 5 * pooledReadMs + 6 * ordersWorkCallMs + localWorkMs],
+  ['orders', 'GET', '/v1/customization-jobs/:id/authorization/:operation', standardCallMs + 5 * pooledReadMs + 6 * ordersWorkCallMs + localWorkMs],
 
   // Trust resolves the principal (1.2 s) first on both modules below.
   // private-inspection/service source asks Orders (1.2 s) and reads the

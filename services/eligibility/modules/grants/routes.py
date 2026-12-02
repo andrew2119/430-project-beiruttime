@@ -41,8 +41,8 @@ def unavailable():
                        status=503)
 
 
-def peer(request):
-    """Only Catalog spends brand approval grants."""
+def peer(request, allowed=('catalog',)):
+    """Only Catalog spends brand approval grants; Orders may also read whether the spent grant still stands."""
     scheme, _, token = request.headers.get('authorization', '').partition(' ')
     if scheme.lower() != 'bearer' or not token or len(token) > 8192:
         raise HTTPException(401)
@@ -55,7 +55,7 @@ def peer(request):
                             options={'require': ['sub', 'type', 'iss', 'aud', 'iat', 'exp']})
     except jwt.InvalidTokenError:
         raise HTTPException(401) from None
-    if claims['type'] != 'service' or claims['sub'] != 'catalog':
+    if claims['type'] != 'service' or claims['sub'] not in allowed:
         raise AccessDenied('Wrong calling service')
 
 
@@ -268,6 +268,38 @@ async def current(request_id: UUID, request: Request, purpose: str = ''):
             'quote_id': str(grant['quote_id']), 'quote_revision': grant['quote_revision'],
             'amount_minor': grant['amount_minor'], 'currency': grant['currency'], 'status': state(grant, now),
             'current': is_current(grant, consent, grant['id'], now), 'reviewer_id': str(grant['reviewer_id']),
+            'consent_status': consent['status'] if consent else 'missing',
+            'consent_revision': grant['consent_revision'], 'expires_at': grant['expires_at'].isoformat(),
+            'revoked_at': grant['revoked_at'].isoformat() if grant['revoked_at'] else None}
+
+
+@internal.get('/requests/{request_id}/execution')
+async def execution(request_id: UUID, request: Request, purpose: str = ''):
+    """Whether the grant Catalog spent for this request still stands, for Orders to authorize the job it opened.
+
+    Catalog's approval consumes the grant, so by this point it is no longer valid for a second approval. It
+    still stands for execution while it was not revoked, has not expired, is the latest grant for the request
+    and the buyer's consent it rests on is still the active one it was issued under. Read at every call.
+    """
+    peer(request, ('orders',))
+    if purpose != PURPOSE:
+        raise PublicError('invalid_purpose', 'Only brand approval grants are served.', status=422)
+    async with request.app.state.pool.acquire() as tx:
+        grant = await tx.fetchrow('SELECT * FROM eligibility_grants WHERE request_id=$1 AND purpose=$2 '
+                                  'ORDER BY created_at DESC LIMIT 1', request_id, PURPOSE)
+        if not grant:
+            raise HTTPException(404)
+        consent = await consent_of(tx, grant)
+    now = datetime.now(timezone.utc)
+    consenting = consent is not None and consent['status'] == 'active' and consent['revision'] == grant['consent_revision']
+    return {'id': str(grant['id']), 'revision': grant['revision'], 'request_id': str(grant['request_id']),
+            'request_revision': grant['request_revision'], 'brand_id': str(grant['brand_id']),
+            'subject_id': str(grant['buyer_id']), 'watch_id': str(grant['watch_id']), 'purpose': grant['purpose'],
+            'quote_id': str(grant['quote_id']), 'quote_revision': grant['quote_revision'],
+            'amount_minor': grant['amount_minor'], 'currency': grant['currency'], 'status': state(grant, now),
+            'executable': grant['consumed_by'] is not None and grant['revoked_at'] is None
+            and grant['expires_at'] > now and consenting,
+            'consumed_by': grant['consumed_by'], 'reviewer_id': str(grant['reviewer_id']),
             'consent_status': consent['status'] if consent else 'missing',
             'consent_revision': grant['consent_revision'], 'expires_at': grant['expires_at'].isoformat(),
             'revoked_at': grant['revoked_at'].isoformat() if grant['revoked_at'] else None}
