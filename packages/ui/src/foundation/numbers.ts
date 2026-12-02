@@ -47,6 +47,21 @@ export function formatMoney(minor:number|bigint|null|undefined,currency:string,l
 }
 
 const ZONE = 'Asia/Beirut';
+type DateOptions = Omit<Intl.DateTimeFormatOptions,'numberingSystem'|'timeZone'|'calendar'>;
+/** A Beirut date or time in a page's own shape, written in the same digits as
+ * its numbers and money: Arabic digits and Levantine month names in Arabic,
+ * Western digits in English. */
+export function dateFormatter(locale:Locale,options:DateOptions) {return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LB' : 'en-US',{...options,timeZone:ZONE,calendar:'gregory',numberingSystem:locale === 'ar' ? 'arab' : 'latn'});}
+const calendarDays = new Map<string,Intl.DateTimeFormat>();
+/** A calendar day ("2026-12-05", read as the start of that day in UTC) in a
+ * page's own shape, in the same digits as its numbers. The day is a date, not
+ * an instant, so it is written in UTC and never shifts with a time zone. */
+export function formatCalendarDay(time:number,locale:Locale,options:DateOptions):string {
+  const key = `${locale}:${JSON.stringify(options)}`;
+  let format = calendarDays.get(key);
+  if (!format) {format = new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'en-US',{...options,timeZone:'UTC',calendar:'gregory',numberingSystem:locale === 'ar' ? 'arab' : 'latn'});calendarDays.set(key,format);}
+  return format.format(time);
+}
 const MONTHS:Record<Locale,readonly string[]> = {
   en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
   ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],

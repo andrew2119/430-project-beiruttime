@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode, type Ref, type FormEventHandler } from 'react';
-import { Button, State, formatDateTime } from '@beirut-time/ui/foundation';
+import { Button, State, formatDateTime, Verbatim } from '@beirut-time/ui/foundation';
 import type { BusinessResult } from '@contracts/contracts-identity/businesses/workspace_v2';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
@@ -117,17 +117,17 @@ export function CommandForm({ children, submit, onComplete, onPending, disabled=
       run(retry.current);
     }}>
       <fieldset disabled={started || action.pending || disabled} className="business-command-fields">{children}</fieldset>
-      <Button type="submit" disabled={started || disabled} busy={action.pending}>{rejected ? t.editRetry : t.save}</Button>
+      <Button raised type="submit" disabled={started || disabled} busy={action.pending}>{rejected ? t.editRetry : t.save}</Button>
     </form>
     {started && <>
       <State kind={committed ? "empty" : "loading"} title={committed ? t[result.state] : t.pending} body={committed ? t.savedHelp : t.operationHelp} />
       {!hideReference && result?.next_actor && <p>{t.responsible}: <bdi>{result.next_actor}</bdi></p>}
       {!hideReference && result?.next_review_at && <p>{t.followUp}: <BeirutTime value={result.next_review_at} /></p>}
       {!committed && <>
-        <Button disabled={blocked} onClick={() => run(() => operation.current!.recover())}>{t.recoverAction}</Button>
-        <Button disabled={blocked} onClick={() => run(() => retry.current!())}>{t.retry}</Button>
+        <Button raised disabled={blocked} onClick={() => run(() => operation.current!.recover())}>{t.recoverAction}</Button>
+        <Button raised disabled={blocked} onClick={() => run(() => retry.current!())}>{t.retry}</Button>
       </>}
-      {committed && <Button disabled={blocked} onClick={() => {
+      {committed && <Button raised disabled={blocked} onClick={() => {
         if (isBlocked() || !resolved.current) return;
         release(); onComplete();
       }}>{t.newAction}</Button>}
@@ -143,12 +143,12 @@ export function PendingRecovery({ recovery, onPending, refresh, hideReference=fa
 }) {
   const t = useCopy(), action = useAction();
   return <>{Array.from(recovery, ([id, operation]) => <div key={id}>
-    {!hideReference && <p>{t.actionReference}: <bdi dir="ltr">{id}</bdi></p>}
-    <Button disabled={action.pending} onClick={() => void action.run(async () => {
+    {!hideReference && <p>{t.actionReference}: <Verbatim>{id}</Verbatim></p>}
+    <Button raised disabled={action.pending} onClick={() => void action.run(async () => {
       const result = await operation.recover();
       if (result.operation_state === 'committed') { onPending(false, id); operation.dispose(); refresh(); }
     }, false)}>{t.recoverAction}</Button>
-    <Button disabled={action.pending} onClick={() => void action.run(async () => {
+    <Button raised disabled={action.pending} onClick={() => void action.run(async () => {
       try {
         const result = await operation.replay();
         if (result.operation_state === 'committed') { onPending(false, id); operation.dispose(); refresh(); }

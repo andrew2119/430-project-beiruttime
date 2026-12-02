@@ -33,20 +33,23 @@ test('only exact HEAD consumers retain root controls; edits and copied paths use
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   const write = (file, source) => {mkdirSync(dirname(join(directory,file)), {recursive:true}); writeFileSync(join(directory,file), source);};
   try {
-    const file = 'web/shell/pwa.tsx', source = git('show', `HEAD:${file}`);
+    const file = 'web/shell/primitives.tsx', source = git('show', `HEAD:${file}`);
     write(file, source);
     assert.equal(census(directory)[file].counts['bt-control-detour'] ?? 0, 0);
     write(file, source + '\n/* changed */');
     assert.ok(census(directory)[file].counts['bt-control-detour']);
-    write('web/features/review/pwa.tsx', source);
-    assert.ok(census(directory)['web/features/review/pwa.tsx'].counts['bt-control-detour']);
+    write('web/features/review/primitives.tsx', source);
+    assert.ok(census(directory)['web/features/review/primitives.tsx'].counts['bt-control-detour']);
     write(file, source.replace("'@beirut-time/ui'", "'@beirut-time/ui/foundation'"));
     assert.equal(census(directory)[file].counts['bt-control-detour'] ?? 0, 0);
   } finally {rmSync(directory, {recursive:true, force:true});}
 });
 
 // Sources released from the frozen list to their owners; each leaves it for good.
-const RELEASED = ['web/styles/base.css', 'web/styles/motion.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
+const RELEASED = ['web/styles/auth.css', 'web/styles/foundation.css', 'packages/ui/src/index.tsx', 'web/styles/base.css', 'web/styles/controls.css', 'web/styles/ar.css', 'web/styles/faces.css', 'web/styles/mobile.css', 'web/styles/motion.css', 'web/styles/page-header.css', 'web/styles/patterns.css', 'web/styles/settings.css', 'web/styles/shell.css', 'web/styles/ui.css', 'packages/ui/src/animated-list.tsx', 'packages/ui/src/badge.tsx', 'packages/ui/src/button.tsx', 'packages/ui/src/card.tsx', 'packages/ui/src/checkbox.tsx', 'packages/ui/src/dialog.tsx', 'packages/ui/src/direction-provider.tsx', 'packages/ui/src/dropdown-menu.tsx', 'packages/ui/src/filter-chips.tsx', 'packages/ui/src/image-frame.tsx', 'packages/ui/src/input.tsx', 'packages/ui/src/patterns.tsx', 'packages/ui/src/radio.tsx', 'packages/ui/src/popover.tsx', 'packages/ui/src/scroll-box.tsx', 'packages/ui/src/scroll-region.tsx', 'packages/ui/src/sheet.tsx', 'packages/ui/src/toaster.tsx'];
+// Sources deleted outright; each leaves the list together with its file.
+const REMOVED = ['web/styles/sidebar.css', 'web/styles/tabs.css', 'packages/ui/src/header-tabs.tsx', 'packages/ui/src/segmented.tsx', 'packages/ui/src/segmented-thumb.tsx'];
+const GONE = [...RELEASED, ...REMOVED];
 // The legacy sources main changed after the cleanup; the reviewed re-record holds each at main's bytes.
 const RE_RECORDED = ['packages/ui/src/index.tsx', 'web/styles/settings.css', 'web/styles/tabs.css'];
 const LEGACY_FOLDERS = ['packages/ui/src', 'web/styles', 'web/shell/primitives.tsx'];
@@ -55,13 +58,13 @@ test('legacy components and styles keep exact reviewed bytes across the single m
   const inventory = JSON.parse(readFileSync(join(ROOT, LEGACY_UI_INVENTORY), 'utf8'));
   // Legacy means a source main already held before the foundation began; canonical sources added since are not frozen.
   const legacy = new Set(treeAt(CLEANUP_BASE));
-  const paths = treeAt('main').filter(file => legacy.has(file) && !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...RELEASED].includes(file));
+  const paths = treeAt('main').filter(file => legacy.has(file) && !['packages/ui/src/motion-tokens.ts','web/styles/tokens.css',...GONE].includes(file));
   assert.deepEqual(Object.keys(inventory), paths);
   for (const file of paths) {
-    assert.equal(inventory[file], hashSource(git('show', `main:${file}`)), file);
+    assert.equal(inventory[file], hashSource(readFileSync(join(ROOT, file), 'utf8')), file);
   }
   const original = JSON.parse(git('show',`${CLEANUP_FOUNDATION}:${LEGACY_UI_INVENTORY}`));
-  assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !RELEASED.includes(file)));
+  assert.deepEqual(Object.keys(inventory),Object.keys(original).filter(file => !GONE.includes(file)));
   const reviewed = reviewedRecord(ROOT, LEGACY_UI_INVENTORY);
   assert.ok(reviewed, 'the legacy inventory is its reviewed re-record or a later copy of it');
   const before = JSON.parse(git('show', `${reviewed.commit ? `${reviewed.commit}^` : 'HEAD'}:${LEGACY_UI_INVENTORY}`));
@@ -71,22 +74,22 @@ test('legacy components and styles keep exact reviewed bytes across the single m
     assert.equal(hashSource(git('show',`${CLEANUP_FOUNDATION}:${file}`)),original[file]);
     assert.equal(git('show',`${CLEANUP_FOUNDATION}:${file}`),git('show',`${CLEANUP_BASE}:${file}`));
     assert.equal(before[file],cleanupBoundaryHash(file,original[file]));
-    if (!RE_RECORDED.includes(file) && !RELEASED.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
+    if (!RE_RECORDED.includes(file) && !GONE.includes(file)) assert.equal(readFileSync(join(ROOT,file),'utf8'),git('show',`${CLEANUP_MAIN}:${file}`));
   }
   assert.deepEqual(Object.keys(reviewed.data).filter(file => reviewed.data[file] !== before[file]), RE_RECORDED);
-  for (const file of RE_RECORDED) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
+  for (const file of RE_RECORDED.filter(file => !GONE.includes(file))) assert.equal(reviewed.data[file], hashSource(readFileSync(join(ROOT,file),'utf8')), file);
   assert.deepEqual(legacyUiIssues(ROOT), []);
   const directory = mkdtempSync(join(ROOT, '.bt-foundation-probe-'));
   try {
     mkdirSync(join(directory,'web/tests'), {recursive:true});
-    writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify({'packages/ui/src/checkbox.tsx':inventory['packages/ui/src/checkbox.tsx']}));
+    writeFileSync(join(directory,LEGACY_UI_INVENTORY), JSON.stringify({'packages/ui/src/switch.tsx':inventory['packages/ui/src/switch.tsx']}));
     mkdirSync(join(directory,'packages/ui/src'), {recursive:true});
-    const file = join(directory,'packages/ui/src/checkbox.tsx');
-    writeFileSync(file, git('show','main:packages/ui/src/checkbox.tsx'));
+    const file = join(directory,'packages/ui/src/switch.tsx');
+    writeFileSync(file, git('show','main:packages/ui/src/switch.tsx'));
     assert.deepEqual(legacyUiIssues(directory), []);
     writeFileSync(file, readFileSync(file,'utf8') + '\n/* changed */');
     assert.ok(legacyUiIssues(directory).some(line => line.includes('frozen compatibility')));
-    writeFileSync(join(directory,LEGACY_UI_INVENTORY),JSON.stringify({'packages/ui/src/checkbox.tsx':hashSource(readFileSync(file,'utf8'))}));
+    writeFileSync(join(directory,LEGACY_UI_INVENTORY),JSON.stringify({'packages/ui/src/switch.tsx':hashSource(readFileSync(file,'utf8'))}));
     assert.ok(legacyUiIssues(directory).some(line=>line.includes('inventory cannot grow or be rehashed')));
     const migrated = 'packages/ui/src/auth-card.tsx', pair = cleanupBoundary(migrated);
     writeFileSync(join(directory,LEGACY_UI_INVENTORY),JSON.stringify({[migrated]:pair.after}));
@@ -160,11 +163,11 @@ test('the reviewed inventory re-record stands for every copy taken before it, an
   assert.deepEqual(copies(root), [prior, rehashed]);
 });
 
-test('canonical State announces errors without pretending the unchanged legacy gap is repaired', async () => {
+test('canonical and legacy State both announce errors, and the legacy gap leaves the ledger for good', async () => {
   const canonical = 'packages/ui/src/foundation/state.tsx';
   assert.ok(existsSync(join(ROOT,canonical)));
   assert.deepEqual(inspectSource(canonical, readFileSync(join(ROOT,canonical),'utf8')), {});
-  assert.equal(inspectSource('packages/ui/src/index.tsx', git('show','main:packages/ui/src/index.tsx'), {legacyMotionAllowed:true})['bt-state-alert-gap'], 1);
+  assert.equal(inspectSource('packages/ui/src/index.tsx', readFileSync(join(ROOT,'packages/ui/src/index.tsx'),'utf8'))['bt-state-alert-gap'], undefined);
   const ledger = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
   const {initial, first} = committedHistory(ROOT), reviewed = reviewedRecord(ROOT,LEDGER);
   // The reviewed re-record states main's debt exactly as main held it; the ledger may only lower it from there.
@@ -173,7 +176,7 @@ test('canonical State announces errors without pretending the unchanged legacy g
   assert.deepEqual(ledgerDebt(await measureReference(reviewed.commit ?? 'main')),cleanupLedgerHashes(initial));
   assert.deepEqual(ledgerRegressions(ledger,initial),[]);
   assert.ok(first['web/app/layout.tsx'] && !ledger['web/app/layout.tsx'], 'the retired root stays retired');
-  assert.equal(ledger['packages/ui/src/index.tsx'].counts['bt-state-alert-gap'],1);
+  assert.equal(ledger['packages/ui/src/index.tsx'], undefined, 'the repaired legacy State carries no recorded debt');
 });
 
 

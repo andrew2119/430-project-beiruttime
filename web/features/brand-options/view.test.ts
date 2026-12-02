@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { formatMoney } from '@beirut-time/ui/foundation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Configuration } from '@contracts/contracts-catalog/options';
 import type { Session } from '@contracts/contracts-identity/accounts';
@@ -101,8 +102,8 @@ describe('canonical option view state without effect mirrors',()=>{
   const details={interventions:[],exclusions:[],required_tests:[],price_reference:'Synthetic reference',price_minor:12345,currency:'USD' as const,conversion:'none' as const};
   it.each(['en','ar'] as const)('displays cents as dollars in %s',locale=>{
     const html=renderToStaticMarkup(createElement(OptionDetails,{option:{...definition,id:'package',revision:1,kind:'sophistication',component:'package',details},locale,t:locale==='ar'?ar:en}));
-    const expected=new Intl.NumberFormat(locale==='ar'?'ar-LB':'en-US',{style:'currency',currency:'USD'}).format(123.45);
-    expect(html).toContain(expected);
+    expect(html).toContain(formatMoney(12345,'USD',locale));
+    expect(html).toContain(locale==='ar'?'١٢٣٫٤٥ USD':'123.45 USD');
   });
   it('keeps legacy or invalid amounts unavailable',()=>{
     for(const change of [{currency:'LBP' as const},{price_minor:1.5},{price_minor:-1}]){
@@ -124,6 +125,14 @@ describe('official brands with no published options',()=>{
     expect(html).toContain('href="/en/business"');
     expect(html).not.toContain('Synthetic sales brand');
     expect(html).not.toContain(en.noBrands);
+  });
+  it('names several waiting brands as one list in one notice',()=>{
+    state.data.official=['Synthetic first brand','Synthetic second brand','Synthetic third brand']
+      .map((name,index)=>official(`20000000-0000-4000-8000-00000000001${index}`,name,'brand',['customization']));
+    const html=render();
+    expect(html).not.toContain(en.awaitingBrand.split('{name}')[1]);
+    expect(html).toContain('<bdi>Synthetic first brand</bdi>, <bdi>Synthetic second brand</bdi>, and <bdi>Synthetic third brand</bdi>');
+    expect(html).toContain(en.awaitingBrands.split('{names}')[1]);
   });
   it('offers retry instead of showing stale names or a false empty state when the official roster fails',()=>{
     state.officialError=true;

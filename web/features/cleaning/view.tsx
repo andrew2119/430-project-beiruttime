@@ -55,7 +55,7 @@ function OwnCleaning({access,sessionState}:{access:string;sessionState:ReturnTyp
   if(notOffered) return <CareNotOffered page="cleaning"/>;
   if(subject) return <RequestForm key={subject} subject={subject} access={access} lockSwitch={lockSwitch} business={mine?.request_id===subject?mine.business_name:null}/>;
   if(own.data) return <CareStart page="cleaning" signedIn sessionState={sessionState} returnTo={query?`/care/cleaning?${query}`:'/care/cleaning'}/>;
-  if(own.isError) return <State kind="error" title={t.title} body={failure(own.error)==='denied'?t.denied:t.unavailable}><Button onClick={()=>void own.refetch()}>{t.refresh}</Button></State>;
+  if(own.isError) return <State kind="error" title={t.title} body={failure(own.error)==='denied'?t.denied:t.unavailable}><Button raised onClick={()=>void own.refetch()}>{t.refresh}</Button></State>;
   return <State kind="loading" title={t.title} body={t.loading}/>;
 }
 function RequestForm({subject,access,lockSwitch,business}:{subject:string;access:string;lockSwitch:(value:boolean)=>void;business:string|null}) {
@@ -95,11 +95,11 @@ function RequestForm({subject,access,lockSwitch,business}:{subject:string;access
   }
   if(error==='denied'||(read.isError&&failure(read.error)==='denied')) return <State kind="error" title={t.title} body={t.denied}><CareLinks/></State>;
   if(read.isPending&&!pending) return <State kind="loading" title={t.title} body={t.loading}/>;
-  if(read.isError&&!pending) return <State kind="error" title={t.title} body={failure(read.error)==='denied'?t.denied:t.unavailable}><Button onClick={()=>void read.refetch()}>{t.refresh}</Button></State>;
+  if(read.isError&&!pending) return <State kind="error" title={t.title} body={failure(read.error)==='denied'?t.denied:t.unavailable}><Button raised onClick={()=>void read.refetch()}>{t.refresh}</Button></State>;
   return <>
     {read.isError&&<State kind="error" title={t.title} body={t.unavailable}/>}
     {error&&<State kind="error" title={t.title} body={t[error as 'denied'|'stale'|'unavailable'|'error']}/>}
-    {pending&&<State title={t.reference} body={t.pending}><p><bdi>{pending.operation_id}</bdi></p><p><ButtonLink href={`/${locale}/inbox`} variant="outline">{t.support}</ButtonLink></p><Button disabled={busy} onClick={()=>void perform(pending,true)}>{busy?t.sending:t.retry}</Button></State>}
+    {pending&&<State title={t.reference} body={t.pending}><p><bdi>{pending.operation_id}</bdi></p><p><ButtonLink raised href={`/${locale}/inbox`} variant="outline">{t.support}</ButtonLink></p><Button raised disabled={busy} onClick={()=>void perform(pending,true)}>{busy?t.sending:t.retry}</Button></State>}
     {record?<Card><p role="status">{record.state==='accepted'?t.accepted:t.requested}</p><h2 className="bt-heading">{t.areas}</h2><p>{record.areas.map(area=>t[area]).join(' · ')}</p><h2 className="bt-heading">{t.currentCondition}</h2><p dir="auto">{record.condition}</p><h2 className="bt-heading">{t.currentLimits}</h2><p dir="auto">{record.preservation_limits}</p></Card>:<State title={t.title} body={t.empty}/>}
     {record?.state!=='accepted'&&<Card><h2 className="bt-heading">{t.draft}</h2>{business&&<p>{t.with} <bdi>{businessLabel(business,locale)}</bdi></p>}<form onSubmit={event=>{event.preventDefault();submit('request');}}>
       <Checkbox label={t.case} checked={caseArea} onCheckedChange={setCase} disabled={locked}/>
@@ -110,7 +110,7 @@ function RequestForm({subject,access,lockSwitch,business}:{subject:string;access
       <Checkbox label={t.water} checked={water} onCheckedChange={setWater} disabled={locked}/>
       <Checkbox label={t.movement} checked={movement} onCheckedChange={setMovement} disabled={locked}/>
       <Checkbox label={t.noPolish} checked={noPolish} onCheckedChange={setNoPolish} disabled={locked}/>
-      <Button type="submit" disabled={locked||!permission||!water||!movement||!noPolish||(!caseArea&&!bracelet)||!condition.trim()||!limits.trim()||condition.length>2000||limits.length>2000}>{t.submit}</Button>
+      <Button raised type="submit" disabled={locked||!permission||!water||!movement||!noPolish||(!caseArea&&!bracelet)||!condition.trim()||!limits.trim()||condition.length>2000||limits.length>2000}>{t.submit}</Button>
     </form></Card>}
     {quote?<Card><h2 className="bt-heading">{t.quote}</h2><h3>{t.areas}</h3><p>{quote.areas.map(area=>t[area]).join(' · ')}</p>
       <h3>{t.process}</h3><p dir="auto">{quote.process}</p><h3>{t.limitations}</h3><p dir="auto">{quote.limitations}</p>
@@ -118,9 +118,9 @@ function RequestForm({subject,access,lockSwitch,business}:{subject:string;access
       <h3>{t.lead}</h3><p dir="auto">{quote.lead_time}</p><h3>{t.terms}</h3><p dir="auto">{quote.terms}</p>
       <p>{t.amount}: <bdi>{formatAmount(dollars(quote.total_minor),locale,'USD','—')}</bdi></p>
       <p>{t.fee}: <bdi>{formatAmount(dollars(quote.business_fee_minor),locale,'USD','—')}</bdi></p>
-      {record?.state!=='accepted'&&<><p>{t.review}</p><p><ButtonLink href={`/${locale}/inbox`} variant="outline">{t.support}</ButtonLink></p><Checkbox label={t.acceptedTerms} checked={terms===quoteKey} onCheckedChange={checked=>setTerms(checked?quoteKey:'')} disabled={locked}/>
-      <Button disabled={locked||terms!==quoteKey||!record||quote.request_revision!==record.revision||error==='stale'} onClick={()=>submit('accept')}>{t.accept}</Button></>}
+      {record?.state!=='accepted'&&<><p>{t.review}</p><p><ButtonLink raised href={`/${locale}/inbox`} variant="outline">{t.support}</ButtonLink></p><Checkbox label={t.acceptedTerms} checked={terms===quoteKey} onCheckedChange={checked=>setTerms(checked?quoteKey:'')} disabled={locked}/>
+      <Button raised disabled={locked||terms!==quoteKey||!record||quote.request_revision!==record.revision||error==='stale'} onClick={()=>submit('accept')}>{t.accept}</Button></>}
     </Card>:record?.state!=='accepted'&&<State title={t.quote} body={t.absent}/>}
-    <Button disabled={busy||Boolean(pending)} onClick={()=>{setResult(null);setTerms('');setError('');void read.refetch();}}>{t.refresh}</Button>
+    <Button raised disabled={busy||Boolean(pending)} onClick={()=>{setResult(null);setTerms('');setError('');void read.refetch();}}>{t.refresh}</Button>
   </>;
 }

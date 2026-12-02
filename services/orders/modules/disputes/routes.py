@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 from bt_contracts_core.errors import PublicError
 from bt_runtime.app.db import unit_of_work
 from service_app.orders_dependencies import principal
-from service_app.orders_kernel import decoded, lock_order, paid_fact
+from service_app.orders_kernel import lock_order, paid_fact, quote_policy_revision
 
 from .holds import dispute_hold, holds_ready
 
@@ -147,7 +147,7 @@ async def source(request, tx, order, actor):
     if retained is None or retained.get('order_kind') != 'sale':
         raise Refused(409, 'retained_economics_required')
     snapshot = await tx.fetchval('SELECT snapshot FROM l13_order_quotes WHERE order_id=$1', order['id'])
-    policy = decoded(snapshot).get('policy_revision') if snapshot is not None else None
+    policy = quote_policy_revision(snapshot)
     if type(policy) is not int or policy < 1 or fact.get('quote_revision') is None:
         raise Refused(409, 'retained_economics_required')
     kind = kind_of(fact.get('seller_type'))

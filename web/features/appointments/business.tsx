@@ -2,8 +2,7 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { VisitSummary } from '@contracts/contracts-service/appointments';
-import { Button, ButtonLink, Select, State } from '@beirut-time/ui/foundation';
-import { useConfirm } from '../../../packages/ui/src/foundation/confirm';
+import { Button, ButtonLink, Select, State, useConfirm } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
@@ -70,7 +69,7 @@ function Requests({fingerprint,organization,person}:{fingerprint:string;organiza
       : <div className="appointments-grid">{visits.data.items.map(visit=><VisitCard key={visit.appointment_id} visit={visit} showBusiness={false}>
         {visit.state !== 'cancelled' && <div className="appointments-actions">
           {visit.state === 'requested' && <Button raised disabled={command.locked} onClick={()=>answer(visit,'confirm')}>{t.confirm}</Button>}
-          <Button variant="outline" disabled={command.locked} onClick={()=>void cancel(visit)}>{visit.state === 'requested' ? t.refuse : t.cancel}</Button>
+          <Button raised variant="outline" disabled={command.locked} onClick={()=>void cancel(visit)}>{visit.state === 'requested' ? t.refuse : t.cancel}</Button>
         </div>}
       </VisitCard>)}</div>}
     </div>

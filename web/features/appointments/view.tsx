@@ -1,9 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import type { Binding, Purpose, VisitSummary } from '@contracts/contracts-service/appointments';
-import { Button, Card, CardHead, Input, Select, State, formatNumber } from '@beirut-time/ui/foundation';
-import { useConfirm } from '../../../packages/ui/src/foundation/confirm';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
+import { Button, Card, CardHead, Input, Select, State, formatNumber, useConfirm, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader, PageLoading } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
@@ -107,14 +105,14 @@ function Mine({fingerprint,person}:{fingerprint:string;person:string}) {
             <Select label={t.duration} messages={selectMessages(locale)} disabled={command.locked} value={String(form.minutes)}
               onValueChange={value=>change({minutes:Number(value)})} options={LENGTHS.map(value=>({value:String(value),label:`${formatNumber(value,locale)} ${t.minutes}`}))}/>
             {outdated && <div className="notice" role="alert"><p>{t.movedOn}</p>
-              <Button variant="outline" onClick={startOver}>{t.startAgain}</Button></div>}
+              <Button raised variant="outline" onClick={startOver}>{t.startAgain}</Button></div>}
             {repeated.length > 0 && <fieldset className="appointments-repeated"><legend>{t.repeated}</legend>
-              {repeated.map((instant,index)=><Button key={instant} variant="outline" onClick={()=>ask(instant)}>
+              {repeated.map((instant,index)=><Button raised key={instant} variant="outline" onClick={()=>ask(instant)}>
                 {index === 0 ? t.beforeChange : t.afterChange} · {formatBeirutDateTime(instant,locale,t.zone)}</Button>)}
             </fieldset>}
             <div className="appointments-actions">
               <Button raised type="submit" busy={command.state.step === 'sending'} disabled={command.locked || outdated || !form.date || !form.time}>{editing ? t.sendChange : t.send}</Button>
-              {editing && !outdated && <Button variant="outline" disabled={command.locked} onClick={startOver}>{t.keepTime}</Button>}
+              {editing && !outdated && <Button raised variant="outline" disabled={command.locked} onClick={startOver}>{t.keepTime}</Button>}
             </div>
           </form>
         </Card>}
@@ -125,8 +123,8 @@ function Mine({fingerprint,person}:{fingerprint:string;person:string}) {
         : items.map(visit=><VisitCard key={visit.appointment_id} visit={visit} showBusiness>
           {visit.state !== 'cancelled' && <div className="appointments-actions">
             {binding?.organization_id === visit.organization_id && binding.subject_id === visit.subject_id
-              && <Button variant="outline" disabled={command.locked} onClick={()=>open(visit)}>{t.change}</Button>}
-            <Button variant="outline" disabled={command.locked} onClick={()=>void cancel(visit)}>{t.cancel}</Button>
+              && <Button raised variant="outline" disabled={command.locked} onClick={()=>open(visit)}>{t.change}</Button>}
+            <Button raised variant="outline" disabled={command.locked} onClick={()=>void cancel(visit)}>{t.cancel}</Button>
           </div>}
         </VisitCard>)}
       </section>

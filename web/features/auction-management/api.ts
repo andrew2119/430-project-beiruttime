@@ -1,4 +1,4 @@
-import { formatMoney } from '@beirut-time/ui/foundation';
+import { dateFormatter, formatMoney } from '@beirut-time/ui/foundation';
 import { request, ApiError } from '@/lib/api/client';
 import { authenticatedRequest } from '@/features/identity/session';
 import { exactMoney } from '../discovery/url-state';
@@ -88,6 +88,11 @@ export function displayMinor(value:number,currency:string,locale:string) {
   if(currency!=='USD'||!Number.isSafeInteger(value)||value<0||value>9000000000000000) throw new Error('invalid_minor_units');
   return formatMoney(value,currency,locale==='ar'?'ar':'en');
 }
+/** A money amount in minor units as a rolling figure: the number with two decimals and the currency after it, as bidMoney writes it. */
+export function moneyFigure(value:number,currency='USD') {
+  if(!Number.isSafeInteger(value)||value<0) throw new Error('invalid_minor_units');
+  return {value:value/100,suffix:` ${currency}`,format:{minimumFractionDigits:2,maximumFractionDigits:2}};
+}
 /** The one price format of the buying pages, the same text as the public bid history: "4,300.00 USD". */
 export function bidMoney(value:number,locale:'en'|'ar',currency='USD') {
   if(!Number.isSafeInteger(value)||value<0) throw new Error('invalid_minor_units');
@@ -101,7 +106,7 @@ export function amountText(value:number) {
 }
 /** A date and time on the Beirut clock; the text around it says that it is Beirut time. */
 export function beirutTime(value:string,locale:'en'|'ar',seconds=false) {
-  return new Intl.DateTimeFormat(locale==='ar'?'ar-LB':'en-US',{timeZone:'Asia/Beirut',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',...(seconds?{second:'2-digit' as const}:{})}).format(new Date(value));
+  return dateFormatter(locale,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',...(seconds?{second:'2-digit' as const}:{})}).format(new Date(value));
 }
 export function errorCopy(error:unknown,t:Record<string,string>) {
   if(error instanceof ApiError) return t[error.code]??(error.status===403?t.denied:error.status===401?t.signin:error.status>=500?t.unavailable:t.invalid);

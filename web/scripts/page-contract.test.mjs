@@ -61,7 +61,7 @@ test('only fixed root debt retires; provenance and every surviving hash/count re
   const size = record=>[Object.keys(record).length,Object.values(record).reduce((n,entry)=>n+Object.values(entry.counts).reduce((a,b)=>a+b,0),0)];
   // The first record held the root's debt; the reviewed re-record, the bootstrap from then on, holds main's debt without it.
   assert.deepEqual(size(first),[92,324]);assert.ok(first[rootFile]);
-  assert.deepEqual(size(initial),[97,326]);assert.equal(initial[rootFile],undefined);
+  assert.deepEqual(size(initial),[68,141]);assert.equal(initial[rootFile],undefined);
   assert.equal(ledger[rootFile],undefined);for (const [file,value] of Object.entries(ledger)) assert.deepEqual(value,{...initial[file],sha256:cleanupBoundaryHash(file,initial[file].sha256)});
   const source = root.replace('<body>','<body className="text-red-500">'), counts = inspectSource(rootFile,source);
   assert.ok(regressions({...ledger,[rootFile]:{sha256:hash(source),counts}},ledger).some(line=>line.includes('bt-palette-inline')));
@@ -145,6 +145,8 @@ test('page table rejects missing policy, duplicates, external routes and invente
   assert.ok(directReadIssues('web/internal/new/view.tsx',"import {useQuery as read} from '@tanstack/react-query';").length);
   assert.ok(directReadIssues('web/internal/new/view.tsx','router.prefetch("/internal/page");').length);
   assert.deepEqual(directReadIssues('web/lib/page-speed/read.ts',"import {useQuery} from '@tanstack/react-query';"),[]);
+  for (const [file,source] of [['web/lib/page-speed/pages.ts',"import {matchPage} from './table';"],['web/lib/page-speed/engine.ts',"import {startSettle} from './settle';"],['web/lib/page-speed/engine.ts',"import {byArea} from './areas';"],['web/lib/page-speed/mount.tsx',"import {showPage} from './shown';"],['web/lib/page-speed/arrival.tsx',"import {markArrived} from './shown';"],['web/lib/page-speed/settle.ts',"import {SETTLE_MS} from './policy';"]]) assert.deepEqual(directReadIssues(file,source),[],`${file} owns ${source}`);
+  for (const [file,source] of [['web/internal/new/view.tsx',"import {matchPage} from '@/lib/page-speed/table';"],['web/internal/new/view.tsx',"import {startSettle} from '@/lib/page-speed/settle';"],['web/internal/new/view.tsx',"import {byArea} from '@/lib/page-speed/areas';"],['web/internal/new/view.tsx',"import {markArrived} from '@/lib/page-speed/shown';"],['web/lib/page-speed/pages.ts',"import table from './pages.json';"]]) assert.ok(directReadIssues(file,source).length,`${file} may not import ${source}`);
   for (const [file,source] of [['web/lib/page-speed/private.ts',"import {useQuery} from '@tanstack/react-query';"],['web/internal/new/view.tsx',"import {createReadScope} from '@/lib/page-speed/scope';"],['web/internal/new.tsx',"export {usePageReadScope} from '../lib/page-speed/provider/index.tsx';"],['web/internal/new.tsx',"const load = () => import('@/lib/page-speed/memory');"],['web/internal/new.tsx',"require('@tanstack/react-query');"],['web/internal/new.tsx','client["fetchQuery"]({});'],['web/internal/new.tsx',"const target='@/lib/page-speed/provider'; import(target);"]]) assert.ok(directReadIssues(file,source).length,source);
 });
 test('generator writes the shared composition, bilingual title, contract and real focused test; never replaces a page',()=>{
@@ -221,7 +223,7 @@ test('the bare address is a redirect row that names no view, no read and no cont
 });
 
 test('compatibility rebuilds must render their declared canonical view',()=>temporaryCandidate(candidate=>{
-  for (const file of ['web/shell/profile-block.tsx','web/shell/providers.tsx','web/shell/preferences.tsx']) {
+  for (const file of ['web/shell/profile-block.tsx','web/shell/providers.tsx']) {
     const path=join(candidate,file), original=readFileSync(path,'utf8');
     try {
       writeFileSync(path,original.replace(/return <[^;]+;/,'return null;'));

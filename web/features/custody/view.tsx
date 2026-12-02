@@ -17,7 +17,7 @@ export default function CustodyView() {
   const locale = useLocale(), t = copy[locale], session = useSession();
   return <PageFrame><PageHeader title={t.title} lead={t.lead}/><PageBody>
     {session ? <Delivery key={session.access_fingerprint} fingerprint={session.access_fingerprint}/> :
-      <State title={t.signIn} body={t.deniedBody}><ButtonLink href={signInHref('/deliveries',locale)}>{t.signIn}</ButtonLink></State>}
+      <State title={t.signIn} body={t.deniedBody}><ButtonLink raised href={signInHref('/deliveries',locale)}>{t.signIn}</ButtonLink></State>}
   </PageBody></PageFrame>;
 }
 
@@ -76,20 +76,20 @@ function Delivery({fingerprint}:{fingerprint:string}) {
   }
   return <>
     <Card><form onSubmit={load} autoComplete="off">
-      <Input label={t.order} value={order} onValueChange={setOrder} required disabled={locked} error={invalid?t.invalid:undefined}/>
-      <Button type="submit" busy={query.isFetching} disabled={locked}>{t.load}</Button>
+      <Input identifier label={t.order} value={order} onValueChange={setOrder} required disabled={locked} error={invalid?t.invalid:undefined}/>
+      <Button raised type="submit" busy={query.isFetching} disabled={locked}>{t.load}</Button>
     </form></Card>
     {operationReference && <p className="bt-text">{t.operation}: <bdi>{operationReference}</bdi></p>}
     {message && (message === 'saved' ? <p role="status" className="bt-text">{t.saved}</p> : <State kind={message === 'pending'?'loading':'error'} title={t[message]} body={t[`${message}Body`]}>
-      {message === 'pending' && <Button busy={busy} onClick={()=>void send()}>{t.retry}</Button>}
+      {message === 'pending' && <Button raised busy={busy} onClick={()=>void send()}>{t.retry}</Button>}
     </State>)}
     {selected && query.isPending && !query.isError && <div role="status" aria-label={t.loading}><RowSkeleton/></div>}
-    {selected && query.isError && <State kind="error" title={t[error]} body={t[`${error}Body`]}><Button onClick={()=>void query.refetch()}>{t.refresh}</Button></State>}
+    {selected && query.isError && <State kind="error" title={t[error]} body={t[`${error}Body`]}><Button raised onClick={()=>void query.refetch()}>{t.refresh}</Button></State>}
     {selected && !query.isError && query.data === null && <State title={t.empty} body={t.emptyBody}/>}
     {selected && !query.isError && query.data && <AnswerArrival view="custody"><Record key={selected} record={query.data} draft={draft} setDraft={setDraft} locked={locked} send={command=>void send(command)} refresh={()=>void query.refetch()}/></AnswerArrival>}
     {selected && !query.isError && <Timeline key={selected} order={selected} fingerprint={fingerprint} revision={query.data?.revision}/>}
     <p className="bt-caption">{t.simulated}</p>
-    <ButtonLink href={`/${locale}/inbox`}>{t.support}</ButtonLink>
+    <ButtonLink raised href={`/${locale}/inbox`}>{t.support}</ButtonLink>
   </>;
 }
 
@@ -100,7 +100,7 @@ function Timeline({order,fingerprint,revision}:{order:string;fingerprint:string;
   useEffect(()=>{if (revision !== undefined) void refresh();},[revision,refresh]);
   if (query.isError) {
     const denied = query.error instanceof ApiError && [401,403].includes(query.error.status);
-    return <State kind="error" title={denied?t.denied:t.unavailable} body={denied?t.deniedBody:t.unavailableBody}><Button onClick={()=>void refresh()}>{t.refresh}</Button></State>;
+    return <State kind="error" title={denied?t.denied:t.unavailable} body={denied?t.deniedBody:t.unavailableBody}><Button raised onClick={()=>void refresh()}>{t.refresh}</Button></State>;
   }
   if (!query.data) return <div role="status" aria-label={t.loading}><RowSkeleton/></div>;
   const answer = query.data;
@@ -108,8 +108,8 @@ function Timeline({order,fingerprint,revision}:{order:string;fingerprint:string;
     <AnimatedList scopeKey={`${fingerprint}:${order}`} items={answer.items} getKey={row=>row.operation_id} empty={<State title={t.empty} body={t.emptyBody}/>}>
       {row=><p className="bt-text">{t.states[row.state]} · <bdi>{row.operation_id}</bdi>{row.held ? ` · ${t.held}` : ''}</p>}
     </AnimatedList>
-    <Button variant="outline" onClick={()=>setOffset(value=>Math.max(0,value-25))} disabled={offset === 0 || query.isFetching}>{t.previous}</Button>
-    <Button variant="outline" onClick={()=>setOffset(value=>value+25)} disabled={offset+25 >= answer.total || query.isFetching}>{t.more}</Button>
+    <Button raised variant="outline" onClick={()=>setOffset(value=>Math.max(0,value-25))} disabled={offset === 0 || query.isFetching}>{t.previous}</Button>
+    <Button raised variant="outline" onClick={()=>setOffset(value=>value+25)} disabled={offset+25 >= answer.total || query.isFetching}>{t.more}</Button>
   </Card>;
 }
 
@@ -141,7 +141,7 @@ function Record({record,draft,setDraft,locked,send,refresh}:{record:CustodyRecor
       </dl>
       {record.held && <State kind="error" title={t.held} body={reason}/>}
       {record.due_actions.map(action=><p className="bt-text" key={action.code}>{t.due[action.code as keyof typeof t.due] ?? t.held} · <bdi>{action.next_actor}</bdi> · {time(action.due_at)}</p>)}
-      <Button onClick={refresh} variant="outline" disabled={locked}>{t.refresh}</Button>
+      <Button raised onClick={refresh} variant="outline" disabled={locked}>{t.refresh}</Button>
     </Card>
     {!record.buyer_received_at && !record.held && record.state !== 'returned' && <Card><form onSubmit={submit} autoComplete="off">
       <p className="bt-text">{t.intro}</p>
@@ -153,7 +153,7 @@ function Record({record,draft,setDraft,locked,send,refresh}:{record:CustodyRecor
       <Input label={t.address} value={address} onValueChange={value=>update('address',value)} disabled={locked} required/>
       <Checkbox label={t.signed} checked={signed} onCheckedChange={value=>update('signed',value)} disabled={locked} required/>
       {invalid && <State kind="error" title={t.invalid} body={t.invalidBody}/>}
-      <Button type="submit" disabled={locked || !signed}>{t.received}</Button>
+      <Button raised type="submit" disabled={locked || !signed}>{t.received}</Button>
     </form></Card>}
   </>;
 }

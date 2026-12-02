@@ -160,6 +160,9 @@ async def refresh_owner(tx, request):
 @router.post('/v1/accounts/refresh')
 async def refresh(request: Request, response: Response):
     require_origin(request)
+    # A visitor who carries no session has nothing to restore; that is an answer, not a refusal.
+    if not request.cookies.get('bt_refresh'):
+        return Response(status_code=204)
     async with unit_of_work(request.app.state.pool) as tx:
         owner = await refresh_owner(tx, request)
         if not owner:

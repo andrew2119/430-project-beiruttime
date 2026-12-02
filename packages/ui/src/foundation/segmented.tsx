@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useCallback, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { markMotionInput } from '../motion-tokens';
+import { inlineStartShift, readsRtl } from '../inline-start';
 import { cn } from '../utils';
 import { nextChoice } from './choice';
 import { formatNumber } from './numbers';
@@ -21,10 +22,20 @@ export type SegmentedOption = {
   'aria-label'?: string;
 };
 
-function placeThumb(thumb: HTMLElement, x: number, width: number) {
-  thumb.style.width = `${width}px`;
-  thumb.style.transform = `translateX(${x}px)`;
+function placeThumb(thumb: HTMLElement, at: number, length: number, vertical = false) {
+  if (vertical) {
+    thumb.style.width = '';
+    thumb.style.minHeight = `${length}px`;
+    thumb.style.transform = `translateY(${at}px)`;
+  } else {
+    thumb.style.width = `${length}px`;
+    thumb.style.minHeight = '';
+    thumb.style.transform = `translateX(${at}px)`;
+  }
+  thumb.dataset.at = String(at);
+  thumb.dataset.length = String(length);
 }
+const isVertical = (row: HTMLElement) => row.dataset.orientation === 'vertical';
 
 const MOVES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 const overflows = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1;
@@ -35,22 +46,41 @@ function fitRow(row: HTMLElement) {
   const thumb = row.querySelector<HTMLElement>('.bt-segment-thumb');
   // The thumb keeps its old place until it is placed again, so it must not count as content here.
   row.setAttribute('data-placing', '');
-  if (thumb) placeThumb(thumb, 0, 0);
+  if (thumb) placeThumb(thumb, 0, 0, isVertical(row));
   row.dataset.fit = 'line';
+  // A column grows downwards, so it never stacks or scrolls sideways.
+  if (isVertical(row)) { row.removeAttribute('data-overflow'); return; }
   const items = itemsOf(row);
   if (overflows(row) && items.length > 0 && items.every(item => item.querySelector('.bt-segment-icon'))) row.dataset.fit = 'stack';
   row.toggleAttribute('data-overflow', overflows(row));
 }
 
-/** Moves the thumb under the current option. Only a change of option glides; every other placement is immediate. */
+/** Moves the thumb under the current option. Only a change of option glides; every other placement is immediate.
+ * A glide between options of different sizes takes the new size at once and starts drawn at the old option's
+ * place and size (a scale along the row from its start edge, or down a column from its top), then settles:
+ * position and size move together on transform alone, so nothing around the row is laid out again while it moves. */
 function place(row: HTMLElement, glide: boolean) {
   const thumb = row.querySelector<HTMLElement>('.bt-segment-thumb');
   if (!thumb) return;
   const active = row.querySelector<HTMLElement>('.bt-segment-item[data-on]');
   const still = !glide || !row.hasAttribute('data-measured');
+  const fromAt = Number(thumb.dataset.at), fromLength = Number(thumb.dataset.length);
   row.toggleAttribute('data-placing', still);
   row.toggleAttribute('data-measured', Boolean(active));
-  if (active) placeThumb(thumb, active.offsetLeft, active.offsetWidth);
+  const vertical = isVertical(row);
+  const rtl = !vertical && readsRtl(row);
+  const length = active ? (vertical ? active.offsetHeight : active.offsetWidth) : 0;
+  const at = active ? (vertical ? active.offsetTop : inlineStartShift(active, row, rtl)) : 0;
+  // The thumb hangs from the row's inline-start side, so a size glide scales from that edge: the right one when the row reads right to left.
+  if (!vertical) thumb.style.transformOrigin = rtl ? '100% 50%' : '';
+  if (active && !still && fromLength > 0 && length > 0 && fromLength !== length) {
+    row.setAttribute('data-placing', '');
+    if (vertical) thumb.style.minHeight = `${length}px`; else thumb.style.width = `${length}px`;
+    thumb.style.transform = vertical ? `translateY(${fromAt}px) scaleY(${fromLength / length})` : `translateX(${fromAt}px) scaleX(${fromLength / length})`;
+    void thumb.offsetWidth;
+    row.removeAttribute('data-placing');
+    placeThumb(thumb, at, length, vertical);
+  } else if (active) placeThumb(thumb, at, length, vertical);
   if (still) {
     void thumb.offsetWidth;
     row.removeAttribute('data-placing');
@@ -70,13 +100,15 @@ function reveal(row: HTMLElement) {
 const sizesOf = (row: HTMLElement) => [row.parentElement?.clientWidth ?? 0, ...[row, ...itemsOf(row)].map(element => `${element.offsetWidth}x${element.offsetHeight}`)].join(' ');
 
 /** The one toggle and tab row: one measured thumb; options never own independent active backgrounds. */
-export function Segmented({ label, value, onValueChange, options, semantics = 'choice', locale = 'en', disabled = false, className }: {
+export function Segmented({ label, value, onValueChange, options, semantics = 'choice', orientation = 'horizontal', locale = 'en', disabled = false, className }: {
   label: string;
   value: string | null;
   onValueChange?: (value: string) => void;
   options: readonly SegmentedOption[];
   /** `tabs` for a row that swaps the content under it; `choice` for picking a value. Ignored when options have addresses. */
   semantics?: 'choice' | 'tabs';
+  /** `vertical` stacks the options in a column, such as a section index beside the page; the thumb then slides up and down. */
+  orientation?: 'horizontal' | 'vertical';
   locale?: 'en' | 'ar';
   disabled?: boolean;
   className?: string;
@@ -88,7 +120,8 @@ export function Segmented({ label, value, onValueChange, options, semantics = 'c
   const links = options.some(option => option.href !== undefined);
   const tabs = !links && semantics === 'tabs';
   // What changes the row's widths or the elements it draws, as opposed to which option is current.
-  const shape = JSON.stringify([locale, links, ...options.map(option => [option.value, option.count ?? null, typeof option.label === 'string' ? option.label : null, Boolean(option.icon), links && (disabled || Boolean(option.disabled) || option.href === undefined)])]);
+  const vertical = orientation === 'vertical';
+  const shape = JSON.stringify([locale, links, vertical, ...options.map(option => [option.value, option.count ?? null, typeof option.label === 'string' ? option.label : null, Boolean(option.icon), links && (disabled || Boolean(option.disabled) || option.href === undefined)])]);
 
   const refit = useCallback(() => {
     const node = row.current;
@@ -141,8 +174,9 @@ export function Segmented({ label, value, onValueChange, options, semantics = 'c
     const group = row.current;
     if (!group) return;
     markMotionInput(group, 'keyboard');
-    // A row of tabs lies flat, so up and down stay with the page.
-    if (!MOVES.has(event.key) || (tabs && (event.key === 'ArrowUp' || event.key === 'ArrowDown'))) return;
+    // Tabs move along their own line only, so the other pair of arrows stays with the page.
+    const across = vertical ? event.key === 'ArrowLeft' || event.key === 'ArrowRight' : event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    if (!MOVES.has(event.key) || (tabs && across)) return;
     const rtl = getComputedStyle(group).direction === 'rtl';
     event.preventDefault();
     const next = nextChoice(options.map(option => disabled || Boolean(option.disabled)), index, event.key, rtl);
@@ -161,7 +195,7 @@ export function Segmented({ label, value, onValueChange, options, semantics = 'c
   const thumb = <span className="bt-segment-thumb" aria-hidden="true" />;
 
   if (links) {
-    return <nav ref={attach} aria-label={label} className={cn('bt-segmented', className)} data-fit="line">
+    return <nav ref={attach} aria-label={label} className={cn('bt-segmented', className)} data-fit="line" data-orientation={vertical ? 'vertical' : undefined}>
       {thumb}
       {options.map(option => {
         const on = option.value === value;
@@ -174,7 +208,7 @@ export function Segmented({ label, value, onValueChange, options, semantics = 'c
     </nav>;
   }
 
-  return <div ref={attach} role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} aria-disabled={disabled || undefined} className={cn('bt-segmented', className)} data-fit="line">
+  return <div ref={attach} role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} aria-orientation={tabs && vertical ? 'vertical' : undefined} aria-disabled={disabled || undefined} className={cn('bt-segmented', className)} data-fit="line" data-orientation={vertical ? 'vertical' : undefined}>
     {thumb}
     {options.map((option, index) => {
       const on = option.value === value;

@@ -19,6 +19,10 @@ export function selectMessages(t: (typeof words)['en']) {
   return { placeholder: t.choose, filter: t.filter, emptyTitle: t.noOptions, emptyBody: t.noOptions, close: t.close, loading: t.optionLoading, errorTitle: t.optionError, errorBody: t.optionBody, retry: t.retry };
 }
 
+// A brand member opening a request whose watch or people are not chosen yet is told so, never refused.
+export function awaitingPeople(error: unknown) {
+  return error instanceof ApiError && error.status === 409 && error.code === 'awaiting_people';
+}
 export function reconcileAssessment(result: Current | null, current: Current | undefined) {
   if (!result || !current) return result ?? current;
   const sameBinding = result.subject_id === current.subject_id
@@ -45,7 +49,7 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
   const [busy, setBusy] = useState(false);
   const flight = useRef(false);
   const revoked = useRef(false);
-  const [status, setStatus] = useState<'idle' | 'saved' | 'pending' | 'denied' | 'stale' | 'unavailable' | 'invalid'>('idle');
+  const [status, setStatus] = useState<'idle' | 'saved' | 'pending' | 'denied' | 'awaiting' | 'stale' | 'unavailable' | 'invalid'>('idle');
   const current = reconcileAssessment(result, read.data);
   const scope = current?.current_scope ?? read.data?.current_scope;
   async function send(command: Command) {
@@ -65,7 +69,7 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
         setDraft({ request: '', parts: '', limitations: '', basis: '', reason: '' });
         setFeasibility('manual');
       }
-      setStatus(error instanceof ApiError && [401, 403].includes(error.status) ? 'denied' : error instanceof ApiError && error.status === 409 ? 'stale' : error instanceof ApiError && error.status === 422 ? 'invalid' : 'unavailable');
+      setStatus(error instanceof ApiError && [401, 403].includes(error.status) ? 'denied' : awaitingPeople(error) ? 'awaiting' : error instanceof ApiError && error.status === 409 ? 'stale' : error instanceof ApiError && error.status === 422 ? 'invalid' : 'unavailable');
     } finally { flight.current = false; setBusy(false); }
   }
   async function recoverOperation() {
@@ -103,8 +107,9 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
     };
     void send(command);
   }
-  const blocked = busy || ['pending', 'unavailable', 'denied', 'stale'].includes(status) || !!current?.pending_reason;
+  const blocked = busy || ['pending', 'unavailable', 'denied', 'awaiting', 'stale'].includes(status) || !!current?.pending_reason;
   const readDenied = read.error instanceof ApiError && [401, 403].includes(read.error.status);
+  const readAwaiting = awaitingPeople(read.error);
   useEffect(() => {
     if (!readDenied) return;
     revoked.current = true;
@@ -119,11 +124,11 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
   if (status === 'denied' || readDenied) return <Shell embedded={embedded} title={t.title}><State kind="error" title={t.denied} body={t.deniedBody}/></Shell>;
   return <Shell embedded={embedded} title={t.title} lead={t.lead}>
     {picker}
-    {!initialSubject && <><Input label={t.request} value={draft.request} onValueChange={request => setDraft({ ...draft, request })}/>
-    <Button disabled={busy || status === 'pending' || status === 'unavailable' || !draft.request.trim() || draft.request.length > 100} onClick={() => { if (subject !== draft.request.trim()) setDraft({ request: draft.request.trim(), parts: '', limitations: '', basis: '', reason: '' }); setSubject(draft.request.trim()); setResult(null); setStatus('idle'); setOperation(null); }}>{t.open}</Button></>}
+    {!initialSubject && <><Input identifier label={t.request} value={draft.request} onValueChange={request => setDraft({ ...draft, request })}/>
+    <Button raised disabled={busy || status === 'pending' || status === 'unavailable' || !draft.request.trim() || draft.request.length > 100} onClick={() => { if (subject !== draft.request.trim()) setDraft({ request: draft.request.trim(), parts: '', limitations: '', basis: '', reason: '' }); setSubject(draft.request.trim()); setResult(null); setStatus('idle'); setOperation(null); }}>{t.open}</Button></>}
     {!subject && <State title={t.empty} body={t.emptyBody}/>}
     {read.isLoading && <PageLoading label={t.loading}/>}
-    {read.isError && <State kind="error" title={readDenied ? t.denied : t.unavailable} body={readDenied ? t.deniedBody : t.recovery}><Button onClick={() => void read.refetch()}>{t.retry}</Button></State>}
+    {read.isError && <State kind="error" title={readDenied ? t.denied : readAwaiting ? t.awaiting : t.unavailable} body={readDenied ? t.deniedBody : readAwaiting ? t.awaitingBody : t.recovery}><Button raised onClick={() => void read.refetch()}>{t.retry}</Button></State>}
     {current && !read.isError && <>
       <p>{t.status}: {t[current.state as keyof typeof t] ?? t.missing}</p>
       {current.next_review_at && <p>{t.review}: <bdi>{formatDateTime(current.next_review_at, locale)}</bdi></p>}
@@ -133,19 +138,19 @@ export function AssessmentForm({ organizationId, initialSubject = '', embedded =
       {current.escalation_at && <p>{t.escalation}: <bdi>{formatDateTime(current.escalation_at, locale)}</bdi></p>}
       {current.pending_reason && current.operation_id && <State title={t.pending} body={t.pendingBody}>
         {!embedded && <p className="bt-text">{t.operation}: <bdi>{current.operation_id}</bdi></p>}
-        <Button disabled={busy} onClick={() => void recoverOperation()}>{t.retry}</Button>
+        <Button raised disabled={busy} onClick={() => void recoverOperation()}>{t.retry}</Button>
       </State>}
       <SavedAssessment current={current} embedded={embedded}/>
       <Select label={t.feasibility} value={feasibility} onValueChange={value => setFeasibility(value as Feasibility)}
         options={(['feasible', 'incompatible', 'parts_unavailable', 'manual'] as const).map(value => ({ value, label: t[value] }))}
         messages={{ ...selectMessages(t), placeholder: t.feasibility }}/>
       {(['parts', 'limitations', 'basis', 'reason'] as const).map(key => <Textarea key={key} label={t[key]} value={draft[key]} onValueChange={value => setDraft({ ...draft, [key]: value })}/>)}
-      {(['claim', 'assess', 'release'] as const).map(kind => <Button key={kind} disabled={blocked} onClick={() => act(kind)}>{t[kind]}</Button>)}
+      {(['claim', 'assess', 'release'] as const).map(kind => <Button raised key={kind} disabled={blocked} onClick={() => act(kind)}>{t[kind]}</Button>)}
     </>}
     {operation && !embedded && <p className="bt-text">{t.operation}: <bdi>{operation.operation_id}</bdi></p>}
-    {status !== 'idle' && <State kind={status === 'stale' ? 'error' : 'empty'} title={t[status]} body={status === 'saved' ? t.savedBody : status === 'pending' ? t.pendingBody : status === 'stale' ? t.staleBody : status === 'invalid' ? t.invalidBody : t.recovery}>
-      {(status === 'pending' || status === 'unavailable') && operation && <Button disabled={busy} onClick={() => void send(operation)}>{t.retry}</Button>}
-      {(status === 'stale' || status === 'saved') && <Button onClick={() => { setResult(null); setStatus('idle'); void read.refetch(); }}>{t.reload}</Button>}
+    {status !== 'idle' && <State kind={status === 'stale' || status === 'awaiting' ? 'error' : 'empty'} title={t[status]} body={status === 'saved' ? t.savedBody : status === 'pending' ? t.pendingBody : status === 'stale' ? t.staleBody : status === 'awaiting' ? t.awaitingBody : status === 'invalid' ? t.invalidBody : t.recovery}>
+      {(status === 'pending' || status === 'unavailable') && operation && <Button raised disabled={busy} onClick={() => void send(operation)}>{t.retry}</Button>}
+      {(status === 'stale' || status === 'saved') && <Button raised onClick={() => { setResult(null); setStatus('idle'); void read.refetch(); }}>{t.reload}</Button>}
     </State>}
   </Shell>;
 }

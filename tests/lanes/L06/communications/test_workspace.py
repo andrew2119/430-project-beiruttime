@@ -40,7 +40,7 @@ def bid(**changes):
 def reservation():
     return dict(reservation_id=RESOURCE, listing_id=RESOURCE, buyer_id=OWNER,
                 state='awaiting_payment', total_minor=24000, currency='USD',
-                revision=1, expires_at='2030-01-01T12:00:00Z', is_demo=True)
+                revision=1, expires_at='2030-01-01T12:00:00Z', is_demo=True, order_kind='sale')
 
 
 def client(name, body=None, status=200, callback=None):
@@ -169,6 +169,31 @@ async def test_reservation_projection_is_owner_private_and_preserves_sample_labe
         assert items[0]['next_action']['href'] == '/checkout/' + RESOURCE
         assert items[0]['is_demo'] is True
         assert all(private not in json.dumps(items) for private in ['buyer_id', 'seller_id', 'watch_id', 'organization_id'])
+    finally:
+        await auction.aclose()
+        await orders.aclose()
+
+
+@pytest.mark.asyncio
+async def test_care_job_reservation_keeps_its_kind_so_it_is_never_shown_as_a_watch():
+    auction = client('auction', {'items': [], 'next_cursor': None})
+    orders = client('orders', {'items': [{**reservation(), 'order_kind': 'service_job'}], 'next_cursor': None})
+    try:
+        result = await compose(UUID(OWNER), 'private-token', 'request-6', auction, orders)
+        assert [item['order_kind'] for item in result['reservations']['items']] == ['service_job']
+    finally:
+        await auction.aclose()
+        await orders.aclose()
+
+
+@pytest.mark.asyncio
+async def test_reservation_without_its_kind_fails_closed():
+    auction = client('auction', {'items': [], 'next_cursor': None})
+    without = {key: value for key, value in reservation().items() if key != 'order_kind'}
+    orders = client('orders', {'items': [without], 'next_cursor': None})
+    try:
+        result = await compose(UUID(OWNER), 'private-token', 'request-6', auction, orders)
+        assert result['reservations']['state'] == 'unavailable'
     finally:
         await auction.aclose()
         await orders.aclose()

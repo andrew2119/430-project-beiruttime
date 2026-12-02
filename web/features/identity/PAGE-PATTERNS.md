@@ -11,8 +11,10 @@ The account area composes the shared design system. Product routes, API behavior
 
 ## `/seller/verification`
 
-- Shared page header, section card, compact labels and stacked fields; evidence uses shared upload controls.
-- Status/reference facts and quiet privacy/demo notes use the common vocabulary, not custom colored banners.
+- Shared page header; the identity review, the listing possession proof and the privacy note are sibling section cards with shared card heads, never a card inside a card; evidence uses shared upload controls.
+- The review status sits in the card head; case reference, revision and last update are shared facts.
+- A requested correction shows its review notes in one note box in the status orange, the same hue as its status badge; privacy and demo notes stay quiet.
+- Each listing's possession proof shows its single-use code and the deadline, formatted for the reader's language, as facts.
 - Preserve correction/rejected editing, revision fencing, synthetic-evidence restrictions, sign-out/error boundaries and post-submit focus.
 
 ## `/consent`

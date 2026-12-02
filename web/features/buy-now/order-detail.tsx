@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, ButtonLink, Card, Fold, Input, Skeleton, State, Textarea, WatchImage, formatNumber } from '@beirut-time/ui/foundation';
+import { Badge, Button, ButtonLink, Card, Fold, Input, Skeleton, State, Textarea, WatchImage, copyText, formatNumber, formatBeirutDateTime, Verbatim } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest, signInHref, useSession } from '@/features/identity/session';
@@ -9,7 +9,6 @@ import { ApiError } from '@/lib/api/client';
 import type { AllocationOperation, Order } from '@contracts/contracts-orders/allocation';
 import type { CheckoutContext, PaymentRoute } from '@contracts/contracts-orders/payments';
 import CheckoutPayment from '@/features/payments/checkout-payment';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
 import { buyNowApi, watchSummary } from './api';
 import { arrivalTime, copy, deadlineText, errorText, requireAcknowledgedOperation, useNow, uuid } from './copy';
 import HoldControl from './hold-control';
@@ -111,7 +110,7 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
 
   // Support asks for the reservation reference: the buyer copies it, and it is written out only if the browser refuses.
   async function copyReference(reference:string) {
-    try{await navigator.clipboard.writeText(reference);setCopied(true);}catch{setCopied(false);}
+    setCopied(await copyText(reference));
   }
 
   const name=summary?.name;
@@ -159,7 +158,7 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
             {!!intakeError&&!uncertain&&<p className="bt-text" role="alert">{errorText(intakeError,t)}</p>}
             {uncertain&&<p className="bt-text" role="status">{t.uncertain}</p>}
             {saved&&<p className="bt-text" role="status">{t.intakeSaved}</p>}
-            {receiptId&&<p className="bt-caption">{t.receipt}: <bdi dir="ltr">{receiptId}</bdi></p>}
+            {receiptId&&<p className="bt-caption">{t.receipt}: <Verbatim>{receiptId}</Verbatim></p>}
           </form>
         </Card>}
         <Card className="checkout-more">
@@ -176,7 +175,7 @@ function Detail({id,fingerprint}:{id:string;fingerprint:string}) {
             </dl>}
             <div className="checkout-actions"><Button raised variant="outline" onClick={()=>void copyReference(record.id)}>{t.copyReference}</Button></div>
             {copied===true&&<p className="bt-caption" role="status">{t.referenceCopied}</p>}
-            {copied===false&&<p className="bt-caption" role="alert">{t.copyFailed} <bdi dir="ltr">{record.id}</bdi></p>}
+            {copied===false&&<p className="bt-caption" role="alert">{t.copyFailed} <Verbatim>{record.id}</Verbatim></p>}
           </Fold>
         </Card>
       </div>}

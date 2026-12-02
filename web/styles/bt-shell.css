@@ -35,13 +35,15 @@
   @media (pointer: fine) { :where(.bt-shell-rail .bt-destination) { min-block-size: var(--bt-nav-row-block, 2.25rem); } }
   /* The footer: who is here, then compact 28px rows under one rule. */
   :where(.bt-shell-profile) { display: grid; gap: var(--bt-space-1); margin-block-start: auto; padding-block-start: calc(var(--bt-space-2) + var(--bt-space-half)); border-block-start: var(--bt-border-width) solid var(--bt-border); }
-  :where(.bt-profile-identity) { display: flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; padding: calc(var(--bt-space-1) + var(--bt-space-half)) var(--bt-space-2); }
+  :where(.bt-profile-identity) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; padding: calc(var(--bt-space-1) + var(--bt-space-half)) var(--bt-space-2); }
   :where(.bt-profile-identity .bt-avatar) { inline-size: 1.75rem; block-size: 1.75rem; flex: none; }
-  :where(.bt-profile-copy) { display: grid; flex: 1; min-inline-size: 0; }
+  :where(.bt-profile-copy) { display: grid; flex: 1 1 7rem; min-inline-size: 0; }
   :where(.bt-profile-name, .bt-profile-detail) { margin: 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :where(.bt-profile-name) { color: var(--bt-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-medium); line-height: 1rem; }
   :where(.bt-profile-detail) { color: var(--bt-muted-foreground); font-size: var(--bt-text-label, 0.625rem); line-height: 0.875rem; }
-  :where(.bt-profile-identity) :where(.bt-profile-action, .bt-theme-switch) { inline-size: 1.75rem; block-size: 1.75rem; min-inline-size: 1.75rem; min-block-size: 1.75rem; padding: 0; border-radius: var(--bt-radius-md); color: var(--bt-muted-foreground); transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
+  :where(.bt-profile-identity .bt-theme-switch) { flex: none; inline-size: max-content; padding: var(--bt-space-half); }
+  :where(.bt-profile-identity .bt-theme-switch .bt-segment-item) { flex: none; min-inline-size: 1.75rem; min-block-size: 1.75rem; padding: 0; }
+  :where(.bt-profile-identity > .bt-profile-action) { margin-inline-start: auto; }
   :where(.bt-profile-action svg) { inline-size: 1rem; block-size: 1rem; }
   :where(.bt-profile-identity .bt-profile-action[aria-current="page"]) { background: var(--bt-accent); color: var(--bt-accent-foreground); }
   :where(.bt-destination-foot) { display: flex; align-items: center; justify-content: flex-start; gap: calc(var(--bt-space-2) + var(--bt-space-half)); inline-size: 100%; min-inline-size: 0; min-block-size: var(--bt-nav-foot-row-block, 1.75rem); padding: calc(var(--bt-space-1) + var(--bt-space-half)) calc(var(--bt-space-2) + var(--bt-space-half)); border: 0; border-radius: var(--bt-radius-md); background: transparent; box-shadow: none; color: var(--bt-muted-foreground); font-size: 0.75rem; font-weight: var(--bt-weight-regular); line-height: 1rem; text-align: start; transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour), transform var(--bt-motion-press) var(--bt-ease-out); }
@@ -63,7 +65,12 @@
   :where(.bt-shell-profile .bt-state-body) { max-inline-size: none; margin-block-start: 0; font-size: var(--bt-text-label, 0.625rem); line-height: 0.875rem; }
   :where(.bt-shell-profile .bt-state-actions) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); margin-block-start: 0; margin-inline: calc(-1 * (var(--bt-space-2) + var(--bt-space-half))); }
   :where(.bt-shell-drawer-content) { display: flex; flex-direction: column; gap: var(--bt-space-4); min-block-size: 100%; }
-  :where(.bt-shell-connectivity) { padding: var(--bt-space-3) var(--bt-space-4); background: var(--bt-muted); color: var(--bt-foreground); overflow-wrap: anywhere; }
+  /* The offline card stays pinned to the top of the content frame while the page scrolls under it. */
+  :where(.bt-shell-connectivity) { position: sticky; inset-block-start: var(--bt-space-3); z-index: var(--bt-layer-pinned); display: flex; flex-wrap: wrap; align-items: center; gap: var(--bt-space-3); margin: var(--bt-space-3) var(--bt-space-3) 0; padding: var(--bt-space-3) var(--bt-space-4); box-shadow: var(--bt-shadow-raised); }
+  :where(.bt-shell-connectivity-glyph) { flex: none; inline-size: 1.25rem; block-size: 1.25rem; color: var(--bt-muted-foreground); }
+  :where(.bt-shell-connectivity-text) { flex: 1 1 12rem; min-inline-size: 0; margin: 0; overflow-wrap: anywhere; }
+  /* The shared back control's arrow mirrors through the shared direction class. A back control with nowhere to go yet reads as quiet text. */
+  :where(.bt-back-control[aria-disabled="true"]) { --primary-ink: var(--bt-muted-foreground); pointer-events: none; }
   :where(.bt-shell-skip) { position: fixed; inset-block-start: max(var(--bt-space-4), env(safe-area-inset-top)); inset-inline-start: max(var(--bt-space-4), env(safe-area-inset-left), env(safe-area-inset-right)); z-index: var(--bt-layer-skip); transform: translateY(-250%); padding: var(--bt-space-3) var(--bt-space-4); border-radius: var(--bt-radius-lg); background: var(--bt-background); color: var(--bt-foreground); }
   :where(.bt-shell-skip:focus) { transform: none; }
   /* The page inset: the pinned header's own top air on top (sticky.css --sx-gap, so it
@@ -118,6 +125,8 @@
     .bt-shell-content > .bt-page { min-block-size: calc(100% - var(--bt-space-12)); }
     :where(.bt-shell-topbar) { grid-row: 1; display: flex; align-items: center; gap: var(--bt-space-2); min-inline-size: 0; min-block-size: var(--bt-space-12); padding-inline: var(--bt-space-1) var(--bt-space-3); border-radius: var(--bt-radius-xl); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-low); }
     :where(.bt-shell-topbar .bt-shell-brand) { min-block-size: var(--bt-touch-target); padding-block-start: 0; font-weight: var(--bt-weight-heavy); }
+    /* The menu button is a raised icon at the full touch size, level with the brand and sign-in. */
+    .bt-shell-topbar > .bt-button[data-raised][data-size="icon"] { inline-size: var(--bt-touch-target); block-size: var(--bt-touch-target); }
     .bt-shell-content.pg-tray { grid-row: 2; }
     :where(.bt-page-heading) { flex-basis: 100%; }
     :where(.bt-page-actions) { inline-size: 100%; }
@@ -136,14 +145,14 @@
     :where(.bt-surface-stage:has(> .bt-navigation-sheet) > .bt-surface-shade) { background: var(--bt-scrim, var(--bt-glass-smoke)); }
     /* The floating drawer keeps its 10px gaps on a short screen: the stage row never grows past the viewport and the rail scrolls inside the panel. */
     :where(.bt-surface-stage:has(> .bt-navigation-sheet)) { grid-template-rows: minmax(0, 1fr); }
-    :where(.bt-navigation-sheet) { --bt-sheet-from: translateX(-1.5rem); --bt-sheet-to: translateX(-1rem); justify-self: start; align-self: stretch; grid-template-rows: minmax(0, 1fr); gap: 0; box-sizing: border-box; inline-size: min(15.375rem, calc(100% - 20px)); block-size: auto; min-block-size: 0; margin-block: max(calc(var(--bt-space-2) + var(--bt-space-half)), env(safe-area-inset-top)) max(calc(var(--bt-space-2) + var(--bt-space-half)), env(safe-area-inset-bottom)); margin-inline-start: max(calc(var(--bt-space-2) + var(--bt-space-half)), env(safe-area-inset-left)); padding: calc(var(--bt-space-12) + var(--bt-space-1)) var(--bt-space-3) var(--bt-space-3); border: 0; border-radius: var(--bt-radius-navigation); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-dialog), inset 0 1px 0 var(--bt-gloss-line), inset 0 -1px 0 var(--bt-gloss-under); }
-    :where(.bt-navigation-sheet:dir(rtl)) { --bt-sheet-from: translateX(1.5rem); --bt-sheet-to: translateX(1rem); margin-inline-start: max(calc(var(--bt-space-2) + var(--bt-space-half)), env(safe-area-inset-right)); }
+    :where(.bt-navigation-sheet) { align-self: stretch; grid-template-rows: minmax(0, 1fr); gap: 0; box-sizing: border-box; inline-size: min(15.375rem, calc(100% - 20px)); block-size: auto; min-block-size: 0; margin-block: max(calc(var(--bt-space-2) + var(--bt-space-half)), env(safe-area-inset-top)) max(calc(var(--bt-space-2) + var(--bt-space-half)), env(safe-area-inset-bottom)); margin-inline-start: max(calc(var(--bt-space-2) + var(--bt-space-half)), env(safe-area-inset-left)); padding: calc(var(--bt-space-12) + var(--bt-space-1)) var(--bt-space-3) var(--bt-space-3); border: 0; border-radius: var(--bt-radius-navigation); background: var(--bt-card); color: var(--bt-card-foreground); box-shadow: var(--bt-shadow-dialog), inset 0 1px 0 var(--bt-gloss-line), inset 0 -1px 0 var(--bt-gloss-under); }
+    :where(.bt-navigation-sheet:dir(rtl)) { margin-inline-start: max(calc(var(--bt-space-2) + var(--bt-space-half)), env(safe-area-inset-right)); }
     :where(.bt-navigation-sheet .bt-sheet-handle) { display: none; }
     :where(.bt-navigation-sheet .bt-surface-header) { position: absolute; inset-block-start: var(--bt-space-1); inset-inline-end: var(--bt-space-1); z-index: var(--bt-layer-pinned); }
     :where(.bt-navigation-sheet .bt-surface-title) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     :where(.bt-navigation-sheet .bt-surface-body) { overscroll-behavior: contain; }
-    :where(.bt-navigation-sheet) :where(.bt-destination, .bt-profile-action, .bt-theme-switch) { min-block-size: var(--bt-touch-target); }
-    :where(.bt-navigation-sheet) :where(.bt-profile-action, .bt-theme-switch) { inline-size: var(--bt-touch-target); min-inline-size: var(--bt-touch-target); }
+    :where(.bt-navigation-sheet) :where(.bt-destination, .bt-profile-action, .bt-theme-switch .bt-segment-item) { min-block-size: var(--bt-touch-target); }
+    :where(.bt-navigation-sheet) :where(.bt-profile-action, .bt-theme-switch .bt-segment-item) { inline-size: var(--bt-touch-target); min-inline-size: var(--bt-touch-target); }
   }
   @media (max-width: 340px) { :where(.bt-shell-dock) :where(.bt-destination-dock, .bt-shell-dock-menu) { font-size: var(--bt-text-label, 0.625rem); } }
   /* The strip behind a pinned heading runs past it on each side. A page inside a layout frame cuts it as a page on its own does, so the screen never slides sideways. */
@@ -156,6 +165,8 @@
   @container hx (max-width: 30rem) {
     .hx-wrap .hx-head[data-opt] > .hx-titlerow[data-fit="squeeze"]:not([data-media]) { grid-template-columns: minmax(7rem, 1fr) minmax(0, auto); }
     .hx-wrap .hx-titlerow[data-fit="squeeze"]:not([data-media]) .hx-title { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+    /* A name too long even when squeezed ("wrap", measured in header-tips.tsx) takes two lines at 18 px rather than lose its end. */
+    .hx-wrap .hx-titlerow[data-fit="wrap"]:not([data-media]) .hx-title { display: -webkit-box; margin-block-end: 0; padding-block-end: 0; overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   }
 }
 

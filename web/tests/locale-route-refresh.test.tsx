@@ -1,31 +1,36 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import BuyerAuctionPage from '../app/(buyer)/buyer/auctions/[listingId]/page';
+import BuyerAuctionView from '../features/proxy-bid/auction-page';
+import ProxyBidSlot from '../features/proxy-bid/proxy-bid';
+import { PageHeader } from '../shell/foundation/page';
+import { watchRead } from '../features/discovery/reads';
 import en from '../features/proxy-bid/en.json';
 import ar from '../features/proxy-bid/ar.json';
 
-const state = vi.hoisted(() => ({locale:'en'}));
+const state = vi.hoisted(() => ({locale:'en' as 'en'|'ar',asked:[] as unknown[]}));
 vi.mock('@/shell/locale', () => ({getLocale:async () => state.locale}));
-afterEach(() => {state.locale='en';});
+vi.mock('@/shell/locale-context', () => ({useLocale:() => state.locale}));
+vi.mock('../features/proxy-bid/proxy-bid', () => ({default:() => null}));
+vi.mock('@/lib/page-speed/read', () => ({usePageRead:(read:{key:readonly unknown[]}) => {state.asked.push(read.key);return {};}}));
+afterEach(() => {state.locale='en';state.asked=[];});
 
-it('fresh route copy updates the auction header, recovery link and slot props with the same identity', async () => {
+type Part = ReactElement<Record<string,unknown>>;
+it('the auction page draws the shared header with its one way back to My buying around the same slot in each language', async () => {
   const listingId='12345678-1234-1234-1234-123456789012';
-  const render = async () => {
-    const route=await BuyerAuctionPage({params:Promise.resolve({listingId})});
-    return (route.props.children as ReactElement<{children:[ReactElement<{title:string;count:string;lead:ReactElement<{href:string}>}>,ReactElement<{locale:string;resourceId:string}>]}>).props.children;
-  };
-  const before=await render();
-  expect(before[0].props.title).toBe(en.auctionBidding);
-  expect(before[1].props.locale).toBe('en');
-  state.locale='ar';
-  const after=await render();
-  expect(after[0].props.title).toBe(ar.auctionBidding);
-  expect(after[0].props.count).toBe(ar.privacy);
-  expect(after[0].props.lead.props.href).toBe('/ar/buyer');
-  expect(after[1].props.locale).toBe('ar');
-  expect(after[1].props.resourceId).toBe(listingId);
-  for (let index=0; index<before.length; index++) {
-    expect(after[index].type).toBe(before[index].type);
-    expect(after[index].key).toBe(before[index].key);
+  const route=await BuyerAuctionPage({params:Promise.resolve({listingId})}) as Part;
+  expect(route.type).toBe(BuyerAuctionView);
+  expect(route.props.listingId).toBe(listingId);
+  for (const [locale,t] of [['en',en],['ar',ar]] as const) {
+    state.locale=locale;
+    const frame=(BuyerAuctionView({listingId}) as Part).props.children as Part;
+    const [header,body]=frame.props.children as [Part,Part];
+    expect(header.type).toBe(PageHeader);
+    expect(header.props).toMatchObject({title:t.auctionBidding,count:t.privacy,back:{href:`/${locale}/buyer`,place:t.workspace}});
+    expect(header.props.lead,'no second back link beside the shared one').toBeUndefined();
+    const slot=body.props.children as Part;
+    expect(slot.type).toBe(ProxyBidSlot);
+    expect(slot.props).toEqual({locale,resourceId:listingId});
   }
+  expect(state.asked,'the page asks the shared watch read once per drawing').toEqual([watchRead(listingId).key,watchRead(listingId).key]);
 });

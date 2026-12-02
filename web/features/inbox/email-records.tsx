@@ -33,7 +33,7 @@ export function EmailRecord({locale,notice,open,onOpen}:{locale:Locale;notice:No
       <p className="bt-description">{email.closing}</p>
     </section>;})}
     {open==='unreached'&&<p role="status" className="bt-text">{copy.openFailed}</p>}
-    <CardActions>{notice.destination&&open!=='unserved'?<Button busy={open==='opening'} onClick={()=>onOpen(notice)}>{noticeAction(notice.kind,copy)}</Button>:<p className="bt-text">{copy.linkUnavailable}</p>}</CardActions>
+    <CardActions>{notice.destination&&open!=='unserved'?<Button raised busy={open==='opening'} onClick={()=>onOpen(notice)}>{noticeAction(notice.kind,copy)}</Button>:<p className="bt-text">{copy.linkUnavailable}</p>}</CardActions>
   </div></Card>;
 }
 
@@ -42,15 +42,15 @@ function CurrentEmails({scope}:{scope:string}) {
   const locale=useLocale(),copy=locale==='ar'?ar:en,words=emailCopy[locale];
   const [cursors,setCursors]=useState<(string|null)[]>([null]);
   const inbox=usePageRead(inboxRead(scope,cursors[cursors.length-1])),{opens,open}=useNoticeOpener(scope);
-  const retry=<Button busy={inbox.isFetching} onClick={()=>void inbox.refetch()}>{copy.retry}</Button>;
+  const retry=<Button raised busy={inbox.isFetching} onClick={()=>void inbox.refetch()}>{copy.retry}</Button>;
   if(inbox.error instanceof ApiError&&(inbox.error.status===401||inbox.error.status===403)) return <State kind="error" title={copy.accessDenied} body={copy.accessDeniedBody}>{retry}</State>;
   if(inbox.isPending) return <div role="status" aria-label={copy.loading} aria-busy="true"><RowSkeleton/><RowSkeleton/><RowSkeleton/></div>;
   const data=inbox.data,next=data?.next_cursor;
   return <div className="l22-inbox">
-    <div className="l22-inbox-actions"><ButtonLink href={`/${locale}/inbox`} variant="outline">{words.back}</ButtonLink></div>
+    <div className="l22-inbox-actions"><ButtonLink raised href={`/${locale}/inbox`} variant="outline">{words.back}</ButtonLink></div>
     {inbox.isError&&<State kind="error" title={copy.unavailable} body={copy.unavailableBody}>{retry}</State>}
     {data&&(data.items.length?data.items.map(notice=><EmailRecord key={notice.id} locale={locale} notice={notice} open={opens.get(notice.id)} onOpen={open}/>):<State title={words.empty} body={words.emptyBody}/>)}
-    {(cursors.length>1||next)&&<nav className="l22-inbox-actions" aria-label={copy.pages}><Button variant="outline" disabled={cursors.length<2||inbox.isFetching} onClick={()=>setCursors(current=>current.slice(0,-1))}>{copy.previousPage}</Button><Button variant="outline" disabled={!next||inbox.isFetching} onClick={()=>{if(next)setCursors(current=>[...current,next]);}}>{copy.loadMore}</Button></nav>}
+    {(cursors.length>1||next)&&<nav className="l22-inbox-actions" aria-label={copy.pages}><Button raised variant="outline" disabled={cursors.length<2||inbox.isFetching} onClick={()=>setCursors(current=>current.slice(0,-1))}>{copy.previousPage}</Button><Button raised variant="outline" disabled={!next||inbox.isFetching} onClick={()=>{if(next)setCursors(current=>[...current,next]);}}>{copy.loadMore}</Button></nav>}
   </div>;
 }
 

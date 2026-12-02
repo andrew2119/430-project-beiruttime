@@ -1,4 +1,5 @@
 import type { Locale } from '@/lib/i18n';
+import { ownWords } from '@beirut-time/ui/foundation';
 import { money } from '@/features/pricing/money';
 import { businessLabel } from '@/shell/business-name';
 import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
@@ -23,8 +24,6 @@ export type Popup = { title: string; description: string; action: string; href: 
 
 type Shown = { name: string | null; seller: string | null; business: string | null };
 const NOTHING: Shown = { name: null, seller: null, business: null };
-/** Keeps a name, an amount or a Latin watch name in its own direction inside an Arabic line. */
-const apart = (text: string) => `\u2068${text}\u2069`;
 const quiet = async <T,>(work: () => Promise<T>): Promise<T | null> => { try { return await work(); } catch { return null; } };
 
 const COPY = {
@@ -36,6 +35,8 @@ const COPY = {
     offerNext: 'Accept or decline it in your offers.',
     accepted: (who: string) => `${who} accepted your offer`,
     declined: (who: string) => `${who} declined your offer`,
+    countered: (who: string) => `${who} sent you a counter price`,
+    counterNext: 'Accept or decline it in your offers before it ends.',
     answered: (amount: string, watch: string) => `${amount} for the ${watch}.`,
     soldTo: (who: string, watch: string) => `${who} reserved your ${watch}`,
     reservedNow: (watch: string) => `Your ${watch} was just reserved`,
@@ -64,6 +65,8 @@ const COPY = {
     offerNext: 'يمكنك قبوله أو رفضه من صفحة العروض.',
     accepted: (who: string) => `قبول لعرضك من ${who}`,
     declined: (who: string) => `رفض لعرضك من ${who}`,
+    countered: (who: string) => `سعر مقابل لعرضك من ${who}`,
+    counterNext: 'يمكنك قبوله أو رفضه من صفحة العروض قبل انتهاء مدته.',
     answered: (amount: string, watch: string) => `${amount} مقابل ${watch}.`,
     soldTo: (who: string, watch: string) => `حجز جديد من ${who} على ساعتك ${watch}`,
     reservedNow: (watch: string) => `تم للتو حجز ساعتك ${watch}`,
@@ -94,7 +97,7 @@ const CASE_PAGES: ReadonlySet<string> = new Set(['/buyer', '/seller/verification
  * plain word in place; nothing is made up. */
 export async function popupFor(deal: Deal, locale: Locale, get: Get): Promise<Popup> {
   const copy = COPY[locale];
-  const inside = (text: string) => (locale === 'ar' ? apart(text) : text);
+  const inside = (text: string) => (locale === 'ar' ? ownWords(text) : text);
   const person = (id: string) => (PEOPLE[id] ? inside(PEOPLE[id][locale]) : copy.buyer);
   const shown = async (listingId: string | null): Promise<Shown> => {
     const watch = listingId ? await quiet(() => get<WatchDetail>(paths.watch(listingId))) : null;
@@ -119,8 +122,14 @@ export async function popupFor(deal: Deal, locale: Locale, get: Get): Promise<Po
       };
     }
     case 'offer-answered': {
-      const { offer, accepted } = deal, watch = await shown(offer.listing_id);
+      const { offer, accepted, countered } = deal, watch = await shown(offer.listing_id);
       const who = watch.business ?? PEOPLE[offer.seller_id]?.[locale] ?? watch.seller;
+      if (countered) return {
+        title: copy.countered(who ? inside(who) : copy.seller),
+        description: lines(copy.answered(inside(money(offer.counter_minor ?? offer.quote.price_minor, 'USD', locale)), named(watch)),
+          naming(copy.soldBy, watch.business), copy.counterNext),
+        action: copy.openOffers, href: '/offers',
+      };
       const order = accepted ? offer.order_id : null;
       return {
         title: (accepted ? copy.accepted : copy.declined)(who ? inside(who) : copy.seller),

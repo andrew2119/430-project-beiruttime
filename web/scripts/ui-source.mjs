@@ -30,7 +30,12 @@ export const RATCHET_CHECKS = Object.freeze(['bt-palette-step']);
 export const TOKEN_OWNER = 'web/styles/tokens.css';
 export const MOTION_OWNER = 'web/styles/bt-motion.css';
 export const LEGACY_MOTION_OWNER = 'web/styles/motion.css';
-export const LEGACY_MOTION_HASH = '2ab68a120b043689fa40c5707dd4f3e0d8c522242a2f9a90f48fd6429b6bec52';
+// Re-frozen without its reduced-motion block, which the one block in bt-motion.css replaced; it names no class outside the set below.
+export const LEGACY_MOTION_HASH = '081c716e9cec9f20f863326a3eda2eadcfc4088f4f46085b4199a382a4a46110';
+// Main's earlier reviewed pins. Reference bytes (main, a reviewed record, an unchanged HEAD copy) that hold one
+// still read as the frozen sheet; a proposed sheet must meet the current pin.
+const PRIOR_LEGACY_MOTION_HASHES = Object.freeze(['d3ac73f76f6af62d05b360b508b1f82a13b8172f78e14ce7c6b8c3b7457d885c']);
+const swatchBoundary = 'packages/ui/src/foundation/swatch.tsx';
 const legacyMotionClasses = new Set(['pg-boot-shimmer', 'pg-card', 'pg-chonk', 'pg-dept-card', 'pg-dept-card-go', 'pg-dept-link', 'pg-detail-arrive', 'pg-iconbtn', 'pg-list-grid', 'pg-list-item', 'pg-modal', 'pg-nav-icon', 'pg-nav-icon-glyph', 'pg-nav-item', 'pg-overlay', 'pg-popover', 'pg-row', 'pg-seg-thumb', 'pg-skeleton', 'pg-skeleton-copy', 'pg-skeleton-row-composed', 'ui-image-frame-glyph', 'ui-image-frame-img', 'ui-image-frame-placeholder']);
 const legacyMotionFrames = new Set([
   'pg-slideUpAndFade', 'pg-fadeOut', 'pg-overlayIn', 'pg-overlayOut', 'pg-modalIn', 'pg-modalOut',
@@ -71,7 +76,6 @@ export const LAYER_SLOTS = Object.freeze([
 ]);
 // Trust only these implementations for screen-covering layers or local choice paint.
 const surfaceOwners = new Set(['web/styles/ui.css', 'packages/ui/src/dialog.tsx', 'packages/ui/src/sheet.tsx']);
-const choiceOwners = new Set(['packages/ui/src/segmented.tsx', 'packages/ui/src/segmented-thumb.tsx']);
 const numberText = '[+-]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:e[+-]?\\d+)?';
 const reflowProperty = /^(?:(?:min-|max-)?(?:width|height|inline-size|block-size)|top|left|right|bottom|inset(?:-[\w-]+)?|margin(?:-[\w-]+)?|padding(?:-[\w-]+)?|font-(?:size|weight|stretch)|border-(?:(?:(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?-)?width|spacing)|(?:row-|column-)?gap|grid-(?:template|auto)-(?:rows|columns)|grid-(?:row|column)(?:-(?:start|end))?|flex-(?:basis|grow|shrink)|line-height|letter-spacing|word-spacing|text-indent|vertical-align|column-(?:count|width)|aspect-ratio)$/;
 const paletteClass = /^(?:bg|text|border|ring|fill|stroke|from|via|to)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?(?:\/\d+)?$/;
@@ -280,7 +284,7 @@ function evaluator(tree) {
     }
     return null;
   }
-  return { values, truth, constants, binding, shadowed };
+  return { values, truth, constants, binding, shadowed, lookup };
 }
 function returnPaths(fn) {
   if (!fn?.body) return [undefined];
@@ -311,12 +315,37 @@ function defaultFunction(tree, constants) {
   }
 }
 
+/** three is allowed only as the watch viewer's lazily loaded part (BT-UI-64): an import()
+ * inside web/features/watch3d/, or a type-only import there, which the build erases. A static
+ * import that loads code, or any import of it elsewhere, still counts. */
+export const LAZY_THREE_OWNER = 'web/features/watch3d/';
+const THREE = /^three(?:\/|$)/;
+export const lazyThree = (file, specifier) => file.startsWith(LAZY_THREE_OWNER) && THREE.test(specifier);
+/** Every place a source names three, and whether that place is allowed by lazyThree. */
+export function threeReferences(file, source) {
+  if (!source.includes('three')) return [];
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, /\.tsx$/.test(file) ? ts.ScriptKind.TSX : /\.[cm]?jsx?$/.test(file) ? ts.ScriptKind.JSX : ts.ScriptKind.TS);
+  const found = [];
+  const note = (node, specifier, lazy) => { if (THREE.test(specifier)) found.push({ line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1, allowed: lazy && lazyThree(file, specifier) }); };
+  const visit = node => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) note(node, node.moduleSpecifier.text, ts.isImportDeclaration(node) && !!node.importClause?.isTypeOnly);
+    else if (ts.isCallExpression(node) && node.arguments[0]) {
+      const argument = node.arguments[0], text = ts.isStringLiteralLike(argument) ? argument.text : null;
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) { if (text === null) { if (argument.getText(tree).includes('three')) found.push({ line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1, allowed: false }); } else note(node, text, true); }
+      else if (node.expression.getText(tree) === 'require' && text !== null) note(node, text, false);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) note(node, node.argument.literal.text, true);
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return found;
+}
 export function inspectSource(file, source, { layers = new Set(), legacyMotionAllowed = false } = {}) {
   const issues = {};
   const add = (name, amount = 1) => { if (amount) issues[name] = (issues[name] ?? 0) + amount; };
   const count = (name, value, pattern) => add(name, [...value.matchAll(pattern)].length);
   const tokens = file === TOKEN_OWNER, motion = file === MOTION_OWNER;
-  const frozenMotion = file === LEGACY_MOTION_OWNER && createHash('sha256').update(source).digest('hex') === LEGACY_MOTION_HASH;
+  const motionDigest = file === LEGACY_MOTION_OWNER ? createHash('sha256').update(source).digest('hex') : '';
+  const frozenMotion = motionDigest === LEGACY_MOTION_HASH || (legacyMotionAllowed && PRIOR_LEGACY_MOTION_HASHES.includes(motionDigest));
   const legacyAllowed = legacyMotionAllowed || frozenMotion;
   if (file === LEGACY_MOTION_OWNER && !frozenMotion) add('bt-motion-legacy');
   const declaration = (prop, value, context = [], keyframe = false, sharedFold = false) => {
@@ -459,21 +488,21 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
         const inside = withoutVariables(base).replace(/_/g, ' ');
         count('bt-motion-literal', inside, new RegExp(`${numberText}(?:ms|s)\\b|\\b(?:cubic-bezier|steps)\\(|\\b(?:ease(?:-in-out|-in|-out)?|linear)\\b`, 'gi'));
       }
-      if (!choiceOwners.has(file) && /(?:-toggle-item-active|^bt-segment-active$)/.test(base)) add('bt-choice-detour');
+      if (/(?:-toggle-item-active|^bt-segment-active$)/.test(base)) add('bt-choice-detour');
     }
     if (!surfaceOwners.has(file) && list.includes('fixed') && (list.includes('inset-0') || ['top-0', 'right-0', 'bottom-0', 'left-0'].every(part => list.includes(part)))) add('bt-modal-detour');
   }
   if (file.endsWith('.css')) { stylesheet(source); return issues; }
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, /\.[cm]?jsx?$/.test(file) ? ts.ScriptKind.JSX : /\.tsx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const { values, truth, constants, binding, shadowed } = evaluator(tree);
+  const { values, truth, constants, binding, shadowed, lookup } = evaluator(tree);
   const sharedFaces = new Set();
   const legacyEntry = specifier => {
     const target = specifier.startsWith('.') ? resolve('/',dirname(file),specifier) : specifier.startsWith('@/') ? resolve('/web',specifier.slice(2)) : '';
     const normalized = target.replace(/\.[cm]?[jt]sx?$/, '').replace(/\/index$/, '');
     return LEGACY_ENTRIES.has(specifier) || ['/packages/ui/src','/web/shell/primitives'].includes(normalized);
   };
-  const scanSpecifier = (specifier, dynamic = false) => {
-    if (/^(?:chart\.js|three|gsap|next\/font\/google)(?:\/|$)|fonts\.googleapis|material-symbols/.test(specifier)) add('bt-runtime-weight');
+  const scanSpecifier = (specifier, dynamic = false, lazy = false) => {
+    if (/^(?:chart\.js|three|gsap|next\/font\/google)(?:\/|$)|fonts\.googleapis|material-symbols/.test(specifier) && !(lazy && lazyThree(file, specifier))) add('bt-runtime-weight');
     const target = specifier.startsWith('.') ? resolve('/', dirname(file), specifier) : '';
     const internal = /(?:^@beirut-time\/ui\/|(?:^|\/)alternate-ui(?:\/|$)|(?:^|\/)ui-private(?:\/|$))/.test(specifier) || target.startsWith('/packages/ui/src/');
     const publicBarrel = target === '/packages/ui/src/index' || target === '/packages/ui/src/index.tsx' || ['@beirut-time/ui/motion', '@beirut-time/ui/motion-easing', FOUNDATION_ENTRY].includes(specifier);
@@ -482,7 +511,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
   };
   for (const node of tree.statements) if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
     const specifier = node.moduleSpecifier.text;
-    scanSpecifier(specifier);
+    scanSpecifier(specifier, false, ts.isImportDeclaration(node) && !!node.importClause?.isTypeOnly);
     if (legacyEntry(specifier) && !legacyMotionAllowed) {
       const names = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
       if (!names || ts.isNamespaceImport(names) || ts.isNamespaceExport(names) || (ts.isImportDeclaration(node) && node.importClause?.name)) add('bt-control-detour');
@@ -579,6 +608,17 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
       for (const text of result.words) stylesheet(`.bt-written-style { ${text} }`);
     } else styleValue(prop, raw);
   }
+  // The reviewed data-colour boundary: only its own private checkedColors, which
+  // keeps six-digit #rrggbb values under --bt-swatch-* names, may write a style.
+  // Any other style in that file, or the same call anywhere else, stays opaque.
+  function checkedSwatch(raw) {
+    const node = unwrap(raw);
+    if (file !== swatchBoundary || !node || !ts.isCallExpression(node) || !ts.isIdentifier(node.expression) || node.expression.text !== 'checkedColors') return false;
+    const found = lookup(node.expression)?.value;
+    if (!found || !ts.isFunctionDeclaration(found) || found.parent !== tree || found.modifiers?.some(part => part.kind === ts.SyntaxKind.ExportKeyword)) return false;
+    const text = found.body?.getText(tree) ?? '';
+    return text.includes('/^#[\\da-f]{6}$/i.test(value)') && text.includes('`--bt-swatch-${name}`');
+  }
   function safeSpread(node, spread) {
     const object = unwrap(spread.expression);
     if (object && ts.isObjectLiteralExpression(object)) return object.properties.every(part => ts.isPropertyAssignment(part) && /^(?:id|title|lang|dir|type|name|value|disabled|aria-(?:label|labelledby|describedby)|data-[\w-]+)$/.test(propertyName(part.name) ?? ''));
@@ -648,7 +688,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
       }
     }
     if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText(tree) === 'require')) {
-      const specifier = values(node.arguments[0]); if (specifier.opaque) add('bt-style-opaque'); else for (const text of specifier.words) scanSpecifier(text, true);
+      const specifier = values(node.arguments[0]); if (specifier.opaque) add('bt-style-opaque'); else for (const text of specifier.words) scanSpecifier(text, true, node.expression.kind === ts.SyntaxKind.ImportKeyword);
     }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       for (const spread of attrs(node).filter(ts.isJsxSpreadAttribute)) if (!safeSpread(node, spread)) add('bt-style-opaque');
@@ -666,14 +706,14 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
           if (/(?:^|[\s:])outline-(?:none|0)(?:\s|$)/.test(text) && !actualFocus(text)) add('bt-focus-lost');
         }
       }
-      if (!choiceOwners.has(file) && node.tagName.getText(tree) === 'button' && ['aria-pressed', 'aria-selected', 'aria-checked'].some(name => /===|==/.test(attribute(node, name)?.getText(tree) ?? '')) && attribute(node, 'onClick') && attrValues(node, 'className').words.some(value => /(?:^|\s)(?:bg-|[\w-]*(?:active|selected))/.test(value))) add('bt-choice-detour');
+      if (node.tagName.getText(tree) === 'button' && ['aria-pressed', 'aria-selected', 'aria-checked'].some(name => /===|==/.test(attribute(node, name)?.getText(tree) ?? '')) && attribute(node, 'onClick') && attrValues(node, 'className').words.some(value => /(?:^|\s)(?:bg-|[\w-]*(?:active|selected))/.test(value))) add('bt-choice-detour');
       for (const name of ['color', 'fill', 'stroke', 'transform']) if (attribute(node, name)) {
         const result = attrValues(node, name);
         if (result.opaque) add('bt-style-opaque');
         for (const value of result.words) declaration(name, value);
       }
       const style = attribute(node, 'style');
-      if (style?.initializer && ts.isJsxExpression(style.initializer)) {
+      if (style?.initializer && ts.isJsxExpression(style.initializer) && !checkedSwatch(style.initializer.expression)) {
         const entries = styleObject(style.initializer.expression);
         if (entries.some(entry => outlineReset(entry.prop, entry.value)) && !attrValues(node, 'className').words.every(text => actualFocus(text) && /(?:^|\s)(?:focus-visible|focus):ring(?:-|\s|$)/.test(text))) add('bt-focus-lost');
       }
@@ -686,7 +726,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
       }
       // A local choice group owning native pressed/checked buttons and selected paint is not the shared segmented control.
       const role = attrValues(opening, 'role').words;
-      if (!choiceOwners.has(file) && role.some(value => ['group', 'radiogroup', 'tablist'].includes(value))) {
+      if (role.some(value => ['group', 'radiogroup', 'tablist'].includes(value))) {
         let selected = false, painted = false;
         const childScan = child => {
           if (ts.isJsxOpeningElement(child) || ts.isJsxSelfClosingElement(child)) {

@@ -10,29 +10,9 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CONSTRUCTORS = new Set(['DateTimeFormat', 'NumberFormat', 'RelativeTimeFormat']);
 const CALLS = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString', 'toFixed']);
 
-// Pages that still format directly, with how often. A count only goes down: lower it
-// with the change that removes a call, and drop the page once it has none left.
-const PENDING: Record<string, number> = {
-  'web/features/auction-management/api.ts': 1,
-  'web/features/auction-policy/page.tsx': 1,
-  'web/features/brand-options/view.tsx': 1,
-  'web/features/business/possession.tsx': 1,
-  'web/features/consent/consent-view.tsx': 1,
-  'web/features/discovery/history.tsx': 1,
-  'web/features/discovery/search-view.tsx': 1,
-  'web/features/discovery/seller-view.tsx': 4,
-  'web/features/discovery/url-state.ts': 1,
-  'web/features/discovery/watch-view.tsx': 3,
-  'web/features/enlargement/actions.tsx': 1,
-  'web/features/enlargement/view.tsx': 1,
-  'web/features/listing-editor/components.tsx': 2,
-  'web/features/listing-editor/current-facts.tsx': 1,
-  'web/features/listing-editor/dashboard.tsx': 1,
-  'web/features/live-bids/live-auction.tsx': 2,
-  'web/features/pricing/buying.tsx': 1,
-  'web/features/request-drafts/request-drafts.tsx': 2,
-  'web/features/request-drafts/submission.tsx': 2,
-};
+// Pages that still format directly, with how often. The list is empty and stays
+// empty: a page that needs a new shape gets it from the foundation formatter.
+const PENDING: Record<string, number> = {};
 // Reads Beirut wall-clock fields to interpret a typed time; it never writes text a
 // person sees. Only this one formatter, only ever read field by field, is allowed.
 const PARSER = { file: 'web/gateway/beirut-time.ts', found: ['Intl.DateTimeFormat'], binding: 'formatter' };
@@ -126,6 +106,15 @@ describe('raw date, number and locale string calls', () => {
     expect(usesOf(PARSER.file, 'const formatter = make(); formatter.formatToParts(0); formatter.format(0); show(formatter);', 'formatter')).toEqual(['formatToParts', 'format', 'passed on']);
   });
 
+  it('are gone from every page, so every number on the site shares one digit shape', () => {
+    expect(PENDING).toEqual({});
+  });
+
+  it('are gone from every part of the watch page, so its numbers share one digit shape', () => {
+    const page = ['web/features/discovery/watch-view.tsx', 'web/features/discovery/seller-view.tsx', 'web/features/discovery/history.tsx', 'web/features/discovery/url-state.ts', 'web/features/live-bids/live-auction.tsx', 'web/features/live-bids/projection.ts', 'web/features/auction-management/api.ts'];
+    expect(page.flatMap((file) => rawFormatCalls(file, readFileSync(join(ROOT, file), 'utf8')).map((call) => `${file}: ${call}`))).toEqual([]);
+  });
+
   it('stay inside the foundation formatter across web product source', () => {
     const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'web'], { cwd: ROOT, encoding: 'utf8' });
     const files = listed.split('\n').filter((file) => file && existsSync(join(ROOT, file)) && productSource(file));
@@ -134,5 +123,41 @@ describe('raw date, number and locale string calls', () => {
     expect(breaches(found, PENDING), 'format through formatDateTime, formatDate, formatMoney, formatAmount or formatNumber from the foundation').toEqual([]);
     expect(found.has(PARSER.file), 'the parser allowance is still needed').toBe(true);
     expect(usesOf(PARSER.file, readFileSync(join(ROOT, PARSER.file), 'utf8'), PARSER.binding)).toEqual(['formatToParts']);
+  }, 60_000);
+});
+
+// Text set apart from its sentence goes through the two shared parts: Verbatim (or
+// verbatim() where only a string fits) for a reference shown exactly as written,
+// left to right, and Figure for a formatted number kept in the page's direction.
+// Typed fields keep their own dir; a person's own words use a bare <bdi>, or
+// ownWords() where only a string fits.
+const APART: readonly (readonly [RegExp, string])[] = [
+  [/<(bdi|span|small|strong|p|div)\b[^>]*\bdir=(?:"ltr"|'ltr'|\{\s*['"]ltr['"]\s*\})/g, 'a hand-made left-to-right run'],
+  [/\bBidiReference\b/g, 'BidiReference'],
+  [/\\u206[6-9]|[\u2066-\u2069]/g, 'an isolate mark'],
+];
+function apartBreaches(file: string, text: string): string[] {
+  return APART.flatMap(([pattern, name]) => [...text.matchAll(pattern)].map(() => `${file}: ${name}`));
+}
+
+describe('text set apart from its sentence', () => {
+  it('is recognised in every hand-made spelling, and not in typed fields', () => {
+    const source = `<bdi dir="ltr">{id}</bdi> <span className="x" dir='ltr'>{n}</span> <bdi dir={'ltr'}>{m}</bdi> <BidiReference>{r}</BidiReference> const a = \`\\u2066\${id}\\u2069\`; <Input dir="ltr" value={v}/> <Textarea dir="ltr"/> <bdi>{name}</bdi>`;
+    expect(apartBreaches('web/features/x/view.tsx', source)).toEqual([
+      'web/features/x/view.tsx: a hand-made left-to-right run',
+      'web/features/x/view.tsx: a hand-made left-to-right run',
+      'web/features/x/view.tsx: a hand-made left-to-right run',
+      'web/features/x/view.tsx: BidiReference',
+      'web/features/x/view.tsx: BidiReference',
+      'web/features/x/view.tsx: an isolate mark',
+      'web/features/x/view.tsx: an isolate mark',
+    ]);
+  });
+
+  it('goes through Verbatim, verbatim() or Figure across web product source', () => {
+    const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'web'], { cwd: ROOT, encoding: 'utf8' });
+    const files = listed.split('\n').filter((file) => file && existsSync(join(ROOT, file)) && productSource(file) && !file.startsWith('web/public/'));
+    expect(files.length, 'web product source is visible to the rule').toBeGreaterThan(100);
+    expect(files.flatMap((file) => apartBreaches(file, readFileSync(join(ROOT, file), 'utf8'))), 'use Verbatim or verbatim() for a reference and Figure for a number from @beirut-time/ui/foundation').toEqual([]);
   }, 60_000);
 });

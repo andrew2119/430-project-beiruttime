@@ -8,6 +8,9 @@ The server resolves current identity, selected official business, technical scop
 qualified membership, capability, immutable five-option request, watch and assignment.
 The caller cannot supply these facts as authority. All provider calls have a bounded
 timeout. Missing authority is unavailable; mismatched authority is denied.
+A current member of the request's own brand, when the request has no linked watch or
+no chosen assessor yet, gets 409 awaiting_people instead of denied, so the page can say
+the request is waiting for its watch and people.
 
 Every command binds the fields in v1.py. A duplicate operation with different bytes
 conflicts. Identical retries return the retained result after current read authority
@@ -23,6 +26,31 @@ next_review_at. Assessment history retains source and assignment revisions.
 No evidence bytes, private references, quote economics or execution permission are
 published. UTC timestamps come from the server. This module schedules no appointments
 and collects no money. Local fixtures are synthetic and confer no permission.
+
+## Current read for Catalog and Pricing
+
+`GET /internal/v1/brand-assessments/{assessment_id}/current` accepts signed service
+JWTs with subject `catalog` or `pricing` and audience `service-operations`. It reads
+by assessment ID from existing records and checks fresh Catalog request and binding
+facts. Missing or unusable Catalog facts return 503, including an upstream 404. An
+unknown, cleared or superseded assessment ID returns 404. A retained assessment can
+still be returned with `current: false`.
+
+The response follows Pricing's [assessment provider shape](../../contracts-pricing/brand-quotes/fixtures/providers.v1.json)
+and includes `approver_id` (nullable) and `approval_assignment_current`. `status`
+is the recorded feasibility and `currency` is `USD`. Both assignment freshness flags require matching
+request IDs, request revisions and watch scope. `assignment_current` also requires
+`qualified`: the live assessor must match the recorded assessor and claimant.
+`approval_assignment_current` instead requires a live approver distinct from the
+recorded assessor and the buyer. `current` requires `assignment_current`, an assessed
+record, and matching brand and capability revision (the live request revision).
+
+Each recorded part becomes a mandatory part line in recorded order, followed by one
+mandatory `Workshop labor` line. No line asserts a part reference. Line IDs use UUIDv5
+with the assessment ID as the namespace and `part:<zero-based position>` or `labor`
+as the name. `line_ids` preserves that order. Part labels and `technical_summary`
+come from the recorded part strings and limitations, respectively, trimmed and capped
+at 160 and 2,000 characters. The read grants no approval or execution.
 
 ## Provider and delivery boundary
 

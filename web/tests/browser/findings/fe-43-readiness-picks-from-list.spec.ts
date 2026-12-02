@@ -1,5 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
 import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
+import {openFold} from '../helpers/open-fold';
 import en from '../../../features/pricing/en.json';
 import ar from '../../../features/pricing/ar.json';
 
@@ -72,7 +73,7 @@ for(const {locale,theme} of PREFERENCES){
   expect(seen.some(read=>read.key===`GET ${api}/orders/v1/me/reservations`||read.key===`GET ${api}/pricing/v1/quotes`),'closed lists are not read').toBe(false);
 
   const reservations=desk.getByRole('button',{name:t.pickReservation});
-  await reservations.click();
+  await openFold(reservations);
   await expect(reservations).toHaveAttribute('aria-expanded','true');
   const reservationList=desk.getByRole('region',{name:t.pickReservation});
   await expect(reservationList.getByRole('radio')).toHaveCount(2);
@@ -82,7 +83,7 @@ for(const {locale,theme} of PREFERENCES){
   expect(seen.some(read=>read.address.searchParams.get('reservation_id')===RESERVATION),'readiness reads the picked reservation').toBe(true);
 
   const quotes=desk.getByRole('button',{name:t.pickQuote});
-  await quotes.click();
+  await openFold(quotes);
   const quoteList=desk.getByRole('region',{name:t.pickQuote});
   await expect(quoteList.getByRole('radio')).toHaveCount(2);
   await quoteList.getByRole('radio').nth(1).check();
@@ -106,7 +107,7 @@ for(const {locale,theme} of PREFERENCES){
   await serve(page,true,(key,address,body)=>key===`GET ${api}/orders/v1/me/reservations`?{body:{items:[],next_cursor:null}}:answers(key,address,body));
   await page.goto(`/${locale}/buying`);
   const desk=page.locator('.l14-desk');
-  await desk.getByRole('button',{name:t.pickReservation}).click();
+  await openFold(desk.getByRole('button',{name:t.pickReservation}));
   const list=desk.getByRole('region',{name:t.pickReservation});
   await expect(list.getByRole('heading',{name:t.noReservations})).toBeVisible();
   await expect(list.getByRole('link',{name:t.browseWatches})).toHaveAttribute('href',`/${locale}/watches`);
@@ -121,10 +122,10 @@ for(const {locale,theme} of PREFERENCES){
   const desk=page.locator('.l14-desk'),pay=desk.getByRole('link',{name:t.payNow});
   const reservations=desk.getByRole('button',{name:t.pickReservation}),quotes=desk.getByRole('button',{name:t.pickQuote});
   const reservationList=desk.getByRole('region',{name:t.pickReservation}),quoteList=desk.getByRole('region',{name:t.pickQuote});
-  await reservations.click();
+  await openFold(reservations);
   await reservationList.getByRole('radio').nth(1).check();
   await expect(pay).toBeVisible();
-  await quotes.click();
+  await openFold(quotes);
   await expect(quoteList.getByRole('radio').nth(1),'the reservation brings its own preview').toBeChecked();
 
   await quoteList.getByRole('radio').nth(2).check();
@@ -140,7 +141,7 @@ for(const {locale,theme} of PREFERENCES){
   expect(read('pricing/v1/quotes')).toHaveLength(1);
   await reservations.click();
   await expect(reservations).toHaveAttribute('aria-expanded','false');
-  await reservations.click();
+  await openFold(reservations);
   await expect(reservationList.getByRole('radio')).toHaveCount(2);
   expect(read('orders/v1/me/reservations'),'opening again reads again').toHaveLength(2);
  });
@@ -153,7 +154,7 @@ for(const {locale,theme} of PREFERENCES){
     :answers(key,address,body));
    await page.goto(`/${locale}/buying`);
    const desk=page.locator('.l14-desk');
-   await desk.getByRole('button',{name:t.pickReservation}).click();
+   await openFold(desk.getByRole('button',{name:t.pickReservation}));
    await desk.getByRole('region',{name:t.pickReservation}).getByRole('radio').nth(1).check();
    for(const line of lines)await expect(desk.getByText(line,{exact:true}).first(),'the card has answered for the picked reservation').toBeVisible();
    await expect(desk.getByRole('link',{name:t.payNow})).toHaveCount(0);
@@ -165,7 +166,7 @@ for(const {locale,theme} of PREFERENCES){
   await serve(page,true,(key,address,body)=>key===`POST ${api}/communications/v1/buying/drafts`?undefined:answers(key,address,body));
   await page.goto(`/${locale}/buying`);
   const desk=page.locator('.l14-desk');
-  await desk.getByRole('button',{name:t.pickQuote}).click();
+  await openFold(desk.getByRole('button',{name:t.pickQuote}));
   await desk.getByRole('region',{name:t.pickQuote}).getByRole('radio').nth(1).check();
   const amount=desk.getByRole('textbox',{name:t.amount});
   await amount.fill('4800');

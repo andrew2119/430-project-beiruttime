@@ -47,6 +47,11 @@ async def test_a_second_member_checks_the_work_and_a_failure_reopens_the_job(dat
                 'responsible_actor_id': worker, 'state': 'authorized',
                 'valid_until': (datetime.now(timezone.utc) + timedelta(seconds=60)).isoformat(),
                 'custody_current': True, 'payment_state': orders['payment'], 'commitment_current': True})
+        if path == '/v1/work-authority/jobs':
+            return httpx.Response(200, json={'items': [{
+                'id': job, 'watch_id': watch, 'order_kind': 'service_job', 'payment_state': orders['payment'],
+                'custody': True, 'held': orders['held'], 'created_at': datetime.now(timezone.utc).isoformat()}],
+                'next_cursor': None})
         return httpx.Response(404)
 
     clients = {name: DependencyClient(name, 'http://' + name, transport=httpx.MockTransport(peers))
@@ -73,6 +78,12 @@ async def test_a_second_member_checks_the_work_and_a_failure_reopens_the_job(dat
         assert response.status_code == 200, response.text
         return response.json()
 
+    async def listed(who):
+        response = await client.get(BASE + '/jobs', params=scope, headers={'Authorization': 'Bearer ' + who})
+        assert response.status_code == 200, response.text
+        [item] = response.json()['items']
+        return item.get('quality_passed', False)
+
     def entry(revision, fit=True, **changes):
         finding = {'note': 'Seen', 'passed': True}
         return {'schema_version': 'authorized-work.v1', 'operation_id': str(uuid4()), 'expected_revision': revision,
@@ -93,6 +104,7 @@ async def test_a_second_member_checks_the_work_and_a_failure_reopens_the_job(dat
         await refused(entry(1), 'checker', 409, 'work_not_complete')
         await record(2, [other_line], 1, [('Spare spring', 'unused_return')])
         ready = await standing('checker')
+        assert not await listed('checker')
         assert (ready['status'], ready['blocked'], ready['revision']) == ('awaiting_check', None, 2)
         assert [part['reference'] for part in ready['return_parts']] == ['Old gasket', 'Spare spring']
         assert (await standing('worker'))['blocked'] == 'own_work'
@@ -121,6 +133,7 @@ async def test_a_second_member_checks_the_work_and_a_failure_reopens_the_job(dat
 
         await record(3, [line], 3)
         assert (await standing('checker'))['status'] == 'reopened'
+        assert not await listed('checker')
         await record(4, [other_line], 4)
         assert (await standing('checker'))['status'] == 'awaiting_check'
         passing = entry(5)
@@ -129,6 +142,8 @@ async def test_a_second_member_checks_the_work_and_a_failure_reopens_the_job(dat
         assert (passed.json()['status'], [item['passed'] for item in passed.json()['checks']]) == ('passed', [True, False])
         # Passed work takes no further check; the same one sent again still answers.
         assert passed.json()['blocked'] == 'already_passed'
+        # The jobs list says so too, to everyone in the business, so the job no longer reads as waiting for work.
+        assert [await listed(who) for who in ('checker', 'worker', 'reader')] == [True, True, True]
         assert (await check(passing, 'checker')).json() == passed.json()
         await refused(entry(passed.json()['revision']), 'checker', 409, 'already_passed')
         assert await owner.fetchval('SELECT count(*) FROM l19_authorized_work_checks') == 2
