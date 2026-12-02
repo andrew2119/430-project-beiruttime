@@ -9,6 +9,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from bt_bulkheads import DependencyClient
+from bt_contracts.catalog.listings.v1 import CreateDraft
 from bt_runtime import demo_seed
 from bt_runtime.app import db
 from bt_runtime.app.main import create_app
@@ -54,6 +55,8 @@ class World:
             return failed
         if path == '/v1/seller/listings' and method == 'POST':
             body = json.loads(request.content)
+            # The real create-listing request refuses a body it does not accept, as the live route does.
+            CreateDraft.model_validate(body)
             found = self.keys.get(body['demo_key'])
             if found is None:
                 found = self.keys[body['demo_key']] = str(uuid4())
