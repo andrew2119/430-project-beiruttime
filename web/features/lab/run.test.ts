@@ -94,3 +94,45 @@ describe('starting a story run', () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe('asking for the run\'s step 27 draft', () => {
+  const business = ids.staffBusiness;
+  const run = { set: 'run-0a1b2c3d' as const, ids };
+
+  async function asked(make: (api: typeof import('@/lib/api/client').ApiError) => Array<unknown | Error>) {
+    vi.resetModules();
+    const calls: Array<{ path: string; options: RequestInit }> = [];
+    const { ApiError } = await import('@/lib/api/client');
+    const answers = make(ApiError);
+    vi.doMock('./key', () => ({ readLabKey: () => 'kit-key-for-the-test' }));
+    vi.doMock('@/lib/api/client', () => ({
+      ApiError,
+      request: async (path: string, options: RequestInit) => {
+        calls.push({ path, options });
+        const next = answers.shift();
+        if (next instanceof Error) throw next;
+        return next;
+      },
+    }));
+    return { module: await import('./run'), calls };
+  }
+
+  it('signs in the run\'s own buyer on a throwaway slot and asks the demo once, with that buyer\'s token', async () => {
+    const { module, calls } = await asked(() => [{ access_token: 'buyer-token' }, { draft_id: 'x', path: '/custom-requests?draft=x' }]);
+    expect(await module.requestRunDraft(run)).toBe('made');
+    expect(calls.map(call => call.path)).toEqual([
+      '/api/web/v1/identity/v1/demo-entry/sessions',
+      '/api/web/v1/catalog/v1/demo-runs/run-0a1b2c3d/request-draft',
+    ]);
+    expect(JSON.parse(String(calls[0].options.body))).toMatchObject({ set: 'run-0a1b2c3d', role: 'buyer' });
+    expect((calls[0].options.headers as Record<string, string>)['X-BT-Session-Slot']).toBeTruthy();
+    expect((calls[1].options.headers as Record<string, string>).Authorization).toBe('Bearer buyer-token');
+    expect(calls.every(call => !call.path.includes('kit-key') && !call.path.includes(business))).toBe(true);
+  });
+
+  it('says later when no design is saved yet', async () => {
+    const { module } = await asked(Api => [{ access_token: 't' }, new Api(409, 'try_later', '')]);
+    expect(await module.requestRunDraft(run)).toBe('later');
+  });
+});
+
