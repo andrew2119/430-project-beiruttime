@@ -9,6 +9,7 @@ import asyncpg
 import httpx
 import jwt
 import pytest
+import pytest_asyncio
 from bt_runtime.app import db
 from bt_runtime.app.main import create_app
 from bt_runtime.app.settings import Settings
@@ -44,7 +45,7 @@ class Case:
                 'request_id': 'withdraw', 'data': data}
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def world(database_access, monkeypatch):
     key, private, public = pair()
     monkeypatch.setenv('BT_SERVICE_AUTH_PRIVATE_KEY', private)
