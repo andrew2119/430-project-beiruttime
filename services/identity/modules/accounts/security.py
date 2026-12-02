@@ -122,7 +122,8 @@ async def seed_only(tx, account_id) -> bool:
     """Whether the deploy demo seed created this account: it has no password, so password sign-in,
     recovery and reset are refused for it, and its sample sign-in link is the only way in. By key alone, so it
     fails closed: an id the seed's record still holds never gets a password path."""
-    return await demo_seed.recorded(tx, 'identity_accounts', {'id': account_id})
+    return (await demo_seed.recorded(tx, 'identity_accounts', {'id': account_id})
+            or await tx.fetchval('SELECT true FROM identity_demo_run_accounts WHERE account_id=$1', account_id) is True)
 
 
 async def audit(tx, request, actor, resource, action, outcome):

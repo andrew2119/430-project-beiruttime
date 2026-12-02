@@ -151,6 +151,11 @@ export const routeBudgets: readonly RouteBudget[] = [
   // link-session row, refresh insert, older link-session revocation, grants read and audit row.
   ['identity', 'POST', '/v1/demo-entry/sessions',
     transactionMs(3) + pooledReadMs + transactionMs(6) + transactionMs(15) + localWorkMs],
+  // accounts/demo_entry start_run counts the try in one transaction of up to three commands, then makes
+  // the run in one transaction: advisory lock, activation read, up to five run-name inserts, and for each
+  // of the four people an account insert, run link, audit row and outbox row (up to six in all).
+  ['identity', 'POST', '/v1/demo-entry/runs',
+    transactionMs(3) + transactionMs(1) + transactionMs(32) + localWorkMs],
   // contacts/routes challenge locks the operation, checks replay, consumes
   // reauthentication (three commands), reads contact and challenge history,
   // and writes the challenge state, replay result and one outbox row.

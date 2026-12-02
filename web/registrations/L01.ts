@@ -19,6 +19,8 @@ export default {
     ...['register','login','refresh','logout','recovery','reset'].map(action=>({service:'identity' as const,path:`/v1/accounts/${action}`,methods:['POST' as const],roles:['public' as const],forwardCookies:['bt_refresh']})),
     // Switch-gated sample-account entry for one sample tab; Identity answers 404 while it is off.
     {service:'identity',path:'/v1/demo-entry/sessions',methods:['POST'],roles:['public'],forwardCookies:['bt_refresh'],maxBodyBytes:1024},
+    // A fresh story run for the Lab: the same switch and kit key, answers only the new run's set name.
+    {service:'identity',path:'/v1/demo-entry/runs',methods:['POST'],roles:['public'],maxBodyBytes:1024},
     {service:'identity',path:'/v1/accounts/me',methods:['GET'],roles:['buyer']},
     {service:'identity',path:'/v1/accounts/password',methods:['POST'],roles:['buyer']},
     {service:'identity',path:'/v1/accounts/reauthenticate',methods:['POST'],roles:['buyer']},
