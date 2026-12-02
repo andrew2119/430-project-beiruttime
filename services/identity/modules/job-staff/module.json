@@ -1,0 +1,1 @@
+{"version":1,"id":"L17.job-staff","dependencies":["fastapi","asyncpg","PyJWT"],"routes":["routes.py:router"]}
