@@ -147,3 +147,19 @@ async def test_the_fence_record_is_permanent(orders):
     await orders.send(orders.event(buyer, request, 1))
     with pytest.raises(asyncpg.PostgresError):
         await orders.owner.execute("DELETE FROM l20_consent_withdrawals WHERE buyer_id=$1", buyer)
+
+
+@pytest.mark.asyncio
+async def test_the_buyers_own_order_reads_carry_the_hold_kind_and_time(orders):
+    with_holds = next(m for m in orders.app.state.modules if m.id == "L08.allocation").load("routes.py:with_holds")
+    buyer, request = uuid4(), uuid4()
+    held = await orders.job(buyer, request, 3)
+    free = await orders.job(buyer, request, 4)
+    sale = await orders.job(buyer, request, 3, kind="sale")
+    await orders.send(orders.event(buyer, request, 3))
+    views = [{"id": str(order), "order_kind": kind} for order, kind in ((held, "customization_job"),
+                                                                        (free, "customization_job"), (sale, "sale"))]
+    first, second, third = await with_holds(orders.app.state.pool, views)
+    assert first["hold_kind"] == "consent_withdrawn" and first["held_since"]
+    assert (second["hold_kind"], second["held_since"]) == (None, None)
+    assert "hold_kind" not in third
