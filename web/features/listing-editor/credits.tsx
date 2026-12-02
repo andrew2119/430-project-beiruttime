@@ -1,4 +1,5 @@
 import manifest from "../../../demo/images-manifest.json";
+import catalogue from "../../../demo/catalogue-images.json";
 import Image from "next/image";
 import { copy } from "./copy";
 import { PageHeader, PageLayout } from "@/shell/page-header";
@@ -9,7 +10,7 @@ export default function Credits({ locale }: { locale: "en" | "ar" }) {
     <PageLayout className="le-page">
       <PageHeader title={t.credits} count={t.creditsIntro} lead={<span className="le-eyebrow">WIKIMEDIA COMMONS</span>} />
       <div className="le-credits-grid">
-        {manifest.assets.map((asset) => (
+        {[...manifest.assets, ...catalogue.assets].map((asset) => (
           <article className="le-credit" key={asset.id}>
             <div className="le-credit-image">
               <Image

@@ -59,7 +59,8 @@ class TimingPage(PublicModel):
 class Credit(PublicModel):
     title: str = Field(max_length=500)
     author: str = Field(max_length=500)
-    author_url: str = Field(max_length=1000)
+    # A photographer credited by name alone has no page to link to: the credit stands without one.
+    author_url: str | None = Field(default=None, max_length=1000)
     source_url: str = Field(max_length=1000)
     license: str = Field(max_length=200)
     license_url: str = Field(max_length=1000)

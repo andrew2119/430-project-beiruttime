@@ -14,7 +14,7 @@ from uuid import uuid5
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from bt_runtime import demo_seed, demo_seed_deadline
+from bt_runtime import demo_catalogue, demo_seed, demo_seed_deadline
 from bt_runtime.app.settings import Settings
 from bt_runtime.modules import discover
 
@@ -163,7 +163,12 @@ def test_ids_are_pinned():
         "demo": ("5a39864f-1ad9-5383-9a7b-d4f2e2425f0e", "b9112267-4028-5c9a-b2cc-2e1042de5aa1"),
         "click-test": ("fe3eea0b-92f2-5c16-9b01-9a0fd0e54f13", "01750097-71ac-5258-9f56-d0ddf7b9574e"),
     }
-    assert {(item.sample_set, item.item): str(item.id) for item in demo_seed.listings()} == {
+    # A catalogue watch's ids come from its own key the same way, so they hold as long as its item does.
+    for item in demo_seed.catalogue():
+        assert (item.sample_set, item.key) == ("demo", f"DEMO-SEED-DEMO-LISTING-{item.item.upper()}")
+        assert (item.id, item.watch_id, item.photo_id) == (
+            demo_seed.seed_id(item.key), demo_seed.seed_id(item.key + ":watch"), demo_seed.seed_id(item.key + ":photo"))
+    assert {(item.sample_set, item.item): str(item.id) for item in demo_seed.listings() if not item.catalogue} == {
         ("demo", "auction"): "49f03e8c-fd6e-5579-ac02-c8058d380433",
         ("demo", "buy-now"): "5df1567e-30a8-51e0-b5b0-72d4e2aaa976",
         ("demo", "spare"): "1c672bab-cb34-51da-9004-d5d6c6e78677",
@@ -191,7 +196,10 @@ def test_each_set_has_its_own_sample_business_and_drafts():
     assert demo_seed.STAFF_CAPABILITIES == ("business.stock.write", "business.records.read")
     drafts = demo_seed.listings()
     assert drafts == demo_seed.listings()
-    assert {(item.sample_set, item.item, item.seller) for item in drafts} == {
+    # The storyline's three drafts in each set; the demo set's catalogue watches follow them.
+    assert [item for item in drafts if not item.catalogue] == drafts[:6]
+    assert drafts[6:] == demo_seed.catalogue() and {item.sample_set for item in drafts[6:]} <= {"demo"}
+    assert {(item.sample_set, item.item, item.seller) for item in drafts[:6]} == {
         (sample_set, item, seller) for sample_set in ("demo", "click-test")
         for item, seller in (("auction", "private"), ("buy-now", "dealer"), ("spare", "dealer"))
     }
@@ -282,12 +290,15 @@ def test_only_identitys_membership_module_has_a_removal_step():
 def test_a_seed_is_complete_only_when_every_step_put_its_rows_in_place():
     assert demo_seed.complete({"created": 2, "kept": 8, "handoff_sent": 4, "foreign": 0, "handoff_waiting": 0})
     assert demo_seed.complete({"attached": 3, "unchanged": 3, "waiting": 0})
+    # A photo replaced in place because its credited file or credit changed is a row put in place too.
+    assert demo_seed.complete({"attached": 1, "refreshed": 2, "unchanged": 3, "waiting": 0})
     for result in ({"created": 9, "foreign": 1}, {"handoff_sent": 3, "handoff_withdrawn": 1},
                    {"handoff_busy": 1}, {"handoff_unsigned": 4}, {"created": 2, "handoff_unsigned": 4},
                    {"waiting": 2}, {"skipped": "busy"}, {"failed": "timeout"},
                    {"skipped": "switch"}, None, "done"):
         assert not demo_seed.complete(result)
-    assert demo_seed.COMPLETE_COUNTS == ("created", "kept", "attached", "unchanged", "handoff_sent")
+    assert demo_seed.COMPLETE_COUNTS == ("created", "kept", "attached", "refreshed", "published", "unchanged",
+                                         "handoff_sent")
 
 
 def test_the_hard_deadline_bounds_the_whole_optional_seed():
@@ -373,9 +384,16 @@ def test_the_made_up_shop_staff_each_work_at_their_one_listed_shop():
     """Decision 307: Maya Haddad at Maison Cadrans, Dana Khalil at Boutique961 and Nadim Azar at the made-up brand
     Atelier Arz, each a member of that one business only."""
     found = demo_seed.shop_staff()
-    assert [(item.account.display_name, item.business.public_name) for item in found] == [
+    assert [(item.account.display_name, item.business.public_name) for item in found[:3]] == [
         ("Maya Haddad", "Maison Cadrans"), ("Dana Khalil", "Boutique961"), ("Nadim Azar", "Atelier Arz")]
-    maya, dana, nadim = found
+    maya, dana, nadim = found[:3]
+    # The made-up staff who list the other selling profiles' catalogue watches follow, each at the one profile
+    # they list for and only while the catalogue has watches for it; they keep stock as the sample staff do.
+    listed = demo_catalogue.listed("demo")
+    assert [(item.account.role, item.account.display_name, item.business.key) for item in found[3:]] == [
+        (role, name, demo_seed.demo_key("demo", "business", item))
+        for role, name, item in demo_catalogue.SELLING_STAFF["demo"] if item in listed]
+    assert all(item.capabilities == demo_seed.STAFF_CAPABILITIES for item in found[3:])
     assert str(maya.account.id) == "ad08e1d8-e95a-51c6-be08-6943bf24f648"
     assert str(maya.membership_id) == "475edb5a-d1ee-5829-bccc-9be44b4936a8"
     assert str(maya.business.id) == "cf8cd6ed-2807-5d90-9845-0eb928288245"
@@ -391,7 +409,7 @@ def test_the_made_up_shop_staff_each_work_at_their_one_listed_shop():
     # Their own accounts: never another sample person's, a sample business's staff or each other's.
     seeded = {item.id for item in demo_seed.accounts()}
     ids = {item.account.id for item in found} | {item.membership_id for item in found}
-    assert len(ids) == 6 and not ids & seeded
+    assert len(ids) == 2 * len(found) and not ids & seeded
     assert {item.account.sample_set for item in found} == {"demo"} and demo_seed.SHOP_STAFF["click-test"] == ()
     assert all(item.account.role not in demo_seed.ROLES for item in found)
     assert {item.business.id for item in found} <= {item.id for item in demo_seed.profiles()} | {

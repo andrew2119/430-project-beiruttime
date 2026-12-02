@@ -1,5 +1,6 @@
 """Deploy-applied sample drafts: each set's private seller's auction watch, and its sample business's
-Buy Now watch and a spare listing for the report step, owned by that business's sample staff.
+Buy Now watch and a spare listing for the report step, owned by that business's sample staff; and the demo set's
+catalogue (bt_runtime.demo_catalogue), which the photo step publishes (deploy_publish).
 
 Drafts only, written as the app's own draft save writes them (row and draft-saved event), and each row
 and event is entered in the seed's ownership record. Nothing is published, quoted, reserved or auctioned
@@ -14,7 +15,7 @@ deploy, and a newest one that is missing, fails its check or names anything else
 never stands in. While a handoff for that holder is arriving the draft is skipped as busy.
 """
 from bt_contracts.catalog.listings.v1 import WatchFacts, incomplete
-from bt_runtime import demo_seed
+from bt_runtime import demo_catalogue, demo_seed
 from .handoff import REASONS, admitted
 from .repository import emit
 
@@ -61,16 +62,45 @@ def label(listing) -> str:
     # The labels the app's own draft save writes for a demo private draft and a sample business's draft.
     if listing.seller == "private":
         return PRIVATE_LABEL
+    if listing.holder != "staff":
+        return "Demonstration " + demo_seed.lister(listing.sample_set, listing.holder).business.public_name
     return "Demonstration " + demo_seed.business(listing.sample_set).public_name
 
 
 def seller(listing):
-    """Owner account and business of a seed draft: the set's private seller, or its sample staff and business,
-    exactly as Identity's handoff for that holder names them."""
-    return demo_seed.handoff_ids(listing.sample_set, demo_seed.HOLDERS[listing.seller])
+    """Owner account and business of a seed draft: the set's private seller, its sample staff and business, or a
+    catalogue lister and the profile they list for, exactly as Identity's handoff for that holder names them."""
+    return demo_seed.handoff_ids(listing.sample_set, listing.holder)
+
+
+def catalogue_facts(watch: dict) -> WatchFacts:
+    """A catalogue watch's facts: its public facts, its demo price and its condition as written."""
+    included = list(watch["included"])
+    return WatchFacts(
+        brand=watch["brand"],
+        model=watch["model"],
+        reference=watch["reference"],
+        year=watch["year"],
+        condition=f"{watch['condition']} Case {watch['size_mm']:g} mm. Movement: {watch['movement']}.",
+        component_wear=dict(watch["wear"]),
+        location=watch["location"],
+        included=included,
+        no_documents="papers" not in included,
+        modified=False,
+        modifications=[],
+        ownership_confirmed=True,
+        sale_mode=demo_catalogue.WAYS[watch["way"]][0],
+        currency="USD",
+        price_minor=watch["price_usd"] * 100,
+    )
 
 
 def facts(listing) -> WatchFacts:
+    if listing.catalogue:
+        value = catalogue_facts(listing.watch)
+        if incomplete(value, 1):
+            raise ValueError("Seed watch facts are incomplete")
+        return value
     watch = WATCHES[listing.item]
     value = WatchFacts(
         brand=watch["brand"],
@@ -104,7 +134,7 @@ async def apply(settings):
             if await demo_seed.owned(tx, "catalog_listings", {"id": listing.id}, listing.key):
                 counts["kept"] += 1
                 continue
-            refusal = await admitted(tx, listing.sample_set, demo_seed.HOLDERS[listing.seller])
+            refusal = await admitted(tx, listing.sample_set, listing.holder)
             if refusal is not None:
                 if refusal in REFUSALS:
                     demo_seed.report("catalog-listings", REFUSALS[refusal].format(key=listing.key))

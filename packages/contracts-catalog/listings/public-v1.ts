@@ -26,7 +26,7 @@ export type CatalogPublicListingV1 = {
 export type PublicPhotoCredit = {
   title: string;
   author: string;
-  author_url: string;
+  author_url: string | null;
   source_url: string;
   license: string;
   license_url: string;

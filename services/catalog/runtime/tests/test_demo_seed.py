@@ -6,7 +6,8 @@ made again, lost or replaced, and a newest withdrawal lost or replaced with an o
 running app's role stores itself, which never admit; the receipt function's own refusals and its signed ingress;
 a withdrawal arriving between a step's check and its write, and a step meeting a handoff that is arriving), drafts
 and photo ids the seed did not create, a removal racing a writer, rows made again or edited on a recorded key, and
-a photo step that hangs, both inside the seed's own budget and inside the real pre-deploy step.
+a photo step that hangs, both inside the seed's own budget and inside the real pre-deploy step, and the demo set's
+catalogue, published only once Orders answers exactly for each watch.
 Identity's handoff key pair is made here for these tests only and never stored; Catalog gets only its public half.
 """
 import asyncio
@@ -26,6 +27,7 @@ from urllib.parse import unquote, urlparse
 from uuid import uuid4
 
 import asyncpg
+import httpx
 import jwt
 import pytest
 import pytest_asyncio
@@ -36,9 +38,10 @@ from PIL import Image
 from bt_contracts_core.errors import PublicError
 from bt_contracts_core.models import EventEnvelope
 from bt_events import consume
-from bt_runtime import demo_seed
+from bt_runtime import demo_catalogue, demo_seed
 from bt_runtime.app.main import create_app
 from bt_runtime.app.settings import Settings
+from modules.listings import deploy_publish
 from modules.listings.handoff import REASONS, fields as signed_fields, receive
 
 # What saving a draft and attaching its photo write, and nothing publishing, quoting or auctioning writes.
@@ -75,12 +78,27 @@ def handoff_key(monkeypatch):
     monkeypatch.delenv(demo_seed.HANDOFF_PRIVATE_KEY, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def no_catalogue(monkeypatch):
+    # These scenarios hold the six sample drafts; the catalogue's own scenario below lists its two watches.
+    monkeypatch.setattr(demo_catalogue, "WATCHES", ())
+
+
 def drafts_counts(**counts):
     return {"created": 0, "kept": 0, "foreign": 0, **dict.fromkeys(REASONS, 0), **counts}
 
 
 def photo_counts(**counts):
-    return {"attached": 0, "unchanged": 0, **dict.fromkeys(REASONS, 0), **counts}
+    return {
+        "attached": 0,
+        "refreshed": 0,
+        "unchanged": 0,
+        "photos_waiting": 0,
+        "published": 0,
+        "orders_waiting": 0,
+        **dict.fromkeys(REASONS, 0),
+        **counts,
+    }
 
 
 FIRST_RUN = {"L03.listings": drafts_counts(created=6), "L03.media": photo_counts(attached=6)}
@@ -175,6 +193,36 @@ def demo_root(path):
         asset["local_sha256"] = hashlib.sha256(content).hexdigest()
         assets.append(asset)
     (root / "images-manifest.json").write_text(json.dumps({"assets": assets}))
+    return root
+
+
+def catalogue_root(path, photos):
+    """The demo root with the catalogue's own credited photos in its catalogue folder, by asset id."""
+    root = demo_root(path)
+    (root / "watches" / "catalogue").mkdir()
+    assets = []
+    for number, asset_id in enumerate(photos):
+        asset = {
+            "id": asset_id,
+            "file": f"catalogue/{asset_id.lower()}.jpg",
+            "author": "Fixture author",
+            "credit": "Synthetic catalogue fixture, CC0 1.0",
+            "license": "CC0 1.0",
+            "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "source_url": f"https://example.test/{asset_id.lower()}",
+        }
+        output = io.BytesIO()
+        Image.new("RGB", (640, 480), (40 + number * 30, 120, 90)).save(output, "JPEG")
+        content = output.getvalue()
+        text = (
+            f"Author: {asset['author']}\nSource: {asset['source_url']}\n"
+            f"License: {asset['license_url']}\nLicense name: {asset['license']}\n"
+        ).encode()
+        content = content[:2] + b"\xff\xfe" + (len(text) + 2).to_bytes(2, "big") + text + content[2:]
+        (root / "watches" / asset["file"]).write_bytes(content)
+        asset["local_sha256"] = hashlib.sha256(content).hexdigest()
+        assets.append(asset)
+    (root / "catalogue-images.json").write_text(json.dumps({"assets": assets}))
     return root
 
 
@@ -1109,9 +1157,19 @@ async def test_a_hung_photo_step_ends_at_the_seed_budget(database_owner_url, see
     }
 
 
+def storyline_only(path):
+    """A PYTHONPATH entry whose sitecustomize empties the catalogue in every process started with it, the seed's
+    own supervised child included, so a pre-deploy run seeds the six sample drafts alone, as no_catalogue does
+    in process."""
+    path.mkdir()
+    (path / "sitecustomize.py").write_text("from bt_runtime import demo_catalogue\ndemo_catalogue.WATCHES = ()\n")
+    return os.pathsep.join(filter(None, [str(path), os.environ.get("PYTHONPATH")]))
+
+
 async def test_a_hung_photo_step_never_holds_up_the_pre_deploy_step(database_owner_url, handed, tmp_path):
     environment = {**os.environ, "BT_DATABASE_URL": database_owner_url, demo_seed.SWITCH: demo_seed.SWITCH_VALUE,
-                   "BT_SERVICE_NAME": "catalog", "BT_DEMO_ROOT": str(stuck_root(tmp_path))}
+                   "BT_SERVICE_NAME": "catalog", "BT_DEMO_ROOT": str(stuck_root(tmp_path)),
+                   "PYTHONPATH": storyline_only(tmp_path / "storyline")}
     command = [sys.executable, "-m", "service_app.migrate"]
     started = time.monotonic()
     # Its stuck reader dies with the process, so nothing is left waiting on the manifest afterwards.
@@ -1138,8 +1196,8 @@ async def test_a_hung_photo_step_never_holds_up_the_pre_deploy_step(database_own
     )
     assert step.returncode == 0, step.stderr
     assert (
-        "DEMO SEED L03.media: attached=6 busy=0 invalid=0 mismatched=0 stale=0 unchanged=0 unkeyed=0 waiting=0 "
-        "withdrawn=0\n"
+        "DEMO SEED L03.media: attached=6 busy=0 invalid=0 mismatched=0 orders_waiting=0 photos_waiting=0 published=0 "
+        "refreshed=0 stale=0 unchanged=0 unkeyed=0 waiting=0 withdrawn=0\n"
     ) in step.stderr
     assert "DEMO SEED seed: complete\n" in step.stderr
 
@@ -1164,3 +1222,210 @@ async def test_a_failed_photo_step_heals_on_the_next_deploy(database_owner_url, 
             "L03.media": photo_counts(attached=5, unchanged=1),
         }
         assert await conn.fetchval("SELECT cardinality(photo_ids) FROM catalog_listings WHERE id=$1", started.id) == 0
+
+
+# Two catalogue watches: one a selling profile's staff list as an offer, one the private seller's to buy now.
+CATALOGUE = (
+    {
+        "item": "c001", "photo": "IMG-101", "brand": "Seiko", "model": "Prospex Alpinist", "reference": "SPB121",
+        "size_mm": 38, "movement": "Automatic, calibre 6R35", "year": 2020, "price_usd": 725,
+        "condition": "Worn lightly and kept in its box.", "wear": {"case": "Faint desk marks on the clasp side."},
+        "included": ["box", "papers"], "seller": "avant", "way": "offer", "location": "Achrafieh, Beirut",
+    },
+    {
+        "item": "c002", "photo": "IMG-102", "brand": "Tissot", "model": "PRX Powermatic 80", "reference": "T137.407",
+        "size_mm": 40, "movement": "Automatic, calibre Powermatic 80", "year": 2022, "price_usd": 495,
+        "condition": "Worn often, with light marks.", "wear": {"case": "Light marks on the bezel."},
+        "included": ["links"], "seller": "private", "way": "buy-now", "location": "Hamra, Beirut",
+    },
+)
+
+
+class Orders:
+    """Orders' public availability answer for each listing, as Catalog's publication reads it."""
+
+    def __init__(self):
+        self.answers, self.asked = {}, 0
+
+    def answer(self, listing, **changes):
+        self.answers[str(listing.id)] = {
+            "listing_id": str(listing.id),
+            "watch_id": str(listing.watch_id),
+            "sale_mode": demo_catalogue.WAYS[listing.watch["way"]][1],
+            "status": "available",
+            "revision": 1,
+            "is_demo": True,
+            **changes,
+        }
+
+    def handle(self, request):
+        self.asked += 1
+        listing_id = request.url.path.split("/")[3]
+        if listing_id not in self.answers:
+            return httpx.Response(404, json={"error": "not_found"})
+        return httpx.Response(200, json=self.answers[listing_id])
+
+
+@pytest.fixture
+def orders(monkeypatch):
+    stub, client = Orders(), httpx.AsyncClient
+
+    def answered(**options):
+        return client(transport=httpx.MockTransport(stub.handle), **options)
+
+    monkeypatch.setattr(deploy_publish.httpx, "AsyncClient", answered)
+    return stub
+
+
+@pytest_asyncio.fixture
+async def catalogued(database_url, tmp_path, monkeypatch):
+    """The demo set's catalogue with its photos, and Identity's ready handoff for every holder it needs."""
+    monkeypatch.setattr(demo_catalogue, "WATCHES", CATALOGUE)
+    monkeypatch.setenv(demo_seed.SWITCH, demo_seed.SWITCH_VALUE)
+    monkeypatch.setenv("BT_DEMO_ROOT", str(catalogue_root(tmp_path, [watch["photo"] for watch in CATALOGUE])))
+    for sample_set in demo_seed.SETS:
+        for holder in demo_seed.handoff_holders(sample_set):
+            await deliver(database_url, sample_set, holder)
+    return {listing.item: listing for listing in demo_seed.catalogue()}
+
+
+async def test_a_catalogue_watch_is_published_only_once_orders_registers_it_and_removal_takes_it_all(
+    database_owner_url, catalogued, orders, monkeypatch
+):
+    settings = seed_settings(database_owner_url)
+    offer, buy_now = catalogued["c001"], catalogued["c002"]
+    assert demo_seed.handoff_holders("demo") == ("seller", "staff", "avant-staff")
+    before = await contents(database_owner_url)
+    receipts = await ledger(database_owner_url)
+    # Orders has registered neither watch yet: both are drafted with their photos and wait.
+    first = await demo_seed.apply(settings)
+    assert first == {
+        "L03.listings": drafts_counts(created=8),
+        "L03.media": photo_counts(attached=8, orders_waiting=2),
+    }
+    async with owner_connection(database_owner_url) as conn:
+        statuses = await conn.fetch(
+            "SELECT id, status, revision FROM catalog_listings WHERE id=ANY($1::uuid[])", [offer.id, buy_now.id]
+        )
+        assert {(row["status"], row["revision"]) for row in statuses} == {("draft", 2)}
+    # Orders answers exactly for the offer, but for the other watch under another way to buy.
+    orders.answer(offer)
+    orders.answer(buy_now, sale_mode="seller_base")
+    second = await demo_seed.apply(settings)
+    assert second == {
+        "L03.listings": drafts_counts(kept=8),
+        "L03.media": photo_counts(unchanged=8, published=1, orders_waiting=1),
+    }
+    async with owner_connection(database_owner_url) as conn:
+        row = await conn.fetchrow("SELECT * FROM catalog_listings WHERE id=$1", offer.id)
+        staff = demo_seed.lister("demo", "avant-staff")
+        assert (row["status"], row["revision"], row["rules_version"]) == ("published", 3, "usd-v2")
+        assert (row["owner_subject_id"], row["organization_id"]) == (staff.account.id, staff.business.id)
+        assert row["published_at"] is not None
+        assert json.loads(row["registration"]) == {
+            "watch_id": str(offer.watch_id),
+            "listing_id": str(offer.id),
+            "sale_mode": "seller_base",
+            "revision": 1,
+        }
+        fees = json.loads(row["fee_snapshot"])
+        assert (fees["price_minor"], fees["buyer_fee_minor"], fees["seller_commission_minor"]) == (72500, 2175, 3625)
+        assert (fees["payable_minor"], fees["seller_net_minor"], fees["subject_id"]) == (74675, 68875, str(offer.id))
+        publication = await conn.fetchrow("SELECT * FROM catalog_publications WHERE listing_id=$1", offer.id)
+        assert (publication["status"], publication["base_revision"], publication["actor_id"]) == (
+            "succeeded",
+            2,
+            staff.account.id,
+        )
+        assert json.loads(publication["request"]) == {"fee_quote_id": fees["id"], "rules_version": "usd-v2"}
+        assert await conn.fetchval("SELECT status FROM catalog_listings WHERE id=$1", buy_now.id) == "draft"
+    # Orders now answers exactly for both: the other watch is published, the first is left as it is.
+    orders.answer(buy_now)
+    third = await demo_seed.apply(settings)
+    assert third == {
+        "L03.listings": drafts_counts(kept=8),
+        "L03.media": photo_counts(unchanged=8, published=1),
+    }
+    seeded = await contents(database_owner_url)
+    record = await ledger(database_owner_url)
+    # Exactly the new rows are in the record, both publication records included.
+    assert set(seeded) - set(before) == set(record) - set(receipts)
+    assert unchanged(before, seeded)
+    assert {key for key in record if key[0] == "catalog_publications"} == {
+        key_of("catalog_publications", {"id": str(demo_seed.seed_id(listing.key + ":publication"))})
+        for listing in (offer, buy_now)
+    }
+    # A rerun writes nothing and asks Orders nothing.
+    asked = orders.asked
+    assert await demo_seed.apply(settings) == {
+        "L03.listings": drafts_counts(kept=8),
+        "L03.media": photo_counts(unchanged=8),
+    }
+    assert orders.asked == asked
+    assert await contents(database_owner_url) == seeded
+    assert await ledger(database_owner_url) == record
+    # Removal deletes every recorded row, publications first, and nothing else.
+    monkeypatch.setenv(demo_seed.SWITCH, demo_seed.REMOVE_VALUE)
+    assert await demo_seed.apply(settings) == {"remove": {"removed": len(record), "kept": 0}}
+    after = await contents(database_owner_url)
+    assert set(after) == set(seeded) - set(record)
+    assert unchanged(after, seeded)
+    assert await ledger(database_owner_url) == {}
+
+
+async def test_a_corrected_catalogue_photo_or_credit_replaces_the_stored_one_on_the_next_deploy(
+    database_owner_url, catalogued, orders, monkeypatch
+):
+    settings = seed_settings(database_owner_url)
+    offer, buy_now = catalogued["c001"], catalogued["c002"]
+    assert (await demo_seed.apply(settings))["L03.media"] == photo_counts(attached=8, orders_waiting=2)
+    async with owner_connection(database_owner_url) as conn:
+        born = dict(await conn.fetch("SELECT id,created_at FROM catalog_media"))
+    # In the repository, one credit line loses a long dash and the other watch's photo is swapped for another
+    # credited file.
+    root = Path(os.environ["BT_DEMO_ROOT"])
+    manifest = root / "catalogue-images.json"
+    corrected, swapped = json.loads(manifest.read_text())["assets"]
+    corrected["credit"] = "Synthetic catalogue fixture - corrected, CC0 1.0"
+    swapped.update(file="catalogue/swapped.jpg", source_url="https://example.test/swapped")
+    output = io.BytesIO()
+    Image.new("RGB", (480, 640), (200, 60, 60)).save(output, "JPEG")
+    text = (
+        f"Author: {swapped['author']}\nSource: {swapped['source_url']}\n"
+        f"License: {swapped['license_url']}\nLicense name: {swapped['license']}\n"
+    ).encode()
+    content = output.getvalue()
+    content = content[:2] + b"\xff\xfe" + (len(text) + 2).to_bytes(2, "big") + text + content[2:]
+    (root / "watches" / swapped["file"]).write_bytes(content)
+    swapped["local_sha256"] = hashlib.sha256(content).hexdigest()
+    manifest.write_text(json.dumps({"assets": [corrected, swapped]}))
+    # The next deploy rewrites exactly those two stored photos in place and leaves the other six.
+    assert await demo_seed.apply(settings) == {
+        "L03.listings": drafts_counts(kept=8),
+        "L03.media": photo_counts(refreshed=2, unchanged=6, orders_waiting=2),
+    }
+    async with owner_connection(database_owner_url) as conn:
+        assert dict(await conn.fetch("SELECT id,created_at FROM catalog_media")) == born
+        for listing, asset in ((offer, corrected), (buy_now, swapped)):
+            media = await conn.fetchrow("SELECT * FROM catalog_media WHERE id=$1", listing.photo_id)
+            assert (json.loads(media["credit"]), media["content_hash"]) == (asset, asset["local_sha256"])
+            gallery = await conn.fetchrow("SELECT photo_ids,cover_id FROM catalog_listings WHERE id=$1", listing.id)
+            assert (gallery["photo_ids"], gallery["cover_id"]) == ([listing.photo_id], listing.photo_id)
+            variants = await conn.fetch(
+                "SELECT variant,width,height,content FROM catalog_media_variants WHERE media_id=$1", listing.photo_id
+            )
+            assert {row["variant"] for row in variants} == {"thumb", "card", "detail"}
+            assert all(asset["credit"].encode() in row["content"] for row in variants)
+        detail = await conn.fetchrow(
+            "SELECT width,height FROM catalog_media_variants WHERE media_id=$1 AND variant='detail'", buy_now.photo_id
+        )
+        assert (detail["width"], detail["height"]) == (480, 640)
+    # A rerun finds nothing more to change, and removal still takes every row the seed wrote.
+    assert await demo_seed.apply(settings) == {
+        "L03.listings": drafts_counts(kept=8),
+        "L03.media": photo_counts(unchanged=8, orders_waiting=2),
+    }
+    record = await ledger(database_owner_url)
+    monkeypatch.setenv(demo_seed.SWITCH, demo_seed.REMOVE_VALUE)
+    assert await demo_seed.apply(settings) == {"remove": {"removed": len(record), "kept": 0}}
+    assert await ledger(database_owner_url) == {}
