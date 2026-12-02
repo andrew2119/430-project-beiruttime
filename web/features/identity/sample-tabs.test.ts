@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sampleList from '@contracts/contracts-identity/accounts/sample-accounts.v1.json';
-import { backupRoles, dropSampleKey, heldSampleKit, heldSampleTab, holdSampleKit, holdSampleTab, primaryRoles, sampleFragment, sampleSets, sampleTab, sampleTabHref, staffRoles, useHeldSampleTab, type SampleRole } from './sample-accounts';
+import { backupCards, backupRoles, dropSampleKey, heldSampleKit, heldSampleTab, holdSampleKit, holdSampleTab, primaryRoles, sampleFragment, sampleSets, sampleTab, sampleTabHref, staffRoles, useHeldSampleTab, type SampleRole } from './sample-accounts';
 
 const { invoke, access, ApiError } = vi.hoisted(() => ({
   invoke: vi.fn(), access: vi.fn(),
@@ -64,6 +64,11 @@ describe('sample accounts', () => {
       expect(entry.email).toBe(`${entry.role}.${entry.set}@example.test`);
       expect(entry.account_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     }
+  });
+  it('shows the brand approver under the backups for the demo set only', () => {
+    expect(backupCards('demo')).toEqual([...backupRoles, 'approver']);
+    expect(backupCards('click-test')).toEqual([...backupRoles]);
+    expect(sampleTab('demo', 'approver').email).toBe('approver.demo@example.test');
   });
   it('gives each set its own account for a role', () => {
     expect(sampleTab('demo', 'buyer')).toEqual({ email: 'buyer.demo@example.test', site: false, start: '/watches' });
