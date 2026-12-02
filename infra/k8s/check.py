@@ -413,6 +413,10 @@ def check_web(railway, compose, objects):
         check_probes(dep_where, container, deploy.get('healthcheckPath'), deploy.get('healthcheckTimeout'),
                      SITE_PORT, deploy.get('healthcheckPath'))
         check_limits(dep_where, container, runtime)
+        grace = deep(workload, 'spec', 'template', 'spec', 'terminationGracePeriodSeconds')
+        expect(deep(container, 'lifecycle', 'preStop', 'exec', 'command') and isinstance(grace, int) and grace > 5,
+               dep_where, 'needs a preStop pause and a longer terminationGracePeriodSeconds, so deleting a site pod '
+               'drops no request while the Service stops routing to it (infra/k8s/demo.sh heal counts them)')
         env = env_entries(dep_where, container)
         wanted = compose_env(runtime)
         expect(set(env) == set(wanted), dep_where, f'environment differs from Compose: missing '
