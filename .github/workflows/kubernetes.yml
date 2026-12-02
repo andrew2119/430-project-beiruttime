@@ -15,6 +15,12 @@ on:
       - infra/k8s/**
       - .github/workflows/kubernetes.yml
   workflow_dispatch:
+    inputs:
+      service:
+        description: Service to break in the self-healing step
+        type: choice
+        default: catalog
+        options: [auction, catalog, communications, eligibility, identity, orders, pricing, service-operations, trust, web]
 
 permissions:
   contents: read
@@ -71,6 +77,13 @@ jobs:
       - name: Smoke check
         if: ${{ !cancelled() && steps.secrets.outcome == 'success' }}
         run: infra/k8s/demo.sh smoke
+
+      # Deletes one pod and prints Kubernetes bringing it back. Push and pull request runs use catalog.
+      - name: "Self-healing: delete a pod and watch Kubernetes bring it back"
+        if: ${{ !cancelled() && steps.secrets.outcome == 'success' }}
+        env:
+          SERVICE: ${{ inputs.service || 'catalog' }}
+        run: infra/k8s/demo.sh heal "$SERVICE"
 
       - name: Summary
         if: ${{ !cancelled() }}

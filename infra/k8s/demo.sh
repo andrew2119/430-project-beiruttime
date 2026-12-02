@@ -3,6 +3,7 @@
 #
 #   infra/k8s/demo.sh up     build the images, start the cluster, migrate, deploy, smoke check, summary
 #   infra/k8s/demo.sh down   delete the cluster and everything in it
+#   infra/k8s/demo.sh heal [service]   delete that service's pod (default catalog; web too) and watch it come back
 #
 # up reuses a cluster that already exists, with its Secrets and database data; run down first for
 # a fresh start. A hosted runner always starts without one.
@@ -837,6 +838,129 @@ step_smoke() {
   [ ${#failures[@]} -eq 0 ] || fail "${#failures[@]} smoke check(s) failed"
 }
 
+# Self-healing: delete one pod and watch Kubernetes bring it back, then lose a site pod while two serve.
+# Needs the deployed site (up). Every wait is bounded; only a pod that is not back in time fails the step.
+HEAL_BOUND=240
+POD_STATE_JQ='def state: if .metadata.deletionTimestamp then "Terminating"
+    elif .status.phase == "Running" then (if any(.status.conditions[]?; .type == "Ready" and .status == "True") then "Ready" else "Running" end)
+    elif ((.status.containerStatuses // []) | length) == 0 and (any(.status.conditions[]?; .type == "PodScheduled" and .status == "True") | not) then "Pending"
+    else "ContainerCreating" end;'
+
+heal_pods() { k get pods -l "$NAME_LABEL=$1,$COMPONENT_LABEL in (service,site)" -o json; }
+
+# One line per pod: "<name> <state>", sorted by name.
+heal_states() { heal_pods "$1" | jq -r "$POD_STATE_JQ"' [.items[] | "\(.metadata.name) \(state)"] | sort | .[]'; }
+
+# Deployments of the services and the site that are not at their wanted number of ready pods.
+heal_unready() {
+  k get deployments -l "$COMPONENT_LABEL in (service,site)" -o json \
+    | jq -r '.items[] | select((.status.readyReplicas // 0) != .spec.replicas) | .metadata.name'
+}
+
+heal_count() { k get deployments -l "$COMPONENT_LABEL in (service,site)" -o json | jq -r '.items | length'; }
+
+# Runs on every exit once Act 2 has scaled web to 2: stops the request loop and puts web back to one pod,
+# so a failed or timed-out step never leaves a laptop cluster at two site pods with a curl loop running.
+HEAL_STOP='' HEAL_LOOPER=''
+heal_cleanup() {
+  local status=$?
+  trap - EXIT
+  [ -z "$HEAL_STOP" ] || touch "$HEAL_STOP"
+  [ -z "$HEAL_LOOPER" ] || wait "$HEAL_LOOPER" 2>/dev/null || true
+  echo 'Putting web back to 1 pod.'
+  k scale deployment/web --replicas=1 >/dev/null 2>&1 || true
+  exit "$status"
+}
+
+step_heal() {
+  local service=${1:-catalog} pod='' fresh='' states line started deleted_at ready_at seconds total ok
+  local deadline stop="$WORK/heal-stop" log="$WORK/heal-requests.txt" looper='' count
+  contains "$service" "${SERVICES[@]}" web || fail "unknown service '$service'; choose one of: ${SERVICES[*]} web"
+  : >"$WORK/heal.tsv"
+
+  group "Act 1: delete the $service pod and watch Kubernetes bring it back"
+  [ -z "$(heal_unready)" ] || fail "the site is not fully ready before the test: $(heal_unready | paste -sd ' ' -)"
+  pod=$(heal_states "$service" | awk '$2 == "Ready" { print $1; exit }')
+  [ -n "$pod" ] || fail "no ready $service pod to delete"
+  deleted_at=$(date -u +%H:%M:%S)
+  started=$SECONDS
+  echo "$deleted_at  deleting pod $pod"
+  k delete pod "$pod" --wait=false
+  deadline=$((SECONDS + HEAL_BOUND))
+  while :; do
+    states=$(heal_states "$service")
+    while IFS= read -r line; do
+      [ -n "$line" ] && echo "$(date -u +%H:%M:%S)  $line"
+    done <<<"$states"
+    fresh=$(awk -v old="$pod" '$1 != old && $2 == "Ready" { print $1; exit }' <<<"$states")
+    [ -z "$fresh" ] || break
+    [ "$SECONDS" -lt "$deadline" ] || fail "$service did not come back: no new pod was ready ${HEAL_BOUND} s after deleting $pod"
+    sleep 1
+  done
+  seconds=$((SECONDS - started))
+  ready_at=$(date -u +%H:%M:%S)
+  while [ -n "$(heal_unready)" ]; do
+    [ "$SECONDS" -lt "$deadline" ] || fail "not every deployment was ready again ${HEAL_BOUND} s after deleting $pod: $(heal_unready | paste -sd ' ' -)"
+    sleep 1
+  done
+  echo "All $(heal_count) deployments ready (the nine services and the site)."
+  echo "$service came back in $seconds seconds (new pod $fresh)."
+  printf '%s\t%s\t%s\t%s\t%s\n' "$service" "$deleted_at" "$ready_at" "$seconds" 'not measured' >>"$WORK/heal.tsv"
+  endgroup
+
+  group 'Act 2: two site pods, one deleted while the home page is requested twice a second'
+  HEAL_STOP=$stop
+  trap heal_cleanup EXIT
+  k scale deployment/web --replicas=2
+  k rollout status deployment/web --timeout=180s
+  pod=$(heal_states web | awk '$2 == "Ready" { print $1; exit }')
+  [ -n "$pod" ] || fail 'no ready web pod to delete'
+  rm -f "$stop"
+  : >"$log"
+  (
+    while [ ! -e "$stop" ]; do
+      curl --silent --output /dev/null --write-out '%{http_code}\n' --max-time 3 "$SITE/en" >>"$log" || true
+      sleep 0.5
+    done
+  ) &
+  looper=$!
+  HEAL_LOOPER=$looper
+  sleep 3
+  deleted_at=$(date -u +%H:%M:%S)
+  started=$SECONDS
+  echo "$deleted_at  deleting web pod $pod"
+  k delete pod "$pod" --wait=false
+  deadline=$((SECONDS + HEAL_BOUND))
+  while :; do
+    states=$(heal_states web)
+    while IFS= read -r line; do
+      [ -n "$line" ] && echo "$(date -u +%H:%M:%S)  $line"
+    done <<<"$states"
+    count=$(awk -v old="$pod" '$1 != old && $2 == "Ready" { n++ } END { print n + 0 }' <<<"$states")
+    if [ "$count" -ge 2 ] && ! grep -q "^$pod " <<<"$states"; then break; fi
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      touch "$stop"; wait "$looper" || true
+      fail "web did not come back to two ready pods ${HEAL_BOUND} s after deleting $pod"
+    fi
+    sleep 1
+  done
+  seconds=$((SECONDS - started))
+  ready_at=$(date -u +%H:%M:%S)
+  sleep 2
+  touch "$stop"
+  wait "$looper" || true
+  total=$(wc -l <"$log" | tr -d ' ')
+  ok=$(grep -c '^200$' "$log" || true)
+  echo "$ok of $total requests answered while the web pod was deleted and replaced ($seconds seconds)."
+  printf '%s\t%s\t%s\t%s\t%s\n' 'web (two pods)' "$deleted_at" "$ready_at" "$seconds" "$ok of $total" >>"$WORK/heal.tsv"
+  trap - EXIT
+  HEAL_LOOPER=''
+  k scale deployment/web --replicas=1
+  k rollout status deployment/web --timeout=180s
+  echo 'web scaled back to 1.'
+  endgroup
+}
+
 step_summary() {
   local built head commit image id revision
   built=$(git rev-parse HEAD)
@@ -896,6 +1020,14 @@ $(kubectl --context "$CONTEXT" version -o json 2>/dev/null | jq -r '.serverVersi
       END { printf "\nMost disk the run used at once: %.1f GiB; still in use at the end: %.1f GiB.\n",
             (first - low) / 1048576, (first - last) / 1048576 }' "$WORK/disk.tsv"
   fi
+  if [ -s "$WORK/heal.tsv" ]; then
+    echo
+    echo '### Self-healing'
+    echo
+    echo '| Service | Deleted at (UTC) | Ready again at (UTC) | Seconds | Requests answered |'
+    echo '| --- | --- | --- | --- | --- |'
+    awk -F '\t' '{ printf "| %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5 }' "$WORK/heal.tsv"
+  fi
   if [ -s "$WORK/smoke.txt" ]; then
     echo
     echo '### Smoke check'
@@ -944,5 +1076,6 @@ step_up() {
 
 case "${1:-}" in
   check | tools | images | cluster | secrets | migrate | deploy | smoke | summary | diagnose | up | down) "step_$1" ;;
-  *) sed -n '2,14p' "$0" >&2; exit 2 ;;
+  heal) step_heal "${2:-catalog}" ;;
+  *) sed -n '2,16p' "$0" >&2; exit 2 ;;
 esac
