@@ -55,8 +55,11 @@ def address(name):
 
 
 def identity_for(app):
+    # The services page loads the directory, the business's own entry and the customer's choice together,
+    # so a call that finds all four places taken waits up to half its deadline in line instead of being turned away.
     if not hasattr(app.state, 'l11_identity'):
-        app.state.l11_identity = DependencyClient('identity', address('identity'), timeout=0.5, concurrency=4)
+        app.state.l11_identity = DependencyClient('identity', address('identity'), timeout=0.5, concurrency=4,
+                                                  queue_limit=32, queue_wait=0.25)
     return app.state.l11_identity
 
 

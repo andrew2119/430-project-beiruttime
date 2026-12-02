@@ -127,11 +127,11 @@ function Editor({owner,initial,onDenied,onReferenceChange,onOpenDraft}:{owner:st
   function change<K extends keyof DraftInput>(key:K,value:DraftInput[K]){if(draftMemoryEpoch()!==generation)return;setForm(prior=>({...prior,[key]:value}));setSaved(false);setDirty(true);}
   function resume(draft:RequestDraft){if(draftMemoryEpoch()!==generation)return;setId(draft.id);setRevision(draft.revision);setSubmittedRequestId(draft.submitted_request_id??null);setForm(fromServer(owner,draft).form);setDirty(false);setSaved(false);setError(null);op.current=null;onReferenceChange(draft.id);}
   async function reload(){if(!id||draftMemoryEpoch()!==generation)return;setBusy(true);try{const current=await readPrivateDrafts(()=>draftApi.get(id),onDenied);if(alive.current&&draftMemoryEpoch()===generation)resume(current);}catch(reason){if(alive.current&&draftMemoryEpoch()===generation)setError(reason);}finally{if(alive.current&&draftMemoryEpoch()===generation)setBusy(false);}}
-  const persist=useCallback(async():Promise<RequestDraft|null>=>{
+  const persist=useCallback(async(next?:DraftInput):Promise<RequestDraft|null>=>{
     if(draftMemoryEpoch()!==generation||submissionPending||submittedRequestId)return null;
     setBusy(true);setError(null);setSaved(false);
-    op.current??={form:structuredClone(form),id,revision,key:crypto.randomUUID()};
-    remember({owner,form,id,revision,dirty,pending:op.current},generation);
+    op.current??={form:structuredClone(next??form),id,revision,key:crypto.randomUUID()};
+    remember({owner,form:next??form,id,revision,dirty:dirty||!!next,pending:op.current},generation);
     try{
       const value=await draftApi.save(op.current.form,op.current.id,op.current.revision,op.current.key);
       if(!alive.current||draftMemoryEpoch()!==generation)return null;
@@ -141,6 +141,19 @@ function Editor({owner,initial,onDenied,onReferenceChange,onOpenDraft}:{owner:st
     }catch(reason){if(privateAccessDenied(reason)&&alive.current&&draftMemoryEpoch()===generation){onDenied();return null;}if(alive.current&&draftMemoryEpoch()===generation){setError(reason);const unknown=!(reason instanceof ApiError)||reason.status>=500;setUncertain(unknown);if(!unknown){op.current=null;remember({owner,form,id,revision,dirty,pending:null},generation);}}return null;}
     finally{if(alive.current&&draftMemoryEpoch()===generation)setBusy(false);}
   },[owner,form,id,revision,dirty,generation,cache,submissionPending,submittedRequestId,onDenied,onReferenceChange]);
+  // The design was saved again after this draft took it: bring the same draft, and so its consent, onto the design as last saved.
+  async function takeCurrentDesign(){
+    if(!form.configuration_id||draftMemoryEpoch()!==generation||submissionPending||submittedRequestId)return;
+    setBusy(true);setError(null);setSaved(false);
+    const current=await readPrivateDrafts(()=>draftApi.currentConfiguration(form.configuration_id!),onDenied).catch((reason:unknown)=>{
+      if(alive.current&&draftMemoryEpoch()===generation){if(!privateAccessDenied(reason))setError(reason);setBusy(false);}
+      return null;
+    });
+    if(!current||!alive.current||draftMemoryEpoch()!==generation)return;
+    const next:DraftInput={...form,kind:'customization',brand_id:current.brand_id,configuration_id:current.configuration_id,configuration_revision:current.configuration_revision,options:current.options};
+    setForm(next);setDirty(true);
+    await persist(next);
+  }
   const businesses=[...new Map((catalogue.data?.pages.flatMap(page=>page.data?.items??[])??[]).map(business=>[business.id,business])).values()];
   const directoryUnavailable=!!catalogue.error||!catalogue.data?.pages.length||catalogue.data.pages.some(page=>page.status!=='available');
   const options=optionItems(readiness.data?.options,locale);
@@ -160,7 +173,7 @@ function Editor({owner,initial,onDenied,onReferenceChange,onOpenDraft}:{owner:st
     :[{who:t.stepYou,text:t.stepDraftService},{who:t.stepYou,text:t.stepService}];
   return <PageLayout className="request-page"><PageHeader lead={t.eyebrow} title={t.title} count={t.intro}/>
   <div className="request-grid"><div><Card><form className="request-form" method="post" autoComplete="off" onSubmit={event=>{event.preventDefault();void persist();}}><fieldset className="request-submission-fence" aria-label={t.title} disabled={busy||uncertain||submissionPending||!!submittedRequestId||!!readiness.data?.draft.submitted_request_id}>
-    {form.configuration_id&&<div className="request-notice"><strong>{t.configuration}</strong><p>{t.configurationHelp}</p>{boundReadiness?.status==='unavailable'&&<p role="status">{t.configurationUnavailable}</p>}{boundReadiness?.data?.selection_summary.some(selection=>!selection.current)&&<p role="status">{t.configurationChanged}</p>}<ButtonLink raised variant="outline" href={`/${locale}/customize?configuration=${encodeURIComponent(form.configuration_id)}`}>{t.openOptions}</ButtonLink><Button raised type="button" variant="outline" disabled={busy||uncertain} onClick={()=>{change('configuration_id',null);change('configuration_revision',null);change('options',{});}}>{t.detachConfiguration}</Button></div>}
+    {form.configuration_id&&<div className="request-notice"><strong>{t.configuration}</strong><p>{t.configurationHelp}</p>{boundReadiness?.status==='unavailable'&&(boundReadiness.code==='stale_configuration'?<><p role="status">{t.configurationBehind}</p><Button raised type="button" disabled={busy||uncertain} onClick={()=>void takeCurrentDesign()}>{t.useCurrentDesign}</Button></>:<p role="status">{t.configurationUnavailable}</p>)}{boundReadiness?.data?.selection_summary.some(selection=>!selection.current)&&<p role="status">{t.configurationChanged}</p>}<ButtonLink raised variant="outline" href={`/${locale}/customize?configuration=${encodeURIComponent(form.configuration_id)}`}>{t.openOptions}</ButtonLink><Button raised type="button" variant="outline" disabled={busy||uncertain} onClick={()=>{change('configuration_id',null);change('configuration_revision',null);change('options',{});}}>{t.detachConfiguration}</Button></div>}
     <div><span>{t.kind}</span><input type="hidden" name="kind" value={form.kind}/><Segmented label={t.kind} value={form.kind} locale={locale} options={[{value:'customization',label:t.customization,icon:<Palette/>},{value:'service',label:t.service,icon:<Wrench/>}]} onValueChange={value=>{if(!busy&&!uncertain)change('kind',value as DraftInput['kind']);}}/></div>
     <input type="hidden" name="brand_id" value={form.brand_id??''}/><Select label={t.brand} messages={selectMessages(locale)} value={form.brand_id??''} disabled={busy||uncertain||!!form.configuration_id} options={[{value:'',label:t.chooseBrand},...(form.brand_id&&!businesses.some(b=>b.id===form.brand_id)?[{value:form.brand_id,label:t.savedBusiness}]:[]),...businesses.map(b=>({value:b.id,label:hasBusinessNote(b.name)?businessLabel(b.name,locale):b.name+(b.sample_content?' - '+t.sample:'')}))]} onValueChange={value=>{change('brand_id',value||null);change('options',{});}}/>
     {directoryUnavailable&&<div className="request-notice"><p>{t.brandUnavailable}</p><Button raised type="button" variant="outline" disabled={catalogue.isFetching} onClick={()=>void catalogue.refetch()}>{t.directoryReload}</Button></div>}

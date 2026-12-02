@@ -47,10 +47,13 @@ def log_publication_failure(request, status, code=None):
 
 
 def clients(app):
+    # A page opens several reads together (every request card reads its decision and readiness at once),
+    # so a call that finds all four places taken waits briefly in line instead of being turned away.
     if not hasattr(app.state, "catalog_clients"):
         app.state.catalog_clients = {
             name: DependencyClient(
-                name, os.getenv(f"BT_{name.upper().replace('-', '_')}_URL", os.getenv(f"{name.upper().replace('-', '_')}_URL", f"http://{name}:8000")), timeout=2.5, concurrency=4
+                name, os.getenv(f"BT_{name.upper().replace('-', '_')}_URL", os.getenv(f"{name.upper().replace('-', '_')}_URL", f"http://{name}:8000")), timeout=2.5, concurrency=4,
+                queue_limit=64, queue_wait=1.0,
             )
             for name in ("identity", "pricing", "orders", "auction", "communications", "trust", "service-operations", "eligibility")
         }
@@ -65,6 +68,20 @@ async def manage_clients(app, stop):
         await asyncio.gather(*(client.aclose() for client in owned.values()))
 
 
+async def shared(app, key, call):
+    """Identical reads in flight together share one call to the peer, so a page that opens many cards
+    at once asks Identity once for what is the same question. Nothing is kept after the answer, and
+    nothing is retried: a caller that arrives later asks again."""
+    flights = getattr(app.state, "catalog_flights", None)
+    if flights is None:
+        flights = app.state.catalog_flights = {}
+    flight = flights.get(key)
+    if flight is None:
+        flight = flights[key] = asyncio.ensure_future(call())
+        flight.add_done_callback(lambda _: flights.pop(key, None))
+    return await asyncio.shield(flight)
+
+
 async def principal(request):
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer ") or len(auth) > 8192:
@@ -75,12 +92,12 @@ async def principal(request):
             selected = str(UUID(selected))
         except ValueError:
             raise PublicError("invalid_organization", "Choose a valid organization.", status=422) from None
-        response = await clients(request.app)["identity"].request(
+        response = await shared(request.app, ("identity", "principal", auth, selected), lambda: clients(request.app)["identity"].request(
             "GET",
             "/internal/v1/principal",
             params={"organization_id": selected},
             headers={"Authorization": auth, "X-Request-ID": request.state.request_id},
-        )
+        ))
         observe_publication_upstream(request, "identity", response)
         if isinstance(response, Unavailable):
             result = response
@@ -201,16 +218,17 @@ async def upstream(request, dependency, method, path, *, absent_route_unavailabl
     # that human is preparing an authorized organization's listing.
     if dependency != "pricing" and request.query_params.get("organization_id"):
         kwargs.setdefault("params", {"organization_id": request.query_params["organization_id"]})
-    result = await clients(request.app)[dependency].request(
-        method,
-        path,
-        headers={
-            "Authorization": request.headers.get("Authorization", ""),
-            "X-Request-ID": request.state.request_id,
-            **kwargs.pop("headers", {}),
-        },
-        **kwargs,
-    )
+    headers = {
+        "Authorization": request.headers.get("Authorization", ""),
+        "X-Request-ID": request.state.request_id,
+        **kwargs.pop("headers", {}),
+    }
+    ask = lambda: clients(request.app)[dependency].request(method, path, headers=headers, **kwargs)
+    if dependency == "identity" and method == "GET":
+        key = ("identity", path, headers["Authorization"], tuple(sorted((kwargs.get("params") or {}).items())))
+        result = await shared(request.app, key, ask)
+    else:
+        result = await ask()
     observe_publication_upstream(request, dependency, result)
     if isinstance(result, Unavailable):
         raise PublicError(
