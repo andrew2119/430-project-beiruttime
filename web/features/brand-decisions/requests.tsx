@@ -55,7 +55,7 @@ function DecisionCard({request,organization}:{request:BrandRequest;organization:
  // The service may turn a read away for a moment while many requests load at once: both reads are asked again by themselves.
  const currentFailed=!!current.error&&!(current.error instanceof ApiError&&current.error.status<500);
  const readyFailed=!!ready.error&&!(ready.error instanceof ApiError&&ready.error.status<500)||ready.data?.status==='unavailable';
- useReask(currentFailed&&!current.isFetching,current.refetch,request.id+':'+request.revision);const askReady=useReask(readyFailed&&!ready.isFetching,ready.refetch,request.id+':'+request.revision);
+ useReask(currentFailed,current.isFetching,current.refetch,request.id+':'+request.revision);const askReady=useReask(readyFailed,ready.isFetching,ready.refetch,request.id+':'+request.revision);
  const refresh=()=>{void current.refetch();void ready.refetch();};
  async function decide(decision:'approve'|'reject'){
   if(!readyBindings&&!operation.current)return;setBusy(true);setError(null);
