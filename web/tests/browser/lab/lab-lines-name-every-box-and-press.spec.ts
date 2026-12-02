@@ -44,7 +44,7 @@ function pageText(){
    if(name==='node_modules')continue;
    const path=join(dir,name);
    if(statSync(path).isDirectory())walk(path);
-   else if(/\.(json|ts|tsx)$/.test(name)&&!path.endsWith('/lab/tour.ts'))parts.push(readFileSync(path,'utf8'));
+   else if(/\.(json|ts|tsx)$/.test(name)&&!path.includes('/features/lab/'))parts.push(readFileSync(path,'utf8'));
   }
  };
  for(const root of roots)walk(root);

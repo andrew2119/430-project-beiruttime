@@ -38,9 +38,17 @@ export type LabStep = {
   path: string;
   /** Opens the tour's own order instead, once the tour has one, as this business sees it. */
   tourOrder?: { organization: string };
+  /** What is happening here and why the business needs it, in plain words. */
+  happening?: Bilingual;
+  /** The exact label of the ONE button to press on the page, as the page shows it in that language.
+   * A step that is only looking has none. */
+  press?: Bilingual;
   /** What ticks the step green. */
   done: DoneSignal;
 };
+
+/** A group of steps under one plain heading, with one short line on why the business needs it. */
+export type LabChapter = { id: string; title: Bilingual; why: Bilingual; stepIds: string[] };
 
 /** One screen state on the review list, one click away. */
 export type ReviewItem = {
