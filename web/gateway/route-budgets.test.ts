@@ -50,6 +50,7 @@ it.each([
   ['GET', '/v1/seller/listings/test-record/media', 9700],
   ['GET', '/v1/seller/listings', 17700],
   ['POST', '/v1/seller/listings', 32200],
+  ['POST', '/v1/demo-runs/test-record/watches', 206200],
   ['GET', '/v1/seller/listings/test-record', 8700],
   ['PUT', '/v1/seller/listings/test-record', 29700],
   ['POST', '/v1/seller/listings/test-record/media', 49700],
