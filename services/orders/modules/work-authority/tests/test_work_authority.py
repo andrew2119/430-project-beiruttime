@@ -480,10 +480,11 @@ async def test_jobs_page_lists_this_business_newest_first(orders):
     )
     rows = second.json()["items"]
     assert [row["id"] for row in rows] == [str(items[1]["order"])] and second.json()["next_cursor"] is None
-    assert rows[0] | {"created_at": None, "cursor": None} == {
+    assert rows[0]["hold_kind"] == "loss" and rows[0]["held_since"]
+    assert rows[0] | {"created_at": None, "cursor": None, "held_since": None} == {
         "id": str(items[1]["order"]), "watch_id": str(items[1]["watch"]), "order_kind": "service_job",
         "payment_state": "pending", "custody": True, "held": True, "created_at": None, "cursor": None,
-        "request_id": rows[0]["request_id"], "custody_receipt_id": rows[0]["custody_receipt_id"],
+        "hold_kind": "loss", "held_since": None, "request_id": rows[0]["request_id"], "custody_receipt_id": rows[0]["custody_receipt_id"],
     }
     assert rows[0]["custody_receipt_id"] == str(await orders.owner.fetchval(
         "SELECT id FROM l08_intake WHERE order_id=$1 ORDER BY revision DESC LIMIT 1", items[1]["order"]))

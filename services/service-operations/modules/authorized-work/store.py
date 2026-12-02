@@ -264,12 +264,16 @@ class Store:
             page = await asyncio.wait_for(self.provider.jobs(organization, limit, cursor), 2)
             items = [{'id': str(UUID(item['id'])), 'watch_id': str(UUID(item['watch_id'])),
                       'order_kind': item['order_kind'], 'payment_state': item['payment_state'], 'custody': item['custody'], 'held': item['held'],
+                      'hold_kind': item.get('hold_kind'), 'held_since': item.get('held_since'),
                       'created_at': datetime.fromisoformat(item['created_at']).isoformat(),
                       **{name: str(UUID(item[name])) for name in ('request_id', 'custody_receipt_id') if item.get(name)}} for item in page['items']]
             following = page['next_cursor']
             if (len(items) > limit or not (following is None or isinstance(following, str))
                     or any(type(item['order_kind']) is not str or item['payment_state'] not in PAYMENT or type(item['custody']) is not bool
-                           or type(item['held']) is not bool for item in items)):
+                           or type(item['held']) is not bool
+                           or item['hold_kind'] not in (None, 'consent_withdrawn', 'loss', 'damage', 'material_change')
+                           or (item['held_since'] is not None and datetime.fromisoformat(item['held_since']) is None)
+                           for item in items)):
                 raise ValueError('shape')
             rows = await self.read('fetch', '''SELECT subject_id FROM l19_authorized_work_jobs
                 WHERE organization_id=$1 AND paused AND subject_id=ANY($2::uuid[])''', organization, [item['id'] for item in items])
