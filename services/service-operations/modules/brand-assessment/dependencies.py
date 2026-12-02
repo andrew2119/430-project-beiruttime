@@ -32,7 +32,8 @@ def address(name):
 
 def clients(app):
     if not hasattr(app.state, 'l17_clients'):
-        app.state.l17_clients = {name: DependencyClient(name, address(name), timeout=1.2, concurrency=4)
+        app.state.l17_clients = {name: DependencyClient(name, address(name), timeout=1.2, concurrency=4,
+                                 queue_limit=32, queue_wait=0.5)
                                  for name in ('identity', 'catalog', 'service-operations')}
         # Orders answers its work-authority list within its own two-second deadline, so the call is allowed exactly that long.
         app.state.l17_clients['orders'] = DependencyClient('orders', address('orders'), timeout=2, concurrency=4)
