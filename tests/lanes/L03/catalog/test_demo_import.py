@@ -281,6 +281,17 @@ def test_sample_keys_run_from_one_to_ninety_nine_with_two_digits():
             CreateDraft.model_validate({"demo_key": key})
 
 
+def test_a_story_runs_own_sample_keys_are_accepted_as_a_demo_key():
+    """The Lab's story run asks for its four watches under its own name in front of the shared sample key, and
+    the create-listing request must take them (the demo's 503 on Start the story came from refusing them)."""
+    for key in ("run-0a1b2c3d-DEMO-WATCH-08", "run-9f8e7d6c-DEMO-WATCH-11"):
+        assert CreateDraft.model_validate({"demo_key": key}).demo_key == key
+    for key in ("run-0a1b2c3-DEMO-WATCH-08", "run-0A1B2C3D-DEMO-WATCH-08", "run-0a1b2c3d-DEMO-WATCH-00",
+                "run-0a1b2c3d-DEMO-WATCH-100", "xrun-0a1b2c3d-DEMO-WATCH-08", "run-0a1b2c3d-demo-watch-08"):
+        with pytest.raises(ValidationError):
+            CreateDraft.model_validate({"demo_key": key})
+
+
 async def test_demo_import_publishes_an_offer_only_listing(api, tmp_path, monkeypatch):
     demo_stock(api, tmp_path, monkeypatch, [demo_item(7, sale_mode="offer", price_minor=230000)])
     result = await demo_seed()(None)
