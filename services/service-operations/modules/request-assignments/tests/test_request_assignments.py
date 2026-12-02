@@ -238,7 +238,6 @@ async def test_stale_or_unlinked_requests_are_refused_before_anything_is_kept(br
 @pytest_asyncio.fixture
 async def crowded(database_access, monkeypatch):
     """The service as deployed: its own clients, with the same limits, whose peers answer after a short delay."""
-    import bt_bulkheads
     await db.migrate(database_access.owner_url, MODULES)
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     monkeypatch.setenv('BT_SERVICE_AUTH_PRIVATE_KEY', key.private_bytes(
@@ -246,7 +245,6 @@ async def crowded(database_access, monkeypatch):
     world = World(key.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode())
     handlers = {'identity': world.identity, 'catalog': world.catalog}
-    real = bt_bulkheads.DependencyClient
 
     def peer(name):
         async def answer(request):
@@ -254,9 +252,17 @@ async def crowded(database_access, monkeypatch):
             return handlers[name](request)
         return httpx.MockTransport(answer)
 
-    # Only the network is replaced: timeout, concurrency and waiting are the service's own.
-    monkeypatch.setattr(bt_bulkheads, 'DependencyClient',
-                        lambda name, base_url, **options: real(name, base_url, transport=peer(name), **options))
+    # Only the network is replaced: the service builds its own clients (its own timeout, places and waiting),
+    # and whatever it opens towards Identity or Catalog reaches the delayed stand-ins instead.
+    opened = httpx.AsyncClient
+
+    def reach(*args, **options):
+        for name in handlers:
+            if f'//{name}:' in str(options.get('base_url', '')):
+                options['transport'] = peer(name)
+        return opened(*args, **options)
+
+    monkeypatch.setattr(httpx, 'AsyncClient', reach)
     app = create_app(Settings(database_url=database_access.runtime_url, modules_path=MODULES,
                               service_name='service-operations'))
     app.state.pool = await db.create_pool(database_access.runtime_url)
