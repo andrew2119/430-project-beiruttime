@@ -1161,3 +1161,87 @@ async def test_changing_the_operator_setting_ends_every_link_session_of_the_old_
     # The account's ordinary sign-in is untouched, and a fresh sample link enters under the new values.
     assert await principal(client, ordinary) == 200
     assert (await enter(client, 'buyer', key)).status_code == 200
+
+
+# A fresh story run: its own set of sample people, made at the kit key's request and entered by the
+# same sample sign-in. Nothing earlier is touched, and two runs share nothing.
+RUN_SET = r'^run-[0-9a-f]{8}$'
+RUN_ROLES = ('buyer', 'seller', 'rival', 'staff')
+
+
+async def start_run(client, key):
+    response = await client.post('/v1/demo-entry/runs', json={'key': key})
+    client.cookies.clear()
+    return response
+
+
+async def run_state(app):
+    """Every account row, application and membership as they stand, so a run can show it changed none of them."""
+    async with app.state.pool.acquire() as tx:
+        return {table: sorted(map(dict, await tx.fetch(f'SELECT * FROM {table} ORDER BY 1')), key=repr)
+                for table in ('identity_accounts', 'identity_private_applications', 'l02_memberships', 'identity_access_grants')}
+
+
+@pytest.mark.asyncio
+async def test_two_runs_each_start_the_story_from_its_beginning_and_touch_nothing_else(environment, sample, monkeypatch):
+    import re
+    app, client = environment
+    earlier = await seeded(app, sample, 'seller')
+    key, _ = switch_on(monkeypatch)
+    before = await run_state(app)
+    first, second = await start_run(client, key), await start_run(client, key)
+    assert first.status_code == second.status_code == 201, (first.text, second.text)
+    sets = [first.json()['set'], second.json()['set']]
+    assert all(re.fullmatch(RUN_SET, name) for name in sets) and sets[0] != sets[1]
+    # The answer names the set and nothing else: no key, no password, no account id.
+    assert set(first.json()) == {'set'}
+    entered = {}
+    for name in sets:
+        for role in RUN_ROLES:
+            response = await enter(client, role, key, sample_set=name)
+            assert response.status_code == 200, (name, role, response.text)
+            assert await principal(client, response) == 200
+            entered[name, role] = response.json()['account']['id']
+    # Eight people, none shared, none the earlier set's.
+    assert len(set(entered.values())) == 8 and str(earlier.account_id) not in entered.values()
+    after = await run_state(app)
+    # The story's start: no seller of either run has applied, and no earlier row was changed or removed.
+    assert after['identity_private_applications'] == before['identity_private_applications'] == []
+    for table, rows in before.items():
+        assert all(row in after[table] for row in rows), table
+    # Starting again makes a third, and still leaves the first two as they were.
+    third = await start_run(client, key)
+    assert third.status_code == 201 and third.json()['set'] not in sets
+    for name in sets:
+        assert (await enter(client, 'seller', key, sample_set=name)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_run_is_made_only_with_the_right_key_and_only_while_the_switch_is_on(environment, sample, monkeypatch):
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    before = await run_state(app)
+    assert (await start_run(client, secrets.token_urlsafe(32))).status_code == 401
+    assert (await client.post('/v1/demo-entry/runs', json={'key': key, 'set': 'demo'})).status_code == 422
+    assert await run_state(app) == before
+    switch_off(monkeypatch)
+    assert (await start_run(client, key)).status_code == 404
+    assert await run_state(app) == before
+    # A set that was never made is no sample person: entry names only runs this site made.
+    switch_on(monkeypatch, key=key)
+    assert (await enter(client, 'buyer', key, sample_set='run-0badc0de')).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_each_run_signs_in_on_a_budget_of_its_own(environment, sample, monkeypatch):
+    """The demo answers repeated sign-ins for one set and role with "Too many attempts"; a fresh run starts clean."""
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    for _round in range(2):
+        name = (await start_run(client, key)).json()['set']
+        for _try in range(demo_entry_role_budget()):
+            assert (await enter(client, 'buyer', key, sample_set=name)).status_code == 200
+
+
+def demo_entry_role_budget():
+    return 20
