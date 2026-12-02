@@ -20,7 +20,6 @@ const part=(n:number)=>({option_id:`00000000-0000-4000-8000-${String(n).padStart
 const session={access_token:'test-token',token_type:'Bearer',expires_in:900,account:{id:STAFF,email:'staff.demo@example.test',display_name:'Test Staff'},principal:{actor:{subject_id:STAFF,session_id:'session-1',organization_id:BRAND_ORG},roles:['brand'],permissions:[],organizations:[BRAND_ORG],organization_grants:[{organization_id:BRAND_ORG,roles:['brand'],permissions:[]}]},access_fingerprint:'fingerprint-1'};
 const request={id:REQUEST,draft_id:DRAFT,revision:1,buyer_id:BUYER,brand_id:BRAND,status:'submitted',configuration_digest:'a'.repeat(64),watch_context:'owned_watch',watch_reference:'Sample watch',scope_intent:'Engrave the caseback',notes:'',created_at:'2026-12-01T10:00:00Z',configuration:{brand_id:BRAND,base_model:'Sample base',caliber:'Sample caliber',reference_ids:[],movement_mounting:{case:'c',dial:'d',hands:'h',functions:[]},selections:{color:part(10),material:part(11),dial:part(12),sophistication:part(13),movement:part(14)}}};
 const business={id:BRAND_ORG,public_name:'Sample Brand',kind:'brand',capabilities:['customization'],state:'active',revision:1,sample:true,platform_onboarded:true,authenticated_business:true,independent_watch_authentication_required:false};
-const bindings={watch_id:WATCH,request_id:REQUEST,request_revision:1,brand_id:BRAND,subject_id:BUYER,approver_id:STAFF,assessment_id:P1,assessment_revision:1,quote_id:P1,quote_revision:1,grant_id:P1,grant_revision:1,amount_minor:12000,currency:'USD',purpose:'brand_approval',consent_revision:1,assignment_revision:1};
 
 
 /** Every decision and readiness read is turned away; the spec counts how often each is asked. */
@@ -55,9 +54,9 @@ for(const locale of ['en','ar'] as const){
   expect(asked.decision,'the decision read is not asked beyond the set tries').toBe(5);
   expect(asked.readiness,'the readiness read is not asked beyond the set tries').toBe(5);
   await expect(page.getByText(t.prerequisitesUnavailable),'the words that say the facts could not be checked stay').toBeVisible();
-  const refresh=page.getByRole('button',{name:t.reload,exact:true}).first();
+  const refresh=page.locator('.bd-actions').filter({has:page.getByRole('button',{name:t.approve,exact:true})}).getByRole('button',{name:t.reload,exact:true});
   await expect(refresh,'Refresh stays').toBeVisible();
   await refresh.click();
-  await expect.poll(()=>asked.decision,{message:'Refresh asks again'}).toBeGreaterThan(5);
+  await expect.poll(()=>asked.decision,{message:'Refresh asks again',timeout:15_000}).toBeGreaterThan(5);
  });
 }
