@@ -913,6 +913,7 @@ step_heal() {
   trap heal_cleanup EXIT
   k scale deployment/web --replicas=2
   k rollout status deployment/web --timeout=180s
+  echo 'Test only: failing on purpose with web at 2 pods.'; false
   pod=$(heal_states web | awk '$2 == "Ready" { print $1; exit }')
   [ -n "$pod" ] || fail 'no ready web pod to delete'
   rm -f "$stop"
