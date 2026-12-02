@@ -53,9 +53,9 @@ async def save_design(owner, buyer, brand):
 @pytest_asyncio.fixture
 async def world(database_access, monkeypatch):
     monkeypatch.setenv("BT_ENVIRONMENT", "demo")
-    accounts = {name: demo_seed.account(RUN, name) for name in ("buyer", "rival")}
+    accounts = {item.role: item for item in demo_seed.run_accounts(RUN) if item.role in ("buyer", "rival")}
     tokens = {f"Bearer {name}": account for name, account in accounts.items()}
-    other = demo_seed.account(OTHER, "buyer")
+    other = next(item for item in demo_seed.run_accounts(OTHER) if item.role == "buyer")
     tokens["Bearer other-run"] = other
 
     def identity(request):
