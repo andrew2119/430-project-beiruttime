@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { formatDate, formatDateTime } from '../../../../packages/ui/src/foundation/numbers';
 import { chooseTheme, localePath, PREFERENCES } from '../fixtures/worst-case';
-import { openForReading, PENDING_NOTE, READING_ROUTES, readingText, shownDates } from '../helpers/reading-text';
+import { openForReading, READING_ROUTES, readingText, shownDates } from '../helpers/reading-text';
 
 /**
  * FE-48: every date and time reads in the one shared form with the Beirut label
@@ -17,9 +17,8 @@ const DATE = {
 const AMOUNT = { en: /^-?\d{1,3}(,\d{3})*\.\d{2}$/, ar: /^(\u061c-)?[٠-٩]{1,3}(٬[٠-٩]{3})*٫[٠-٩]{2}$/ } as const;
 
 for (const { locale, theme } of PREFERENCES) {
-  for (const { route, pending } of READING_ROUTES) {
+  for (const { route } of READING_ROUTES) {
     test(`${route || '/'} shows one date form and one money form in ${locale} (${theme})`, async ({ page, context, baseURL }) => {
-      test.fixme(!!pending, PENDING_NOTE);
       await chooseTheme(context, baseURL!, theme);
       await openForReading(page, localePath(locale, route));
       const dates = await shownDates(page);

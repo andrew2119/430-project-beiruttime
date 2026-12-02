@@ -10,7 +10,7 @@ import { componentDocsIssues } from './component-docs.mjs';
 import { acceptedCeilings, anchoredCopies, git as gitAt, mainBases, predates, reviewedRecord, sourcesAt } from './lint-design/anchors.mjs';
 import { acceptedRecord, recordCeilingIssues } from './lint-design/census.mjs';
 import { readRecorded } from './lint-design/index.mjs';
-import { INTERFACE_CHECKS, RATCHET_CHECKS, SEMANTIC_PLUGIN, SEMANTIC_RULES, TOKEN_OWNER, LEGACY_MOTION_OWNER, declaredLayers, inspectSource } from './ui-source.mjs';
+import { INTERFACE_CHECKS, RATCHET_CHECKS, SEMANTIC_PLUGIN, SEMANTIC_RULES, TOKEN_OWNER, LEGACY_MOTION_OWNER, declaredLayers, inspectSource, threeReferences, LAZY_THREE_OWNER } from './ui-source.mjs';
 export { INTERFACE_CHECKS, RATCHET_CHECKS, LONG_TIMES, LAYER_SLOTS, MOTION_OWNER, LEGACY_MOTION_OWNER, LEGACY_MOTION_HASH, cssDeclarations, declaredLayers, inspectSource } from './ui-source.mjs';
 export { metadataIssues, motionTokenMs } from './ui-syntax.mjs';
 
@@ -215,7 +215,7 @@ export async function spacingGateIssues(root = ROOT, gate) {
   const accepted = acceptedCeilings(anchoredCopies(root, gate.SPACING_LEDGER), [check], read, measure)[check];
   return gate.spacingRegressions(current, ledger, accepted);
 }
-export const RULE_COUNT = 94;
+export const RULE_COUNT = 95;
 /** Check both advertised-check directions and reject any unregistered emitted key.
  * This parser is also used by mutation tests, not just by a snapshot of today's law. */
 export function rulebookIssues(law, emitted = []) {
@@ -242,6 +242,12 @@ export function motionRetirementIssues(root = ROOT) {
   if (existsSync(entry) && /@import\s+["'][^"']*\/motion\.css["']/.test(readFileSync(entry, 'utf8'))) problems.push('web/app/globals.css: bt-motion-legacy remove the retired stylesheet import');
   return problems;
 }
+/** A manifest may name three only while every source reference to it is the watch viewer's
+ * lazy load (BT-UI-64, see lazyThree); one other reference fails the manifest with it. */
+export function threeManifestIssues(manifest, root = ROOT) {
+  const stray = sourceFiles(root).flatMap(file => threeReferences(file, readFileSync(join(root, file), 'utf8')).filter(reference => !reference.allowed).map(reference => `${file}:${reference.line}`));
+  return stray.length ? [`${manifest}: bt-runtime-weight three (only a lazy import() inside ${LAZY_THREE_OWNER} may load it; also at ${stray.join(', ')})`] : [];
+}
 export async function run(args = process.argv.slice(2)) {
   if (args.some(arg => !['--report', '--strict'].includes(arg))) throw new Error('Use --report or --strict; the baseline is never regenerated.');
   const current = await measure();
@@ -260,7 +266,10 @@ export async function run(args = process.argv.slice(2)) {
   failures.push(...rulebookIssues(readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8'), Object.values(current).flatMap(entry => Object.keys(entry.counts))));
   for (const file of ['web/package.json', 'packages/ui/package.json']) {
     const manifest = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
-    for (const name of Object.keys(manifest.dependencies ?? {})) if (/^(?:chart\.js|three|gsap|material-symbols)$/.test(name)) failures.push(`${file}: bt-runtime-weight ${name}`);
+    for (const name of Object.keys(manifest.dependencies ?? {})) {
+      if (name === 'three') { failures.push(...threeManifestIssues(file)); continue; }
+      if (/^(?:chart\.js|gsap|material-symbols)$/.test(name)) failures.push(`${file}: bt-runtime-weight ${name}`);
+    }
   }
   if (failures.length) { console.error(failures.join('\n')); return 1; }
   const ceilings = RATCHET_CHECKS.reduce((sum, check) => sum + Object.keys(ratchets.checks?.[check] ?? {}).length, 0);

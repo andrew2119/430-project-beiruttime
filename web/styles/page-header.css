@@ -22,7 +22,6 @@
    ========================================================================== */
 .hx-sys {
   --hx-slop: calc((var(--ds-control-target) - var(--ds-control)) / 2);
-  --hx-seg-slop: calc(var(--hx-slop) + 3px);
   --hx-ring: inset 0 0 0 1px var(--ds-hairline);
   --hx-raise: inset 0 0 0 1px var(--ds-hairline), inset 0 -1px 0 var(--ds-hairline);
 }
@@ -178,38 +177,6 @@
   .hx-sys .ui-select:hover { background-color: color-mix(in oklab, var(--accent) 45%, var(--card)); }
 }
 
-/* Segmented: the compact recipe everywhere in a row. Track 32 (phone 36),
-   thumb 26 (phone 30); each option keeps the full target on a phone by
-   overhanging the track, and the measured thumb is inset by the same amount. */
-.hx-sys .pg-toggle {
-  box-sizing: border-box;
-  block-size: var(--ds-control);
-  flex: 0 0 auto;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--ds-control-radius);
-  box-shadow: var(--hx-ring);
-}
-.hx-sys .pg-toggle .pg-toggle-item {
-  box-sizing: border-box;
-  block-size: calc(var(--ds-control) - 6px + 2 * var(--hx-seg-slop));
-  min-block-size: 0;
-  margin-block: calc(-1 * var(--hx-seg-slop));
-  padding: 0 10px;
-  border: 0;
-  border-block: var(--hx-seg-slop) solid transparent;
-  border-radius: calc(var(--ds-control-radius) - 2px) / calc(var(--ds-control-radius) - 2px + var(--hx-seg-slop));
-  background-clip: padding-box;
-  font-size: var(--ds-control-text);
-}
-.hx-sys .pg-toggle .pg-toggle-item svg { inline-size: 15px; block-size: 15px; }
-:is(.hx-sys) .pg-toggle.pg-seg > .pg-seg-thumb {
-  border-radius: calc(var(--ds-control-radius) - 2px);
-  transform: translate(var(--pg-seg-x), calc(var(--pg-seg-y) + var(--hx-seg-slop)));
-  block-size: calc(var(--pg-seg-h) - 2 * var(--hx-seg-slop));
-}
-.hx-sys .pg-toggle .pg-toggle-item:focus-visible { outline-offset: calc(0px - var(--hx-seg-slop)); }
-
 /* ============================================================================
    Part 3 - the page header (one component, design A "Calm card")
    ========================================================================== */
@@ -231,9 +198,6 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  /* backwards, not both: once it has arrived the header keeps no animation
-     layer (its end state is its natural state). */
-  animation: pg-contentIn var(--ds-motion-overlay) var(--ease-out-soft) backwards;
 }
 .hx-head > .hx-row + .hx-row { margin-block-start: var(--hx-row-gap); }
 .hx-head > .hx-titlerow + .hx-row { margin-block-start: var(--hx-block-gap); }
@@ -390,81 +354,6 @@
   gap: var(--hx-group-gap);
 }
 
-/* Detail navigation as underline tabs on the card's edge, with ONE sliding
-   indicator measured from the active tab. */
-.hx-tabs {
-  position: relative;
-  display: flex;
-  min-inline-size: 0;
-  align-items: stretch;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.hx-tabs::-webkit-scrollbar { display: none; }
-.hx-tab {
-  position: relative;
-  display: inline-flex;
-  block-size: var(--ds-tab-height);
-  min-block-size: 0;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 6px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  font-size: 0.8125rem;
-  font-weight: 550;
-  white-space: nowrap;
-  transition: color var(--ds-motion-fast) var(--ease-standard),
-    background-color var(--ds-motion-fast) var(--ease-standard);
-}
-.hx-tab[aria-selected="true"],
-.hx-tab[aria-current="page"] { color: var(--foreground); font-weight: var(--ds-weight-heavy); }
-.hx-tab svg { inline-size: 16px; block-size: 16px; }
-.hx-tab .hx-tab-count {
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: var(--muted);
-  color: var(--muted-foreground);
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--ds-weight-strong);
-  line-height: 1;
-}
-.hx-tab[aria-selected="true"] .hx-tab-count,
-.hx-tab[aria-current="page"] .hx-tab-count {
-  background: color-mix(in oklab, var(--primary) 12%, transparent);
-  color: var(--primary-ink);
-}
-.hx-tab-dot { inline-size: 6px; block-size: 6px; border-radius: 999px; background: currentColor; }
-.hx-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-@media (hover: hover) and (pointer: fine) {
-  .hx-tab:not([aria-selected="true"]):not([aria-current="page"]):hover {
-    background: color-mix(in oklab, var(--accent) 70%, transparent);
-    color: var(--foreground);
-  }
-}
-.hx-ind {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-start: 0;
-  inline-size: var(--hx-ind-w, 0);
-  block-size: 2px;
-  border-radius: 2px;
-  background: var(--primary-ink);
-  transform: translateX(var(--hx-ind-x, 0));
-  transition: transform var(--ds-motion-popover) var(--ease-settle),
-    inline-size var(--ds-motion-popover) var(--ease-settle);
-  pointer-events: none;
-}
-.hx-tabs[data-tint] .hx-tab[aria-current="page"] {
-  background: color-mix(in oklab, var(--primary) 8%, transparent);
-}
-
 /* Status line under a header (results, sort, active filter chips). */
 .hx-status {
   display: flex;
@@ -541,9 +430,6 @@
 .hx-panel-head span { color: var(--muted-foreground); font-size: 0.6875rem; }
 .hx-panel .pg-form-field { display: grid; gap: 6px; }
 .hx-panel .ui-select { inline-size: 100%; }
-.hx-panel .pg-toggle { inline-size: max-content; max-inline-size: 100%; }
-/* Only-on-a-phone and only-on-desktop pieces (by the header's own width). */
-.hx-phone-only { display: none !important; }
 .hx-pmode { grid-area: pmode; }
 
 /* ---------------------------------------------------------------------------
@@ -596,13 +482,7 @@
     --ds-title-size: 1.25rem;
     --ds-title-line: 24px;
     --hx-slop: calc((var(--ds-control-target) - var(--ds-control)) / 2);
-    --hx-seg-slop: calc(var(--hx-slop) + 3px);
   }
-  .hx-desk-only { display: none !important; }
-  .hx-row.hx-phone-only,
-  .hx-group.hx-phone-only,
-  .hx-pmode.hx-phone-only { display: flex !important; }
-  .pg-chonk.hx-phone-only { display: inline-flex !important; }
   /* Title line: title and icon actions on one 36 px line, the count line under
      them at full width, the page mode as its own full-width line. */
   .hx-head[data-opt] > .hx-titlerow { display: grid; row-gap: 0; }
@@ -658,36 +538,7 @@
   .hx-row.hx-tools-row .hx-search { flex: 1 1 auto; min-inline-size: 7.5rem; }
   /* A phone keeps 16 px text in fields (iOS zooms into anything smaller). */
   .hx-sys .pg-search-field { font-size: 1rem; }
-  .hx-pmode .pg-toggle { inline-size: 100%; }
-  .hx-pmode .pg-toggle .pg-toggle-item { flex: 1 1 0; }
   .hx-head[data-opt="A"] > .hx-navrow { margin-inline: calc(-1 * var(--ds-pad-header-inline)); padding-inline: 4px; }
-  /* Detail tabs: all five side by side, icon over label (like the dock),
-     so the current one is never scrolled out of sight. */
-  .hx-tabs[data-nav] {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    gap: 2px;
-  }
-  .hx-tabs[data-nav] .hx-tab {
-    position: relative;
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    block-size: 52px;
-    min-inline-size: 0;
-    padding: 6px 2px 4px;
-    font-size: 0.6875rem;
-  }
-  .hx-tabs[data-nav] .hx-tab .hx-tab-count {
-    position: absolute;
-    inset-block-start: 4px;
-    inset-inline-start: calc(50% + 6px);
-    min-inline-size: 16px;
-    block-size: 16px;
-    padding: 0 4px;
-    font-size: 0.625rem;
-  }
   /* Text buttons on the status line keep a 44 px target without growing the line. */
   .hx-linkbtn {
     min-block-size: var(--ds-hit-target);
@@ -861,49 +712,6 @@
 .hx-touch-note { color: var(--muted-foreground); font-size: 0.75rem; line-height: 1.45; }
 .hx-h { color: var(--muted-foreground); font-size: 0.6875rem; font-variant-numeric: tabular-nums; font-weight: var(--ds-weight-strong); }
 
-/* Spacing redlines ("Show spacing"): row gaps as tinted bands with their
-   value, header padding as a tinted frame, every control's target dashed. */
-.hx-page {
-  --hx-rl: color-mix(in oklab, var(--color-status-pink) 16%, transparent);
-  --hx-rl-ink: var(--color-status-pink);
-}
-[data-theme="dark"] .hx-page { --hx-rl-ink: color-mix(in oklab, var(--color-status-pink) 70%, var(--foreground)); }
-.hx-page[data-redlines] [data-rl] { position: relative; }
-.hx-page[data-redlines] [data-rl]::before {
-  content: attr(data-rl);
-  position: absolute;
-  z-index: 3;
-  inset-inline: 0;
-  inset-block-start: calc(-1 * var(--rl, 12px));
-  display: grid;
-  block-size: var(--rl, 12px);
-  place-items: center;
-  background: var(--hx-rl);
-  color: var(--hx-rl-ink);
-  font-size: 9px;
-  font-weight: var(--ds-weight-heavy);
-  line-height: 1;
-  pointer-events: none;
-  animation: pg-overlayIn var(--ds-motion-fast) var(--ease-standard) both;
-}
-.hx-page[data-redlines] .hx-head[data-opt="A"]::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  border-color: var(--hx-rl);
-  border-style: solid;
-  border-width: var(--ds-pad-header-block) var(--ds-pad-header-inline);
-  border-radius: inherit;
-  pointer-events: none;
-  animation: pg-overlayIn var(--ds-motion-fast) var(--ease-standard) both;
-}
-.hx-page[data-redlines] .hx-head[data-opt="A"][data-nav]::after { border-block-end-width: 0; }
-.hx-page[data-redlines] .hx-sys :is(.pg-filter-pill, .pg-chonk, .ui-select, .pg-toggle, .pg-search-field) {
-  outline: 1px dashed color-mix(in oklab, var(--hx-rl-ink) 55%, transparent);
-  outline-offset: 0;
-}
-
 @container (max-width: 52rem) {
   .hx-sys-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -922,13 +730,6 @@
 .hx-desk-note { display: none; color: var(--muted-foreground); font-size: 0.75rem; }
 @container (max-width: 30rem) {
   .hx-desk-note { display: block; padding-inline: 4px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hx-head,
-  .hx-page[data-redlines] [data-rl]::before,
-  .hx-page[data-redlines] .hx-head::after { animation: none; }
-  .hx-ind { transition: none; }
 }
 
 /* The design's own rules, above the rebuilt headers. */
@@ -952,9 +753,6 @@
 /* ============================================================================
    Round 5 (2026-09-30): the header on the REAL pages
    ========================================================================== */
-/* Real links as tabs preserve prefetching. */
-a.hx-tab { text-decoration: none; }
-
 /* A page's own control in an action's place, and a page's own Filters popover
    trigger: drawn to the system (32, radius 8, 12 px label, inset hairline). */
 .hx-own,
@@ -1128,7 +926,7 @@ a.hx-tab { text-decoration: none; }
 }
 .hx-tip {
   position: fixed;
-  z-index: 60;
+  z-index: var(--bt-layer-menu);
   max-inline-size: calc(100vw - 16px);
   padding: 6px 10px;
   border-radius: var(--radius-lg);
@@ -1141,19 +939,19 @@ a.hx-tab { text-decoration: none; }
   white-space: nowrap;
   pointer-events: none;
   translate: -50% calc(-100% - 4px);
-  animation: pg-slideUpAndFade var(--ds-motion-fast) var(--ease-out-soft) both;
+  animation: bt-row-in var(--bt-motion-fast) var(--bt-ease-out) both;
 }
 .hx-tip[data-below] { translate: -50% 4px; }
+/* Reduced motion keeps the tip's fade and drops its rise. */
 @media (prefers-reduced-motion: reduce) {
-  .hx-tip { animation: none; }
+  .hx-tip { --bt-motion-kept-animation: var(--bt-motion-fast); animation-name: bt-fade-in; }
 }
 
-/* The phone title line stays ONE line while the title fits. When it does not
-   fit beside the actions at 20 px, "tight" sets it at 18 px with an 8 gap, and
-   "squeeze" also lets the primary label shorten with an ellipsis; a name too
-   long even then ("wrap") takes two lines at 18 px rather than lose its end
-   (header-tips.tsx measures, from natural widths). A detail title (with a
-   cover) keeps its two-line clamp. A primary action's short phone label
+/* The phone title line stays ONE line. The title never
+   wraps; when it does not fit beside the actions at 20 px, "tight" sets it at
+   18 px with an 8 gap, and "squeeze" also lets the primary label shorten with
+   an ellipsis (page-header.tsx measures, from natural widths). A detail title
+   (with a cover) keeps its two-line clamp. A primary action's short phone label
    (`phoneLabel`) replaces its label on a phone. */
 .hx-act-label-phone { display: none; }
 @container hx (max-width: 30rem) {
@@ -1179,13 +977,8 @@ a.hx-tab { text-decoration: none; }
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hx-titlerow[data-fit="wrap"]:not([data-media]) .hx-title {
-    display: -webkit-box;
-    margin-block-end: 0;
-    padding-block-end: 0;
-    overflow-wrap: anywhere;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
 }
+
+/* A segmented row in a page header sits inside the card: no underline, no outdent, the card keeps its bottom space. */
+.hx-head[data-opt="A"][data-nav]:has(> .hx-navrow .bt-segmented) { padding-block-end: var(--bt-pad-header-block); }
+.hx-head[data-opt="A"] > .hx-navrow:has(.bt-segmented) { margin-inline: 0; padding-inline: 0; box-shadow: none; }

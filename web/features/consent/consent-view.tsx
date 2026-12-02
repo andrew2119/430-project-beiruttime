@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Skeleton, State, StatusBadge } from '@beirut-time/ui/foundation';
+import { Button, Card, Skeleton, State, StatusBadge, useMountFocus, formatDate } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import type { ConsentResult, PrivateConsent } from '@contracts/contracts-eligibility/consent';
 import { ApiError } from '@/lib/api/client';
@@ -70,12 +70,12 @@ function ConsentContent({fingerprint,request}:{fingerprint:string;request?:strin
   const current=ask?records.data?.consents.find(record=>record.request_id===ask.request&&record.request_revision===ask.revision):undefined;
   const actions:Action[]=!ask||!records.data?[]:current?(current.status==='active'?[{value:'withdraw',label:t.withdraw,primary:false}]:[]):[{value:'agree',label:t.agree,primary:true},{value:'refuse',label:t.notNow,primary:false}];
   // An answer moves focus to its status, which exists only once the saved answer has been drawn.
-  const focusNext=useRef<string|null>(null);
-  useEffect(()=>{
-    const target=focusNext.current?document.getElementById(focusNext.current):null;
-    if(target){focusNext.current=null;target.focus();}
-  });
-  function settled(status:string) {focusNext.current=status;}
+  // Each answer draws its status afresh under a new key, and that new status takes focus.
+  const [answered,setAnswered]=useState<{target:string;turn:number}|null>(null);
+  const focusAnswer=useMountFocus<HTMLParagraphElement>();
+  function settled(status:string) {setAnswered(last=>({target:status,turn:(last?.turn??0)+1}));}
+  const answerKey=(target:string)=>answered?.target===target?`${target}-${answered.turn}`:target;
+  const answerRef=(target:string)=>answered?.target===target?focusAnswer:undefined;
   async function withdraw(record:PrivateConsent,row?:string) {
     if(pending)return;
     setPending({choice:'withdraw',row});setError(null);
@@ -114,8 +114,7 @@ function ConsentContent({fingerprint,request}:{fingerprint:string;request?:strin
     if(records.error)void records.refetch();
   }
   const [before,after]=t.ask.split('{brand}');
-  const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'Asia/Beirut',numberingSystem:locale==='ar'?'arab':'latn'});
-  const updated=(value:string)=>{const when=new Date(value);return Number.isNaN(when.getTime())?null:t.updatedOn.replace('{date}',date.format(when));};
+  const updated=(value:string)=>{const date=formatDate(value,locale,'');return date?t.updatedOn.replace('{date}',date):null;};
   return <div className="account-grid"><div className="account-stack">
     {!request?<State title={t.noRequestTitle} body={t.noRequestBody}><Link className={textLink} href={`/${locale}/custom-requests`}>{t.openRequests}</Link></State>
     :<Card><h2>{t.askTitle}</h2>
@@ -123,7 +122,7 @@ function ConsentContent({fingerprint,request}:{fingerprint:string;request?:strin
       :<>
         <p>{before}<bdi>{ask.brandName}</bdi>{after}</p>
         <BusinessNote name={ask.brandName}/>
-        {current&&<p id="consent-status" tabIndex={-1} role="status"><StatusBadge tone={tones[current.status]}>{t[current.status]}</StatusBadge> {t[statusBody[current.status]]}</p>}
+        {current&&<p key={answerKey('consent-status')} ref={answerRef('consent-status')} id="consent-status" tabIndex={-1} role="status"><StatusBadge tone={tones[current.status]}>{t[current.status]}</StatusBadge> {t[statusBody[current.status]]}</p>}
         {!current&&records.isPending&&<Skeleton/>}
         {actions.length>0&&<form method="post" className="account-form" onSubmit={submit} aria-busy={!!pending&&!pending.row}>
           {!current&&<label className="account-file">{t.evidence}<input type="file" name="evidence" accept=".txt,text/plain" aria-describedby="consent-proof" disabled={!!pending}/><small id="consent-proof">{t.proofHint}</small></label>}
@@ -135,7 +134,7 @@ function ConsentContent({fingerprint,request}:{fingerprint:string;request?:strin
     {failure&&<State kind="error" title={t.unavailableTitle} body={t.unavailable}><Button raised onClick={retry}>{t.retry}</Button></State>}
     {!records.error&&<Card><h2>{t.saved}</h2>{records.isPending?<Skeleton/>:!records.data?.consents.length?<p>{t.empty}</p>
       :<ul className="consent-records" aria-label={t.saved}>{records.data.consents.map(record=><li key={record.id} className="consent-record">
-        <p id={`consent-${record.id}`} tabIndex={-1}><StatusBadge tone={tones[record.status]}>{t[record.status]}</StatusBadge></p>
+        <p key={answerKey(`consent-${record.id}`)} ref={answerRef(`consent-${record.id}`)} id={`consent-${record.id}`} tabIndex={-1}><StatusBadge tone={tones[record.status]}>{t[record.status]}</StatusBadge></p>
         {updated(record.updated_at)&&<p>{updated(record.updated_at)}</p>}
         <p><Link className={textLink} href={`/${locale}/consent?request=${encodeURIComponent(record.request_id)}`}>{t.openRequest}</Link></p>
         {record.status==='active'&&record.id!==current?.id&&<Choices actions={[{value:'withdraw',label:t.withdraw,primary:false,record}]} busy={pending?.row===record.id?'withdraw':undefined} disabled={!!pending} onWithdraw={chosen=>void withdraw(chosen,chosen.id)}/>}

@@ -277,5 +277,6 @@ async def test_the_service_starts_and_one_worker_runs_all_three_saved_list_passe
 
     monkeypatch.setattr(sys.modules[worker.__module__], 'every', once)
     await worker(SimpleNamespace(state=SimpleNamespace(pool=None, hooks=hooks)), asyncio.Event())
-    assert sorted(ran) == [('communications.saved-searches', 30), ('communications.saved-watches', 20),
-                           ('communications.seller-follows', 20)]
+    # Device alerts ride along; with no sending key here that pass stays off.
+    assert sorted(ran) == [('communications.browser-push', 3600), ('communications.saved-searches', 30),
+                           ('communications.saved-watches', 20), ('communications.seller-follows', 20)]

@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { BadgeCheck, Building2, CreditCard, FileText, Gavel, LifeBuoy, Percent, RotateCcw, ShieldAlert, ShieldCheck, ShoppingBag, Tag, Wrench, type LucideIcon } from 'lucide-react';
-import { Button, ButtonLink, Card, CardHead, Input, State, formatNumber, formatDate } from '@beirut-time/ui/foundation';
-import { HeaderTabs, PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
+import { BadgeCheck, Building2, CreditCard, FileText, Gavel, LifeBuoy, Percent, RotateCcw, ShieldAlert, ShieldCheck, ShoppingBag, Tag, Wrench, BookOpen, ReceiptText, type LucideIcon } from 'lucide-react';
+import { Button, ButtonLink, Card, CardHead, Input, Segmented, State, formatNumber, formatDate } from '@beirut-time/ui/foundation';
+import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { copy } from './copy';
 import { helpMatches, policyGuidance } from './model';
@@ -32,9 +32,9 @@ export default function HelpPolicies() {
   const articles = helpMatches(query).filter(article=>section === 'all' || commercialSections.has(article.id));
   return <PageFrame>
     <PageHeader title={t.title} count={t.intro}
-      tools={<div className="l20-help-search"><Input className="l20-help-field" label={t.search} id="help-search" type="search" placeholder={t.searchHint} value={query} onValueChange={value=>setQuery(value.slice(0,200))}/>
+      tools={<div role="search" aria-label={t.search} className="l20-help-search"><Input className="l20-help-field" label={t.search} id="help-search" enterKeyHint="search" placeholder={t.searchHint} value={query} onValueChange={value=>setQuery(value.slice(0,200))}/>
         {query !== '' && <Button raised variant="outline" onClick={()=>setQuery('')}>{t.clear}</Button>}</div>}
-      tabs={<HeaderTabs label={t.mode} value={section} onChange={setSection} items={[{id:'all',label:t.all},{id:'commercial',label:t.commercial}]}/>}/>
+      tabs={<Segmented label={t.mode} value={section} onValueChange={setSection} locale={locale} options={[{value:'all',label:t.all,icon:<BookOpen/>},{value:'commercial',label:t.commercial,icon:<ReceiptText/>}]}/>}/>
     <PageBody>
       <div className="l20-help-meta">
         <p className="bt-text">{t.version}: <time dateTime={updated}>{formatDate(updated,locale)}</time></p>

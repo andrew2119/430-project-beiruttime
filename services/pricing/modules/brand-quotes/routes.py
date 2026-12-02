@@ -277,6 +277,24 @@ def project(row, decision=None):
     return result
 
 
+def standing_quote(row, binding, now):
+    """The quote already sent for exactly this assessment, while it still stands.
+
+    An unexpired issued quote or an accepted one stands; a lapsed, declined or
+    superseded quote, or one for an earlier assessment, leaves a new quote open.
+    """
+    if row is None:
+        return None
+    snapshot = decoded(row["snapshot"])
+    if any(snapshot.get(key) != binding[key] for key in ("source_id", "source_revision", "assessment_id", "assessment_revision")):
+        return None
+    if row["state"] == "accepted":
+        return {"id": str(row["id"]), "revision": row["revision"], "state": "accepted", "expires_at": None}
+    if row["state"] == "issued" and now < row["expires_at"]:
+        return {"id": str(row["id"]), "revision": row["revision"], "state": "issued", "expires_at": row["expires_at"].isoformat()}
+    return None
+
+
 def access(row, p):
     if row["buyer_id"] == p.actor.subject_id and p.actor.organization_id is None:
         buyer(p)
@@ -482,11 +500,21 @@ def build_router():
         source = await current_source(request, kind, binding)
         if source["organization_id"] != str(org):
             raise AccessDenied("Wrong business")
+        async with request.app.state.pool.acquire() as tx:
+            sent = await tx.fetchrow(
+                "SELECT * FROM l14_assessed_quotes WHERE kind=$1 AND source_id=$2 AND organization_id=$3 AND state IN ('issued','accepted')",
+                kind,
+                source_id,
+                org,
+            )
+            now = await tx.fetchval("SELECT clock_timestamp()")
         return {
             **binding,
             "currency": source["currency"],
             "lines": source["lines"],
             "diagnosis": source["diagnosis"],
+            # Staff reopening a request whose quote was sent see that quote, not a second send.
+            "current_quote": standing_quote(sent, binding, now),
         }
 
     @router.post("", status_code=201)

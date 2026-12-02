@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Button, Card, CardActions, CardHead, Facts, Input, StatusBadge, Textarea, formatUsd } from '@beirut-time/ui/foundation';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
+import { Button, Card, CardActions, CardHead, Facts, Input, StatusBadge, Textarea, formatUsd, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { businessCopy } from './business-copy';
 import { LIMITS, emptyDraft, priceOf, quoteCommand, stageOf, type BusinessRequest, type BusinessSend, type Draft } from './business-quote';
@@ -37,7 +36,7 @@ export function RequestCard({item,viewer,locked,onSend}:{item:BusinessRequest;vi
         {stage === 'quoted' ? <p>{t.sentNote}</p> : quote.assessor_id === viewer && <p>{t.waitSecond}</p>}
         <CardActions main={stage === 'needsApproval' && quote.assessor_id !== viewer
           ? <Button raised disabled={locked} onClick={()=>onSend({kind:'approval',request_id:item.request_id,body:{quote_id:quote.quote_id}})}>{t.approve}</Button> : undefined}>
-          <Button variant="outline" disabled={locked} onClick={()=>setRewriting(true)}>{t.rewrite}</Button>
+          <Button raised variant="outline" disabled={locked} onClick={()=>setRewriting(true)}>{t.rewrite}</Button>
         </CardActions>
       </>}
     </>}
@@ -60,7 +59,7 @@ function QuoteForm({item,locked,onSend,onKeep}:{item:BusinessRequest;locked:bool
     <p className="bt-description">{t.fee}</p>
     {onKeep && <p className="bt-description">{t.replaces}</p>}
     <CardActions main={<Button type="submit" raised disabled={locked || !ready}>{t.sendQuote}</Button>}>
-      {onKeep && <Button variant="outline" disabled={locked} onClick={onKeep}>{t.keep}</Button>}
+      {onKeep && <Button raised variant="outline" disabled={locked} onClick={onKeep}>{t.keep}</Button>}
     </CardActions>
   </form>;
 }

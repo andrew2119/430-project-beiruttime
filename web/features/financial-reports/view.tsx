@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { printCurrent } from './print-current';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ButtonLink, Card, RowSkeleton, Segmented, Select, State, formatNumber, formatDateTime } from '@beirut-time/ui/foundation';
+import { ShieldCheck, Store } from 'lucide-react';
 import { PageFrame as PageLayout, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { usePageRead } from '@/lib/page-speed/read';
@@ -19,7 +20,7 @@ export type ReportScope = {actor_id:string;organization_id:string|null;subject_i
 export default function Receipts({scope,reloadAccess}:{scope:ReportScope|null;reloadAccess:()=>void}) {
   const locale=useLocale(),t=copy[locale],session=useSession();
   const current=scope && session?.access_fingerprint === scope.fingerprint && session.principal.actor.subject_id === scope.actor_id ? scope : null;
-  return <PageLayout><PageHeader title={t.title} lead={t.lead}/><PageBody>{current ? <ScopedReports key={`${current.fingerprint}:${current.organization_id}:${current.subject_id}:${current.revision}`} scope={current} reloadAccess={reloadAccess}/> : <State title={t.scope} body={t.scopeBody}><Button onClick={reloadAccess}>{t.reload}</Button></State>}</PageBody></PageLayout>;
+  return <PageLayout><PageHeader title={t.title} lead={t.lead}/><PageBody>{current ? <ScopedReports key={`${current.fingerprint}:${current.organization_id}:${current.subject_id}:${current.revision}`} scope={current} reloadAccess={reloadAccess}/> : <State title={t.scope} body={t.scopeBody}><Button raised onClick={reloadAccess}>{t.reload}</Button></State>}</PageBody></PageLayout>;
 }
 function ScopedReports({scope,reloadAccess}:{scope:ReportScope;reloadAccess:()=>void}) {
   const locale=useLocale(),t=copy[locale],session=useSession();
@@ -63,23 +64,23 @@ function ScopedReports({scope,reloadAccess}:{scope:ReportScope;reloadAccess:()=>
   function choosePage(value:number) {setPage(value);}
   const selectMessages={placeholder:t.select,filter:t.filter,emptyTitle:t.noOptions,emptyBody:t.noOptionsBody,close:t.close,loading:t.loading,errorTitle:t.unavailable,errorBody:t.unavailableBody,retry:t.retry};
   return <div className="financial-reports">
-    {scope.operator && <Segmented label={t.view} value={view} onValueChange={value=>{setView(value==='operator'?'operator':'seller');setPage(1);setOrder(null);}} options={[{value:'seller',label:t.seller},{value:'operator',label:t.operator}]} locale={locale}/>}
+    {scope.operator && <Segmented label={t.view} value={view} onValueChange={value=>{setView(value==='operator'?'operator':'seller');setPage(1);setOrder(null);}} options={[{value:'seller',label:t.seller,icon:<Store/>},{value:'operator',label:t.operator,icon:<ShieldCheck/>}]} locale={locale}/>}
     <Select label={t.size} value={String(size)} onValueChange={value=>{setSize(Number(value));setPage(1);}} options={[25,50].map(value=>({value:String(value),label:formatNumber(value,locale)}))} messages={selectMessages}/>
-    {order && <Button onClick={()=>{setOrder(null);setPage(1);}}>{t.all}</Button>}
+    {order && <Button raised onClick={()=>{setOrder(null);setPage(1);}}>{t.all}</Button>}
     {read.isPending && <div role="status" aria-label={t.loading}><RowSkeleton/><RowSkeleton/></div>}
-    {state && state!=='ready' && <State kind={state==='pending'?'loading':'error'} title={t[state]} body={t[`${state}Body`]}><Button onClick={()=>state==='stale'?reloadAccess():void read.refetch()}>{state==='stale'?t.reload:t.retry}</Button><ButtonLink href={`/${locale}/inbox`}>{t.support}</ButtonLink></State>}
+    {state && state!=='ready' && <State kind={state==='pending'?'loading':'error'} title={t[state]} body={t[`${state}Body`]}><Button raised onClick={()=>state==='stale'?reloadAccess():void read.refetch()}>{state==='stale'?t.reload:t.retry}</Button><ButtonLink raised href={`/${locale}/inbox`}>{t.support}</ButtonLink></State>}
     {answer && <>
       {read.isFetching && <p role="status">{t.retained}</p>}
       <ReportContent answer={printAnswer??answer} locale={locale} onReceipt={id=>{setOrder(id);setPage(1);}}/>
       <div className="financial-actions">
-        <Button disabled={read.isFetching || printState==='loading'} onClick={()=>void print()}>{t.print}</Button>
-        <Button disabled={read.isFetching || exportState==='loading' || (answer.total_count??0)>1000} onClick={()=>void download()}>{exportState==='loading'?t.loading:t.export}</Button>
-        <Button disabled={read.isFetching} onClick={()=>void read.refetch()}>{t.retry}</Button>
+        <Button raised disabled={read.isFetching || printState==='loading'} onClick={()=>void print()}>{t.print}</Button>
+        <Button raised disabled={read.isFetching || exportState==='loading' || (answer.total_count??0)>1000} onClick={()=>void download()}>{exportState==='loading'?t.loading:t.export}</Button>
+        <Button raised disabled={read.isFetching} onClick={()=>void read.refetch()}>{t.retry}</Button>
       </div>
-      {printState==='unavailable' && <State kind="error" title={t.unavailable} body={t.unavailableBody}><Button onClick={()=>void print()}>{t.retry}</Button></State>}
-      {exportState==='unavailable' && <State kind="error" title={t.unavailable} body={t.unavailableBody}><Button onClick={()=>void download()}>{t.retry}</Button></State>}
+      {printState==='unavailable' && <State kind="error" title={t.unavailable} body={t.unavailableBody}><Button raised onClick={()=>void print()}>{t.retry}</Button></State>}
+      {exportState==='unavailable' && <State kind="error" title={t.unavailable} body={t.unavailableBody}><Button raised onClick={()=>void download()}>{t.retry}</Button></State>}
       {(answer.total_count??0)>1000 && <p>{t.exportLimit}</p>}
-      <nav className="financial-actions" aria-label={t.page}><Button disabled={page===1 || read.isFetching} onClick={()=>choosePage(page-1)}>{t.previous}</Button><span className="bt-number">{t.page} {formatNumber(page,locale)}</span><Button disabled={page*size>=(answer.total_count??0) || read.isFetching} onClick={()=>choosePage(page+1)}>{t.next}</Button></nav>
+      <nav className="financial-actions" aria-label={t.page}><Button raised disabled={page===1 || read.isFetching} onClick={()=>choosePage(page-1)}>{t.previous}</Button><span className="bt-number">{t.page} {formatNumber(page,locale)}</span><Button raised disabled={page*size>=(answer.total_count??0) || read.isFetching} onClick={()=>choosePage(page+1)}>{t.next}</Button></nav>
     </>}
     <p className="financial-reference">{t.reference}: <bdi>{body.operation_id}</bdi></p>
   </div>;
@@ -92,7 +93,7 @@ export function ReportContent({answer,locale,onReceipt}:{answer:Report;locale:'e
     <p>{t.count}: <span className="bt-number">{formatNumber(answer.total_count??0,locale)}</span> · {t.checkpoint}: <bdi className="bt-number">{answer.checkpoint}</bdi></p>
     <Amounts value={answer.totals} t={t} locale={locale}/>
     {answer.items.length===0 && <State title={t.empty} body={t.emptyBody}/>}
-    <div className="financial-receipts">{answer.items.map(row=><Card key={row.order_id}><ReceiptContent row={row} locale={locale}/><Button onClick={()=>onReceipt(row.order_id)}>{t.receipt}</Button></Card>)}</div>
+    <div className="financial-receipts">{answer.items.map(row=><Card key={row.order_id}><ReceiptContent row={row} locale={locale}/><Button raised onClick={()=>onReceipt(row.order_id)}>{t.receipt}</Button></Card>)}</div>
     {answer.trial_balance && <Card><h2>{t.trial}</h2><dl className="financial-amounts">{Object.entries(answer.trial_balance).map(([account,amount])=><div key={account}><dt><bdi>{account}</bdi></dt><dd className="bt-number"><bdi>{dollars(amount,locale)}</bdi></dd></div>)}</dl><p>{t.take}: {answer.take_rate ? <bdi className="bt-number">{dollars(answer.take_rate.numerator,locale)} / {dollars(answer.take_rate.denominator,locale)}</bdi> : t.zero}</p></Card>}
   </div>;
 }

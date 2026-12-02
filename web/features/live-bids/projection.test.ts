@@ -33,6 +33,8 @@ describe('canonical auction projection',()=>{
     expect(secondsRemaining(snapshot.ends_at,clock,60000+1000)).toBe(0);
     expect(secondsRemaining(snapshot.ends_at,clock,60001+1000)).toBe(0);
     expect(secondsRemaining(snapshot.ends_at,{...clock,roundTripMs:1000},1000)).toBe(60);
-    expect(countdown(90061)).toBe('25:01:01');
+    expect(countdown(90061,'en')).toBe('25:01:01');
+    expect(countdown(90061,'ar')).toBe('٢٥:٠١:٠١');
+    expect(countdown(5,'ar')).toBe('٠٠:٠٠:٠٥');
   });
 });

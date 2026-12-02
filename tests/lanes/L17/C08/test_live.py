@@ -191,7 +191,8 @@ async def test_assigned_assessor_is_the_technical_qualification(live):
     refused = await post(client, command())
     assert refused.status_code == 403 and refused.json()['error']['code'] == 'denied'
     providers.assessor = None
-    assert (await post(client, command())).status_code == 403
+    waiting = await post(client, command())
+    assert waiting.status_code == 409 and waiting.json()['error']['code'] == 'awaiting_people'
     no_grant = await post(client, command(), token='records-only')
     assert no_grant.status_code == 403
     providers.assessor = STAFF

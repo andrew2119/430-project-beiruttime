@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createElement, isValidElement, type ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import * as Primitive from '../../packages/ui/node_modules/@radix-ui/react-dialog';
+import { isValidElement, type ReactElement } from 'react';
 import { lockSurfaceScroll } from '../../packages/ui/src/foundation/surface-scroll';
 import { shouldRestoreSurfaceFocus } from '../../packages/ui/src/foundation/surface-focus';
 import { attachToastReach } from '../../packages/ui/src/foundation/toast-reach';
@@ -11,9 +9,9 @@ import { keepToastPress } from '../../packages/ui/src/foundation/surface-context
 import { clearToasts, mountToastOutlet, toast } from '../../packages/ui/src/foundation/toast-store';
 import { Button } from '../../packages/ui/src/foundation/button';
 import { DISMISS_DISTANCE, DISMISS_VELOCITY, inverseRubberBand, rubberBand, shouldDismiss } from '../../packages/ui/src/foundation/drag-math';
-import { closeWindowAddress, isWindowEntry, openWindowAddress, panelIdentity } from '../../packages/ui/src/foundation/dialog';
+import { closeWindowAddress, isWindowEntry, openWindowAddress } from '../../packages/ui/src/foundation/dialog';
 import { createConfirmQuestions } from '../../packages/ui/src/foundation/confirm';
-import { POPOVER_SHEET_PHONE } from '../../packages/ui/src/foundation/popover-sheet';
+import { POPOVER_SHEET_PHONE } from '../../packages/ui/src/foundation/popover';
 import { toast as olderToast } from '../../packages/ui/src/toaster';
 
 const notices = vi.hoisted(()=>Object.assign(vi.fn(),{info:vi.fn(),success:vi.fn(),warning:vi.fn(),error:vi.fn(),loading:vi.fn(),dismiss:vi.fn()}));
@@ -158,21 +156,17 @@ describe('a window has its own address',()=>{
 });
 
 describe('a window keeps its own role and id',()=>{
-  const panel = (identity:ReturnType<typeof panelIdentity>)=>renderToStaticMarkup(createElement(Primitive.Root,{open:true},createElement(Primitive.Content,{forceMount:true,'aria-describedby':undefined,...identity},createElement(Primitive.Title,null,'Edit name'))));
-  it('stays a dialog with the id its trigger points at when the caller names neither',()=>{
-    const markup = panel(panelIdentity());
-    expect(markup).toContain('role="dialog"');
-    expect(markup).toMatch(/ id="[^"]+"/);
+  const read = (path:string)=>readFileSync(new URL(path,import.meta.url),'utf8');
+  it('stays a dialog with the id its trigger points at unless the caller names them',()=>{
+    const frame = read('../../packages/ui/src/foundation/dialog.tsx');
+    expect(frame).toContain("<Primitive.Content forceMount ref={attach} role={role ?? 'dialog'} id={id ?? state.contentId} ");
+    const content = frame.split('\n').filter(line=>line.includes('<Primitive.Content '));
+    expect(content).toHaveLength(1);
+    expect(content[0]).not.toMatch(/role=\{role\}|id=\{id\}/);
   });
-  it('takes a named role and id',()=>{
-    const markup = panel(panelIdentity('alertdialog','bt-question'));
-    expect(markup).toContain('role="alertdialog"');
-    expect(markup).toContain('id="bt-question"');
-  });
-  it('every window form passes its role and id through that rule',()=>{
-    const frame = readFileSync(new URL('../../packages/ui/src/foundation/dialog.tsx',import.meta.url),'utf8');
-    expect(frame).toContain('<Primitive.Content forceMount ref={attach} {...panelIdentity(role,id)} ');
-    expect(frame).not.toMatch(/role=\{role\}|id=\{id\}/);
+  it('every trigger points at the window it opens',()=>{
+    for (const path of ['../../packages/ui/src/foundation/dialog.tsx','../../packages/ui/src/dialog.tsx'])
+      expect(read(path)).toMatch(/<Primitive\.Trigger[^>]*aria-controls=\{state\.contentId\}/);
   });
 });
 describe('the confirm window answers every question once',()=>{
@@ -430,9 +424,9 @@ describe('surface styles',()=>{
   });
   it('draws the grab handle on a bottom sheet only, never on a side drawer or a window',()=>{
     const frame = readFileSync(new URL('../../packages/ui/src/foundation/dialog.tsx',import.meta.url),'utf8');
-    expect(frame).toContain(`{form && form !== 'end' && <span className="bt-sheet-handle"`);
-    const hidden = ':where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: none; }';
-    const shown = ':where(.bt-surface-panel[data-form="responsive"], .bt-surface-panel[data-form="phone"]) > :where(.bt-sheet-handle) { display: block; }';
+    expect(frame).toContain(`{form && form !== 'start' && form !== 'end' && <span className="bt-sheet-handle"`);
+    const hidden = ':where(.bt-surface-panel[data-form="responsive"] > .bt-sheet-handle, .bt-surface-panel[data-form="phone"] > .bt-sheet-handle) { display: none; }';
+    const shown = ':where(.bt-surface-panel[data-form="responsive"] > .bt-sheet-handle, .bt-surface-panel[data-form="phone"] > .bt-sheet-handle) { display: block; }';
     const phone = css.indexOf('@media (max-width: 640px) {\n    :where(.bt-surface-stage[data-form="responsive"]');
     expect(css.indexOf(hidden)).toBeGreaterThan(-1);
     expect(phone).toBeGreaterThan(css.indexOf(hidden));

@@ -5,19 +5,16 @@ import { ApiError } from "@/lib/api/client";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "@/features/identity/session";
 import {
-  Input,
   Skeleton,
-  BidiReference,
   Checkbox,
-  Textarea,
 } from "@beirut-time/ui";
-import { Button, ButtonLink, Card, formatDateTime, formatMoney } from "@beirut-time/ui/foundation";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
-import { HeaderTabs } from '@beirut-time/ui';
+import { Button, ButtonLink, Card, formatDateTime, formatMoney, Input, Segmented, Textarea, Figure, Verbatim, formatNumber } from "@beirut-time/ui/foundation";
+import { ArrowDown, ArrowRight, ArrowUp, ClipboardList, Images, Save, Send, ShieldCheck, Watch } from "lucide-react";
 import { PageHeader, PageLayout } from "@/shell/page-header";
 import { Select } from '@beirut-time/ui';
 import { normalizeDigits } from "@beirut-time/i18n";
 import { useLocale } from "@/shell/locale-context";
+import { BackControl } from "@/shell/foundation/back";
 import { useAccessContext } from "@/shell/access-context";
 import type {
   Listing,
@@ -147,6 +144,8 @@ function DraftEditor({
   const pendingSave = useRef<{ signature: string; key: string } | null>(null);
   const [retainedFile, setRetainedFile] = useState<{file: File; kind: "public_photo" | "private_document"} | null>(null);
   const pendingUpload = useRef(new RetainedUpload());
+  const photoInput = useRef<HTMLInputElement>(null);
+  const documentInput = useRef<HTMLInputElement>(null);
   const [uploadUncertain, setUploadUncertain] = useState(false);
   const [uploadNeedsReview, setUploadNeedsReview] = useState(false);
   const media = useQuery({
@@ -315,11 +314,12 @@ function DraftEditor({
       <PageHeader
         title={`${form.brand || t.newListing} ${form.model}`}
         media={<span className="hx-cover" aria-hidden="true"><Watch /></span>}
-        lead={<ButtonLink raised variant="outline" size="sm" href={scopedHref(`/${locale}/seller/listings`, organization)}><ArrowLeft className="le-directional" aria-hidden="true" />{t.listings}</ButtonLink>}
-        count={<span className="le-inline"><Status row={current} t={t} /><span>{t.revision} <BidiReference>{current.revision}</BidiReference></span>{current.is_demo && <span>{t.demo}</span>}</span>}
+        lead={<BackControl locale={locale} href={scopedHref(`/${locale}/seller/listings`, organization)} place={t.listings} />}
+        count={<span className="le-inline"><Status row={current} t={t} /><span>{t.revision} <Figure>{formatNumber(current.revision,locale)}</Figure></span>{current.is_demo && <span>{t.demo}</span>}</span>}
         actions={[{id:"save",label:busy ? t.working : current.status==='published'?t.saveRevision:t.save,phoneLabel:t.saveShort,icon:Save,primary:true,busy,disabled:uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3),onSelect:() => void run(save)}]}
         status={<span role="status">{dirty ? t.unsaved : notice || (current.status==='published'?t.published:t.saved)}</span>}
-        nav={<HeaderTabs value={String(step)} onChange={value => setStep(Number(value))} items={labels.map((label, i) => ({id:String(i),label,icon:[ClipboardList,ShieldCheck,Images,Send][i]}))} label={t.newListing} />}
+        nav={<Segmented semantics="tabs" label={t.newListing} locale={locale === "ar" ? "ar" : "en"} value={String(step)} onValueChange={value => setStep(Number(value))}
+          options={labels.map((label, i) => {const Icon = [ClipboardList, ShieldCheck, Images, Send][i]; return {value: String(i), label, icon: <Icon className={Icon === Send ? "bt-directional" : undefined} />, id: `listing-step-tab-${i}`, controls: "listing-step-panel"};})} />}
       />
       {!organization &&
         session &&
@@ -339,7 +339,7 @@ function DraftEditor({
       {saveNeedsReview && <Card><div role="status"><p>{t.saveReview}</p><Button raised disabled={busy || uploadUncertain} onClick={() => void run(async () => {
         const latest = await listingApi.read(id);
         if (alive.current) setReviewedVersion(latest);
-      })}>{t.reviewCurrent}</Button>{reviewedVersion && <><p>{t.revision} <BidiReference>{reviewedVersion.revision}</BidiReference></p><CurrentFacts facts={reviewedVersion.facts} t={t} /><Button raised disabled={busy || uploadUncertain} onClick={() => {
+      })}>{t.reviewCurrent}</Button>{reviewedVersion && <><p>{t.revision} <Figure>{formatNumber(reviewedVersion.revision,locale)}</Figure></p><CurrentFacts facts={reviewedVersion.facts} t={t} locale={locale} /><Button raised disabled={busy || uploadUncertain} onClick={() => {
         setRow(reviewedVersion); pendingSave.current = null; setEditUncertain(false);
         setSaveNeedsReview(false); setReviewedVersion(null); setQuote(null); setError(null);
       }}>{t.keepChanges}</Button></>}</div></Card>}
@@ -368,9 +368,9 @@ function DraftEditor({
           </ButtonLink>
         </div>
       )}
-      {current.status==='published'&&<section className="le-panel"><label>{t.revisionReason}<Input value={editReason} maxLength={200} disabled={busy||editUncertain||!!editHistory.data?.pending_operation_id} onChange={event=>setEditReason(event.target.value)}/></label><p>{t.revisionFence}</p>{editHistory.data?.pending_operation_id&&<Button raised disabled={busy} onClick={()=>void run(async()=>{const result=await listingApi.resumeEdit(editHistory.data!.pending_operation_id!);if(result.status==='succeeded'){setRow(result.listing);setFacts(result.listing.facts);setPrice(result.listing.facts.price_minor===null?'':String(result.listing.facts.price_minor/100));setDirty(false);setEditUncertain(false);setNotice(t.revisionSaved);}else if(result.status==='denied'){pendingSave.current=null;setEditUncertain(false);setError(new ApiError(409,'listing_frozen',''));}await editHistory.refetch();})}>{t.reconcileRevision}</Button>}{editUncertain&&<p role="status">{t.revisionOutcomePending}</p>}</section>}
+      {current.status==='published'&&<section className="le-panel"><Input label={t.revisionReason} value={editReason} maxLength={200} disabled={busy||editUncertain||!!editHistory.data?.pending_operation_id} onValueChange={setEditReason}/><p>{t.revisionFence}</p>{editHistory.data?.pending_operation_id&&<Button raised disabled={busy} onClick={()=>void run(async()=>{const result=await listingApi.resumeEdit(editHistory.data!.pending_operation_id!);if(result.status==='succeeded'){setRow(result.listing);setFacts(result.listing.facts);setPrice(result.listing.facts.price_minor===null?'':String(result.listing.facts.price_minor/100));setDirty(false);setEditUncertain(false);setNotice(t.revisionSaved);}else if(result.status==='denied'){pendingSave.current=null;setEditUncertain(false);setError(new ApiError(409,'listing_frozen',''));}await editHistory.refetch();})}>{t.reconcileRevision}</Button>}{editUncertain&&<p role="status">{t.revisionOutcomePending}</p>}</section>}
       <div className="le-editor-layout">
-        <div key={step} className="le-editor-main pg-detail-arrive">
+        <div key={step} id="listing-step-panel" role="tabpanel" aria-labelledby={`listing-step-tab-${step}`} className="le-editor-main pg-detail-arrive">
           {step === 0 && (
             <section className="le-panel">
               <h2>{t.facts}</h2>
@@ -378,50 +378,45 @@ function DraftEditor({
                 <div className="le-form-grid">
                   {(["brand", "model", "reference", "location"] as const).map(
                     (name) => (
-                      <label key={name}>
-                        {t[name]}
-                        <Input
-                          value={form[name]}
-                          maxLength={name === "brand" ? 100 : 160}
-                          onChange={(e) => field(name, e.target.value)}
-                        />
-                      </label>
+                      <Input
+                        key={name}
+                        label={t[name]}
+                        identifier={name === "reference"}
+                        value={form[name]}
+                        maxLength={name === "brand" ? 100 : 160}
+                        onValueChange={(value) => field(name, value)}
+                      />
                     ),
                   )}
-                  <label>
-                    {t.year}
-                    <Input
-                      inputMode="numeric"
-                      value={form.year ?? ""}
-                      onChange={(e) => {
-                        const text = normalizeDigits(e.target.value);
-                        if (/^\d{0,4}$/.test(text))
-                          field("year", text ? Number(text) : null);
-                      }}
-                    />
-                  </label>
-                  <label>
-                    {t.price}
-                    <Input
-                      inputMode="decimal"
-                      dir="ltr"
-                      value={price}
-                      onChange={(e) => {
-                        setPrice(e.target.value);
-                        field("price_minor", parseMinor(e.target.value));
-                      }}
-                      aria-invalid={price !== "" && form.price_minor === null}
-                    />
-                  </label>
-                  <label className="le-full">
-                    {t.condition}
-                    <Textarea
-                      rows={4}
-                      maxLength={2000}
-                      value={form.condition}
-                      onChange={(e) => field("condition", e.target.value)}
-                    />
-                  </label>
+                  <Input
+                    label={t.year}
+                    inputMode="numeric"
+                    value={form.year == null ? "" : String(form.year)}
+                    onValueChange={(value) => {
+                      const text = normalizeDigits(value);
+                      if (/^\d{0,4}$/.test(text))
+                        field("year", text ? Number(text) : null);
+                    }}
+                  />
+                  <Input
+                    label={t.price}
+                    inputMode="decimal"
+                    dir="ltr"
+                    value={price}
+                    error={price !== "" && form.price_minor === null ? t.priceInvalid : undefined}
+                    onValueChange={(value) => {
+                      setPrice(value);
+                      field("price_minor", parseMinor(value));
+                    }}
+                  />
+                  <Textarea
+                    className="le-full"
+                    label={t.condition}
+                    rows={4}
+                    maxLength={2000}
+                    value={form.condition}
+                    onValueChange={(value) => field("condition", value)}
+                  />
                   <label>
                     {t.saleMode}
                     <Select value={form.sale_mode} aria-label={t.saleMode} disabled={!editable || current.published_at != null || busy || uploadUncertain} onValueChange={value => field("sale_mode", value as WatchFacts["sale_mode"])} options={(["fixed_price", "auction", "offer"] as const).map(mode => ({value:mode,label:t[mode]}))} />
@@ -432,19 +427,18 @@ function DraftEditor({
                   {(
                     ["case", "dial", "crystal", "bracelet", "movement"] as const
                   ).map((component) => (
-                    <label key={component}>
-                      {t[component]}
-                      <Input
-                        maxLength={1000}
-                        value={form.component_wear[component] ?? ""}
-                        onChange={(e) =>
-                          field("component_wear", {
-                            ...form.component_wear,
-                            [component]: e.target.value,
-                          })
-                        }
-                      />
-                    </label>
+                    <Input
+                      key={component}
+                      label={t[component]}
+                      maxLength={1000}
+                      value={form.component_wear[component] ?? ""}
+                      onValueChange={(value) =>
+                        field("component_wear", {
+                          ...form.component_wear,
+                          [component]: value,
+                        })
+                      }
+                    />
                   ))}
                 </div>
                 <h3>{t.included}</h3>
@@ -515,54 +509,43 @@ function DraftEditor({
                       {form.modifications.map((item, index) => (
                         <section className="le-component" key={index}>
                           <div className="le-form-grid">
-                            <label>
-                              {t.component}
-                              <Input
-                                maxLength={100}
-                                value={item.component}
-                                onChange={(e) =>
-                                  modify(index, "component", e.target.value)
-                                }
-                              />
-                            </label>
+                            <Input
+                              label={t.component}
+                              maxLength={100}
+                              value={item.component}
+                              onValueChange={(value) =>
+                                modify(index, "component", value)
+                              }
+                            />
                             <label>
                               {t.provenance}
                               <Select aria-label={t.provenance} disabled={!factsEditable || busy} value={item.provenance} onValueChange={value => modify(index, "provenance", value)} options={(["genuine", "aftermarket", "reworked", "unknown"] as const).map(kind => ({value:kind,label:t[kind]}))} />
                             </label>
-                            <label>
-                              {t.modifier}
-                              <Input
-                                maxLength={160}
-                                value={item.modifier}
-                                onChange={(e) =>
-                                  modify(index, "modifier", e.target.value)
-                                }
-                              />
-                            </label>
-                            <label>
-                              {t.warranty}
-                              <Input
-                                maxLength={160}
-                                value={item.warranty_issuer}
-                                onChange={(e) =>
-                                  modify(
-                                    index,
-                                    "warranty_issuer",
-                                    e.target.value,
-                                  )
-                                }
-                              />
-                            </label>
-                            <label className="le-full">
-                              {t.notes}
-                              <Textarea
-                                value={item.notes}
-                                maxLength={1000}
-                                onChange={(e) =>
-                                  modify(index, "notes", e.target.value)
-                                }
-                              />
-                            </label>
+                            <Input
+                              label={t.modifier}
+                              maxLength={160}
+                              value={item.modifier}
+                              onValueChange={(value) =>
+                                modify(index, "modifier", value)
+                              }
+                            />
+                            <Input
+                              label={t.warranty}
+                              maxLength={160}
+                              value={item.warranty_issuer}
+                              onValueChange={(value) =>
+                                modify(index, "warranty_issuer", value)
+                              }
+                            />
+                            <Textarea
+                              className="le-full"
+                              label={t.notes}
+                              maxLength={1000}
+                              value={item.notes}
+                              onValueChange={(value) =>
+                                modify(index, "notes", value)
+                              }
+                            />
                           </div>
                           <Button raised
                             variant="outline"
@@ -612,7 +595,7 @@ function DraftEditor({
                 setPrice(latest.facts.price_minor === null ? "" : String(latest.facts.price_minor / 100));
                 setDirty(false); setQuote(null); setUploadNeedsReview(false);
               })}>{t.reviewCurrent}</Button></div></Card>}
-              {retainedFile && !uploadNeedsReview && <Card><div role="status"><p>{editable ? t.retainedFile : t.uploadFrozen} <BidiReference>{retainedFile.file.name}</BidiReference></p>{editable && <Button raised disabled={busy || (!uploadUncertain && retainedFile.kind === "public_photo" && !safe)} onClick={() => void fileUpload(retainedFile.file, retainedFile.kind)}>{t.retry}</Button>}{!uploadUncertain && <Button raised variant="outline" disabled={busy} onClick={() => setRetainedFile(null)}>{t.discardFile}</Button>}</div></Card>}
+              {retainedFile && !uploadNeedsReview && <Card><div role="status"><p>{editable ? t.retainedFile : t.uploadFrozen} <Verbatim>{retainedFile.file.name}</Verbatim></p>{editable && <Button raised disabled={busy || (!uploadUncertain && retainedFile.kind === "public_photo" && !safe)} onClick={() => void fileUpload(retainedFile.file, retainedFile.kind)}>{t.retry}</Button>}{!uploadUncertain && <Button raised variant="outline" disabled={busy} onClick={() => setRetainedFile(null)}>{t.discardFile}</Button>}</div></Card>}
               <section className="le-panel">
                 <h2>{t.publicPhotos}</h2>
                 <p>{t.photoHint}</p>
@@ -622,9 +605,11 @@ function DraftEditor({
                   >
                   {t.photoSafety}
                 </Checkbox>
-                <label className={`le-upload ${!safe ? "le-disabled" : ""}`}>
-                  {t.addPhoto}
+                <div className="le-upload">
                   <input
+                    ref={photoInput}
+                    className="bt-sr-only"
+                    tabIndex={-1}
                     aria-label={t.addPhoto}
                     type="file"
                     accept="image/jpeg,image/png"
@@ -634,7 +619,15 @@ function DraftEditor({
                       e.target.value = "";
                     }}
                   />
-                </label>
+                  <Button
+                    raised
+                    variant="outline"
+                    disabled={!editable || busy || uploadUncertain || uploadNeedsReview || !safe}
+                    onClick={() => photoInput.current?.click()}
+                  >
+                    {t.addPhoto}
+                  </Button>
+                </div>
                 <div className="le-photo-grid">
                   {current.photo_ids.map((asset, index) => (
                     <article key={asset} className="le-photo-item">
@@ -708,9 +701,11 @@ function DraftEditor({
               <section className="le-panel">
                 <h2>{t.privateDocuments}</h2>
                 <p>{t.documentHint}</p>
-                <label className="le-upload">
-                  {t.addDocument}
+                <div className="le-upload">
                   <input
+                    ref={documentInput}
+                    className="bt-sr-only"
+                    tabIndex={-1}
                     type="file"
                     aria-label={t.addDocument}
                     accept="image/jpeg,image/png,application/pdf"
@@ -720,7 +715,15 @@ function DraftEditor({
                       e.target.value = "";
                     }}
                   />
-                </label>
+                  <Button
+                    raised
+                    variant="outline"
+                    disabled={!editable || busy || uploadUncertain || uploadNeedsReview}
+                    onClick={() => documentInput.current?.click()}
+                  >
+                    {t.addDocument}
+                  </Button>
+                </div>
                 {media.error && (
                   <Failure
                     error={media.error}
@@ -736,7 +739,7 @@ function DraftEditor({
                       <li key={asset.id}>
                         <span>
                           {t.privateDocuments} {index + 1}{" "}
-                          <BidiReference>{asset.mime}</BidiReference>
+                          <Verbatim>{asset.mime}</Verbatim>
                         </span>
                         <Button raised
                           variant="outline"
@@ -784,9 +787,9 @@ function DraftEditor({
                 <div>
                   <dt>{t.price}</dt>
                   <dd>
-                    <BidiReference>
+                    <Figure>
                       {form.price_minor ? money(form.price_minor) : t.notSet}
-                    </BidiReference>
+                    </Figure>
                   </dd>
                 </div>
                 <div>
@@ -823,22 +826,22 @@ function DraftEditor({
                 <div className="le-fee">
                   <p>
                     {t.sellerFee}:{" "}
-                    <BidiReference>
+                    <Figure>
                       {typeof quote.seller_commission_minor === "number"
                         ? money(quote.seller_commission_minor)
                         : t.notSet}
-                    </BidiReference>
+                    </Figure>
                   </p>
                   <p>
                     {t.buyerFee}:{" "}
-                    <BidiReference>
+                    <Figure>
                       {typeof quote.buyer_fee_minor === "number"
                         ? money(quote.buyer_fee_minor)
                         : t.notSet}
-                    </BidiReference>
+                    </Figure>
                   </p>
                   <small>
-                    <BidiReference>{quote.schedule_id}</BidiReference>
+                    <Verbatim>{quote.schedule_id}</Verbatim>
                   </small>
                 </div>
               )}
@@ -856,7 +859,7 @@ function DraftEditor({
                   }
                   onClick={() => void run(publish)}
                 >
-                  <Send aria-hidden="true" />{busy ? t.publishing : t.publish}
+                  <Send className="bt-directional" aria-hidden="true" />{busy ? t.publishing : t.publish}
                 </Button>
               </div>
             </section>
@@ -884,12 +887,12 @@ function DraftEditor({
                 {form.model}
               </h2>
               <p>
-                <BidiReference>{form.reference || t.notSet}</BidiReference>
+                <Verbatim>{form.reference || t.notSet}</Verbatim>
               </p>
               <strong>
-                <BidiReference>
+                <Figure>
                   {form.price_minor ? money(form.price_minor) : t.notSet}
-                </BidiReference>
+                </Figure>
               </strong>
               <p>{form.location}</p>
               <Status row={current} t={t} />
@@ -898,7 +901,7 @@ function DraftEditor({
           <p className="le-aside-note">{t.emptyBody}</p>
         </aside>
       </div>
-      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <BidiReference>{entry.revision}</BidiReference></strong><p>{entry.reason}</p><p>{t.actor} <BidiReference>{entry.actor_id}</BidiReference> · <time dateTime={entry.created_at}>{formatDateTime(entry.created_at,locale,t.notSet)}</time></p><p>{t.price}: <BidiReference>{entry.before_facts.price_minor===null?t.notSet:money(entry.before_facts.price_minor)}</BidiReference><ArrowRight className="le-directional" aria-hidden="true" /><BidiReference>{entry.after_facts.price_minor===null?t.notSet:money(entry.after_facts.price_minor)}</BidiReference></p></li>)}</ul></Card>}
+      {current.status==='published'&&<Card className="le-history"><h2>{t.revisionHistory}</h2><p>{t.historyBody}</p>{editHistory.isPending&&<Skeleton label={t.loading}/>} {editHistory.error&&<Failure error={editHistory.error} t={t} locale={locale} retry={()=>void editHistory.refetch()}/>} {editHistory.data?.items.length===0&&<p>{t.noRevisions}</p>}<ul>{editHistory.data?.items.map(entry=><li key={entry.revision}><strong>{t.revision} <Figure>{formatNumber(entry.revision,locale)}</Figure></strong><p>{entry.reason}</p><p>{t.actor} <Verbatim>{entry.actor_id}</Verbatim> · <time dateTime={entry.created_at}>{formatDateTime(entry.created_at,locale,t.notSet)}</time></p><p>{t.price}: <Figure>{entry.before_facts.price_minor===null?t.notSet:money(entry.before_facts.price_minor)}</Figure><ArrowRight className="bt-directional" size={16} aria-hidden="true" /><Figure>{entry.after_facts.price_minor===null?t.notSet:money(entry.after_facts.price_minor)}</Figure></p></li>)}</ul></Card>}
       <footer className="le-editor-footer">
         <Button raised
           variant="outline"
@@ -909,7 +912,7 @@ function DraftEditor({
               ?.scrollTo({ top: 0, behavior: "instant" });
           }}
         >
-          {labels[(step + 1) % 4]}<ArrowRight className="le-directional" aria-hidden="true" />
+          {labels[(step + 1) % 4]}<ArrowRight className="bt-directional" size={16} aria-hidden="true" />
         </Button>
         <Button raised
           disabled={busy || uploadUncertain || !dirty || (!factsEditable&&!editUncertain) || (current.status==='published'&&editReason.trim().length<3)}

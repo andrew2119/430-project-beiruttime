@@ -3,6 +3,7 @@ import { normalizeDigits } from '@beirut-time/i18n';
 import { useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Button, ButtonLink, Card, Checkbox, Input, Segmented, Select, State, Skeleton, formatNumber } from '@beirut-time/ui/foundation';
+import { Ruler } from 'lucide-react';
 import { PageFrame, PageHeader, PageBody } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useSession, useSessionState } from '@/features/identity/session';
@@ -16,7 +17,7 @@ import './styles.css';
 
 function SupportLink() {
   const locale=useLocale();
-  return <ButtonLink href={`/${locale}/inbox`} variant="outline">{copy[locale].support}</ButtonLink>;
+  return <ButtonLink raised href={`/${locale}/inbox`} variant="outline">{copy[locale].support}</ButtonLink>;
 }
 
 type Binding={record:string;organization:string};
@@ -63,10 +64,10 @@ export function RecordForm({binding,access,onPending}:{binding:Binding;access:st
     finally{busy.current=false;}
   }
   if(query.isPending)return <div role="status" aria-label={t.loading}><Skeleton size="card"/></div>;
-  if(status==='denied')return <State kind="error" title={t.denied} body={t.deniedBody}><Button onClick={()=>{setStatus('idle');setResult(null);void query.refetch();}}>{t.refresh}</Button><SupportLink/></State>;
+  if(status==='denied')return <State kind="error" title={t.denied} body={t.deniedBody}><Button raised onClick={()=>{setStatus('idle');setResult(null);void query.refetch();}}>{t.refresh}</Button><SupportLink/></State>;
   if(query.error||!context) {
     const denied=query.error instanceof ApiError&&[401,403].includes(query.error.status);
-    return <State kind="error" title={denied?t.denied:t.unavailable} body={denied?t.deniedBody:t.unavailableBody}><Button onClick={()=>void query.refetch()}>{t.refresh}</Button><SupportLink/></State>;
+    return <State kind="error" title={denied?t.denied:t.unavailable} body={denied?t.deniedBody:t.unavailableBody}><Button raised onClick={()=>void query.refetch()}>{t.refresh}</Button><SupportLink/></State>;
   }
   const disabled=uncertain||status==='stale';
   const isWork=!!saved&&context.permission==='assigned_work';
@@ -81,7 +82,7 @@ export function RecordForm({binding,access,onPending}:{binding:Binding;access:st
       {!saved&&context.permission==='buyer_request'&&<>
         <Select label={t.choice} options={context.choices.filter(item=>item.compatible).map(item=>({value:item.id,label:`${t[item.kind]} · ${item.id}`}))} value={choice} onValueChange={setChoice} messages={messages} disabled={disabled}/>
         <Input label={t.target} value={target} onValueChange={setTarget} inputMode="decimal" disabled={disabled} required/>
-        <Segmented label={t.unit} value={unit} onValueChange={value=>setUnit(value as 'cm'|'mm')} options={[{value:'cm',label:t.cm},{value:'mm',label:t.mm}]} disabled={disabled} locale={locale}/>
+        <Segmented label={t.unit} value={unit} onValueChange={value=>setUnit(value as 'cm'|'mm')} options={[{value:'cm',label:t.cm,icon:<Ruler/>},{value:'mm',label:t.mm,icon:<Ruler/>}]} disabled={disabled} locale={locale}/>
         <Input label={t.source} value={source} onValueChange={setSource} disabled={disabled} required/>
         <Input label={t.method} value={method} onValueChange={setMethod} disabled={disabled} required/>
         <Select label={t.recipient} value={recipient} onValueChange={setRecipient} options={context.authorized_recipient_ids.map(id=>({value:id,label:id}))} messages={messages} disabled={disabled}/>
@@ -92,9 +93,9 @@ export function RecordForm({binding,access,onPending}:{binding:Binding;access:st
         {context.choices.find(item=>item.id===saved?.choice_id)?.kind==='strap_change'&&<Select label={t.strap} value={strap} onValueChange={setStrap} options={(context.accepted_straps??[]).filter(item=>item.compatible&&item.choice_id===saved?.choice_id&&item.source_revision===context.source_revision&&item.quote_revision===context.quote_revision&&item.policy_revision===context.policy_revision).map(item=>({value:item.id,label:item.id}))} messages={messages} disabled={disabled}/>}
         <Checkbox label={t.fit} checked={fit} onCheckedChange={setFit} disabled={disabled}/>
       </>}
-      {(!saved&&context.permission==='buyer_request'||isWork)&&<Button type="submit" disabled={disabled}>{saved?t.save:t.submit}</Button>}
+      {(!saved&&context.permission==='buyer_request'||isWork)&&<Button raised type="submit" disabled={disabled}>{saved?t.save:t.submit}</Button>}
     </form>
-    {uncertain&&<Button onClick={()=>void submit()}>{t.retry}</Button>}
-    <Button onClick={()=>{if(!uncertain){setResult(null);setStatus('idle');void query.refetch();}}} disabled={uncertain}>{t.refresh}</Button><SupportLink/>
+    {uncertain&&<Button raised onClick={()=>void submit()}>{t.retry}</Button>}
+    <Button raised onClick={()=>{if(!uncertain){setResult(null);setStatus('idle');void query.refetch();}}} disabled={uncertain}>{t.refresh}</Button><SupportLink/>
   </div></Card>;
 }

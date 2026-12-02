@@ -6,6 +6,7 @@ import secrets
 from uuid import UUID, uuid4
 from typing import Literal
 import asyncpg
+import jwt
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -159,6 +160,9 @@ async def refresh_owner(tx, request):
 @router.post('/v1/accounts/refresh')
 async def refresh(request: Request, response: Response):
     require_origin(request)
+    # A visitor who carries no session has nothing to restore; that is an answer, not a refusal.
+    if not request.cookies.get('bt_refresh'):
+        return Response(status_code=204)
     async with unit_of_work(request.app.state.pool) as tx:
         owner = await refresh_owner(tx, request)
         if not owner:
@@ -204,6 +208,41 @@ async def principal(request: Request, organization_id: UUID | None = None):
                 raise HTTPException(403)
             result.actor.organization_id = organization_id
         return result.model_dump(mode='json')
+
+
+def communications_service(request: Request):
+    """Only the Communications service, with its own current service token, may ask."""
+    settings = request.app.state.settings
+    if not settings.service_auth_public_key:
+        raise HTTPException(503)
+    scheme, _, token = request.headers.get('Authorization', '').partition(' ')
+    if scheme.lower() != 'bearer' or not token or len(token) > 8192:
+        raise HTTPException(401)
+    try:
+        claims = jwt.decode(token, settings.service_auth_public_key, algorithms=['RS256'],
+            issuer=settings.auth_issuer, audience='identity',
+            options={'require': ['exp', 'iat', 'iss', 'aud', 'sub', 'type']})
+    except jwt.InvalidTokenError:
+        raise HTTPException(401) from None
+    if claims['type'] != 'service' or claims['sub'] != 'communications':
+        raise HTTPException(403)
+
+
+@router.get('/internal/v1/push-admission/{subject_id}/{session_id}')
+async def push_admission(subject_id: UUID, session_id: UUID, request: Request):
+    """The current access of one signed-in session, read fresh when a device alert is about to be sent.
+
+    The delivery worker holds no browser token, so it names the bound session and Identity answers
+    only while that session is live and the account active; it never signs anyone in.
+    """
+    communications_service(request)
+    async with unit_of_work(request.app.state.pool) as tx:
+        account = await tx.fetchrow('SELECT * FROM identity_accounts WHERE id=$1', subject_id)
+        live = await tx.fetchval('''SELECT id FROM identity_sessions WHERE id=$1 AND subject_id=$2
+            AND revoked_at IS NULL AND expires_at>now()''', session_id, subject_id)
+        if not account or account['status'] != 'active' or not live:
+            raise HTTPException(404)
+        return (await projection(tx, account, session_id)).model_dump(mode='json')
 
 
 @router.get('/v1/accounts/me')

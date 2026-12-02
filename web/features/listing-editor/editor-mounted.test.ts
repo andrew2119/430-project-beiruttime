@@ -1,4 +1,4 @@
-import { act, createElement, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
+import { act, createElement, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Listing } from "@contracts/contracts-catalog/listings/v1";
@@ -7,10 +7,11 @@ import { ApiError } from "@/lib/api/client";
 import { descendants, mountedHost, type HostNode } from "./mounted-dom";
 import { copy } from "./copy";
 
+type Field = {label?: string; value?: string; onValueChange?: (value: string) => void};
 const state = vi.hoisted(() => ({
   read: vi.fn(), save: vi.fn(), upload: vi.fn(), publish: vi.fn(),
-  tabs: null as null | {onChange: (value: string) => void; value: string},
-  inputs: [] as ComponentProps<"input">[],
+  tabs: null as null | {onValueChange: (value: string) => void; value: string},
+  inputs: [] as Field[],
 }));
 vi.mock("next/navigation", () => ({useSearchParams: () => new URLSearchParams()}));
 vi.mock("@/shell/access-context", () => ({useAccessContext: () => ({fingerprint: "owner"})}));
@@ -25,20 +26,20 @@ vi.mock("@/shell/page-header", () => ({
   PageLayout: ({children}: {children: ReactNode}) => children,
   PageHeader: ({nav}: {nav: ReactNode}) => nav,
 }));
-vi.mock("@beirut-time/ui/foundation", () => ({
+vi.mock("@beirut-time/ui/foundation", async importOriginal => ({
+  ...await importOriginal<typeof import("@beirut-time/ui/foundation")>(),
+  Segmented: (props: NonNullable<typeof state.tabs>) => {state.tabs = props; return null;},
   Button: (props: ComponentProps<"button"> & {raised?: boolean}) => { const shown = {...props}; delete shown.raised; return createElement("button", shown); },
   ButtonLink: ({children, href}: {children: ReactNode; href: string}) => createElement("a", {href}, children),
   Card: ({children}: {children: ReactNode}) => createElement("section", null, children),
   formatMoney: (minor: number) => String(minor / 100),
   formatDateTime: (value: string) => value,
+  Input: (field: Field) => {state.inputs.push(field); return createElement("input", {value: field.value ?? "", readOnly: true, "aria-label": field.label});},
+  Textarea: (field: Field) => createElement("textarea", {value: field.value ?? "", readOnly: true, "aria-label": field.label}),
 }));
 vi.mock("@beirut-time/ui", () => ({
-  Input: (props: ComponentProps<"input">) => {state.inputs.push(props); return createElement("input", props);},
-  Textarea: (props: ComponentProps<"textarea">) => createElement("textarea", props),
   Checkbox: ({children, ...props}: ComponentProps<"input">) => createElement("label", null, createElement("input", {...props, type: "checkbox"}), children),
-  BidiReference: ({children}: {children: ReactNode}) => children,
   Skeleton: () => null, Select: () => null,
-  HeaderTabs: (props: NonNullable<typeof state.tabs>) => {state.tabs = props; return null;},
 }));
 import Editor from "./editor";
 
@@ -87,7 +88,7 @@ afterEach(async () => { await act(async () => root.unmount()); vi.unstubAllGloba
 it.each(["stale_revision", "listing_frozen"])("locks both selections until current-version review after %s", async code => {
   state.upload.mockRejectedValue(new ApiError(409, code, ""));
   await render("en");
-  await act(async () => state.tabs!.onChange("2"));
+  await act(async () => state.tabs!.onValueChange("2"));
   const safety = descendants(container).find(node => node.tagName === "INPUT" && props(node).type === "checkbox")!;
   await act(async () => (props(safety).onChange as (event: {target: {checked: boolean}}) => void)({target: {checked: true}}));
   expect(files().map(node => props(node).disabled)).toEqual([false, false]);
@@ -110,11 +111,11 @@ it("keeps dirty facts, step, private file and uncertain reference through in-pla
   state.upload.mockRejectedValue(new TypeError("lost response"));
   await render("en");
   const mixed = "ساعة Reference ⌚";
-  await act(async () => state.inputs.find(input => input.value === "Sample")!.onChange!({target: {value: mixed}} as ChangeEvent<HTMLInputElement>));
+  await act(async () => state.inputs.find(input => input.value === "Sample")!.onValueChange!(mixed));
   await render("ar");
   expect(state.inputs.some(input => input.value === mixed)).toBe(true);
   expect(state.save).not.toHaveBeenCalled();
-  await act(async () => state.tabs!.onChange("2"));
+  await act(async () => state.tabs!.onValueChange("2"));
   const file = new File(["private bytes"], "إثبات.pdf");
   await select(file);
   const original = state.upload.mock.calls[0];
@@ -126,7 +127,7 @@ it("keeps dirty facts, step, private file and uncertain reference through in-pla
   await click(copy("en").retry);
   expect(state.upload.mock.calls[1]).toEqual(original);
   expect(state.upload.mock.calls[1][1]).toBe(file);
-  await act(async () => state.tabs!.onChange("0"));
+  await act(async () => state.tabs!.onValueChange("0"));
   expect(state.inputs.some(input => input.value === mixed)).toBe(true);
 });
 
@@ -134,7 +135,7 @@ it("reviews the current version before retrying stale dirty facts", async () => 
   state.save.mockRejectedValueOnce(new ApiError(409, "stale_revision", ""));
   await render("en");
   const mixed = "ساعة Changed ⌚";
-  await act(async () => state.inputs.find(input => input.value === "Sample")!.onChange!({target: {value: mixed}} as ChangeEvent<HTMLInputElement>));
+  await act(async () => state.inputs.find(input => input.value === "Sample")!.onValueChange!(mixed));
   await click(copy("en").save);
   expect(state.save.mock.calls[0][0].revision).toBe(1);
   await render("ar");
@@ -159,7 +160,7 @@ it.each(["pending", "lost_response", "waiting_for_review"] as const)("retries th
     }) : new TypeError("lost response"));
   state.publish.mockResolvedValueOnce({...draft, status: "published", revision: 2});
   await render("en");
-  await act(async () => state.tabs!.onChange("3"));
+  await act(async () => state.tabs!.onValueChange("3"));
   const button = descendants(container).find(node => node.tagName === "BUTTON" &&
     (props(node).children as unknown[])?.includes?.(copy("en").publish))!;
   await act(async () => (props(button).onClick as () => void)());
@@ -186,7 +187,7 @@ it.each([
 ] as const)("shows applicable terms and support before publication in %s for %s", async (locale, sellerType) => {
   state.read.mockReturnValue({...initial, seller_type: sellerType});
   await render(locale);
-  await act(async () => state.tabs!.onChange("3"));
+  await act(async () => state.tabs!.onValueChange("3"));
   const t = copy(locale);
   const nodes = descendants(container);
   for (const text of [t.publicationTerms, t.feeTerms, t.returnTerms, sellerType === "private" ? t.privateAssuranceTerms : t.businessAssuranceTerms]) {

@@ -67,7 +67,7 @@ export default defineConfig({
     // Pages, focus and motion for a person who asked for less motion.
     {
       name: 'reduced-motion',
-      testMatch: ['**/a11y/axe.spec.ts', '**/shell/nav-icons.spec.ts', '**/shell/route-focus.spec.ts', '**/shell/phone-navigation.spec.ts', '**/shell/sidebar.spec.ts', '**/visual/computed.visual.ts'],
+      testMatch: ['**/a11y/axe.spec.ts', '**/findings/f43-phone-watch.spec.ts', '**/findings/f43-watch-slow-machine.spec.ts', '**/findings/fit-phone-title-freeze.spec.ts', '**/motion/language-switch.spec.ts', '**/motion/list-motion.spec.ts', '**/motion/press-everywhere.spec.ts', '**/motion/press.spec.ts', '**/motion/reduced-motion.spec.ts', '**/motion/reduced-settle.spec.ts', '**/motion/surface-motion.spec.ts', '**/motion/theme-first-click.spec.ts', '**/shell/header-never-covers.spec.ts', '**/shell/phone-pages.spec.ts', '**/shell/nav-icons.spec.ts', '**/shell/route-focus.spec.ts', '**/shell/phone-navigation.spec.ts', '**/shell/sidebar.spec.ts', '**/visual/computed.visual.ts'],
       use: { browserName: 'chromium', viewport: desktop, contextOptions: { reducedMotion: 'reduce' } },
     },
     // The desktop frame on Safari's engine: what its drawing, colour, type and

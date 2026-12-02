@@ -22,7 +22,7 @@ function History({ id }: { id: string }) {
   });
   const failure = historyDenial ?? (query.isError ? query.error : null);
   if (!historyDenial && query.isPending) return <BusinessLoading />;
-  if (failure) return <><Feedback error={failure} /><Button onClick={() => void query.refetch().then(answer => { if (!answer.isError) setHistoryDenial(null); })}>{t.retry}</Button></>;
+  if (failure) return <><Feedback error={failure} /><Button raised onClick={() => void query.refetch().then(answer => { if (!answer.isError) setHistoryDenial(null); })}>{t.retry}</Button></>;
   if (!query.data) return <BusinessLoading />;
   return (
     <Card>
@@ -58,7 +58,7 @@ export default function MyReviewHistory() {
       ) : query.isError ? (
         <>
           <Feedback error={query.error} />
-          <Button onClick={() => query.refetch()}>{t.retry}</Button>
+          <Button raised onClick={() => query.refetch()}>{t.retry}</Button>
         </>
       ) : !query.data.items.length ? (
         <BusinessEmpty text={own.requestsEmpty} />

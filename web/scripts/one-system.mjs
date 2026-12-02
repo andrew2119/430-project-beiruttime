@@ -14,12 +14,22 @@ export const ONE_SYSTEM_CHECKS = Object.freeze({
   'flat-action': 'BT-UI-75', 'dashed-button': 'BT-UI-76',
   'root-import': 'BT-UI-78', 'family-redraw': 'BT-UI-78',
   'hand-built-tab': 'BT-UI-78', 'hand-built-toggle': 'BT-UI-78', 'hand-built-card': 'BT-UI-78', 'hand-built-chip': 'BT-UI-78',
+  'second-tab-row': 'BT-UI-95',
 });
-/** The controls' own parts draw their native buttons; every other check still reads them for dashes. */
+/** Older tab and toggle parts; under any import path each one draws a second tab row. */
+const SECOND_TAB_PARTS = new Set(['HeaderTabs', 'SegmentedGroup', 'SegmentedItem']);
+const CHOICE_TAGS = new Set(['button', 'a', 'Button', 'ButtonLink', 'Link']);
+/** The controls' own parts draw their native buttons; every other check still reads them for dashes. A filter
+ * chip's own remove X is one of those parts: it sits inside the chip, sized and coloured with it. So are a range
+ * calendar's day grid and month arrows: native day buttons and flat icon arrows drawn as the calendar itself. */
 export const INTERNALS = Object.freeze([
-  'packages/ui/src/button.tsx', 'packages/ui/src/foundation/button.tsx',
+  'packages/ui/src/button.tsx',
+  // The older ButtonLink part, rewritten in PR 444.
+  'packages/ui/src/button-link.tsx',
+  'packages/ui/src/foundation/button.tsx', 'packages/ui/src/filter-chips.tsx',
+  'packages/ui/src/foundation/range-calendar.tsx',
   'packages/ui/src/switch.tsx', 'packages/ui/src/select.tsx', 'packages/ui/src/select-menu.tsx',
-  'packages/ui/src/segmented.tsx', 'packages/ui/src/segmented-thumb.tsx', 'packages/ui/src/foundation/segmented.tsx',
+  'packages/ui/src/foundation/segmented.tsx',
   'packages/ui/src/foundation/select.tsx', 'packages/ui/src/foundation/select-options.tsx', 'packages/ui/src/foundation/select-caption.tsx',
 ]);
 /** The offline page is served by the worker with no app code or styles, so it draws a plain form button. */
@@ -119,7 +129,7 @@ function callsNamed(node, name) {
 }
 
 function importOrigins(file, source) {
-  const origins = new Map(), headless = new Map(), headlessNamed = new Map();
+  const origins = new Map(), headless = new Map(), headlessNamed = new Map(), names = new Map(), namespaces = new Map();
   let rootImport = false;
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
@@ -133,8 +143,10 @@ function importOrigins(file, source) {
       origin = target.startsWith('packages/ui/src/foundation') ? 'foundation' : 'root';
     }
     const named = statement.importClause?.namedBindings;
+    if (named && ts.isNamedImports(named)) for (const element of named.elements) names.set(element.name.text, (element.propertyName ?? element.name).text);
     const pack = HEADLESS.exec(from)?.[1];
     if (pack && named && ts.isNamespaceImport(named)) headless.set(named.name.text, pack);
+    if (named && ts.isNamespaceImport(named)) namespaces.set(named.name.text, origin);
     if (pack && named && ts.isNamedImports(named) && !statement.importClause.isTypeOnly) {
       for (const element of named.elements) {
         const part = !element.isTypeOnly && headlessPart(pack, (element.propertyName ?? element.name).text);
@@ -143,7 +155,21 @@ function importOrigins(file, source) {
     }
     if (origin && named && ts.isNamedImports(named)) for (const element of named.elements) origins.set(element.name.text, { origin, name: (element.propertyName ?? element.name).text });
   }
-  return { origins, headless, headlessNamed, rootImport };
+  return { origins, headless, headlessNamed, names, namespaces, rootImport };
+}
+
+/** True when something inside the element draws its own button, link or radio, as a hand-made row of choices does. */
+function drawsChoices(element) {
+  let hit = false;
+  const visit = node => {
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const opening = ts.isJsxElement(node) ? node.openingElement : node;
+      if (CHOICE_TAGS.has(opening.tagName.getText()) || literal(attributeMap(opening.attributes).get('role')) === 'radio') hit = true;
+    }
+    if (!hit) ts.forEachChild(node, visit);
+  };
+  if (ts.isJsxElement(element)) element.children.forEach(visit);
+  return hit;
 }
 
 function attributeMap(attributes) {
@@ -192,7 +218,7 @@ export function auditSource(file, text, { buttonClasses = new Set() } = {}) {
   if (!/\.(?:tsx|jsx|ts|js|mjs)$/.test(file)) return counts;
   const kind = /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : /\.ts$/.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
-  const { origins, headless, headlessNamed, rootImport } = importOrigins(file, source);
+  const { origins, headless, headlessNamed, names, namespaces, rootImport } = importOrigins(file, source);
   if (page && rootImport) add('root-import');
   /** A pop-up part this tag names, and where it comes from, or null. */
   const partOf = tag => {
@@ -229,10 +255,16 @@ export function auditSource(file, text, { buttonClasses = new Set() } = {}) {
         const isCloseX = closeX && origin?.name === 'Button' && literal(attributes.get('size')) === 'icon' && iconOnly(node);
         if (isButton && !isCloseX && literal(attributes.get('variant')) !== 'link') {
           const raised = origin.origin === 'root'
-            ? truthy(attributes.get('chonk')) && literal(attributes.get('size')) !== 'icon'
+            ? (truthy(attributes.get('raised')) || truthy(attributes.get('chonk'))) && literal(attributes.get('size')) !== 'icon'
             : truthy(attributes.get('raised'));
           if (!raised && !navigationRow) add('flat-action');
         }
+        const [space, member] = tag.split('.');
+        const spaced = Boolean(member) && namespaces.has(space);
+        const imported = spaced ? member : names.get(tag), from = spaced ? namespaces.get(space) : origin?.origin;
+        // One tab row: an older part, a Segmented from anywhere but the foundation, or a choice row drawn by hand.
+        // A radiogroup that only lists radios is a radio list, not a row.
+        if (SECOND_TAB_PARTS.has(imported) || (imported === 'Segmented' && from !== 'foundation') || (page && intrinsic && role === 'radiogroup' && drawsChoices(node))) add('second-tab-row');
         if (page && intrinsic) {
           if (role === 'tab' || role === 'tablist') add('hand-built-tab');
           else if (attributes.has('aria-pressed') || (tag !== 'input' && ['switch', 'radio', 'checkbox'].includes(role))) add('hand-built-toggle');

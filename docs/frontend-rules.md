@@ -163,7 +163,7 @@ The line-by-line review of every change remains the main control, alongside the 
 | BT-UI-61 | Do not add important overrides. Shared floor rules expose only the exact hit-area, reduced-motion and fallback contracts below; no generic escape hatch. | Fighting specificity on every page prevents uniform fixes. | frontend-design | Check `bt-force-priority`; Reuse review of any new escape hatch. |
 | BT-UI-62 | Every nontrivial z-index comes from the shared layer ladder; no arbitrary utility or raw number. | Local layers must not overtake navigation, dialogs or toasts unpredictably. | frontend-design | Check `bt-stack-escape`; Visual review of stacking contexts. |
 | BT-UI-63 | Theme tokens own colours, type, spacing, radii, weight and shadow. Outside the token file no source types a colour by hand (hex, a colour function or a named colour such as white), and no source uses a stock palette utility or variable such as `bg-amber-500`, `text-white` or `bg-black/40`; colours are role utilities such as `bg-card` and `text-foreground`. | Both themes must change through one contract. | frontend-design | Checks `bt-palette-inline`, `bt-style-opaque` and `bt-spacing-token`; unknown styling expressions require review rather than silently passing, and every margin, padding and gap reads the spacing scale, with a per-file record that may only fall. Reuse review of token use. |
-| BT-UI-64 | No remote font runtime, Material Symbols, chart.js, three or gsap in the interface. Local fonts and lightweight task-specific rendering are the default. | A decorative dependency must not tax every marketplace page. | animation-performance | Check `bt-runtime-weight`; Delivery review of manifests and imports. |
+| BT-UI-64 | No remote font runtime, Material Symbols, chart.js or gsap in the interface. three is allowed only as the lazily loaded part of the watch viewer: an `import()` inside `web/features/watch3d/` (or a type-only import there, which the build erases); a static import, or any import elsewhere, fails. Local fonts and lightweight task-specific rendering are the default. | A decorative dependency must not tax every marketplace page; the turnable watch loads three only when its viewer opens, so no other page carries it. | animation-performance | Check `bt-runtime-weight`; Delivery review of manifests and imports. |
 | BT-UI-65 | Touch-only or action-only code loads on demand. A mouse-only page never downloads the touch drag engine. | A shared piece should not enlarge every first load. | animation-performance | Delivery review; focused lazy-import unit tests; the browser page-weight check. |
 | BT-UI-66 | Lint passes with zero warnings. A justified inline disable turns its rule on at error in that file, so the exception stays checked. | A warning is actionable debt, not a successful check. | frontend-design | `lint`; lint threshold unit test, including a warning planted in the shared package. |
 | BT-UI-67 | A control that has a shared component is that component, never the plain HTML element: a dropdown is the shared Select, a pop-up the shared Dialog, a checkbox the shared Checkbox and a pick-one row the shared Radio. | The shared control carries the focus, sizing and language behaviour a plain element lacks. | frontend-design | Lint rule `bt-design/no-native-control`; Reuse review. |
@@ -194,6 +194,7 @@ The line-by-line review of every change remains the main control, alongside the 
 | BT-UI-92 | An explanation never lives only in a mouse tooltip: the reason for a disabled control, a cost or a status mark is written as visible words; a title may add to them, never replace them. | A phone has no hover, and a screen reader may skip a tooltip. | frontend-design | Visual and Keyboard review. |
 | BT-UI-93 | The desktop sidebar has no collapse control; it keeps its full width. At 850px and below, the phone dock and drawer are the collapsed state. | A sidebar that hides its labels makes every page harder to find. | frontend-design | Visual review of the shell. |
 | BT-UI-94 | The language switch is a row in the sidebar footer, drawn like the other footer rows. Changing language is one cross-fade through the motion system, never a snap. | Changing language should feel like part of the page, not a reload. | animate | Visual and Motion review of the shell in both languages. |
+| BT-UI-95 | Every toggle, tab row and segmented choice is the foundation's `Segmented`: one raised, opaque bar of options with one sliding thumb, an icon beside each label (above it where the row is tight), and links where the options have their own pages. There are no opt-outs and no second tab component. An on/off setting is a `Switch`, and a choice that needs a sentence for each option is a radio list. | Rows that look and move alike are learned once. | emil-design-eng | One-system audit counts `second-tab-row`; Visual, Keyboard and Phone review. |
 
 ### Number contract (BT-UI-06)
 
@@ -205,7 +206,7 @@ Codes, identifiers, references, URLs and machine-readable values are never refor
 Older formatters stay unchanged until their pages adopt the shared helper.
 Focused tests assert both languages' exact parts, negative, zero, one, large, decimal and currency cases, and independence from a host choosing the opposite default.
 
-### One-system audit (BT-UI-73 to BT-UI-78)
+### One-system audit (BT-UI-73 to BT-UI-78, BT-UI-95)
 
 The audit reads every page and shared component in `web/` and `packages/ui/src/`, skipping tests, scripts and fixtures.
 A raised Button is one that asks for the raised look; a Button inside a pop-up's close part and a ButtonLink drawn as an inline link are the flat exceptions BT-UI-75 allows.
@@ -258,7 +259,8 @@ Each floor reads exactly its own property; none permits important declarations o
 Frozen shared full-screen layer exceptions stay confined to `web/styles/ui.css`, `packages/ui/src/dialog.tsx` and `packages/ui/src/sheet.tsx`.
 New modal coverage is allowed only in `web/styles/bt-components.css`, in the components layer and exactly the `:where(.bt-surface-stage)` or `:where(.bt-surface-shade)` selector.
 These two shared hosts alone cover the viewport for focus-managed Dialog and Sheet composition; another file, selector union, wrapper or private host gets no allowance.
-Selected-thumb paint is confined to `packages/ui/src/segmented.tsx` and `packages/ui/src/segmented-thumb.tsx`.
+The `second-tab-row` count reads every older tab or toggle part (`HeaderTabs`, `SegmentedGroup`, `SegmentedItem`, and a `Segmented` from anywhere but the foundation) and every `radiogroup` a page fills with its own buttons or links (a list of radios is allowed); main's counts are the ceilings and they only fall.
+Selected-thumb paint is confined to the foundation's Segmented; the older rows and their thumb are retired, and the count still catches any part that returns under those names.
 Placing another file in the shared package grants neither exception.
 The image delivery boundary alone may forward its native `img` rest parameter in `packages/ui/src/image-frame.tsx`; this does not exempt caller spreads, other tags, other files or opaque style and animation expressions from review.
 
@@ -282,6 +284,8 @@ Even a named token must resolve to a finite nonnegative time.
 | `--bt-motion-icon` | Occasional single-play navigation icon arc. |
 | `--bt-motion-pulse` | Loading placeholder cycle, not an interaction delay. |
 | `--bt-motion-safety` | Safety deadline, not visible motion. |
+| `--bt-motion-highlight` | Single-play row highlight after a change. |
+| `--bt-motion-rise` | Single-play section arrival. |
 | `--ds-motion-theme` | Compatibility name for the document crossfade. |
 | `--ds-motion-expressive` | Compatibility name for the single-play icon arc. |
 | `--ds-motion-shimmer` | Compatibility name for the loading placeholder cycle. |

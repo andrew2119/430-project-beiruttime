@@ -2,13 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * The seller page says who the seller is, shows what they have on sale and claims no
- * history it does not have. On a phone it keeps its title and stays on screen.
+ * sales it does not have. On a phone it keeps its title and stays on screen.
  */
 
 const COPY = {
-  en: { title: 'Seller profile', since: 'On Beirut Time since', stock: 'Watches on sale now', history: 'Completed sales and buyer reviews are not shown here yet.',
+  en: { title: 'Seller profile', since: 'On Beirut Time since', stock: 'Watches on sale now', history: 'No completed sales yet.',
     hidden: 'This seller has no public page', browse: 'Browse watches', retry: 'Try again', failed: 'We could not load this seller' },
-  ar: { title: 'صفحة البائع', since: 'على بيروت تايم منذ', stock: 'ساعات معروضة الآن', history: 'لا تُعرض المبيعات المكتملة وتقييمات المشترين هنا بعد.',
+  ar: { title: 'صفحة البائع', since: 'على بيروت تايم منذ', stock: 'ساعات معروضة الآن', history: 'لا توجد مبيعات مكتملة بعد.',
     hidden: 'لا توجد صفحة عامة لهذا البائع', browse: 'تصفّح الساعات', retry: 'حاول مجدداً', failed: 'تعذّر تحميل صفحة هذا البائع' },
 } as const;
 const NARROW = [320, 360, 430] as const;
@@ -33,6 +33,7 @@ async function serve(page: Page, seller: 200 | 403 | 503) {
     const url = new URL(route.request().url());
     const profile = url.pathname === `${api}/identity/v1/public-profiles/${DEALER}`;
     const stock = url.pathname === `${api}/catalog/v1/discovery/watches` && url.searchParams.get('seller_id') === DEALER;
+    if (url.pathname === `${api}/orders/v1/sellers/${DEALER}/completed-sales`) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ simulated: true, items: [] }) });
     const status = profile ? seller : stock ? 200 : url.pathname === `${api}/identity/v1/accounts/refresh` ? 401 : 503;
     const body = profile && seller === 200 ? {
       schema_version: 'public-profile.v1', subject_id: DEALER, operation_id: url.searchParams.get('operation_id'), revision: 1, state: 'ready',

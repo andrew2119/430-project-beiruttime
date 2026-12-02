@@ -2,7 +2,10 @@
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useQuery} from '@tanstack/react-query';
-import {Badge,Button,ButtonLink,Card,Checkbox,RowSkeleton,Segmented,State} from '@beirut-time/ui/foundation';
+import {Badge,Button,ButtonLink,Card,Checkbox,RowSkeleton,Segmented,State,formatTimeLeft} from '@beirut-time/ui/foundation';
+import { Banknote, CreditCard, Smartphone } from 'lucide-react';
+
+const ROUTE_ICONS={card:<CreditCard/>,whish:<Smartphone/>,omt:<Banknote/>};
 import {useLocale} from '@/shell/locale-context';
 import {authenticatedRequest,useSession} from '@/features/identity/session';
 import {ApiError} from '@/lib/api/client';
@@ -11,7 +14,6 @@ import type {CheckoutContext,PaymentOperation,PaymentRoute} from '@contracts/con
 import {formatMinor} from '@/features/buy-now/money';
 import {feesHref,supportHref,useNow} from '@/features/buy-now/copy';
 import {fill} from '@/features/buy-now/connected-copy';
-import {formatTimeLeft} from '../../../packages/ui/src/foundation/numbers';
 import en from './en.json';
 import ar from './ar.json';
 
@@ -117,7 +119,7 @@ function Payment({orderId,owner,onRefresh,onRouteChange}:{orderId:string;owner:s
     {movement&&movement!=='none'&&<div className="checkout-outcome"><p className="bt-text">{t[movement]}</p><Button raised variant="outline" onClick={()=>void detail.refetch()}>{t.reload}</Button></div>}
     {paid?<p className="bt-text" role="status">{isJob?t.jobHeld:t.paid}</p>:data&&quote&&!attempt&&!data.payable?awaitingNotice?<div className="checkout-outcome"><p className="bt-text">{t.needsContact}</p><div className="checkout-actions"><ButtonLink raised variant="outline" href={`/${locale}/account#contact-details`}>{t.contactDetails}</ButtonLink></div></div>:<p className="bt-text">{t.notPayable}</p>:null}
     {canStart&&<>
-      <Segmented label={t.method} locale={locale} value={route} disabled={busy} onValueChange={value=>{if(busy||pending)return;setRoute(value as PaymentRoute);if(data!.order.notified_at)void run(`${root}/orders/${orderId}/payment-method`,{expected_revision:data!.order.revision,route:value});}} options={routes.map(value=>({value,label:t[value]}))}/>
+      <Segmented label={t.method} locale={locale} value={route} disabled={busy} onValueChange={value=>{if(busy||pending)return;setRoute(value as PaymentRoute);if(data!.order.notified_at)void run(`${root}/orders/${orderId}/payment-method`,{expected_revision:data!.order.revision,route:value});}} options={routes.map(value=>({value,label:t[value],icon:ROUTE_ICONS[value]}))}/>
       {needsReview&&<Checkbox id={`payment-accept-${orderId}`} label={fill(t.acceptQuote,{amount})} checked={acceptedTotal} disabled={busy} onCheckedChange={setAcceptedTotal}/>}
     </>}
     {quote&&<dl className="checkout-lines">

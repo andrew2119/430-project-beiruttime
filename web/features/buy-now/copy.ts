@@ -1,10 +1,10 @@
+import { formatBeirutDateTime, formatTimeLeft } from '@beirut-time/ui/foundation';
 import {useEffect,useState} from 'react';
 import en from './en.json';
 import ar from './ar.json';
 import { ApiError } from '@/lib/api/client';
 import { normalizeDigits } from '@beirut-time/i18n';
 import type {AllocationOperation,Order} from '@contracts/contracts-orders/allocation';
-import {formatBeirutDateTime,formatTimeLeft} from '../../../packages/ui/src/foundation/numbers';
 import {fill} from './connected-copy';
 export function copy(locale:'en'|'ar'):Record<string,string>{return locale==='ar'?ar:en;}
 export function errorText(error:unknown,t:Record<string,string>){

@@ -4,7 +4,7 @@ import { PageControls, pagedRequest } from "./pagination";
 import { accessDenied, PendingRecovery, CommandForm, useCommandSnapshot, usePendingCommands } from "./command-form";
 import { Checkbox } from "./checkbox";
 import { useBusinessRead, directoryRead } from "./reads";
-import { Button, Card, StatusBadge } from "@beirut-time/ui/foundation";
+import { Button, Card, StatusBadge, Verbatim } from "@beirut-time/ui/foundation";
 import type { OfficialBusiness } from "@contracts/contracts-identity/businesses";
 import type { Page } from "@contracts/contracts-identity/businesses/workspace_v2";
 import {
@@ -19,6 +19,7 @@ import {
 } from "./components";
 import { useAccessContext } from "@/shell/access-context";
 import { BusinessName, hasBusinessNote } from "@/shell/business-name";
+import { BusinessProfileLink } from "./profile-link";
 import { useSession, useSessionState } from "@/features/identity/session";
 import { usePublicBusinessDraft } from "./drafts";
 
@@ -82,6 +83,9 @@ export default function BusinessDirectory() {
                   <li key={capability}>{t[capability]}</li>
                 ))}
               </ul>
+              {business.capabilities.includes("sales") && (
+                <BusinessProfileLink business={business.id} />
+              )}
             </Card>
           ))}
         </div>
@@ -97,7 +101,7 @@ export default function BusinessDirectory() {
             {t[business.state]} · {t.revision} {business.revision}
           </p>
           <small>
-            {t.recordRef}: <bdi dir="ltr">{business.id}</bdi>
+            {t.recordRef}: <Verbatim>{business.id}</Verbatim>
           </small>
           <CommandForm disabled={busy} onPending={onPending}
             onComplete={() => { void query.refetch(); void managed.refetch(); }}

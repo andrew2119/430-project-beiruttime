@@ -16,15 +16,24 @@ export function publicImageURL(url: string): string | null {
 }
 export function PublicPhoto({photo,fallback,eager=false}:{photo:Photo|null;fallback:string;eager?:boolean}) {
   const locale=useLocale(),t=locale==='ar'?ar:en;
-  const [failed,setFailed]=useState(false), [decoded,setDecoded]=useState(false),[attempt,setAttempt]=useState(0);
+  // `attempt` remounts the image for each reread; `spent` counts the quick rereads since the connection last returned.
+  const [failed,setFailed]=useState(false), [decoded,setDecoded]=useState(false),[attempt,setAttempt]=useState(0),[spent,setSpent]=useState(0);
   const url=photo&&publicImageURL(photo.url);
   useEffect(()=>{
-    if(!failed||!url||attempt>=2)return;
+    // Offline, a reread cannot succeed, so none is spent; the connection's return asks again below.
+    if(!failed||!url||spent>=2||!navigator.onLine)return;
     // Shed-load/media failures get two bounded, jittered rereads, not
     // an invented missing-photo state or an unbounded background retry loop.
-    const timer=setTimeout(()=>{setFailed(false);setDecoded(false);setAttempt(value=>value+1);},350+attempt*400+Math.random()*250);
+    const timer=setTimeout(()=>{setFailed(false);setDecoded(false);setSpent(value=>value+1);setAttempt(value=>value+1);},350+spent*400+Math.random()*250);
     return ()=>clearTimeout(timer);
-  },[failed,url,attempt]);
+  },[failed,url,spent]);
+  useEffect(()=>{
+    if(!failed||!url)return;
+    // A photo that failed while the connection was down is asked for once more when it returns, with fresh rereads.
+    const back=()=>{setFailed(false);setDecoded(false);setSpent(0);setAttempt(value=>value+1);};
+    window.addEventListener('online',back);
+    return ()=>window.removeEventListener('online',back);
+  },[failed,url]);
   const state=!photo?'missing':!url||failed?'unavailable':decoded?'ready':'loading';
   return <div className="discovery-photo" data-decoded={decoded} data-has-photo={!!photo} data-photo-state={state} aria-busy={state==='loading'}>
     {url&&!failed?/* Reserve aspect before fetch, reveal only decoded pixels. */
@@ -43,11 +52,11 @@ export function Gallery({photos,unavailable=false}:{photos:Photo[];unavailable?:
   const choose=(value:string)=>setSelected(Number(value));
   return <section className="discovery-gallery" aria-label={t.photo}>
     <div className="discovery-hero-photo"><PublicPhoto key={photo?.id} photo={photo} fallback={unavailable?t.photoUnavailable:t.noPhoto} eager/>
-      {photo&&<div className="discovery-zoom-control"><Button ref={trigger} variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{t.zoom}</Button></div>}
+      {photo&&<div className="discovery-zoom-control"><Button raised ref={trigger} variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{t.zoom}</Button></div>}
     </div>
     {count>1&&<Segmented className="discovery-thumbnails" label={t.choosePhoto} value={String(current)} onValueChange={choose} options={choices} locale={locale}/>}
     {photo?.credit&&<p className="discovery-help">{photo.credit}</p>}
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent size="wide" className="discovery-zoom" title={count>1?number(current):t.zoom} closeLabel={t.close}
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent size="wide" className="discovery-zoom bt-surface-zoom" title={count>1?number(current):t.zoom} closeLabel={t.close}
       onCloseAutoFocus={event=>{event.preventDefault();trigger.current?.focus({preventScroll:true});}}
       onOpenAutoFocus={()=>{requestAnimationFrame(()=>{const el=zoom.current?.querySelector<HTMLElement>('.bt-scroll-region');if(el)el.scrollTo({left:(el.scrollWidth-el.clientWidth)/2*(locale==='ar'?-1:1),top:(el.scrollHeight-el.clientHeight)/2});});}}>
       <div ref={zoom} className="discovery-zoom-scroll"><ScrollRegion axis="both" label={t.photo}><PublicPhoto key={photo?.id} photo={photo} fallback={t.noPhoto} eager/></ScrollRegion></div>

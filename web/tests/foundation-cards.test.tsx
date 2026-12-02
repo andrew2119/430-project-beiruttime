@@ -144,7 +144,7 @@ describe('middle truncation', () => {
   });
   it('keeps the whole value in the text and the hover text, left to right in both languages', () => {
     const html = renderToStaticMarkup(<MiddleTruncate text={longEmail} kind="email"/>);
-    expect(html).toBe(`<span class="bt-middle-truncate" dir="ltr" title="${longEmail}"><span class="bt-middle-truncate-head">bartholomew.fitzgerald</span><span class="bt-middle-truncate-tail">@northwind-industries-holdings.example.com</span></span>`);
+    expect(html).toBe(`<span class="bt-middle-truncate" dir="ltr" title="${longEmail}" data-verbatim=""><span class="bt-middle-truncate-head">bartholomew.fitzgerald</span><span class="bt-middle-truncate-tail">@northwind-industries-holdings.example.com</span></span>`);
     expect(rule('.bt-middle-truncate-tail')).toContain('flex: none');
   });
 });

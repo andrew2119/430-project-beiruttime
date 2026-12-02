@@ -63,7 +63,7 @@ function DecisionCard({request,organization}:{request:BrandRequest;organization:
  const undecidable=busy||frozen||uncertain||reason.trim().length<3||!readyBindings;
  return <Card className="bd-card"><h2 className="bt-heading">{t.request} <bdi>{request.id.slice(0,8)}</bdi> · {t.revision} {formatNumber(request.revision,locale)}</h2>
   <StatusBadge tone={status==='approved'?'success':status==='pending'?'warning':'neutral'}>{status==='denied'?t.deniedStatus:status==='loading'?t.loading:status==='unavailable'?t.error:t[status]}</StatusBadge>
-  <dl className="bd-scope" aria-label={t.scope}>{dimensions.map(dimension=><div key={dimension}><dt>{t[dimension]}</dt><dd>{label(request.configuration.selections[dimension].definition.label??request.configuration.selections[dimension].definition['label_'+locale],locale)} · <bdi>{request.configuration.selections[dimension].option_revision}</bdi></dd></div>)}</dl>
+  <dl className="bd-scope" aria-label={t.scope}>{dimensions.map(dimension=><div key={dimension}><dt>{t[dimension]}</dt><dd>{label(request.configuration.selections[dimension].definition.label??request.configuration.selections[dimension].definition['label_'+locale],locale)} · {t.revision} <bdi>{formatNumber(request.configuration.selections[dimension].option_revision,locale)}</bdi></dd></div>)}</dl>
   <p className="bt-text">{request.scope_intent}</p><p className="bt-text">{request.notes}</p>
   <References requestId={request.id} ids={request.configuration.reference_ids} organization={organization}/>
   <Assignments requestId={request.id} organization={organization}/>

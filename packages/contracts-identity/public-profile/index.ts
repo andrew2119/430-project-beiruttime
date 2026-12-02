@@ -7,3 +7,5 @@ export type SellerProfile = {
  listings:{state:Availability;items:{id:string;title:string}[];total:number|null;page:number;page_size:20};
 };
 export const publicProfileOperation = {method:'GET',path:'/v1/public-profiles/{subject_id}',version:'public-profile.v1'} as const;
+export type SellerPageAnswer = {schema_version:'public-seller-page.v1'; page:'business'|'account'|null; id:string|null};
+export const publicSellerPageOperation = {method:'GET',path:'/v1/public-seller-pages',version:'public-seller-page.v1'} as const;

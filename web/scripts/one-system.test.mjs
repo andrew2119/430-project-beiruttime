@@ -53,6 +53,10 @@ test('the root button is flat unless it asks for the raised look, and the icon s
   fails('web/features/review/view.tsx', `${root} export default () => <Button chonk={false}>Edit</Button>;`, 'flat-action');
   fails('web/features/review/view.tsx', `${root} export default () => <Button chonk>Edit</Button>;`, 'root-import');
   assert.equal(auditSource('web/features/review/view.tsx', `${root} export default () => <Button chonk>Edit</Button>;`)['flat-action'], undefined);
+  // `raised` is the current name of the look; `chonk` is the old one the page batches remove.
+  fails('web/features/review/view.tsx', `${root} export default () => <Button raised size="icon" aria-label="Edit">E</Button>;`, 'flat-action');
+  fails('web/features/review/view.tsx', `${root} export default () => <Button raised={false}>Edit</Button>;`, 'flat-action');
+  assert.equal(auditSource('web/features/review/view.tsx', `${root} export default () => <Button raised>Edit</Button>;`)['flat-action'], undefined);
 });
 
 test('the five families are counted when a page draws them by hand', () => {
@@ -203,6 +207,27 @@ test('a raise committed on a branch, or on main after the first record, stays he
   assert.throws(() => acceptedOneSystem(unanchored.root), /read from main/);
 });
 
+test('only the foundation Segmented draws a toggle, a tab row or a segmented choice', () => {
+  const from = (module, name, body) => `import { ${name} } from '${module}'; export function Part() { return ${body}; }`;
+  // Every older part counts, whichever path or local name brings it in.
+  fails('web/features/review/view.tsx', from('@/shell/foundation/page', 'HeaderTabs', '<HeaderTabs items={[]} />'), 'second-tab-row');
+  fails('web/features/review/view.tsx', from('@beirut-time/ui', 'HeaderTabs as Tabs', '<Tabs items={[]} />'), 'second-tab-row');
+  fails('web/features/review/view.tsx', from('@beirut-time/ui', 'Segmented', '<Segmented aria-label="View" />'), 'second-tab-row');
+  fails('packages/ui/src/review.tsx', from('./segmented', 'SegmentedGroup', '<SegmentedGroup />'), 'second-tab-row');
+  fails('packages/ui/src/review.tsx', from('./segmented', 'SegmentedItem', '<SegmentedItem />'), 'second-tab-row');
+  const spaced = (module, body) => `import * as Parts from '${module}'; export function Part() { return ${body}; }`;
+  fails('web/features/review/view.tsx', spaced('@/shell/foundation/page', '<Parts.HeaderTabs items={[]} />'), 'second-tab-row');
+  fails('web/features/review/view.tsx', spaced('@beirut-time/ui', '<Parts.Segmented aria-label="View" />'), 'second-tab-row');
+  fails('web/features/review/view.tsx', page('<div role="radiogroup" aria-label="View"><button type="button">One</button></div>'), 'second-tab-row');
+  fails('web/features/review/view.tsx', page('<div role="radiogroup" aria-label="View">{[1].map(item => <span key={item} role="radio" aria-checked="false">{item}</span>)}</div>'), 'second-tab-row');
+  // A list of radios is not a row.
+  passes('web/features/review/view.tsx', page('<div role="radiogroup" aria-label="Method"><Choice value="card" /></div>'));
+  passes('web/features/review/view.tsx', spaced('@beirut-time/ui/foundation', '<Parts.Segmented label="View" value="one" options={[]} />'));
+  // The foundation's row is the one allowed, and an on/off setting is a Switch.
+  passes('web/features/review/view.tsx', page('<Segmented label="View" value="one" options={[]} onValueChange={() => {}} />'));
+  passes('web/features/review/view.tsx', from('@beirut-time/ui/foundation', 'Switch', '<Switch aria-label="Alerts" />'));
+});
+
 test('the rulebook names every one-system count in the rule it enforces', () => {
   const law = readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8');
   for (const [check, id] of Object.entries(ONE_SYSTEM_CHECKS)) {
@@ -249,4 +274,22 @@ test('a shell navigation row is a foundation part with the exact destination cla
   }
   // A root Button with the class is not a foundation part, so it stays flat in the shell folder too.
   fails(shell, `import { Button } from "@beirut-time/ui"; export default function Review() { return <Button className="bt-destination">Install</Button>; }`, 'flat-action');
+});
+
+// Files another change owns, held at their exact record until that change lands: the listing
+// editor's old field imports move with its own field change, the page header stays frozen with the
+// shell until the shell is rebuilt, the Watches and image credits pages stay frozen until each is
+// rebuilt under its page contract, and the brand options page still imports old root parts (Card,
+// Input, Select, Label, Radio, Skeleton, AnimatedList) until its own rebuild.
+const HELD = {
+  'web/app/(browse)/watches/page.tsx': { 'root-import': 1 },
+  'web/app/(image-credits)/image-credits/page.tsx': { 'root-import': 1 },
+  'web/features/brand-options/view.tsx': { 'root-import': 1 },
+  'web/features/listing-editor/editor.tsx': { 'root-import': 1 },
+  'web/shell/page-header.tsx': { 'root-import': 1 },
+};
+test('every page and shared part holds one system, so nothing but the held files is left on the ratchet', () => {
+  const recorded = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8')).oneSystem;
+  assert.deepEqual(audit(), HELD, 'a page or shared part still breaks the one system');
+  assert.deepEqual(recorded.files, HELD, 'the ratchet records files to migrate beyond the held ones');
 });

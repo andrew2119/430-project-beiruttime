@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Card, Input, State, StatusBadge } from '@beirut-time/ui/foundation';
+import { Button, Card, Input, State, StatusBadge, Verbatim } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { useSession } from '@/features/identity/session';
@@ -112,7 +112,7 @@ function SecurityForm({fingerprint}: {fingerprint: string}) {
         <p role="status"><StatusBadge tone="success">{t.enabled}</StatusBadge></p>
         <p>{result?.recovery_codes ? t.codes : t.enabledBody}</p>
         {result?.recovery_codes ? <>
-          <ul className="grid gap-2 font-mono break-all">{result.recovery_codes.map(value=><li key={value}><bdi dir="ltr">{value}</bdi></li>)}</ul>
+          <ul className="grid gap-2 font-mono break-all">{result.recovery_codes.map(value=><li key={value}><Verbatim>{value}</Verbatim></li>)}</ul>
           <div className="account-actions"><Button raised onClick={()=>setResult({...result, recovery_codes: undefined})}>{t.done}</Button></div>
         </> : null}
       </> : <>
@@ -121,7 +121,7 @@ function SecurityForm({fingerprint}: {fingerprint: string}) {
         {state === 'enrolling' && !result?.secret && !pending && message !== 'expired' && message !== 'early' && <p>{t.resume}</p>}
         <form className="account-form" onSubmit={event=>void send(event)} aria-busy={busy}>
           {result?.secret ? <><p>{t.enrolling}</p><Input label={t.secret} value={result.secret} readOnly dir="ltr"/>
-            <Input label={t.confirmCode} value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" required disabled={busy || !!pending}/></> :
+            <Input identifier label={t.confirmCode} value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" required disabled={busy || !!pending}/></> :
             <Input label={t.password} value={password} onValueChange={setPassword} type="password" autoComplete="current-password" required disabled={busy || !!pending}/>}
           <div className="account-actions"><Button raised type="submit" busy={busy}>{pending ? t.retry : result?.secret ? t.confirm : t.enroll}</Button></div>
         </form>

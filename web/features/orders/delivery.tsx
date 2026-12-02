@@ -1,11 +1,10 @@
 'use client';
-import { ButtonLink, Card } from '@beirut-time/ui/foundation';
+import { ButtonLink, Card, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { AnswerArrival } from '@/lib/page-speed/arrival';
 import { usePageRead } from '@/lib/page-speed/read';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
 import { afterCopy } from './after-copy';
 import { AfterLoading, selectedQuery, useWatchName } from './after-shared';
 import { copy } from './copy';
@@ -35,7 +34,7 @@ function Delivery({scope,id,organization}:{scope:string;id:string;organization:s
     <Card className="orders-panel"><h2 className="bt-heading">{current.paid?a[`state_${current.state}`]:a.unpaid}</h2>
       {current.problem&&<p className="bt-text">{a[`problem_${current.problem}`]}</p>}
       {dates.map(([label,value])=>value===null?null:<p key={label} className="bt-caption">{label}: <time dateTime={value}>{formatBeirutDateTime(value,locale,t.zone)}</time></p>)}
-      {current.paid&&current.private&&<p className="bt-text">{a.expertFirst}</p>}
+      {current.paid&&current.private&&['awaiting_handover','handed_to_expert','with_expert'].includes(current.state)&&<p className="bt-text">{a.expertFirst}</p>}
       {current.paid&&current.hold&&<p className="bt-text" role="status">{a[current.hold]}</p>}
       <ButtonLink raised variant="outline" href={`/${locale}/orders/${encodeURIComponent(id)}${selectedQuery(organization)}`}>{a.openOrder}</ButtonLink>
       {current.paid&&!current.private&&['handed_to_buyer','received','held','returned'].includes(current.state)

@@ -1,8 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
 import type { VisitSummary } from '@contracts/contracts-service/appointments';
-import { Button, Card, CardHead, Facts, StatusBadge, formatNumber } from '@beirut-time/ui/foundation';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
+import { Button, Card, CardHead, Facts, StatusBadge, formatNumber, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { businessLabel } from '@/shell/business-name';
 import en from './en.json';
@@ -28,7 +27,7 @@ export function refusal(t:Copy,code:string) {
 /** What happened to the last change: nothing, still unknown, or refused. */
 export function SendNote({state,onRetry}:{state:SendState;onRetry:()=>void}) {
   const t = words[useLocale()];
-  if (state.step === 'unsure') return <div className="notice" role="alert"><p>{t.unsure}</p><Button onClick={onRetry}>{t.retry}</Button></div>;
+  if (state.step === 'unsure') return <div className="notice" role="alert"><p>{t.unsure}</p><Button raised onClick={onRetry}>{t.retry}</Button></div>;
   if (state.step === 'refused' && state.code !== 'repeated_time') return <p className="notice" role="alert">{refusal(t,state.code)}</p>;
   return null;
 }

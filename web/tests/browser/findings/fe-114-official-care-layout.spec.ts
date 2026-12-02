@@ -9,16 +9,17 @@ import ar from '../../../features/service-directory/ar.json';
  * and kept one tab's business open after switching to the other.
  */
 
-const directory='/api/web/v1/service-operations/v1/directory/businesses';
+const directory='/api/web/v1/service-operations/v1/directory/businesses',official='/api/web/v1/identity/v2/businesses';
 const DEALER='6c1e4d2f-3b5a-4c7d-9e8f-1a2b3c4d5e6f';
 const listed={organization_id:DEALER,revision:1,display_name:'Atelier Cedar',kind:'dealer',sample:false,capabilities:['maintenance'],contact:'+961 1 000 000',visit_en:'By appointment',visit_ar:'بموعد مسبق',scope_en:'Servicing for mechanical watches',scope_ar:'صيانة الساعات الميكانيكية'};
 
-/** One dealer offers servicing and nobody offers customization; every other request is an outage. */
+/** One dealer offers servicing, the official list names nobody else, and every other request is an outage. */
 async function serve(page:Page){
  await page.route('**/api/**',async route=>{
   const url=new URL(route.request().url()),path=url.pathname,servicing=url.searchParams.get('purpose')==='servicing';
   const answer=path===directory?{status:200,body:{items:servicing?[listed]:[],total:servicing?1:0,next_after:null}}
    :path===`${directory}/${DEALER}`?{status:200,body:listed}
+   :path===official?{status:200,body:{items:[],total:0,page:1,page_size:25}}
    :path.endsWith('/accounts/refresh')?{status:401,body:{error:{code:'unauthorized',request_id:'support-test'}}}
    :{status:503,body:{error:{code:'unavailable',request_id:'support-test'}}};
   await route.fulfill({status:answer.status,contentType:'application/json',body:JSON.stringify(answer.body)});
@@ -53,7 +54,7 @@ for(const viewport of SCREENS)for(const {locale,theme} of PREFERENCES)test.descr
   }
   await expect(page.locator('main').getByText(HEADING[locale],{exact:true})).toBeVisible();
   const open=page.getByRole('button',{name:`${t.details}: ${listed.display_name}`});
-  const button=await box(open),arrow=await box(open.locator('svg.direction-arrow'));
+  const button=await box(open),arrow=await box(open.locator('svg.bt-directional'));
   expect(Math.abs(arrow.y+arrow.height/2-(button.y+button.height/2)),'the arrow shares the button line').toBeLessThan(4);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'nothing runs off the side').toBe(true);
  });

@@ -6,11 +6,11 @@ import { spawnSync } from 'node:child_process';
 import ts from 'typescript';
 import { ESLint } from 'eslint';
 import nextVitals from 'eslint-config-next/core-web-vitals';
-import { LONG_TIMES, SEMANTIC_PLUGIN, SEMANTIC_RULES } from './ui-source.mjs';
-import { cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
+import { LONG_TIMES, SEMANTIC_PLUGIN, SEMANTIC_RULES, threeReferences } from './ui-source.mjs';
+import { CLEANUP_MAIN, cleanupBoundary, cleanupLedgerHashes } from './check-foundation-boundary.mjs';
 import { reviewedRecord } from './lint-design/anchors.mjs';
 import { scratchHistory } from './lint-design/scratch-history.mjs';
-import { INTERFACE_CHECKS, LEDGER, RATCHETS, RATCHET_CHECKS, ROOT, RULE_COUNT, SPACING_GATE, acceptedRatchets, census, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, measureReference, metadataIssues, motionTokenMs, ratchetIssues, regressions, rulebookIssues, sourceFiles, spacingGateIssues, verifyMeasurements } from './check-ui-rules.mjs';
+import { INTERFACE_CHECKS, LEDGER, RATCHETS, RATCHET_CHECKS, ROOT, RULE_COUNT, SPACING_GATE, acceptedRatchets, census, ledgerDebt, committedHistory, cssDeclarations, hashSource, inspectSource, ledgerRegressions, measure, metadataIssues, motionTokenMs, ratchetIssues, regressions, rulebookIssues, sourceFiles, spacingGateIssues, verifyMeasurements } from './check-ui-rules.mjs';
 
 const layers = new Set(['--z-skip-link']);
 const css = (source, file = 'web/features/review/styles.css') => inspectSource(file, source, { layers });
@@ -91,6 +91,8 @@ const probes = [
   ['unassociated label', 'tsx', view('<label>Review</label>'), 'jsx-a11y'],
   ['raw numeric stack', 'css', '.review { z-index: 999; }', 'bt-stack-escape'],
   ['dependency import', 'tsx', 'import { scene } from "three"; export default () => null;', 'bt-runtime-weight'],
+  ['lazy three outside the watch viewer', 'tsx', 'export const load = () => import("three");', 'bt-runtime-weight'],
+  ['static three inside the watch viewer', 'tsx', 'import { Scene } from "three"; export default () => null;', 'bt-runtime-weight', 'web/features/watch3d/viewer.tsx'],
   ['off system timing', 'tsx', view('<span className="duration-700" />'), 'bt-timing-detour'],
   ['private CSS frames', 'css', '@keyframes review { from { opacity: 0 } to { opacity: 1 } }', 'bt-motion-owner'],
   ['opaque consumer style', 'tsx', 'export default ({paint}) => <div style={paint} />;', 'bt-style-opaque'],
@@ -271,7 +273,19 @@ test('tokens, semantic utilities, local literals outside styling, and comments d
   assert.deepEqual(jsx(view('<div className="fixed inset-0" />'), 'packages/ui/src/dialog.tsx'), {});
   assert.ok(jsx(view('<div className="fixed inset-0" />'), 'packages/ui/src/anything.tsx')['bt-modal-detour']);
   assert.ok(jsx('export default function Wrapped({className}) { return <span className={unknownClass(className)} />; }', 'packages/ui/src/anything.tsx')['bt-style-opaque']);
-  assert.deepEqual(jsx(view('<button className="bt-toggle-item-active">Review</button>'), 'packages/ui/src/segmented.tsx'), {});
+  assert.ok(jsx(view('<button className="bt-toggle-item-active">Review</button>'), 'packages/ui/src/segmented.tsx')['bt-choice-detour']);
+});
+
+test('only the swatch boundary may pass a checked data colour into a style, and only through its own private check', () => {
+  const boundary = 'packages/ui/src/foundation/swatch.tsx';
+  const check = 'function checkedColors(colors){const style={};for(const [name,value] of Object.entries(colors)){if(/^[a-z][a-z-]*$/.test(name)&&/^#[\\da-f]{6}$/i.test(value))style[`--bt-swatch-${name}`]=value;}return style;}';
+  const chip = 'export function Swatch({hex,className}){return <span className={className} aria-hidden="true" style={checkedColors({color:hex})}/>;}';
+  assert.deepEqual(jsx(`${check}\n${chip}`, boundary), {});
+  assert.ok(jsx(`${check}\n${chip}`)['bt-style-opaque'], 'the same call outside the boundary stays opaque');
+  assert.ok(jsx(`${check}\nexport function Swatch({color}){return <span style={{backgroundColor:color}}/>;}`, boundary)['bt-style-opaque'], 'any other inline colour in the boundary is still flagged');
+  assert.ok(jsx(`import { checkedColors } from "./colors";\n${chip}`, boundary)['bt-style-opaque'], 'an imported check is not the reviewed one');
+  assert.ok(jsx(`export ${check}\n${chip}`, boundary)['bt-style-opaque'], 'an exported check is not private');
+  assert.ok(jsx(`function checkedColors(colors){return colors;}\n${chip}`, boundary)['bt-style-opaque'], 'a check that does not test the colour is not the reviewed one');
 });
 
 test('base focus pairs, explicit transition properties and token-based bulk writes remain clean', () => {
@@ -349,11 +363,12 @@ test('one-letter and one-grapheme titles are valid; missing/opaque/conditional b
   assert.equal(meta('export default () => null;').missing, 1);
 });
 
-test('error evidence follows every returned path; shared-State alert behavior remains explicit debt', () => {
+test('error evidence follows every returned path; the shared State announces its error as an alert', () => {
   assert.ok(jsx(quietError, 'web/app/review/error.tsx')['bt-boundary-quiet']);
   assert.ok(jsx('export default function Error(){ const hidden = <p role="alert">Error</p>; return <p>Quiet</p>; }', 'web/app/global-error.tsx')['bt-boundary-quiet']);
   const actual = readFileSync(join(ROOT, 'packages/ui/src/index.tsx'), 'utf8');
-  assert.ok(jsx(actual, 'packages/ui/src/index.tsx')['bt-state-alert-gap']);
+  assert.equal(jsx(actual, 'packages/ui/src/index.tsx')['bt-state-alert-gap'], undefined);
+  assert.ok(jsx(actual.replace("kind === 'error' ? 'alert' : ", ''), 'packages/ui/src/index.tsx')['bt-state-alert-gap']);
 });
 
 const record = (source, counts) => ({sha256: hashSource(source), counts});
@@ -374,11 +389,21 @@ test('hash isolation and latest-accepted history forbid reducing then restoring 
   assert.ok(ledgerRegressions({'old.tsx': record('original', {'bt-loop-detour':1})}, reduced).length);
 });
 
+// Main's foundation sheet after PRs 393 and 444, with the tap-flash rule moved to base.css; a change here is a reviewed change.
+const FOUNDATION_AT_MAIN = '9543cc9ee8bf7f1c54f42ecf97a7a8d5d98c722c4d0d7ea18649d30ebf5ce13e';
+// Main's last commit before PR 444 retired the sheet's recorded finding.
+const BEFORE_FOUNDATION_RETIRED = 'fb4be81b3c65117ef76e7001312cc99502f0798c';
+const showGit = args => spawnSync('git', args, {cwd:ROOT, encoding:'utf8'}).stdout;
 test('the single committed cleanup cannot admit later edits, copied paths, count growth or retired findings', async () => {
   const file = 'web/styles/foundation.css', pair = cleanupBoundary(file);
   assert.ok(pair && pair.before !== pair.after);
   const history = committedHistory(), ledger = JSON.parse(readFileSync(join(ROOT,LEDGER),'utf8'));
-  const initial = {[file]:history.initial[file]}, accepted = {[file]:history.accepted[file]}, active = {[file]:ledger[file]};
+  // PR 444 retired the sheet's last finding, so the probes replay the entry as the record held it just before.
+  const retired = JSON.parse(showGit(['show',`${BEFORE_FOUNDATION_RETIRED}:${LEDGER}`]))[file];
+  assert.deepEqual(retired.counts,{'bt-focus-lost':1});
+  assert.equal(ledger[file],undefined);assert.equal(history.initial[file],undefined);
+  assert.ok(ledgerRegressions({[file]:retired},ledger).length,'The retired finding cannot return');
+  const initial = {[file]:retired}, accepted = initial, active = cleanupLedgerHashes(initial);
   // The file's palette steps are ratchet debt, held by its own ceiling and not by the hash ledger.
   const ceilings = {'bt-palette-step': {[file]: JSON.parse(readFileSync(join(ROOT,RATCHETS),'utf8')).checks['bt-palette-step'][file]}};
   assert.deepEqual(cleanupLedgerHashes(initial),active);
@@ -393,8 +418,12 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
   const directory = mkdtempSync(join(ROOT,'.bt-cleanup-probe-'));
   const write = (path,text)=>{mkdirSync(dirname(join(directory,path)),{recursive:true});writeFileSync(join(directory,path),text);};
   try {
-    const source = readFileSync(join(ROOT,file),'utf8');assert.equal(hashSource(source),pair.after);
-    write(file,source);assert.deepEqual(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings),[]);
+    // Main changed the sheet after the cleanup (PRs 393 and 444); the tree now holds main's bytes plus the tap-flash move, and the probes replay the cleanup's own bytes.
+    assert.equal(hashSource(readFileSync(join(ROOT,file),'utf8')),FOUNDATION_AT_MAIN);
+    const source = showGit(['show',`${CLEANUP_MAIN}:${file}`]);assert.equal(hashSource(source),pair.after);
+    write(file,readFileSync(join(ROOT,file),'utf8'));assert.deepEqual(verifyMeasurements(await measure(directory),{},{initial:{},accepted:{}},false,ceilings),[],'main\'s sheet carries only its palette ceiling');
+    // Once main moved on, the cleanup's own bytes are no longer the tree's: putting them back returns legacy motion.
+    write(file,source);assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings).some(line=>line.includes('bt-motion-legacy')));
     write(file,source+'\n/* later edit */');
     assert.ok(verifyMeasurements(await measure(directory),active,{initial,accepted},false,ceilings).some(line=>line.includes('changed file must be clean')));
     const forged = {[file]:record(source+'\n/* later edit */',active[file].counts)};
@@ -408,8 +437,8 @@ test('the single committed cleanup cannot admit later edits, copied paths, count
 test('rulebook synchronization is bidirectional, including advertised bare names and every emitted key', () => {
   const law = readFileSync(join(ROOT, 'docs/frontend-rules.md'), 'utf8');
   assert.deepEqual(rulebookIssues(law, Object.keys(INTERFACE_CHECKS)), []);
-  assert.equal(RULE_COUNT, 94);
-  assert.ok(rulebookIssues(law.replace(/^\| BT-UI-94 \|.*\n/m, '')).some(line => line.includes(`retain ${RULE_COUNT} distinct rules`)));
+  assert.equal(RULE_COUNT, 95);
+  assert.ok(rulebookIssues(law.replace(/^\| BT-UI-95 \|.*\n/m, '')).some(line => line.includes(`retain ${RULE_COUNT} distinct rules`)));
   const fake = law.replace('`bt-fold-detour`', '`bt-fold-detour`; gate missing-rule-check');
   assert.ok(rulebookIssues(fake).some(line => line.includes('missing-rule-check')));
   assert.ok(rulebookIssues(law.replace('`bt-fold-detour`', '`nonexistent-check`')).length);
@@ -621,10 +650,11 @@ test('the role tokens and the status hues are not palette steps', () => {
   assert.equal(jsx(view('<div className="bg-bordeaux text-sand" />'))['bt-palette-step'], undefined);
 });
 
-test('main-derived bootstrap and both committed ceilings agree with the real measured tree', async () => {
+test('the committed bootstrap and both committed ceilings agree with the real measured tree', async () => {
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER), 'utf8'));
   const ratchets = JSON.parse(readFileSync(join(ROOT, RATCHETS), 'utf8'));
-  const initial = await measureReference();
+  // The bootstrap is the checked tree's own measure, so it and the ledger agree on one set of bytes.
+  const initial = ledgerDebt(await measure());
   assert.deepEqual(ledgerRegressions(ledger, initial), []);
   const history = committedHistory() ?? {initial, accepted:initial};
   assert.deepEqual(verifyMeasurements(await measure(), ledger, history, false, ratchets.checks), []);
@@ -683,4 +713,16 @@ test('raw images are errors and the one root lint command fails a planted shared
   } finally { unlinkSync(probe); }
   const clean = run(); assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.equal(JSON.parse(readFileSync(join(ROOT,'web/package.json'),'utf8')).scripts.lint, 'cd .. && web/node_modules/.bin/eslint --config web/eslint.config.mjs web packages/ui/src --max-warnings 0');
+});
+
+test('three loads only as the watch viewer lazy import', () => {
+  const lazy = 'export const load = async () => { const THREE = await import("three"); return THREE; };';
+  const viewer = 'web/features/watch3d/viewer.tsx';
+  assert.equal(jsx(lazy, viewer)['bt-runtime-weight'], undefined, 'a lazy import() inside the watch viewer passes');
+  assert.equal(jsx(lazy)['bt-runtime-weight'], 1, 'a lazy import() anywhere else fails');
+  assert.equal(jsx('import { Scene } from "three"; export default () => null;', viewer)['bt-runtime-weight'], 1, 'a static import fails even inside the viewer');
+  assert.deepEqual(threeReferences(viewer, lazy).map(reference => reference.allowed), [true]);
+  assert.deepEqual(threeReferences('web/features/review/view.tsx', lazy).map(reference => reference.allowed), [false]);
+  assert.deepEqual(threeReferences(viewer, 'const THREE = require("three");').map(reference => reference.allowed), [false]);
+  assert.deepEqual(threeReferences(viewer, 'const load = name => import(name + "three");').map(reference => reference.allowed), [false]);
 });

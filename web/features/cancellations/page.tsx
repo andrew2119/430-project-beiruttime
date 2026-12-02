@@ -1,6 +1,6 @@
 'use client';
 import {useId,useRef,useState} from 'react';
-import {Badge,Button,ButtonLink,Card,Fold,Input,Radio,RowSkeleton,State,Textarea} from '@beirut-time/ui/foundation';
+import {Badge,Button,ButtonLink,Card,Fold,Input,Radio,RowSkeleton,State,Textarea,formatBeirutDateTime, Verbatim} from '@beirut-time/ui/foundation';
 import type {Order} from '@contracts/contracts-orders/allocation';
 import {PageBody,PageFrame,PageHeader} from '@/shell/foundation/page';
 import {useLocale} from '@/shell/locale-context';
@@ -13,7 +13,6 @@ import {watchSummary} from '@/features/buy-now/api';
 import {canonicalReference,copy as orderCopy,supportHref} from '@/features/buy-now/copy';
 import {fill} from '@/features/buy-now/connected-copy';
 import {formatMinor} from '@/features/buy-now/money';
-import {formatBeirutDateTime} from '../../../packages/ui/src/foundation/numbers';
 import {cancellationRead,cancellationWatchRead,operationLookup} from './composition';
 import {failureRecovery} from './recovery';
 import en from './en.json';
@@ -123,11 +122,11 @@ function Workspace({owner,buyer,locale,t}:{owner:string;buyer:string;locale:Loca
    </div>}
    {!operation&&<Fold label={t.lookup} open={lookupOpen} onOpenChange={setLookupOpen}>
     <div className="checkout-form">
-     <Input name="reference" label={t.reference} hint={t.lookupHint} value={saved} autoComplete="off" error={error==='reference'?t.badReference:error==='pick'?t.pickFirst:undefined} onValueChange={value=>{setSaved(value);setError(null);}}/>
+     <Input identifier name="reference" label={t.reference} hint={t.lookupHint} value={saved} autoComplete="off" error={error==='reference'?t.badReference:error==='pick'?t.pickFirst:undefined} onValueChange={value=>{setSaved(value);setError(null);}}/>
      <div className="checkout-actions"><Button raised variant="outline" busy={busy} onClick={()=>void send(true,saved)}>{t.lookupButton}</Button></div>
     </div>
    </Fold>}
-   {previous&&<p className="bt-caption">{t.previous} <bdi dir="ltr">{previous}</bdi></p>}
+   {previous&&<p className="bt-caption">{t.previous} <Verbatim>{previous}</Verbatim></p>}
   </Card>}
   {operation&&<Card className="checkout-panel">
    <h2 className="bt-heading">{t.answer}</h2>
@@ -140,7 +139,7 @@ function Workspace({owner,buyer,locale,t}:{owner:string;buyer:string;locale:Loca
    <dl className="checkout-lines">
     {!!outcome&&outcome.refundable_minor>0&&<div className="checkout-line"><dt className="bt-text">{t.amount}</dt><dd className="bt-number">{formatMinor(outcome.refundable_minor,currency,locale)}</dd></div>}
     {outcome?.next_review_at&&<div className="checkout-line"><dt className="bt-text">{t.next}</dt><dd className="bt-text"><time dateTime={outcome.next_review_at}>{formatBeirutDateTime(outcome.next_review_at,locale,t.zone)}</time></dd></div>}
-    <div className="checkout-line"><dt className="bt-caption">{t.reference}</dt><dd className="bt-caption"><bdi dir="ltr">{operation.operation_id}</bdi></dd></div>
+    <div className="checkout-line"><dt className="bt-caption">{t.reference}</dt><dd className="bt-caption"><Verbatim>{operation.operation_id}</Verbatim></dd></div>
    </dl>
    <div className="checkout-actions">
     <Button raised variant="outline" busy={busy} onClick={()=>void send(true)}>{t.check}</Button>
