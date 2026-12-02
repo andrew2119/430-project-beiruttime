@@ -30,7 +30,8 @@ type Plan={readiness:'unavailable-twice'|'ready'|'not_ready';decisionFailsAfterS
 async function serve(page:Page,plan:Plan){
  let unavailable=plan.readiness==='unavailable-twice'?2:0,saved=false,late=plan.decisionFailsAfterSave;
  const seen:string[]=[];
- page.on('console',message=>{if(message.type()==='error')seen.push(message.text());});
+ // Only what the decision page itself asks for counts: calls this spec does not serve answer 503 by design.
+ page.on('console',message=>{if(message.type()==='error'&&`${message.location().url} ${message.text()}`.includes(`/customization-requests/${REQUEST}`))seen.push(message.text());});
  await page.route('**/api/**',async route=>{
   const request_=route.request(),url=new URL(request_.url()),key=`${request_.method()} ${url.pathname}`;
   const json=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
@@ -87,6 +88,6 @@ for(const locale of ['en','ar'] as const){
   const seen=await serve(page,{readiness:'not_ready',decisionFailsAfterSave:0});
   await page.goto(`/${locale}/business/customizations`);
   await expect(page.getByText(t.notReady),'the not-ready words show').toBeVisible({timeout:20_000});
-  expect(seen,'the page logged no console error').toEqual([]);
+  expect(seen,'the decision reads logged no console error').toEqual([]);
  });
 }

@@ -53,7 +53,7 @@ def clients(app):
         app.state.catalog_clients = {
             name: DependencyClient(
                 name, os.getenv(f"BT_{name.upper().replace('-', '_')}_URL", os.getenv(f"{name.upper().replace('-', '_')}_URL", f"http://{name}:8000")), timeout=2.5, concurrency=4,
-                queue_limit=32, queue_wait=0.3,
+                queue_limit=64, queue_wait=1.0,
             )
             for name in ("identity", "pricing", "orders", "auction", "communications", "trust", "service-operations", "eligibility")
         }

@@ -1,4 +1,5 @@
 """The selected brand's principal, signed calls to Catalog and Identity, and the peers' current answers."""
+import logging
 import os
 import time
 from types import SimpleNamespace
@@ -22,13 +23,22 @@ def address(name):
 
 def clients(app):
     if not hasattr(app.state, 'l17_assignment_clients'):
-        app.state.l17_assignment_clients = {name: DependencyClient(name, address(name), timeout=1.2, concurrency=4)
+        app.state.l17_assignment_clients = {name: DependencyClient(name, address(name), timeout=1.2, concurrency=4,
+                                            queue_limit=32, queue_wait=0.5)
                                             for name in ('identity', 'catalog')}
     return app.state.l17_assignment_clients
 
 
-def unavailable():
-    return PublicError('unavailable', UNAVAILABLE, status=503)
+log = logging.getLogger('request_assignments')
+
+
+def unavailable(response=None, peer=None):
+    """The one 503, now saying which peer turned the call away and why (a closed word, never a body)."""
+    if peer is None:
+        return PublicError('unavailable', UNAVAILABLE, status=503)
+    why = response.reason if isinstance(response, Unavailable) else f'status_{response.status_code}'
+    log.warning('request-assignments read answered 503: peer=%s reason=%s', peer, why)
+    return PublicError('unavailable', UNAVAILABLE, status=503, details={'dependency': peer, 'reason': why})
 
 
 def bearer(request):
@@ -52,7 +62,7 @@ async def staff(request: Request):
         'GET', f'/internal/v1/principal?organization_id={selected}',
         headers={'Authorization': 'Bearer ' + token, 'X-Request-ID': request.state.request_id})
     if isinstance(response, Unavailable) or response.status_code >= 500:
-        raise unavailable()
+        raise unavailable(response, 'identity')
     if response.status_code == 401:
         raise HTTPException(401)
     if response.status_code != 200:
@@ -82,7 +92,7 @@ async def read(request, peer, path):
     response = await clients(request.app)[peer].request('GET', path, headers=service_headers(request, peer))
     if isinstance(response, Unavailable) or response.status_code >= 500 or response.status_code in (401, 403):
         # 401 or 403 here means this service's own credential is refused: an outage, not the caller's denial.
-        raise unavailable()
+        raise unavailable(response, peer)
     if response.status_code == 404:
         raise PublicError('not_found', 'This request was not found.', status=404)
     if response.status_code != 200:
