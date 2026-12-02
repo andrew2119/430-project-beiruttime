@@ -69,8 +69,8 @@
   :where(.lab-panel-head h2) { margin: 0; font-size: var(--bt-text-body); font-weight: var(--bt-weight-strong); }
   :where(.lab-count) { color: var(--lab-soft); font-size: var(--bt-text-caption); font-variant-numeric: tabular-nums; }
   :where(.lab-panel-head .lab-close) { margin-inline-start: auto; }
-  :where(.lab-line) { margin: 0; color: inherit; font-size: var(--bt-text-caption); line-height: var(--bt-leading-body); }
-  :where(.lab-panel .lab-line) { color: var(--lab-soft); }
+  :where(.lab-line, .lab-press, .lab-happening) { margin: 0; color: inherit; font-size: var(--bt-text-caption); line-height: var(--bt-leading-body); }
+  :where(.lab-panel .lab-line, .lab-panel .lab-press, .lab-panel .lab-happening) { color: var(--lab-soft); }
   :where(.lab-note) { margin: 0; font-size: var(--bt-text-caption); }
   :where(.lab-seat) { margin: 0; font-size: var(--bt-text-caption); opacity: 0.8; }
   :where(.lab-open) { display: grid; justify-items: start; gap: var(--bt-space-2); }
