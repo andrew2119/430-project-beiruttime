@@ -19,7 +19,8 @@
     "migrations/L01_0004_demo_seed.sql",
     "migrations/L01_0005_demo_sessions.sql",
     "migrations/L01_0006_demo_approver_sessions.sql",
-    "migrations/L01_0007_demo_runs.sql"
+    "migrations/L01_0007_demo_runs.sql",
+    "migrations/L01_0008_demo_run_businesses.sql"
   ],
   "workers": [
     "workers.py:run",

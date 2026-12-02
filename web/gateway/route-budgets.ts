@@ -152,10 +152,12 @@ export const routeBudgets: readonly RouteBudget[] = [
   ['identity', 'POST', '/v1/demo-entry/sessions',
     transactionMs(3) + pooledReadMs + transactionMs(6) + transactionMs(15) + localWorkMs],
   // accounts/demo_entry start_run counts the try in one transaction of up to three commands, then makes
-  // the run in one transaction: advisory lock, activation read, up to five run-name inserts, and for each
-  // of the four people an account insert, run link, audit row and outbox row (up to six in all).
+  // the run in one transaction: advisory lock, activation read, up to five run-name inserts, for each
+  // of the four people an account insert, run link, audit row and outbox row (up to six in all), and then the
+  // run's dealer business: business row, history, outbox row, membership row, history, grant, access revision,
+  // outbox row and run link (up to twelve in all).
   ['identity', 'POST', '/v1/demo-entry/runs',
-    transactionMs(3) + transactionMs(1) + transactionMs(32) + localWorkMs],
+    transactionMs(3) + transactionMs(1) + transactionMs(44) + localWorkMs],
   // contacts/routes challenge locks the operation, checks replay, consumes
   // reauthentication (three commands), reads contact and challenge history,
   // and writes the challenge state, replay result and one outbox row.
@@ -262,6 +264,10 @@ export const routeBudgets: readonly RouteBudget[] = [
   // dealer-import/routes checks the dealer four times (principal and official
   // business each) and writes up to 1,000 drafts in one transaction.
   ['catalog', 'POST', '/v1/seller/imports', 8 * catalogCallMs + 60_000 + localWorkMs],
+  // listings/demo_run sets up the four sample watches of one story run, one after another: the person's principal and
+  // the business read, then for each watch the app's own create, reread, photo, quote, publish and auction steps
+  // (up to eight calls of up to the catalog call time each, and thirty seconds of their own writes).
+  ['catalog', 'POST', '/v1/demo-runs/:run/watches', 4 * (8 * catalogCallMs + 30_000) + 2 * catalogCallMs + localWorkMs],
   ['catalog', 'GET', '/v1/seller/imports/:id', 2 * catalogCallMs + pooledReadMs + localWorkMs],
   // listings/routes save resolves Identity, then takes the advisory and listing
   // locks, checks replay, updates the draft, emits one outbox row and saves replay.

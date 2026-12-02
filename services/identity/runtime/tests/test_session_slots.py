@@ -1194,7 +1194,7 @@ async def test_two_runs_each_start_the_story_from_its_beginning_and_touch_nothin
     sets = [first.json()['set'], second.json()['set']]
     assert all(re.fullmatch(RUN_SET, name) for name in sets) and sets[0] != sets[1]
     # The answer names the set and nothing else: no key, no password, no account id.
-    assert set(first.json()) == {'set'}
+    assert set(first.json()) == {'set', 'business'}
     entered = {}
     for name in sets:
         for role in RUN_ROLES:
@@ -1214,6 +1214,104 @@ async def test_two_runs_each_start_the_story_from_its_beginning_and_touch_nothin
     assert third.status_code == 201 and third.json()['set'] not in sets
     for name in sets:
         assert (await enter(client, 'seller', key, sample_set=name)).status_code == 200
+
+
+async def run_business_state(app, name):
+    async with app.state.pool.acquire() as tx:
+        link = await tx.fetchrow('SELECT * FROM identity_demo_run_businesses WHERE run=$1', name)
+        if link is None:
+            return None
+        business = await tx.fetchrow('SELECT * FROM l02_businesses WHERE id=$1', link['business_id'])
+        member = await tx.fetchrow('SELECT * FROM l02_memberships WHERE id=$1', link['membership_id'])
+        staff = await tx.fetchval("SELECT account_id FROM identity_demo_run_accounts WHERE run=$1 AND role='staff'", name)
+        grants = await tx.fetch('''SELECT * FROM identity_access_grants WHERE subject_id=$1 AND revoked_at IS NULL''', staff)
+        return business, member, staff, grants
+
+
+@pytest.mark.asyncio
+async def test_each_run_has_its_own_dealer_business_with_its_own_staff_and_grant(environment, sample, monkeypatch):
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    first, second = await start_run(client, key), await start_run(client, key)
+    found = []
+    for response in (first, second):
+        name = response.json()['set']
+        business, member, staff, grants = await run_business_state(app, name)
+        assert response.json()['business'] == str(business['id'])
+        # An invented dealer, marked sample, with the sample ownership record's own no-assurance wording.
+        assert business['kind'] == 'dealer' and business['sample'] and business['state'] == 'active'
+        assert business['assurance_reference'] == 'DEMO-SEED-NO-ASSURANCE'
+        assert 'sales' in business['capabilities'] and name[4:] in business['public_name']
+        assert member['business_id'] == business['id'] and member['subject_id'] == staff and member['state'] == 'active'
+        assert list(member['capabilities']) == ['business.stock.write', 'business.records.read']
+        assert len(grants) == 1 and grants[0]['organization_id'] == business['id'] and grants[0]['role'] == 'dealer'
+        assert 'identity.listings.publish' in grants[0]['permissions']
+        found.append((business['id'], business['public_name'], staff))
+    assert len({item[0] for item in found}) == 2 and len({item[1] for item in found}) == 2
+    # Each run's staff signs in with that grant, and only for its own run's business.
+    for response, (business_id, _, _) in zip((first, second), found):
+        session = await enter(client, 'staff', key, sample_set=response.json()['set'])
+        assert session.status_code == 200, session.text
+        assert (await principal(client, session)) == 200
+        assert [item['organization_id'] for item in session.json()['principal']['organization_grants']] == [str(business_id)]
+
+
+@pytest.mark.asyncio
+async def test_a_run_business_leaves_the_shared_demo_businesses_and_staff_as_they_were(environment, sample, monkeypatch):
+    app, client = environment
+    await seeded(app, sample, 'seller')
+    key, _ = switch_on(monkeypatch)
+    async def shared():
+        async with app.state.pool.acquire() as tx:
+            return [sorted(map(dict, await tx.fetch(f'SELECT * FROM {t} ORDER BY 1')), key=repr)
+                    for t in ('l02_businesses', 'l02_memberships', 'identity_access_grants', 'identity_sessions')]
+    before = await shared()
+    assert (await start_run(client, key)).status_code == 201
+    after = await shared()
+    for table_before, table_after in zip(before, after):
+        assert all(row in table_after for row in table_before)
+
+
+@pytest.mark.asyncio
+async def test_no_run_business_is_made_when_the_switch_is_off_or_the_key_is_wrong(environment, sample, monkeypatch):
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    async def count():
+        async with app.state.pool.acquire() as tx:
+            return [await tx.fetchval(f'SELECT count(*) FROM {t}') for t in ('l02_businesses', 'l02_memberships', 'identity_demo_run_businesses')]
+    before = await count()
+    assert (await start_run(client, secrets.token_urlsafe(32))).status_code == 401
+    switch_off(monkeypatch)
+    assert (await start_run(client, key)).status_code == 404
+    assert await count() == before
+
+
+@pytest.mark.asyncio
+async def test_a_start_that_fails_part_way_leaves_no_half_made_run(environment, sample, monkeypatch):
+    """The run's people, business, membership and grant are one transaction: a failure keeps none of them."""
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    import inspect
+    entry = inspect.getmodule(app.state.accounts_code('demo_entry.py:start_run'))
+    real = entry.enqueue
+    async def broken(tx, envelope, targets):
+        if envelope.type == 'identity.membership-changed.v1':
+            raise RuntimeError('interrupted')
+        return await real(tx, envelope, targets)
+    monkeypatch.setattr(entry, 'enqueue', broken)
+    async def count():
+        async with app.state.pool.acquire() as tx:
+            return [await tx.fetchval(f'SELECT count(*) FROM {t}') for t in (
+                'identity_accounts', 'identity_demo_runs', 'identity_demo_run_businesses', 'l02_businesses', 'l02_memberships')]
+    before = await count()
+    try:
+        response = await start_run(client, key)
+        assert response.status_code >= 500
+    except RuntimeError:
+        pass
+    assert await count() == before
+    monkeypatch.setattr(entry, 'enqueue', real)
+    assert (await start_run(client, key)).status_code == 201
 
 
 @pytest.mark.asyncio

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { request } from '@/lib/api/client';
+import { ApiError, request } from '@/lib/api/client';
 import type { RunSet } from '@/features/identity/sample-accounts';
 import { readLabKey } from './key';
 
@@ -55,15 +55,49 @@ export function forgetStoryRun(): void {
   window.dispatchEvent(new Event(changed));
 }
 
-/** Starts the story from its beginning: asks the demo for a fresh set of sample people and starting
- * records, with the kit key, and keeps the answer for every tab of this browser. Nothing earlier is
- * erased. The key travels in the request body only, never in an address, and is never shown or logged.
- * Null when no key is kept, or when the demo does not yet answer with the run's records. */
+const sessions = '/api/web/v1/identity/v1/demo-entry/sessions';
+const setupPath = (set: string, business: string) => `/api/web/v1/catalog/v1/demo-runs/${set}/watches?organization_id=${business}`;
+const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
+/** How long one setup call may take (it makes four listings with photos), and how often a call that found
+ * the setup still going is repeated. */
+export const setupDeadlineMs = 60000;
+export const setupTries = 8;
+
+/** Starts the story from its beginning: asks the demo for a fresh set of sample people and a business, signs
+ * in that run's own staff, and has the demo make the run's four sample watches, with the kit key. Keeps the
+ * answer for every tab of this browser. Nothing earlier is erased. The key travels in request bodies only,
+ * never in an address, and is never shown or logged. The staff sign-in is used for the one setup call and
+ * dropped; it is not this tab's own sign-in. Throws the server's own error (a 429 for too many runs, a 409 or
+ * 503 that did not clear). Null when no key is kept, or when the demo does not yet answer with the run's
+ * records; nothing is kept then, and the next press makes a fresh run. */
 export async function startStoryRun(): Promise<StoryRun | null> {
   const key = readLabKey();
   if (!key) return null;
-  const answer = await request<unknown>(runs, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
-  const run = storyRun(answer);
+  const json = { 'Content-Type': 'application/json' };
+  const started = await request<{ set?: unknown; business?: unknown }>(runs, { method: 'POST', headers: json, body: JSON.stringify({ key }) });
+  const { set, business } = started;
+  if (typeof set !== 'string' || !/^run-[0-9a-f]{8}$/.test(set) || typeof business !== 'string' || !uuid.test(business)) return null;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const slot = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const staff = await request<{ access_token?: string }>(sessions, {
+    method: 'POST', headers: { ...json, 'X-BT-Session-Slot': slot }, body: JSON.stringify({ set, role: 'staff', key }),
+  });
+  if (!staff.access_token) return null;
+  let watches: unknown = null;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      watches = await request<unknown>(setupPath(set, business), {
+        method: 'POST', headers: { Authorization: `Bearer ${staff.access_token}` }, deadlineMs: setupDeadlineMs,
+      });
+      break;
+    } catch (error) {
+      // Setup still going, or a service a moment away: ask again, the call is safe to repeat.
+      const again = error instanceof ApiError && (error.status === 409 || error.status === 503);
+      if (!again || attempt >= setupTries) throw error;
+      await pause(2000);
+    }
+  }
+  const run = storyRun({ set, ids: { ...(watches as object), staffBusiness: business } });
   if (!run) return null;
   try { localStorage.setItem(runName, JSON.stringify(run)); } catch { return null; }
   window.dispatchEvent(new Event(changed));

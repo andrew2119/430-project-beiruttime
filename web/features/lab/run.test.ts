@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { storyRun } from './run';
+
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.doUnmock('./key'); vi.doUnmock('@/lib/api/client'); });
 
 const ids = {
   auctionWatch: '11111111-1111-4111-8111-111111111111',
@@ -20,5 +22,75 @@ describe('a story run answer', () => {
   it('keeps only the five ids, nothing else the server added', () => {
     const run = storyRun({ set: 'run-0a1b2c3d', ids: { ...ids, extra: ids.offerWatch } });
     expect(Object.keys(run!.ids).sort()).toEqual(Object.keys(ids).sort());
+  });
+});
+
+describe('starting a story run', () => {
+  const business = ids.staffBusiness;
+  const watches = { auctionWatch: ids.auctionWatch, buyNowWatch: ids.buyNowWatch, offerWatch: ids.offerWatch, rivalWatch: ids.rivalWatch };
+
+  async function started(make: (api: typeof import('@/lib/api/client').ApiError) => Array<unknown | Error>) {
+    vi.resetModules();
+    const calls: Array<{ path: string; options: RequestInit & { deadlineMs?: number } }> = [];
+    const { ApiError } = await import('@/lib/api/client');
+    const answers = make(ApiError);
+    vi.doMock('./key', () => ({ readLabKey: () => 'kit-key-for-the-test' }));
+    vi.doMock('@/lib/api/client', () => ({
+      ApiError,
+      request: async (path: string, options: RequestInit & { deadlineMs?: number }) => {
+        calls.push({ path, options });
+        const next = answers.shift();
+        if (next instanceof Error) throw next;
+        return next;
+      },
+    }));
+    vi.stubGlobal('localStorage', (() => {
+      const kept = new Map<string, string>();
+      return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+    })());
+    vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true });
+    vi.useFakeTimers();
+    const run = await import('./run');
+    return { run, calls };
+  }
+
+  it('starts the run, signs in its own staff, sets up the four watches and keeps the ids', async () => {
+    const { run, calls } = await started(() => [{ set: 'run-0a1b2c3d', business }, { access_token: 'staff-token' }, watches]);
+    const result = await run.startStoryRun();
+    expect(result?.set).toBe('run-0a1b2c3d');
+    expect(result?.ids).toEqual({ ...watches, staffBusiness: business });
+    expect(calls.map(call => call.path)).toEqual([
+      '/api/web/v1/identity/v1/demo-entry/runs',
+      '/api/web/v1/identity/v1/demo-entry/sessions',
+      `/api/web/v1/catalog/v1/demo-runs/run-0a1b2c3d/watches?organization_id=${business}`,
+    ]);
+    expect(JSON.parse(String(calls[1].options.body))).toMatchObject({ set: 'run-0a1b2c3d', role: 'staff' });
+    expect((calls[2].options.headers as Record<string, string>).Authorization).toBe('Bearer staff-token');
+    expect(calls[2].options.deadlineMs).toBe(run.setupDeadlineMs);
+    // The key travels in the bodies only, never in an address.
+    expect(calls.every(call => !call.path.includes('kit-key'))).toBe(true);
+    expect(run.readStoryRun()?.set).toBe('run-0a1b2c3d');
+  });
+
+  it('repeats the setup call while the demo says it is still being made, then keeps the run', async () => {
+    const { run, calls } = await started(Api => [
+      { set: 'run-0a1b2c3d', business }, { access_token: 't' }, new Api(409, 'try_later', ''), new Api(503, 'try_later', ''), watches,
+    ]);
+    const pending = run.startStoryRun();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect((await pending)?.ids.auctionWatch).toBe(ids.auctionWatch);
+    expect(calls.filter(call => call.path.includes('/demo-runs/'))).toHaveLength(3);
+  });
+
+  it('keeps no run when the setup is refused, and says why', async () => {
+    const { run } = await started(Api => [{ set: 'run-0a1b2c3d', business }, { access_token: 't' }, new Api(404, 'not_found', '')]);
+    await expect(run.startStoryRun()).rejects.toMatchObject({ status: 404 });
+    expect(run.readStoryRun()).toBeNull();
+  });
+
+  it('keeps no run when the demo does not answer with a set and a business', async () => {
+    const { run, calls } = await started(() => [{ set: 'run-0a1b2c3d' }]);
+    expect(await run.startStoryRun()).toBeNull();
+    expect(calls).toHaveLength(1);
   });
 });

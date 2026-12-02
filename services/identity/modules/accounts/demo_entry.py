@@ -8,8 +8,10 @@ never changes the account: it reads it, opens one link session with exactly its 
 and writes nothing else about it. There is no fallback to any other account.
 """
 import asyncio
+import json
 import logging
 import secrets
+from uuid import uuid4
 from typing import Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -19,11 +21,15 @@ from service_app.session_slots import (
     demo_key_matches, demo_switch, demo_values, is_seed_account, listed_role, operator_email, operator_link_open,
     RUN_SET, run_role, seed_owner_check, session_slot)
 from bt_runtime import demo_seed
+from bt_contracts_core.models import EventEnvelope
+from bt_events import enqueue
 from .security import attempts, audit, cookie, digest, event, limit, new_session, require_origin
 
 router = APIRouter()
 logger = logging.getLogger('beirut_time')
 SWEEP_SECONDS = 60
+RUN_ASSURANCE = 'DEMO-SEED-NO-ASSURANCE'
+RUN_REASON = 'Sample business made for one story run; not a review or assurance decision'
 # Budgets are keyed by fixed server-side names, never by an address the gateway forwards:
 # wrong keys share one budget, and right keys count per set and role, so guessing never
 # uses up the demo's own entry.
@@ -182,7 +188,53 @@ async def start_run(request: Request):
             await tx.execute('INSERT INTO identity_demo_run_accounts(account_id,run,role) VALUES($1,$2,$3)', made, name, account.role)
             await audit(tx, request, None, made, 'demo-run.account-create', 'accepted')
             await event(tx, request, made, 'identity.account-registered.v1')
-    return {'set': name}
+        business = await make_run_business(tx, name)
+    return {'set': name, 'business': str(business)}
+
+
+async def make_run_business(tx, name: str):
+    """The run's own made-up dealer, its staff member's membership and that member's one grant, as the app's own
+    onboarding and membership grant write them, in the run's transaction so a run is whole or not made at all.
+    Nothing here is an assurance or an operator decision, and nothing outside this run's rows is touched."""
+    business = demo_seed.run_business(name)
+    staff = next(person for person in demo_seed.run_accounts(name) if person.role == 'staff')
+    row = await tx.fetchrow('''INSERT INTO l02_businesses
+        (id,legal_name,public_name,kind,capabilities,assurance_reference,sample,created_by)
+        VALUES($1,$2,$2,'dealer',$3,$4,true,$5) ON CONFLICT DO NOTHING RETURNING *''',
+        business.id, business.public_name, list(business.capabilities), RUN_ASSURANCE, demo_seed.ACTOR)
+    if row is None:
+        raise PublicError('try_later', 'Try again later.', status=503)
+    await tx.execute("INSERT INTO l02_business_history(business_id,actor_id,revision,action,reason) VALUES($1,$2,1,'onboarded',$3)",
+                     row['id'], demo_seed.ACTOR, RUN_REASON)
+    await enqueue(tx, EventEnvelope(
+        type='identity.business-onboarded.v1', source='identity', subject=str(row['id']),
+        request_id=demo_seed.REQUEST_ID,
+        data={'business_id': str(row['id']), 'kind': row['kind'], 'revision': 1, 'sample': True},
+    ), ['catalog', 'service-operations'])
+    member = await tx.fetchrow('''INSERT INTO l02_memberships
+        (id,business_id,subject_id,capabilities,qualifications,intervention_scope)
+        VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING *''',
+        business.membership_id, business.id, staff.id, list(demo_seed.STAFF_CAPABILITIES),
+        ['Sample staff for the demonstration'], 'Sample business stock and records only')
+    if member is None:
+        raise PublicError('try_later', 'Try again later.', status=503)
+    await tx.execute('''INSERT INTO l02_membership_history(membership_id,actor_id,revision,reason,state,snapshot)
+        VALUES($1,$2,1,$3,'active',$4::jsonb)''', member['id'], demo_seed.ACTOR, RUN_REASON, json.dumps({'id': str(member['id']), 'business_id': str(business.id), 'subject_id': str(staff.id),
+                                                        'capabilities': list(member['capabilities']), 'state': 'active', 'revision': 1}))
+    # The grant the app's own membership grant writes (membership/identity_store.sync_member) for a new member who
+    # has no earlier grant or session to revoke: the staff's capabilities plus the listing permission, role dealer.
+    await tx.execute('INSERT INTO identity_access_grants(id,subject_id,organization_id,role,permissions) VALUES($1,$2,$3,$4,$5)',
+                     uuid4(), staff.id, business.id, 'dealer', [*demo_seed.STAFF_CAPABILITIES, 'identity.listings.publish'])
+    await tx.execute('UPDATE identity_accounts SET access_revision=access_revision+1 WHERE id=$1', staff.id)
+    await enqueue(tx, EventEnvelope(
+        type='identity.membership-changed.v1', source='identity', subject=str(staff.id),
+        request_id=demo_seed.REQUEST_ID,
+        data={'subject_id': str(staff.id), 'business_id': str(business.id), 'state': 'active',
+              'revision': 1, 'revoke_sessions': True},
+    ), ['catalog', 'service-operations', 'auction'])
+    await tx.execute('INSERT INTO identity_demo_run_businesses(run,business_id,membership_id) VALUES($1,$2,$3)',
+                     name, business.id, member['id'])
+    return business.id
 
 
 async def run_owner(tx, sample_set: str, role: str) -> str:
