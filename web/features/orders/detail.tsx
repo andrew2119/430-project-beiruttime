@@ -10,7 +10,8 @@ import type { OrderRecord } from '@contracts/contracts-orders/journal/record';
 import { useWatchName } from './after-shared';
 import { copy } from './copy';
 import { ReadFailed, SignedIn } from './gate';
-import { recordRead } from './read';
+import { isCareJob } from './care-job';
+import { orderRead, recordRead } from './read';
 import './styles.css';
 
 export default function OrderPage({id,organization}:{id:string;organization:string}) {
@@ -21,6 +22,9 @@ export default function OrderPage({id,organization}:{id:string;organization:stri
 }
 function Detail({scope,id,organization}:{scope:string;id:string;organization:string}) {
   const locale=useLocale(),t=copy[locale],read=usePageRead(recordRead(scope,id,organization));
+  // The record carries no hold; the order's own read does, for a care job only.
+  const one=usePageRead(orderRead(scope,id,organization));
+  const consentHeld=isCareJob(one.data?.order.order_kind)&&one.data?.order.hold_kind==='consent_withdrawn';
   const name=useWatchName(read.data?.listing_id,{scope,organization,id});
   if(read.error)return <ReadFailed error={read.error} retry={()=>void read.refetch()}/>;
   // A held answer may predate a money review, so amounts wait for this visit's own read.
@@ -29,6 +33,7 @@ function Detail({scope,id,organization}:{scope:string;id:string;organization:str
   return <AnswerArrival view="order-record"><div className="orders-stack orders-read">
     <h2 className="bt-heading">{name}</h2>
     <Card className="orders-panel"><h2 className="bt-heading">{t.next}</h2>
+      {consentHeld&&<p className="bt-text"><strong>{t.holdConsent}</strong></p>}
       <p className="bt-text">{t[record.next_step]}</p>
       {(record.waiting_on!==null||record.next_step==='ended'||record.next_step==='payout_recorded')&&<p className="bt-caption">{t.waiting}: {record.waiting_on===null?t.noOne:record.waiting_on===record.role?t.you:t[record.waiting_on]}</p>}
       {record.role==='buyer'&&record.next_step==='pay'&&<ButtonLink raised href={`/${locale}/checkout/${encodeURIComponent(id)}`}>{t.payment}</ButtonLink>}

@@ -54,6 +54,7 @@ function OrderRow({order,organization,person,scope}:{order:Order;organization:st
   return <Card className="orders-row">
     <div className="orders-copy"><h2 className="bt-heading">{name}</h2>
       {care&&<CareDiagnosis diagnosis={job.data?.diagnosis} locale={locale}/>}
+      {care&&order.hold_kind==='consent_withdrawn'&&<p className="bt-text"><strong>{t.holdConsent}</strong></p>}
       <p className="orders-meta"><Badge>{t[`state_${order.state}`]}</Badge><span className="bt-caption">{!organization&&order.buyer_id===person?t.buying:t.selling}</span></p>
       {!organization&&order.buyer_id===person&&<p className="bt-number">{formatMinor(order.total_minor,order.currency,locale)}</p>}
     </div>
