@@ -172,9 +172,10 @@ function StartStory({ t }: { t: Copy }) {
       setStart(error instanceof ApiError && error.status === 429 ? 'later' : 'failed');
     }
   };
-  const note = start === 'later' ? t.startLater : start === 'failed' ? t.startFailed : start === 'nokey' ? t.keyNeeded : null;
+  const note = start === 'busy' ? t.settingUp : start === 'later' ? t.startLater : start === 'failed' ? t.startFailed : start === 'nokey' ? t.keyNeeded : null;
+  const again = start === 'later' || start === 'failed';
   return <div className="lab-start">
-    <Button raised size="sm" disabled={start === 'busy'} onClick={() => void begin()}>{start === 'busy' ? t.starting : t.start}</Button>
+    <Button raised size="sm" disabled={start === 'busy'} aria-busy={start === 'busy'} onClick={() => void begin()}>{again ? t.retry : t.start}</Button>
     {note && <p role="status" className="lab-note">{note}</p>}
   </div>;
 }
