@@ -4,6 +4,7 @@ Regression for F46/F47: Approve and Reject stayed off because no service answere
 GET /internal/v1/brand-assessments/{id}/current, so Catalog read it as unavailable.
 The business jobs list keeps a feasible assessed request reachable, because staff send its quote from there.
 """
+import asyncio
 import time
 from pathlib import Path
 from uuid import UUID
@@ -330,3 +331,43 @@ async def test_assessed_request_with_no_quote_to_send_leaves_the_jobs_list(live)
                   feasibility='incompatible', parts=[], limitations='The case cannot take this rotor.',
                   lead_time_basis='No workshop time applies.')
     assert await listed(client) == []
+
+
+@pytest_asyncio.fixture
+async def crowded(database_url, database_owner_url, monkeypatch):
+    """The service as deployed: its own clients, with their own limits, whose peers answer after a short delay."""
+    monkeypatch.setenv('BT_SERVICE_AUTH_PRIVATE_KEY', PEM)
+    await db.migrate(database_owner_url, MODULES)
+    catalog = Catalog()
+
+    async def slow(request):
+        await asyncio.sleep(0.05)
+        return await catalog.respond(request)
+
+    # Only the network is replaced: the service builds its own clients (its own timeout, places and waiting).
+    opened_client = httpx.AsyncClient
+
+    def reach(*args, **options):
+        if any(f'//{name}:' in str(options.get('base_url', '')) for name in ('identity', 'catalog')):
+            options['transport'] = httpx.MockTransport(slow)
+        return opened_client(*args, **options)
+
+    monkeypatch.setattr(httpx, 'AsyncClient', reach)
+    app = create_app(Settings(database_url=database_url, modules_path=MODULES, service_name='service-operations',
+                              service_auth_public_key=PUBLIC, auth_issuer=ISSUER))
+    app.state.pool = await db.create_pool(database_url)
+    async with opened_client(transport=httpx.ASGITransport(app=app), base_url='http://service-operations') as client:
+        yield client
+    for item in getattr(app.state, 'l17_clients', {}).values():
+        await item.aclose()
+    await app.state.pool.close()
+
+
+@pytest.mark.asyncio
+async def test_the_assessment_page_opened_for_many_requests_at_once_is_not_turned_away(crowded):
+    """Step 28 of the Lab walk: a brand's page asks one assessment read per listed request, together.
+
+    Each read makes two calls to Identity and two to Catalog, so ten reads are far more than the four places
+    each peer allows at once; none may be answered 503 only because the others were there."""
+    answers = await asyncio.gather(*(opened(crowded) for _ in range(10)))
+    assert [answer.status_code for answer in answers] == [200] * 10, [answer.text for answer in answers][:1]
