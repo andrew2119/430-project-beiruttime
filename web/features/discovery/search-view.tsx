@@ -62,7 +62,7 @@ export function selectMessages(t:Copy):SelectMessages {
 
 /** The auction's own line: the live bid and the time left, when it starts, or how it ended.
     Where the live bidding sits on the same page (`bidHref`), an open auction points there instead of quoting a second price and clock. */
-export function AuctionSummary({id,className,bidHref}:{id:string;className?:string;bidHref?:string}) {
+export function AuctionSummary({id,onSalePanel=false,bidHref}:{id:string;onSalePanel?:boolean;bidHref?:string}) {
   const locale=useLocale(),t=locale==='ar'?ar:en,tick=useClock(),scope=usePageReadScope();
   // An auction that ended or was cancelled cannot change, so its line stops asking again once the held answer says so.
   const held=scope.client.getQueryData<AuctionRead>(optionsFor(scope,auctionRead(id)).queryKey);
@@ -74,7 +74,7 @@ export function AuctionSummary({id,className,bidHref}:{id:string;className?:stri
   // An auction that cannot be asked for until the connection returns says so, instead of a check that never ends.
   const line=auction.isError?t.auctionLineUnavailable:auction.isPending&&auction.fetchStatus==='paused'?t.auctionWaitingConnection:read&&tick?auctionLine(read,tick+(Number.isFinite(skew)?skew:0),locale,t):null;
   const below=Boolean(bidHref&&line!==null&&!auction.isError&&read?.state==='available'&&read.snapshot.status==='open');
-  return <p className={className??'discovery-listing-line'} aria-busy={line===null||undefined}>{below?<a className="discovery-text-link" href={bidHref}>{t.auctionLiveBelow}</a>:line??<span className="sr-only">{t.auctionChecking}</span>}</p>;
+  return <p className={onSalePanel?'discovery-sale-line':'discovery-listing-line'} aria-busy={line===null||undefined}>{below?<a className="discovery-text-link" href={bidHref}>{t.auctionLiveBelow}</a>:line??<span className="sr-only">{t.auctionChecking}</span>}</p>;
 }
 
 /** Who is selling, read from the watch's own record until the list carries it. */
@@ -116,7 +116,7 @@ export function GridSkeleton({label}:{label:string}) {
 function WatchCard({watch,eager,locale,t,compared,full,toggle,reservation}:{watch:WatchSummary;eager:boolean;locale:Locale;t:Copy;compared:boolean;full:boolean;toggle:()=>void;reservation?:Reservation}) {
   const mode=watch.sale_mode==='auction'?t.auction:watch.sale_mode==='offer'?t.offer:t.fixed;
   return <Card className="discovery-listing">
-    <Link className="discovery-listing-link" {...pressLook} href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>
+    <Link className="discovery-listing-link" onPointerDown={pressLook.onPointerDown} onPointerUp={pressLook.onPointerUp} onPointerCancel={pressLook.onPointerCancel} onClickCapture={pressLook.onClickCapture} href={`/${locale}/watches/${encodeURIComponent(watch.id)}`}>
       <div className="discovery-listing-media"><PublicPhoto key={watch.thumbnail?.id??'missing'} photo={watch.thumbnail} fallback={t.noPhoto} eager={eager}/></div>
       <div className="discovery-listing-copy">
         <div className="discovery-listing-meta"><span>{watch.brand}</span><Badge>{mode} · {saleStateLabel(watch.sale_state,t)}</Badge>{watch.demo&&<Badge tone="warning">{t.demo}</Badge>}</div>

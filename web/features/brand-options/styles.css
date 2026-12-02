@@ -14,17 +14,19 @@
 .bo-categories-stacked{display:none}
 .bo-options{border:0;margin:0;padding:0;min-inline-size:0}
 .bo-options [data-animated-list]{display:grid;gap:var(--ds-space-3)}
-.bo-option{cursor:pointer;padding:var(--ds-space-4);margin-block-end:var(--ds-space-3);border-radius:var(--radius-xl);background:var(--card);box-shadow:var(--ds-shadow-border);transition:box-shadow var(--ds-motion-popover) var(--ease-standard),transform var(--ds-motion-fast) var(--ease-settle)}
+.bo-option{position:relative;cursor:pointer;padding:var(--ds-space-4);margin-block-end:var(--ds-space-3);border-radius:var(--radius-xl);background:var(--card);box-shadow:var(--ds-shadow-border);transition:box-shadow var(--ds-motion-popover) var(--ease-standard),transform var(--ds-motion-fast) var(--ease-settle)}
 .bo-option[data-selected=true]{box-shadow:0 0 0 0.125rem var(--primary-ink),var(--ds-shadow-medium)}
 .bo-option:focus-within{outline:0.125rem solid var(--ring);outline-offset:0.1875rem}
 .bo-option-title{font-size:0.875rem;font-weight:var(--ds-weight-strong)}
+/* The option name labels its radio and stretches over the whole card, so a press anywhere on the card picks it. */
+.bo-option-title::after{content:"";position:absolute;inset:0}
 .bo-option-meta{font-size:0.6875rem;color:var(--muted-foreground);margin-block:var(--ds-space-2) var(--ds-space-4)}
 .bo-details{margin:0;display:grid;gap:var(--ds-space-2);font-size:0.8125rem}
 .bo-details>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:var(--ds-space-3)}
 .bo-details dt{color:var(--muted-foreground)}
 .bo-details dd{margin:0;overflow-wrap:anywhere}
 .bo-color{display:flex;align-items:center;gap:var(--ds-space-3);font-size:0.8125rem}
-.bo-swatch{inline-size:2.25rem;block-size:2.25rem;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border);flex-shrink:0}
+.bo-swatch{inline-size:2.25rem;background-color:var(--bt-swatch-color, transparent);block-size:2.25rem;border-radius:var(--radius-lg);box-shadow:var(--ds-shadow-border);flex-shrink:0}
 .bo-package{font-size:0.8125rem}
 .bo-package>div{margin-block:var(--ds-space-3)}
 .bo-package h3{font-size:0.75rem;font-weight:var(--ds-weight-strong);color:var(--muted-foreground)}
