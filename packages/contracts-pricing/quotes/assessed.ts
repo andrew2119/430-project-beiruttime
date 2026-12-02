@@ -10,4 +10,6 @@ export type AssessedQuote = {
  full_total:Amounts; state:'issued'|'accepted'|'superseded'|'declined_return_held'|'expired_return_held';
  decision:null|{state:string;actor_id:string;accepted_at:string|null;selected_line_ids:string[];amounts:Amounts;terms_digest:string;accepted_fee_lines:{assessment?:boolean;return_transport?:boolean}};
 };
-export type QuoteContext = { source_id:string; source_revision:number; assessment_id:string; assessment_revision:number; currency:'USD'; diagnosis:string; lines:Omit<AssessedLine,'amount_minor'>[] };
+export type QuoteContext = { source_id:string; source_revision:number; assessment_id:string; assessment_revision:number; currency:'USD'; diagnosis:string; lines:Omit<AssessedLine,'amount_minor'>[]; current_quote?:StandingQuote|null };
+/** The quote already sent for exactly this assessment while it stands: issued and unexpired, or accepted. */
+export type StandingQuote = { id:string; revision:number; state:'issued'|'accepted'; expires_at:string|null };

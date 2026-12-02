@@ -2,7 +2,9 @@
 
 Regression for F46/F47: Approve and Reject stayed off because no service answered
 GET /internal/v1/brand-assessments/{id}/current, so Catalog read it as unavailable.
+The business jobs list keeps a feasible assessed request reachable, because staff send its quote from there.
 """
+import asyncio
 import time
 from pathlib import Path
 from uuid import UUID
@@ -62,6 +64,10 @@ class Catalog:
             return httpx.Response(200, json={'id': path.rsplit('/', 1)[1], 'kind': 'brand', 'state': 'active',
                                              'platform_onboarded': True, 'authenticated_business': True,
                                              'capabilities': ['customization']})
+        if path == '/v2/customization-requests':
+            item = {'id': REQUEST, 'revision': self.revision, 'created_at': '2026-11-30T10:00:00+00:00',
+                    'assessor_id': self.assessor, 'bound_watch_id': self.watch}
+            return httpx.Response(200, json={'items': [item], 'next_cursor': None})
         if path.startswith('/internal/v2/customization-requests/'):
             if self.down:
                 return httpx.Response(503)
@@ -139,6 +145,34 @@ async def assessed(client):
 
 async def current(client, assessment, sender='catalog'):
     return await client.get(f'/internal/v1/brand-assessments/{assessment}/current', headers=peer(sender))
+
+
+async def opened(client):
+    return await client.get(f'/v1/brand-assessments/{REQUEST}', params={'organization_id': ORG},
+                            headers={'Authorization': 'Bearer staff'})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('missing', ['assessor', 'watch'])
+async def test_brand_member_is_told_the_request_awaits_its_watch_and_people_not_denied(live, missing):
+    """Regression (inbox 173 A): staff opening a sent request with no linked watch or people got a bare 403."""
+    client, catalog = live
+    setattr(catalog, missing, None)
+    answer = await opened(client)
+    assert answer.status_code == 409, answer.text
+    assert answer.json()['error']['code'] == 'awaiting_people'
+
+
+@pytest.mark.asyncio
+async def test_brand_member_who_is_not_the_chosen_assessor_is_still_denied(live):
+    client, catalog = live
+    catalog.assessor = NEXT
+    answer = await opened(client)
+    assert answer.status_code == 403 and answer.json()['error']['code'] == 'denied'
+    catalog.assessor = None
+    catalog.approver = STAFF
+    answer = await opened(client)
+    assert answer.status_code == 403 and answer.json()['error']['code'] == 'denied'
 
 
 @pytest.mark.asyncio
@@ -270,3 +304,69 @@ async def test_current_assessment_reports_invalid_catalog_json_as_unavailable(li
     catalog.invalid_json_path = f'/internal/v2/customization-requests/{REQUEST}{suffix}'
     answer = await current(client, assessment)
     assert answer.status_code == 503
+
+
+async def listed(client):
+    answer = await client.get('/v1/business-jobs', params={'organization_id': ORG}, headers={'Authorization': 'Bearer staff'})
+    assert answer.status_code == 200, answer.text
+    return [(item['kind'], item['id'], item['status']) for item in answer.json()['items']]
+
+
+@pytest.mark.asyncio
+async def test_feasible_assessed_request_stays_on_the_jobs_list_for_its_quote(live):
+    """Walk 2026-12-01: after Record assessment the request left the jobs list, so staff could not reach Send a quote."""
+    client, _ = live
+    await command(client)
+    assert await listed(client) == [('assessment', REQUEST, 'claimed')]
+    await assess(client, 'operation-2', 1)
+    assert await listed(client) == [('assessment', REQUEST, 'assessed')]
+
+
+@pytest.mark.asyncio
+async def test_assessed_request_with_no_quote_to_send_leaves_the_jobs_list(live):
+    client, _ = live
+    await command(client)
+    await command(client, operation_id='operation-2', kind='assess', expected_revision=1, assignment_revision=1,
+                  feasibility='incompatible', parts=[], limitations='The case cannot take this rotor.',
+                  lead_time_basis='No workshop time applies.')
+    assert await listed(client) == []
+
+
+@pytest_asyncio.fixture
+async def crowded(database_url, database_owner_url, monkeypatch):
+    """The service as deployed: its own clients, with their own limits, whose peers answer after a short delay."""
+    monkeypatch.setenv('BT_SERVICE_AUTH_PRIVATE_KEY', PEM)
+    await db.migrate(database_owner_url, MODULES)
+    catalog = Catalog()
+
+    async def slow(request):
+        await asyncio.sleep(0.05)
+        return await catalog.respond(request)
+
+    # Only the network is replaced: the service builds its own clients (its own timeout, places and waiting).
+    opened_client = httpx.AsyncClient
+
+    def reach(*args, **options):
+        if any(f'//{name}:' in str(options.get('base_url', '')) for name in ('identity', 'catalog')):
+            options['transport'] = httpx.MockTransport(slow)
+        return opened_client(*args, **options)
+
+    monkeypatch.setattr(httpx, 'AsyncClient', reach)
+    app = create_app(Settings(database_url=database_url, modules_path=MODULES, service_name='service-operations',
+                              service_auth_public_key=PUBLIC, auth_issuer=ISSUER))
+    app.state.pool = await db.create_pool(database_url)
+    async with opened_client(transport=httpx.ASGITransport(app=app), base_url='http://service-operations') as client:
+        yield client
+    for item in getattr(app.state, 'l17_clients', {}).values():
+        await item.aclose()
+    await app.state.pool.close()
+
+
+@pytest.mark.asyncio
+async def test_the_assessment_page_opened_for_many_requests_at_once_is_not_turned_away(crowded):
+    """Step 28 of the Lab walk: a brand's page asks one assessment read per listed request, together.
+
+    Each read makes two calls to Identity and two to Catalog, so ten reads are far more than the four places
+    each peer allows at once; none may be answered 503 only because the others were there."""
+    answers = await asyncio.gather(*(opened(crowded) for _ in range(10)))
+    assert [answer.status_code for answer in answers] == [200] * 10, [answer.text for answer in answers][:1]

@@ -56,10 +56,11 @@
   to { opacity: 1; transform: none; }
 }
 /* The placeholder breathes between two flat tones; the light tone keeps most
-   of the muted ground and mixes toward the card, so it reads in every theme. */
+   of the muted ground and mixes toward the card, so it reads in every theme.
+   The light tone is its own layer that fades in and out, so each frame only composites. */
 @keyframes bt-placeholder-pulse {
-  0%, 100% { background-color: var(--bt-muted); }
-  50% { background-color: color-mix(in oklab, var(--bt-muted) 65%, var(--bt-card)); }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 @keyframes bt-icon-greet {
   0% { transform: none; }
@@ -177,6 +178,7 @@
   :where(.bt-segment-thumb) { transition: transform var(--bt-motion-popover) var(--bt-ease-travel); }
   :where(.bt-segmented[data-placing] .bt-segment-thumb) { transition: none; }
   :where(.bt-calendar-day) { transition: background-color var(--bt-motion-fast) var(--bt-ease-colour), color var(--bt-motion-fast) var(--bt-ease-colour); }
+  :where(.bt-calendar-grid tbody[data-slide]) { animation: bt-calendar-in var(--bt-motion-popover) var(--bt-ease-out) both; }
   :where(:where(.bt-pressable)) { transition: transform var(--bt-motion-press) var(--bt-ease-out); }
   /* A select is drawn as a field, so its trigger takes no press. */
   :where(:where(.bt-pressable):not(.bt-select-trigger):active:not(:focus-visible)) { transform: scale(0.97); }
@@ -215,7 +217,8 @@
   :where(:where(.bt-image-pixels, .bt-image-placeholder)) { transition: opacity var(--bt-motion-image) var(--bt-ease-out); }
   :where(.bt-image-pixels[data-instant], .bt-image-placeholder[data-instant]) { transition: none; }
   :where(.bt-row-motion[data-enter] .bt-image-pixels[data-instant], .bt-row-motion[data-enter] .bt-image-placeholder[data-instant]) { transition: opacity var(--bt-motion-image) var(--bt-ease-soft); }
-  :where(:where(.bt-placeholder)) { background: var(--bt-muted); animation: bt-placeholder-pulse var(--bt-motion-pulse) var(--bt-ease-standard) infinite; }
+  :where(:where(.bt-placeholder)) { position: relative; background: var(--bt-muted); }
+  :where(:where(.bt-placeholder))::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in oklab, var(--bt-muted) 65%, var(--bt-card)); opacity: 0; animation: bt-placeholder-pulse var(--bt-motion-pulse) var(--bt-ease-standard) infinite; }
 
   :where(:where(.bt-nav-icon)[data-motion="greet"]) { --bt-icon-frame: bt-icon-greet; }
   :where(:where(.bt-nav-icon)[data-motion="notice"]) { --bt-icon-frame: bt-icon-notice; }
@@ -254,8 +257,12 @@
    the named parts below keep a short fade or their colour change on the fast
    step, and nothing slides, rises, pops or scales. A named part sets its own
    keep length; each is registered without inheritance, so its children still
-   take the instant step. The compatibility sheet names its own older parts
-   the same way.
+   take the instant step. The compatibility sheet sets the keep lengths of
+   its own older parts the same way, and holds no block of its own.
+   `--bt-if-reduced-motion` is the switch for a part that moves: it is empty
+   here and unset everywhere else, so a part writes its reduced look next to
+   its move, `--_reduced: var(--bt-if-reduced-motion) none; transform:
+   var(--_reduced, <its move>);`, and gets the move unless motion is reduced.
    ========================================================================== */
 @property --bt-motion-kept-animation { syntax: "*"; inherits: false; }
 @property --bt-motion-kept-transition { syntax: "*"; inherits: false; }
@@ -266,15 +273,20 @@
     animation-delay: var(--bt-motion-none);
     animation-iteration-count: var(--bt-motion-kept-iterations, 1);
     transition-duration: var(--bt-motion-kept-transition, var(--bt-motion-reduced));
+    --bt-if-reduced-motion: ;
     transition-delay: var(--bt-motion-none);
     scroll-behavior: auto;
   }
   /* Pictures, placeholders, the press, the fold, the halo and the thumb land
-     at once; document snapshots stop in styles/motion.css. The raised button
+     at once, and document snapshots stop. The raised button
      keeps its resting lift on hover, so the hover rise lands at once, and a
      press still sinks it. */
   :where(.bt-image-pixels, .bt-image-placeholder, .bt-segment-thumb, .bt-fold) { transition: none; }
-  :where(.bt-placeholder) { animation: none; }
+  /* The theme and language cross-fades stop: the new look lands at once. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none; }
+  :where(.bt-placeholder)::after { animation: none; }
   :where(.bt-pressable, .bt-icon-press:active svg) { transform: none; }
   :where(.bt-nav-icon:not([data-motion="wind"][data-pending]) .bt-nav-glyph) { animation: none; transform: none; opacity: 1; }
   :where(.bt-nav-icon)::before { transition: none; }

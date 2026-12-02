@@ -193,10 +193,14 @@
     transition: transform var(--ds-motion-press) var(--ease-standard);
   }
   /* The lift on hover is for mouse screens only; a tap goes straight to the
-     press. */
+     press. Under reduced motion (the switch in styles/bt-motion.css) a hover
+     keeps the resting lift, and a press still sinks it. */
   @media (hover: hover) and (pointer: fine) {
     .pg-chonk:hover::after,
-    .pg-chonk:hover > span { transform: translateY(-3px); }
+    .pg-chonk:hover > span {
+      --_reduced: var(--bt-if-reduced-motion) translateY(-2px);
+      transform: var(--_reduced, translateY(-3px));
+    }
   }
   .pg-chonk:active::after,
   .pg-chonk:active > span { transform: translateY(0); }
@@ -394,16 +398,23 @@
     border-radius: var(--radius-md);
     color: var(--muted-foreground);
     opacity: 0.55;
-    transform: translateX(-0.25rem);
+    /* Under reduced motion the arrow stays in place; only its tone changes. */
+    --_reduced: var(--bt-if-reduced-motion) none;
+    transform: var(--_reduced, translateX(-0.25rem));
     transition: opacity var(--ds-motion-fast) var(--ease-standard),
       transform var(--ds-motion-fast) var(--ease-settle),
       color var(--ds-motion-fast) var(--ease-standard);
   }
   .pg-dept-card-pending { opacity: 0.6; }
-  .pg-dept-link:active .pg-dept-card { transform: translateY(0) scale(0.995); }
+  /* Under reduced motion the door neither shrinks nor rises; the hover shadow stays. */
+  .pg-dept-link:active .pg-dept-card {
+    --_reduced: var(--bt-if-reduced-motion) none;
+    transform: var(--_reduced, translateY(0) scale(0.995));
+  }
   @media (hover: hover) and (pointer: fine) {
     .pg-dept-link:hover .pg-dept-card {
-      transform: translateY(-0.125rem);
+      --_reduced: var(--bt-if-reduced-motion) none;
+      transform: var(--_reduced, translateY(-0.125rem));
       box-shadow: var(--ds-shadow-modal);
     }
     .pg-dept-link:hover .pg-dept-card-go {

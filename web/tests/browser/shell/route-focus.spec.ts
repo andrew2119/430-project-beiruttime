@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFocusIndicator } from '../helpers/focus-indicator';
+import { finishTimedMotion } from '../helpers/header-fold';
 
 /**
  * A new page announces itself by its heading: client navigation moves focus to the first h1
@@ -41,15 +42,30 @@ for (const locale of ['en', 'ar'] as const) {
 test('a language-only change keeps focus on the language row and the scroll where it was', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/en/watches');
+  // The watches must have filled the page first: its scroll room holds still between two looks.
+  let room = -1;
+  await expect.poll(async () => {
+    const now = await page.locator('main').evaluate(node => node.scrollHeight - node.clientHeight);
+    const settled = now > 0 && now === room;
+    room = now;
+    return settled;
+  }).toBe(true);
   await page.locator('main').evaluate(node => node.scrollTo({ top: 200, behavior: 'instant' }));
   const before = await page.locator('main').evaluate(node => node.scrollTop);
   const language = page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' });
   await language.focus();
+  // The page takes the old scroll back once the new language has settled in (LOCALE_SETTLED in
+  // web/shell/locale-change.ts), which a busy machine can hold back past the address change.
+  await page.evaluate(() => {
+    const view = window as Window & { languageSettled?: boolean };
+    view.addEventListener('bt:locale-settled', event => { if ((event as CustomEvent<string>).detail === 'ar') view.languageSettled = true; });
+  });
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/ar\/watches$/);
   await expect(page.locator('main h1')).not.toBeFocused();
   const row = page.locator('.bt-shell-rail').getByRole('button', { name: 'English' });
   await expect(row).toBeFocused();
+  await page.waitForFunction(() => (window as Window & { languageSettled?: boolean }).languageSettled === true);
   // The new language's page may be shorter, so it keeps the old scroll as far as it can reach.
   const after = await page.locator('main').evaluate(node => ({ top: node.scrollTop, reach: node.scrollHeight - node.clientHeight }));
   expect(after.top).toBeCloseTo(Math.min(before, after.reach), -1);
@@ -61,6 +77,11 @@ test('the language switch cross-fades once and settles in the new direction', as
   await page.goto('/en/watches');
   await page.locator('.bt-shell-rail').getByRole('button', { name: 'العربية' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-bt-theme-transition', '');
+  // The fade moves on the page's own frames, which a busy machine can hold back for a second or more:
+  // wait for the new language to be drawn and the fade's motion to end, and then it must let go of the page.
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-bt-theme-transition')
+    || document.documentElement.lang === 'ar' && document.getAnimations().some(motion => (motion.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition')));
+  await finishTimedMotion(page);
   await expect(page.locator('html')).not.toHaveAttribute('data-bt-theme-transition', '', { timeout: 2000 });
   await expect(page.locator('.bt-shell')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('.bt-shell')).toHaveAttribute('lang', 'ar');

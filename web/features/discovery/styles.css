@@ -42,10 +42,12 @@
 .discovery-phone-only { display:none; }
 .discovery-reserved { display:flex; flex-wrap:wrap; gap:var(--ds-gap-group) var(--ds-gap-cluster); margin-block-end:var(--ds-gap-content); font-size:var(--ds-control-text); }
 .discovery-held { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-gap-title) var(--ds-gap-group); }
-.discovery-compare-dock { position:sticky; inset-block-end:var(--ds-space-4); z-index:1; }
+.discovery-compare-dock { position:sticky; inset-block-end:var(--ds-space-4); z-index:var(--bt-layer-pinned); }
 .discovery-compare-tray { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--ds-gap-group); font-size:var(--ds-control-text); font-variant-numeric:tabular-nums; }
 .discovery-compare-actions { display:flex; align-items:center; gap:var(--ds-gap-group); }
 .discovery-compare-table { --compare-label:8.5rem; inline-size:100%; min-inline-size:36rem; table-layout:fixed; border-collapse:collapse; font-size:var(--ds-control-text); }
+.discovery-compare-table[data-columns="1"] { --compare-columns:1; }
+.discovery-compare-table[data-columns="2"] { --compare-columns:2; }
 /* A fixed label column keeps the watch columns equal, so a long note never squeezes the labels into broken words. */
 .discovery-compare-table thead th:first-child { inline-size:var(--compare-label); }
 .discovery-compare-table th,.discovery-compare-table td { padding:var(--ds-space-2) var(--ds-space-3); text-align:start; vertical-align:top; border-block-end:1px solid var(--border); overflow-wrap:anywhere; }
@@ -58,7 +60,7 @@
 .discovery-offer-slot { display:grid; justify-items:start; gap:var(--ds-gap-title); }
 .discovery-hero-photo { position:relative; border-radius:var(--radius-2xl); overflow:hidden; }
 .discovery-hero-photo .discovery-photo { block-size:auto; aspect-ratio:1; }
-.discovery-zoom-control { position:absolute; inset-block-end:var(--ds-space-3); inset-inline-end:var(--ds-space-3); z-index:1; }
+.discovery-zoom-control { position:absolute; inset-block-end:var(--ds-space-3); inset-inline-end:var(--ds-space-3); z-index:var(--bt-layer-content); }
 .discovery-gallery { display:grid; justify-items:start; gap:var(--ds-gap-group); }
 .discovery-gallery>.discovery-hero-photo { justify-self:stretch; }
 .discovery-thumbnails { max-inline-size:100%; overflow-x:auto; }
@@ -88,6 +90,8 @@
 .discovery-actions { border-block-start:1px solid var(--border); padding-block:var(--ds-space-4); display:grid; gap:var(--ds-gap-content); }
 .discovery-text-link { color:var(--primary-ink); }
 .discovery-text-link:hover { text-decoration:underline; }
+/* A press answers at once: the link darkens to the body ink while held. */
+.discovery-text-link:active { color:var(--foreground); }
 /* The credits link stands alone under the results, so it keeps a full touch target. */
 .discovery-help>.discovery-text-link { display:inline-flex; align-items:center; min-block-size:var(--ds-hit-target); }
 .live-auction-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--ds-gap-cluster); margin-block-end:var(--ds-space-4); }

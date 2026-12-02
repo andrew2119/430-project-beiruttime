@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { AnimatedList, Button, Card, Checkbox, Input, Select, State, StatusBadge } from '@beirut-time/ui/foundation';
+import { AnimatedList, Button, Card, Checkbox, Input, Select, State, StatusBadge, Swatch } from '@beirut-time/ui/foundation';
 import { optionsApi, type OfferingWrite } from '@/features/brand-options/api';
 import { selectMessages } from '@/features/service-directory/select-messages';
 import { useAccessContext } from '@/shell/access-context';
@@ -64,7 +64,7 @@ export function OptionsTab({organization}:{organization:string}){
     {own.length===0?<p className="bt-text">{t[`${kind}Empty`]}</p>:<AnimatedList scopeKey={`${fingerprint}:${organization}:${kind}`} className="bd-grid" items={own} getKey={part=>part.id}>{part=><Card className="bd-card">
      <h3 className="bt-heading">{part.label[locale]}</h3>
      <StatusBadge tone={part.available?'success':'neutral'}>{part.available?t.offered:t.retired}</StatusBadge>
-     {part.kind==='color'&&<span className="bd-swatch" aria-hidden="true" style={{backgroundColor:/^#[\da-f]{6}$/i.test(part.details.swatch)?part.details.swatch:undefined}}/>}
+     {part.kind==='color'&&<Swatch className="bd-swatch" hex={part.details.swatch}/>}
      <p className="bt-text">{t[`part_${part.component}` as keyof Copy]} · {t.baseModels}: <bdi>{part.base_models.join(', ')}</bdi> · {t.calibers}: <bdi>{part.calibers.join(', ')}</bdi></p>
      {panel?.id===part.id&&panel.mode==='edit'?form(panel)
       :panel?.id===part.id&&panel.mode==='retire'?<div className="bd-form" role="group" aria-label={t.retireOption}>

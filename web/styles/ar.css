@@ -9,8 +9,6 @@
 [dir="rtl"] :is(.pg-nav-heading, .eyebrow) { text-transform: none; }
 [dir="rtl"] .direction-arrow { display: inline-block; transform: scaleX(-1); }
 [dir="rtl"] .ui-select { text-align: start; }
-/* Measured x offsets are physical, including the shared Pane indicator. */
-[dir="rtl"] .hx-tabs[data-look="pane"] > .hx-ind { inset-inline-start: auto; left: 0; }
 [dir="rtl"] .pg-view-switch-knob-active { transform: translateX(-1rem); }
 [dir="rtl"] .proto-set-switch:active:not(:disabled) .pg-view-switch-knob-active { transform: translateX(-.875rem); }
 [dir="rtl"] .ui-menu-radio-item { padding-inline: 28px 8px; }

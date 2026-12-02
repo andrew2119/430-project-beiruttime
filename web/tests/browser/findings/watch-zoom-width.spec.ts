@@ -29,9 +29,9 @@ for (const locale of ['en', 'ar'] as const) {
     await page.route('**/api/**', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"not found"}' }));
     await answerWith(page, `/api/web/v1/catalog/v1/discovery/watches/${WATCH_ID}`, watch);
     await page.goto(localePath(locale, `/watches/${WATCH_ID}`));
-    const trigger = page.locator('.discovery-hero-photo');
-    await expect(trigger.locator('[data-photo-state]')).toHaveAttribute('data-photo-state', 'ready');
-    await trigger.click();
+    const photo = page.locator('.discovery-hero-photo');
+    await expect(photo.locator('[data-photo-state]')).toHaveAttribute('data-photo-state', 'ready');
+    await page.locator('.discovery-zoom-control button').click();
     const zoom = page.getByRole('dialog').and(page.locator('.discovery-zoom'));
     await expect(zoom).toBeVisible();
     await expect(zoom).toHaveAttribute('data-size', 'wide');

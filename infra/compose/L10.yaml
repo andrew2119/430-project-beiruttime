@@ -8,3 +8,8 @@ services:
       COMMUNICATIONS_API_URL: http://communications:8000
       BT_OPTIONS_EVENT_TOKEN: ${BT_OPTIONS_EVENT_TOKEN:-}
       BT_SERVICE_AUTH_PRIVATE_KEY: ${BT_SERVICE_AUTH_PRIVATE_KEY:-}
+  identity:
+    environment:
+      # The public seller facts a watch page shows: released sales from Orders, reviews and inspection from Trust.
+      BT_ORDERS_URL: http://orders:8000
+      BT_TRUST_URL: http://trust:8000

@@ -3,13 +3,9 @@
   "packages/ui/src/auto-height.tsx": "acc9627c97b332ac6ac9a57af2431aeb78b86af0c8de5b89c8dc82e8a895f9f5",
   "packages/ui/src/button-variants.ts": "c48f99fe05ae4663b2064ecc9d695e987906afc54d3ac45d8e6853ee3e009a21",
   "packages/ui/src/dialog-exit.ts": "7731f1558dd5803ffcd6f236a90e1358a590721e05158abb5af9557e4b195e6a",
-  "packages/ui/src/header-tabs.tsx": "49979506dc7bcaf790d0799e1639fc47b6f0cfc5adbbc5eddac9138439f4cc19",
-  "packages/ui/src/index.tsx": "83c6cfe9a94d13a0e124911a8d72a3fb614071f9bc99d26b3d458fb0b941843d",
   "packages/ui/src/label.tsx": "b316bc9d15629b35d359690453a7e6c8ba04326390bb524049094bb76ddb17d9",
   "packages/ui/src/loading-overlay.tsx": "e6e26dcb0e00e08a9bd10949e08ba36ddd3859f9d7e16cc78637910592dba6dc",
   "packages/ui/src/row-skeleton.tsx": "8b1e844f6dbd5dd1272c1ad19dea96f13488c680080b3f45ea7f472886174977",
-  "packages/ui/src/segmented-thumb.tsx": "74eca9996f30d4e90625554c7a5100b9351d88278974f51f3307d90aedc3af04",
-  "packages/ui/src/segmented.tsx": "bdaa753664926ef41f252e83b8ce1ab8b1c6de0d64a732d5a8c5074977191f21",
   "packages/ui/src/select-menu.tsx": "1919dc0cbb9eaad236c14f0c6dc22b9501d28bbb1027e02ef9a80e03865b29f1",
   "packages/ui/src/select.tsx": "751d9567a10f206f9223e4b9972ff15a4193596390a1caf388a3de54b3f85f9e",
   "packages/ui/src/skeleton.tsx": "999b6c9c98dccf345be9c24db3165a0d85f3796436785f3977f4e3d650c2c2a1",
@@ -18,8 +14,6 @@
   "packages/ui/src/switch.tsx": "4322a6b4273d56b668cd31d9137d39e64a698cc94b9ed315124ac3a5940e8b27",
   "packages/ui/src/utils.ts": "fdf6bc330668dd14ad14e3a86970b48661bb155170bec38fa8436cc7afbb4fe0",
   "web/shell/primitives.tsx": "3596c8e6767c12e51e007a94a3b5b4c38284db7cc83aea7b3899998fe780b9c2",
-  "web/styles/foundation.css": "0756e1c22615488935cc64c0be06fd989f2d3fa68f7a57f4c8dfbc7d2f84a64d",
-  "web/styles/patterns.css": "242936d92e56c2c522a41c9a2fe38abb1d0023fcee439a17c16121947222bcd6",
   "web/styles/skeletons.css": "6beed37fed5a88feb051779793d7ca861eea4eeb673678bc5fcaeb8f6fbab4ce",
   "web/styles/sticky.css": "0457f5bfd52f36db287ff72384281c50381bc3b1dee8efc7fef2b60fc6b7b1a3"
 }

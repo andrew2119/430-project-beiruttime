@@ -17,7 +17,7 @@ vi.mock('@/lib/page-speed/read',()=>({usePageRead:(read:{key:readonly unknown[]}
 vi.mock('./session',()=>({useBuyerSession:()=>session,authenticatedRequest:vi.fn(),refreshSession:vi.fn(),signInHref:(next:string,locale:string)=>`/${locale}/account?next=${encodeURIComponent(next)}`}));
 const activity={version:1,as_of:'2030-01-01T10:00:00Z',final_results_available:false,
   bids:{state:'available',next_cursor:null,items:[{auction_id:'auction-A',listing_id:'watch-A',status:'leading',current_price_minor:16000,currency:'USD',revision:1,ends_at:'2030-01-01T12:00:00Z',is_demo:true,private_maximum_minor:450000}]},
-  reservations:{state:'available',next_cursor:null,items:[{reservation_id:'reservation-A',listing_id:'watch-B',state:'awaiting_payment',total_minor:24000,currency:'USD',revision:1,expires_at:'2030-01-01T12:00:00Z',is_demo:true,payment_available:false,delivery_available:false}]},
+  reservations:{state:'available',next_cursor:null,items:[{reservation_id:'reservation-A',listing_id:'watch-B',state:'awaiting_payment',total_minor:24000,currency:'USD',revision:1,expires_at:'2030-01-01T12:00:00Z',is_demo:true,order_kind:'sale',payment_available:false,delivery_available:false}]},
 };
 function render(client:QueryClient,locale:'en'|'ar'='en') {
   return renderToStaticMarkup(<LocaleContext value={locale}><QueryClientProvider client={client}><BuyerWorkspace/></QueryClientProvider></LocaleContext>);

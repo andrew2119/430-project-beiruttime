@@ -10,6 +10,7 @@ a separate conditional accepted line, excluded from the job total.
 ## Operations
 
 - `GET /v1/brand-quotes/context` resolves current source and assessment revisions.
+  Its `current_quote` names the quote already sent for exactly those revisions while it stands (issued and unexpired, or accepted), so staff see that quote instead of a second send; it is `null` when a new quote may be sent.
 - `POST /v1/brand-quotes` issues the complete assessed configuration.
 - `GET /v1/brand-quotes?page=1&page_size=10` returns items, unavailable, total, page and page_size.
   Stale records expose an opaque quote reference and recovery code, with revision
@@ -56,11 +57,9 @@ The three command schemas are published beside `models.py`. Deterministic
 operation cases are in `fixtures/operations.v1.json`; provider examples contain
 only synthetic scope and no private evidence references.
 
-Business callers also require a current record-access response from
-`GET /internal/v1/customization-requests/{request_id}/access?actor_id=...&organization_id=...&expected_revision=...`.
-The response binds actor_id, organization_id, request_id and integer request_revision,
-with allowed and assignment_current both true. Missing or mismatched bindings are
-unavailable; a denied or removed assignment refuses issue, retry and private reads.
+Business callers also require a matching [Catalog record-access response](../../contracts-catalog/request-drafts/BINDINGS.md#pricing-record-access)
+with both `allowed` and `assignment_current` true. Missing or mismatched bindings
+are unavailable; a denied or removed assignment refuses issue, retry and private reads.
 This provider contract requires connected verification before acceptance.
 Accepted terms cannot be replaced by price, warranty or fee edits on the same
 request and assessment revision. A revised assessed scope requires renewed acceptance.
