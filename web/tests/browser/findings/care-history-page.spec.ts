@@ -23,7 +23,7 @@ const answers:Record<string,unknown>={
  [`GET ${api}/service-operations/v1/history/mine/${PERSONAL}`]:{job_id:PERSONAL,finished:{checked_at:'2026-10-12T09:00:00Z',quote_id:PERSONAL,business_name:'Achrafieh Atelier of Fine Watchmaking and Restoration',parts:[]}},
  [`GET ${api}/pricing/v1/repair-quotes/${PRICE}`]:{lines:[{id:'line-1',label:'Movement service',mandatory:true},{id:'line-2',label:'New crown seal',mandatory:true}],
   warranty_terms:'Twelve months on the work done.',decision:{selected_line_ids:['line-1','line-2']}},
- [`GET ${api}/pricing/v1/brand-quotes/${PERSONAL}`]:{lines:[{id:'line-1',label:'Case back engraving',mandatory:true}],warranty_terms:'Six months on the engraving.',decision:{selected_line_ids:['line-1']}},
+ [`GET ${api}/pricing/v1/repair-quotes/${PERSONAL}`]:{lines:[{id:'line-1',label:'Case back engraving',mandatory:true}],warranty_terms:'Six months on the engraving.',decision:{selected_line_ids:['line-1']}},
 };
 const fits=()=>document.documentElement.scrollWidth<=window.innerWidth+1;
 
