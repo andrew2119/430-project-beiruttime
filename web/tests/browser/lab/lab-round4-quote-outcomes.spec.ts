@@ -19,23 +19,25 @@ const QUOTE='a3b4c5d6-e7f8-4091-a2b3-c4d5e6f70819',SOURCE='b4c5d6e7-f809-41a2-b3
 const LABOR_LINE='e6f70819-2a3b-4c4d-8e5f-6a7b8c9d0e1f';
 const copy={en,ar} as const;
 // The sentences this round adds, written out here so a changed catalog cannot move the expectation.
-const confirm={en:'Accepted. Your acceptance of these exact lines and terms is saved.',ar:'تم القبول. حُفظ قبولك لهذه البنود والشروط بدقتها.'} as const;
+const confirm={en:'Accepted. Your acceptance of these exact lines and terms is saved.',ar:'مقبول. حُفظ قبولك لهذه البنود والشروط بدقتها.'} as const;
+// The word the step 31 Lab line says you will see.
+const BADGE={en:'Accepted',ar:'مقبول'} as const;
 const SAVED={en:'Quote saved.',ar:'حُفظ عرض السعر.'} as const;
 const EARLIER={en:'An earlier acceptance',ar:'القبول السابق'} as const;
 
 const session=(organizations:string[])=>({access_token:'test-token',token_type:'Bearer',expires_in:900,account:{id:BUYER,email:'person@example.test',display_name:'Test Person'},
  principal:{actor:{subject_id:BUYER,session_id:'session-1',organization_id:null},roles:['buyer'],permissions:[],organizations,organization_grants:organizations.map(organization_id=>({organization_id,roles:[],permissions:['business.jobs.write']}))},access_fingerprint:'fingerprint-1'});
 const amounts={parts_minor:15000,labor_minor:0,assessment_fee_minor:0,platform_fee_minor:0,seller_commission_minor:0,seller_net_minor:15000,payable_minor:15000};
-const quote=(state:'issued'|'accepted')=>({id:QUOTE,revision:1,kind:'brand',source_id:SOURCE,source_revision:1,assessment_id:ASSESSMENT,assessment_revision:1,buyer_id:BUYER,organization_id:SHOP,author_id:SHOP,
+const quote=(state:'issued'|'accepted',revision=1)=>({id:QUOTE,revision,kind:'brand',source_id:SOURCE,source_revision:1,assessment_id:ASSESSMENT,assessment_revision:1,buyer_id:BUYER,organization_id:SHOP,author_id:SHOP,
  diagnosis:'The crystal is cracked.',warranty_terms:'Six months on the fitted part.',modification_terms:'No other part is changed.',indicative_basis:'Based on the bench check.',
  currency:'USD',lines:[{id:LINE,label:'Crystal',kind:'part',mandatory:true,part_reference:null,amount_minor:15000}],assessment_fee_minor:0,return_fee_minor:0,indicative_min_minor:10000,indicative_max_minor:20000,lead_time_days:14,
  expires_at:'2026-12-05T10:00:00Z',economics_expires_at:null,terms_digest:'digest',policy:{sample:true,schedule_id:'usd-job-v2',revision:2,buyer_fee_bps:0,business_fee_bps:0,seller_commission_bps:0,rounding:'half_up',minor_unit_exponent:2},
  full_total:amounts,state,decision:state==='accepted'?{state:'accepted',actor_id:BUYER,accepted_at:'2026-12-02T09:00:00Z',selected_line_ids:[LINE],amounts,terms_digest:'digest',accepted_fee_lines:{}}:undefined});
-const list=(state:'issued'|'accepted')=>({items:[quote(state)],unavailable:[],total:1,page:1,page_size:10});
+const list=(state:'issued'|'accepted',revision=1)=>({items:[quote(state,revision)],unavailable:[],total:1,page:1,page_size:10});
 const unavailable={error:{code:'unavailable',request_id:'lab-round4'}};
 
 /** The reads the page makes; the accept answer waits on `release` and the re-read answers `after`. */
-async function serveBuyer(page:Page,after:'issued'|'accepted'){
+async function serveBuyer(page:Page,after:'issued'|'accepted',reread=1){
  let release=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});
  let accepted=false;
  await page.clock.setFixedTime(new Date('2026-12-02T10:00:00Z'));
@@ -43,7 +45,7 @@ async function serveBuyer(page:Page,after:'issued'|'accepted'){
   const request=route.request(),key=`${request.method()} ${new URL(request.url()).pathname}`;
   const json=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
   if(key===`POST ${api}/identity/v1/accounts/refresh`)return json(session([]));
-  if(key===`GET ${api}/pricing/v1/brand-quotes`)return json(list(accepted?after:'issued'));
+  if(key===`GET ${api}/pricing/v1/brand-quotes`)return json(list(accepted?after:'issued',accepted?reread:1));
   if(key===`POST ${api}/pricing/v1/brand-quotes/${QUOTE}/accept`){await gate;accepted=true;return json({quote:quote('accepted')});}
   return json(unavailable,503);
  });
@@ -68,6 +70,9 @@ for(const locale of ['en','ar'] as const)for(const [width,height] of [[1440,900]
    // The reply says accepted: the page says Accepted, in words, near the card the buyer pressed.
    const done=page.locator('.l14-grid').getByText(confirm[locale],{exact:true});
    await expect(done,'Accepted is said once the save returns').toBeVisible();
+   // The word the Lab line quotes, whole, inside the status line itself.
+   const said=(await done.textContent())??'';
+   expect(said,'the status line holds the Lab line\'s own word, whole').toMatch(new RegExp(`(^|[^\\p{L}])${BADGE[locale]}([^\\p{L}]|$)`,'u'));
    // And it is still there after the re-read has landed, whether that read is stale or fresh.
    await page.waitForTimeout(1500);
    await expect(done,'Accepted is still said after the re-read').toBeVisible();
@@ -76,6 +81,21 @@ for(const locale of ['en','ar'] as const)for(const [width,height] of [[1440,900]
    await page.screenshot({path:info.outputPath(`lab-round4-step31-${after}-${locale}-${width}.png`),animations:'disabled'});
   });
  }
+
+ test(`step 31: an accepted revision 1 then an issued revision 2 of the same quote still offers Accept, in ${locale} at ${width}`,async({page})=>{
+  await page.setViewportSize({width,height});
+  const release=await serveBuyer(page,'issued',2);
+  await page.goto(`/${locale}/brand-quotes`);
+  const card=page.locator('.bt-card').filter({hasText:'The crystal is cracked.'}).first();
+  await expect(card).toBeVisible({timeout:20_000});
+  await card.getByRole('checkbox',{name:t.termsConsent,exact:true}).check();
+  await card.getByRole('button',{name:t.accept,exact:true}).click();
+  release();
+  // The re-read brings a new revision of the same quote, issued: a new card, not the accepted one.
+  await expect(page.getByRole('checkbox',{name:t.termsConsent,exact:true}),'the new revision offers its tick boxes').toBeVisible({timeout:20_000});
+  await expect(page.getByRole('button',{name:t.accept,exact:true}),'the new revision offers Accept').toBeVisible();
+  await expect(page.locator('.l14-grid').getByText(confirm[locale],{exact:true}),'the new revision is not said to be accepted').toHaveCount(0);
+ });
 
  for(const reply of ['issued','accepted'] as const){
   test(`step 30: a send that comes back ${reply} says ${reply==='issued'?'Quote saved. only':'the earlier acceptance still stands'}, in ${locale} at ${width}`,async({page})=>{
