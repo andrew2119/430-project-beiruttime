@@ -1,18 +1,31 @@
 import { guest, type LabStep, type ReviewItem, type SampleSeat } from './types';
-import { tourIds as id } from './tour-ids';
+import { tourIds } from './tour-ids';
+import type { StoryRun } from './run';
 import { pressLabels } from './chapters';
 import { happeningLines } from './happening-lines';
 
-const buyer: SampleSeat = { set: 'demo', role: 'buyer' };
-const seller: SampleSeat = { set: 'demo', role: 'seller' };
-const staff: SampleSeat = { set: 'demo', role: 'staff' };
-const operator: SampleSeat = { set: 'demo', role: 'operator' };
-const rival: SampleSeat = { set: 'demo', role: 'rival' };
-// The demo brand's approver, Rami Haddad: a different person from the sample staff, who assesses the request.
-const approver: SampleSeat = { set: 'demo', role: 'approver' };
+/** The people and records a tour uses. With no run kept they are the shared demo set's; with a story
+ * run kept, the buyer, seller, second buyer and shop staff are the run's own people, and the steps that
+ * name a record open the run's own. The operator is the site's own and the brand approver is shared. */
+function context(run: StoryRun | null) {
+  const set = run?.set ?? 'demo';
+  const seat = (role: SampleSeat['role'], own = true): SampleSeat => ({ set: own ? set : 'demo', role });
+  return {
+    id: { ...tourIds, ...(run?.ids ?? {}) },
+    buyer: seat('buyer'),
+    seller: seat('seller'),
+    staff: seat('staff'),
+    rival: seat('rival'),
+    operator: seat('operator', false),
+    // The demo brand's approver, Rami Haddad: a different person from the sample staff, who assesses the request.
+    approver: seat('approver', false),
+  };
+}
 
 /** The "How to try it" tour, in story order: one step per screen. */
-const baseSteps: readonly LabStep[] = [
+function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
+  const { id, buyer, seller, staff, rival, operator, approver } = context(run);
+  return [
   {
     id: 'seller-applies',
     title: { en: 'Apply as a private seller', ar: 'قدّم طلبك كبائع خاص' },
@@ -278,13 +291,18 @@ const baseSteps: readonly LabStep[] = [
     path: '/business/customizations',
     done: { kind: 'route', path: '/business/customizations' },
   },
-];
+  ];
+}
 
 /** The steps with their `press` label and `happening` line added. */
-export const tourSteps: readonly LabStep[] = baseSteps.map(step => ({ ...step, happening: happeningLines[step.id], ...(pressLabels[step.id] ? { press: pressLabels[step.id] } : {}) }));
+function stepsFor(run: StoryRun | null): readonly LabStep[] {
+  return baseStepsFor(run).map(step => ({ ...step, happening: happeningLines[step.id], ...(pressLabels[step.id] ? { press: pressLabels[step.id] } : {}) }));
+}
 
 /** Every screen state the class may want to look at, one click away. */
-export const reviewItems: readonly ReviewItem[] = [
+function reviewFor(run: StoryRun | null): readonly ReviewItem[] {
+  const { id, buyer, seller, staff, operator } = context(run);
+  return [
   { id: 'watches-no-match', title: { en: 'No matching watches', ar: 'لا ساعات مطابقة' }, line: { en: 'A search with no results and the way back to all watches.', ar: 'بحث بلا نتائج مع طريق العودة إلى كل الساعات.' }, sample: buyer, path: '/watches?q=zzzz' },
   { id: 'watches-list', title: { en: 'Watches list', ar: 'قائمة الساعات' }, line: { en: 'The full list with filters, sort and paging.', ar: 'القائمة الكاملة مع التصفية والترتيب والصفحات.' }, sample: buyer, path: '/watches' },
   { id: 'watch-inspected', title: { en: 'Inspection passed', ar: 'الفحص ناجح' }, line: { en: 'A watch page with its inspection result.', ar: 'صفحة ساعة مع نتيجة فحصها.' }, sample: buyer, path: `/watches/${id.inspectedWatch}` },
@@ -320,4 +338,20 @@ export const reviewItems: readonly ReviewItem[] = [
   { id: 'inbox-email', title: { en: 'Email previews', ar: 'معاينات البريد' }, line: { en: 'The sample emails the site would send.', ar: 'رسائل البريد التجريبية التي يرسلها الموقع.' }, sample: buyer, path: '/inbox/email' },
   { id: 'settings', title: { en: 'Settings', ar: 'الإعدادات' }, line: { en: 'Language, theme and account settings.', ar: 'اللغة والمظهر وإعدادات الحساب.' }, sample: buyer, path: '/settings' },
   { id: 'account', title: { en: 'Your account', ar: 'حسابك' }, line: { en: 'Account details and security.', ar: 'تفاصيل الحساب والأمان.' }, sample: buyer, path: '/account' },
-];
+  ];
+}
+
+const kept = new Map<string, { steps: readonly LabStep[]; review: readonly ReviewItem[] }>();
+function of(run: StoryRun | null) {
+  const name = run ? `${run.set}:${Object.values(run.ids).join(',')}` : 'demo';
+  let value = kept.get(name);
+  if (!value) { value = { steps: stepsFor(run), review: reviewFor(run) }; kept.set(name, value); }
+  return value;
+}
+/** The tour for a story run, or the shared demo set's tour with none. The same run gives the same list. */
+export function tourFor(run: StoryRun | null): readonly LabStep[] { return of(run).steps; }
+/** The review list for a story run, or the shared demo set's with none. */
+export function reviewItemsFor(run: StoryRun | null): readonly ReviewItem[] { return of(run).review; }
+/** The shared demo set's tour: the default with no story run. */
+export const tourSteps: readonly LabStep[] = tourFor(null);
+export const reviewItems: readonly ReviewItem[] = reviewItemsFor(null);
