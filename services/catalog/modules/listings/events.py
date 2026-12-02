@@ -17,7 +17,8 @@ class RoutedDestination:
 
 
 async def relay(app, stop):
-    audiences = {"auction": "auction", "communications-seller-workspace": "communications"}
+    audiences = {"auction": "auction", "communications-seller-workspace": "communications",
+                 "eligibility": "eligibility"}
 
     def headers(destination):
         now = int(time.time())
@@ -41,6 +42,7 @@ async def relay(app, stop):
                 app.state.pool,
                 {
                     "auction": clients(app)["auction"],
+                    "eligibility": clients(app)["eligibility"],
                     "communications-seller-workspace": RoutedDestination(
                         clients(app)["communications"], "/internal/v1/seller-workspace/events"
                     ),

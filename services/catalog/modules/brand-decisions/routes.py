@@ -1,4 +1,5 @@
 import json
+import logging
 from uuid import UUID, uuid4
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Request
@@ -10,9 +11,12 @@ from bt_events import enqueue
 from bt_runtime.app.db import unit_of_work
 from bt_runtime.principal import require_scope
 from service_app.catalog_dependencies import principal
+from service_app.consent_fence import withdrawn
 from service_app.configuration import digest
 from service_app.customization import current, readable, active_brand, service, decode
 from . import authority
+
+logger = logging.getLogger('beirut_time')
 
 router = APIRouter()
 
@@ -66,6 +70,15 @@ def dto(op, *, now=None, row=None):
     }
 
 
+WITHDRAWN = "The buyer withdrew consent for this request."
+
+
+async def refuse_withdrawn(request, row):
+    async with request.app.state.pool.acquire() as tx:
+        if await withdrawn(tx, row):
+            raise PublicError("consent_withdrawn", WITHDRAWN, status=409)
+
+
 async def approver(request, row):
     person = await principal(request)
     require_scope(person, "business.jobs.write", row["brand_id"])
@@ -105,6 +118,7 @@ async def resume(request, operation_id):
                     operation_id,
                     json.dumps(bindings),
                 )
+        await refuse_withdrawn(request, row)
         # A consumed grant may no longer appear in the current-grants list. Resume
         # the exact retained authority operation instead of treating that as denial.
         authority.validate_pending(bindings, row)
@@ -144,6 +158,14 @@ async def resume(request, operation_id):
             raise PublicError(
                 "stale_scope", "The current actor or request changed.", status=409
             )
+        if await withdrawn(tx, row):
+            # The buyer withdrew consent after the checks above: nothing is approved. The grant may already have been
+            # consumed above, but the decision is denied and recorded with this code.
+            op = await tx.fetchrow(
+                "UPDATE catalog_brand_decisions SET status='denied',code='consent_withdrawn' WHERE id=$1 RETURNING *",
+                operation_id,
+            )
+            return dto(op, row=row)
         state = "approved" if intent["decision"] == "approve" else "rejected"
         op = await tx.fetchrow(
             "UPDATE catalog_brand_decisions SET status=$2,confirmed_at=clock_timestamp() WHERE id=$1 RETURNING *",
@@ -177,13 +199,21 @@ async def readiness(request_id: UUID, request: Request):
         row, _ = await current(tx, request_id)
     person = await approver(request, row)
     try:
+        await refuse_withdrawn(request, row)
         values = await authority.current(request, row)
         intent = {
             kind + suffix: value["id" if suffix == "_id" else "revision"]
             for kind, value in values.items()
             for suffix in ("_id", "_revision")
         }
-        bindings = authority.bind(values, row, intent, person.actor.subject_id)
+        try:
+            bindings = authority.bind(values, row, intent, person.actor.subject_id)
+        except AccessDenied as denied:
+            # Every peer answered; only the independence check refuses: the asker is not the assigned independent
+            # approver, or also assessed it, or the grant's reviewer is the asker or the buyer. That is an ordinary
+            # "not ready" for this person, not a refused read. The decision command fails closed on the same check.
+            logger.info("catalog.decision-readiness.not_approver", extra={"fields": {"reason": str(denied)}})
+            return {'status': 'not_ready', 'code': 'approval_forbidden', 'execution_authority': False}
     except PublicError as error:
         if error.status == 409:
             # A request that cannot be approved yet (no grant, no accepted quote, a used grant) is an ordinary
@@ -237,6 +267,8 @@ async def decide(request_id: UUID, body: Decision, request: Request):
                 raise PublicError(
                     "stale_revision", "Reload the current request revision.", status=409
                 )
+            if await withdrawn(tx, row):
+                raise PublicError("consent_withdrawn", WITHDRAWN, status=409)
             if await tx.fetchval(
                 "SELECT 1 FROM catalog_brand_decisions WHERE request_id=$1 AND request_revision=$2 AND status IN ('pending','approved','rejected')",
                 request_id,

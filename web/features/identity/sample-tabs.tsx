@@ -6,7 +6,7 @@ import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { ApiError } from '@/lib/api/client';
 import { keepLabKey, readLabKey, useLabKey } from '@/features/lab/key';
 import { goToSeat } from '@/features/lab/seats';
-import { backupRoles, dropSampleKey, heldSampleKit, heldSampleTab, holdSampleKit, holdSampleTab, primaryRoles, sampleFragment, sampleTab, type SampleRole, type SampleSet } from './sample-accounts';
+import { backupCards, dropSampleKey, heldSampleKit, heldSampleTab, holdSampleKit, holdSampleTab, primaryRoles, sampleFragment, sampleTab, type SampleRole, type SampleSet } from './sample-accounts';
 import { enterSampleSession, openSessionSlot } from './session';
 import { ErrorNotice, useIdentityCopy } from './shared';
 import './rebuilt.css';
@@ -97,7 +97,7 @@ function SampleKit({ set, demoKey: linked }: { set: SampleSet | null; demoKey: s
     <p>{t.sampleIntro}</p><p>{t[set === 'demo' ? 'sampleSetDemo' : 'sampleSetClickTest']}</p>
     <p role="status">{demoKey ? t.sampleKeyHeld : t.sampleNoKey}</p>
     <div className="account-grid">{primaryRoles.map(card)}</div>
-    <h2>{t.sampleBackups}</h2><div className="account-grid">{backupRoles.map(card)}</div>
+    <h2>{t.sampleBackups}</h2><div className="account-grid">{backupCards(set).map(card)}</div>
   </div>;
 }
 

@@ -33,8 +33,10 @@ export function sampleTab(set: SampleSet, role: SampleRole): { email: string | n
 export const primaryRoles = ['buyer', 'seller', 'staff', 'operator'] as const satisfies readonly SampleRole[];
 export const backupRoles = ['rival'] as const satisfies readonly SampleRole[];
 /** The made-up shop staff a sample tab may hold, listed for the demo set only: the brand approver, whom the Lab's
- * approval step signs in as, so it is never the request's assessor (the sample staff). The kit shows no card for it. */
+ * approval step signs in as, so it is never the request's assessor (the sample staff). The kit shows its card under the backups, for the demo set only. */
 export const staffRoles = ['approver'] as const satisfies readonly SampleRole[];
+/** The cards under the kit's Backups heading: the rival bidder, and for the demo set the brand approver the Lab's last step opens. */
+export const backupCards = (set: SampleSet): readonly SampleRole[] => [...backupRoles, ...(set === 'demo' ? staffRoles : [])];
 const keyPattern = /^[A-Za-z0-9_-]{32,200}$/;
 
 export function sampleRole(value: string | null | undefined): SampleRole | null {

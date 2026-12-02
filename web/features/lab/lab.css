@@ -69,8 +69,8 @@
   :where(.lab-panel-head h2) { margin: 0; font-size: var(--bt-text-body); font-weight: var(--bt-weight-strong); }
   :where(.lab-count) { color: var(--lab-soft); font-size: var(--bt-text-caption); font-variant-numeric: tabular-nums; }
   :where(.lab-panel-head .lab-close) { margin-inline-start: auto; }
-  :where(.lab-line) { margin: 0; color: inherit; font-size: var(--bt-text-caption); line-height: var(--bt-leading-body); }
-  :where(.lab-panel .lab-line) { color: var(--lab-soft); }
+  :where(.lab-line, .lab-press, .lab-happening) { margin: 0; color: inherit; font-size: var(--bt-text-caption); line-height: var(--bt-leading-body); }
+  :where(.lab-panel .lab-line, .lab-panel .lab-press, .lab-panel .lab-happening) { color: var(--lab-soft); }
   :where(.lab-start) { display: grid; justify-items: start; gap: var(--bt-space-2); }
   :where(.lab-note) { margin: 0; font-size: var(--bt-text-caption); }
   :where(.lab-seat) { margin: 0; font-size: var(--bt-text-caption); opacity: 0.8; }
@@ -79,6 +79,9 @@
   :where(.lab-steps) { display: grid; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
   :where(.lab-step) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--bt-space-3); padding: var(--bt-space-2); border-radius: var(--bt-radius-lg); }
   :where(.lab-step[data-state="now"]) { background: color-mix(in oklab, var(--lab-ink) 8%, var(--lab-ground)); }
+  :where(.lab-chapter) { display: grid; gap: var(--bt-space-1); padding: var(--bt-space-2) var(--bt-space-2) 0; }
+  :where(.lab-chapter [role="heading"]) { font-size: var(--bt-text-caption); font-weight: var(--bt-weight-strong); text-transform: none; }
+  :where(.lab-happening strong) { font-weight: var(--bt-weight-medium); color: var(--lab-ink); }
   :where(.lab-step h3) { margin: 0; font-size: var(--bt-text-caption); font-weight: var(--bt-weight-medium); line-height: var(--bt-leading-body); }
   :where(.lab-step[data-state="later"] h3) { color: var(--lab-soft); }
   :where(.lab-step-body) { display: grid; gap: var(--bt-space-2); min-inline-size: 0; }
@@ -117,6 +120,6 @@
     :where(.lab-dots) { display: flex; }
     :where(.lab-dots li) { inline-size: var(--bt-space-5); block-size: var(--bt-space-5); }
     /* The step whose button was pressed last stays, so its line can still be read. */
-    :where(.lab-step:not([data-state="now"], [data-opened])) { display: none; }
+    :where(.lab-step:not([data-state="now"], [data-opened]), .lab-chapter) { display: none; }
   }
 }

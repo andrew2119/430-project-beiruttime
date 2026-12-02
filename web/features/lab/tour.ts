@@ -1,6 +1,8 @@
 import { guest, type LabStep, type ReviewItem, type SampleSeat } from './types';
 import { tourIds } from './tour-ids';
 import type { StoryRun } from './run';
+import { pressLabels } from './chapters';
+import { happeningLines } from './happening-lines';
 
 /** The people and records a tour uses. With no run kept they are the shared demo set's; with a story
  * run kept, the buyer, seller, second buyer and shop staff are the run's own people, and the steps that
@@ -21,7 +23,7 @@ function context(run: StoryRun | null) {
 }
 
 /** The "How to try it" tour, in story order: one step per screen. */
-function stepsFor(run: StoryRun | null): readonly LabStep[] {
+function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   const { id, buyer, seller, staff, rival, operator, approver } = context(run);
   return [
   {
@@ -290,6 +292,11 @@ function stepsFor(run: StoryRun | null): readonly LabStep[] {
     done: { kind: 'route', path: '/business/customizations' },
   },
   ];
+}
+
+/** The steps with their `press` label and `happening` line added. */
+function stepsFor(run: StoryRun | null): readonly LabStep[] {
+  return baseStepsFor(run).map(step => ({ ...step, happening: happeningLines[step.id], ...(pressLabels[step.id] ? { press: pressLabels[step.id] } : {}) }));
 }
 
 /** Every screen state the class may want to look at, one click away. */

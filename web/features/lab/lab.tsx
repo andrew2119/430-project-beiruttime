@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Check, FlaskConical, X } from 'lucide-react';
 import { Button, Card, Segmented } from '@beirut-time/ui/foundation';
@@ -14,6 +14,7 @@ import { readLabKey, useLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
 import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
 import { hearLabSignals } from './signal';
+import { labChapters } from './chapters';
 import { reviewItemsFor, tourFor } from './tour';
 import { readStoryRun, startStoryRun, useStoryRun } from './run';
 import { ApiError } from '@/lib/api/client';
@@ -200,7 +201,13 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
     </ol>
     {current === null && <p className="lab-line" role="status">{t.allDone}</p>}
     {(current !== null || opened !== null) && <ol className="lab-steps">
-      {tourSteps.map((step, index) => <TourStep key={step.id} t={t} locale={locale} step={step} number={index + 1} state={stateOf(step, current, progress.done)} opened={step === opened}/>)}
+      {tourSteps.map((step, index) => {
+        const chapter = labChapters.find(entry => entry.stepIds[0] === step.id);
+        return <Fragment key={step.id}>
+          {chapter && <li className="lab-chapter"><div role="heading" aria-level={3}>{chapter.title[locale]}</div><p className="lab-line">{chapter.why[locale]}</p></li>}
+          <TourStep t={t} locale={locale} step={step} number={index + 1} state={stateOf(step, current, progress.done)} opened={step === opened}/>
+        </Fragment>;
+      })}
     </ol>}
   </section>;
 }
@@ -218,6 +225,8 @@ function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale:
       <h3>{step.title[locale]}{state === 'done' && <span className="lab-visually-hidden"> ({t.done})</span>}</h3>
       {(state === 'now' || opened) && <>
         <p className="lab-line">{step.line[locale]}</p>
+        {step.press && <p className="lab-press">{t.press.replace('{button}', step.press[locale])}</p>}
+        {step.happening && <p className="lab-happening"><strong>{t.happening}:</strong> {step.happening[locale]}</p>}
         <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]} onOpen={() => openStep(step.id)}/>
       </>}
     </div>
