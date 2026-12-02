@@ -7,6 +7,7 @@ import { useLocale } from '@/shell/locale-context';
 import { ApiError } from '@/lib/api/client';
 import { usePageRead } from '@/lib/page-speed/read';
 import type { BrandRequest } from '@contracts/contracts-catalog/request-drafts/v2';
+import { useReask } from './reask';
 import { decisionRead, readinessRead, requestsRead, scoped, type Decision } from './read';
 import { dimensions, RuleEditor } from './rules';
 import References from './references';
@@ -47,14 +48,20 @@ function DecisionCard({request,organization}:{request:BrandRequest;organization:
  const operation=useRef<{key:string;body:Record<string,unknown>}|null>(null);
  const current=usePageRead(fingerprint?decisionRead(fingerprint,organization,request.id,request.revision):null);
  const ready=usePageRead(fingerprint?readinessRead(fingerprint,organization,request.id,request.revision):null);
+ const[saved,setSaved]=useState<Decision|null>(null);
  const readyBindings=!ready.error&&!ready.isFetching&&ready.data?.status==='available'?ready.data.bindings:null;
- const status=current.error?'unavailable':current.data?.status??(current.isPending?'loading':'unavailable'),frozen=!!current.error||current.isFetching||!current.data||status==='pending'||status==='approved'||status==='rejected';
+ const decided=saved&&(saved.status==='approved'||saved.status==='rejected')&&saved.request_revision===request.revision?saved:null;
+ const status=decided?decided.status:current.error?'unavailable':current.data?.status??(current.isPending?'loading':'unavailable'),frozen=!!decided||!!current.error||current.isFetching||!current.data||status==='pending'||status==='approved'||status==='rejected';
+ // The service may turn a read away for a moment while many requests load at once: both reads are asked again by themselves.
+ const currentFailed=!!current.error&&!(current.error instanceof ApiError&&current.error.status<500);
+ const readyFailed=!!ready.error&&!(ready.error instanceof ApiError&&ready.error.status<500)||ready.data?.status==='unavailable';
+ useReask(currentFailed,current.isFetching,current.refetch,request.id+':'+request.revision);const askReady=useReask(readyFailed,ready.isFetching,ready.refetch,request.id+':'+request.revision);
  const refresh=()=>{void current.refetch();void ready.refetch();};
  async function decide(decision:'approve'|'reject'){
   if(!readyBindings&&!operation.current)return;setBusy(true);setError(null);
   operation.current??={key:crypto.randomUUID(),body:{expected_revision:request.revision,decision,reason,...Object.fromEntries(Object.entries(readyBindings!).filter(([key])=>['assessment_id','assessment_revision','quote_id','quote_revision','grant_id','grant_revision'].includes(key)))}};
   setUncertain(true);
-  try{const op=operation.current;await authenticatedRequest<Decision>(scoped(`/customization-requests/${request.id}/decisions`,organization),{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':op.key},body:JSON.stringify(op.body),accessFingerprint:fingerprint??undefined});operation.current=null;setUncertain(false);}
+  try{const op=operation.current;const reply=await authenticatedRequest<Decision>(scoped(`/customization-requests/${request.id}/decisions`,organization),{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':op.key},body:JSON.stringify(op.body),accessFingerprint:fingerprint??undefined});if(reply&&(reply.status==='approved'||reply.status==='rejected'))setSaved(reply);operation.current=null;setUncertain(false);}
   catch(e){setError(e);if(e instanceof ApiError&&e.status<500){operation.current=null;setUncertain(false);}}
   finally{setBusy(false);refresh();}
  }
@@ -67,10 +74,10 @@ function DecisionCard({request,organization}:{request:BrandRequest;organization:
   <p className="bt-text">{request.scope_intent}</p><p className="bt-text">{request.notes}</p>
   <References requestId={request.id} ids={request.configuration.reference_ids} organization={organization}/>
   <Assignments requestId={request.id} organization={organization}/>
-  <section className="bd-form"><h3 className="bt-heading">{t.readiness}</h3><p className="bt-text">{readyBindings?t.ready:ready.data?.status==='unavailable'?t.prerequisitesUnavailable:t.notReady}</p><p className="bt-text">{t.simulation}</p>{readyBindings&&<bdi>{formatMoney(readyBindings.amount_minor,readyBindings.currency,locale)}</bdi>}</section>
+  <section className="bd-form"><h3 className="bt-heading">{t.readiness}</h3>{!decided&&<p className="bt-text">{readyBindings?t.ready:ready.data?.status==='unavailable'||readyFailed&&!askReady.gaveUp?t.prerequisitesUnavailable:t.notReady}</p>}<p className="bt-text">{t.simulation}</p>{readyBindings&&<bdi>{formatMoney(readyBindings.amount_minor,readyBindings.currency,locale)}</bdi>}</section>
   <Textarea name="decision_reason" label={t.reason} value={reason} disabled={busy||frozen||uncertain} onValueChange={value=>setReason(value.slice(0,1000))}/>
   <div className="bd-actions"><Button raised disabled={undecidable} onClick={()=>void decide('approve')}>{t.approve}</Button><Button raised variant="outline" disabled={undecidable} onClick={()=>void decide('reject')}>{t.reject}</Button>{uncertain&&status==='not_decided'&&<Button raised disabled={busy} onClick={()=>void decide(operation.current!.body.decision as 'approve'|'reject')}>{t.reconcile}</Button>}{status==='pending'&&<Button raised disabled={busy} onClick={()=>void resume()}>{t.reconcile}</Button>}<Button raised variant="outline" onClick={refresh}>{t.reload}</Button></div>
-  {(!!error||!!current.error)&&<p className="bt-text" role="alert">{error instanceof ApiError&&error.status===403?t.denied:t.error}</p>}
+  {(!!error||(!!current.error&&!decided))&&<p className="bt-text" role="alert">{error instanceof ApiError&&error.status===403?t.denied:t.error}</p>}
   <RuleEditor request={request} organization={organization}/>
  </Card>;
 }
