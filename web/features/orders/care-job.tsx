@@ -27,10 +27,10 @@ async function shopOf(signal:AbortSignal,organization:string|null) {
   return typeof record?.public_name==='string'&&record.public_name.trim()?record.public_name.trim():null;
 }
 
-async function diagnosisOf(signal:AbortSignal,scope:string,kind:CareKind,quote:string) {
-  // A repair quote opens a service job; a brand quote can open either kind.
-  const desks=kind==='customization_job'?['brand-quotes','repair-quotes']:['repair-quotes','brand-quotes'];
-  for (const desk of desks) {
+async function diagnosisOf(signal:AbortSignal,scope:string,quote:string) {
+  // Every care job that exists carries a repair quote, so the repair desk is asked first for any kind; the brand desk
+  // is kept for a job whose quote is a brand one. A desk that does not hold the quote answers 404, which the page logs.
+  for (const desk of ['repair-quotes','brand-quotes']) {
     try {
       const answer=await authenticatedRequest<AssessedQuote>(`${pricing}/${desk}/${encodeURIComponent(quote)}`,{signal,accessFingerprint:scope});
       return typeof answer.diagnosis==='string'&&answer.diagnosis.trim()?answer.diagnosis.trim():null;
@@ -50,7 +50,7 @@ export const careJobRead=definePageRead({
     const {order}=await authenticatedRequest<{order:Order}>(`/api/web/v1/orders/v1/orders/${encodeURIComponent(id)}`,{signal,accessFingerprint:scope});
     const kind=order.order_kind;
     if (!isCareJob(kind)) return {shop:null,diagnosis:null};
-    const [shop,diagnosis]=await Promise.all([shopOf(signal,order.organization_id),diagnosisOf(signal,scope,kind,order.quote_id)]);
+    const [shop,diagnosis]=await Promise.all([shopOf(signal,order.organization_id),diagnosisOf(signal,scope,order.quote_id)]);
     return {shop,diagnosis};
   },
 });
