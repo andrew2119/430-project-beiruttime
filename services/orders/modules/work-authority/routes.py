@@ -46,7 +46,7 @@ AUTHORITY_SECONDS = 60
 PAGE = 50
 WRITE = "business.jobs.write"
 READ = (WRITE, "business.records.read")
-HOLD_KINDS = ("loss", "damage", "material_change")
+HOLD_KINDS = ("loss", "damage", "material_change")  # what a business may report; consent_withdrawn is only set by a withdrawal
 PENDING = ("awaiting_notification", "awaiting_payment", "payment_unknown")
 COMMITTED = ("reserved", "fenced")
 BINDINGS = ("source_revision", "quote_id", "quote_revision", "policy_revision")
@@ -304,6 +304,8 @@ async def jobs(
             """SELECT o.id,o.watch_id,o.order_kind,o.state,o.created_at,
             (SELECT i.id FROM l08_intake i WHERE i.order_id=o.id ORDER BY i.revision DESC LIMIT 1) AS arrival_id,
             EXISTS(SELECT 1 FROM l19_order_work_holds h WHERE h.order_id=o.id) AS held,
+            (SELECT h.kind FROM l19_order_work_holds h WHERE h.order_id=o.id ORDER BY h.hold_revision DESC LIMIT 1) AS hold_kind,
+            (SELECT h.created_at FROM l19_order_work_holds h WHERE h.order_id=o.id ORDER BY h.hold_revision DESC LIMIT 1) AS held_since,
             COALESCE(o.deadline<=clock_timestamp(),false) AS overdue,
             b.binding->>'request_id' AS request_id
             FROM l08_orders o JOIN l13_job_bindings b ON b.order_id=o.id
@@ -334,6 +336,8 @@ async def jobs(
                 "custody": row["arrival_id"] is not None,
                 **({"custody_receipt_id": str(row["arrival_id"])} if row["arrival_id"] else {}),
                 "held": row["held"],
+                "hold_kind": row["hold_kind"],
+                "held_since": row["held_since"].isoformat() if row["held_since"] else None,
                 "created_at": row["created_at"].isoformat(),
                 "cursor": cursor_for(row),
             })

@@ -38,3 +38,14 @@ New observation preparation obtains a fresh scoped server response for the obser
 The job list keeps a job whose payment time ran out while the business has the watch; no work can be recorded on it.
 Its `payment_state` is `expired_review` while a payment is still being checked, and `expired` once the job has lapsed.
 Each listed job names its request in `request_id`.
+
+## Consent withdrawn: the held state of a customization job
+
+When Eligibility tells Orders a buyer withdrew consent (`eligibility.consent-withdrawal-requested.v1`), Orders holds every unfinished customization job for that buyer, request and request revision through the same hold record, with the kind `consent_withdrawn`.
+Orders then sends `orders.consent-fenced.v1` (consent_id, revision) back to Eligibility; this happens only after the holds are stored.
+Allowed moves for a job held this way:
+- No further work steps: a work step is refused as `work_held` (shown to the web as `paused`).
+- The existing cancellation operation still applies. Nothing is cancelled, refunded or deleted by the hold itself.
+- The hold is lifted only by a new request revision with fresh consent, never by hand. A new customization job for the same request revision is refused (`consent_withdrawn`).
+- Repair (service) jobs are never held by a withdrawal.
+The jobs list (`GET /v1/authorized-work/jobs`, from Orders `GET /v1/work-authority/jobs`) carries `held`, `hold_kind` (`consent_withdrawn`, `loss`, `damage`, `material_change` or null) and `held_since` (ISO time or null) on every item.
