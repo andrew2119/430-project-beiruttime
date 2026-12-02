@@ -185,6 +185,10 @@ async def readiness(request_id: UUID, request: Request):
         }
         bindings = authority.bind(values, row, intent, person.actor.subject_id)
     except PublicError as error:
+        if error.status == 409:
+            # A request that cannot be approved yet (no grant, no accepted quote, a used grant) is an ordinary
+            # state, not a conflict: the page reads it as "not ready" without a failed answer in its console.
+            return {'status': 'not_ready', 'code': error.code, 'execution_authority': False}
         if error.status < 500:
             raise
         # Optional upstream facts must not open the BFF's healthy Catalog

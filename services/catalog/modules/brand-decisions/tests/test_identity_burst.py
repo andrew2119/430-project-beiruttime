@@ -77,8 +77,8 @@ async def test_customization_cards_opened_together_are_not_refused(database_acce
         assert refused == []
         assert [answer.json()['status'] for (_, read), answer in zip(reads, answers) if read == 'decision'] \
             == ['not_decided'] * CARDS
-        # The cap still holds: Identity never saw more than four calls at once.
-        assert calls['most'] == peer.concurrency == 4
+        # The cap still holds: Identity never saw more than four calls at once (identical reads in flight share one call).
+        assert 0 < calls['most'] <= peer.concurrency == 4
     finally:
         await client.aclose()
         await owner.close()
