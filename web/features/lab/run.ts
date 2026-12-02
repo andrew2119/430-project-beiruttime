@@ -103,3 +103,44 @@ export async function startStoryRun(): Promise<StoryRun | null> {
   window.dispatchEvent(new Event(changed));
   return run;
 }
+
+/** The step whose page lists the run's own draft. */
+export const draftStepId = 'buyer-sends-brand-request';
+const draftPath = (set: string) => `/api/web/v1/catalog/v1/demo-runs/${set}/request-draft`;
+
+/** Asks the demo for the run's own buyer's one unsent sample draft, made from the design that buyer saved. The
+ * buyer signs in on a throwaway slot, not this tab's own sign-in, and is dropped after the one call. 'made' when
+ * the draft is there (a repeat finds the same one and writes nothing); 'later' when no design is saved yet. Any
+ * other failure is thrown. Null when no key is kept. */
+export async function requestRunDraft(run: StoryRun): Promise<'made' | 'later' | null> {
+  const key = readLabKey();
+  if (!key) return null;
+  const json = { 'Content-Type': 'application/json' };
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const slot = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const buyer = await request<{ access_token?: string }>(sessions, {
+    method: 'POST', headers: { ...json, 'X-BT-Session-Slot': slot }, body: JSON.stringify({ set: run.set, role: 'buyer', key }),
+  });
+  if (!buyer.access_token) return null;
+  try {
+    await request<unknown>(draftPath(run.set), { method: 'POST', headers: { Authorization: `Bearer ${buyer.access_token}` } });
+    return 'made';
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) return 'later';
+    throw error;
+  }
+}
+
+const asked = new Map<string, Promise<'made' | 'later' | null>>();
+/** The same ask, made once per run while it stands: a second opening of the step, or a second tab's render, joins
+ * the first. A 'later' answer or a failure is forgotten, so the next opening asks again. */
+export function ensureRunDraft(run: StoryRun): Promise<'made' | 'later' | null> {
+  const kept = asked.get(run.set);
+  if (kept) return kept;
+  const pending = requestRunDraft(run).then(
+    answer => { if (answer !== 'made') asked.delete(run.set); return answer; },
+    error => { asked.delete(run.set); throw error; },
+  );
+  asked.set(run.set, pending);
+  return pending;
+}

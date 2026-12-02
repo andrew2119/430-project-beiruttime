@@ -11,6 +11,9 @@ consent, review and send read it like any other. It is labelled "Sample watch fo
 Every other unsent draft of the buyer is retired: it leaves his draft list but is never changed or removed and
 still opens by its own link. Sent drafts stay listed; they are his submitted requests.
 
+The same core serves a Lab story run's own buyer (`run(pool, 'run-0a1b2c3d')`), through Catalog's demo-only
+`POST /v1/demo-runs/{run}/request-draft`: the draft id and the lock follow the set, so two sets never share one.
+
 Run it as often as wanted: a second run finds the same fresh draft and nothing left to retire, so it writes
 nothing. Once a walk sends the draft, the next run makes a new one.
 """
@@ -44,10 +47,14 @@ class Refused(Exception):
     pass
 
 
-def draft_id(configuration_id: UUID, revision: int, attempt: int) -> UUID:
-    """Pinned per design, revision and attempt; a sent or retired draft moves the next run to the next attempt."""
+class NoDesign(Refused):
+    """The buyer has no saved design a draft can bind yet."""
+
+
+def draft_id(configuration_id: UUID, revision: int, attempt: int, sample_set: str = SAMPLE_SET) -> UUID:
+    """Pinned per set, design, revision and attempt; a sent or retired draft moves the next run to the next attempt."""
     item = f'{configuration_id}:{revision}:{attempt}'
-    return demo_seed.seed_id(demo_seed.demo_key(SAMPLE_SET, 'request-draft', item))
+    return demo_seed.seed_id(demo_seed.demo_key(sample_set, 'request-draft', item))
 
 
 async def current_design(tx, buyer: UUID, brand: UUID):
@@ -75,19 +82,19 @@ def answer(value: dict, fresh: UUID, created: bool, retired: list) -> dict:
     }
 
 
-async def run(pool) -> dict:
-    """Leave the buyer exactly one fresh unsent draft on his current design, and answer it."""
-    buyer, brand = demo_seed.account(SAMPLE_SET, 'buyer').id, demo_seed.customization_brand().id
+async def run(pool, sample_set: str = SAMPLE_SET) -> dict:
+    """Leave the set's buyer exactly one fresh unsent draft on his current design, and answer it."""
+    buyer, brand = demo_seed.account(sample_set, 'buyer').id, demo_seed.customization_brand().id
     bound = module('L08.request-drafts', 'request-drafts').load('configurations.py:bound')
     async with db.unit_of_work(pool) as tx:
-        await tx.execute('SELECT pg_advisory_xact_lock(hashtext($1))', LOCK)
+        await tx.execute('SELECT pg_advisory_xact_lock(hashtext($1))', LOCK if sample_set == SAMPLE_SET else f'{LOCK}:{sample_set}')
         value = await current_design(tx, buyer, brand)
         if value is None:
-            raise Refused('Save a design as Karim at the demo brand first (Personalize). Nothing was changed.')
+            raise NoDesign('Save a design as Karim at the demo brand first (Personalize). Nothing was changed.')
         configuration_id, revision = UUID(value['id']), value['revision']
         attempt, created = 1, False
         while True:
-            fresh = draft_id(configuration_id, revision, attempt)
+            fresh = draft_id(configuration_id, revision, attempt, sample_set)
             row = await tx.fetchrow(
                 'SELECT d.*,EXISTS(SELECT 1 FROM l08_retired_drafts r WHERE r.draft_id=d.id) AS retired'
                 ' FROM l08_request_drafts d WHERE d.id=$1', fresh,
