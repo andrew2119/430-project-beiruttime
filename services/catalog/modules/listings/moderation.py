@@ -7,6 +7,7 @@ from bt_contracts_core.models import Contract
 from bt_contracts_core.errors import PublicError
 from bt_runtime.event_http import build_event_router
 from bt_runtime.demo_seed import HANDOFF_TYPE
+from service_app.consent_fence import WITHDRAWAL_TYPE, fence
 from .handoff import receive as receive_handoff
 
 
@@ -61,5 +62,9 @@ async def apply(tx, event):
 # Catalog's one event route: Identity's demo seed handoff is registered here too, under the same consumer.
 router = build_event_router(
     "catalog.moderation.v1",
-    {"trust.moderation.decided.v1": ("trust", apply), HANDOFF_TYPE: ("identity", receive_handoff)},
+    {
+        "trust.moderation.decided.v1": ("trust", apply),
+        HANDOFF_TYPE: ("identity", receive_handoff),
+        WITHDRAWAL_TYPE: ("eligibility", fence),
+    },
 )
