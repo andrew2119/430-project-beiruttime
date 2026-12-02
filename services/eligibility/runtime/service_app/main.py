@@ -17,11 +17,13 @@ def create_app(settings=None):
     async def lifespan(app):
         app.state.identity = DependencyClient('identity', os.environ.get('BT_IDENTITY_API_URL','http://identity:8000'), timeout=1.2, concurrency=4)
         app.state.catalog = DependencyClient('catalog', os.environ.get('BT_CATALOG_API_URL','http://catalog:8000'), timeout=1.2, concurrency=4)
+        app.state.pricing = DependencyClient('pricing', os.environ.get('BT_PRICING_API_URL','http://pricing:8000'), timeout=1.2, concurrency=4)
         try:
             async with original(app):
                 yield
         finally:
             await app.state.identity.aclose()
             await app.state.catalog.aclose()
+            await app.state.pricing.aclose()
     app.router.lifespan_context = lifespan
     return app

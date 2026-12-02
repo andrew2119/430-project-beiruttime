@@ -24,6 +24,7 @@ export const OPERATIONS_PAGES=[
  {href:'/operations/auction-exceptions',menu:{en:'Auction exceptions',ar:'استثناءات المزاد'},tab:{en:'Auction exceptions',ar:'استثناءات المزاد'}},
  {href:'/operations/audit',menu:{en:'Audit',ar:'التدقيق'},tab:{en:'Audit',ar:'التدقيق'}},
  {href:'/operations/fraud-signals',menu:{en:'Fraud signals',ar:'إشارات الاحتيال'},tab:{en:'Fraud signals',ar:'إشارات الاحتيال'}},
+ {href:'/operations/brand-grants',menu:{en:'Brand approvals',ar:'موافقات العلامات التجارية'},tab:{en:'Brand approvals',ar:'موافقات العلامات التجارية'}},
 ] as const;
 
 /** The one tab row operations pages share. */
