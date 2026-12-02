@@ -112,6 +112,12 @@ export default {
     },
     {
       service: "catalog",
+      path: "/v1/buyer/owned-watch-titles",
+      methods: ["GET"],
+      roles: ["buyer"],
+    },
+    {
+      service: "catalog",
       path: "/v1/operator/possession-listings",
       methods: ["GET"],
       roles: ["operator"],
