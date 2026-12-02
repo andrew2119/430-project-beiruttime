@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, Input, Select, Label, Radio, Skeleton, AnimatedList } from '@beirut-time/ui';
-import { Button, ButtonLink, Segmented, Card as SurfaceCard, State, Figure, Verbatim, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
+import { Button, ButtonLink, Segmented, Swatch, Card as SurfaceCard, State, Figure, Verbatim, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
 import { CircleDot, Gem, Layers, Palette } from 'lucide-react';
 import type { Configuration, Kind, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
@@ -49,7 +49,7 @@ export default function BrandOptions(initial: InitialState) {
   // Remount all local private state at the same synchronous identity boundary as query state.
   return <Configurator key={fingerprint ?? 'public'} fingerprint={fingerprint}
     identityPending={!session&&sessionState==='restoring'} identityError={!session&&sessionState==='unavailable'}
-    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} {...initial} />;
+    retryIdentity={()=>void refreshSession().catch(()=>{/* SDK publishes unavailable for explicit retry. */})} initialBrand={initial.initialBrand} initialConfiguration={initial.initialConfiguration} initialBase={initial.initialBase} initialCaliber={initial.initialCaliber} />;
 }
 
 type IdentityState = {fingerprint:string|null;identityPending:boolean;identityError:boolean;retryIdentity:()=>void};
@@ -179,7 +179,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
   </State></div>:null;
   // One column puts the part tabs right under the watch, before the pickers; two columns keep them in the card under the pickers.
   // Each place renders its own copy and the other is display:none, so reading and keyboard order always follow what is seen.
-  const categories=(place:'stacked'|'wide')=><div className={`bo-categories bo-categories-${place}`} inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>;
+  const categories=(place:'stacked'|'wide')=><div className={place==='wide'?'bo-categories bo-categories-wide':'bo-categories bo-categories-stacked'} inert={busy}><Segmented label={t.chooseCategory} value={kind} locale={locale} onValueChange={value=>{setKind(value as Kind);setChosen('');setMessage('');}} options={kinds.map(value=>({value,label:t[TAB_LABELS[value]],icon:KIND_ICONS[value]}))}/></div>;
   // With no brand to choose and no saved design, the form below would have nothing to work with.
   if(outage&&!identityError&&listFailed&&!brand&&!configurationId&&!savedQuery.data?.items.length)return <PageLayout className="bo-page">{header}{outage}</PageLayout>;
   return <PageLayout className="bo-page">
@@ -210,7 +210,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
         </div>}
         {categories('wide')}
         {!base||!caliber?<p className="bo-empty">{t.noSelection}</p>:<fieldset className="bo-options" disabled={busy}><legend className="sr-only">{t[kind]}</legend>
-          {supported.length?<AnimatedList items={supported} getKey={option=>option.id}>{option=><div className="bo-option" data-selected={chosen===option.id} onClick={event=>{if(!busy&&option.available){setChosen(option.id);setMessage('');event.currentTarget.querySelector('input')?.focus();}}}>
+          {supported.length?<AnimatedList items={supported} getKey={option=>option.id}>{option=><div className="bo-option" data-selected={chosen===option.id}>
             <Radio className="bo-option-title" name="brand-option" value={option.id} checked={chosen===option.id} disabled={!option.available} onChange={()=>{setChosen(option.id);setMessage('');}}>{option.label[locale]}</Radio>
             <p className="bo-option-meta">{t.component}: {t[option.component]} · {t.revision} <Figure>{formatNumber(option.revision,locale)}</Figure></p>
             <OptionDetails option={option} locale={locale} t={t}/>
@@ -259,7 +259,7 @@ function PrivateReference({configurationId,referenceId,label,failureLabel,retryL
 }
 
 export function OptionDetails({option,locale,t}: {option:Option;locale:'en'|'ar';t:Copy}) {
-  if(option.kind==='color') return <div className="bo-color"><span className="bo-swatch" style={{backgroundColor:/^#[\da-f]{6}$/i.test(option.details.swatch)?option.details.swatch:undefined}} aria-hidden="true"/><p>{option.details.color[locale]} · {option.details.finish[locale]}{option.details.coating&&<> · {t.coating}: {option.details.coating[locale]}</>}</p></div>;
+  if(option.kind==='color') return <div className="bo-color"><Swatch className="bo-swatch" hex={option.details.swatch}/><p>{option.details.color[locale]} · {option.details.finish[locale]}{option.details.coating&&<> · {t.coating}: {option.details.coating[locale]}</>}</p></div>;
   if(option.kind==='material') return <dl className="bo-details"><div><dt>{t.material}</dt><dd>{option.details.material[locale]}</dd></div><div><dt>{t.grade}</dt><dd><Verbatim>{option.details.grade}</Verbatim></dd></div><div><dt>{t.construction}</dt><dd>{t[option.details.construction]}</dd></div>{option.details.substrate&&<div><dt>{t.substrate}</dt><dd>{option.details.substrate[locale]}</dd></div>}{option.details.thickness_micrometers!==null&&<div><dt>{t.thickness}</dt><dd><Figure>{formatNumber(option.details.thickness_micrometers,locale)}</Figure></dd></div>}</dl>;
   if(option.kind==='dial') return <dl className="bo-details"><div><dt>{t.dial}</dt><dd>{option.details.dial[locale]}</dd></div><div><dt>{t.hands}</dt><dd>{option.details.hands[locale]}</dd></div><div><dt>{t.markers}</dt><dd>{option.details.markers[locale]}</dd></div><div><dt>{t.provenance}</dt><dd>{t[option.details.provenance]}</dd></div><div><dt>{t.source}</dt><dd><Verbatim>{option.details.source_reference}</Verbatim></dd></div></dl>;
   return <div className="bo-package">{(['interventions','exclusions','required_tests'] as const).map(key=><div key={key}><h3>{key==='required_tests'?t.tests:t[key]}</h3><ul>{option.details[key].map((entry,index)=><li key={index}>{entry[locale]}</li>)}</ul></div>)}<p>{t.priceRef}: <Verbatim>{option.details.price_reference}</Verbatim></p>{option.details.currency==='USD'&&Number.isSafeInteger(option.details.price_minor)&&option.details.price_minor>=0?<strong><Figure>{formatMoney(option.details.price_minor,'USD',locale)}</Figure></strong>:<p role="status">{t.unavailable}</p>}<p>{t.priceNote}</p></div>;

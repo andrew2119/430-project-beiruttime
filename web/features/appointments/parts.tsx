@@ -1,8 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
 import type { VisitSummary } from '@contracts/contracts-service/appointments';
-import { Button, Card, CardHead, Facts, StatusBadge, formatNumber } from '@beirut-time/ui/foundation';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
+import { Button, Card, CardHead, Facts, StatusBadge, formatNumber, formatBeirutDateTime } from '@beirut-time/ui/foundation';
 import { useLocale } from '@/shell/locale-context';
 import { businessLabel } from '@/shell/business-name';
 import en from './en.json';
