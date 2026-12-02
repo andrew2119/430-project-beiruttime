@@ -81,7 +81,7 @@ async def test_each_sample_job_reads_back_its_accepted_work_and_warranty(databas
             assert quote['decision']['selected_line_ids'] == [line]
             assert quote['decision']['amounts']['payable_minor'] == job.price_minor
             assert quote['lines'] == [{'id': line, 'label': job.work, 'kind': 'labor', 'mandatory': True,
-                                       'amount_minor': job.price_minor, 'part_reference': None}]
+                                       'amount_minor': job.price_minor, 'part_reference': None, 'builtin_key': None}]
             assert quote['warranty_terms'] == job.warranty
 
         # Run again it adds nothing.
