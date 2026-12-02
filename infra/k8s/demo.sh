@@ -859,6 +859,19 @@ heal_unready() {
 
 heal_count() { k get deployments -l "$COMPONENT_LABEL in (service,site)" -o json | jq -r '.items | length'; }
 
+# Runs on every exit once Act 2 has scaled web to 2: stops the request loop and puts web back to one pod,
+# so a failed or timed-out step never leaves a laptop cluster at two site pods with a curl loop running.
+HEAL_STOP='' HEAL_LOOPER=''
+heal_cleanup() {
+  local status=$?
+  trap - EXIT
+  [ -z "$HEAL_STOP" ] || touch "$HEAL_STOP"
+  [ -z "$HEAL_LOOPER" ] || wait "$HEAL_LOOPER" 2>/dev/null || true
+  echo 'Putting web back to 1 pod.'
+  k scale deployment/web --replicas=1 >/dev/null 2>&1 || true
+  exit "$status"
+}
+
 step_heal() {
   local service=${1:-catalog} pod='' fresh='' states line started deleted_at ready_at seconds total ok
   local deadline stop="$WORK/heal-stop" log="$WORK/heal-requests.txt" looper='' count
@@ -896,6 +909,8 @@ step_heal() {
   endgroup
 
   group 'Act 2: two site pods, one deleted while the home page is requested twice a second'
+  HEAL_STOP=$stop
+  trap heal_cleanup EXIT
   k scale deployment/web --replicas=2
   k rollout status deployment/web --timeout=180s
   pod=$(heal_states web | awk '$2 == "Ready" { print $1; exit }')
@@ -909,6 +924,7 @@ step_heal() {
     done
   ) &
   looper=$!
+  HEAL_LOOPER=$looper
   sleep 3
   deleted_at=$(date -u +%H:%M:%S)
   started=$SECONDS
@@ -937,6 +953,8 @@ step_heal() {
   ok=$(grep -c '^200$' "$log" || true)
   echo "$ok of $total requests answered while the web pod was deleted and replaced ($seconds seconds)."
   printf '%s\t%s\t%s\t%s\t%s\n' 'web (two pods)' "$deleted_at" "$ready_at" "$seconds" "$ok of $total" >>"$WORK/heal.tsv"
+  trap - EXIT
+  HEAL_LOOPER=''
   k scale deployment/web --replicas=1
   k rollout status deployment/web --timeout=180s
   echo 'web scaled back to 1.'
