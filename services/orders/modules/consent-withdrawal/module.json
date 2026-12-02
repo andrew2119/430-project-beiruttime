@@ -1,1 +1,1 @@
-{"version":1,"id":"L20.consent-withdrawal","dependencies":["fastapi","asyncpg","httpx","PyJWT"],"routes":[],"migrations":[],"fixtures":{}}
+{"version":1,"id":"L20.consent-withdrawal","dependencies":["fastapi","asyncpg","httpx","PyJWT"],"routes":["routes.py:events"],"migrations":["migrations/L20_0001_consent_withdrawals.sql"],"workers":["workers.py:run"]}
