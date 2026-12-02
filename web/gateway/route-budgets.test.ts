@@ -297,6 +297,16 @@ it.each([
   expect(routeBudget('service-operations', method, path)).toBe(budget);
 });
 
+// The service gives each peer call up to 2.5 s (request-assignments/dependencies.py), four in turn on a read
+// and five on a choice, so the gateway must not cut the call off before the service answers for itself.
+it('keeps the staff assignments budget above what the service allows its peers', () => {
+  const pooledRead = 5000, local = 1200, peer = 2500;
+  expect(routeBudget('service-operations', 'GET', '/v1/customization-assignments/test-record'))
+    .toBeGreaterThanOrEqual(4 * peer + pooledRead + local);
+  expect(routeBudget('service-operations', 'POST', '/v1/customization-assignments/test-record'))
+    .toBeGreaterThanOrEqual(5 * peer + 2 * pooledRead + (2000 + 8 * 3000) + 2 * (2000 + 3 * 3000) + local);
+});
+
 it('assigns the customer service history read its own budget', () => {
   expect(routeBudget('service-operations', 'GET', '/v1/history/mine/test-job')).toBe(8600);
 });
