@@ -1,4 +1,5 @@
 import json
+import logging
 from uuid import UUID, uuid4
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Request
@@ -13,6 +14,8 @@ from service_app.catalog_dependencies import principal
 from service_app.configuration import digest
 from service_app.customization import current, readable, active_brand, service, decode
 from . import authority
+
+logger = logging.getLogger('beirut_time')
 
 router = APIRouter()
 
@@ -183,7 +186,14 @@ async def readiness(request_id: UUID, request: Request):
             for kind, value in values.items()
             for suffix in ("_id", "_revision")
         }
-        bindings = authority.bind(values, row, intent, person.actor.subject_id)
+        try:
+            bindings = authority.bind(values, row, intent, person.actor.subject_id)
+        except AccessDenied as denied:
+            # Every peer answered; only the independence check refuses: the asker is not the assigned independent
+            # approver, or also assessed it, or the grant's reviewer is the asker or the buyer. That is an ordinary
+            # "not ready" for this person, not a refused read. The decision command fails closed on the same check.
+            logger.info("catalog.decision-readiness.not_approver", extra={"fields": {"reason": str(denied)}})
+            return {'status': 'not_ready', 'code': 'approval_forbidden', 'execution_authority': False}
     except PublicError as error:
         if error.status == 409:
             # A request that cannot be approved yet (no grant, no accepted quote, a used grant) is an ordinary
