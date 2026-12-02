@@ -156,7 +156,8 @@ async def resume(request, operation_id):
                 "stale_scope", "The current actor or request changed.", status=409
             )
         if await withdrawn(tx, row):
-            # The buyer withdrew consent after the checks above: nothing is approved and no grant is spent.
+            # The buyer withdrew consent after the checks above: nothing is approved. The grant may already have been
+            # consumed above, but the decision is denied and recorded with this code.
             op = await tx.fetchrow(
                 "UPDATE catalog_brand_decisions SET status='denied',code='consent_withdrawn' WHERE id=$1 RETURNING *",
                 operation_id,

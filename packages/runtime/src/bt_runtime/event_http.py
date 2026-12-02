@@ -7,10 +7,11 @@ from bt_events import consume
 from .app.db import unit_of_work
 
 
-def build_event_router(consumer: str, handlers: dict[str, tuple[str, Callable[..., Awaitable[None]]]]) -> APIRouter:
+def build_event_router(consumer: str, handlers: dict[str, tuple[str, Callable[..., Awaitable[None]]]],
+                       path: str = '/internal/v1/events') -> APIRouter:
     router = APIRouter()
 
-    @router.post('/internal/v1/events')
+    @router.post(path)
     async def receive(event: EventEnvelope, request: Request):
         settings = request.app.state.settings
         if not settings.service_auth_public_key:
