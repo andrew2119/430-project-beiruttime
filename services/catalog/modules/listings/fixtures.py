@@ -99,12 +99,14 @@ def lot_request(item, listing_id, now):
     return command.model_dump(mode="json")
 
 
-def listing_facts(item):
-    """The watch facts one demo listing is created with."""
+def listing_facts(item, reference=None):
+    """The watch facts one demo listing is created with. A story run passes its own reference: Identity holds a
+    watch whose brand, model, reference and year another published listing already has as duplicate stock, so
+    every run needs a reference no other run shares."""
     return {
         "brand": item["brand"],
         "model": item["model"],
-        "reference": item["id"],
+        "reference": reference or item["id"],
         "year": item.get("year", 2020),
         "condition": item["condition"],
         "component_wear": {"case": item.get("case_wear", "Case wear as described by the seller.")},
