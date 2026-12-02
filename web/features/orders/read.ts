@@ -25,6 +25,11 @@ export const orderWatchRead=definePageRead({
   key:(listing:string)=>['order-watch.v1',listing],warm:'open-only',
   ask:(signal:AbortSignal,listing:string)=>request<WatchDetail>(`/api/web/v1/catalog/v1/discovery/watches/${encodeURIComponent(listing)}`,{signal}),
 });
+/** Catalog's own title of listings the signed-in buyer bought, which outlives the sale (at most 50 at a time). */
+export const ownedTitlesRead=definePageRead({
+  key:(scope:string,ids:string)=>['order-owned-titles.v1',scope,ids],warm:'open-only',
+  ask:(signal:AbortSignal,scope:string,ids:string)=>authenticatedRequest<{items:{id:string;brand:string|null;model:string|null;reference:string|null}[]}>(`/api/web/v1/catalog/v1/buyer/owned-watch-titles?ids=${ids}`,{signal,accessFingerprint:scope}),
+});
 const api='/api/web/v1/orders/v1';
 export const receiptsRead=definePageRead({
   key:(scope:string,organization:string)=>['order-receipts.v1',scope,organization],warm:'open-only',fresh:0,
