@@ -1,8 +1,8 @@
 import type { Bilingual } from './types';
 
-/** What to say to the professor at each tour step: what is happening and why the business needs
+/** What is happening at each tour step and why the business needs
  * it, in plain words, never repeating the click instructions in the step's own line. */
-export const sayLines: Readonly<Record<string, Bilingual>> = {
+export const happeningLines: Readonly<Record<string, Bilingual>> = {
   'seller-applies': { en: 'Anyone can ask to sell here, but fakes are the biggest risk in watches. So a private seller first proves who they are and that they really hold the watch, and a person checks it before anything is listed.', ar: 'يستطيع أي شخص أن يطلب البيع هنا، لكن التقليد هو أكبر خطر في الساعات. لذلك يثبت البائع الخاص أولًا من هو وأنه يملك الساعة فعلًا، ويراجع شخص ذلك قبل أن يُعرض أي شيء.' },
   'operator-approves-seller': { en: 'A person on our side, not the seller and not a machine, decides. Writing a reason is required so every approval can be explained later if someone asks.', ar: 'يقرّر شخص من جهتنا، لا البائع ولا آلة. وكتابة السبب إلزامية ليمكن شرح كل موافقة لاحقًا إن سأل أحد.' },
   'seller-sees-approval': { en: 'The seller is never left guessing. They see the decision and the reason, and only now are they allowed to list watches.', ar: 'لا يُترك البائع في حيرة. يرى القرار وسببه، ولا يُسمح له بعرض الساعات إلا الآن.' },
@@ -12,7 +12,7 @@ export const sayLines: Readonly<Record<string, Bilingual>> = {
   'auction-outbid': { en: 'Competition between buyers is what lifts the price, and the seller is the one who gains from it.', ar: 'المنافسة بين المشترين هي ما يرفع السعر، والبائع هو المستفيد منها.' },
   'auction-outbid-notice': { en: 'The site tells the buyer straight away. Someone who learns too late they lost a watch does not come back.', ar: 'يخبر الموقع المشتري فورًا. من يعرف متأخرًا أنه خسر ساعة لا يعود.' },
   'buy-now': { en: 'Reserving takes the watch off sale for everyone else while the buyer pays. A dealer cannot sell the same watch twice.', ar: 'الحجز يسحب الساعة من البيع للجميع بينما يدفع المشتري، فلا يستطيع التاجر بيع الساعة نفسها مرتين.' },
-  'simulated-payment': { en: 'In the real service the money is held safely and released to the seller only once the deal is complete. Today the payment is a practice one so we can show the whole flow.', ar: 'في الخدمة الفعلية تُحفظ الأموال بأمان ولا تصل إلى البائع إلا بعد إتمام الصفقة. اليوم الدفع تجريبي لنعرض المسار كله.' },
+  'simulated-payment': { en: 'In the real service the money is held safely and released to the seller only once the deal is complete. Here the payment is a practice one, so the whole flow can be seen.', ar: 'في الخدمة الفعلية تُحفظ الأموال بأمان ولا تصل إلى البائع إلا بعد إتمام الصفقة. هنا الدفع تجريبي ليظهر المسار كله.' },
   'shop-sees-order': { en: 'The shop only hands the watch over after the payment is confirmed, which protects the dealer as much as the buyer.', ar: 'لا يسلّم المتجر الساعة إلا بعد تأكيد الدفع، وهذا يحمي التاجر بقدر ما يحمي المشتري.' },
   'make-offer': { en: 'Many dealers like to negotiate, as in a real shop. An offer lets the buyer and the dealer agree a price in the open instead of by private messages.', ar: 'كثير من التجار يحبون التفاوض كما في المتجر الحقيقي. يتيح العرض للمشتري والتاجر الاتفاق على السعر علنًا بدل الرسائل الخاصة.' },
   'dealer-answers': { en: 'The dealer can accept, refuse or counter. The buyer hears at once, so a good deal is not lost while someone is away from their phone.', ar: 'يستطيع التاجر القبول أو الرفض أو تقديم سعر مقابل. ويعلم المشتري فورًا فلا تضيع صفقة جيدة لأن أحدهم بعيد عن هاتفه.' },

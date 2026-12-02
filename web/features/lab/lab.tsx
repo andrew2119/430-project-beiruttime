@@ -199,7 +199,7 @@ function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale:
       {(state === 'now' || opened) && <>
         <p className="lab-line">{step.line[locale]}</p>
         {step.press && <p className="lab-line lab-press">{t.press.replace('{button}', step.press[locale])}</p>}
-        {step.say && <p className="lab-line lab-say"><strong>{t.say}:</strong> {step.say[locale]}</p>}
+        {step.happening && <p className="lab-line lab-happening"><strong>{t.happening}:</strong> {step.happening[locale]}</p>}
         <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]} onOpen={() => openStep(step.id)}/>
       </>}
     </div>

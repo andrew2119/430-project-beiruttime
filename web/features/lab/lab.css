@@ -80,7 +80,7 @@
   :where(.lab-step[data-state="now"]) { background: color-mix(in oklab, var(--lab-ink) 8%, var(--lab-ground)); }
   :where(.lab-chapter) { display: grid; gap: var(--bt-space-1); padding: var(--bt-space-2) var(--bt-space-2) 0; }
   :where(.lab-chapter [role="heading"]) { font-size: var(--bt-text-caption); font-weight: var(--bt-weight-strong); text-transform: none; }
-  :where(.lab-say strong) { font-weight: var(--bt-weight-medium); color: var(--lab-ink); }
+  :where(.lab-happening strong) { font-weight: var(--bt-weight-medium); color: var(--lab-ink); }
   :where(.lab-step h3) { margin: 0; font-size: var(--bt-text-caption); font-weight: var(--bt-weight-medium); line-height: var(--bt-leading-body); }
   :where(.lab-step[data-state="later"] h3) { color: var(--lab-soft); }
   :where(.lab-step-body) { display: grid; gap: var(--bt-space-2); min-inline-size: 0; }
