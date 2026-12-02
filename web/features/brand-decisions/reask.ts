@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const TRIES=4;
 
@@ -8,14 +8,14 @@ const TRIES=4;
  * `gaveUp` once the tries are spent, so the page can say so and offer Refresh.
  */
 export function useReask(failed:boolean,refetch:()=>unknown,scope:string){
- const[tries,setTries]=useState(0),latest=useRef(refetch),at=useRef(scope);
- latest.current=refetch;
+ const[state,setState]=useState({scope,tries:0});
+ // The tries are given back during render (the supported way to reset state from props), not in an effect.
+ if(state.scope!==scope||(!failed&&state.tries>0))setState({scope,tries:0});
+ const tries=state.scope===scope?state.tries:0;
  useEffect(()=>{
-  if(at.current!==scope){at.current=scope;setTries(0);return;}
-  if(!failed){if(tries>0)setTries(0);return;}
-  if(tries>=TRIES)return;
-  const timer=setTimeout(()=>{setTries(count=>count+1);void latest.current();},1500*(tries+1));
+  if(!failed||tries>=TRIES)return;
+  const timer=setTimeout(()=>{setState({scope,tries:tries+1});void refetch();},1500*(tries+1));
   return()=>clearTimeout(timer);
- },[failed,tries,scope]);
+ },[failed,tries,scope,refetch]);
  return{gaveUp:failed&&tries>=TRIES};
 }

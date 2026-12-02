@@ -48,10 +48,10 @@ function DecisionCard({request,organization}:{request:BrandRequest;organization:
  const operation=useRef<{key:string;body:Record<string,unknown>}|null>(null);
  const current=usePageRead(fingerprint?decisionRead(fingerprint,organization,request.id,request.revision):null);
  const ready=usePageRead(fingerprint?readinessRead(fingerprint,organization,request.id,request.revision):null);
+ const[saved,setSaved]=useState<Decision|null>(null);
  const readyBindings=!ready.error&&!ready.isFetching&&ready.data?.status==='available'?ready.data.bindings:null;
  const decided=saved&&(saved.status==='approved'||saved.status==='rejected')&&saved.request_revision===request.revision?saved:null;
  const status=decided?decided.status:current.error?'unavailable':current.data?.status??(current.isPending?'loading':'unavailable'),frozen=!!decided||!!current.error||current.isFetching||!current.data||status==='pending'||status==='approved'||status==='rejected';
- const[saved,setSaved]=useState<Decision|null>(null);
  // The service may turn a read away for a moment while many requests load at once: both reads are asked again by themselves.
  const currentFailed=!!current.error&&!(current.error instanceof ApiError&&current.error.status<500);
  const readyFailed=!!ready.error&&!(ready.error instanceof ApiError&&ready.error.status<500)||ready.data?.status==='unavailable';
