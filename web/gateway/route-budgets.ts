@@ -268,6 +268,10 @@ export const routeBudgets: readonly RouteBudget[] = [
   // the business read, then for each watch the app's own create, reread, photo, quote, publish and auction steps
   // (up to eight calls of up to the catalog call time each, and thirty seconds of their own writes).
   ['catalog', 'POST', '/v1/demo-runs/:run/watches', 4 * (8 * catalogCallMs + 30_000) + 2 * catalogCallMs + localWorkMs],
+  // request-drafts/demo_run gives one story run's buyer the sample draft: the principal read, then one transaction of
+  // at most 40 commands (lock, the saved designs and their option reads, the draft and audit writes, and the
+  // retiring of earlier unsent drafts).
+  ['catalog', 'POST', '/v1/demo-runs/:run/request-draft', catalogCallMs + transactionMs(40) + localWorkMs],
   ['catalog', 'GET', '/v1/seller/imports/:id', 2 * catalogCallMs + pooledReadMs + localWorkMs],
   // listings/routes save resolves Identity, then takes the advisory and listing
   // locks, checks replay, updates the draft, emits one outbox row and saves replay.

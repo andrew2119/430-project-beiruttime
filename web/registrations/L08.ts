@@ -23,6 +23,7 @@ export default {
     {service:'catalog',path:'/v1/request-drafts',methods:['GET','POST'],roles:['buyer']},
     {service:'catalog',path:'/v1/request-drafts/:id',methods:['GET','PATCH'],roles:['buyer']},
     {service:'catalog',path:'/v1/request-drafts/:id/readiness',methods:['GET'],roles:['buyer']},
+    {service:'catalog',path:'/v1/demo-runs/:run/request-draft',methods:['POST'],roles:['buyer']},
     {service:'catalog',path:'/v1/request-drafts/:id/actions/:action',methods:['POST'],roles:['buyer']},
     {service:'catalog',path:'/v1/request-draft-operations/:id',methods:['GET'],roles:['buyer']},
     {service:'catalog',path:'/v1/request-draft-catalogue',methods:['GET'],roles:['buyer']},
