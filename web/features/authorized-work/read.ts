@@ -1,7 +1,7 @@
 import { definePageRead } from '@/lib/page-speed/definition';
 import { ApiError, request } from '@/lib/api/client';
 import { authenticatedRequest } from '@/features/identity/session';
-import type { QualityStanding, WorkContext, WorkJobsPage, WorkOperation } from '@contracts/contracts-service/authorized-work/v1';
+import type { HoldKind, QualityStanding, WorkContext, WorkJobsPage, WorkOperation } from '@contracts/contracts-service/authorized-work/v1';
 
 export const workPath = '/api/web/v1/service-operations/v1/authorized-work';
 // Every call names the one business it acts in; the service never infers it across businesses.
@@ -79,7 +79,7 @@ export const agreedLinesRead = definePageRead({
 
 // The customer's own jobs: Orders keeps the agreement, payment and arrival, Service Operations the shop's steps.
 const orders = '/api/web/v1/orders/v1/orders';
-export type MyJob = {id:string;order_kind:string;state:string;total_minor:number;deadline?:string|null};
+export type MyJob = {id:string;order_kind:string;state:string;total_minor:number;deadline?:string|null;hold_kind?:HoldKind|null;held_since?:string|null};
 export type MyHistory = {order:MyJob;history:{action:string;occurred_at:string}[]};
 export type MySteps = {subject_id:string;paused:boolean;items:{kind:string;noted_at:string}[]};
 export const myJobsRead = definePageRead({
