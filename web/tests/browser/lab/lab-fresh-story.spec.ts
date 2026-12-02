@@ -76,12 +76,12 @@ async function freshBrowser(browser:Browser,locale:'en'|'ar',server:ReturnType<t
 const keptRun=(page:Page)=>page.evaluate(()=>{const raw=localStorage.getItem('bt-lab-run');return raw?JSON.parse(raw) as {set:string;ids:Record<string,string>}:null;});
 
 /** Stands the tour at one step and returns the opened tab's address, set and page. */
-async function opensAt(page:Page,locale:'en'|'ar',id:string){
- await page.evaluate(done=>{
-  localStorage.setItem('bt-lab-progress',JSON.stringify({done,hidden:false}));
+async function opensAt(page:Page,locale:'en'|'ar',id:string,order:string|null=null){
+ await page.evaluate(([done,kept])=>{
+  localStorage.setItem('bt-lab-progress',JSON.stringify({done,hidden:false,order:kept}));
   localStorage.removeItem('bt-lab-seat-waiting');
   sessionStorage.removeItem('lab-opened');
- },ids.slice(0,ids.indexOf(id)));
+ },[ids.slice(0,ids.indexOf(id)),order] as const);
  await page.goto(`/${locale}/sample-tabs`);
  const step=page.locator('.lab-panel .lab-step[aria-current="step"]');
  await expect(step.locator('.lab-step-number')).toHaveText(String(ids.indexOf(id)+1));
@@ -115,7 +115,8 @@ for(const locale of ['en','ar'] as const){
    expect(bid.set).toBe(own.set);
    expect(bid.next).toContain(own.ids.auctionWatch);
    for(const other of others)expect(bid.next,'no other run\'s watch').not.toContain(other.ids.auctionWatch);
-   const shop=await opensAt(page,locale,'shop-sees-order');
+   // The shop opens the tour's own order as this run's staff business sees it, once the tour has an order.
+   const shop=await opensAt(page,locale,'shop-sees-order','7f1d2c3b-4a5e-4b6c-8d7e-9f0a1b2c3d4e');
    expect(shop.set).toBe(own.set);
    expect(shop.next).toContain(own.ids.staffBusiness);
    // The operator stays the site's own.
