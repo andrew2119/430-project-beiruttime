@@ -13,14 +13,12 @@ export type WorkContext = {
   responsible_actor_id:string; server_now: string; accepted_lines: { id: string; label: string }[];
 };
 export type WorkPayment = 'paid_held' | 'pending' | 'unpaid' | 'expired' | 'expired_review';
-export type HoldKind = 'consent_withdrawn' | 'loss' | 'damage' | 'material_change';
+export type WorkHoldKind = 'consent_withdrawn' | 'loss' | 'damage' | 'material_change';
 export type WorkJob = {
   id: string; watch_id: string; order_kind: string; payment_state: WorkPayment;
   custody: boolean; held: boolean; created_at: string; request_id?: string;
-  /** Why the job is held: the kind of its latest hold, null when it is not held or only paused in service-operations. */
-  hold_kind?: HoldKind | null;
-  /** When that hold was recorded. */
-  held_since?: string | null;
+  /** Why the job is held, from Orders: null when it is not held or only paused here. Always present from the service. */
+  hold_kind?: WorkHoldKind | null; held_since?: string | null;
   /** Orders' latest arrival record of the watch, so intake can confirm it without anyone typing a reference. */
   custody_receipt_id?: string;
   /** Present when the job's work passed its quality check and nothing was recorded or repriced since. */
