@@ -13,7 +13,10 @@ const starts = {
 export type SampleRole = keyof typeof starts;
 /** The demo seed's two sample sets: `demo` for the class, `click-test` for rehearsals. */
 export const sampleSets = ['demo', 'click-test'] as const;
-export type SampleSet = typeof sampleSets[number];
+/** A fresh story run's set: `run-` and eight hex digits, made by `startStoryRun` (features/lab/run.ts). */
+export type RunSet = `run-${string}`;
+export type SampleSet = typeof sampleSets[number] | RunSet;
+const runPattern = /^run-[0-9a-f]{8}$/;
 type Listed = { set: string; role: string; email: string; account_id: string };
 const listed = new Map((sampleList.accounts as Listed[]).map(entry => [`${entry.set}:${entry.role}`, entry.email]));
 /** The account one set's tab holds for a role. A sample role holds its account from the one
@@ -23,6 +26,7 @@ const listed = new Map((sampleList.accounts as Listed[]).map(entry => [`${entry.
  * from its settings, so the page never knows its address: `site` is true and `email` is null. */
 export function sampleTab(set: SampleSet, role: SampleRole): { email: string | null; site: boolean; start: string } {
   if (role === 'operator') return { email: null, site: true, start: starts[role] };
+  if (runPattern.test(set)) return { email: ['buyer', 'seller', 'rival', 'staff'].includes(role) ? `${role}.${set}@example.test` : null, site: false, start: starts[role] };
   return { email: listed.get(`${set}:${role}`) ?? null, site: false, start: starts[role] };
 }
 /** The four demo tabs in storyline order, then the backup. */
@@ -39,6 +43,7 @@ export function sampleRole(value: string | null | undefined): SampleRole | null 
   return value && Object.hasOwn(starts, value) ? value as SampleRole : null;
 }
 export function sampleSet(value: string | null | undefined): SampleSet | null {
+  if (value && runPattern.test(value)) return value as RunSet;
   return sampleSets.find(set => set === value) ?? null;
 }
 /** A page on this site for a sample tab to open after it signs in, written without the locale:

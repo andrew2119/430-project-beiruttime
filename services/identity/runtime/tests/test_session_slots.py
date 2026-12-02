@@ -1161,3 +1161,198 @@ async def test_changing_the_operator_setting_ends_every_link_session_of_the_old_
     # The account's ordinary sign-in is untouched, and a fresh sample link enters under the new values.
     assert await principal(client, ordinary) == 200
     assert (await enter(client, 'buyer', key)).status_code == 200
+
+
+# A fresh story run: its own set of sample people, made at the kit key's request and entered by the
+# same sample sign-in. Nothing earlier is touched, and two runs share nothing.
+RUN_SET = r'^run-[0-9a-f]{8}$'
+RUN_ROLES = ('buyer', 'seller', 'rival', 'staff')
+
+
+async def start_run(client, key):
+    response = await client.post('/v1/demo-entry/runs', json={'key': key})
+    client.cookies.clear()
+    return response
+
+
+async def run_state(app):
+    """Every account row, application and membership as they stand, so a run can show it changed none of them."""
+    async with app.state.pool.acquire() as tx:
+        return {table: sorted(map(dict, await tx.fetch(f'SELECT * FROM {table} ORDER BY 1')), key=repr)
+                for table in ('identity_accounts', 'identity_private_applications', 'l02_memberships', 'identity_access_grants')}
+
+
+@pytest.mark.asyncio
+async def test_two_runs_each_start_the_story_from_its_beginning_and_touch_nothing_else(environment, sample, monkeypatch):
+    import re
+    app, client = environment
+    earlier = await seeded(app, sample, 'seller')
+    key, _ = switch_on(monkeypatch)
+    before = await run_state(app)
+    first, second = await start_run(client, key), await start_run(client, key)
+    assert first.status_code == second.status_code == 201, (first.text, second.text)
+    sets = [first.json()['set'], second.json()['set']]
+    assert all(re.fullmatch(RUN_SET, name) for name in sets) and sets[0] != sets[1]
+    # The answer names the set and nothing else: no key, no password, no account id.
+    assert set(first.json()) == {'set', 'business'}
+    entered = {}
+    for name in sets:
+        for role in RUN_ROLES:
+            response = await enter(client, role, key, sample_set=name)
+            assert response.status_code == 200, (name, role, response.text)
+            assert await principal(client, response) == 200
+            entered[name, role] = response.json()['account']['id']
+    # Eight people, none shared, none the earlier set's.
+    assert len(set(entered.values())) == 8 and str(earlier.account_id) not in entered.values()
+    after = await run_state(app)
+    # The story's start: no seller of either run has applied, and no earlier row was changed or removed.
+    assert after['identity_private_applications'] == before['identity_private_applications'] == []
+    for table, rows in before.items():
+        assert all(row in after[table] for row in rows), table
+    # Starting again makes a third, and still leaves the first two as they were.
+    third = await start_run(client, key)
+    assert third.status_code == 201 and third.json()['set'] not in sets
+    for name in sets:
+        assert (await enter(client, 'seller', key, sample_set=name)).status_code == 200
+
+
+async def run_business_state(app, name):
+    async with app.state.pool.acquire() as tx:
+        link = await tx.fetchrow('SELECT * FROM identity_demo_run_businesses WHERE run=$1', name)
+        if link is None:
+            return None
+        business = await tx.fetchrow('SELECT * FROM l02_businesses WHERE id=$1', link['business_id'])
+        member = await tx.fetchrow('SELECT * FROM l02_memberships WHERE id=$1', link['membership_id'])
+        staff = await tx.fetchval("SELECT account_id FROM identity_demo_run_accounts WHERE run=$1 AND role='staff'", name)
+        grants = await tx.fetch('''SELECT * FROM identity_access_grants WHERE subject_id=$1 AND revoked_at IS NULL''', staff)
+        return business, member, staff, grants
+
+
+@pytest.mark.asyncio
+async def test_each_run_has_its_own_dealer_business_with_its_own_staff_and_grant(environment, sample, monkeypatch):
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    first, second = await start_run(client, key), await start_run(client, key)
+    found = []
+    for response in (first, second):
+        name = response.json()['set']
+        business, member, staff, grants = await run_business_state(app, name)
+        assert response.json()['business'] == str(business['id'])
+        # An invented dealer, marked sample, with the sample ownership record's own no-assurance wording.
+        assert business['kind'] == 'dealer' and business['sample'] and business['state'] == 'active'
+        assert business['assurance_reference'] == 'DEMO-SEED-NO-ASSURANCE'
+        assert 'sales' in business['capabilities'] and name[4:] in business['public_name']
+        assert member['business_id'] == business['id'] and member['subject_id'] == staff and member['state'] == 'active'
+        assert list(member['capabilities']) == ['business.stock.write', 'business.records.read']
+        assert len(grants) == 1 and grants[0]['organization_id'] == business['id'] and grants[0]['role'] == 'dealer'
+        assert 'identity.listings.publish' in grants[0]['permissions']
+        found.append((business['id'], business['public_name'], staff))
+    assert len({item[0] for item in found}) == 2 and len({item[1] for item in found}) == 2
+    # Each run's staff signs in with that grant, and only for its own run's business.
+    for response, (business_id, _, _) in zip((first, second), found):
+        session = await enter(client, 'staff', key, sample_set=response.json()['set'])
+        assert session.status_code == 200, session.text
+        assert (await principal(client, session)) == 200
+        assert [item['organization_id'] for item in session.json()['principal']['organization_grants']] == [str(business_id)]
+
+
+@pytest.mark.asyncio
+async def test_a_run_business_leaves_the_shared_demo_businesses_and_staff_as_they_were(environment, sample, monkeypatch):
+    app, client = environment
+    await seeded(app, sample, 'seller')
+    key, _ = switch_on(monkeypatch)
+    async def shared():
+        async with app.state.pool.acquire() as tx:
+            return [sorted(map(dict, await tx.fetch(f'SELECT * FROM {t} ORDER BY 1')), key=repr)
+                    for t in ('l02_businesses', 'l02_memberships', 'identity_access_grants', 'identity_sessions')]
+    before = await shared()
+    assert (await start_run(client, key)).status_code == 201
+    after = await shared()
+    for table_before, table_after in zip(before, after):
+        assert all(row in table_after for row in table_before)
+
+
+@pytest.mark.asyncio
+async def test_no_run_business_is_made_when_the_switch_is_off_or_the_key_is_wrong(environment, sample, monkeypatch):
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    async def count():
+        async with app.state.pool.acquire() as tx:
+            return [await tx.fetchval(f'SELECT count(*) FROM {t}') for t in ('l02_businesses', 'l02_memberships', 'identity_demo_run_businesses')]
+    before = await count()
+    assert (await start_run(client, secrets.token_urlsafe(32))).status_code == 401
+    switch_off(monkeypatch)
+    assert (await start_run(client, key)).status_code == 404
+    assert await count() == before
+
+
+@pytest.mark.asyncio
+async def test_a_start_that_fails_part_way_leaves_no_half_made_run(environment, sample, monkeypatch):
+    """The run's people, business, membership and grant are one transaction: a failure keeps none of them."""
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    import inspect
+    entry = inspect.getmodule(app.state.accounts_code('demo_entry.py:start_run'))
+    real = entry.enqueue
+    async def broken(tx, envelope, targets):
+        if envelope.type == 'identity.membership-changed.v1':
+            raise RuntimeError('interrupted')
+        return await real(tx, envelope, targets)
+    monkeypatch.setattr(entry, 'enqueue', broken)
+    async def count():
+        async with app.state.pool.acquire() as tx:
+            return [await tx.fetchval(f'SELECT count(*) FROM {t}') for t in (
+                'identity_accounts', 'identity_demo_runs', 'identity_demo_run_businesses', 'l02_businesses', 'l02_memberships')]
+    before = await count()
+    try:
+        response = await start_run(client, key)
+        assert response.status_code >= 500
+    except RuntimeError:
+        pass
+    assert await count() == before
+    monkeypatch.setattr(entry, 'enqueue', real)
+    assert (await start_run(client, key)).status_code == 201
+
+
+@pytest.mark.asyncio
+async def test_a_run_is_made_only_with_the_right_key_and_only_while_the_switch_is_on(environment, sample, monkeypatch):
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    before = await run_state(app)
+    assert (await start_run(client, secrets.token_urlsafe(32))).status_code == 401
+    assert (await client.post('/v1/demo-entry/runs', json={'key': key, 'set': 'demo'})).status_code == 422
+    assert await run_state(app) == before
+    switch_off(monkeypatch)
+    assert (await start_run(client, key)).status_code == 404
+    assert await run_state(app) == before
+    # A set that was never made is no sample person: entry names only runs this site made.
+    switch_on(monkeypatch, key=key)
+    assert (await enter(client, 'buyer', key, sample_set='run-0badc0de')).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_each_run_signs_in_on_a_budget_of_its_own(environment, sample, monkeypatch):
+    """The demo answers repeated sign-ins for one set and role with "Too many attempts"; a fresh run starts clean."""
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    for _round in range(2):
+        name = (await start_run(client, key)).json()['set']
+        for _try in range(demo_entry_role_budget()):
+            assert (await enter(client, 'buyer', key, sample_set=name)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_new_runs_are_capped_so_a_stuck_button_cannot_flood_the_database(environment, sample, monkeypatch):
+    app, client = environment
+    key, _ = switch_on(monkeypatch)
+    for _try in range(30):
+        assert (await start_run(client, key)).status_code == 201
+    before = await run_state(app)
+    refused = await start_run(client, key)
+    assert refused.status_code == 429 and refused.json()['error']['code'] == 'try_later'
+    assert 'Too many new runs, try again in a few minutes' in refused.text
+    assert await run_state(app) == before
+
+
+def demo_entry_role_budget():
+    return 20

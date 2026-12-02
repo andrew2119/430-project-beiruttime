@@ -99,6 +99,27 @@ def lot_request(item, listing_id, now):
     return command.model_dump(mode="json")
 
 
+def listing_facts(item):
+    """The watch facts one demo listing is created with."""
+    return {
+        "brand": item["brand"],
+        "model": item["model"],
+        "reference": item["id"],
+        "year": item.get("year", 2020),
+        "condition": item["condition"],
+        "component_wear": {"case": item.get("case_wear", "Case wear as described by the seller.")},
+        "location": item["location"],
+        "included": [],
+        "no_documents": True,
+        "modified": False,
+        "modifications": [],
+        "ownership_confirmed": True,
+        "sale_mode": {"auction": "auction", "offer": "offer"}.get(item["sale_mode"], "fixed_price"),
+        "currency": "USD",
+        "price_minor": item["price_minor"],
+    }
+
+
 def catalog_publication_error_code(response):
     try:
         error = response.json()["error"]
@@ -160,23 +181,7 @@ async def seed(settings):
             if item["seller_type"] == "dealer" and not organization:
                 raise RuntimeError("Demonstration dealer requires explicit verified organization selection")
             selected = {"organization_id": organization} if organization else {}
-            value = {
-                "brand": item["brand"],
-                "model": item["model"],
-                "reference": item["id"],
-                "year": item.get("year", 2020),
-                "condition": item["condition"],
-                "component_wear": {"case": item.get("case_wear", "Case wear as described by the seller.")},
-                "location": item["location"],
-                "included": [],
-                "no_documents": True,
-                "modified": False,
-                "modifications": [],
-                "ownership_confirmed": True,
-                "sale_mode": {"auction": "auction", "offer": "offer"}.get(item["sale_mode"], "fixed_price"),
-                "currency": "USD",
-                "price_minor": item["price_minor"],
-            }
+            value = listing_facts(item)
 
             async def command(method, path, payload=None, operation="", revision=None, content=None, extra=None,
                               *, publication=False):

@@ -105,7 +105,8 @@ def is_seed_account(account) -> bool:
 
     The Operator link never opens such a row, whoever created it and whatever grants it holds.
     """
-    return any(account['id'] == account_id or account['email'] == email for account_id, email in seed_accounts())
+    return (any(account['id'] == account_id or account['email'] == email for account_id, email in seed_accounts())
+            or RUN_EMAIL.fullmatch(account['email'] or '') is not None)
 
 
 def seed_owner_check():
@@ -158,12 +159,34 @@ def sample_list() -> tuple[SampleAccount, ...]:
     return parse_sample_list(json.loads(source))
 
 
+# A story run is one more sample set: `run-` and eight hex digits, made at the kit key's request (see
+# modules/accounts/demo_entry.py). Its people are the seed's own derivation for that set and role, so no list
+# names them; entry still asks identity_demo_run_accounts whether this site made that run.
+RUN_SET = re.compile(r'run-[0-9a-f]{8}\Z')
+RUN_ROLES = ('buyer', 'seller', 'rival', 'staff')
+RUN_EMAIL = re.compile(r'(?P<role>buyer|seller|rival|staff)\.(?P<set>run-[0-9a-f]{8})@example\.test\Z')
+
+
+def run_role(sample_set: str, role: str) -> SampleAccount | None:
+    if not RUN_SET.fullmatch(sample_set) or role not in RUN_ROLES:
+        return None
+    account_id, email = seed_account(sample_set, role)
+    return SampleAccount(sample_set, role, email, account_id)
+
+
 def listed_role(sample_set: str, role: str) -> SampleAccount | None:
+    run = run_role(sample_set, role)
+    if run is not None:
+        return run
     return next((entry for entry in sample_list() if (entry.sample_set, entry.role) == (sample_set, role)), None)
 
 
 def listed_account(account) -> SampleAccount | None:
     """The entry an account row matches by both its seed id and its address, if any."""
+    found = RUN_EMAIL.fullmatch(account['email'] or '')
+    if found:
+        run = run_role(found['set'], found['role'])
+        return run if run and run.account_id == account['id'] else None
     return next((entry for entry in sample_list() if (entry.account_id, entry.email) == (account['id'], account['email'])), None)
 
 
