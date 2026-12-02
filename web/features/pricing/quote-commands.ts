@@ -6,6 +6,10 @@ export function quoteDecision(quote:AssessedQuote,action:'accept'|'decline',sele
  return {quote_revision:quote.revision,terms_digest:quote.terms_digest,accept_assessment_fee:assessment,accept_return_fee:returnTransport,
   ...(action==='accept'?{selected_line_ids:selected,payable_minor:selectedAmounts(quote,selected).payable_minor}:{})};
 }
+/** What a send says: the earlier-acceptance sentence only when the reply is a quote already accepted. */
+export function savedLine(t:{quoteSaved:string;quoteIssued:string},reply:unknown):string{
+ return (reply as {quote?:{state?:string}}|undefined)?.quote?.state==='accepted'?t.quoteSaved:t.quoteIssued;
+}
 export function stableOperation(keys:Map<string,string>,payload:unknown,create:()=>string=()=>crypto.randomUUID()):string{
  const fingerprint=JSON.stringify(payload);
  if(!keys.has(fingerprint))keys.set(fingerprint,create());

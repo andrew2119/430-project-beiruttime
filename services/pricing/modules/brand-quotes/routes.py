@@ -557,6 +557,7 @@ def build_router():
                 or quoted[line["id"]].kind != line["kind"]
                 or quoted[line["id"]].label != line["label"]
                 or quoted[line["id"]].part_reference != line.get("part_reference")
+                or quoted[line["id"]].builtin_key != line.get("builtin_key")
                 for line in source["lines"]
             )
         ):

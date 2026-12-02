@@ -11,7 +11,8 @@ import { repairMinor } from './input';
 import { retainCommand } from './pending';
 import { money } from '../pricing/money';
 import { selectedAmounts } from '../pricing/assessed-amounts';
-import { quoteDecision, stableOperation, unconfirmedWrite } from '../pricing/quote-commands';
+import { lineLabel } from '../pricing/builtin-line';
+import { quoteDecision, savedLine, stableOperation, unconfirmedWrite } from '../pricing/quote-commands';
 import { ChosenCustomers, QuoteDesk, QuoteGate, QuoteLoading, QuoteRefresh, QuoteScope, QuoteFailure, SamplePolicy, fill, returnPath, useQuoteCopy, useQuoteScope, quoteBase, post, expiry } from '../pricing/quote-shared';
 
 type Kind='repair';
@@ -66,7 +67,7 @@ export function Review({quote,personal,suffix,onSaved,pending,drafts,draftId}:{q
   <div className="l14-row"><h2 className="bt-heading">{quote.kind==='brand'?t.brandQuotes:t.repairQuotes}</h2><Badge tone={tone(status)}>{status==='expired_return_held'?t.repairExpired:t[status]}</Badge></div>
   <p className="bt-text l14-terms"><bdi>{quote.diagnosis}</bdi></p>
   <ul className="l14-lines">{quote.lines.map(line=><li className="l14-line" key={line.id}>
-   <Checkbox label={`${line.label} · ${line.mandatory?t.mandatory:t.optional}`} checked={selected.includes(line.id)} disabled={!canDecide||line.mandatory||locked} onCheckedChange={checked=>{setConsent(false);setSelected(current=>checked?[...current,line.id]:current.filter(id=>id!==line.id));}}/>
+   <Checkbox label={`${lineLabel(t,line)} · ${line.mandatory?t.mandatory:t.optional}`} checked={selected.includes(line.id)} disabled={!canDecide||line.mandatory||locked} onCheckedChange={checked=>{setConsent(false);setSelected(current=>checked?[...current,line.id]:current.filter(id=>id!==line.id));}}/>
    <div className="l14-row"><span className="l14-copy">{line.kind==='part'?t.parts:t.labor}</span><Figure>{money(line.amount_minor,quote.currency,locale)}</Figure></div>
    {line.part_reference&&<p className="l14-copy"><Verbatim>{line.part_reference}</Verbatim></p>}
   </li>)}</ul>
@@ -122,12 +123,12 @@ export function Issue({kind,contextQuery,suffix,onSaved,commands,commandId}:{kin
   {context.isPending?<QuoteLoading/>:context.data&&<form className="l14-form" onSubmit={event=>{event.preventDefault();save.mutate();}}><fieldset disabled={save.isPending||uncertain} className="l14-fieldset">
    <p className="bt-text l14-terms"><bdi>{context.data.diagnosis}</bdi></p>
    <p className="l14-copy">{t.usdAmount} · {t.validFor}</p>
-   {context.data.lines.map(line=>amount(line.id,line.label))}
+   {context.data.lines.map(line=>amount(line.id,lineLabel(t,line)))}
    <div className="l14-pair">{amount('assessment',t.assessment)}{amount('returnFee',t.returnFee)}{amount('min',`${t.indicative} · ${t.minimum}`)}{amount('max',`${t.indicative} · ${t.maximum}`)}<Input name="quote-lead" label={t.days} required inputMode="numeric" autoComplete="off" value={fields.lead??''} onValueChange={set('lead')}/></div>
    {terms('warranty',t.warranty)}{terms('modifications',t.modifications)}{terms('basis',t.indicative)}
    <div className="l14-actions"><Button raised type="submit" busy={save.isPending}>{t.issue}</Button>{save.isSuccess&&<Button raised variant="outline" onClick={()=>{keys.current.clear();save.reset();}}>{t.freshPreview}</Button>}</div>
   </fieldset></form>}
-  {save.isSuccess&&<p className="bt-text" role="status">{t.quoteSaved}</p>}
+  {save.isSuccess&&<p className="bt-text" role="status">{savedLine(t,save.data)}</p>}
   <QuoteFailure write={uncertain||!context.error} error={uncertain?save.error||retained?.error||true:context.error||save.error} retry={uncertain?()=>save.mutate():()=>void context.refetch()}/>
  </Card>;
 }
