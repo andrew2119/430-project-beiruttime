@@ -19,6 +19,8 @@ const MADE_UP_KEY=`made-up-key-${'0'.repeat(32)}`;
 const START={en:'Start the story from the beginning',ar:'ابدأ القصة من البداية'} as const;
 const LATER={en:'Too many new runs, try again in a few minutes',ar:'عدد كبير من المحاولات الجديدة، حاول بعد بضع دقائق'} as const;
 const FAILED={en:'The story could not start, try again',ar:'تعذّر بدء القصة، حاول مرة أخرى'} as const;
+const SETTING_UP={en:'Setting up your story…',ar:'جارٍ تجهيز قصتك…'} as const;
+const RETRY={en:'Try again',ar:'حاول مرة أخرى'} as const;
 const ids=tourSteps.map(step=>step.id);
 const KINDS=['auctionWatch','buyNowWatch','offerWatch','rivalWatch','staffBusiness'] as const;
 type Run={set:string;ids:Record<(typeof KINDS)[number],string>};
@@ -30,6 +32,8 @@ function demo(){
  return {
   runs,
   fail:0 as number,
+  /** While set, the demo takes its time: the setup is held until `release` is called. */
+  hold:null as Promise<void>|null,
   next():Run{
    made+=1;
    const run:Run={set:`run-${made.toString(16).padStart(8,'0')}`,ids:Object.fromEntries(KINDS.map((kind,index)=>[kind,`0000000${index+1}-0000-4000-8000-${made.toString().padStart(12,'0')}`])) as Run['ids']};
@@ -45,10 +49,16 @@ async function serve(page:Page,server:ReturnType<typeof demo>){
   const json=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
   if(key===`POST ${api}/identity/v1/accounts/refresh`)return json({error:{code:'unauthenticated',request_id:'lab-story'}},401);
   if(key===`POST ${api}/identity/v1/demo-entry/runs`){
+   if(server.hold)await server.hold;
    if(server.fail===429)return json({error:{code:'try_later',request_id:'lab-story'}},429);
    if(server.fail)return json({error:{code:'unavailable',request_id:'lab-story'}},server.fail);
-   return json(server.next());
+   const run=server.next();
+   // The run's set and business, with the four watches the setup makes, answered together here.
+   return json({set:run.set,business:run.ids.staffBusiness,ids:run.ids},201);
   }
+  if(key===`POST ${api}/identity/v1/demo-entry/sessions`)return json({access_token:'made-up-token',token_type:'Bearer',expires_in:900},201);
+  const made=/^POST \/api\/web\/v1\/catalog\/v1\/demo-runs\/(run-[0-9a-f]{8})\/watches$/.exec(key);
+  if(made){const run=server.runs.find(item=>item.set===made[1]);return run?json(run.ids):json({error:{code:'not_found',request_id:'lab-story'}},404);}
   return json({error:{code:'unavailable',request_id:'lab-story'}},503);
  });
 }
@@ -150,7 +160,7 @@ for(const locale of ['en','ar'] as const){
  test(`a busy or failed start says so and keeps the old story, in ${locale}`,async({browser},info)=>{
   const server=demo();
   const page=await freshBrowser(browser,locale,server);
-  const start=page.getByRole('button',{name:START[locale]});
+  const start=page.locator('.lab-panel .lab-start button');
   await start.click();
   await expect.poll(()=>keptRun(page)).not.toBeNull();
   const old=(await keptRun(page))!;
@@ -162,8 +172,31 @@ for(const locale of ['en','ar'] as const){
   await start.click();
   await expect(page.locator('.lab-panel').getByRole('status').filter({hasText:FAILED[locale]})).toBeVisible();
   expect(await keptRun(page),'the old story is kept').toEqual(old);
-  await expect(page.locator('body'),'the key is never shown').not.toContainText(MADE_UP_KEY);
+  await expect(start,'a failed start offers a retry').toHaveText(RETRY[locale]);
   await page.screenshot({path:info.outputPath(`lab-fresh-story-failed-${locale}.png`),animations:'disabled'});
+  server.fail=0;
+  await start.click();
+  await expect.poll(async()=>(await keptRun(page))?.set,{message:'the retry starts a new story'}).not.toBe(old.set);
+  await expect(page.locator('.lab-panel .lab-start').getByRole('status'),'the error is gone after the retry').toHaveCount(0);
+  await expect(page.locator('body'),'the key is never shown').not.toContainText(MADE_UP_KEY);
+  await page.context().close();
+ });
+
+ test(`while the story is being set up the Lab says so and keeps its button off, in ${locale}`,async({browser},info)=>{
+  const server=demo();
+  let release=()=>{};
+  server.hold=new Promise<void>(resolve=>{release=resolve;});
+  const page=await freshBrowser(browser,locale,server);
+  const start=page.locator('.lab-panel .lab-start button');
+  await start.click();
+  await expect(page.locator('.lab-panel .lab-start').getByRole('status').filter({hasText:SETTING_UP[locale]}),'a plain waiting line').toBeVisible();
+  await expect(start,'the button stays off while it works').toBeDisabled();
+  expect(await keptRun(page),'nothing is kept before the set-up is done').toBeNull();
+  await page.screenshot({path:info.outputPath(`lab-fresh-story-setting-up-${locale}.png`),animations:'disabled'});
+  release();
+  await expect.poll(()=>keptRun(page)).not.toBeNull();
+  await expect(start).toBeEnabled();
+  await expect(page.locator('.lab-panel .lab-start').getByRole('status')).toHaveCount(0);
   await page.context().close();
  });
 }
