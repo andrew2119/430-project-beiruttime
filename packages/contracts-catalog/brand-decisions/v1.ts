@@ -7,4 +7,5 @@ export type ApprovalBindings = {
  * carries bindings; commands independently recheck their current exact scope. */
 export type DecisionReadiness =
   | {status:'available';bindings:ApprovalBindings;execution_authority:false}
+  | {status:'not_ready';code:string;execution_authority:false}
   | {status:'unavailable';code:'approval_unavailable';execution_authority:false};

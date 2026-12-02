@@ -42,10 +42,12 @@
 .discovery-phone-only { display:none; }
 .discovery-reserved { display:flex; flex-wrap:wrap; gap:var(--ds-gap-group) var(--ds-gap-cluster); margin-block-end:var(--ds-gap-content); font-size:var(--ds-control-text); }
 .discovery-held { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-gap-title) var(--ds-gap-group); }
-.discovery-compare-dock { position:sticky; inset-block-end:var(--ds-space-4); z-index:var(--bt-layer-content); }
+.discovery-compare-dock { position:sticky; inset-block-end:var(--ds-space-4); z-index:var(--bt-layer-pinned); }
 .discovery-compare-tray { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--ds-gap-group); font-size:var(--ds-control-text); font-variant-numeric:tabular-nums; }
 .discovery-compare-actions { display:flex; align-items:center; gap:var(--ds-gap-group); }
 .discovery-compare-table { --compare-label:8.5rem; inline-size:100%; min-inline-size:36rem; table-layout:fixed; border-collapse:collapse; font-size:var(--ds-control-text); }
+.discovery-compare-table[data-columns="1"] { --compare-columns:1; }
+.discovery-compare-table[data-columns="2"] { --compare-columns:2; }
 /* A fixed label column keeps the watch columns equal, so a long note never squeezes the labels into broken words. */
 .discovery-compare-table thead th:first-child { inline-size:var(--compare-label); }
 .discovery-compare-table th,.discovery-compare-table td { padding:var(--ds-space-2) var(--ds-space-3); text-align:start; vertical-align:top; border-block-end:1px solid var(--border); overflow-wrap:anywhere; }
