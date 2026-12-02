@@ -97,7 +97,7 @@ export function MyJobCard({ fingerprint, job }: { fingerprint: string; job: MyJo
   const received = timeline ? timeline.some(step => step.word === 'stepReceived') : null;
   const overdue = usePassed(detail.data ? detail.data.order.deadline : job.deadline);
   // A buyer who withdrew consent is told so; an expired order keeps its own words.
-  const consentHold = job.hold_kind === 'consent_withdrawn' && !state.startsWith('expired_');
+  const consentHold = (detail.data?.order.hold_kind ?? job.hold_kind) === 'consent_withdrawn' && !state.startsWith('expired_');
   const next = consentHold ? 'nextPausedConsent' as const : nextStep(state, shop.data?.paused === true, received, shop.data?.items.at(-1)?.kind, overdue);
   return <Card>
     <h2 className="bt-heading">{t[jobKind(job.order_kind)]}</h2>

@@ -47,7 +47,7 @@ async function serve(page:Page,shop:boolean){
   [`GET ${api}/service-operations/v1/authorized-work/subjects/${JOB}`]:{status:409,body:{error:{code:'paused',request_id:'finding-test',details:{}}}},
   [`GET ${api}/service-operations/v1/business-jobs`]:{body:{items:[{kind:'work',id:JOB,reference:'',status:'work_held_consent',date:'2026-11-30T06:14:00Z'}],next_cursor:null,kinds:['work']}},
   [`GET ${api}/orders/v1/orders`]:{body:{items:[{id:JOB,order_kind:'customization_job',state:'paid_held',total_minor:18000,hold_kind:'consent_withdrawn',held_since:SINCE}]}},
-  [`GET ${api}/orders/v1/orders/${JOB}`]:{body:{order:{id:JOB,order_kind:'customization_job',state:'paid_held',total_minor:18000},history:[{action:'allocate-job',occurred_at:'2026-11-30T06:14:00Z'},{action:'payment-confirmed',occurred_at:'2026-11-30T07:00:00Z'}]}},
+  [`GET ${api}/orders/v1/orders/${JOB}`]:{body:{order:{id:JOB,order_kind:'customization_job',state:'paid_held',total_minor:18000,hold_kind:'consent_withdrawn',held_since:SINCE},history:[{action:'allocate-job',occurred_at:'2026-11-30T06:14:00Z'},{action:'payment-confirmed',occurred_at:'2026-11-30T07:00:00Z'}]}},
   [`GET ${api}/service-operations/v1/authorized-work/mine/${JOB}`]:{body:{subject_id:JOB,paused:false,items:[]}},
  };
  await page.route('**/api/**',async route=>{
