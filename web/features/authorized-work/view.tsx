@@ -106,6 +106,9 @@ export function WorkForm({ fingerprint, organization, canWrite = false, initialJ
   const history = usePageRead(selected ? historyRead(fingerprint,organization,selected,offset) : null);
   const quality = usePageRead(selected ? qualityRead(fingerprint,organization,selected) : null);
   const contextRefusal = refusal(context.error);
+  // A refused step on a job held for a withdrawn consent says so, not the incident words; the jobs list holds the hold's kind.
+  const consentHeld = jobs.page.data?.items.find(item => item.id === selected)?.hold_kind === 'consent_withdrawn';
+  const shown = status === 'workPaused' && consentHeld ? 'workPausedConsent' : status;
   const privateDenied = status === 'denied' || contextRefusal === 'denied' || isAccessDenied(history.error);
   // Switching business remounts this form, so it stays put while a command is unresolved; lost access releases it.
   const locked = busy || (Boolean(attempt) && !privateDenied);
@@ -175,7 +178,7 @@ export function WorkForm({ fingerprint, organization, canWrite = false, initialJ
     {privateDenied ? <State title={t.denied} body={t.deniedBody} kind="error"/> : <>
       {context.isPending && selected && <Skeleton/>}
       {context.isError && (contextRefusal
-        ? <State title={t.jobClosed} body={String(t[contextRefusal as keyof typeof t])} kind="error"/>
+        ? <State title={t.jobClosed} body={String(t[(contextRefusal==='workPaused'&&consentHeld?'workPausedConsent':contextRefusal) as keyof typeof t])} kind="error"/>
         : <State title={t.jobClosed} body={t.unavailable} kind="error"><Button raised onClick={()=>void context.refetch()}>{t.retry}</Button></State>)}
       {/* With no job to choose, the empty list says so itself. */}
       {!selected && Boolean(jobs.page.data?.items.length) && <State title={t.choose} body={canWrite?t.empty:t.emptyReader}/>}
@@ -197,7 +200,7 @@ export function WorkForm({ fingerprint, organization, canWrite = false, initialJ
         <Textarea id="work-next" label={t.nextAction} value={nextAction} onValueChange={value=>field('nextAction',value.slice(0,500))}/>
       </fieldset>}
       {context.data && canWrite && <Button raised disabled={busy || !note.trim() || !nextAction.trim() || (kind==='progress'&&!line)} onClick={()=>void submit()}>{attempt?t.retry:t.save}</Button>}
-      {status && <State title={status==='recorded'||status==='paused'?t.saved:status==='pending'?t.sending:t.notSaved} body={status==='paused'&&kind.startsWith('waiting_')?t.waitingSaved:String(t[status as keyof typeof t] ?? t.unavailable)} kind={status==='pending'?'loading':status==='recorded'||status==='paused'?'empty':'error'}/>}
+      {status && <State title={status==='recorded'||status==='paused'?t.saved:status==='pending'?t.sending:t.notSaved} body={status==='paused'&&kind.startsWith('waiting_')?t.waitingSaved:String(t[shown as keyof typeof t] ?? t.unavailable)} kind={status==='pending'?'loading':status==='recorded'||status==='paused'?'empty':'error'}/>}
       {context.data && <Quality key={selected} fingerprint={fingerprint} organization={organization} job={selected} standing={quality} disabled={busy || Boolean(attempt)}
         onRecorded={() => { void quality.refetch(); void context.refetch(); void history.refetch(); void jobs.page.refetch(); }}/>}
       {history.data && <HistoryList data={history.data} offset={offset} onOffset={setOffset}/>}

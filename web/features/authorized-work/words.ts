@@ -11,7 +11,7 @@ export const jobKind = (orderKind: string) => orderKind === 'customization_job' 
 
 /** Where a job stands, in the order the service checks it: a hold first, then the watch, then a passed check, then the payment. */
 export function workStatus(job: WorkJob) {
-  return job.payment_state === 'expired' ? 'work_expired' : job.payment_state === 'expired_review' ? 'work_payment_review' : job.held ? 'work_held' : !job.custody ? 'work_awaiting_custody' : job.quality_passed ? 'work_passed' : job.payment_state === 'paid_held' ? 'work_authorized' : 'work_awaiting_payment';
+  return job.payment_state === 'expired' ? 'work_expired' : job.payment_state === 'expired_review' ? 'work_payment_review' : job.held ? (job.hold_kind === 'consent_withdrawn' ? 'work_held_consent' : 'work_held') : !job.custody ? 'work_awaiting_custody' : job.quality_passed ? 'work_passed' : job.payment_state === 'paid_held' ? 'work_authorized' : 'work_awaiting_payment';
 }
 
 // Orders' typed refusals, each with its own plain message.
