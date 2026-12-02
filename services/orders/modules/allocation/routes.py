@@ -309,6 +309,24 @@ async def buyer_reservations(
     return {"items": items, "next_cursor": str(rows[limit - 1]["id"]) if len(rows) > limit else None}
 
 
+async def with_holds(pool, views):
+    """Each job's latest hold kind and time, so a buyer's job card can say why work stopped; null when not held."""
+    ids = [UUID(view["id"]) for view in views if view.get("order_kind") in ("service_job", "customization_job")]
+    latest = {}
+    if ids:
+        for row in await pool.fetch(
+            """SELECT DISTINCT ON (order_id) order_id,kind,created_at FROM l19_order_work_holds
+            WHERE order_id=ANY($1::uuid[]) ORDER BY order_id,hold_revision DESC""", ids,
+        ):
+            latest[str(row["order_id"])] = row
+    return [
+        view | {"hold_kind": latest[view["id"]]["kind"] if view["id"] in latest else None,
+                "held_since": latest[view["id"]]["created_at"].isoformat() if view["id"] in latest else None}
+        if view.get("order_kind") in ("service_job", "customization_job") else view
+        for view in views
+    ]
+
+
 @router.get("/v1/orders")
 async def orders(request: Request, actor=Depends(principal)):
     # Current selected organization is verified, never inferred from an old seller id.
@@ -326,7 +344,7 @@ async def orders(request: Request, actor=Depends(principal)):
         selected,
         request.query_params.get("order_kind"),
     )
-    return {"items": [order_view(row) for row in rows]}
+    return {"items": await with_holds(request.app.state.pool, [order_view(row) for row in rows])}
 
 
 @router.get("/v1/orders/{order_id}")
@@ -341,7 +359,8 @@ async def order(order_id: UUID, request: Request, actor=Depends(principal)):
         "SELECT action,reason,revision,occurred_at FROM l08_audit WHERE resource_id=$1 AND action IN ('reserve','allocate','allocate-job','payment-attempt','payment-confirmed','payment-notified','payment-hold','expiry-fence','expiry-release','pre-release-intake') ORDER BY id",
         order_id,
     )
-    return {"order": order_view(row), "history": [dict(r) for r in records]}
+    [view] = await with_holds(request.app.state.pool, [order_view(row)])
+    return {"order": view, "history": [dict(r) for r in records]}
 
 
 @router.post("/v1/orders/{order_id}/transitions")
