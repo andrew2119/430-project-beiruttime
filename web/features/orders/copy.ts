@@ -1,4 +1,5 @@
 const en={
+  holdConsent:'On hold: consent for this request was withdrawn. Nothing is cancelled or refunded.',
   title:'Orders',lead:'See what has happened with each sale or job and what comes next.',orderTitle:'Order',
   loading:'Loading…',signIn:'Sign in to see your orders',signInBody:'Your orders are private to you and your business.',signInAction:'Sign in',
   unavailable:'Your orders could not load.',unavailableBody:'Try again in a moment. Nothing about your orders changed.',
@@ -17,6 +18,7 @@ const en={
   paidAt:'Payment received',price:'Price',buyerFee:'Buyer fee (not refundable)',shipping:'Shipping',tax:'Tax',total:'Total paid',refundsConfirmed:'Refunds confirmed',buyerNet:'Total after refunds',commission:'Fee taken',sellerNet:'Payout recorded',notYet:'Not recorded yet',print:'Print receipt',reference:'Order reference',
 };
 const ar:typeof en={
+  holdConsent:'متوقف: سُحبت الموافقة على هذا الطلب. لم يُلغَ أو يُسترد أي شيء.',
   title:'الطلبات',lead:'اطّلع على ما تم في كل عملية بيع أو عمل وعلى الخطوة التالية.',orderTitle:'الطلب',
   loading:'جارٍ التحميل…',signIn:'سجّل الدخول لعرض طلباتك',signInBody:'طلباتك خاصة بك وبنشاطك التجاري.',signInAction:'تسجيل الدخول',
   unavailable:'تعذّر تحميل طلباتك.',unavailableBody:'حاول مجددًا بعد قليل. لم يتغيّر أي شيء في طلباتك.',
