@@ -276,6 +276,18 @@ test('tokens, semantic utilities, local literals outside styling, and comments d
   assert.ok(jsx(view('<button className="bt-toggle-item-active">Review</button>'), 'packages/ui/src/segmented.tsx')['bt-choice-detour']);
 });
 
+test('only the swatch boundary may pass a checked data colour into a style, and only through its own private check', () => {
+  const boundary = 'packages/ui/src/foundation/swatch.tsx';
+  const check = 'function checkedColors(colors){const style={};for(const [name,value] of Object.entries(colors)){if(/^[a-z][a-z-]*$/.test(name)&&/^#[\\da-f]{6}$/i.test(value))style[`--bt-swatch-${name}`]=value;}return style;}';
+  const chip = 'export function Swatch({hex,className}){return <span className={className} aria-hidden="true" style={checkedColors({color:hex})}/>;}';
+  assert.deepEqual(jsx(`${check}\n${chip}`, boundary), {});
+  assert.ok(jsx(`${check}\n${chip}`)['bt-style-opaque'], 'the same call outside the boundary stays opaque');
+  assert.ok(jsx(`${check}\nexport function Swatch({color}){return <span style={{backgroundColor:color}}/>;}`, boundary)['bt-style-opaque'], 'any other inline colour in the boundary is still flagged');
+  assert.ok(jsx(`import { checkedColors } from "./colors";\n${chip}`, boundary)['bt-style-opaque'], 'an imported check is not the reviewed one');
+  assert.ok(jsx(`export ${check}\n${chip}`, boundary)['bt-style-opaque'], 'an exported check is not private');
+  assert.ok(jsx(`function checkedColors(colors){return colors;}\n${chip}`, boundary)['bt-style-opaque'], 'a check that does not test the colour is not the reviewed one');
+});
+
 test('base focus pairs, explicit transition properties and token-based bulk writes remain clean', () => {
   for (const source of [pairedOutline, pairedRing, '.review { outline:none; box-shadow:0 0 0 2px var(--ring); }', '.review { outline:none; } .review:focus { outline:2px solid var(--ring); }', `@media (pointer:fine) { ${pairedOutline} }`, explicitTransitions, '.review { transition:none; }', '.review { transition:var(--ds-motion-fast) opacity var(--ease-out-soft), transform var(--ds-motion-fast); }']) assert.deepEqual(css(source), {}, source);
   assert.deepEqual(jsx(view('<div style={{transition:"none"}}/>')), {});
@@ -685,29 +697,6 @@ test('the reviewed ledger re-record is admitted once at its exact bytes, and eve
   commit({ [LEDGER]: forged }, 'forged record');
   assert.equal(reviewedRecord(root, LEDGER), null);
   assert.ok(caught(forged, committedHistory(root)).includes(`${file}: baseline file/hash cannot be added or replaced`));
-});
-
-test('the reviewed colour swatch paints only a strictly tested hex, and only in its own file', () => {
-  const SWATCH = 'web/features/brand-options/swatch.tsx';
-  const part = test => `export function Swatch({value}:{value:string}){return ${test}?<span className="bo-swatch" style={{backgroundColor:value}} aria-hidden="true"/>:null;}`;
-  const strict = part('/^#[0-9a-f]{6}$/i.test(value)');
-  assert.deepEqual(jsx(readFileSync(join(ROOT, SWATCH), 'utf8'), SWATCH), {}, 'the committed swatch passes');
-  assert.deepEqual(jsx(strict, SWATCH), {}, 'the reviewed swatch passes');
-  assert.equal(jsx(strict)['bt-style-opaque'], 1, 'the identical style in any other file still flags');
-  assert.equal(jsx(strict, 'web/features/brand-options/view.tsx')['bt-style-opaque'], 1, 'a sibling file is not the boundary');
-  assert.equal(jsx(`export function Swatch({value}:{value:string}){return <span style={{backgroundColor:value}}/>;}`, SWATCH)['bt-style-opaque'], 1, 'an unvalidated value inside the swatch file still flags');
-  assert.equal(jsx(`export function Swatch({value,other}:{value:string;other:string}){return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:other}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a value the test did not admit still flags');
-  for (const widened of ['/^#[0-9a-f]{3,8}$/i', '/#[0-9a-f]{6}/i', '/^.*$/', '/^#[0-9a-z]{6}$/i']) assert.equal(jsx(part(`${widened}.test(value)`), SWATCH)['bt-style-opaque'], 1, `a widened test ${widened} still flags`);
-  assert.equal(jsx(part('(/^#[0-9a-f]{6}$/i.test(value)||true)'), SWATCH)['bt-style-opaque'], 1, 'an escape hatch beside the test still flags');
-  assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?null:<span style={{backgroundColor:value}}/>;}`, SWATCH)['bt-style-opaque'], 1, 'the failing branch never paints');
-  assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value,color:value}}/>:null;}`, SWATCH)['bt-style-opaque'] >= 1, true, 'any second property still flags');
-  assert.equal(jsx(`export function Swatch({value}:{value:string}){return /^#[0-9a-f]{6}$/i.test(value)?<div style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'any other element still flags');
-  assert.equal(jsx(`export function Swatch({value}:{value:string}){if(/^#[0-9a-f]{6}$/i.test(value))value='url(x)';return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a rebound value still flags');
-  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?([value]=['url(x)'],<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an array destructuring reassignment still flags');
-  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?(({value}={value:'url(x)'}),<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an object destructuring reassignment still flags');
-  assert.equal(jsx(`export function Swatch({value}:{value:any}){const set=()=>{[value]=['url(x)'];};set();return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a nested function that reassigns still flags');
-  assert.equal(jsx(`export function Swatch({value}:{value:any}){for(value of ['url(x)']);return /^#[0-9a-f]{6}$/i.test(value)?<span style={{backgroundColor:value}}/>:null;}`, SWATCH)['bt-style-opaque'], 1, 'a loop target still flags');
-  assert.equal(jsx(`export function Swatch({value}:{value:any}){return /^#[0-9a-f]{6}$/i.test(value)?(value++,<span style={{backgroundColor:value}}/>):null;}`, SWATCH)['bt-style-opaque'], 1, 'an update still flags');
 });
 
 test('raw images are errors and the one root lint command fails a planted shared-package warning', async () => {

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, ButtonLink, Card, Fold, Input, Skeleton, State, Textarea, WatchImage, copyText, formatNumber, Verbatim } from '@beirut-time/ui/foundation';
+import { Badge, Button, ButtonLink, Card, Fold, Input, Skeleton, State, Textarea, WatchImage, copyText, formatNumber, formatBeirutDateTime, Verbatim } from '@beirut-time/ui/foundation';
 import { PageBody, PageFrame, PageHeader } from '@/shell/foundation/page';
 import { useLocale } from '@/shell/locale-context';
 import { authenticatedRequest, signInHref, useSession } from '@/features/identity/session';
@@ -9,7 +9,6 @@ import { ApiError } from '@/lib/api/client';
 import type { AllocationOperation, Order } from '@contracts/contracts-orders/allocation';
 import type { CheckoutContext, PaymentRoute } from '@contracts/contracts-orders/payments';
 import CheckoutPayment from '@/features/payments/checkout-payment';
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
 import { buyNowApi, watchSummary } from './api';
 import { arrivalTime, copy, deadlineText, errorText, requireAcknowledgedOperation, useNow, uuid } from './copy';
 import HoldControl from './hold-control';

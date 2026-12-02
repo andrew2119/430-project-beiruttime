@@ -453,6 +453,45 @@ async def possession_listings(request: Request, ids: str = Query(..., max_length
     return {"items": items}
 
 
+@router.get("/v1/buyer/owned-watch-titles")
+async def owned_watch_titles(request: Request, ids: str = Query(..., max_length=1900)):
+    """Brand, model and reference of the listings whose physical watch the signed-in person bought.
+
+    Whatever a listing's status, its facts stay in Catalog, so a watch no longer on sale can still be named.
+    A listing the person did not buy is left out, never refused, so the answer reveals nothing about it.
+    """
+    person = await principal(request)
+    if person.actor.organization_id is not None:
+        raise AccessDenied("Personal purchases only")
+    try:
+        wanted = sorted({UUID(item) for item in ids.split(",")})
+    except ValueError:
+        raise PublicError("invalid_listing", "Choose valid listings.", status=422) from None
+    if not 1 <= len(wanted) <= 50:
+        raise PublicError("invalid_listing", "Choose between 1 and 50 listings.", status=422)
+    orders = await upstream(request, "orders", "GET", "/v1/orders")
+    records = orders.get("items") if isinstance(orders, dict) else None
+    if not isinstance(records, list):
+        raise PublicError("orders_unavailable", "Purchases are temporarily unavailable.", status=503)
+    bought = {
+        item.get("watch_id")
+        for item in records
+        if isinstance(item, dict) and item.get("buyer_id") == str(person.actor.subject_id)
+    }
+    async with request.app.state.pool.acquire() as tx:
+        rows = await tx.fetch(
+            "SELECT id,physical_watch_id,facts FROM catalog_listings WHERE id=ANY($1::uuid[]) ORDER BY id", wanted
+        )
+    items = []
+    for row in rows:
+        if str(row["physical_watch_id"]) not in bought:
+            continue
+        watch = unpack(row["facts"]) or {}
+        items.append(dict(id=str(row["id"]), brand=watch.get("brand"), model=watch.get("model"),
+                          reference=watch.get("reference")))
+    return {"items": items}
+
+
 @router.get("/v1/listings/{listing_id}/publication")
 async def publication(listing_id: UUID, request: Request):
     # A minimal public, canonical publication proof for downstream sale commands.
