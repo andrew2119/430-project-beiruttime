@@ -44,6 +44,8 @@ export default function Assignments({requestId,organization}:{requestId:string;o
   const timer=setTimeout(()=>{setTries(count=>count+1);void refetch();},1500*(tries+1));
   return()=>clearTimeout(timer);
  },[readError,refused,tries,refetch]);
+ // A read that answered gives back its tries, so a later short outage (after a save) is tried as many times as a first one.
+ if(!readError&&!read.isFetching&&tries>0)setTries(0);
  const gaveUp=!!read.error&&(refused||tries>=READ_TRIES);
  const reload=<Button raised variant="outline" disabled={busy} onClick={()=>void read.refetch()}>{t.reload}</Button>;
  if(read.error instanceof ApiError&&read.error.status===403)return <section className="bd-form" aria-label={t.title}><h3 className="bt-heading">{t.title}</h3><p className="bt-text">{t.denied}</p></section>;

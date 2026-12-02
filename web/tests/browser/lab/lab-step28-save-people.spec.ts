@@ -27,8 +27,8 @@ const chosen={assessor_id:P1,approver_id:P2,quality_reviewer_id:P3,recovery_oper
 const current=(assigned:boolean)=>({request_id:REQUEST,buyer_id:BUYER,watch_context:'owned_watch',request_revision:1,binding_revision:1,watch_id:WATCH,candidates,...chosen,assignment:assigned?{operation_id:'op-1',state:'assigned',reason:null,...chosen}:null});
 
 /** Brand staff are signed in with one request whose people are picked; the save answers as told. */
-async function serve(page:Page,save:'works'|'fails',unreadable=0){
- let assigned=false,reads=0;
+async function serve(page:Page,save:'works'|'fails',unreadable=0,unreadableAfterSave=0){
+ let assigned=false,reads=0,lateFailures=unreadableAfterSave;
  const release:{go:()=>void}={go:()=>{}};
  const held=new Promise<void>(resolve=>{release.go=resolve;});
  await page.route('**/api/**',async route=>{
@@ -43,6 +43,7 @@ async function serve(page:Page,save:'works'|'fails',unreadable=0){
   if(key===`GET ${api}/service-operations/v1/customization-assignments/${REQUEST}`){
    // The service can answer "unavailable" for a moment when many requests load at once.
    if(++reads<=unreadable)return json({error:{code:'unavailable',request_id:'lab-28'}},503);
+   if(assigned&&lateFailures-->0)return json({error:{code:'unavailable',request_id:'lab-28'}},503);
    return json(current(assigned));
   }
   if(key===`POST ${api}/service-operations/v1/customization-assignments/${REQUEST}`){
@@ -104,5 +105,23 @@ for(const locale of ['en','ar'] as const)for(const [width,height] of [[1440,900]
   await expect(page.getByText(t.teamLost),'no load failure is left on the page').toHaveCount(0);
   await button.click();
   await expect(page.getByText(t.saved,{exact:true})).toBeVisible({timeout:20_000});
+ });
+}
+
+for(const locale of ['en','ar'] as const){
+ const t=words[locale];
+ test(`a people read that failed and recovered earlier still gets its full set of tries after a save, in ${locale}`,async({page})=>{
+  test.setTimeout(90_000);
+  await page.setViewportSize({width:1440,height:900});
+  // Two unavailable answers at the start, then the people; after the save three more, then the saved choice.
+  const release=await serve(page,'works',2,3);
+  release.go();
+  await page.goto(`/${locale}/business/customizations`);
+  const button=page.getByRole('button',{name:t.save,exact:true});
+  await expect(button,'the people list arrives by itself').toBeEnabled({timeout:20_000});
+  await button.click();
+  // The refresh after the save meets the same short outage; it is tried again as many times as any first read.
+  await expect(page.getByText(t.saved,{exact:true}),'the saved choice shows once the service answers again').toBeVisible({timeout:40_000});
+  await expect(page.getByText(t.teamLost),'no load failure is left on the page').toHaveCount(0);
  });
 }

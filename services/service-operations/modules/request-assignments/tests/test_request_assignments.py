@@ -1,4 +1,5 @@
 """Brand staff assign who handles a customization request; Catalog keeps exactly one assignment per operation."""
+import asyncio
 import json
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -232,3 +233,52 @@ async def test_stale_or_unlinked_requests_are_refused_before_anything_is_kept(br
     assert missing.status_code == 422
     assert world.sent == []
     assert await app.state.pool.fetchval('SELECT count(*) FROM l17_request_assignments') == 0
+
+
+@pytest_asyncio.fixture
+async def crowded(database_access, monkeypatch):
+    """The service as deployed: its own clients, with the same limits, whose peers answer after a short delay."""
+    await db.migrate(database_access.owner_url, MODULES)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setenv('BT_SERVICE_AUTH_PRIVATE_KEY', key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode())
+    world = World(key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode())
+    handlers = {'identity': world.identity, 'catalog': world.catalog}
+
+    def peer(name):
+        async def answer(request):
+            await asyncio.sleep(0.05)
+            return handlers[name](request)
+        return httpx.MockTransport(answer)
+
+    # Only the network is replaced: the service builds its own clients (its own timeout, places and waiting),
+    # and whatever it opens towards Identity or Catalog reaches the delayed stand-ins instead.
+    opened = httpx.AsyncClient
+
+    def reach(*args, **options):
+        for name in handlers:
+            if f'//{name}:' in str(options.get('base_url', '')):
+                options['transport'] = peer(name)
+        return opened(*args, **options)
+
+    monkeypatch.setattr(httpx, 'AsyncClient', reach)
+    app = create_app(Settings(database_url=database_access.runtime_url, modules_path=MODULES,
+                              service_name='service-operations'))
+    app.state.pool = await db.create_pool(database_access.runtime_url)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://service-operations') as client:
+        yield app, client, world
+    for dependency in getattr(app.state, 'l17_assignment_clients', {}).values():
+        await dependency.aclose()
+    await app.state.pool.close()
+
+
+@pytest.mark.asyncio
+async def test_the_staff_page_loading_every_request_at_once_gets_every_people_read_answered(crowded):
+    """Step 28 of the Lab walk: the page asks for one people read per listed request, together.
+
+    Each read makes four calls to Identity and Catalog, so a dozen reads is far more than the
+    four places each peer allows at once; none may be answered 503 only because the others were there."""
+    _, client, world = crowded
+    answers = await asyncio.gather(*(client.get(path(world), headers=headers('member')) for _ in range(12)))
+    assert [answer.status_code for answer in answers] == [200] * 12, [answer.text for answer in answers if answer.status_code != 200][:1]
