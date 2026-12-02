@@ -161,7 +161,8 @@ async def intakes(request, organization, position, wanted):
 
 def work_status(item):
     if item['held']:
-        return 'work_held'
+        # A withdrawn consent is its own reason; every other hold keeps the incident wording.
+        return 'work_held_consent' if item.get('hold_kind') == 'consent_withdrawn' else 'work_held'
     if not item['custody']:
         return 'work_awaiting_custody'
     return 'work_authorized' if item['payment_state'] == 'paid_held' else 'work_awaiting_payment'

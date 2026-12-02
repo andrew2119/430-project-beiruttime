@@ -357,7 +357,8 @@ async def test_jobs_list_and_invalid_cursor(live):
     listed = await get(client, '/jobs', limit=5)
     assert listed.status_code == 200, listed.text
     assert listed.json() == {'items': [{'id': JOB, 'watch_id': WATCH, 'order_kind': 'service', 'payment_state': 'paid_held',
-                                        'custody': True, 'held': False, 'created_at': '2026-11-20T09:00:00+00:00'}],
+                                        'custody': True, 'held': False, 'hold_kind': None, 'held_since': None,
+                                        'created_at': '2026-11-20T09:00:00+00:00'}],
                              'next_cursor': None}
     wrong = await get(client, '/jobs', cursor='not-a-page')
     assert wrong.status_code == 422 and wrong.json()['error']['code'] == 'invalid_cursor'
