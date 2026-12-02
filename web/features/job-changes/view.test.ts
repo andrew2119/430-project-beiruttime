@@ -9,7 +9,8 @@ const state=vi.hoisted(()=>({locale:'en' as 'en'|'ar',query:{} as Record<string,
 vi.mock('@/shell/locale-context',()=>({useLocale:()=>state.locale}));
 vi.mock('@/features/identity/session',()=>({authenticatedRequest:vi.fn()}));
 vi.mock('@/lib/page-speed/read',()=>({usePageRead:()=>({refetch:vi.fn(),...state.query})}));
-vi.mock('@beirut-time/ui/foundation',()=>{
+vi.mock('@beirut-time/ui/foundation',async()=>{
+ const {formatBeirutDateTime}=await vi.importActual<typeof import('@beirut-time/ui/foundation')>('@beirut-time/ui/foundation');
  const box=(tag:string)=>{
   const Box=({children}:{children?:ReactNode})=>createElement(tag,null,children);
   return Box;
@@ -19,6 +20,7 @@ vi.mock('@beirut-time/ui/foundation',()=>{
   Button:({children,disabled}:{children?:ReactNode;disabled?:boolean})=>createElement('button',{disabled},children),
   State:({title,children}:{title:string;children?:ReactNode})=>createElement('section',null,title,children),
   Textarea:({label}:{label:string})=>createElement('label',null,label),
+  formatBeirutDateTime,
  };
 });
 import OrderChanges, { problem } from './changes';

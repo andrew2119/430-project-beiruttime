@@ -35,6 +35,7 @@ export const LEGACY_MOTION_HASH = '081c716e9cec9f20f863326a3eda2eadcfc4088f4f460
 // Main's earlier reviewed pins. Reference bytes (main, a reviewed record, an unchanged HEAD copy) that hold one
 // still read as the frozen sheet; a proposed sheet must meet the current pin.
 const PRIOR_LEGACY_MOTION_HASHES = Object.freeze(['d3ac73f76f6af62d05b360b508b1f82a13b8172f78e14ce7c6b8c3b7457d885c']);
+const swatchBoundary = 'packages/ui/src/foundation/swatch.tsx';
 const legacyMotionClasses = new Set(['pg-boot-shimmer', 'pg-card', 'pg-chonk', 'pg-dept-card', 'pg-dept-card-go', 'pg-dept-link', 'pg-detail-arrive', 'pg-iconbtn', 'pg-list-grid', 'pg-list-item', 'pg-modal', 'pg-nav-icon', 'pg-nav-icon-glyph', 'pg-nav-item', 'pg-overlay', 'pg-popover', 'pg-row', 'pg-seg-thumb', 'pg-skeleton', 'pg-skeleton-copy', 'pg-skeleton-row-composed', 'ui-image-frame-glyph', 'ui-image-frame-img', 'ui-image-frame-placeholder']);
 const legacyMotionFrames = new Set([
   'pg-slideUpAndFade', 'pg-fadeOut', 'pg-overlayIn', 'pg-overlayOut', 'pg-modalIn', 'pg-modalOut',
@@ -283,7 +284,7 @@ function evaluator(tree) {
     }
     return null;
   }
-  return { values, truth, constants, binding, shadowed };
+  return { values, truth, constants, binding, shadowed, lookup };
 }
 function returnPaths(fn) {
   if (!fn?.body) return [undefined];
@@ -493,7 +494,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
   }
   if (file.endsWith('.css')) { stylesheet(source); return issues; }
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, /\.[cm]?jsx?$/.test(file) ? ts.ScriptKind.JSX : /\.tsx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const { values, truth, constants, binding, shadowed } = evaluator(tree);
+  const { values, truth, constants, binding, shadowed, lookup } = evaluator(tree);
   const sharedFaces = new Set();
   const legacyEntry = specifier => {
     const target = specifier.startsWith('.') ? resolve('/',dirname(file),specifier) : specifier.startsWith('@/') ? resolve('/web',specifier.slice(2)) : '';
@@ -607,6 +608,17 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
       for (const text of result.words) stylesheet(`.bt-written-style { ${text} }`);
     } else styleValue(prop, raw);
   }
+  // The reviewed data-colour boundary: only its own private checkedColors, which
+  // keeps six-digit #rrggbb values under --bt-swatch-* names, may write a style.
+  // Any other style in that file, or the same call anywhere else, stays opaque.
+  function checkedSwatch(raw) {
+    const node = unwrap(raw);
+    if (file !== swatchBoundary || !node || !ts.isCallExpression(node) || !ts.isIdentifier(node.expression) || node.expression.text !== 'checkedColors') return false;
+    const found = lookup(node.expression)?.value;
+    if (!found || !ts.isFunctionDeclaration(found) || found.parent !== tree || found.modifiers?.some(part => part.kind === ts.SyntaxKind.ExportKeyword)) return false;
+    const text = found.body?.getText(tree) ?? '';
+    return text.includes('/^#[\\da-f]{6}$/i.test(value)') && text.includes('`--bt-swatch-${name}`');
+  }
   function safeSpread(node, spread) {
     const object = unwrap(spread.expression);
     if (object && ts.isObjectLiteralExpression(object)) return object.properties.every(part => ts.isPropertyAssignment(part) && /^(?:id|title|lang|dir|type|name|value|disabled|aria-(?:label|labelledby|describedby)|data-[\w-]+)$/.test(propertyName(part.name) ?? ''));
@@ -615,44 +627,6 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
     if (file !== 'packages/ui/src/image-frame.tsx' || node.tagName.getText(tree) !== 'img' || !object || !ts.isIdentifier(object) || object.text !== 'props') return false;
     for (let scope = node.parent; scope; scope = scope.parent) if (ts.isFunctionLike(scope)) return scope.parameters.some(parameter => ts.isObjectBindingPattern(parameter.name) && parameter.name.elements.some(part => part.dotDotDotToken && part.name.getText(tree) === 'props'));
     return false;
-  }
-  // The reviewed colour swatch boundary paints one brand colour, and only a
-  // value its own strict six-digit hex test admitted. One file, one element,
-  // background-color only; the same style anywhere else stays opaque.
-  function reviewedSwatch(node, raw) {
-    if (file !== 'web/features/brand-options/swatch.tsx' || node.tagName.getText(tree) !== 'span') return false;
-    const object = unwrap(raw);
-    if (!object || !ts.isObjectLiteralExpression(object) || object.properties.length !== 1) return false;
-    const [part] = object.properties;
-    if (!ts.isPropertyAssignment(part) || propertyName(part.name) !== 'backgroundColor') return false;
-    const value = unwrap(part.initializer);
-    if (!value || !ts.isIdentifier(value)) return false;
-    // Returns the tested argument node, so its one mention can be allowed below.
-    const strictHex = condition => {
-      const test = unwrap(condition);
-      if (test && ts.isBinaryExpression(test) && test.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return strictHex(test.left) || strictHex(test.right);
-      return !!test && ts.isCallExpression(test) && ts.isPropertyAccessExpression(test.expression) && test.expression.name.text === 'test'
-        && test.expression.expression.kind === ts.SyntaxKind.RegularExpressionLiteral && test.expression.expression.getText(tree) === '/^#[0-9a-f]{6}$/i'
-        && test.arguments.length === 1 && ts.isIdentifier(unwrap(test.arguments[0])) && unwrap(test.arguments[0]).text === value.text && unwrap(test.arguments[0]);
-    };
-    let child = node, guarded = null, owner;
-    for (let scope = node.parent; scope; child = scope, scope = scope.parent) {
-      if (!guarded && ts.isConditionalExpression(scope) && scope.whenTrue === child) guarded = strictHex(scope.condition) || null;
-      if (ts.isFunctionLike(scope)) { owner = scope; break; }
-    }
-    if (!guarded || !owner) return false;
-    // The value is the part's own parameter, and the body names it only as the
-    // one tested argument and the one painted value. Any other
-    // mention (an assignment of any shape, a loop target, an update, a nested
-    // function) could change what is painted after the test, so it is refused.
-    const named = owner.parameters.some(parameter => ts.isObjectBindingPattern(parameter.name) && parameter.name.elements.some(item => !item.dotDotDotToken && ts.isIdentifier(item.name) && item.name.text === value.text));
-    let stray = false;
-    const scan = inner => {
-      if (ts.isIdentifier(inner) && inner.text === value.text && inner !== value && inner !== guarded) stray = true;
-      ts.forEachChild(inner, scan);
-    };
-    if (owner.body) scan(owner.body);
-    return named && !stray;
   }
   function rendered(raw, kind, env = {}, seen = new Set()) {
     const node = unwrap(raw);
@@ -739,7 +713,7 @@ export function inspectSource(file, source, { layers = new Set(), legacyMotionAl
         for (const value of result.words) declaration(name, value);
       }
       const style = attribute(node, 'style');
-      if (style?.initializer && ts.isJsxExpression(style.initializer) && !reviewedSwatch(node, style.initializer.expression)) {
+      if (style?.initializer && ts.isJsxExpression(style.initializer) && !checkedSwatch(style.initializer.expression)) {
         const entries = styleObject(style.initializer.expression);
         if (entries.some(entry => outlineReset(entry.prop, entry.value)) && !attrValues(node, 'className').words.every(text => actualFocus(text) && /(?:^|\s)(?:focus-visible|focus):ring(?:-|\s|$)/.test(text))) add('bt-focus-lost');
       }

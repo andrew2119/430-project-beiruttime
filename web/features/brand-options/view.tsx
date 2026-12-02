@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, Card, Input, Select, Label, Radio, Skeleton, AnimatedList, Textarea, State } from '@beirut-time/ui';
-import { formatUsd, Segmented, Figure, Verbatim, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
+import { formatUsd, Segmented, Swatch, Figure, Verbatim, formatMoney, formatNumber } from '@beirut-time/ui/foundation';
 import { CircleDot, Gem, Layers, Palette } from 'lucide-react';
 import type { Brand, Component, Configuration, EngravingDetails, Kind, Localized, Option, SelectionWrite } from '@contracts/contracts-catalog/options';
 import { ApiError } from '@/lib/api/client';
@@ -24,7 +24,6 @@ import ConfigurationReview from './configuration-review';
 import en from './en.json';
 import ar from './ar.json';
 import { LISTS } from './lists';
-import { Swatch } from './swatch';
 
 // The parts a buyer can personalize, shown while no brand offers them yet.
 const EXPLAINED_PARTS: Component[] = ['case','bezel','crystal','dial','markers','hands','crown','strap'];
@@ -314,7 +313,7 @@ function Configurator({fingerprint,identityPending,identityError,retryIdentity,i
                 const key=choiceKey(option),checked=(picks[key]??saved.get(key)?.option_id)===option.id;
                 // The radio's label is stretched over the whole row in the stylesheet, so a press anywhere chooses it.
                 return <div className="bo-option" data-selected={checked}>
-                  <div className="bo-option-head"><Swatch value={(option.kind==='color'||option.kind==='material'||option.kind==='dial')&&typeof option.details.swatch==='string'?option.details.swatch:''}/>
+                  <div className="bo-option-head"><Swatch className="bo-swatch" hex={(option.kind==='color'||option.kind==='material'||option.kind==='dial')&&typeof option.details.swatch==='string'?option.details.swatch:''}/>
                     <Radio className="bo-option-title" name={`bo-${key}`} value={option.id} checked={checked} disabled={!option.available} onChange={()=>choose(option)}>{option.label[locale]}</Radio>
                     <span className="bo-price">{priceText(priceChange(option.kind,option.details),locale,t)}</span></div>
                   <details className="bo-more"><summary>{t.details}</summary><OptionDetails option={option} locale={locale} t={t}/></details>

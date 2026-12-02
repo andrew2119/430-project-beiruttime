@@ -1,4 +1,4 @@
-import { formatBeirutDateTime } from '../../../packages/ui/src/foundation/numbers';
+import { formatBeirutDateTime } from '@beirut-time/ui/foundation';
 
 /** Every quarter hour of a day, starting at six in the morning. */
 export const TIMES = Array.from({length:96},(_,step)=>{
