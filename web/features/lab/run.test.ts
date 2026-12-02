@@ -123,6 +123,7 @@ describe('asking for the run\'s step 27 draft', () => {
     expect(calls.map(call => call.path)).toEqual([
       '/api/web/v1/identity/v1/demo-entry/sessions',
       '/api/web/v1/catalog/v1/demo-runs/run-0a1b2c3d/request-draft',
+      '/api/web/v1/identity/v1/accounts/logout',
     ]);
     expect(JSON.parse(String(calls[0].options.body))).toMatchObject({ set: 'run-0a1b2c3d', role: 'buyer' });
     expect((calls[0].options.headers as Record<string, string>)['X-BT-Session-Slot']).toBeTruthy();
@@ -136,3 +137,88 @@ describe('asking for the run\'s step 27 draft', () => {
   });
 });
 
+describe('the step 27 ask leaves no sign-in behind (w071)', () => {
+  const run = { set: 'run-0a1b2c3d' as const, ids };
+  const signOut = '/api/web/v1/identity/v1/accounts/logout';
+
+  async function asking(steps: (api: typeof import('@/lib/api/client').ApiError) => Array<unknown | Error>, locks?: unknown) {
+    vi.resetModules();
+    const calls: Array<{ path: string; options: RequestInit }> = [];
+    const { ApiError } = await import('@/lib/api/client');
+    const answers = steps(ApiError);
+    vi.doMock('./key', () => ({ readLabKey: () => 'kit-key-for-the-test' }));
+    vi.doMock('@/lib/api/client', () => ({
+      ApiError,
+      request: async (path: string, options: RequestInit) => {
+        calls.push({ path, options });
+        const next = path === signOut ? { signed_out: true } : answers.shift();
+        if (next instanceof Error) throw next;
+        return next;
+      },
+    }));
+    vi.stubGlobal('navigator', { locks });
+    return { module: await import('./run'), calls };
+  }
+  const slotOf = (call: { options: RequestInit }) => (call.options.headers as Record<string, string>)['X-BT-Session-Slot'];
+
+  it('signs the throwaway slot out after a made draft, on the same slot it signed in on', async () => {
+    const { module, calls } = await asking(() => [{ access_token: 'b' }, { draft_id: 'x' }]);
+    expect(await module.requestRunDraft(run)).toBe('made');
+    expect(calls.map(call => call.path).at(-1)).toBe(signOut);
+    expect(slotOf(calls.at(-1)!)).toBe(slotOf(calls[0]));
+  });
+
+  it('signs it out when no design is saved yet and when the ask fails', async () => {
+    const later = await asking(Api => [{ access_token: 'b' }, new Api(409, 'try_later', '')]);
+    expect(await later.module.requestRunDraft(run)).toBe('later');
+    expect(later.calls.at(-1)!.path).toBe(signOut);
+    const failed = await asking(Api => [{ access_token: 'b' }, new Api(503, 'unavailable', '')]);
+    await expect(failed.module.requestRunDraft(run)).rejects.toMatchObject({ status: 503 });
+    expect(failed.calls.at(-1)!.path).toBe(signOut);
+  });
+
+  it('is still answered when the sign-out itself fails', async () => {
+    vi.resetModules();
+    const { ApiError } = await import('@/lib/api/client');
+    vi.doMock('./key', () => ({ readLabKey: () => 'kit-key-for-the-test' }));
+    vi.doMock('@/lib/api/client', () => ({
+      ApiError,
+      request: async (path: string) => {
+        if (path === signOut) throw new ApiError(503, 'unavailable', '');
+        return path.includes('sessions') ? { access_token: 'b' } : { draft_id: 'x' };
+      },
+    }));
+    vi.stubGlobal('navigator', {});
+    expect(await (await import('./run')).requestRunDraft(run)).toBe('made');
+  });
+
+  it('asks one at a time across tabs: the next sign-in waits for the earlier ask to be signed out', async () => {
+    let tail: Promise<unknown> = Promise.resolve();
+    const locks = { request: (_name: string, work: () => Promise<unknown>) => { const next = tail.then(work); tail = next.catch(() => {}); return next; } };
+    const { module, calls } = await asking(Api => [
+      { access_token: 'a' }, new Api(409, 'try_later', ''), { access_token: 'b' }, new Api(409, 'try_later', ''), { access_token: 'c' }, new Api(409, 'try_later', ''),
+    ], locks);
+    await Promise.all([module.requestRunDraft(run), module.requestRunDraft(run), module.requestRunDraft(run)]);
+    const order = calls.map(call => (call.path === signOut ? 'out' : call.path.includes('sessions') ? 'in' : 'ask'));
+    expect(order).toEqual(['in', 'ask', 'out', 'in', 'ask', 'out', 'in', 'ask', 'out']);
+  });
+
+  it('keeps at most one throwaway sign-in alive and none after, however many tabs ask, with a design saved', async () => {
+    let tail: Promise<unknown> = Promise.resolve();
+    const locks = { request: (_name: string, work: () => Promise<unknown>) => { const next = tail.then(work); tail = next.catch(() => {}); return next; } };
+    const { module, calls } = await asking(() => [
+      { access_token: 'a' }, { draft_id: 'x', created: true }, { access_token: 'b' }, { draft_id: 'x', created: false }, { access_token: 'c' }, { draft_id: 'x', created: false },
+    ], locks);
+    const answers = await Promise.all([1, 2, 3].map(() => module.requestRunDraft(run)));
+    expect(answers).toEqual(['made', 'made', 'made']);
+    let alive = 0, most = 0;
+    for (const call of calls) {
+      if (call.path.includes('sessions')) alive += 1;
+      if (call.path === signOut) alive -= 1;
+      most = Math.max(most, alive);
+    }
+    expect(most).toBe(1);
+    expect(alive).toBe(0);
+    expect(calls.filter(call => call.path.includes('request-draft'))).toHaveLength(3);
+  });
+});

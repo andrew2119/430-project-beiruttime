@@ -108,27 +108,42 @@ export async function startStoryRun(): Promise<StoryRun | null> {
 export const draftStepId = 'buyer-sends-brand-request';
 const draftPath = (set: string) => `/api/web/v1/catalog/v1/demo-runs/${set}/request-draft`;
 
+const signOutPath = '/api/web/v1/identity/v1/accounts/logout';
+/** One at a time across every tab of this browser. Each ask signs the run's buyer in on a session of its own, and
+ * Identity keeps only a few such sessions per person, dropping the oldest: asks from several tabs together
+ * would push out the tab's own buyer sign-in. */
+function alone<T>(run: StoryRun, work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  return locks ? (locks.request(`bt-lab-run-draft:${run.set}`, work) as Promise<T>) : work();
+}
+
 /** Asks the demo for the run's own buyer's one unsent sample draft, made from the design that buyer saved. The
- * buyer signs in on a throwaway slot, not this tab's own sign-in, and is dropped after the one call. 'made' when
- * the draft is there (a repeat finds the same one and writes nothing); 'later' when no design is saved yet. Any
- * other failure is thrown. Null when no key is kept. */
-export async function requestRunDraft(run: StoryRun): Promise<'made' | 'later' | null> {
+ * buyer signs in on a throwaway slot, not this tab's own sign-in, and is signed out again after the one call,
+ * whatever it answers, so no session is left behind. 'made' when the draft is there (a repeat finds the same one
+ * and writes nothing); 'later' when no design is saved yet. Any other failure is thrown. Null when no key is
+ * kept. */
+export function requestRunDraft(run: StoryRun): Promise<'made' | 'later' | null> {
   const key = readLabKey();
-  if (!key) return null;
-  const json = { 'Content-Type': 'application/json' };
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const slot = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const buyer = await request<{ access_token?: string }>(sessions, {
-    method: 'POST', headers: { ...json, 'X-BT-Session-Slot': slot }, body: JSON.stringify({ set: run.set, role: 'buyer', key }),
+  if (!key) return Promise.resolve(null);
+  return alone<'made' | 'later' | null>(run, async () => {
+    const json = { 'Content-Type': 'application/json' };
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const slot = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const slotHeader = { 'X-BT-Session-Slot': slot };
+    const buyer = await request<{ access_token?: string }>(sessions, {
+      method: 'POST', headers: { ...json, ...slotHeader }, body: JSON.stringify({ set: run.set, role: 'buyer', key }),
+    });
+    if (!buyer.access_token) return null;
+    try {
+      await request<unknown>(draftPath(run.set), { method: 'POST', headers: { Authorization: `Bearer ${buyer.access_token}` } });
+      return 'made';
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) return 'later';
+      throw error;
+    } finally {
+      try { await request<unknown>(signOutPath, { method: 'POST', headers: slotHeader }); } catch { /* It ends with the activation anyway. */ }
+    }
   });
-  if (!buyer.access_token) return null;
-  try {
-    await request<unknown>(draftPath(run.set), { method: 'POST', headers: { Authorization: `Bearer ${buyer.access_token}` } });
-    return 'made';
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 409) return 'later';
-    throw error;
-  }
 }
 
 const asked = new Map<string, Promise<'made' | 'later' | null>>();

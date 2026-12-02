@@ -36,7 +36,7 @@ const draft={id:DRAFT,revision:1,updated_at:'2026-12-01T09:00:00Z',status:'draft
 
 /** The demo as the fresh story's buyer meets it: the draft exists only once the Lab has asked for it with a saved design. */
 function demo(designSaved:boolean){
- return {designSaved,asked:0,made:false,signedIn:false};
+ return {designSaved,asked:0,made:false,signedIn:false,openSessions:0,signedOut:0};
 }
 
 async function serve(page:Page,server:ReturnType<typeof demo>){
@@ -44,7 +44,8 @@ async function serve(page:Page,server:ReturnType<typeof demo>){
   const request=route.request(),path=new URL(request.url()).pathname,key=`${request.method()} ${path}`;
   const json=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
   if(key===`POST ${api}/identity/v1/accounts/refresh`)return server.signedIn?json(session):json({error:{code:'unauthenticated',request_id:'lab-draft'}},401);
-  if(key===`POST ${api}/identity/v1/demo-entry/sessions`)return json({access_token:'buyer-token',token_type:'Bearer',expires_in:900},201);
+  if(key===`POST ${api}/identity/v1/demo-entry/sessions`){server.openSessions+=1;return json({access_token:'buyer-token',token_type:'Bearer',expires_in:900},201);}
+  if(key===`POST ${api}/identity/v1/accounts/logout`){server.openSessions-=1;server.signedOut+=1;return json({signed_out:true});}
   if(key===`POST ${api}/catalog/v1/demo-runs/${SET}/request-draft`){
    server.asked+=1;
    if(!server.designSaved)return json({error:{code:'try_later',request_id:'lab-draft'}},409);
@@ -78,6 +79,8 @@ for(const locale of ['en','ar'] as const){
   await expect.poll(()=>server.asked,{message:'step 27 asks the demo for the run\'s draft'}).toBe(1);
   await page.waitForTimeout(1500);
   expect(server.asked,'it asks once').toBe(1);
+  expect(server.signedOut,'the throwaway sign-in is ended').toBe(1);
+  expect(server.openSessions,'no throwaway sign-in is left behind').toBe(0);
   server.signedIn=true;
   await page.goto(`/${locale}/custom-requests`);
   await expect(page.getByRole('list',{name:t.resume,exact:true}).getByRole('button',{name:LAB_DRAFT,exact:true}),'the draft is listed under Resume draft').toBeVisible({timeout:20_000});
