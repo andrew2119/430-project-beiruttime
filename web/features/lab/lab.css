@@ -71,6 +71,7 @@
   :where(.lab-panel-head .lab-close) { margin-inline-start: auto; }
   :where(.lab-line, .lab-press, .lab-happening) { margin: 0; color: inherit; font-size: var(--bt-text-caption); line-height: var(--bt-leading-body); }
   :where(.lab-panel .lab-line, .lab-panel .lab-press, .lab-panel .lab-happening) { color: var(--lab-soft); }
+  :where(.lab-start) { display: grid; justify-items: start; gap: var(--bt-space-2); }
   :where(.lab-note) { margin: 0; font-size: var(--bt-text-caption); }
   :where(.lab-seat) { margin: 0; font-size: var(--bt-text-caption); opacity: 0.8; }
   :where(.lab-open) { display: grid; justify-items: start; gap: var(--bt-space-2); }

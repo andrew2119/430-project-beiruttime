@@ -15,7 +15,9 @@ import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
 import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
 import { hearLabSignals } from './signal';
 import { labChapters } from './chapters';
-import { reviewItems, tourSteps } from './tour';
+import { reviewItemsFor, tourFor } from './tour';
+import { readStoryRun, startStoryRun, useStoryRun } from './run';
+import { ApiError } from '@/lib/api/client';
 import { guest, type LabStep, type ReviewItem, type SampleSeat, type StepPerson } from './types';
 import './lab.css';
 
@@ -47,15 +49,15 @@ export function Lab() {
   useEffect(() => { seat.current = held; }, [held]);
   useEffect(() => {
     if (!pathname) return;
-    const step = currentStep(tourSteps, readProgress());
+    const step = currentStep(tourFor(readStoryRun()), readProgress());
     const path = barePath(pathname);
-    if (step && seatFits(step, seat.current) && routeDoes(step, path)) tick(tourSteps, step.id, orderOf(step, path));
+    if (step && seatFits(step, seat.current) && routeDoes(step, path)) tick(tourFor(readStoryRun()), step.id, orderOf(step, path));
   }, [pathname]);
   useEffect(() => {
     const hear = (event: Event) => {
       const kind = (event as CustomEvent<LivePopupShown>).detail?.kind;
-      const step = currentStep(tourSteps, readProgress());
-      if (kind && step && popupDoes(step, kind)) tick(tourSteps, step.id);
+      const step = currentStep(tourFor(readStoryRun()), readProgress());
+      if (kind && step && popupDoes(step, kind)) tick(tourFor(readStoryRun()), step.id);
     };
     window.addEventListener(LIVE_POPUP_SHOWN, hear);
     return () => window.removeEventListener(LIVE_POPUP_SHOWN, hear);
@@ -63,8 +65,8 @@ export function Lab() {
   // An action ticks its step only in the tab of the person the step is for, so the rival's bid
   // never ticks the buyer's bid step.
   useEffect(() => hearLabSignals(action => {
-    const step = currentStep(tourSteps, readProgress());
-    if (step && seatFits(step, seat.current) && actionDoes(step, action)) tick(tourSteps, step.id);
+    const step = currentStep(tourFor(readStoryRun()), readProgress());
+    if (step && seatFits(step, seat.current) && actionDoes(step, action)) tick(tourFor(readStoryRun()), step.id);
   }), []);
 
   // The panel shrinks with its X and opens again with one click beside the launcher.
@@ -156,8 +158,32 @@ function OpenAs({ t, locale, sample, path, label, onOpen }: { t: Copy; locale: L
   </div>;
 }
 
+type Start = 'idle' | 'busy' | 'later' | 'failed' | 'nokey';
+
+/** The button that starts the story over: a fresh run of sample people and records, the tour back at
+ * step 1. A busy or failed answer says so in plain words and keeps the old story. */
+function StartStory({ t }: { t: Copy }) {
+  const [start, setStart] = useState<Start>('idle');
+  const begin = async () => {
+    setStart('busy');
+    try {
+      const run = await startStoryRun();
+      if (run) { restart(); setStart('idle'); } else setStart(readLabKey() ? 'failed' : 'nokey');
+    } catch (error) {
+      setStart(error instanceof ApiError && error.status === 429 ? 'later' : 'failed');
+    }
+  };
+  const note = start === 'busy' ? t.settingUp : start === 'later' ? t.startLater : start === 'failed' ? t.startFailed : start === 'nokey' ? t.keyNeeded : null;
+  const again = start === 'later' || start === 'failed';
+  return <div className="lab-start">
+    <Button raised size="sm" disabled={start === 'busy'} aria-busy={start === 'busy'} onClick={() => void begin()}>{again ? t.retry : t.start}</Button>
+    {note && <p role="status" className="lab-note">{note}</p>}
+  </div>;
+}
+
 function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
   const progress = useProgress();
+  const tourSteps = tourFor(useStoryRun());
   const current = currentStep(tourSteps, progress);
   // The step whose button was pressed last keeps its line in view, even once its page ticked it.
   const opened = tourSteps.find(step => step.id === progress.opened) ?? null;
@@ -169,6 +195,7 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
       <span className="lab-count">{t.step(at, tourSteps.length)}</span>
       <Button raised size="icon-sm" variant="ghost" className="lab-close" aria-label={t.hideHowTo} onClick={() => setHidden(true)}><X aria-hidden="true"/></Button>
     </header>
+    <StartStory t={t}/>
     <ol className="lab-dots" aria-hidden="true">
       {tourSteps.map((step, index) => <li key={step.id} data-state={stateOf(step, current, progress.done)}>{index + 1}</li>)}
     </ol>
@@ -210,6 +237,7 @@ function LabBar({ id, t, locale, onClose }: { id: string; t: Copy; locale: Local
   const changeLocale = useLocaleChange();
   const [review, setReview] = useState(false);
   const reviewId = useId();
+  const story = useStoryRun();
   return <section id={id} className="lab-bar" aria-label={t.bar}>
     <div className="lab-bar-row">
       <Button raised size="sm" aria-expanded={review} aria-controls={reviewId} onClick={() => setReview(open => !open)}>{t.review}</Button>
@@ -221,7 +249,7 @@ function LabBar({ id, t, locale, onClose }: { id: string; t: Copy; locale: Local
     <KeyNote t={t}/>
     {review && <div id={reviewId} className="lab-review">
       <p className="lab-line">{t.reviewIntro}</p>
-      <ul className="lab-review-list">{reviewItems.map(item => <ReviewEntry key={item.id} t={t} locale={locale} item={item}/>)}</ul>
+      <ul className="lab-review-list">{reviewItemsFor(story).map(item => <ReviewEntry key={item.id} t={t} locale={locale} item={item}/>)}</ul>
     </div>}
   </section>;
 }
