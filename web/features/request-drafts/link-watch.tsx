@@ -1,15 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Button, Select, State, StatusBadge, formatDate } from '@beirut-time/ui/foundation';
-import type { WatchDetail } from '@contracts/contracts-catalog/discovery';
 import { authenticatedRequest } from '@/features/identity/session';
-import { ApiError, request } from '@/lib/api/client';
+import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/shell/locale-context';
 import { useAccessContext } from '@/shell/access-context';
 
 const root='/api/web/v1/orders/v1/customization-watches';
 type OwnedWatch={order_id:string;watch_id:string;listing_id:string|null;released_at:string};
+type OwnedTitle={id:string;brand:string|null;model:string|null;reference:string|null};
 type Link={operation_id:string;order_id:string;watch_id:string;state:'pending'|'linked'|'refused';reason:string|null};
 type Choices={request_id:string;watch_context:string|null;request_revision:number;binding_revision:number;watch_id:string|null;link:Link|null;watches:OwnedWatch[]};
 
@@ -30,9 +30,12 @@ export default function LinkWatch({requestId,onDenied}:{requestId:string;onDenie
  const choices=useQuery({queryKey:['customization-watch-link',fingerprint,requestId],enabled:!!fingerprint,retry:false,
   queryFn:({signal})=>authenticatedRequest<Choices>(`${root}/${encodeURIComponent(requestId)}`,{signal,accessFingerprint:fingerprint??undefined})});
  const watches=choices.data?.watches??[];
- const names=useQueries({queries:watches.map(item=>({queryKey:['transaction-reviews.v1','watch',item.listing_id],enabled:!!item.listing_id,retry:false,staleTime:300_000,
-  queryFn:({signal}:{signal:AbortSignal})=>request<WatchDetail>(`/api/web/v1/catalog/v1/discovery/watches/${encodeURIComponent(item.listing_id!)}`,{signal})}))});
- const label=(item:OwnedWatch,index:number)=>`${names[index]?.data?.title??t.watch} · ${t.bought} ${formatDate(item.released_at,locale)}`;
+ const listings=watches.flatMap(item=>item.listing_id?[item.listing_id]:[]);
+ // One batched read names every watch from Catalog's own record of the listing, which outlives the sale.
+ const names=useQuery({queryKey:['customization-watch-titles',fingerprint,listings.join(',')],enabled:!!fingerprint&&listings.length>0,retry:false,staleTime:300_000,
+  queryFn:({signal})=>authenticatedRequest<{items:OwnedTitle[]}>(`/api/web/v1/catalog/v1/buyer/owned-watch-titles?ids=${listings.join(',')}`,{signal,accessFingerprint:fingerprint??undefined})});
+ const titles=new Map((names.data?.items??[]).map(entry=>[entry.id,[entry.brand,entry.model].filter(Boolean).join(' ')]));
+ const label=(item:OwnedWatch)=>`${(item.listing_id&&titles.get(item.listing_id))||t.watch} · ${t.bought} ${formatDate(item.released_at,locale)}`;
  const ended=signedOut(choices.error);
  useEffect(()=>{if(ended)onDenied();},[ended,onDenied]);
  async function link(){
@@ -60,10 +63,10 @@ export default function LinkWatch({requestId,onDenied}:{requestId:string;onDenie
  const waiting=data.link?.state==='pending'&&!operation;
  const code=error instanceof ApiError?refusals.find(name=>name===error.code):undefined;
  return <section aria-label={t.title} className="request-form"><h3 className="bt-heading">{t.title}</h3><p className="bt-text">{t.body}</p>
-  {data.watch_id&&<p className="bt-text" role="status"><StatusBadge tone="success">{t.linked}</StatusBadge> {t.linkedBody} <bdi>{linkedIndex>=0?label(watches[linkedIndex],linkedIndex):t.watch}</bdi></p>}
+  {data.watch_id&&<p className="bt-text" role="status"><StatusBadge tone="success">{t.linked}</StatusBadge> {t.linkedBody} <bdi>{linkedIndex>=0?label(watches[linkedIndex]):t.watch}</bdi></p>}
   {(waiting||uncertain)&&<p className="bt-text" role="status"><StatusBadge tone="warning">{t.saving}</StatusBadge> {uncertain?t.pending:''}</p>}
   {watches.length?<>
-   <Select label={t.choose} messages={t.select} value={chosen} disabled={busy||uncertain} options={watches.map((item,index)=>({value:item.order_id,label:label(item,index),disabled:item.watch_id===data.watch_id}))} onValueChange={setChosen}/>
+   <Select label={t.choose} messages={t.select} value={chosen} disabled={busy||uncertain} options={watches.map(item=>({value:item.order_id,label:label(item),disabled:item.watch_id===data.watch_id}))} onValueChange={setChosen}/>
    <div className="request-tools"><Button raised disabled={busy||(!uncertain&&(!chosen||waiting))} onClick={()=>void link()}>{uncertain?t.retry:data.watch_id?t.relink:t.link}</Button><Button raised variant="outline" disabled={busy} onClick={()=>void choices.refetch()}>{t.reload}</Button></div>
   </>:!data.watch_id&&<State title={t.none} body={t.noneBody}><Button raised variant="outline" onClick={()=>void choices.refetch()}>{t.reload}</Button></State>}
   {!!error&&<p className="bt-text" role="alert">{uncertain?t.pending:code?t[code]:t.error}</p>}
