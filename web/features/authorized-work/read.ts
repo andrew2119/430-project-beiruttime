@@ -63,15 +63,12 @@ export const sendArrival = (fingerprint:string,organization:string,job:string,bo
   {method:'POST',accessFingerprint:fingerprint,headers:{'Content-Type':'application/json'},body});
 
 // The agreed price names each work item the way the customer accepted it.
-// A customization job's price is kept with the brand prices and every other job's with the repair prices, so the
-// job kind picks the desk. Only a job whose kind is not known yet asks one desk and then the other.
 export const agreedLinesRead = definePageRead({
-  key:(fingerprint:string,organization:string,quote:string,jobKind?:string)=>['authorized-work-agreed-lines.v1',fingerprint,organization,quote,jobKind ?? ''],
-  ask:(signal:AbortSignal,fingerprint:string,organization:string,quote:string,jobKind?:string)=>{
-    const read=(desk:'repair-quotes'|'brand-quotes')=>authenticatedRequest<{lines?:{id:string;label:string}[]}>(
-      `/api/web/v1/pricing/v1/${desk}/${encodeURIComponent(quote)}?${scoped(organization)}`,{signal,accessFingerprint:fingerprint});
-    if(jobKind==='customization_job')return read('brand-quotes');
-    if(jobKind)return read('repair-quotes');
+  key:(fingerprint:string,organization:string,quote:string)=>['authorized-work-agreed-lines.v1',fingerprint,organization,quote],
+  ask:(signal:AbortSignal,fingerprint:string,organization:string,quote:string)=>{
+    const read=(kind:'repair-quotes'|'brand-quotes')=>authenticatedRequest<{lines?:{id:string;label:string}[]}>(
+      `/api/web/v1/pricing/v1/${kind}/${encodeURIComponent(quote)}?${scoped(organization)}`,{signal,accessFingerprint:fingerprint});
+    // A customization job's price is kept with the brand prices.
     return read('repair-quotes').catch((error:unknown)=>{
       if(error instanceof ApiError&&error.status===404)return read('brand-quotes');
       throw error;
