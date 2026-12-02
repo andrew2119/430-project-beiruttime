@@ -39,6 +39,19 @@
           "default": null,
           "title": "Part Reference"
         },
+        "builtin_key": {
+          "anyOf": [
+            {
+              "const": "workshop_labor",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Builtin Key"
+        },
         "amount_minor": {
           "maximum": 9000000000000,
           "minimum": 0,

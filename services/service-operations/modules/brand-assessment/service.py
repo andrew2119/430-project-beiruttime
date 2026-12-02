@@ -11,6 +11,8 @@ FOLLOWUP_KEYS = ('responsible_operator_id', 'next_action', 'escalation_at')
 DIMENSIONS = {'color_finish', 'material_grade', 'movement', 'dial_hands_markers', 'finishing_package'}
 FOLLOWUP_SECONDS = 1.2
 LABOR = 'Workshop labor'
+# Read-time name of the labour line this service writes itself; a line a person typed never carries it.
+LABOR_KEY = 'workshop_labor'
 
 
 class Rejected(Exception):
@@ -282,9 +284,10 @@ def scope_lines(record):
     """Each assessed part is a mandatory part line, plus one mandatory workshop labor line; ids are stable per assessment."""
     root = UUID(record['assessment_id'])
     lines = [{'id': str(uuid5(root, f'part:{index}')), 'label': part.strip()[:160], 'kind': 'part',
-              'mandatory': True, 'part_reference': None} for index, part in enumerate(record['parts'])]
+              'mandatory': True, 'part_reference': None, 'builtin_key': None}
+             for index, part in enumerate(record['parts'])]
     lines.append({'id': str(uuid5(root, 'labor')), 'label': LABOR, 'kind': 'labor', 'mandatory': True,
-                  'part_reference': None})
+                  'part_reference': None, 'builtin_key': LABOR_KEY})
     return lines
 
 

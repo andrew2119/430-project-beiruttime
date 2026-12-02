@@ -13,6 +13,8 @@ class AssessedScopeLine(Contract):
     kind: Literal['part', 'labor']
     mandatory: StrictBool
     part_reference: str | None = Field(default=None, max_length=100)
+    # Add-only: the service that writes a line of its own names it here; every typed line is None.
+    builtin_key: Literal['workshop_labor'] | None = None
 
 
 class AssessedLine(AssessedScopeLine):

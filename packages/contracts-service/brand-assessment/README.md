@@ -48,7 +48,11 @@ record, and matching brand and capability revision (the live request revision).
 Each recorded part becomes a mandatory part line in recorded order, followed by one
 mandatory `Workshop labor` line. No line asserts a part reference. Line IDs use UUIDv5
 with the assessment ID as the namespace and `part:<zero-based position>` or `labor`
-as the name. `line_ids` preserves that order. Part labels and `technical_summary`
+as the name. `line_ids` preserves that order.
+Each line also carries `builtin_key` (add-only): `workshop_labor` on the labour line this
+service writes itself and `null` on every part line, so a page can show that one line in its
+own language without reading its English text. Pricing passes the field through to the quote
+context and requires a quote to repeat it exactly. Part labels and `technical_summary`
 come from the recorded part strings and limitations, respectively, trimmed and capped
 at 160 and 2,000 characters. The read grants no approval or execution.
 

@@ -1,4 +1,4 @@
-export type AssessedLine = { id:string; label:string; kind:'part'|'labor'; mandatory:boolean; amount_minor:number; part_reference:string|null };
+export type AssessedLine = { id:string; label:string; kind:'part'|'labor'; mandatory:boolean; amount_minor:number; part_reference:string|null; builtin_key?:'workshop_labor'|null };
 export type Amounts = { parts_minor:number; labor_minor:number; assessment_fee_minor:number; platform_fee_minor:number; seller_commission_minor:number; seller_net_minor:number; payable_minor:number };
 export type AssessedQuote = {
  id:string; revision:number; kind:'brand'|'repair'; source_id:string; source_revision:number;

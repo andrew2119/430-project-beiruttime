@@ -208,7 +208,8 @@ def build_router(kind):
         if (set(quoted) != source['line_ids'] or body.currency != source['currency']
                 or any(quoted[line['id']].mandatory != line['mandatory'] or quoted[line['id']].kind != line['kind']
                        or quoted[line['id']].label != line['label']
-                       or quoted[line['id']].part_reference != line.get('part_reference') for line in source['lines'])):
+                       or quoted[line['id']].part_reference != line.get('part_reference')
+                       or quoted[line['id']].builtin_key != line.get('builtin_key') for line in source['lines'])):
             raise PublicError('scope_mismatch', 'Quote the exact current assessed lines and required scope.', status=409)
         if kind == 'brand' and any(not line.mandatory for line in body.lines):
             raise PublicError('scope_mismatch', 'Brand quotes bind the complete assessed configuration.', status=409)
