@@ -21,6 +21,9 @@ spec:
         app.kubernetes.io/name: web
         app.kubernetes.io/component: site
     spec:
+      # A deleted pod keeps answering for five seconds while the Service stops sending it new requests,
+      # so deleting one of two site pods drops nothing (infra/k8s/demo.sh heal counts the requests).
+      terminationGracePeriodSeconds: 30
       automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext:
@@ -62,6 +65,10 @@ spec:
               value: "http://service-operations:8000"
             - name: TRUST_API_URL
               value: "http://trust:8000"
+          lifecycle:
+            preStop:
+              exec:
+                command: ["node", "-e", "setTimeout(() => {}, 5000)"]
           startupProbe:
             httpGet:
               path: /api/health
