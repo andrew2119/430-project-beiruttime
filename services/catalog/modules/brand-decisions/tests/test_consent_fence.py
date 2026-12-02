@@ -138,7 +138,9 @@ async def test_a_fenced_request_cannot_be_decided_until_it_is_corrected(world):
                                                                                       'consent_withdrawn')
     decision = await client.post(f'/v1/customization-requests/{case.request}/decisions', headers={
         **headers, 'Idempotency-Key': 'fence-1'}, params=params,
-        json={'decision': 'approve', 'reason': 'Looks good', 'expected_revision': 1})
+        json={'decision': 'approve', 'reason': 'Looks good', 'expected_revision': 1,
+              'assessment_id': str(uuid4()), 'assessment_revision': 1, 'quote_id': str(uuid4()),
+              'quote_revision': 1, 'grant_id': str(uuid4()), 'grant_revision': 1})
     assert (decision.status_code, decision.json()['error']['code']) == (409, 'consent_withdrawn')
     assert await pool.fetchval('SELECT count(*) FROM catalog_brand_decisions') == 0
     # A correction is a new request revision and needs fresh consent, so the old fence no longer holds it.
