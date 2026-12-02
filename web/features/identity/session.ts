@@ -125,8 +125,8 @@ export async function enterSampleSession(set: SampleSet, role: SampleRole, key: 
 /** Gives this tab a fresh slot of its own. A tab that already holds a slot signs that slot
  * out first, so no orphaned sample sign-in stays behind. A tab without one switches
  * synchronously, before any refresh of the shared sign-in can start. */
-export async function openSessionSlot(): Promise<string> {
-  if (sessionSlot()) await signOut().catch(() => undefined);
+export async function openSessionSlot({ keepPrevious = false }: { keepPrevious?: boolean } = {}): Promise<string> {
+  if (sessionSlot() && !keepPrevious) await signOut().catch(() => undefined);
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const slot = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   sessionStorage.setItem(slotKey, slot);
@@ -137,6 +137,18 @@ export async function openSessionSlot(): Promise<string> {
   return slot;
 }
 export function hasSessionSlot() { return sessionSlot() !== null; }
+/** The name of this tab's slot, or null. It names a refresh cookie and is not a credential. */
+export function currentSessionSlot() { return sessionSlot(); }
+/** Takes this tab back to a slot it held before, signing nobody out: the slot's own refresh
+ * cookie restores that person's session, with no new sample entry (and so no entry attempt spent).
+ * Answers the restored session, or null when the slot has no session any more. */
+export async function resumeSessionSlot(slot: string): Promise<Session | null> {
+  if (!slotPattern.test(slot)) return null;
+  sessionStorage.setItem(slotKey, slot);
+  if (sessionSlot() !== slot) throw new ApiError(400, 'invalid_session_slot', '');
+  generation++; leaving = false; restored = false; publish(null); setup();
+  try { return await refreshSession(); } catch { return null; }
+}
 async function admitSession(path: string, init: RequestInit): Promise<Session> {
   if (signInFlight) throw new ApiError(409, 'session_pending', '');
   const expected = ++generation;

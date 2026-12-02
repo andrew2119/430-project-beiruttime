@@ -6,7 +6,7 @@ import { Button, Card, Segmented } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { useLocale, useLocaleChange } from '@/shell/locale-context';
 import { switchLocale } from '@/shell/foundation/locale-control';
-import { heldSampleTab, releaseSampleTab, sampleFragment, useHeldSampleTab } from '@/features/identity/sample-accounts';
+import { heldSampleKit, heldSampleTab, releaseSampleTab, sampleFragment, useHeldSampleTab } from '@/features/identity/sample-accounts';
 import { openSessionSlot, useSession } from '@/features/identity/session';
 import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/popup-event';
 import { LAB_COPY } from './copy';
@@ -14,6 +14,8 @@ import { readLabKey, useLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
 import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
 import { hearLabSignals } from './signal';
+import { PresenterPanel } from './presenter-panel';
+import { presenterSet, startPresenter, usePresenterSet } from './presenter';
 import { reviewItems, tourSteps } from './tour';
 import { guest, type LabStep, type ReviewItem, type SampleSeat, type StepPerson } from './types';
 import './lab.css';
@@ -35,6 +37,12 @@ export function Lab() {
   const onKit = held === null && barePath(pathname ?? '') === '/sample-tabs';
   // The first draw reads no sample tab even in one, so the stored tab and the address decide.
   useLayoutEffect(() => { if (onKit && kitHere()) setHidden(false); }, [onKit]);
+  // The kit link is the presenter's link: it opens this tab in one-tab presenter mode for the link's set.
+  const presenter = usePresenterSet();
+  useLayoutEffect(() => {
+    const set = onKit ? heldSampleKit() : null;
+    if (set && presenter !== set) startPresenter(set);
+  }, [onKit, presenter]);
   const [bar, setBar] = useState(false);
   const barId = useId();
   useSeatAnswer(held, pathname, locale);
@@ -46,15 +54,15 @@ export function Lab() {
   useEffect(() => { seat.current = held; }, [held]);
   useEffect(() => {
     if (!pathname) return;
-    const step = currentStep(tourSteps, readProgress());
+    const step = focusStep();
     const path = barePath(pathname);
-    if (step && seatFits(step, seat.current) && routeDoes(step, path)) tick(tourSteps, step.id, orderOf(step, path));
+    if (step && seatFits(step, seat.current) && routeDoes(step, path)) tick(tourSteps, step.id, orderOf(step, path), presenterSet() !== null);
   }, [pathname]);
   useEffect(() => {
     const hear = (event: Event) => {
       const kind = (event as CustomEvent<LivePopupShown>).detail?.kind;
-      const step = currentStep(tourSteps, readProgress());
-      if (kind && step && popupDoes(step, kind)) tick(tourSteps, step.id);
+      const step = focusStep();
+      if (kind && step && popupDoes(step, kind)) tick(tourSteps, step.id, null, presenterSet() !== null);
     };
     window.addEventListener(LIVE_POPUP_SHOWN, hear);
     return () => window.removeEventListener(LIVE_POPUP_SHOWN, hear);
@@ -62,8 +70,8 @@ export function Lab() {
   // An action ticks its step only in the tab of the person the step is for, so the rival's bid
   // never ticks the buyer's bid step.
   useEffect(() => hearLabSignals(action => {
-    const step = currentStep(tourSteps, readProgress());
-    if (step && seatFits(step, seat.current) && actionDoes(step, action)) tick(tourSteps, step.id);
+    const step = focusStep();
+    if (step && seatFits(step, seat.current) && actionDoes(step, action)) tick(tourSteps, step.id, null, presenterSet() !== null);
   }), []);
 
   // The panel shrinks with its X and opens again with one click beside the launcher.
@@ -72,7 +80,7 @@ export function Lab() {
     {/* The panel and the tools bar share one floating dock, so the panel always ends where the bar
         begins and nothing has to measure the bar. */}
     {(panel || bar) && <div className="lab-dock">
-      {panel && <TourPanel t={t} locale={locale}/>}
+      {panel && (presenter ? <PresenterPanel locale={locale} set={presenter}/> : <TourPanel t={t} locale={locale}/>)}
       {bar && <LabBar id={barId} t={t} locale={locale} onClose={() => setBar(false)}/>}
     </div>}
     <div className="lab-launch-row">
@@ -82,6 +90,13 @@ export function Lab() {
       {!panel && <Button raised size="sm" variant="outline" className="lab-reopen" onClick={() => setHidden(false)}>{t.showHowTo}</Button>}
     </div>
   </div>;
+}
+
+/** The step the tour waits on: the presenter's own place in one-tab mode, else the first step not done. */
+function focusStep(): LabStep | null {
+  const progress = readProgress();
+  if (presenterSet() === null) return currentStep(tourSteps, progress);
+  return progress.at === null ? null : tourSteps[progress.at] ?? null;
 }
 
 /** Whether this tab is the kit as it stands now: a sample tab holds its seat, or still carries

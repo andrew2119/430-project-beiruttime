@@ -51,16 +51,16 @@ describe('tour progress', () => {
     expect(currentStep(steps, readProgress())?.id).toBe('two');
     expect(sent).toContain('bt:lab-progress');
     setHidden(true);
-    expect(readProgress()).toEqual({ done: ['one'], hidden: true, order: null, opened: null });
+    expect(readProgress()).toEqual({ done: ['one'], hidden: true, order: null, opened: null, at: null });
     restart();
-    expect(readProgress()).toEqual({ done: [], hidden: false, order: null, opened: null });
+    expect(readProgress()).toEqual({ done: [], hidden: false, order: null, opened: null, at: null });
   });
   it('folds the panel when a step button is pressed and remembers that step until another is pressed', () => {
     openStep('one');
-    expect(readProgress()).toEqual({ done: [], hidden: true, order: null, opened: 'one' });
+    expect(readProgress()).toEqual({ done: [], hidden: true, order: null, opened: 'one', at: null });
     tick(steps, 'one');
     setHidden(false);
-    expect(readProgress()).toEqual({ done: ['one'], hidden: false, order: null, opened: 'one' });
+    expect(readProgress()).toEqual({ done: ['one'], hidden: false, order: null, opened: 'one', at: null });
     openStep('two');
     expect(readProgress().opened).toBe('two');
     restart();
@@ -74,7 +74,7 @@ describe('tour progress', () => {
     expect(orderOf(buy, '/orders/not-an-order')).toBeNull();
     expect(orderOf(shop, `/orders/${order}`)).toBeNull();
     tick([buy, shop], 'buy', orderOf(buy, `/orders/${order}`));
-    expect(readProgress()).toEqual({ done: ['buy'], hidden: false, order, opened: null });
+    expect(readProgress()).toEqual({ done: ['buy'], hidden: false, order, opened: null, at: null });
     expect(stepPath(shop, readProgress())).toBe(`/orders/${order}?organization_id=org%201`);
     expect(samplePagePath(stepPath(shop, readProgress()))).not.toBeNull();
     restart();

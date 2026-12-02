@@ -40,7 +40,18 @@ export type LabStep = {
   tourOrder?: { organization: string };
   /** What ticks the step green. */
   done: DoneSignal;
+  /** What you should see on the page (presenter mode). */
+  see?: Bilingual;
+  /** A plain line to say aloud about what is happening and why the business needs it (presenter mode). */
+  say?: Bilingual;
+  /** The exact label of the ONE button to press on the page, as the page shows it. A step that is only looking has none. */
+  press?: Bilingual;
+  /** The page has a "Fill in the sample answers" button that does the typing (presenter mode says so). */
+  fill?: boolean;
 };
+
+/** A group of steps with one plain line on why the business needs it. */
+export type LabChapter = { id: string; title: Bilingual; why: Bilingual; stepIds: string[] };
 
 /** One screen state on the review list, one click away. */
 export type ReviewItem = {
