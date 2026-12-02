@@ -23,12 +23,6 @@
       "bt-style-opaque": 2
     }
   },
-  "packages/ui/src/foundation/popover.tsx": {
-    "sha256": "865c9a110259b0acdace5b59431a0116765cd0f741d26acd05c334cec1f3ba18",
-    "counts": {
-      "bt-style-opaque": 2
-    }
-  },
   "packages/ui/src/foundation/segmented.tsx": {
     "sha256": "bea36b9df777b141e8760bd016182b1ba185fae10d24c94c59acfd3240e5d14f",
     "counts": {
@@ -167,12 +161,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(cancellations)/cancellations/page.tsx": {
-    "sha256": "2cdb5f0314cd4f0451a44c724c3efa2cef32b608017ec0400a46f9ef4545e2e0",
-    "counts": {
-      "bt-title-absent": 1
-    }
-  },
   "web/app/(consent)/consent/page.tsx": {
     "sha256": "1fe247651f6401fbd67f5027563b1edc4fb752f855658e459d051cfa1463246d",
     "counts": {
@@ -215,12 +203,6 @@
       "bt-title-absent": 1
     }
   },
-  "web/app/(private-seller)/seller/verification/page.tsx": {
-    "sha256": "1cf4f1f34fbbb4c4fa8e10323078749b6c7f0336f38285c8c3a2443b9504426b",
-    "counts": {
-      "bt-title-format": 2
-    }
-  },
   "web/app/(repair-quotes)/repair-quotes/page.tsx": {
     "sha256": "481a05d524453ee18e5bc704f61041e7b5ac119b6b2ce36ff1f33c6201579474",
     "counts": {
@@ -239,119 +221,16 @@
       "bt-title-absent": 1
     }
   },
-  "web/features/appointments/business.tsx": {
-    "sha256": "9a3ea99bb3844fc85dee4b5da90eb6ebf519b957af190e9c50bd63aca2b3b337",
-    "counts": {
-      "bt-control-detour": 1
-    }
-  },
-  "web/features/appointments/parts.tsx": {
-    "sha256": "97398661936cabd3c53d1e8c98b7417cea6930e8f613f1be1909af2e059e3d50",
-    "counts": {
-      "bt-control-detour": 1
-    }
-  },
-  "web/features/appointments/times.ts": {
-    "sha256": "8c00b18f0292e2b2baeff072dfa8c0ac4f89309523fc425a42671913eaa83aac",
-    "counts": {
-      "bt-control-detour": 1
-    }
-  },
-  "web/features/appointments/view.tsx": {
-    "sha256": "80c59c27a1bb0ad9f30cc0bec7a77d84e7cc4f68739f2def41b7c4ebca6f3d99",
-    "counts": {
-      "bt-control-detour": 2
-    }
-  },
   "web/features/auction-management/bid-slot.tsx": {
     "sha256": "8580a8469e694289d7edd6713d31df55ed50d3be9dc14c545924dc219701a785",
     "counts": {
       "bt-style-opaque": 1
     }
   },
-  "web/features/authorized-work/styles.css": {
-    "sha256": "17551977f727c30ec9084bfae259aa5476c6d009fc9f8cc4e03692c3b279089e",
-    "counts": {
-      "bt-focus-lost": 1
-    }
-  },
-  "web/features/brand-decisions/options.tsx": {
-    "sha256": "cd1727c111f9e865c7cff58916df8db2e2725fd0ddd992e6ad30b38d9e8ada53",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
-  "web/features/brand-options/view.tsx": {
-    "sha256": "9736aa2c23bb5da971680bab39ec49d3a2bf5abc4302e3f59893cd5f4471d236",
-    "counts": {
-      "bt-style-opaque": 3,
-      "jsx-a11y": 2
-    }
-  },
-  "web/features/buy-now/checkout.tsx": {
-    "sha256": "056c90e65ef24bc4a1f082ab0307042b68734bc2d647f1db1c238926dc15bc94",
-    "counts": {
-      "bt-control-detour": 1
-    }
-  },
-  "web/features/buy-now/copy.ts": {
-    "sha256": "c3ff4baaac4743e6452f00384e79d966f310a63d2ff8a9232cd2a9932ac4a555",
-    "counts": {
-      "bt-control-detour": 1
-    }
-  },
-  "web/features/buy-now/order-detail.tsx": {
-    "sha256": "35f18de79ee2ab80825503ea5916ab2c104037467439d8af6287947160f403ab",
-    "counts": {
-      "bt-control-detour": 1
-    }
-  },
-  "web/features/cancellations/page.tsx": {
-    "sha256": "e52f2ab3d739078acd5230546c649ffac44c8fcb2416d0864708e612602e548e",
-    "counts": {
-      "bt-control-detour": 1
-    }
-  },
-  "web/features/cleaning/business-card.tsx": {
-    "sha256": "7945dbf417f68ffa8dfb7daf40fa4429243aa695bb8e3a41afcc93022575bd59",
-    "counts": {
-      "bt-control-detour": 1
-    }
-  },
-  "web/features/discovery/compare.tsx": {
-    "sha256": "7129a44a4915b8efce5d30718933652c7095fab5a3d95a882a35f033a81c9c7a",
-    "counts": {
-      "bt-style-opaque": 1
-    }
-  },
-  "web/features/discovery/search-view.tsx": {
-    "sha256": "455d7f96bce6464986ec7f06036c2babc37ba1e9afb859ebdd250acf665b709a",
-    "counts": {
-      "bt-style-opaque": 2
-    }
-  },
-  "web/features/discovery/styles.css": {
-    "sha256": "4e56656950a13ea644b640fbecc3ba7287ad122f374fd30cd03e60c4c392a9d5",
-    "counts": {
-      "bt-stack-escape": 2
-    }
-  },
   "web/features/identity/styles.css": {
     "sha256": "eeec448c26d567bba7d8252f8d2c77d3ec3458074c4ae16f80de84c4ebc5246c",
     "counts": {
       "bt-focus-lost": 1
-    }
-  },
-  "web/features/job-changes/changes.tsx": {
-    "sha256": "ad4c5bb0786f5a2cef143c68bbb5151ead58d85e5d15c433346b2a76b93ab8f2",
-    "counts": {
-      "bt-control-detour": 1
-    }
-  },
-  "web/features/listing-editor/components.tsx": {
-    "sha256": "7da32968b6e2f24787811926246d0201fd0317ab3794429315dbc4fe1683bfac",
-    "counts": {
-      "bt-style-opaque": 1
     }
   },
   "web/features/live-bids/live-auction.tsx": {

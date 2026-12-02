@@ -52,6 +52,20 @@ async function workerInCharge(page: Page) {
     if (!workers.controller) await new Promise<void>((resolve) => workers.addEventListener('controllerchange', () => resolve(), { once: true }));
   });
 }
+/**
+ * Waits until the worker holds every piece of the site's own code the page asked it for. The worker keeps that code as
+ * it passes through, a moment after handing it over. A wait for a quiet network is no stand-in: a request the page
+ * before started as it was left can stay open forever, so the network never reads as quiet.
+ */
+async function codeHeld(page: Page) {
+  await expect.poll(() => page.evaluate(async () => {
+    const asked = performance.getEntriesByType('resource')
+      .filter((entry) => (entry as PerformanceResourceTiming).workerStart > 0 && new URL(entry.name).pathname.startsWith('/_next/static/'))
+      .map((entry) => entry.name);
+    const held = await Promise.all(asked.map((url) => caches.match(url)));
+    return held.filter((response) => !response).length;
+  }), { message: 'the worker holds the code the page asked it for' }).toBe(0);
+}
 const fetchedAhead = (page: Page, path: string) => page.waitForResponse((response) => !!response.request().headers()['next-router-prefetch'] && new URL(response.url()).pathname === path, { timeout: 15_000 });
 /**
  * Opens a page and holds one watch page linked from it. A watch page is a page per watch: the app may ask for it as
@@ -135,12 +149,12 @@ async function holdWatchFromList(page: Page, locale: 'en' | 'ar') {
   await workerInCharge(page);
   await page.goto(`/${locale}/watches/${uuid(2)}`);
   await expect(page.locator('.checkout-slot').getByRole('link', { name: WORDS[locale].buyNow }), 'a watch page with its own blocks opened first').toBeVisible({ timeout: 15_000 });
-  await page.waitForLoadState('networkidle');
+  await codeHeld(page);
   return holdWatchPage(page, `/${locale}/watches/${uuid(1)}`, async () => {
     await page.goto(`/${locale}/watches`);
     await workerInCharge(page);
     await expect(page.locator(`${cards} .discovery-listing-seller`, { hasText: SELLER })).toHaveCount(3, { timeout: 15_000 });
-    await page.waitForLoadState('networkidle');
+    await codeHeld(page);
     return page.locator(cards).filter({ hasText: 'Steel diver 1' }).getByRole('link').first();
   });
 }
@@ -156,7 +170,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.goto(`/${locale}/help`);
       await workerInCharge(page);
       await pageAhead;
-      await page.waitForLoadState('networkidle');
+      await codeHeld(page);
       // A pointer resting on the link asks for the list ahead, so the list is held but no card has asked for its seller.
       const link = page.getByRole('link', { name: WORDS[locale].watches, exact: true }).filter({ visible: true }).first();
       await link.hover();
@@ -226,7 +240,7 @@ for (const locale of ['en', 'ar'] as const) {
         await workerInCharge(page);
         // Each card asks for its own record, so the watch itself is held; its similar watches are a separate list.
         await expect(page.locator(`${cards} .discovery-listing-seller`, { hasText: SELLER })).toHaveCount(3, { timeout: 15_000 });
-        await page.waitForLoadState('networkidle');
+        await codeHeld(page);
         return page.locator(cards).filter({ hasText: 'Steel diver 1' }).getByRole('link').first();
       });
 

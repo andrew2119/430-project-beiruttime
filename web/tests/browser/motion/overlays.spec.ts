@@ -43,24 +43,36 @@ async function openSheet(page: Page, section: string) {
   const panel = openPanel(page);
   await expect(panel).toBeVisible();
   await settled(panel);
-  // The touch handling loads on its own after the first open.
-  await page.waitForTimeout(400);
+  await touchReady(panel);
   return panel;
 }
 
-type Point = { x: number; y: number };
-const touch = (cdp: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', point?: Point) =>
-  cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point.x, y: point.y, id: 1 }] : [] });
+/** The touch handling loads on its own after a panel first shows; the panel says when it is in place. */
+const touchReady = (panel: Locator) => expect(panel).toHaveAttribute('data-bt-drag-ready', '');
+/** A released panel has come back once its return has finished and the drag's own translate is gone;
+ * the translate reads zero from the moment the return starts, so it cannot tell on its own. */
+const cameBack = (panel: Locator) => expect.poll(() => panel.evaluate(node =>
+  !(node as HTMLElement).style.translate && node.getAnimations().every(animation => animation.playState !== 'running'))).toBe(true);
 
-/** Drags from `from` by (dx, dy) in `steps` moves, `pause` ms apart; then holds still for `hold` ms. */
+type Point = { x: number; y: number };
+/** One touch event; `at` (ms since the epoch) is the time the page reads on it, otherwise the time it arrives. */
+const touch = (cdp: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', point?: Point, at?: number) =>
+  cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point.x, y: point.y, id: 1 }] : [], ...(at === undefined ? {} : { timestamp: at / 1000 }) });
+
+/**
+ * Drags from `from` by (dx, dy) in `steps` moves, `pause` ms apart; then holds still for `hold` ms.
+ * Each event carries the time it stands for, at least 8 ms apart, so the release speed the sheet
+ * reads is the gesture's own and not how long the test machine took to deliver each event.
+ */
 async function drag(page: Page, cdp: CDPSession, from: Point, dx: number, dy: number, { steps = 10, pause = 16, hold = 0, release = true } = {}) {
-  await touch(cdp, 'touchStart', from);
+  const begin = Date.now(), gap = Math.max(pause, 8);
+  await touch(cdp, 'touchStart', from, begin);
   for (let step = 1; step <= steps; step++) {
-    await touch(cdp, 'touchMove', { x: from.x + (dx * step) / steps, y: from.y + (dy * step) / steps });
+    await touch(cdp, 'touchMove', { x: from.x + (dx * step) / steps, y: from.y + (dy * step) / steps }, begin + step * gap);
     if (pause) await page.waitForTimeout(pause);
   }
   if (hold) await page.waitForTimeout(hold);
-  if (release) await touch(cdp, 'touchEnd');
+  if (release) await touch(cdp, 'touchEnd', undefined, begin + steps * gap + Math.max(hold, 8));
 }
 
 /** The panel's drag offset along x and y, read from the translate the drag writes. */
@@ -190,7 +202,7 @@ test.describe('on a phone', () => {
     // Held still, then let go: short and slow, so it returns.
     await page.waitForTimeout(200);
     await touch(cdp, 'touchEnd');
-    await expect.poll(() => offset(panel)).toEqual({ x: 0, y: 0 });
+    await cameBack(panel);
     await expect(panel).toHaveAttribute('data-state', 'open');
     await context.close();
   });
@@ -228,7 +240,7 @@ test.describe('on a phone', () => {
     expect(long).toBeGreaterThan(short);
     expect(long - short).toBeLessThan(short);
     await touch(cdp, 'touchEnd');
-    await expect.poll(() => offset(panel)).toEqual({ x: 0, y: 0 });
+    await cameBack(panel);
     await expect(panel).toHaveAttribute('data-state', 'open');
     await context.close();
   });
@@ -274,7 +286,7 @@ test.describe('on a phone', () => {
     const nested = page.locator('.bt-surface-panel[data-state="open"]:not([data-form])');
     await expect(nested).toBeVisible();
     await settled(nested);
-    await page.waitForTimeout(200);
+    await touchReady(nested);
     const from = await titlePoint(nested);
     await drag(page, cdp, from, 0, 60, { release: false });
     expect((await offset(nested)).y).toBeCloseTo(60, 0);
@@ -283,9 +295,10 @@ test.describe('on a phone', () => {
     // Held still before letting go, so the release is not a flick and the window comes back.
     await page.waitForTimeout(200);
     await touch(cdp, 'touchEnd');
-    await expect.poll(() => offset(nested)).toEqual({ x: 0, y: 0 });
+    // Fully home before the next drag, so that drag starts on the window and not where it was passing through.
+    await cameBack(nested);
     const size = (await nested.boundingBox())!.height;
-    await drag(page, cdp, from, 0, size * 0.4, { steps: 14, hold: 200 });
+    await drag(page, cdp, await titlePoint(nested), 0, size * 0.4, { steps: 14, hold: 200 });
     await expect(nested).toHaveCount(0);
     await expect(sheet).toHaveAttribute('data-state', 'open');
     expect(await offset(sheet)).toEqual({ x: 0, y: 0 });

@@ -60,8 +60,11 @@ export function DialogTrigger({children, label, asChild = false}: {children:Reac
     onPointerDown={event=>{state.mark('pointer'); markMotionInput(event.currentTarget,'pointer');}}
     onKeyDown={event=>{state.mark('keyboard'); markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Trigger>;
 }
-export function DialogClose({children, label}: {children:ReactNode; label?:string}) {
+export function DialogClose({children, label, asChild = false}: {children:ReactNode; label?:string; asChild?:boolean}) {
   const state = useSurface();
+  if (asChild) return <Primitive.Close asChild
+    onPointerDown={event=>{state.mark('pointer'); markMotionInput(event.currentTarget,'pointer');}}
+    onKeyDown={event=>{state.mark('keyboard'); markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Close>;
   return <Primitive.Close type="button" aria-label={label} className="bt-button bt-pressable" data-variant="outline"
     onPointerDown={event=>{state.mark('pointer'); markMotionInput(event.currentTarget,'pointer');}}
     onKeyDown={event=>{state.mark('keyboard'); markMotionInput(event.currentTarget,'keyboard');}}>{children}</Primitive.Close>;
