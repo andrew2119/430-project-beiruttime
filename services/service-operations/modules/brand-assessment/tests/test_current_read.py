@@ -192,9 +192,10 @@ async def test_catalog_and_pricing_read_the_current_assessment_by_its_id(live):
             'approval_assignment_current': True, 'assignment_current': True, 'assignment_revision': 1,
             'capability_revision': 1, 'buyer_id': BUYER, 'watch_id': WATCH, 'currency': 'USD',
             'technical_summary': 'Rotor engraving limited to 20 characters.'}
-        assert [(line['label'], line['kind'], line['mandatory'], line['part_reference']) for line in body['lines']] == [
-            ('Sapphire caseback', 'part', True, None), ('Engraved rotor', 'part', True, None),
-            ('Workshop labor', 'labor', True, None)]
+        assert [(line['label'], line['kind'], line['mandatory'], line['part_reference'], line['builtin_key'])
+                for line in body['lines']] == [
+            ('Sapphire caseback', 'part', True, None, None), ('Engraved rotor', 'part', True, None, None),
+            ('Workshop labor', 'labor', True, None, 'workshop_labor')]
         assert body['line_ids'] == [line['id'] for line in body['lines']] == line_ids
         assert len(set(line_ids)) == 3 and all(UUID(line_id).version == 5 for line_id in line_ids)
     replacement = await assess(client, 'operation-3', 2)

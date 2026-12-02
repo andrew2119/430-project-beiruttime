@@ -16,8 +16,7 @@ import ar from '../../../features/pricing/quote-ar.json';
 const api='/api/web/v1';
 const BUYER='4d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d',SHOP='8192a3b4-c5d6-4e7f-8091-a2b3c4d5e6f7';
 const QUOTE='a3b4c5d6-e7f8-4091-a2b3-c4d5e6f70819',SOURCE='b4c5d6e7-f809-41a2-b3c4-d5e6f708192a',ASSESSMENT='c5d6e7f8-091a-42b3-84d5-e6f708192a3b',LINE='d6e7f809-1a2b-43c4-95e6-f708192a3b4c';
-// The id the assessment service gives its own labour line: uuid5(assessment id, 'labor').
-const LABOR_LINE='ffcd8b52-df70-533a-9b5c-21629b5804de';
+const LABOR_LINE='e6f70819-2a3b-4c4d-8e5f-6a7b8c9d0e1f';
 const copy={en,ar} as const;
 // The sentences this round adds, written out here so a changed catalog cannot move the expectation.
 const confirm={en:'Accepted. Your acceptance of these exact lines and terms is saved.',ar:'تم القبول. حُفظ قبولك لهذه البنود والشروط بدقتها.'} as const;
@@ -86,7 +85,7 @@ for(const locale of ['en','ar'] as const)for(const [width,height] of [[1440,900]
     const request=route.request(),address=new URL(request.url()),key=`${request.method()} ${address.pathname}`;
     const json=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
     if(key===`POST ${api}/identity/v1/accounts/refresh`)return json(session([SHOP]));
-    if(key===`GET ${api}/pricing/v1/brand-quotes/context`)return json({source_id:SOURCE,source_revision:1,assessment_id:ASSESSMENT,assessment_revision:1,currency:'USD',diagnosis:'The crystal is cracked.',lines:[{id:LABOR_LINE,label:'Workshop labor',kind:'labor',mandatory:true,part_reference:null}],current_quote:null});
+    if(key===`GET ${api}/pricing/v1/brand-quotes/context`)return json({source_id:SOURCE,source_revision:1,assessment_id:ASSESSMENT,assessment_revision:1,currency:'USD',diagnosis:'The crystal is cracked.',lines:[{id:LABOR_LINE,label:'Workshop labor',kind:'labor',mandatory:true,part_reference:null,builtin_key:'workshop_labor'}],current_quote:null});
     if(key===`GET ${api}/pricing/v1/brand-quotes`)return json({items:[],unavailable:[],total:0,page:1,page_size:10});
     if(key===`GET ${api}/pricing/v1/brand-quotes/chosen-customers`)return json({items:[],total:0,page:1,page_size:10});
     if(key===`POST ${api}/pricing/v1/brand-quotes`)return json({quote:quote(reply)});
@@ -114,7 +113,7 @@ for(const locale of ['en','ar'] as const)for(const [width,height] of [[1440,900]
  }
 }
 
-// A labour line a person typed (any other id) shows exactly as typed, even when its words match the built-in one.
+// A labour line a person typed (no builtin_key) shows exactly as typed, even when its words match the built-in one.
 test('step 30: a typed labour line keeps its own words in Arabic',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.clock.setFixedTime(new Date('2026-12-02T10:00:00Z'));
@@ -122,7 +121,7 @@ test('step 30: a typed labour line keeps its own words in Arabic',async({page})=
   const request=route.request(),key=`${request.method()} ${new URL(request.url()).pathname}`;
   const json=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
   if(key===`POST ${api}/identity/v1/accounts/refresh`)return json(session([SHOP]));
-  if(key===`GET ${api}/pricing/v1/brand-quotes/context`)return json({source_id:SOURCE,source_revision:1,assessment_id:ASSESSMENT,assessment_revision:1,currency:'USD',diagnosis:'The crystal is cracked.',lines:[{id:LINE,label:'Workshop labor',kind:'labor',mandatory:true,part_reference:null}],current_quote:null});
+  if(key===`GET ${api}/pricing/v1/brand-quotes/context`)return json({source_id:SOURCE,source_revision:1,assessment_id:ASSESSMENT,assessment_revision:1,currency:'USD',diagnosis:'The crystal is cracked.',lines:[{id:LINE,label:'Workshop labor',kind:'labor',mandatory:true,part_reference:null,builtin_key:null}],current_quote:null});
   if(key===`GET ${api}/pricing/v1/brand-quotes`)return json({items:[],unavailable:[],total:0,page:1,page_size:10});
   if(key===`GET ${api}/pricing/v1/brand-quotes/chosen-customers`)return json({items:[],total:0,page:1,page_size:10});
   return json(unavailable,503);
