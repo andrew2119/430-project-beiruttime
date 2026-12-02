@@ -10,7 +10,6 @@ import {expect,test,type Page} from '@playwright/test';
 const api='/api/web/v1';
 const BRAND='3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a',BRAND_ORG='2b1a0f9e-8d7c-4b6a-9f5e-4d3c2b1a0f9e';
 const STAFF='6c1e4d2f-3b5a-4c7d-9e8f-1a2b3c4d5e6f',BUYER='0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e';
-const P1='11111111-1111-4111-8111-111111111111';
 const REQUEST='4f1a2f5f-f8ed-41e2-b38d-b0896ce91513',WATCH='b05dce85-b8c7-49ff-8b64-ca01b9c8a088',DRAFT='3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b';
 const words={
  en:{approve:'Approve current scope',reason:'Decision reason',approved:'Approved scope - execution authority still required',reload:'Refresh',prerequisitesUnavailable:'Current approval prerequisites could not be checked. Retry current facts.',notReady:'A current feasible assessment, buyer-accepted quote and independent eligibility grant are required.',error:'Current facts are unavailable. No decision is confirmed.'},
