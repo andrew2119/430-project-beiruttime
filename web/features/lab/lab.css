@@ -91,6 +91,27 @@
   :where(.lab-step[data-state="now"] .lab-step-number, .lab-dots li[data-state="now"]) { background: var(--lab-ink); color: var(--lab-ground); box-shadow: none; }
   :where(.lab-step[data-state="done"] .lab-step-number, .lab-dots li[data-state="done"]) { background: var(--bt-status-green); color: var(--bt-primary-foreground); box-shadow: none; }
   :where(.lab-dots) { display: none; flex-wrap: wrap; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
+  /* One-tab presenter mode: the banner, a big Next and Back, and the chapter-grouped step list. */
+  :where(.lab-presenter) { --lab-panel-size: 26rem; }
+  :where(.lab-presenter h3) { margin: 0; font-size: var(--bt-text-body); font-weight: var(--bt-weight-strong); line-height: var(--bt-leading-body); }
+  :where(.lab-presenter-step, .lab-presenter-start) { display: grid; gap: var(--bt-space-2); }
+  :where(.lab-now) { margin: 0; font-size: var(--bt-text-body); font-weight: var(--bt-weight-strong); line-height: var(--bt-leading-body); }
+  :where(.lab-chapter) { display: grid; gap: var(--bt-space-1); padding-block-end: var(--bt-space-2); border-block-end: var(--bt-border-width) solid var(--lab-edge); }
+  :where(.lab-chapter-title) { font-size: var(--bt-text-caption); font-weight: var(--bt-weight-strong); }
+  :where(.lab-frame) { display: grid; gap: var(--bt-space-1); margin: 0; padding-inline-start: var(--bt-space-4); font-size: var(--bt-text-caption); line-height: var(--bt-leading-body); }
+  :where(.lab-chapters) { display: grid; gap: var(--bt-space-2); margin: 0; padding-inline-start: var(--bt-space-5); font-size: var(--bt-text-caption); }
+  :where(.lab-chapters li) { display: grid; gap: var(--bt-space-1); }
+  :where(.lab-presenter-moves) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--bt-space-2); }
+  :where(.lab-presenter-moves > span) { display: grid; }
+  :where(.lab-presenter-moves .lab-big) { inline-size: 100%; min-block-size: var(--bt-space-8); font-size: var(--bt-text-body); }
+  :where(.lab-presenter svg) { flex: none; }
+  :where([dir="rtl"] .lab-presenter-moves svg) { transform: scaleX(-1); }
+  :where(.lab-presenter-toggle) { justify-self: start; }
+  :where(.lab-presenter-list) { display: grid; gap: var(--bt-space-3); }
+  :where(.lab-presenter-chapter) { display: grid; gap: var(--bt-space-1); }
+  :where(.lab-presenter-chapter ol) { display: grid; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
+  :where(.lab-jump) { inline-size: 100%; justify-content: flex-start; gap: var(--bt-space-2); text-align: start; }
+  :where(li[data-state="done"] .lab-jump .lab-step-number) { background: var(--bt-status-green); color: var(--bt-primary-foreground); box-shadow: none; }
   :where(.lab-visually-hidden) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* On a phone the launch row sits above the page's top bar, in room the frame gives up. The open
@@ -113,6 +134,7 @@
        so the strip stays slim. */
     .lab-bar-row .bt-segmented { inline-size: auto; }
     :where(.lab-panel) { flex: none; align-self: stretch; inline-size: auto; block-size: var(--lab-sheet-size); padding: var(--bt-space-3); }
+    :where(.lab-panel.lab-presenter) { block-size: auto; max-block-size: 70dvh; }
     :where(.lab-dots) { display: flex; }
     :where(.lab-dots li) { inline-size: var(--bt-space-5); block-size: var(--bt-space-5); }
     /* The step whose button was pressed last stays, so its line can still be read. */

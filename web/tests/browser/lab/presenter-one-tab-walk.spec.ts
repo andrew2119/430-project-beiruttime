@@ -75,8 +75,8 @@ async function expectAt(page:Page,locale:'en'|'ar',bySlot:Map<string,string>,ind
  if(step.sample!==guest)await expect.poll(()=>slotRole(page,bySlot),{message:`step ${index+1} is signed in as its person`,timeout:20_000}).toBe(step.sample.role);
  await expect(page.getByText(TOO_MANY[locale])).toHaveCount(0);
 }
-const next=(page:Page)=>panel(page).locator('[data-presenter-next]');
-const back=(page:Page)=>panel(page).locator('[data-presenter-back]');
+const next=(page:Page)=>panel(page).locator('[data-presenter-next] button');
+const back=(page:Page)=>panel(page).locator('[data-presenter-back] button');
 
 for(const locale of ['en','ar'] as const){
  test(`the whole story walks in one tab, with Back and a jump, never signing a person in twice, in ${locale}`,async({page,context})=>{
@@ -107,8 +107,8 @@ for(const locale of ['en','ar'] as const){
   await page.keyboard.press('ArrowLeft');await expectAt(page,locale,bySlot,early-3);
   // A jump from the step list to a step far ahead, signing in as that step's person.
   const target=Math.floor(total*0.7);
-  await panel(page).locator('[data-presenter-steps-toggle]').click();
-  await panel(page).locator(`[data-presenter-jump="${tourSteps[target]!.id}"]`).click();
+  await panel(page).locator('[data-presenter-steps-toggle] button').click();
+  await panel(page).locator(`[data-presenter-jump="${tourSteps[target]!.id}"] button`).click();
   await expectAt(page,locale,bySlot,target);
   // A reload resumes at the same step.
   await page.reload();
@@ -116,11 +116,11 @@ for(const locale of ['en','ar'] as const){
   // Forward to the end of the story.
   for(let index=target+1;index<total;index++){await next(page).click();await expectAt(page,locale,bySlot,index);}
   // Back to the very first step and a jump to the middle: every swap reuses a person's session.
-  await panel(page).locator('[data-presenter-steps-toggle]').click();
-  await panel(page).locator(`[data-presenter-jump="${tourSteps[0]!.id}"]`).click();
+  await panel(page).locator('[data-presenter-steps-toggle] button').click();
+  await panel(page).locator(`[data-presenter-jump="${tourSteps[0]!.id}"] button`).click();
   await expectAt(page,locale,bySlot,0);
-  await panel(page).locator('[data-presenter-steps-toggle]').click();
-  await panel(page).locator(`[data-presenter-jump="${tourSteps[Math.floor(total/2)]!.id}"]`).click();
+  await panel(page).locator('[data-presenter-steps-toggle] button').click();
+  await panel(page).locator(`[data-presenter-jump="${tourSteps[Math.floor(total/2)]!.id}"] button`).click();
   await expectAt(page,locale,bySlot,Math.floor(total/2));
   expect(refused,'no person was ever signed in a second time').toEqual([]);
   expect([...entered.keys()].sort(),'each person signed in once').toEqual([...new Set(tourSteps.flatMap(step=>step.sample===guest?[]:[`${step.sample.set}:${step.sample.role}`]))].sort());

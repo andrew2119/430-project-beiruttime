@@ -11,8 +11,9 @@ const progressName = 'bt-lab-progress';
 /** Same-tab writes do not fire the storage event, so the store sends its own. */
 const changed = 'bt:lab-progress';
 
-export type Progress = { done: readonly string[]; hidden: boolean; order: string | null; opened: string | null };
-const blank: Progress = { done: [], hidden: false, order: null, opened: null };
+/** `at` is the presenter's own place in the story (the index of the step it stands at), or null before it starts. */
+export type Progress = { done: readonly string[]; hidden: boolean; order: string | null; opened: string | null; at: number | null };
+const blank: Progress = { done: [], hidden: false, order: null, opened: null, at: null };
 const orderId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function parse(raw: string | null): Progress {
@@ -22,7 +23,8 @@ function parse(raw: string | null): Progress {
     const done = Array.isArray(value.done) ? value.done.filter((id): id is string => typeof id === 'string') : [];
     const order = typeof value.order === 'string' && orderId.test(value.order) ? value.order : null;
     const opened = typeof value.opened === 'string' ? value.opened : null;
-    return { done, hidden: value.hidden === true, order, opened };
+    const at = typeof value.at === 'number' && Number.isInteger(value.at) && value.at >= 0 ? value.at : null;
+    return { done, hidden: value.hidden === true, order, opened, at };
   } catch {
     return blank;
   }
@@ -64,9 +66,10 @@ export function currentStep(steps: readonly LabStep[], progress: Progress): LabS
 
 /** Ticks one step done. Steps tick in order, so only the current step can tick. A step that
  * keeps its order passes the order's id along, and the tour keeps it. */
-export function tick(steps: readonly LabStep[], id: string, order?: string | null) {
+export function tick(steps: readonly LabStep[], id: string, order?: string | null, anywhere = false) {
   const progress = read();
-  if (currentStep(steps, progress)?.id !== id) return;
+  // The presenter stands at a step of its own choosing, so it may tick that step out of order.
+  if (anywhere ? progress.done.includes(id) : currentStep(steps, progress)?.id !== id) return;
   const kept = order && orderId.test(order) ? order : progress.order;
   write({ ...progress, done: [...progress.done, id], order: kept });
 }
@@ -88,6 +91,11 @@ export function stepPath(step: Pick<LabStep, 'path' | 'tourOrder'>, progress: Pr
 /** Starts the tour again from step one, with the panel open. */
 export function restart() {
   write(blank);
+}
+
+/** The presenter stands at this step (or at none, before it starts). */
+export function setAt(at: number | null) {
+  write({ ...read(), at });
 }
 
 /** Opens or closes the "How to try it" panel in every tab. */
