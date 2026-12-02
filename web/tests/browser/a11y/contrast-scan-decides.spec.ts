@@ -22,9 +22,9 @@ for (const route of PAGE_ROUTES) for (const locale of LOCALES) for (const theme 
     await openRoute(page, locale, route);
     await page.evaluate(() => document.fonts.ready);
     // A page's arrival fade starts when the page hydrates, not when it is served, so a scan taken
-    // before that finds nothing drawing and then reads the text mid-fade. The page marks the document
-    // root once its answer has arrived, in the same step that starts the fade.
-    if (await page.locator('[data-page-answer]').count()) await page.waitForSelector('html[data-bt-arrived]', { state: 'attached', timeout: 15_000 });
+    // before that finds nothing drawing and then reads the text mid-fade. An answer wrapped in the arrival
+    // fade marks the document root once it has arrived, in the same step that starts the fade.
+    if (await page.locator('.bt-arrive[data-page-answer]').count()) await page.waitForSelector('html[data-bt-arrived]', { state: 'attached', timeout: 15_000 });
     // Scan the page at rest, as a person reads it: once its loading placeholders are gone
     // and nothing is still drawing in, since text mid-way through a fade or a colour change
     // reads as low contrast. Endless pulses and scroll-linked effects never finish, so they
