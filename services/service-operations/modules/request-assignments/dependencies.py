@@ -1,4 +1,5 @@
 """The selected brand's principal, signed calls to Catalog and Identity, and the peers' current answers."""
+import asyncio
 import logging
 import os
 import time
@@ -32,6 +33,20 @@ def clients(app):
 log = logging.getLogger('request_assignments')
 
 
+async def shared(app, key, call):
+    """Identical reads in flight together share one call to the peer, so a page that opens many cards
+    at once asks once for what is the same question. Nothing is kept after the answer and nothing is
+    retried: a caller that arrives later asks again."""
+    flights = getattr(app.state, 'l17_assignment_flights', None)
+    if flights is None:
+        flights = app.state.l17_assignment_flights = {}
+    flight = flights.get(key)
+    if flight is None:
+        flight = flights[key] = asyncio.ensure_future(call())
+        flight.add_done_callback(lambda _: flights.pop(key, None))
+    return await asyncio.shield(flight)
+
+
 def unavailable(response=None, peer=None):
     """The one 503, now saying which peer turned the call away and why (a closed word, never a body)."""
     if peer is None:
@@ -58,9 +73,9 @@ async def staff(request: Request):
         selected = UUID(selected)
     except ValueError:
         raise HTTPException(422) from None
-    response = await clients(request.app)['identity'].request(
+    response = await shared(request.app, ('identity', token, selected), lambda: clients(request.app)['identity'].request(
         'GET', f'/internal/v1/principal?organization_id={selected}',
-        headers={'Authorization': 'Bearer ' + token, 'X-Request-ID': request.state.request_id})
+        headers={'Authorization': 'Bearer ' + token, 'X-Request-ID': request.state.request_id}))
     if isinstance(response, Unavailable) or response.status_code >= 500:
         raise unavailable(response, 'identity')
     if response.status_code == 401:
@@ -89,7 +104,8 @@ def service_headers(request, audience):
 
 
 async def read(request, peer, path):
-    response = await clients(request.app)[peer].request('GET', path, headers=service_headers(request, peer))
+    headers = service_headers(request, peer)
+    response = await shared(request.app, (peer, path), lambda: clients(request.app)[peer].request('GET', path, headers=headers))
     if isinstance(response, Unavailable) or response.status_code >= 500 or response.status_code in (401, 403):
         # 401 or 403 here means this service's own credential is refused: an outage, not the caller's denial.
         raise unavailable(response, peer)
