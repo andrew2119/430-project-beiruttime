@@ -99,7 +99,10 @@ export function WorkForm({ fingerprint, organization, canWrite = false, initialJ
   const [status, setStatus] = useState(''); const [busy, setBusy] = useState(false);
     const context = usePageRead(selected ? workRead(fingerprint,organization,selected) : null);
   const jobs = useWorkJobs(fingerprint, organization);
-  const agreed = usePageRead(context.data?.quote_id ? agreedLinesRead(fingerprint,organization,context.data.quote_id) : null);
+  // The job list already says which kind of job this is, which says which desk holds its price.
+  const jobKind = jobs.page.data?.items.find(job => job.id === selected)?.order_kind;
+  // It waits for the list so the first ask goes to the right desk; a list that failed leaves the kind unknown.
+  const agreed = usePageRead(context.data?.quote_id && !jobs.page.isPending ? agreedLinesRead(fingerprint,organization,context.data.quote_id,jobKind) : null);
 
   const [offset,setOffset] = useState(0);
   const history = usePageRead(selected ? historyRead(fingerprint,organization,selected,offset) : null);
