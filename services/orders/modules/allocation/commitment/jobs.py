@@ -35,6 +35,12 @@ async def allocate_job(pool, binding: JobBinding, *, request_id, authority):
         prepare = getattr(authority, "prepare", None)
         if prepare:
             await prepare(tx, binding)
+        if binding.order_kind == "customization_job" and await tx.fetchval(
+            """SELECT 1 FROM l20_consent_withdrawals WHERE buyer_id=$1 AND request_id=$2 AND request_revision=$3""",
+            binding.buyer_id, binding.request_id, binding.request_revision,
+        ):
+            # The buyer withdrew consent for this exact request revision; only a new revision with fresh consent lifts it.
+            raise PublicError("consent_withdrawn", "The buyer withdrew consent for this request. Ask for a new request revision. سحب المشتري موافقته على هذا الطلب. اطلب مراجعة جديدة للطلب.", status=409)
         watch = await lock_watch(tx, binding.watch_id)
         if watch["revision"] != binding.expected_revision:
             return {"status": "denied", "code": "stale_revision", "message_en": "Reload the current watch.", "message_ar": "أعد تحميل الساعة الحالية.", "payment_authority": False}
