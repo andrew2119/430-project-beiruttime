@@ -81,7 +81,7 @@ async def test_receipt_only_events_are_acknowledged_once_and_change_nothing(data
 
 @pytest.mark.asyncio
 async def test_a_withdrawal_request_is_not_a_receipt_only_type(database_access):
-    # Catalog has a duty on it (fence, then acknowledge), so it never joins the list above.
+    # Catalog has a duty on it (fence, then acknowledge), so it never joins the list above: the fence handler judges it.
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public = key.public_key().public_bytes(serialization.Encoding.PEM,
                                            serialization.PublicFormat.SubjectPublicKeyInfo).decode()
@@ -95,9 +95,13 @@ async def test_a_withdrawal_request_is_not_a_receipt_only_type(database_access):
         token = jwt.encode({'sub': 'eligibility', 'type': 'service', 'iss': settings.auth_issuer,
                             'aud': 'catalog', 'iat': now, 'exp': now + 60}, key, algorithm='RS256')
         event = envelope('eligibility.consent-withdrawal-requested.v1', 'eligibility')
-        for path in (EVENTS, AUCTION_EVENTS):
-            answer = await client.post(path, json=event, headers={'Authorization': 'Bearer ' + token})
-            assert answer.status_code in (403, 404)
+        headers = {'Authorization': 'Bearer ' + token}
+        # The shared route has the real fence handler for it, so an empty request is judged, never just acknowledged.
+        answer = await client.post(EVENTS, json=event, headers=headers)
+        assert answer.status_code == 422
+        # Auction's route takes only Auction's two snapshots.
+        answer = await client.post(AUCTION_EVENTS, json=event, headers=headers)
+        assert answer.status_code in (403, 404)
         assert await pool.fetchval('SELECT count(*) FROM inbox WHERE event_id=$1::uuid', event['id']) == 0
     finally:
         await client.aclose()
