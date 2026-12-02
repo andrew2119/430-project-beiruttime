@@ -24,8 +24,8 @@ def address(name):
 
 def clients(app):
     if not hasattr(app.state, 'l17_assignment_clients'):
-        app.state.l17_assignment_clients = {name: DependencyClient(name, address(name), timeout=1.2, concurrency=4,
-                                            queue_limit=32, queue_wait=0.5)
+        app.state.l17_assignment_clients = {name: DependencyClient(name, address(name), timeout=2.5, concurrency=4,
+                                            queue_limit=64, queue_wait=1.0)
                                             for name in ('identity', 'catalog')}
     return app.state.l17_assignment_clients
 

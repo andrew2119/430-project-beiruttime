@@ -235,20 +235,43 @@ async def test_stale_or_unlinked_requests_are_refused_before_anything_is_kept(br
     assert await app.state.pool.fetchval('SELECT count(*) FROM l17_request_assignments') == 0
 
 
-@pytest_asyncio.fixture
-async def crowded(database_access, monkeypatch):
+class Listed(World):
+    """A brand's page of many different requests, each with its own Catalog record and bindings."""
+
+    def __init__(self, public, count):
+        super().__init__(public)
+        self.listed = {}
+        for _ in range(count):
+            rid = uuid4()
+            self.listed[str(rid)] = (
+                {**self.request, 'id': str(rid)},
+                {**self.binding, 'request_id': str(rid), 'watch_id': str(uuid4())})
+
+    def catalog(self, request):
+        if not self.service(request, 'catalog'):
+            return httpx.Response(401)
+        base = '/internal/v2/customization-requests/'
+        rest = request.url.path.removeprefix(base)
+        rid, _, tail = rest.partition('/')
+        if not request.url.path.startswith(base) or rid not in self.listed or tail not in ('', 'bindings'):
+            return httpx.Response(404)
+        row, binding = self.listed[rid]
+        return httpx.Response(200, json=binding if tail else row)
+
+
+async def crowd(database_access, monkeypatch, delays, make):
     """The service as deployed: its own clients, with the same limits, whose peers answer after a short delay."""
     await db.migrate(database_access.owner_url, MODULES)
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     monkeypatch.setenv('BT_SERVICE_AUTH_PRIVATE_KEY', key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode())
-    world = World(key.public_key().public_bytes(
+    world = make(key.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode())
     handlers = {'identity': world.identity, 'catalog': world.catalog}
 
     def peer(name):
         async def answer(request):
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(delays[name])
             return handlers[name](request)
         return httpx.MockTransport(answer)
 
@@ -273,6 +296,19 @@ async def crowded(database_access, monkeypatch):
     await app.state.pool.close()
 
 
+@pytest_asyncio.fixture
+async def crowded(database_access, monkeypatch):
+    async for shown in crowd(database_access, monkeypatch, {'identity': 0.05, 'catalog': 0.05}, World):
+        yield shown
+
+
+@pytest_asyncio.fixture
+async def listed(database_access, monkeypatch):
+    async for shown in crowd(database_access, monkeypatch, {'identity': 0.05, 'catalog': 0.25},
+                             lambda public: Listed(public, 12)):
+        yield shown
+
+
 @pytest.mark.asyncio
 async def test_the_staff_page_loading_every_request_at_once_gets_every_people_read_answered(crowded):
     """Step 28 of the Lab walk: the page asks for one people read per listed request, together.
@@ -281,4 +317,18 @@ async def test_the_staff_page_loading_every_request_at_once_gets_every_people_re
     four places each peer allows at once; none may be answered 503 only because the others were there."""
     _, client, world = crowded
     answers = await asyncio.gather(*(client.get(path(world), headers=headers('member')) for _ in range(12)))
+    assert [answer.status_code for answer in answers] == [200] * 12, [answer.text for answer in answers if answer.status_code != 200][:1]
+
+
+@pytest.mark.asyncio
+async def test_the_staff_page_of_many_different_requests_gets_every_people_read_answered_when_catalog_is_slower(listed):
+    """Step 28 of the Lab walk: twelve different requests, each needing its own two Catalog reads.
+
+    The reads are not the same question, so none can share a call; twenty-four Catalog calls over four places
+    take longer than the short wait the service allowed, so the last ones were answered 503 (peer catalog,
+    saturated) although Catalog was well."""
+    _, client, world = listed
+    answers = await asyncio.gather(*(
+        client.get(f'/v1/customization-assignments/{rid}?organization_id={world.brand}', headers=headers('member'))
+        for rid in world.listed))
     assert [answer.status_code for answer in answers] == [200] * 12, [answer.text for answer in answers if answer.status_code != 200][:1]
