@@ -223,12 +223,16 @@ function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale:
   const [saveFirst, setSaveFirst] = useState(false);
   // In a fresh story, step 27 lists the run's own buyer's sample draft, so it is asked for once the step opens.
   const asks = step.id === draftStepId && run !== null && (state === 'now' || opened);
-  const ask = (again: boolean) => {
+  const ask = () => {
     if (!run) return;
     void ensureRunDraft(run).then(answer => setSaveFirst(answer === 'later')).catch(() => setSaveFirst(false));
-    if (again) setSaveFirst(false);
   };
-  useEffect(() => { if (asks) ask(false); }, [asks, run?.set]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!asks || !run) return;
+    let current = true;
+    void ensureRunDraft(run).then(answer => { if (current) setSaveFirst(answer === 'later'); }).catch(() => { if (current) setSaveFirst(false); });
+    return () => { current = false; };
+  }, [asks, run]);
   return <li className="lab-step" data-state={state} data-opened={opened ? '' : undefined} aria-current={state === 'now' ? 'step' : undefined}>
     <span className="lab-step-number" aria-hidden="true">{state === 'done' ? <Check/> : number}</span>
     <div className="lab-step-body">
@@ -237,7 +241,7 @@ function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale:
         <p className="lab-line">{step.line[locale]}</p>
         {step.press && <p className="lab-press">{t.press.replace('{button}', step.press[locale])}</p>}
         {step.happening && <p className="lab-happening"><strong>{t.happening}:</strong> {step.happening[locale]}</p>}
-        <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]} onOpen={() => { openStep(step.id); if (asks) ask(true); }}/>
+        <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]} onOpen={() => { openStep(step.id); if (asks) ask(); }}/>
         {asks && saveFirst && <p role="status" className="lab-note">{t.saveDesignFirst}</p>}
       </>}
     </div>

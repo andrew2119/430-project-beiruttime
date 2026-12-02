@@ -13,7 +13,6 @@ import os
 import re
 from fastapi import APIRouter, HTTPException, Request
 from bt_contracts_core.errors import AccessDenied, PublicError
-from bt_runtime import demo_seed
 from service_app import demo_request_draft
 from .dependencies import principal
 
@@ -26,7 +25,7 @@ async def run_request_draft(run: str, request: Request):
     if os.getenv('BT_ENVIRONMENT') != 'demo' or not RUN.fullmatch(run):
         raise HTTPException(404)
     person = await principal(request)
-    if person.actor.subject_id != demo_seed.account(run, 'buyer').id:
+    if person.actor.subject_id != demo_request_draft.buyer_of(run).id:
         raise AccessDenied('This sign-in is not the buyer of this run')
     try:
         return await demo_request_draft.run(request.app.state.pool, run)

@@ -51,6 +51,13 @@ class NoDesign(Refused):
     """The buyer has no saved design a draft can bind yet."""
 
 
+def buyer_of(sample_set: str):
+    """The set's buyer: a fixed set's own, or a story run's, which is derived from its name alone."""
+    if sample_set == SAMPLE_SET:
+        return demo_seed.account(sample_set, 'buyer')
+    return next(item for item in demo_seed.run_accounts(sample_set) if item.role == 'buyer')
+
+
 def draft_id(configuration_id: UUID, revision: int, attempt: int, sample_set: str = SAMPLE_SET) -> UUID:
     """Pinned per set, design, revision and attempt; a sent or retired draft moves the next run to the next attempt."""
     item = f'{configuration_id}:{revision}:{attempt}'
@@ -84,7 +91,7 @@ def answer(value: dict, fresh: UUID, created: bool, retired: list) -> dict:
 
 async def run(pool, sample_set: str = SAMPLE_SET) -> dict:
     """Leave the set's buyer exactly one fresh unsent draft on his current design, and answer it."""
-    buyer, brand = demo_seed.account(sample_set, 'buyer').id, demo_seed.customization_brand().id
+    buyer, brand = buyer_of(sample_set).id, demo_seed.customization_brand().id
     bound = module('L08.request-drafts', 'request-drafts').load('configurations.py:bound')
     async with db.unit_of_work(pool) as tx:
         await tx.execute('SELECT pg_advisory_xact_lock(hashtext($1))', LOCK if sample_set == SAMPLE_SET else f'{LOCK}:{sample_set}')
