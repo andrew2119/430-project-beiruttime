@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { labChapters, labPitch, pressLabels } from './chapters';
+import { labChapters, pressLabels } from './chapters';
 import { tourSteps } from './tour';
 
 /* The chapters group every step exactly once, in tour order, and the button each step names is a
@@ -31,12 +31,11 @@ describe('chapters', () => {
     expect(labChapters.map(chapter => chapter.stepIds.length)).toEqual([3, 2, 9, 2, 4, 6, 7]);
   });
 
-  it('have a title and a why line in both languages, and a one-sentence pitch', () => {
+  it('have a title and a why line in both languages', () => {
     for (const chapter of labChapters) for (const field of [chapter.title, chapter.why]) for (const language of ['en', 'ar'] as const) {
       expect(field[language].trim().length).toBeGreaterThan(3);
       expect(field[language]).not.toContain('—');
     }
-    for (const language of ['en', 'ar'] as const) expect(labPitch[language].trim().length).toBeGreaterThan(20);
   });
 });
 

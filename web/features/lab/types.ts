@@ -38,8 +38,6 @@ export type LabStep = {
   path: string;
   /** Opens the tour's own order instead, once the tour has one, as this business sees it. */
   tourOrder?: { organization: string };
-  /** What you should see on screen after this step (the presenter's panel shows it). */
-  see?: Bilingual;
   /** What to say to the professor: what is happening and why the business needs it. */
   say?: Bilingual;
   /** The exact label of the ONE button to press on the page, as the page shows it in that language.

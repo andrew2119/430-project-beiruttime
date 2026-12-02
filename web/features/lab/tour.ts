@@ -1,6 +1,5 @@
 import { guest, type LabStep, type ReviewItem, type SampleSeat } from './types';
 import { tourIds as id } from './tour-ids';
-import { presenterLines } from './presenter-lines';
 import { pressLabels } from './chapters';
 
 const buyer: SampleSeat = { set: 'demo', role: 'buyer' };
@@ -281,7 +280,7 @@ const baseSteps: readonly LabStep[] = [
 ];
 
 /** The steps with the presenter's `see` and `say` lines added. */
-export const tourSteps: readonly LabStep[] = baseSteps.map(step => ({ ...step, ...presenterLines[step.id], ...(pressLabels[step.id] ? { press: pressLabels[step.id] } : {}) }));
+export const tourSteps: readonly LabStep[] = baseSteps.map(step => ({ ...step, ...(pressLabels[step.id] ? { press: pressLabels[step.id] } : {}) }));
 
 /** Every screen state the class may want to look at, one click away. */
 export const reviewItems: readonly ReviewItem[] = [

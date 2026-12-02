@@ -14,7 +14,6 @@ import { readLabKey, useLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
 import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
 import { hearLabSignals } from './signal';
-import { fillPage, fillPlans } from './sample-answers';
 import { reviewItems, tourSteps } from './tour';
 import { guest, type LabStep, type ReviewItem, type SampleSeat, type StepPerson } from './types';
 import './lab.css';
@@ -193,29 +192,9 @@ function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale:
       {(state === 'now' || opened) && <>
         <p className="lab-line">{step.line[locale]}</p>
         <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]} onOpen={() => openStep(step.id)}/>
-        <FillIn t={t} locale={locale} id={step.id}/>
       </>}
     </div>
   </li>;
-}
-
-/** Puts made-up answers in the boxes of the page this tab is on, and never presses Submit. */
-function FillIn({ t, locale, id }: { t: Copy; locale: Locale; id: string }) {
-  const plan = fillPlans[id];
-  const [note, setNote] = useState('');
-  useEffect(() => setNote(''), [id, locale]);
-  if (!plan) return null;
-  const by = plan.pick ? t.pickNote + plan.pick[locale] : '';
-  const fill = () => {
-    const result = fillPage(document, plan, locale);
-    const said = plan.fields.length === 0 ? '' : result.filled === 0 && result.missing.length === plan.fields.length ? t.nothingToFill
-      : result.missing.length ? `${t.filledNote.replace('{n}', String(result.filled))} ${t.missingNote.replace('{list}', result.missing.map(label => label[locale]).join(', '))}` : t.filledNote.replace('{n}', String(result.filled));
-    setNote([said, by].filter(Boolean).join(' '));
-  };
-  return <div className="lab-fill">
-    <Button raised size="sm" onClick={fill}>{t.fill}</Button>
-    {note && <p role="status" className="lab-line">{note}</p>}
-  </div>;
 }
 
 function LabBar({ id, t, locale, onClose }: { id: string; t: Copy; locale: Locale; onClose: () => void }) {

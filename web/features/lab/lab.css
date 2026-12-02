@@ -119,7 +119,3 @@
     :where(.lab-step:not([data-state="now"], [data-opened])) { display: none; }
   }
 }
-
-@layer components {
-  :where(.lab-fill) { display: grid; gap: var(--bt-space-2); justify-items: start; margin-block-start: var(--bt-space-2); }
-}

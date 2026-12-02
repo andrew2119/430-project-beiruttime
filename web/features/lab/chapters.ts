@@ -1,11 +1,5 @@
 import type { Bilingual, LabChapter } from './types';
 
-/** The pitch on the presenter's start screen: one plain sentence for someone who knows nothing about the business. */
-export const labPitch: Bilingual = {
-  en: 'This is a marketplace for watches where nobody has to take anyone’s word: every seller, watch, payment and repair is checked and written down.',
-  ar: 'هذا سوق للساعات لا يحتاج فيه أحد إلى تصديق كلام غيره: كل بائع وكل ساعة وكل دفعة وكل إصلاح يُفحص ويُسجَّل.',
-};
-
 /** The story in seven chapters, every step in exactly one, in tour order. */
 export const labChapters: readonly LabChapter[] = [
   {
