@@ -61,6 +61,12 @@ export default {
     },
     {
       service: "catalog",
+      path: "/v1/demo-runs/:run/watches",
+      methods: ["POST"],
+      roles: [...sellers],
+    },
+    {
+      service: "catalog",
       path: "/v1/seller/listings/:id/publish",
       methods: ["POST"],
       roles: [...sellers],
