@@ -1,8 +1,10 @@
 """Shared constants for the Beirut Time CI helpers."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = json.loads((ROOT / 'scripts/native-services.json').read_text())
@@ -54,6 +56,40 @@ def package_contracts(service, work):
             command = [sys.executable, str(ROOT / 'infra/foundation/package-contracts.py'), str(target)]
         subprocess.run(command, check=True, cwd=ROOT)
     return target
+
+
+def require(ok, message):
+    """Raise ValueError with the message unless ok holds."""
+    if not ok:
+        raise ValueError(message)
+
+
+def strict_json(raw):
+    """Parse JSON that has no repeated key, no NaN or infinity, no number that rounds to zero and no huge integer."""
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            require(key not in result, f'repeated JSON key: {key}')
+            result[key] = value
+        return result
+
+    def constant(value):
+        raise ValueError(f'JSON number that is not finite: {value}')
+
+    def number(value):
+        result = float(value)
+        require(math.isfinite(result), f'JSON number that is not finite: {value[:32]}')
+        require(result != 0 or not re.search('[1-9]', re.split('[eE]', value, maxsplit=1)[0]),
+                'JSON number too small to represent')
+        return result
+
+    def integer(value):
+        require(len(value.lstrip('-')) <= 20, 'JSON integer with more than 20 digits')
+        return int(value)
+
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode('utf-8')
+    return json.loads(raw, object_pairs_hook=unique, parse_constant=constant, parse_float=number, parse_int=integer)
 
 
 def ids_digest(ids):

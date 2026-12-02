@@ -26,7 +26,7 @@
     "web": ["lint", "types", "money format"],
     "images": ["image build", "container smoke"],
     "native": ["stack start", "readiness", "stack stop"],
-    "smokes": ["stack start", "http smokes", "connected walkthrough, scripted possession review (not physical inspection)", "stack stop"],
+    "smokes": ["stack start", "http smokes", "built routes and client bytes", "connected walkthrough, scripted possession review (not physical inspection)", "stack stop"],
     "origin-proof": ["stack start", "origin proof", "stack stop"],
     "proxy-proof": ["stack start", "proxy proof", "stack stop"],
     "browser-desktop": ["stack start", "browser desktop matrix and screenshots", "browser report", "stack stop"],
@@ -41,7 +41,7 @@
     "matrix phone", "screenshot phone en light", "screenshot phone en dark", "screenshot phone ar light", "screenshot phone ar dark"
   ],
   "jobs": {
-    "full": ["target", "services", "lanes", "web", "vitest", "build", "images", "stages", "n01"],
+    "full": ["target", "services", "lanes", "web", "vitest", "build", "images", "stages", "n01", "pinned"],
     "light": ["plan", "services", "lanes", "web", "build", "vitest"]
   }
 }
