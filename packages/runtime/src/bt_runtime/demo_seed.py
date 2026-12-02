@@ -318,6 +318,16 @@ def run_accounts(run_set: str) -> list[Account]:
     return found
 
 
+def run_business(run_set: str) -> Business:
+    """The made-up dealer one story run lists its watches under, with its staff membership, derived from the set
+    name alone: the run's staff are its only members, and its name is invented, not any real business's."""
+    if not RUN_SET.fullmatch(run_set):
+        raise ValueError('Not a story run')
+    key = demo_key(run_set, 'business', 'staff')
+    membership = demo_key(run_set, 'membership', 'staff')
+    return Business(run_set, key, seed_id(key), f'Sample Watch House {run_set[4:]}', membership, seed_id(membership))
+
+
 def sign_in_account(sample_set: str, role: str) -> Account:
     """The account the sample sign-in enters for this set and role: a sample role's own, or a sample shop staff
     member's (SAMPLE_STAFF) in a set that has one. Anything else raises ValueError."""
