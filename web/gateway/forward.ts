@@ -69,7 +69,7 @@ export async function forward(request: Request, context: { params: Promise<{ ser
   let body:Uint8Array|undefined;
   try { if(!['GET','HEAD'].includes(request.method)) body=await readBody(request,endpoint.maxBodyBytes??1024*1024); } catch { return error(413,'body_too_large',id); }
   const query=new URL(request.url).search;
-  const target=service==='identity' && endpoint.path==='/v1/demo-entry/sessions' ? sampleEntry : dependencies.get(service as ServiceName)!;
+  const target=service==='identity' && (endpoint.path==='/v1/demo-entry/sessions' || endpoint.path==='/v1/demo-entry/runs') ? sampleEntry : dependencies.get(service as ServiceName)!;
   const upstream=await target.request(request.method,'/'+path.map(encodeURIComponent).join('/')+query,id,{headers,body:body as BodyInit|undefined,maxResponseBytes:endpoint.maxResponseBytes,group:endpoint.path});
   if(!(upstream instanceof Response)) return error(503,'unavailable',id);
   const responseHeaders=new Headers(privateHeaders(id));

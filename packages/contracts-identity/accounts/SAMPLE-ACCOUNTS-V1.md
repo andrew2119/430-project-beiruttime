@@ -45,3 +45,13 @@ The Operator setting is part of the entry activation, with the key fingerprint a
 
 The kit link names its set (`/sample-tabs#set=click-test&k=...` or `#set=demo&k=...`), so each sample tab it opens holds that set's account; the Operator tab is the same account in both sets.
 The list never holds a password, a key, a key fingerprint or a token.
+
+## Story runs are not on the list
+
+A fresh story run (`POST /v1/demo-entry/runs` with `{"key"}`, demo switch on, at most 30 runs an hour) makes a sample set named `run-` and eight hex digits.
+Its four people (`buyer`, `seller`, `rival`, `staff`) are not entries of this list: their ids and addresses are derived from the run's name by `bt_runtime.demo_seed.run_accounts`, with addresses `<role>.<run>@example.test`.
+Identity records them in the add-only tables `identity_demo_runs` and `identity_demo_run_accounts`, and entry accepts a run's person only when that record and the derived id and address agree.
+Run people have no password, and the brand approver and the Operator stay the demo set's.
+The same start also makes the run's own made-up dealer business (`Sample Watch House <run digits>`, marked sample, no assurance) with the run's `staff` person as its one member and the one grant that membership writes (stock, records and listing publication, for that business only).
+`identity_demo_run_businesses` (add-only) records which business and membership belong to which run, and the start answer is `{"set", "business"}`.
+The run's staff lists the run's watches under that business; no shared demo business, member or grant is changed.
