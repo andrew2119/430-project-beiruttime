@@ -138,6 +138,22 @@ for(const {locale,theme} of PREFERENCES){
   await phoneShot(page,name('agreed-price'));
  });
 
+ test(`diagnostic only: a shop on repair quotes with its name read late in ${locale} ${theme}`,async({page,context,baseURL})=>{
+  await chooseTheme(context,baseURL!,theme);
+  await serve(page,true);
+  await page.route(`**${api}/identity/v1/businesses/${SHOP}`,async route=>{await new Promise(resolve=>setTimeout(resolve,1500));await route.fallback();});
+  await page.goto(`/${locale}/repair-quotes?organization_id=${SHOP}`);
+  const desk=page.locator('.l14-desk');
+  await expect(desk.getByRole('link',{name:t.openJobs})).toBeVisible();
+  const height=()=>page.evaluate(()=>document.documentElement.scrollHeight);
+  const first=await height(),text=await desk.innerText();
+  let error='';
+  try{await shot(page,name('shop-prices-diag'),{fullPage:true});}catch(caught){error=String((caught as Error).message).split('\n')[0];}
+  const last=await height();
+  console.log(`[diag ${locale} ${theme}] height ${first} -> ${last}, text changed ${text!==await desk.innerText()}, ${error||'shot ok'}`);
+  expect(error).toBe('');
+ });
+
  test(`a shop on repair quotes is led to its requests in ${locale} ${theme}`,async({page,context,baseURL})=>{
   await chooseTheme(context,baseURL!,theme);
   await serve(page,true);
