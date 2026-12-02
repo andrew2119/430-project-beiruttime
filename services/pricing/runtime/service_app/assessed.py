@@ -98,7 +98,7 @@ def access(row, p):
 def work_names(row, p):
     """A member who only works jobs reads the names of an agreed price's work, never its money or customer."""
     require_scope(p, 'business.jobs.write', row['organization_id'])
-    if row['state'] in ('superseded', 'declined_return_held'):
+    if row['state'] != 'accepted':
         raise AccessDenied('Only agreed work is named to a member who works jobs')
     return {'id': str(row['id']), 'lines': [{'id': line['id'], 'label': line['label']}
                                             for line in decoded(row['snapshot'])['lines']]}
