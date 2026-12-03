@@ -20,7 +20,7 @@
     /* The launch row is one small raised button tall; the row is held to that size below. */
     --lab-row: var(--bt-space-8);
     --lab-panel-size: 22rem;
-    --lab-sheet-size: 13rem;
+    --lab-sheet-size: 17rem;
   }
   :root:has(.lab) :where(.bt-shell) {
     padding-block-end: calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-4));
