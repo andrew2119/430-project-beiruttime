@@ -19,12 +19,14 @@ function context(run: StoryRun | null) {
     operator: seat('operator', false),
     // The demo brand's approver, Rami Haddad: a different person from the sample staff, who assesses the request.
     approver: seat('approver', false),
+    // The demo brand's own assessor, Nadim Azar: a member of the brand, which the run's shop staff are not.
+    assessor: seat('brand-staff', false),
   };
 }
 
 /** The "How to try it" tour, in story order: one step per screen. */
 function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
-  const { id, buyer, seller, staff, rival, operator, approver } = context(run);
+  const { id, buyer, seller, staff, rival, operator, approver, assessor } = context(run);
   return [
   {
     id: 'seller-applies',
@@ -93,7 +95,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'buy-now',
     title: { en: 'Buy Now', ar: 'اشترِ الآن' },
-    line: { en: 'As the buyer, press Buy now on a dealer’s watch. On the checkout, press See the total with fees, tick I accept this total of the amount shown, then press Reserve this watch. You should see the watch reserved for you and the payment step.', ar: 'بصفتك المشتري، اضغط «اشترِ الآن» على ساعة لدى تاجر. في صفحة الدفع اضغط «اعرض المجموع مع الرسوم»، وعلّم «أوافق على هذا المجموع» مع المبلغ الظاهر، ثم اضغط «احجز هذه الساعة». سترى الساعة محجوزة لك وخطوة الدفع.' },
+    line: { en: 'As the buyer, scroll down the watch page to the Buy now box and press Buy now. On the checkout, press See the total with fees, tick I accept this total of the amount shown, then press Reserve this watch. You should see the watch reserved for you and the payment step.', ar: 'بصفتك المشتري، مرّر صفحة الساعة إلى الأسفل حتى مربع «اشترِ الآن» ثم اضغط «اشترِ الآن». في صفحة الدفع اضغط «اعرض المجموع مع الرسوم»، وعلّم «أوافق على هذا المجموع» مع المبلغ الظاهر، ثم اضغط «احجز هذه الساعة». سترى الساعة محجوزة لك وخطوة الدفع.' },
     sample: buyer,
     path: `/watches/${id.buyNowWatch}`,
     done: { kind: 'route', path: '/orders/', prefix: true, keepsOrder: true },
@@ -246,24 +248,24 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'staff-chooses-brand-people',
     title: { en: 'Choose who handles the request', ar: 'اختر من يتولى الطلب' },
-    line: { en: 'As the shop staff, open Customization decisions and the buyer’s request. Under Who handles this request, choose Elie Daher for Assesses the request, Rami Haddad for Approves the work, Nadim Azar for Checks the quality and Elie Daher for Steps in if something goes wrong, then press Save these people. You should see Saved.', ar: 'بصفتك موظف المتجر، افتح «قرارات التخصيص» ثم طلب المشتري. تحت «من يتولى هذا الطلب» اختر Elie Daher لـ«يقيّم الطلب»، وRami Haddad لـ«يوافق على العمل»، وNadim Azar لـ«يتحقق من الجودة»، وElie Daher لـ«يتدخل إن حدث خطأ»، ثم اضغط «احفظ هؤلاء الأشخاص». سترى «تم الحفظ».' },
-    sample: staff,
+    line: { en: 'As the brand approver, open Customization decisions and the buyer’s request. Under Who handles this request, choose Nadim Azar for Assesses the request, Rami Haddad for Approves the work, Hana Sleiman for Checks the quality and Nadim Azar for Steps in if something goes wrong, then press Save these people. You should see Saved.', ar: 'بصفتك معتمِد العلامة التجارية، افتح «قرارات التخصيص» ثم طلب المشتري. تحت «من يتولى هذا الطلب» اختر Nadim Azar لـ«يقيّم الطلب»، وRami Haddad لـ«يوافق على العمل»، وHana Sleiman لـ«يتحقق من الجودة»، وNadim Azar لـ«يتدخل إن حدث خطأ»، ثم اضغط «احفظ هؤلاء الأشخاص». سترى «تم الحفظ».' },
+    sample: approver,
     path: '/business/customizations',
     done: { kind: 'route', path: '/business/customizations' },
   },
   {
     id: 'staff-assesses-brand-request',
     title: { en: 'Assess the request', ar: 'قيّم الطلب' },
-    line: { en: 'As the shop staff, open Official care. Under Business jobs, press Open assessment on the brand request, then Claim request. Choose Feasible, fill in Technical limitations and Lead-time basis, and press Record assessment. You should see Recorded.', ar: 'بصفتك موظف المتجر، افتح «العناية الرسمية». تحت «أعمال المنشأة» اضغط «فتح التقييم» على طلب العلامة التجارية، ثم «تولّي الطلب». اختر «قابل للتنفيذ»، واملأ «القيود الفنية» و«أساس مدة التنفيذ»، ثم اضغط «تسجيل التقييم». سترى «تم التسجيل».' },
-    sample: staff,
+    line: { en: 'As the brand assessor, open Official care. Under Business jobs, press Open assessment on the brand request, then Claim request. Choose Feasible, fill in Technical limitations and Lead-time basis, and press Record assessment. You should see Recorded.', ar: 'بصفتك مقيّم العلامة التجارية، افتح «العناية الرسمية». تحت «أعمال المنشأة» اضغط «فتح التقييم» على طلب العلامة التجارية، ثم «تولّي الطلب». اختر «قابل للتنفيذ»، واملأ «القيود الفنية» و«أساس مدة التنفيذ»، ثم اضغط «تسجيل التقييم». سترى «تم التسجيل».' },
+    sample: assessor,
     path: '/services',
     done: { kind: 'route', path: '/services' },
   },
   {
     id: 'staff-sends-brand-quote',
     title: { en: 'Send the quote', ar: 'أرسل عرض السعر' },
-    line: { en: 'As the shop staff, press Send a quote on the recorded assessment. On Brand quotes, if Acting as shows Personal, choose the shop’s business first, then fill in every box: type 150 under Workshop labor (or a price for each line shown), leave Disclosed assessment fee and Disclosed unrepaired return fee at 0, leave Indicative basis, not a valuation · Minimum and Indicative basis, not a valuation · Maximum at 0, and type 14 under Indicative lead time (days), the lead time from the recorded assessment. Then type a short text in each of Warranty terms, Modification terms and limits and Indicative basis, not a valuation, and press Send a quote. You should see Quote saved.', ar: 'بصفتك موظف المتجر، اضغط «إرسال عرض سعر» على التقييم المسجّل. في «عروض العلامة»، إذا ظهر «التصرف باسم» على «شخصي» فاختر نشاط المتجر أولاً، ثم املأ كل الخانات: اكتب 150 تحت «عمل الورشة» (أو سعراً لكل بند معروض)، واترك «رسم الفحص المعلن» و«رسم الإرجاع دون إصلاح المعلن» على 0، واترك «أساس استرشادي وليس تقييماً · الحد الأدنى» و«أساس استرشادي وليس تقييماً · الحد الأقصى» على 0، واكتب 14 تحت «المدة الاسترشادية بالأيام»، وهي مدة التنفيذ من التقييم المسجّل. ثم اكتب نصاً قصيراً في كل من «شروط الضمان» و«شروط وحدود التعديل» و«أساس استرشادي وليس تقييماً»، ثم اضغط «إرسال عرض سعر». سترى «حُفظ عرض السعر».' },
-    sample: staff,
+    line: { en: 'As the brand assessor, press Send a quote on the recorded assessment. On Brand quotes, if Acting as shows Personal, choose Atelier Arz first, then fill in every box: type 150 under Workshop labor (or a price for each line shown), leave Disclosed assessment fee and Disclosed unrepaired return fee at 0, leave Indicative basis, not a valuation · Minimum and Indicative basis, not a valuation · Maximum at 0, and type 14 under Indicative lead time (days), the lead time from the recorded assessment. Then type a short text in each of Warranty terms, Modification terms and limits and Indicative basis, not a valuation, and press Send a quote. You should see Quote saved.', ar: 'بصفتك مقيّم العلامة التجارية، اضغط «إرسال عرض سعر» على التقييم المسجّل. في «عروض العلامة»، إذا ظهر «التصرف باسم» على «شخصي» فاختر Atelier Arz أولاً، ثم املأ كل الخانات: اكتب 150 تحت «عمل الورشة» (أو سعراً لكل بند معروض)، واترك «رسم الفحص المعلن» و«رسم الإرجاع دون إصلاح المعلن» على 0، واترك «أساس استرشادي وليس تقييماً · الحد الأدنى» و«أساس استرشادي وليس تقييماً · الحد الأقصى» على 0، واكتب 14 تحت «المدة الاسترشادية بالأيام»، وهي مدة التنفيذ من التقييم المسجّل. ثم اكتب نصاً قصيراً في كل من «شروط الضمان» و«شروط وحدود التعديل» و«أساس استرشادي وليس تقييماً»، ثم اضغط «إرسال عرض سعر». سترى «حُفظ عرض السعر».' },
+    sample: assessor,
     path: '/services',
     done: { kind: 'route', path: '/brand-quotes' },
   },

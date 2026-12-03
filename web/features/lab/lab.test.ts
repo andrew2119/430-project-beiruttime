@@ -220,9 +220,9 @@ describe('the brand approval steps', () => {
     const people = order.map(id => [id, seat(byId(id)), byId(id).path]);
     expect(people).toEqual([
       ['buyer-sends-brand-request', 'demo:buyer', '/custom-requests'],
-      ['staff-chooses-brand-people', 'demo:staff', '/business/customizations'],
-      ['staff-assesses-brand-request', 'demo:staff', '/services'],
-      ['staff-sends-brand-quote', 'demo:staff', '/services'],
+      ['staff-chooses-brand-people', 'demo:approver', '/business/customizations'],
+      ['staff-assesses-brand-request', 'demo:brand-staff', '/services'],
+      ['staff-sends-brand-quote', 'demo:brand-staff', '/services'],
       ['buyer-accepts-brand-quote', 'demo:buyer', '/brand-quotes'],
       ['operator-issues-brand-grant', 'demo:operator', '/operations/brand-grants'],
       ['brand-approves-request', 'demo:approver', '/business/customizations'],
@@ -235,19 +235,45 @@ describe('the brand approval steps', () => {
     const assessor = seat(byId('staff-assesses-brand-request'));
     const approver = seat(byId('brand-approves-request'));
     expect(approver).not.toBe(assessor);
-    // The people step chooses the sample staff to assess, the brand approver to approve and Nadim Azar,
+    // The people step chooses the brand assessor to assess, the brand approver to approve and Hana Sleiman,
     // who has no sample tab, to check the quality.
     const choose = byId('staff-chooses-brand-people');
     // The picker shows each person's account name as the seed wrote it, in both languages.
-    for (const name of ['Elie Daher', 'Rami Haddad', 'Nadim Azar']) {
+    for (const name of ['Nadim Azar', 'Rami Haddad', 'Hana Sleiman']) {
       expect(choose.line.en, name).toContain(name);
       expect(choose.line.ar, name).toContain(name);
     }
-    const cast = [seat(byId('buyer-sends-brand-request')), assessor, approver, 'quality:Nadim Azar', seat(byId('operator-issues-brand-grant'))];
+    const cast = [seat(byId('buyer-sends-brand-request')), assessor, approver, 'quality:Hana Sleiman', seat(byId('operator-issues-brand-grant'))];
     expect(new Set(cast).size).toBe(5);
     // Every seat the steps open is a listed sample account the Lab can sign in as.
     const tab = sampleTab('demo', 'approver');
     expect(tab.email).toBe('approver.demo@example.test');
+  });
+
+  it('opens each brand step as a person who holds the jobs permission in the brand the request goes to', () => {
+    // Atelier Arz's job staff, as the seed makes them (packages/runtime demo_seed SHOP_STAFF): the two with a sample
+    // tab. Assigning people, assessing, quoting and deciding all need that permission inside the brand
+    // (services/service-operations request-assignments: staff()); a run's shop staff belong to the run's own
+    // dealer with stock and records only, so none of these steps may open as `staff`, and no run set holds a seat.
+    const brandTeam = new Set(['demo:approver', 'demo:brand-staff']);
+    for (const id of ['staff-chooses-brand-people', 'staff-assesses-brand-request', 'staff-sends-brand-quote', 'brand-approves-request']) {
+      expect(brandTeam.has(seat(byId(id))), `${id} opens as ${seat(byId(id))}`).toBe(true);
+    }
+    expect(seat(byId('buyer-accepts-brand-quote'))).toBe('demo:buyer');
+    expect(seat(byId('operator-issues-brand-grant'))).toBe('demo:operator');
+    // The chosen people are three different members of that team and the recovery person is one of them.
+    const line = byId('staff-chooses-brand-people').line.en;
+    expect(line).toContain('Nadim Azar for Assesses the request');
+    expect(line).toContain('Rami Haddad for Approves the work');
+    expect(line).toContain('Hana Sleiman for Checks the quality');
+    expect(line).not.toContain('Elie Daher');
+  });
+
+  it('tells the buyer to scroll down the watch page to the Buy now box before pressing it', () => {
+    // The Buy now box sits well below the first screen of the watch page, so a line that only says "press" is missed.
+    const line = byId('buy-now').line;
+    expect(line.en).toContain('scroll down the watch page to the Buy now box');
+    expect(line.ar).toContain('مرّر صفحة الساعة إلى الأسفل حتى مربع «اشترِ الآن»');
   });
 
   it('names the pages and buttons as the menu and the pages show them, in both languages', () => {

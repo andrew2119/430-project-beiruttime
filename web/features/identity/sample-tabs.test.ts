@@ -66,9 +66,10 @@ describe('sample accounts', () => {
     }
   });
   it('shows the brand approver under the backups for the demo set only', () => {
-    expect(backupCards('demo')).toEqual([...backupRoles, 'approver']);
+    expect(backupCards('demo')).toEqual([...backupRoles, 'approver', 'brand-staff']);
     expect(backupCards('click-test')).toEqual([...backupRoles]);
     expect(sampleTab('demo', 'approver').email).toBe('approver.demo@example.test');
+    expect(sampleTab('demo', 'brand-staff').email).toBe('brand-staff.demo@example.test');
   });
   it('gives each set its own account for a role', () => {
     expect(sampleTab('demo', 'buyer')).toEqual({ email: 'buyer.demo@example.test', site: false, start: '/watches' });

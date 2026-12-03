@@ -49,7 +49,7 @@ OWNER_ANSWERS = ('owned', 'foreign', 'stale', 'missing')
 class DemoEntry(BaseModel):
     model_config = ConfigDict(extra='forbid')
     set: str = Field(pattern=r'^(demo|click-test|run-[0-9a-f]{8})$')
-    role: Literal['buyer', 'seller', 'staff', 'operator', 'rival', 'approver']
+    role: Literal['buyer', 'seller', 'staff', 'operator', 'rival', 'approver', 'brand-staff']
     key: str = Field(min_length=1, max_length=200)
 
 

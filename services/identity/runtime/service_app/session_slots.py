@@ -44,18 +44,18 @@ except ImportError:  # a build without the deploy seed: no sample role can enter
 SLOT_HEADER = 'x-bt-session-slot'
 SLOT_PATTERN = re.compile(r'[A-Za-z0-9_-]{22}')
 ROLES = ('buyer', 'seller', 'staff', 'operator', 'rival')
-# The demo set's brand approver: a made-up shop staff member of the customization brand whom a sample tab
-# enters, so the Lab's approval step signs in as a request's approver, never as its assessor (the sample staff).
+# The demo set's brand approver and brand assessor: made-up shop staff members of the customization brand whom a
+# sample tab enters, so the Lab's brand steps sign in as the brand's own team (the shop staff are not its members).
 # Listed for the demo set only.
-LISTED_STAFF = (('demo', 'approver'),)
+LISTED_STAFF = (('demo', 'approver'), ('demo', 'brand-staff'))
 # The roles the sample list may name; the Operator link is bound by OPERATOR_SETTING instead.
-LISTED_ROLES = ('buyer', 'seller', 'staff', 'rival', 'approver')
+LISTED_ROLES = ('buyer', 'seller', 'staff', 'rival', 'approver', 'brand-staff')
 if {role for _set, role in LISTED_STAFF} - set(LISTED_ROLES):
     raise RuntimeError('Every listed shop staff role is a listed role')
 # The demo set's made-up shop staff accounts (decision 307), by set and role, the catalogue's listing staff
 # (bt_runtime.demo_catalogue.SELLING_STAFF) included: seed accounts the Operator link never opens, and none
 # listed but the brand approver (LISTED_STAFF).
-SHOP_STAFF = (('demo', 'service-staff'), ('demo', 'sales-staff'), ('demo', 'brand-staff'), *LISTED_STAFF,
+SHOP_STAFF = (('demo', 'service-staff'), ('demo', 'sales-staff'), *LISTED_STAFF, ('demo', 'brand-quality'),
               ('demo', 'chronora-staff'), ('demo', 'avant-staff'), ('demo', 'atamian-staff'),
               ('demo', 'chronaq-staff'), ('demo', 'tedoro-staff'), ('demo', 'tabbah-staff'),
               ('demo', 'mouawad-staff'))

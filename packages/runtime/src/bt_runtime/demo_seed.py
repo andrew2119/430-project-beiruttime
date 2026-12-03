@@ -124,9 +124,9 @@ STAFF_CAPABILITIES = ('business.stock.write', 'business.records.read')
 # the made-up customization brand, by role key item, made-up name, that business's key item and what the
 # membership may do. Maya Haddad looks after Maison Cadrans's care jobs and stock; Dana Khalil looks after
 # Boutique961's stock; Nadim Azar moves Atelier Arz's personal-order jobs on and reads its records, with no stock;
-# Rami Haddad approves Atelier Arz's personal orders. Only Rami Haddad (SAMPLE_STAFF) is on the sample list, so the
-# Lab's approval step signs in as a request's approver and never as its assessor, the sample staff; no sample tab
-# enters the others. A short staff sign-in for one of them holds only that one business's grant.
+# Rami Haddad approves Atelier Arz's personal orders and Hana Sleiman checks their quality. Nadim Azar, who assesses
+# them, and Rami Haddad (SAMPLE_STAFF) are on the sample list, so the Lab's brand steps sign in as the brand's own
+# team and never as the shop staff; no sample tab enters the others. A short staff sign-in for one of them holds only that one business's grant.
 SHOP_STAFF = {
     'demo': (
         ('service-staff', 'Maya Haddad', 'maisoncadrans',
@@ -134,6 +134,9 @@ SHOP_STAFF = {
         ('sales-staff', 'Dana Khalil', 'boutique961', STAFF_CAPABILITIES),
         ('brand-staff', 'Nadim Azar', CUSTOMIZATION_ITEM, ('business.jobs.write', 'business.records.read')),
         ('approver', 'Rami Haddad', CUSTOMIZATION_ITEM, ('business.jobs.write', 'business.records.read')),
+        # The third person a personal order needs: assessing, approving and the quality check are three different
+        # people, so Atelier Arz holds a third made-up job staff member. No sample tab enters this one.
+        ('brand-quality', 'Hana Sleiman', CUSTOMIZATION_ITEM, ('business.jobs.write', 'business.records.read')),
         # The made-up staff who list the other selling profiles' catalogue watches (demo_catalogue); shop_staff()
         # has only those whose profile the catalogue has watches for.
         *((role, name, item, STAFF_CAPABILITIES) for role, name, item in demo_catalogue.SELLING_STAFF['demo']),
@@ -181,8 +184,8 @@ HANDOFF_ASSERTION_LIMIT = 4096
 HANDOFF_SEQUENCE = 'demo_seed_handoff_seq'
 # A module's optional removal step, run first inside the removal's own transaction (Identity's withdrawals).
 REMOVE_ENTRY = 'deploy-remove'
-# The shop staff a sample tab enters, by role: the demo set's brand approver only.
-SAMPLE_STAFF = ('approver',)
+# The shop staff a sample tab enters, by role: the demo set's brand approver and brand assessor only.
+SAMPLE_STAFF = ('approver', 'brand-staff')
 # The roles the sample sign-in may sign in; the Operator tab is its own separately reviewed link (decision 252).
 SIGN_IN_ROLES = ('buyer', 'seller', 'rival', 'staff', *SAMPLE_STAFF)
 

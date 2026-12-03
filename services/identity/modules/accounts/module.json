@@ -20,7 +20,8 @@
     "migrations/L01_0005_demo_sessions.sql",
     "migrations/L01_0006_demo_approver_sessions.sql",
     "migrations/L01_0007_demo_runs.sql",
-    "migrations/L01_0008_demo_run_businesses.sql"
+    "migrations/L01_0008_demo_run_businesses.sql",
+    "migrations/L01_0009_demo_brand_staff_sessions.sql"
   ],
   "workers": [
     "workers.py:run",

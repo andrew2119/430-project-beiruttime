@@ -8,8 +8,9 @@ Each entry is `{"set", "role", "email", "account_id"}`:
 
 - `set` is one of the seed's two sample sets, `demo` and `click-test`.
 - `role` is one of the seed's role names `buyer`, `seller`, `staff` and `rival`, and each role appears once per set.
+- The demo set alone also has `brand-staff`: the made-up brand assessor Nadim Azar, a member of the made-up brand, so the Lab's brand steps sign in as the brand's own team and not as the run's shop staff.
 - The demo set alone also has `approver`: the made-up brand approver Rami Haddad, one of the seed's shop staff (`SHOP_STAFF`), so the Lab's brand approval step signs in as a request's approver and never as its assessor, the sample `staff`.
-  It is the only shop staff member on the list (`SAMPLE_STAFF` in the seed, `LISTED_STAFF` in Identity), and `click-test` has no `approver`.
+  These two are the only shop staff members on the list (`SAMPLE_STAFF` in the seed, `LISTED_STAFF` in Identity), and `click-test` has neither.
 - `email` is the seed's made-up address for that role and set, `<role>.<set>@example.test`.
 - `account_id` is the seed's fixed id for that role and set: the canonical lowercase uuid5 of the public demo key `DEMO-SEED-<SET>-ACCOUNT-<ROLE>` (in capitals) in the seed's namespace, `uuid5(NAMESPACE_URL, "urn:beirut-time:demo-seed:v1")`.
 

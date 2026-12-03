@@ -71,10 +71,10 @@ def test_the_shipped_list_names_every_listed_seed_account_of_both_sets_and_no_op
     shipped = session_slots.sample_list()
     assert session_slots.ROLES == ('buyer', 'seller', 'staff', 'operator', 'rival')
     # The Operator link is bound by its own setting, so the list never names an operator.
-    assert session_slots.LISTED_ROLES == ('buyer', 'seller', 'staff', 'rival', 'approver')
+    assert session_slots.LISTED_ROLES == ('buyer', 'seller', 'staff', 'rival', 'approver', 'brand-staff')
     # The brand approver is a demo shop staff member, listed in the demo set only, so the Lab's approval step signs
     # in as a request's approver and never as its assessor, the sample staff.
-    assert session_slots.LISTED_STAFF == (('demo', 'approver'),)
+    assert session_slots.LISTED_STAFF == (('demo', 'approver'), ('demo', 'brand-staff'))
     assert session_slots.OPERATOR_SETTING == 'BT_DEMO_OPERATOR_EMAIL'
     assert session_slots.SETS == ('demo', 'click-test')
     assert sorted((item.sample_set, item.role) for item in shipped) == sorted(
@@ -289,7 +289,7 @@ def test_no_seed_account_is_ever_the_operator_links_account(monkeypatch, sample_
 def test_the_seed_accounts_are_exactly_the_deploy_seeds_own():
     found = session_slots.seed_accounts()
     shop = len(session_slots.SHOP_STAFF)
-    assert len(found) == len(set(found)) == len(session_slots.SETS) * len(session_slots.ROLES) + shop == 21
+    assert len(found) == len(set(found)) == len(session_slots.SETS) * len(session_slots.ROLES) + shop == 22
     if getattr(demo_seed, 'shop_staff', None) is None:
         pytest.skip("needs the deploy seed's account list")
     made = [*demo_seed.accounts(), *(item.account for item in demo_seed.shop_staff())]

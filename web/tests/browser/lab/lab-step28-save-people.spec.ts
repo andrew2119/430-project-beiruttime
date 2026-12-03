@@ -1,7 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 
 /*
- * Step 28 of the Lab: the shop staff choose who handles a request and press Save these people.
+ * Step 28 of the Lab: the brand approver chooses who handles a request and press Save these people.
  * A save that works must show only its true outcome: the Saving line while it runs, then Saved.
  * It must never first say "We could not confirm the choice yet" (which belongs to a save that
  * really could not be confirmed). A save that does fail to confirm still says so.
@@ -22,7 +22,7 @@ const words={
 const session={access_token:'test-token',token_type:'Bearer',expires_in:900,account:{id:STAFF,email:'staff.demo@example.test',display_name:'Test Staff'},principal:{actor:{subject_id:STAFF,session_id:'session-1',organization_id:BRAND_ORG},roles:['brand'],permissions:[],organizations:[BRAND_ORG],organization_grants:[{organization_id:BRAND_ORG,roles:['brand'],permissions:[]}]},access_fingerprint:'fingerprint-1'};
 const part=(n:number)=>({option_id:`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`,option_revision:1,definition:{label:{en:'Sample part',ar:'قطعة تجريبية'}}});
 const request={id:REQUEST,draft_id:DRAFT,revision:1,buyer_id:BUYER,brand_id:BRAND,status:'submitted',configuration_digest:'a'.repeat(64),watch_context:'owned_watch',watch_reference:'Sample watch',scope_intent:'Engrave the caseback',notes:'',created_at:'2026-12-01T10:00:00Z',configuration:{brand_id:BRAND,base_model:'Sample base',caliber:'Sample caliber',reference_ids:[],movement_mounting:{case:'c',dial:'d',hands:'h',functions:[]},selections:{color:part(10),material:part(11),dial:part(12),sophistication:part(13),movement:part(14)}}};
-const candidates=[{subject_id:P1,display_name:'Elie Daher'},{subject_id:P2,display_name:'Rami Haddad'},{subject_id:P3,display_name:'Nadim Azar'}];
+const candidates=[{subject_id:P1,display_name:'Hana Sleiman'},{subject_id:P2,display_name:'Rami Haddad'},{subject_id:P3,display_name:'Nadim Azar'}];
 const chosen={assessor_id:P1,approver_id:P2,quality_reviewer_id:P3,recovery_operator_id:P1};
 const current=(assigned:boolean)=>({request_id:REQUEST,buyer_id:BUYER,watch_context:'owned_watch',request_revision:1,binding_revision:1,watch_id:WATCH,candidates,...chosen,assignment:assigned?{operation_id:'op-1',state:'assigned',reason:null,...chosen}:null});
 

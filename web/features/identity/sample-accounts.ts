@@ -9,6 +9,7 @@ const starts = {
   operator: '/operations/dashboard',
   rival: '/watches',
   approver: '/business/customizations',
+  'brand-staff': '/services',
 } as const;
 export type SampleRole = keyof typeof starts;
 /** The demo seed's two sample sets: `demo` for the class, `click-test` for rehearsals. */
@@ -32,10 +33,10 @@ export function sampleTab(set: SampleSet, role: SampleRole): { email: string | n
 /** The four demo tabs in storyline order, then the backup. */
 export const primaryRoles = ['buyer', 'seller', 'staff', 'operator'] as const satisfies readonly SampleRole[];
 export const backupRoles = ['rival'] as const satisfies readonly SampleRole[];
-/** The made-up shop staff a sample tab may hold, listed for the demo set only: the brand approver, whom the Lab's
- * approval step signs in as, so it is never the request's assessor (the sample staff). The kit shows its card under the backups, for the demo set only. */
-export const staffRoles = ['approver'] as const satisfies readonly SampleRole[];
-/** The cards under the kit's Backups heading: the rival bidder, and for the demo set the brand approver the Lab's last step opens. */
+/** The made-up shop staff a sample tab may hold, listed for the demo set only: the brand approver and the brand assessor, whom the Lab's
+ * brand steps sign in as, because a run's shop staff are not members of the brand. The kit shows their cards under the backups, for the demo set only. */
+export const staffRoles = ['approver', 'brand-staff'] as const satisfies readonly SampleRole[];
+/** The cards under the kit's Backups heading: the rival bidder, and for the demo set the brand approver and assessor the Lab's brand steps open. */
 export const backupCards = (set: SampleSet): readonly SampleRole[] => [...backupRoles, ...(set === 'demo' ? staffRoles : [])];
 const keyPattern = /^[A-Za-z0-9_-]{32,200}$/;
 
