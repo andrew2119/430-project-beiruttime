@@ -198,9 +198,9 @@ async def test_the_assigned_list_does_not_call_a_result_passed_once_it_no_longer
     assert (await client.post(f'{BASE}/results', json=command(workspace, 'passed', ['passed'] * 4), headers=auth())).status_code == 200
     listed = (await client.get(f'{BASE}/assigned', headers=auth())).json()['items']
     assert (listed[0]['state'], listed[0]['revision']) == ('passed', 1)
-    peers.return_trip += 100
+    peers.quote = uuid4()  # Orders now reports the watch under a different quote, so the earlier result is not about it
     after = (await client.get(f'{BASE}/{peers.subject}/workspace', headers=auth())).json()
-    assert after.get('current_state') is None and after['expected_revision'] == 1
+    assert after['current_state'] is None and after['expected_revision'] == 1
     listed = (await client.get(f'{BASE}/assigned', headers=auth())).json()['items']
     assert (listed[0]['state'], listed[0]['revision']) == (None, 1)
     # Nothing says the result changed when Orders cannot report the watch right now, so it stays as recorded.

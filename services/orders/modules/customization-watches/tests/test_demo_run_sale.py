@@ -40,31 +40,32 @@ async def paid_sale(owner, buyer, seller, *, demo=True):
         "id": str(quote), "revision": 1, "owner_id": str(buyer), "currency": "USD", "purpose": "purchase",
         "price_minor": 35000, "buyer_fee_minor": 1050, "seller_commission_minor": 1750, "seller_net_minor": 33250,
         "shipping_minor": 0, "tax_minor": 0, "payable_minor": total}
-    await owner.execute(
-        """INSERT INTO l08_watches(id,listing_id,seller_id,listing_revision,sale_mode,status,seller_type,
-        auction_committed,is_demo) VALUES($1,$2,$3,1,'fixed','reserved','private',false,$4)""",
-        watch, listing, seller, demo)
-    await owner.execute(
-        """INSERT INTO l08_orders(id,watch_id,buyer_id,seller_id,quote_id,state,currency,total_minor,deadline,
-        listing_id,is_demo,order_kind,notified_at,payment_method)
-        VALUES($1,$2,$3,$4,$5,'awaiting_payment','USD',$6,$7,$8,$9,'sale',$7,'card')""",
-        order, watch, buyer, seller, quote, total, now, listing, demo)
-    await owner.execute(
-        """INSERT INTO l13_order_quotes(order_id,quote_id,quote_revision,listing_revision,seller_type,snapshot)
-        VALUES($1,$2,1,1,'private',$3::jsonb)""", order, quote, json.dumps(snapshot))
-    await owner.execute(
-        "INSERT INTO l13_payment_recovery_assignments(order_id,operator_id) VALUES($1,$2)", order, uuid4())
-    await owner.execute(
-        """INSERT INTO l13_payment_attempts(id,order_id,buyer_id,quote_id,quote_revision,currency,total_minor,
-        route,reference,state,sequence) VALUES($1,$2,$3,$4,1,'USD',$5,'card',$6,'confirmed',1)""",
-        attempt, order, buyer, quote, total, "SIM-" + str(attempt))
-    await owner.execute(
-        "INSERT INTO l13_journal_postings(id,order_id,attempt_id,currency,total_minor) VALUES($1,$2,$3,'USD',$4)",
-        posting, order, attempt, total)
-    await owner.executemany(
-        "INSERT INTO l13_journal_entries(group_id,account,amount_minor) VALUES($1,$2,$3)",
-        [(posting, "simulated_clearing", total), (posting, "buyer_held", -total)])
-    await owner.execute("UPDATE l08_orders SET state='paid_held',revision=revision+1 WHERE id=$1", order)
+    async with owner.transaction():
+        await owner.execute(
+            """INSERT INTO l08_watches(id,listing_id,seller_id,listing_revision,sale_mode,status,seller_type,
+            auction_committed,is_demo) VALUES($1,$2,$3,1,'fixed','reserved','private',false,$4)""",
+            watch, listing, seller, demo)
+        await owner.execute(
+            """INSERT INTO l08_orders(id,watch_id,buyer_id,seller_id,quote_id,state,currency,total_minor,deadline,
+            listing_id,is_demo,order_kind,notified_at,payment_method)
+            VALUES($1,$2,$3,$4,$5,'awaiting_payment','USD',$6,$7,$8,$9,'sale',$7,'card')""",
+            order, watch, buyer, seller, quote, total, now, listing, demo)
+        await owner.execute(
+            """INSERT INTO l13_order_quotes(order_id,quote_id,quote_revision,listing_revision,seller_type,snapshot)
+            VALUES($1,$2,1,1,'private',$3::jsonb)""", order, quote, json.dumps(snapshot))
+        await owner.execute(
+            "INSERT INTO l13_payment_recovery_assignments(order_id,operator_id) VALUES($1,$2)", order, uuid4())
+        await owner.execute(
+            """INSERT INTO l13_payment_attempts(id,order_id,buyer_id,quote_id,quote_revision,currency,total_minor,
+            route,reference,state,sequence) VALUES($1,$2,$3,$4,1,'USD',$5,'card',$6,'confirmed',1)""",
+            attempt, order, buyer, quote, total, "SIM-" + str(attempt))
+        await owner.execute(
+            "INSERT INTO l13_journal_postings(id,order_id,attempt_id,currency,total_minor) VALUES($1,$2,$3,'USD',$4)",
+            posting, order, attempt, total)
+        await owner.executemany(
+            "INSERT INTO l13_journal_entries(group_id,account,amount_minor) VALUES($1,$2,$3)",
+            [(posting, "simulated_clearing", total), (posting, "buyer_held", -total)])
+        await owner.execute("UPDATE l08_orders SET state='paid_held',revision=revision+1 WHERE id=$1", order)
     return order, watch
 
 
