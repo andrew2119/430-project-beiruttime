@@ -10,7 +10,7 @@ const mustSay: Record<string, { en: string[]; ar: string[] }> = {
   'shop-sees-order': { en: ['Show orders for', 'My own orders'], ar: ['عرض طلبات', 'طلباتي الخاصة'] },
   'dealer-answers': { en: ['Acting as', 'tick'], ar: ['التصرف باسم'] },
   'live-deal-popup': { en: ['scroll', 'Buy now'], ar: ['اشترِ الآن'] },
-  'care-request': { en: ['Explore services', 'Sample Watch House', 'Save this service choice', 'books no work yet', 'Accept exact lines and terms'], ar: ['استكشف الخدمات', 'Sample Watch House', 'احفظ اختيار الخدمة', 'أرسل السعر'] },
+  'care-request': { en: ['Find a shop', 'Explore services', 'Sample Watch House', 'Save this service choice', 'books no work yet', 'Accept exact lines and terms'], ar: ['ابحث عن متجر', 'استكشف الخدمات', 'Sample Watch House', 'احفظ اختيار الخدمة', 'أرسل السعر'] },
   'business-job-work': { en: ['Customer requests', 'Write the diagnosis', 'Send a price', 'Open job'], ar: ['طلبات العملاء', 'اكتب التشخيص', 'أرسل السعر', 'المهام'] },
   'buyer-sends-brand-request': { en: ['completes the sale of your story’s own watch', 'now yours'], ar: ['يُتمّ بيع ساعة قصتك', 'ملكك'] },
   inspections: { en: ['Save handover to buyer', 'Record a new result'], ar: ['حفظ التسليم إلى المشتري', 'تسجيل نتيجة جديدة'] },

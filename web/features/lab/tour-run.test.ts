@@ -33,6 +33,8 @@ describe('the tour of a story run', () => {
     expect(step('auction-outbid').path).toBe(`/watches/${ids.auctionWatch}`);
     expect(step('buy-now').path).toBe(`/watches/${ids.buyNowWatch}`);
     expect(step('shop-sees-order').tourOrder?.organization).toBe(ids.staffBusiness);
+    expect(step('care-request').path).toBe(`/services?business=${ids.staffBusiness}`);
+    expect(step('care-request', tourSteps).path).toBe('/care/jobs');
     expect(step('make-offer').path).toBe(`/watches/${ids.offerWatch}`);
     expect(step('live-deal-popup').path).toBe(`/watches/${ids.rivalWatch}`);
   });
