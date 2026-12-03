@@ -5,6 +5,7 @@ import { authenticatedRequest } from '@/features/identity/session';
 import { ApiError } from '@/lib/api/client';
 import { definePageRead } from '@/lib/page-speed/definition';
 import { usePageRead } from '@/lib/page-speed/read';
+import { assignmentGate } from './read-gate';
 import { useAccessContext } from '@/shell/access-context';
 import { useLocale } from '@/shell/locale-context';
 
@@ -18,7 +19,7 @@ type Body={request_revision:number;expected_binding_revision:number}&Record<Role
 const path=(id:string,organization:string)=>`/api/web/v1/service-operations/v1/customization-assignments/${encodeURIComponent(id)}?organization_id=${encodeURIComponent(organization)}`;
 export const assignmentRead=definePageRead({
  key:(fingerprint:string,organization:string,id:string)=>['brand-request-assignment',fingerprint,organization,id],warm:'open-only',fresh:0,
- ask:(signal,fingerprint,organization,id)=>authenticatedRequest<Current>(path(id,organization),{signal,accessFingerprint:fingerprint}),
+ ask:(signal,fingerprint,organization,id)=>assignmentGate(()=>authenticatedRequest<Current>(path(id,organization),{signal,accessFingerprint:fingerprint}),signal),
 });
 
 const words={

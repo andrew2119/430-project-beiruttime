@@ -142,7 +142,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'personalize-options',
     title: { en: 'Personalize a watch', ar: 'خصّص ساعة' },
-    line: { en: 'As the buyer, choose an Official brand, a Base model and a Movement first, then a case and a dial. You should see the Price change with each choice you make; then press Save my choices.', ar: 'بصفتك المشتري، اختر أولاً «العلامة الرسمية» و«طراز الأساس» و«الحركة»، ثم العلبة والميناء. سترى «فرق السعر» يتغير مع كل اختيار تقوم به؛ ثم اضغط «احفظ اختياراتي».' },
+    line: { en: 'As the buyer, choose an Official brand, a Base model and a Movement first. Then pick one choice under each of the four tabs: Color (Case, for example Black coated), Material (Case, for example Polished 316L steel), Dial (for example Silver sector dial) and Finishing (for example Black coated case). You should see the Price change with each choice; then press Save my choices.', ar: 'بصفتك المشتري، اختر أولاً «العلامة الرسمية» و«طراز الأساس» و«الحركة». ثم اختر خيارًا واحدًا تحت كل من التبويبات الأربعة: «اللون» (العلبة، مثل «مكسو بالأسود»)، و«المادة» (العلبة، مثل «فولاذ 316L لامع»)، و«الميناء» (مثل «ميناء قطاعي فضي»)، و«التشطيب» (مثل «علبة بطلاء أسود»). سترى «فرق السعر» يتغير مع كل اختيار؛ ثم اضغط «احفظ اختياراتي».' },
     sample: buyer,
     path: '/customize',
     done: { kind: 'route', path: '/customize' },
@@ -150,7 +150,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'personalize-3d',
     title: { en: 'Turn the 3D watch', ar: 'أدِر الساعة ثلاثية الأبعاد' },
-    line: { en: 'As the buyer, with your choices saved, also pick a Finishing and press Add an engraving, then press See it in 3D and drag the watch to turn it. You should see your chosen case, dial, finishing and engraving on it. Press Save my choices again; after a reload, choose your design under Open a saved design and your choice is still there.', ar: 'بصفتك المشتري، بعد حفظ اختياراتك اختر أيضًا «التشطيب» واضغط «أضف نقشًا»، ثم اضغط «شاهدها بالأبعاد الثلاثة» واسحب الساعة لتديرها. سترى العلبة والميناء والتشطيب والنقش التي اخترتها. اضغط «احفظ اختياراتي» مجدداً؛ وبعد إعادة التحميل اختر تصميمك تحت «افتح تصميماً محفوظاً» فيبقى اختيارك.' },
+    line: { en: 'As the buyer, with your choices saved, press Save movement for review under Movement until it shows Saved movement. Under Finishing you may also type a case back engraving in the Case back engraving box under the Case part. The watch already shows in 3D: drag it to turn it, and you should see your chosen case, dial, finishing and engraving on it. Press Save my choices again; after a reload, choose your design under Open a saved design and your choice is still there.', ar: 'بصفتك المشتري، بعد حفظ اختياراتك اضغط «احفظ الحركة للمراجعة» تحت «الحركة» حتى تظهر «الحركة المحفوظة». وتحت «التشطيب» يمكنك أيضًا كتابة نقش في خانة «نقش على ظهر العلبة» تحت جزء العلبة. الساعة تظهر بالأبعاد الثلاثة أصلًا: اسحبها لتديرها، وسترى العلبة والميناء والتشطيب والنقش التي اخترتها. اضغط «احفظ اختياراتي» مجدداً؛ وبعد إعادة التحميل اختر تصميمك تحت «افتح تصميماً محفوظاً» فيبقى اختيارك.' },
     sample: buyer,
     path: '/customize',
     done: { kind: 'route', path: '/customize' },

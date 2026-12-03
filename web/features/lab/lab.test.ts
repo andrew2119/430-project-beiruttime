@@ -183,6 +183,22 @@ describe('who each step runs as', () => {
     expect(turn?.line.en).toContain('your chosen case, dial, finishing and engraving');
     expect(turn?.line.ar).toContain('العلبة والميناء والتشطيب والنقش');
   });
+  it('names every part step 27 needs, with the page\'s own control names and no control the page lacks', async () => {
+    const [{ default: en }, { default: ar }, { default: movementEn }, { default: movementAr }] = await Promise.all([
+      import('../brand-options/en.json'), import('../brand-options/ar.json'), import('../movement-option/en.json'), import('../movement-option/ar.json')]);
+    const options = tourSteps.find(step => step.id === 'personalize-options')!, turn = tourSteps.find(step => step.id === 'personalize-3d')!;
+    // The catalog's validate needs one saved choice of each of these four kinds plus a saved movement; engraving is optional.
+    for (const tab of [en.tabColor, en.tabMaterial, en.tabDial, en.tabFinishing]) expect(options.line.en).toContain(tab);
+    for (const tab of [ar.tabColor, ar.tabMaterial, ar.tabDial, ar.tabFinishing]) expect(options.line.ar).toContain(tab);
+    expect(options.line.en).toContain(en.save);
+    expect(options.line.ar).toContain(ar.save);
+    expect(turn.line.en).toContain(movementEn.save);
+    expect(turn.line.en).toContain(movementEn.savedOption);
+    expect(turn.line.ar).toContain(movementAr.save);
+    expect(turn.line.ar).toContain(movementAr.savedOption);
+    for (const gone of ['Add an engraving', 'See it in 3D']) expect(turn.line.en).not.toContain(gone);
+    for (const gone of [ar.engravingOpen, 'شاهدها بالأبعاد الثلاثة']) expect(turn.line.ar).not.toContain(gone);
+  });
 });
 
 describe('the brand approval steps', () => {
