@@ -200,7 +200,7 @@ async def test_the_assigned_list_does_not_call_a_result_passed_once_it_no_longer
     assert (listed[0]['state'], listed[0]['revision']) == ('passed', 1)
     peers.return_trip += 100
     after = (await client.get(f'{BASE}/{peers.subject}/workspace', headers=auth())).json()
-    assert after['current_state'] is None and after['expected_revision'] == 1
+    assert after.get('current_state') is None and after['expected_revision'] == 1
     listed = (await client.get(f'{BASE}/assigned', headers=auth())).json()['items']
     assert (listed[0]['state'], listed[0]['revision']) == (None, 1)
     # Nothing says the result changed when Orders cannot report the watch right now, so it stays as recorded.

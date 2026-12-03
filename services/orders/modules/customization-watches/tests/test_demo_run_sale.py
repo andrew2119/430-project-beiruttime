@@ -53,6 +53,8 @@ async def paid_sale(owner, buyer, seller, *, demo=True):
         """INSERT INTO l13_order_quotes(order_id,quote_id,quote_revision,listing_revision,seller_type,snapshot)
         VALUES($1,$2,1,1,'private',$3::jsonb)""", order, quote, json.dumps(snapshot))
     await owner.execute(
+        "INSERT INTO l13_payment_recovery_assignments(order_id,operator_id) VALUES($1,$2)", order, uuid4())
+    await owner.execute(
         """INSERT INTO l13_payment_attempts(id,order_id,buyer_id,quote_id,quote_revision,currency,total_minor,
         route,reference,state,sequence) VALUES($1,$2,$3,$4,1,'USD',$5,'card',$6,'confirmed',1)""",
         attempt, order, buyer, quote, total, "SIM-" + str(attempt))
