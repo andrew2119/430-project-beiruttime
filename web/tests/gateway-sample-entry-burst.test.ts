@@ -43,6 +43,8 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 it('admits at least one whole sample set at once', () => {
   expect(sets.length).toBeGreaterThan(0);
   for (const set of sets) expect(sampleEntryConcurrency).toBeGreaterThanOrEqual(rolesOf(set).length);
+  // The bound is the largest set plus nothing more, so it is read from the list and never bumped by hand.
+  expect(sampleEntryConcurrency).toBe(Math.max(...sets.map(set => rolesOf(set).length)));
   // The shared Identity limit for ordinary traffic is unchanged.
   expect(dependencies.get('identity')!.concurrency).toBe(16);
   // Entry waits in no queue: a call beyond its bound is refused at once.
