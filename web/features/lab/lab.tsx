@@ -31,6 +31,7 @@ export function Lab() {
   const locale = useLocale();
   const t = LAB_COPY[locale];
   const progress = useProgress();
+  const presenting = usePresenting();
   const held = useHeldSampleTab();
   const pathname = usePathname();
   // The kit page is where the presenter starts: arriving there opens the panel, and its X still
@@ -75,6 +76,7 @@ export function Lab() {
   return <div className="lab" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} data-lab="">
     {/* The panel and the tools bar share one floating dock, so the panel always ends where the bar
         begins and nothing has to measure the bar. */}
+    {panel && presenting.on && <Stage t={t} locale={locale}/>}
     {(panel || bar) && <div className="lab-dock">
       {panel && <TourPanel t={t} locale={locale}/>}
       {bar && <LabBar id={barId} t={t} locale={locale} onClose={() => setBar(false)}/>}
@@ -222,7 +224,6 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
 function PresentingView({ t, locale, steps }: { t: Copy; locale: Locale; steps: readonly LabStep[] }) {
   const { at: stored } = usePresenting();
   const at = Math.min(stored, steps.length - 1);
-  const step = steps[at]!;
   return <div className="lab-presenting">
     <div className="lab-presenting-nav">
       <Button raised size="sm" disabled={at === 0} onClick={() => backStep(steps)}>{t.back}</Button>
@@ -234,10 +235,28 @@ function PresentingView({ t, locale, steps }: { t: Copy; locale: Locale; steps: 
         <Button raised size="icon-sm" className="lab-presenting-step" aria-current={index === at ? 'step' : undefined} aria-label={`${index + 1}. ${entry.title[locale]}`} onClick={() => showStep(steps, index)}>{index + 1}</Button>
       </li>)}
     </ol>
-    <h3 className="lab-presenting-title">{step.title[locale]}</h3>
-    <ImageFrame className="lab-mock" src={mockPath(at)} alt={step.title[locale]} width={1440} height={900} placeholder={null}/>
-    <p className="lab-line">{step.line[locale]}</p>
   </div>;
+}
+
+/** The step's picture, large, over the page beside the panel, with the step's number, title and
+ * line to say and its own Back and Next. It shows only while presenting mode is on and the panel
+ * is open, since the switch lives in the panel. */
+function Stage({ t, locale }: { t: Copy; locale: Locale }) {
+  const steps = tourFor(useStoryRun());
+  const { at: stored } = usePresenting();
+  const at = Math.min(stored, steps.length - 1);
+  const step = steps[at]!;
+  return <section className="lab-stage" aria-label={t.presenting} data-step={at + 1}>
+    <header className="lab-stage-head">
+      <Button raised size="sm" disabled={at === 0} onClick={() => backStep(steps)}>{t.back}</Button>
+      <h2 className="lab-stage-title"><span className="lab-count">{t.step(at + 1, steps.length)}</span> {step.title[locale]}</h2>
+      <Button raised size="sm" disabled={at === steps.length - 1} onClick={() => nextStep(steps)}>{t.next}</Button>
+    </header>
+    <div className="lab-stage-picture">
+      <ImageFrame className="lab-mock" src={mockPath(at)} alt={step.title[locale]} width={1440} height={900} placeholder={null}/>
+    </div>
+    <p className="lab-stage-line">{step.line[locale]}</p>
+  </section>;
 }
 
 type StepState = 'done' | 'skipped' | 'now' | 'later';

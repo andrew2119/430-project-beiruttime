@@ -137,6 +137,25 @@ describe('tour progress', () => {
     expect([LAB_COPY.en.presenting, LAB_COPY.en.back, LAB_COPY.en.next]).toEqual(['Presenting mode', 'Back', 'Next']);
     expect([LAB_COPY.ar.presenting, LAB_COPY.ar.back, LAB_COPY.ar.next]).toEqual(['وضع العرض', 'السابق', 'التالي']);
   });
+  it('the stage shows only while presenting mode is on and the panel is open, and follows the presenting step', async () => {
+    const source = (await import('node:fs')).readFileSync(new URL('./lab.tsx', import.meta.url), 'utf8');
+    const css = (await import('node:fs')).readFileSync(new URL('./lab.css', import.meta.url), 'utf8');
+    expect(source).toContain('{panel && presenting.on && <Stage t={t} locale={locale}/>}');
+    expect(source).toMatch(/function Stage[\s\S]*usePresenting\(\)[\s\S]*backStep\(steps\)[\s\S]*nextStep\(steps\)[\s\S]*mockPath\(at\)/);
+    // The stage sits beside the panel on its page side and fills the width on a phone.
+    expect(css).toMatch(/\.lab-stage\) \{[^}]*inset-inline-end: calc\([^}]*var\(--lab-panel-size\)/);
+    expect(css).toMatch(/@media \(max-width: 850px\) \{[\s\S]*:where\(\.lab-stage\) \{[^}]*inset-inline:/);
+    expect(css).toContain('object-fit: contain');
+    // The panel no longer carries the small picture.
+    expect(source.match(/<ImageFrame/g)).toHaveLength(1);
+    setPresenting(true);
+    showStep(steps, 1);
+    expect(readPresenting()).toEqual({ on: true, at: 1 });
+    nextStep(steps);
+    expect(readPresenting().at).toBe(2);
+    setPresenting(false);
+    expect(stored.get('bt-lab-progress')).toBeUndefined();
+  });
   it('words the skip button and the skipped label in both languages', () => {
     expect([LAB_COPY.en.skip, LAB_COPY.en.skipped]).toEqual(['Skip this step', 'Skipped']);
     expect([LAB_COPY.ar.skip, LAB_COPY.ar.skipped]).toEqual(['تخطَّ هذه الخطوة', 'تم التخطي']);
