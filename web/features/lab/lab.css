@@ -73,6 +73,33 @@
   :where(.lab-panel .lab-line, .lab-panel .lab-press, .lab-panel .lab-happening) { color: var(--lab-soft); }
   :where(.lab-start) { display: grid; justify-items: start; gap: var(--bt-space-2); }
   :where(.lab-note) { margin: 0; font-size: var(--bt-text-caption); }
+  :where(.lab-presenting-switch) { display: flex; align-items: center; gap: var(--bt-space-2); font-size: var(--bt-text-caption); }
+  :where(.lab-presenting) { display: grid; gap: var(--bt-space-2); }
+  :where(.lab-presenting-nav) { display: flex; align-items: center; justify-content: space-between; gap: var(--bt-space-2); }
+  :where(.lab-presenting-steps) { display: flex; flex-wrap: wrap; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
+  :where(.lab-presenting-step) {
+    inline-size: var(--bt-space-6); block-size: var(--bt-space-6); border-radius: 999px; border: 0; cursor: pointer;
+    font-size: var(--bt-text-caption); background: color-mix(in oklab, var(--lab-ink) 10%, var(--lab-ground)); color: inherit;
+  }
+  :where(.lab-presenting-step[aria-current="step"]) { background: var(--lab-ink); color: var(--lab-ground); }
+  /* The stage fills the page area the panel does not cover: the dock's margins on three sides and
+     the panel's width and a gap on the side the panel is on. The panel sits at the inline end, so
+     in right-to-left the stage is on the other side of it. */
+  :where(.lab-stage) {
+    position: fixed; z-index: var(--bt-layer-window);
+    inset-block: max(var(--bt-space-4), env(safe-area-inset-top)) calc(max(var(--bt-space-4), env(safe-area-inset-bottom)) + var(--lab-row) + var(--bt-space-2));
+    inset-inline-start: max(var(--bt-space-4), env(safe-area-inset-left));
+    inset-inline-end: calc(max(var(--bt-space-4), env(safe-area-inset-right)) + var(--lab-panel-size) + var(--bt-space-4));
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--bt-space-3);
+    padding: var(--bt-space-4); overflow: auto;
+    border-radius: var(--bt-radius-xl); background: var(--bt-background); color: var(--bt-foreground); box-shadow: var(--bt-shadow-dialog);
+  }
+  :where(.lab-stage-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--bt-space-3); }
+  :where(.lab-stage-title) { margin: 0; font-size: var(--bt-text-body); font-weight: var(--bt-weight-strong); text-align: center; }
+  :where(.lab-stage-picture) { position: relative; min-block-size: 0; display: grid; place-items: center; }
+  :where(.lab-stage-picture .lab-mock) { inline-size: 100%; block-size: 100%; object-fit: contain; }
+  :where(.lab-stage-line) { margin: 0; font-size: var(--bt-text-body); line-height: var(--bt-leading-body); max-inline-size: 80ch; justify-self: center; }
+  :where(.lab-mock) { border-radius: var(--bt-radius-md); }
   :where(.lab-seat) { margin: 0; font-size: var(--bt-text-caption); opacity: 0.8; }
   :where(.lab-open) { display: grid; justify-items: start; gap: var(--bt-space-2); }
 
@@ -93,6 +120,8 @@
   }
   :where(.lab-step-number svg) { inline-size: var(--bt-space-4); block-size: var(--bt-space-4); }
   :where(.lab-step[data-state="now"] .lab-step-number, .lab-dots li[data-state="now"]) { background: var(--lab-ink); color: var(--lab-ground); box-shadow: none; }
+  :where(.lab-step[data-state="skipped"] .lab-step-number, .lab-dots li[data-state="skipped"]) { background: var(--lab-soft); color: var(--lab-ground); box-shadow: none; }
+  :where(.lab-skipped) { color: var(--lab-soft); }
   :where(.lab-step[data-state="done"] .lab-step-number, .lab-dots li[data-state="done"]) { background: var(--bt-status-green); color: var(--bt-primary-foreground); box-shadow: none; }
   :where(.lab-dots) { display: none; flex-wrap: wrap; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
   :where(.lab-visually-hidden) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -118,6 +147,12 @@
     .lab-bar-row .bt-segmented { inline-size: auto; }
     :where(.lab-panel) { flex: none; align-self: stretch; inline-size: auto; block-size: var(--lab-sheet-size); padding: var(--bt-space-3); }
     :where(.lab-dots) { display: flex; }
+    /* On a phone the stage fills the screen under the panel sheet, and the picture fits its width. */
+    :where(.lab-stage) {
+      inset-block: calc(max(var(--bt-space-2), env(safe-area-inset-top)) + var(--lab-row) + var(--bt-space-2) + var(--lab-sheet-size) + var(--bt-space-2)) max(var(--bt-space-2), env(safe-area-inset-bottom));
+      inset-inline: max(var(--bt-space-2), env(safe-area-inset-left)) max(var(--bt-space-2), env(safe-area-inset-right));
+      padding: var(--bt-space-3);
+    }
     :where(.lab-dots li) { inline-size: var(--bt-space-5); block-size: var(--bt-space-5); }
     /* The step whose button was pressed last stays, so its line can still be read. */
     :where(.lab-step:not([data-state="now"], [data-opened]), .lab-chapter) { display: none; }

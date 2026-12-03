@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Check, FlaskConical, X } from 'lucide-react';
-import { Button, Card, Segmented } from '@beirut-time/ui/foundation';
+import { Button, Card, ImageFrame, Segmented, Switch } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { useLocale, useLocaleChange } from '@/shell/locale-context';
 import { switchLocale } from '@/shell/foundation/locale-control';
@@ -12,7 +12,8 @@ import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/pop
 import { LAB_COPY } from './copy';
 import { readLabKey, useLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
-import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
+import { backStep, mockPath, nextStep, setPresenting, showStep, usePresenting } from './presenting';
+import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, skip, stepPath, tick, useProgress, type Progress } from './progress';
 import { hearLabSignals } from './signal';
 import { labChapters } from './chapters';
 import { reviewItemsFor, tourFor } from './tour';
@@ -30,6 +31,7 @@ export function Lab() {
   const locale = useLocale();
   const t = LAB_COPY[locale];
   const progress = useProgress();
+  const presenting = usePresenting();
   const held = useHeldSampleTab();
   const pathname = usePathname();
   // The kit page is where the presenter starts: arriving there opens the panel, and its X still
@@ -74,6 +76,7 @@ export function Lab() {
   return <div className="lab" dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} data-lab="">
     {/* The panel and the tools bar share one floating dock, so the panel always ends where the bar
         begins and nothing has to measure the bar. */}
+    {panel && presenting.on && <Stage t={t} locale={locale}/>}
     {(panel || bar) && <div className="lab-dock">
       {panel && <TourPanel t={t} locale={locale}/>}
       {bar && <LabBar id={barId} t={t} locale={locale} onClose={() => setBar(false)}/>}
@@ -183,6 +186,7 @@ function StartStory({ t }: { t: Copy }) {
 
 function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
   const progress = useProgress();
+  const presenting = usePresenting();
   const tourSteps = tourFor(useStoryRun());
   const current = currentStep(tourSteps, progress);
   // The step whose button was pressed last keeps its line in view, even once its page ticked it.
@@ -196,8 +200,10 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
       <Button raised size="icon-sm" variant="ghost" className="lab-close" aria-label={t.hideHowTo} onClick={() => setHidden(true)}><X aria-hidden="true"/></Button>
     </header>
     <StartStory t={t}/>
+    <Switch className="lab-presenting-switch" label={t.presenting} checked={presenting.on} onCheckedChange={setPresenting}/>
+    {presenting.on ? <PresentingView t={t} locale={locale} steps={tourSteps}/> : <>
     <ol className="lab-dots" aria-hidden="true">
-      {tourSteps.map((step, index) => <li key={step.id} data-state={stateOf(step, current, progress.done)}>{index + 1}</li>)}
+      {tourSteps.map((step, index) => <li key={step.id} data-state={stateOf(step, current, progress)}>{index + 1}</li>)}
     </ol>
     {current === null && <p className="lab-line" role="status">{t.allDone}</p>}
     {(current !== null || opened !== null) && <ol className="lab-steps">
@@ -205,19 +211,61 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
         const chapter = labChapters.find(entry => entry.stepIds[0] === step.id);
         return <Fragment key={step.id}>
           {chapter && <li className="lab-chapter"><div role="heading" aria-level={3}>{chapter.title[locale]}</div><p className="lab-line">{chapter.why[locale]}</p></li>}
-          <TourStep t={t} locale={locale} step={step} number={index + 1} state={stateOf(step, current, progress.done)} opened={step === opened}/>
+          <TourStep t={t} locale={locale} steps={tourSteps} step={step} number={index + 1} state={stateOf(step, current, progress)} opened={step === opened}/>
         </Fragment>;
       })}
     </ol>}
+    </>}
   </section>;
 }
 
-type StepState = 'done' | 'now' | 'later';
-function stateOf(step: LabStep, current: LabStep | null, done: readonly string[]): StepState {
-  return done.includes(step.id) ? 'done' : step === current ? 'now' : 'later';
+/** The presenter's view: every step one press away, in any order, each as a picture of its screen
+ * with the step's own line to say. It sends nothing and leaves the real progress alone. */
+function PresentingView({ t, locale, steps }: { t: Copy; locale: Locale; steps: readonly LabStep[] }) {
+  const { at: stored } = usePresenting();
+  const at = Math.min(stored, steps.length - 1);
+  return <div className="lab-presenting">
+    <div className="lab-presenting-nav">
+      <Button raised size="sm" disabled={at === 0} onClick={() => backStep(steps)}>{t.back}</Button>
+      <span className="lab-count">{t.step(at + 1, steps.length)}</span>
+      <Button raised size="sm" disabled={at === steps.length - 1} onClick={() => nextStep(steps)}>{t.next}</Button>
+    </div>
+    <ol className="lab-presenting-steps" aria-label={t.pickStep}>
+      {steps.map((entry, index) => <li key={entry.id}>
+        <Button raised size="icon-sm" className="lab-presenting-step" aria-current={index === at ? 'step' : undefined} aria-label={`${index + 1}. ${entry.title[locale]}`} onClick={() => showStep(steps, index)}>{index + 1}</Button>
+      </li>)}
+    </ol>
+  </div>;
 }
 
-function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale: Locale; step: LabStep; number: number; state: StepState; opened: boolean }) {
+/** The step's picture, large, over the page beside the panel, with the step's number, title and
+ * line to say and its own Back and Next. It shows only while presenting mode is on and the panel
+ * is open, since the switch lives in the panel. */
+function Stage({ t, locale }: { t: Copy; locale: Locale }) {
+  const steps = tourFor(useStoryRun());
+  const { at: stored } = usePresenting();
+  const at = Math.min(stored, steps.length - 1);
+  const step = steps[at]!;
+  return <section className="lab-stage" aria-label={t.presenting} data-step={at + 1}>
+    <header className="lab-stage-head">
+      <Button raised size="sm" disabled={at === 0} onClick={() => backStep(steps)}>{t.back}</Button>
+      <h2 className="lab-stage-title"><span className="lab-count">{t.step(at + 1, steps.length)}</span> {step.title[locale]}</h2>
+      <Button raised size="sm" disabled={at === steps.length - 1} onClick={() => nextStep(steps)}>{t.next}</Button>
+    </header>
+    <div className="lab-stage-picture">
+      <ImageFrame className="lab-mock" src={mockPath(at)} alt={step.title[locale]} width={1440} height={900} placeholder={null}/>
+    </div>
+    <p className="lab-stage-line">{step.line[locale]}</p>
+  </section>;
+}
+
+type StepState = 'done' | 'skipped' | 'now' | 'later';
+function stateOf(step: LabStep, current: LabStep | null, progress: Progress): StepState {
+  if (progress.skipped.includes(step.id) && progress.done.includes(step.id)) return 'skipped';
+  return progress.done.includes(step.id) ? 'done' : step === current ? 'now' : 'later';
+}
+
+function TourStep({ t, locale, steps, step, number, state, opened }: { t: Copy; locale: Locale; steps: readonly LabStep[]; step: LabStep; number: number; state: StepState; opened: boolean }) {
   const progress = useProgress();
   const run = useStoryRun();
   const [saveFirst, setSaveFirst] = useState(false);
@@ -234,14 +282,16 @@ function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale:
     return () => { current = false; };
   }, [asks, run]);
   return <li className="lab-step" data-state={state} data-opened={opened ? '' : undefined} aria-current={state === 'now' ? 'step' : undefined}>
-    <span className="lab-step-number" aria-hidden="true">{state === 'done' ? <Check/> : number}</span>
+    <span className="lab-step-number" aria-hidden="true">{state === 'done' || state === 'skipped' ? <Check/> : number}</span>
     <div className="lab-step-body">
       <h3>{step.title[locale]}{state === 'done' && <span className="lab-visually-hidden"> ({t.done})</span>}</h3>
+      {state === 'skipped' && <p className="lab-note lab-skipped">{t.skipped}</p>}
       {(state === 'now' || opened) && <>
         <p className="lab-line">{step.line[locale]}</p>
         {step.press && <p className="lab-press">{t.press.replace('{button}', step.press[locale])}</p>}
         {step.happening && <p className="lab-happening"><strong>{t.happening}:</strong> {step.happening[locale]}</p>}
         <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]} onOpen={() => { openStep(step.id); if (asks) ask(); }}/>
+        {state === 'now' && <Button raised size="sm" onClick={() => skip(steps, step.id)}>{t.skip}</Button>}
         {asks && saveFirst && <p role="status" className="lab-note">{t.saveDesignFirst}</p>}
       </>}
     </div>

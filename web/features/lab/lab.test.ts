@@ -3,7 +3,8 @@ import { samplePagePath, sampleTab } from '@/features/identity/sample-accounts';
 import { demoLabOn } from './demo-lab';
 import { keepLabKey, readLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, type SeatPlace } from './seats';
-import { barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick } from './progress';
+import { barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, skip, stepPath, tick } from './progress';
+import { backStep, mockPath, nextStep, readPresenting, setPresenting, showStep } from './presenting';
 import { tourIds } from './tour-ids';
 import { reviewItems, tourSteps } from './tour';
 import { LAB_COPY } from './copy';
@@ -51,20 +52,113 @@ describe('tour progress', () => {
     expect(currentStep(steps, readProgress())?.id).toBe('two');
     expect(sent).toContain('bt:lab-progress');
     setHidden(true);
-    expect(readProgress()).toEqual({ done: ['one'], hidden: true, order: null, opened: null });
+    expect(readProgress()).toEqual({ skipped: [], done: ['one'], hidden: true, order: null, opened: null });
     restart();
-    expect(readProgress()).toEqual({ done: [], hidden: false, order: null, opened: null });
+    expect(readProgress()).toEqual({ skipped: [], done: [], hidden: false, order: null, opened: null });
   });
   it('folds the panel when a step button is pressed and remembers that step until another is pressed', () => {
     openStep('one');
-    expect(readProgress()).toEqual({ done: [], hidden: true, order: null, opened: 'one' });
+    expect(readProgress()).toEqual({ skipped: [], done: [], hidden: true, order: null, opened: 'one' });
     tick(steps, 'one');
     setHidden(false);
-    expect(readProgress()).toEqual({ done: ['one'], hidden: false, order: null, opened: 'one' });
+    expect(readProgress()).toEqual({ skipped: [], done: ['one'], hidden: false, order: null, opened: 'one' });
     openStep('two');
     expect(readProgress().opened).toBe('two');
     restart();
     expect(readProgress().opened).toBeNull();
+  });
+  it('skips the step to do now, one at a time, and reads it as skipped rather than done', () => {
+    skip(steps, 'two');
+    expect(readProgress().done).toEqual([]);
+    skip(steps, 'one');
+    expect(currentStep(steps, readProgress())?.id).toBe('two');
+    expect(readProgress().done).toEqual(['one']);
+    expect(readProgress().skipped).toEqual(['one']);
+    tick(steps, 'two');
+    expect(readProgress().skipped).toEqual(['one']);
+    skip(steps, 'three');
+    expect(currentStep(steps, readProgress())).toBeNull();
+    expect(readProgress().skipped).toEqual(['one', 'three']);
+    expect(readProgress().done).toEqual(['one', 'two', 'three']);
+  });
+  it('clears skipped steps on restart and reads old stored progress that has no skipped list', () => {
+    skip(steps, 'one');
+    restart();
+    expect(readProgress().skipped).toEqual([]);
+    expect(readProgress().done).toEqual([]);
+    stored.set('bt-lab-progress', JSON.stringify({ done: ['one'], hidden: false, order: null, opened: null }));
+    expect(readProgress().skipped).toEqual([]);
+    expect(currentStep(steps, readProgress())?.id).toBe('two');
+  });
+  it('loads progress saved before skipping existed with its steps, order and opened step intact', () => {
+    const order = '0b7e5d1c-4a3f-4e2b-9c8d-7f6a5b4c3d2e';
+    stored.set('bt-lab-progress', JSON.stringify({ done: ['one', 'two'], hidden: true, order, opened: 'two' }));
+    expect(readProgress()).toEqual({ done: ['one', 'two'], skipped: [], hidden: true, order, opened: 'two' });
+    expect(currentStep(steps, readProgress())?.id).toBe('three');
+    tick(steps, 'three');
+    expect(readProgress()).toEqual({ done: ['one', 'two', 'three'], skipped: [], hidden: true, order, opened: 'two' });
+  });
+  it('presenting mode shows any step in any order and never changes the real progress', () => {
+    tick(steps, 'one');
+    const before = readProgress();
+    expect(readPresenting()).toEqual({ on: false, at: 0 });
+    setPresenting(true);
+    expect(readPresenting().on).toBe(true);
+    nextStep(steps);
+    nextStep(steps);
+    nextStep(steps);
+    expect(readPresenting().at).toBe(2);
+    showStep(steps, 0);
+    backStep(steps);
+    expect(readPresenting().at).toBe(0);
+    showStep(steps, 2);
+    expect(readPresenting().at).toBe(2);
+    showStep(steps, 99);
+    expect(readPresenting().at).toBe(2);
+    expect(readProgress()).toEqual(before);
+    expect(stored.has('bt-lab-presenting')).toBe(true);
+    setPresenting(false);
+    expect(readPresenting().on).toBe(false);
+    expect(readProgress()).toEqual(before);
+    expect(currentStep(steps, readProgress())?.id).toBe('two');
+  });
+  it('presenting mode has one mock picture and one line for each of the 33 steps, in both languages', () => {
+    expect(tourSteps).toHaveLength(33);
+    const pictures = new Set(tourSteps.map((_, at) => mockPath(at)));
+    expect(pictures.size).toBe(33);
+    expect(mockPath(0)).toBe('/lab-mock/step-01.jpg');
+    expect(mockPath(32)).toBe('/lab-mock/step-33.jpg');
+    for (const entry of tourSteps) { expect(entry.line.en.length).toBeGreaterThan(0); expect(entry.line.ar.length).toBeGreaterThan(0); }
+    const popup = tourSteps[13]!;
+    expect(popup.id).toBe('live-deal-popup');
+    expect(popup.line.en).toContain('The shop’s tab should show a pop-up');
+    expect(popup.line.en).not.toContain('buyer’s tab');
+    expect(popup.line.ar).toContain('نافذة المتجر');
+    expect([LAB_COPY.en.presenting, LAB_COPY.en.back, LAB_COPY.en.next]).toEqual(['Presenting mode', 'Back', 'Next']);
+    expect([LAB_COPY.ar.presenting, LAB_COPY.ar.back, LAB_COPY.ar.next]).toEqual(['وضع العرض', 'السابق', 'التالي']);
+  });
+  it('the stage shows only while presenting mode is on and the panel is open, and follows the presenting step', async () => {
+    const source = (await import('node:fs')).readFileSync(new URL('./lab.tsx', import.meta.url), 'utf8');
+    const css = (await import('node:fs')).readFileSync(new URL('./lab.css', import.meta.url), 'utf8');
+    expect(source).toContain('{panel && presenting.on && <Stage t={t} locale={locale}/>}');
+    expect(source).toMatch(/function Stage[\s\S]*usePresenting\(\)[\s\S]*backStep\(steps\)[\s\S]*nextStep\(steps\)[\s\S]*mockPath\(at\)/);
+    // The stage sits beside the panel on its page side and fills the width on a phone.
+    expect(css).toMatch(/\.lab-stage\) \{[^}]*inset-inline-end: calc\([^}]*var\(--lab-panel-size\)/);
+    expect(css).toMatch(/@media \(max-width: 850px\) \{[\s\S]*:where\(\.lab-stage\) \{[^}]*inset-inline:/);
+    expect(css).toContain('object-fit: contain');
+    // The panel no longer carries the small picture.
+    expect(source.match(/<ImageFrame/g)).toHaveLength(1);
+    setPresenting(true);
+    showStep(steps, 1);
+    expect(readPresenting()).toEqual({ on: true, at: 1 });
+    nextStep(steps);
+    expect(readPresenting().at).toBe(2);
+    setPresenting(false);
+    expect(stored.get('bt-lab-progress')).toBeUndefined();
+  });
+  it('words the skip button and the skipped label in both languages', () => {
+    expect([LAB_COPY.en.skip, LAB_COPY.en.skipped]).toEqual(['Skip this step', 'Skipped']);
+    expect([LAB_COPY.ar.skip, LAB_COPY.ar.skipped]).toEqual(['تخطَّ هذه الخطوة', 'تم التخطي']);
   });
   it('keeps the order the tour made and opens it as the shop that sold it', () => {
     const order = '0b7e5d1c-4a3f-4e2b-9c8d-7f6a5b4c3d2e';
@@ -74,12 +168,12 @@ describe('tour progress', () => {
     expect(orderOf(buy, '/orders/not-an-order')).toBeNull();
     expect(orderOf(shop, `/orders/${order}`)).toBeNull();
     tick([buy, shop], 'buy', orderOf(buy, `/orders/${order}`));
-    expect(readProgress()).toEqual({ done: ['buy'], hidden: false, order, opened: null });
+    expect(readProgress()).toEqual({ skipped: [], done: ['buy'], hidden: false, order, opened: null });
     expect(stepPath(shop, readProgress())).toBe(`/orders/${order}?organization_id=org%201`);
     expect(samplePagePath(stepPath(shop, readProgress()))).not.toBeNull();
     restart();
     expect(readProgress().order).toBeNull();
-    stored.set('bt-lab-progress', JSON.stringify({ done: [], order: '../../admin' }));
+    stored.set('bt-lab-progress', JSON.stringify({ skipped: [], done: [], order: '../../admin' }));
     expect(readProgress().order).toBeNull();
   });
   it('sends the shop step to the paid order the tour made, as the demo staff business', () => {
