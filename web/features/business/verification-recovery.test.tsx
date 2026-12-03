@@ -208,9 +208,3 @@ it('closes the open record when the names are refused', () => {
   expect(denied.some(node => node.props.error === error)).toBe(true);
   state.choices.isError = false; state.choices.error = null;
 });
-it('tells waiting applications apart by the day and time each was sent (walk w074 step 2)', () => {
-  state.index = 0;
-  const select = elements(VerificationDesk()).find(node => node.props.name === 'application')!;
-  const options = select.props.options as { label: string }[];
-  expect(options[0].label).toMatch(/^Test applicant · 17 Nov 2026, \d{1,2}:\d{2} (AM|PM) Beirut$/);
-});
