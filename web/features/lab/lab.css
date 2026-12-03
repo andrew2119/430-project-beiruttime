@@ -93,6 +93,8 @@
   }
   :where(.lab-step-number svg) { inline-size: var(--bt-space-4); block-size: var(--bt-space-4); }
   :where(.lab-step[data-state="now"] .lab-step-number, .lab-dots li[data-state="now"]) { background: var(--lab-ink); color: var(--lab-ground); box-shadow: none; }
+  :where(.lab-step[data-state="skipped"] .lab-step-number, .lab-dots li[data-state="skipped"]) { background: var(--lab-soft); color: var(--lab-ground); box-shadow: none; }
+  :where(.lab-skipped) { color: var(--lab-soft); }
   :where(.lab-step[data-state="done"] .lab-step-number, .lab-dots li[data-state="done"]) { background: var(--bt-status-green); color: var(--bt-primary-foreground); box-shadow: none; }
   :where(.lab-dots) { display: none; flex-wrap: wrap; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
   :where(.lab-visually-hidden) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -12,7 +12,7 @@ import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/pop
 import { LAB_COPY } from './copy';
 import { readLabKey, useLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
-import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, stepPath, tick, useProgress } from './progress';
+import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, skip, stepPath, tick, useProgress, type Progress } from './progress';
 import { hearLabSignals } from './signal';
 import { labChapters } from './chapters';
 import { reviewItemsFor, tourFor } from './tour';
@@ -197,7 +197,7 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
     </header>
     <StartStory t={t}/>
     <ol className="lab-dots" aria-hidden="true">
-      {tourSteps.map((step, index) => <li key={step.id} data-state={stateOf(step, current, progress.done)}>{index + 1}</li>)}
+      {tourSteps.map((step, index) => <li key={step.id} data-state={stateOf(step, current, progress)}>{index + 1}</li>)}
     </ol>
     {current === null && <p className="lab-line" role="status">{t.allDone}</p>}
     {(current !== null || opened !== null) && <ol className="lab-steps">
@@ -205,19 +205,20 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
         const chapter = labChapters.find(entry => entry.stepIds[0] === step.id);
         return <Fragment key={step.id}>
           {chapter && <li className="lab-chapter"><div role="heading" aria-level={3}>{chapter.title[locale]}</div><p className="lab-line">{chapter.why[locale]}</p></li>}
-          <TourStep t={t} locale={locale} step={step} number={index + 1} state={stateOf(step, current, progress.done)} opened={step === opened}/>
+          <TourStep t={t} locale={locale} steps={tourSteps} step={step} number={index + 1} state={stateOf(step, current, progress)} opened={step === opened}/>
         </Fragment>;
       })}
     </ol>}
   </section>;
 }
 
-type StepState = 'done' | 'now' | 'later';
-function stateOf(step: LabStep, current: LabStep | null, done: readonly string[]): StepState {
-  return done.includes(step.id) ? 'done' : step === current ? 'now' : 'later';
+type StepState = 'done' | 'skipped' | 'now' | 'later';
+function stateOf(step: LabStep, current: LabStep | null, progress: Progress): StepState {
+  if (progress.skipped.includes(step.id) && progress.done.includes(step.id)) return 'skipped';
+  return progress.done.includes(step.id) ? 'done' : step === current ? 'now' : 'later';
 }
 
-function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale: Locale; step: LabStep; number: number; state: StepState; opened: boolean }) {
+function TourStep({ t, locale, steps, step, number, state, opened }: { t: Copy; locale: Locale; steps: readonly LabStep[]; step: LabStep; number: number; state: StepState; opened: boolean }) {
   const progress = useProgress();
   const run = useStoryRun();
   const [saveFirst, setSaveFirst] = useState(false);
@@ -234,14 +235,16 @@ function TourStep({ t, locale, step, number, state, opened }: { t: Copy; locale:
     return () => { current = false; };
   }, [asks, run]);
   return <li className="lab-step" data-state={state} data-opened={opened ? '' : undefined} aria-current={state === 'now' ? 'step' : undefined}>
-    <span className="lab-step-number" aria-hidden="true">{state === 'done' ? <Check/> : number}</span>
+    <span className="lab-step-number" aria-hidden="true">{state === 'done' || state === 'skipped' ? <Check/> : number}</span>
     <div className="lab-step-body">
       <h3>{step.title[locale]}{state === 'done' && <span className="lab-visually-hidden"> ({t.done})</span>}</h3>
+      {state === 'skipped' && <p className="lab-note lab-skipped">{t.skipped}</p>}
       {(state === 'now' || opened) && <>
         <p className="lab-line">{step.line[locale]}</p>
         {step.press && <p className="lab-press">{t.press.replace('{button}', step.press[locale])}</p>}
         {step.happening && <p className="lab-happening"><strong>{t.happening}:</strong> {step.happening[locale]}</p>}
         <OpenAs t={t} locale={locale} sample={step.sample} path={stepPath(step, progress)} label={step.title[locale]} onOpen={() => { openStep(step.id); if (asks) ask(); }}/>
+        {state === 'now' && <Button raised size="sm" onClick={() => skip(steps, step.id)}>{t.skip}</Button>}
         {asks && saveFirst && <p role="status" className="lab-note">{t.saveDesignFirst}</p>}
       </>}
     </div>

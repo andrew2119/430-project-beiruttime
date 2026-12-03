@@ -11,8 +11,10 @@ const progressName = 'bt-lab-progress';
 /** Same-tab writes do not fire the storage event, so the store sends its own. */
 const changed = 'bt:lab-progress';
 
-export type Progress = { done: readonly string[]; hidden: boolean; order: string | null; opened: string | null };
-const blank: Progress = { done: [], hidden: false, order: null, opened: null };
+/** `skipped` lists the steps the presenter passed over; each is also in `done`, so the order logic is
+ * the same for a skipped step as for a finished one, and only its label differs. */
+export type Progress = { done: readonly string[]; skipped: readonly string[]; hidden: boolean; order: string | null; opened: string | null };
+const blank: Progress = { done: [], skipped: [], hidden: false, order: null, opened: null };
 const orderId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function parse(raw: string | null): Progress {
@@ -20,9 +22,11 @@ function parse(raw: string | null): Progress {
     const value = JSON.parse(raw ?? 'null') as Partial<Progress> | null;
     if (!value || typeof value !== 'object') return blank;
     const done = Array.isArray(value.done) ? value.done.filter((id): id is string => typeof id === 'string') : [];
+    // Progress stored before steps could be skipped has no list: it reads as none skipped.
+    const skipped = Array.isArray(value.skipped) ? value.skipped.filter((id): id is string => typeof id === 'string' && done.includes(id)) : [];
     const order = typeof value.order === 'string' && orderId.test(value.order) ? value.order : null;
     const opened = typeof value.opened === 'string' ? value.opened : null;
-    return { done, hidden: value.hidden === true, order, opened };
+    return { done, skipped, hidden: value.hidden === true, order, opened };
   } catch {
     return blank;
   }
@@ -69,6 +73,14 @@ export function tick(steps: readonly LabStep[], id: string, order?: string | nul
   if (currentStep(steps, progress)?.id !== id) return;
   const kept = order && orderId.test(order) ? order : progress.order;
   write({ ...progress, done: [...progress.done, id], order: kept });
+}
+
+/** Passes over the step to do now, without doing it: it counts as done for the order, is listed as
+ * skipped for its label, and the next step becomes the one to do. It prepares nothing for later steps. */
+export function skip(steps: readonly LabStep[], id: string) {
+  const progress = read();
+  if (currentStep(steps, progress)?.id !== id) return;
+  write({ ...progress, done: [...progress.done, id], skipped: [...progress.skipped, id] });
 }
 
 /** The order a page path names, for a step that keeps the tour's order: `/orders/<id>`. */
