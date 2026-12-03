@@ -3,6 +3,7 @@ import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 import en from '../../../features/service-directory/en.json';
 import ar from '../../../features/service-directory/ar.json';
 import {tourFor} from '../../../features/lab/tour';
+import {storyRun} from '../../../features/lab/run';
 
 /*
  * The care-request step of a story run opens the care directory pinned on the run's own shop.
@@ -22,7 +23,7 @@ const session={access_token:'test-token',token_type:'Bearer',expires_in:900,acco
 
 /** Signs the run buyer in and serves the directory 20 shops a page; records the choices saved. */
 async function serve(page:Page){
- const saved:any[]=[];
+ const saved:{organization_id?:string}[]=[];
  await page.route('**/api/**',async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname;
   const found=businesses.find(business=>path===`${directory}/businesses/${business.organization_id}`);
@@ -47,7 +48,7 @@ async function serve(page:Page){
 }
 
 test('the care-request step opens the directory on the run shop',()=>{
- const run:any={set:'run-00000001',ids:{staffBusiness:RUN_SHOP}};
+ const run=storyRun({set:'run-00000001',ids:Object.fromEntries(['auctionWatch','buyNowWatch','offerWatch','rivalWatch','staffBusiness'].map(name=>[name,RUN_SHOP]))});
  const step=tourFor(run).find(candidate=>candidate.id==='care-request');
  expect(step?.path).toBe(`/services?business=${RUN_SHOP}`);
 });
@@ -57,6 +58,7 @@ for(const {locale,theme} of PREFERENCES){
 
  test(`a run shop on page 3 shows its detail and the save button without loading more in ${locale} ${theme}`,async({page,context,baseURL})=>{
   await chooseTheme(context,baseURL!,theme);
+  await page.setViewportSize({width:1440,height:900});
   const saved=await serve(page);
   await page.goto(`/${locale}/services?business=${RUN_SHOP}`);
   const detail=page.locator('.directory-detail');
@@ -64,6 +66,9 @@ for(const {locale,theme} of PREFERENCES){
   const choose=detail.getByRole('button',{name:t.choose,exact:true});
   await expect(choose).toBeVisible();
   await expect(page.getByRole('button',{name:t.more,exact:true})).toBeVisible();
+  // The how to try it panel floats over the page by design; close it so it does not sit on the button.
+  const close=page.locator('.lab-panel .lab-close');
+  if(await close.count())await close.click();
   await choose.click();
   await expect.poll(()=>saved.length).toBe(1);
   expect(saved[0].organization_id).toBe(RUN_SHOP);
