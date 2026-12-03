@@ -520,6 +520,9 @@ export const routeBudgets: readonly RouteBudget[] = [
   // It then leases the link, sends it to Catalog (1.2 s), saves the answer and reads it back.
   ['orders', 'POST', '/v1/customization-watches/:id', 3 * standardCallMs + 2 * pooledReadMs + transactionMs(10)
     + 2 * transactionMs(1) + localWorkMs],
+  // demo-runs/sale resolves the principal, then one transaction: the lock, the earlier release, the paid order and
+  // its quote, the assignment, the release rows with their entries and the audit line.
+  ['orders', 'POST', '/v1/demo-runs/:run/sale', standardCallMs + transactionMs(14) + localWorkMs],
 
   // Communications seller-workspace uses 1.5 s for principal and one parallel
   // wave. Operator-workspace uses 1.2 s for principal and up to two queue reads.

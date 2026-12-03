@@ -29,5 +29,7 @@ export default {
   {service:'catalog',path:'/v1/brand-decision-operations/:id/resume',methods:['POST'],roles:['brand']},
   // The buyer links a watch they own to a submitted request; Orders checks the purchase and tells Catalog.
   {service:'orders',path:'/v1/customization-watches/:id',methods:['GET','POST'],roles:['buyer']},
+  // Demonstration only (Orders answers 404 elsewhere): a story run's buyer completes the run's own paid sale.
+  {service:'orders',path:'/v1/demo-runs/:run/sale',methods:['POST'],roles:['buyer']},
  ],slots:[],
 } satisfies import('../registry-types').Registration;

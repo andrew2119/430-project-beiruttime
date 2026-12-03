@@ -12,6 +12,7 @@ import {tourSteps} from '../../../features/lab/tour';
  */
 
 const needs:Record<string,{en:string[];ar:string[]}>={
+ 'buyer-sends-brand-request':{en:["Link your watch","Link this watch"],ar:["اربط ساعتك","اربط هذه الساعة"]},
  'seller-applies':{en:["Made-up identity name", "Contact reference", "Made-up payout reference", "Made-up identity proof (.txt)", "Made-up proof that you have the watch (.txt)", "DEMO:", "Submit for private review"],ar:["اسم هوية مختلَق", "مرجع التواصل", "مرجع دفع مختلَق", "إثبات هوية مختلَق (.txt)", "إثبات مختلَق لحيازة الساعة (.txt)", "DEMO:", "إرسال للمراجعة الخاصة"]},
  'operator-approves-seller':{en:["Assign independent reviewer", "Open review", "Decision", "Approved", "Reason for this decision"],ar:["تعيين مراجع مستقل", "فتح المراجعة", "القرار", "مقبول", "سبب هذا القرار"]},
  'browse-watches':{en:["Explore watches", "Show watches", "More filters", "Minimum price (USD)", "Maximum price (USD)", "Sort by"],ar:["استعرض الساعات", "اعرض الساعات", "فلاتر إضافية", "السعر الأدنى", "السعر الأقصى", "الترتيب"]},

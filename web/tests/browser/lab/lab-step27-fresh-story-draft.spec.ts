@@ -46,6 +46,7 @@ async function serve(page:Page,server:ReturnType<typeof demo>){
   if(key===`POST ${api}/identity/v1/accounts/refresh`)return server.signedIn?json(session):json({error:{code:'unauthenticated',request_id:'lab-draft'}},401);
   if(key===`POST ${api}/identity/v1/demo-entry/sessions`){server.openSessions+=1;return json({access_token:'buyer-token',token_type:'Bearer',expires_in:900},201);}
   if(key===`POST ${api}/identity/v1/accounts/logout`){server.openSessions-=1;server.signedOut+=1;return json({signed_out:true});}
+  if(key===`POST ${api}/orders/v1/demo-runs/${SET}/sale`)return json({order_id:'order-1',watch_id:'watch-1',created:true});
   if(key===`POST ${api}/catalog/v1/demo-runs/${SET}/request-draft`){
    server.asked+=1;
    if(!server.designSaved)return json({error:{code:'try_later',request_id:'lab-draft'}},409);

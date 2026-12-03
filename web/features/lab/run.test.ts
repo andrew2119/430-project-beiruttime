@@ -125,21 +125,31 @@ describe('asking for the run\'s step 27 draft', () => {
   }
 
   it('signs in the run\'s own buyer on a throwaway slot and asks the demo once, with that buyer\'s token', async () => {
-    const { module, calls } = await asked(() => [{ access_token: 'buyer-token' }, { draft_id: 'x', path: '/custom-requests?draft=x' }]);
+    const { module, calls } = await asked(() => [{ access_token: 'buyer-token' }, { created: true }, { draft_id: 'x', path: '/custom-requests?draft=x' }]);
     expect(await module.requestRunDraft(run)).toBe('made');
     expect(calls.map(call => call.path)).toEqual([
       '/api/web/v1/identity/v1/demo-entry/sessions',
+      '/api/web/v1/orders/v1/demo-runs/run-0a1b2c3d/sale',
       '/api/web/v1/catalog/v1/demo-runs/run-0a1b2c3d/request-draft',
       '/api/web/v1/identity/v1/accounts/logout',
     ]);
     expect(JSON.parse(String(calls[0].options.body))).toMatchObject({ set: 'run-0a1b2c3d', role: 'buyer' });
     expect((calls[0].options.headers as Record<string, string>)['X-BT-Session-Slot']).toBeTruthy();
     expect((calls[1].options.headers as Record<string, string>).Authorization).toBe('Bearer buyer-token');
+    // The run's own sale is completed with the same buyer token, before the draft.
+    expect(calls[1].options.method).toBe('POST');
+    expect((calls[2].options.headers as Record<string, string>).Authorization).toBe('Bearer buyer-token');
     expect(calls.every(call => !call.path.includes('kit-key') && !call.path.includes(business))).toBe(true);
   });
 
+  it('says later when the sale is not paid yet, and still makes the draft', async () => {
+    const { module, calls } = await asked(Api => [{ access_token: 't' }, new Api(409, 'sale_not_paid', ''), { draft_id: 'x' }]);
+    expect(await module.requestRunDraft(run)).toBe('later');
+    expect(calls.map(call => call.path)).toContain('/api/web/v1/catalog/v1/demo-runs/run-0a1b2c3d/request-draft');
+  });
+
   it('says later when no design is saved yet', async () => {
-    const { module } = await asked(Api => [{ access_token: 't' }, new Api(409, 'try_later', '')]);
+    const { module } = await asked(Api => [{ access_token: 't' }, { created: true }, new Api(409, 'try_later', '')]);
     expect(await module.requestRunDraft(run)).toBe('later');
   });
 });
@@ -169,17 +179,17 @@ describe('the step 27 ask leaves no sign-in behind (w071)', () => {
   const slotOf = (call: { options: RequestInit }) => (call.options.headers as Record<string, string>)['X-BT-Session-Slot'];
 
   it('signs the throwaway slot out after a made draft, on the same slot it signed in on', async () => {
-    const { module, calls } = await asking(() => [{ access_token: 'b' }, { draft_id: 'x' }]);
+    const { module, calls } = await asking(() => [{ access_token: 'b' }, { created: true }, { draft_id: 'x' }]);
     expect(await module.requestRunDraft(run)).toBe('made');
     expect(calls.map(call => call.path).at(-1)).toBe(signOut);
     expect(slotOf(calls.at(-1)!)).toBe(slotOf(calls[0]));
   });
 
   it('signs it out when no design is saved yet and when the ask fails', async () => {
-    const later = await asking(Api => [{ access_token: 'b' }, new Api(409, 'try_later', '')]);
+    const later = await asking(Api => [{ access_token: 'b' }, { created: true }, new Api(409, 'try_later', '')]);
     expect(await later.module.requestRunDraft(run)).toBe('later');
     expect(later.calls.at(-1)!.path).toBe(signOut);
-    const failed = await asking(Api => [{ access_token: 'b' }, new Api(503, 'unavailable', '')]);
+    const failed = await asking(Api => [{ access_token: 'b' }, { created: true }, new Api(503, 'unavailable', '')]);
     await expect(failed.module.requestRunDraft(run)).rejects.toMatchObject({ status: 503 });
     expect(failed.calls.at(-1)!.path).toBe(signOut);
   });
@@ -203,18 +213,18 @@ describe('the step 27 ask leaves no sign-in behind (w071)', () => {
     let tail: Promise<unknown> = Promise.resolve();
     const locks = { request: (_name: string, work: () => Promise<unknown>) => { const next = tail.then(work); tail = next.catch(() => {}); return next; } };
     const { module, calls } = await asking(Api => [
-      { access_token: 'a' }, new Api(409, 'try_later', ''), { access_token: 'b' }, new Api(409, 'try_later', ''), { access_token: 'c' }, new Api(409, 'try_later', ''),
+      { access_token: 'a' }, { created: true }, new Api(409, 'try_later', ''), { access_token: 'b' }, { created: true }, new Api(409, 'try_later', ''), { access_token: 'c' }, { created: true }, new Api(409, 'try_later', ''),
     ], locks);
     await Promise.all([module.requestRunDraft(run), module.requestRunDraft(run), module.requestRunDraft(run)]);
     const order = calls.map(call => (call.path === signOut ? 'out' : call.path.includes('sessions') ? 'in' : 'ask'));
-    expect(order).toEqual(['in', 'ask', 'out', 'in', 'ask', 'out', 'in', 'ask', 'out']);
+    expect(order).toEqual(['in', 'ask', 'ask', 'out', 'in', 'ask', 'ask', 'out', 'in', 'ask', 'ask', 'out']);
   });
 
   it('keeps at most one throwaway sign-in alive and none after, however many tabs ask, with a design saved', async () => {
     let tail: Promise<unknown> = Promise.resolve();
     const locks = { request: (_name: string, work: () => Promise<unknown>) => { const next = tail.then(work); tail = next.catch(() => {}); return next; } };
     const { module, calls } = await asking(() => [
-      { access_token: 'a' }, { draft_id: 'x', created: true }, { access_token: 'b' }, { draft_id: 'x', created: false }, { access_token: 'c' }, { draft_id: 'x', created: false },
+      { access_token: 'a' }, { created: true }, { draft_id: 'x', created: true }, { access_token: 'b' }, { created: true }, { draft_id: 'x', created: false }, { access_token: 'c' }, { created: true }, { draft_id: 'x', created: false },
     ], locks);
     const answers = await Promise.all([1, 2, 3].map(() => module.requestRunDraft(run)));
     expect(answers).toEqual(['made', 'made', 'made']);

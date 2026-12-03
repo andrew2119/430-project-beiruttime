@@ -131,6 +131,7 @@ export async function startStoryRun(): Promise<StoryRun | null> {
 
 /** The step whose page lists the run's own draft. */
 export const draftStepId = 'buyer-sends-brand-request';
+const salePath = (set: string) => `/api/web/v1/orders/v1/demo-runs/${set}/sale`;
 const draftPath = (set: string) => `/api/web/v1/catalog/v1/demo-runs/${set}/request-draft`;
 
 const signOutPath = '/api/web/v1/identity/v1/accounts/logout';
@@ -142,7 +143,7 @@ function alone<T>(run: StoryRun, work: () => Promise<T>): Promise<T> {
   return locks ? (locks.request(`bt-lab-run-draft:${run.set}`, work) as Promise<T>) : work();
 }
 
-/** Asks the demo for the run's own buyer's one unsent sample draft, made from the design that buyer saved. The
+/** Asks the demo for the run's own buyer's one unsent sample draft, made from the design that buyer saved, after completing the run's own paid sale so the watch is theirs to link. The
  * buyer signs in on a throwaway slot, not this tab's own sign-in, and is signed out again after the one call,
  * whatever it answers, so no session is left behind. 'made' when the draft is there (a repeat finds the same one
  * and writes nothing); 'later' when no design is saved yet. Any other failure is thrown. Null when no key is
@@ -159,9 +160,19 @@ export function requestRunDraft(run: StoryRun): Promise<'made' | 'later' | null>
       method: 'POST', headers: { ...json, ...slotHeader }, body: JSON.stringify({ set: run.set, role: 'buyer', key }),
     });
     if (!buyer.access_token) return null;
+    const auth = { Authorization: `Bearer ${buyer.access_token}` };
     try {
-      await request<unknown>(draftPath(run.set), { method: 'POST', headers: { Authorization: `Bearer ${buyer.access_token}` } });
-      return 'made';
+      // The run's own paid sale is completed first, so the watch is the buyer's own to link. A 409 means it is not
+      // paid yet: the draft is still made, and the next opening asks again.
+      let sold = true;
+      try {
+        await request<unknown>(salePath(run.set), { method: 'POST', headers: auth });
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 409)) throw error;
+        sold = false;
+      }
+      await request<unknown>(draftPath(run.set), { method: 'POST', headers: auth });
+      return sold ? 'made' : 'later';
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) return 'later';
       throw error;
