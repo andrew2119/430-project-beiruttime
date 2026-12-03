@@ -73,17 +73,6 @@
   :where(.lab-panel .lab-line, .lab-panel .lab-press, .lab-panel .lab-happening) { color: var(--lab-soft); }
   :where(.lab-start) { display: grid; justify-items: start; gap: var(--bt-space-2); }
   :where(.lab-note) { margin: 0; font-size: var(--bt-text-caption); }
-  :where(.lab-presenting-switch) { display: flex; align-items: center; gap: var(--bt-space-2); font-size: var(--bt-text-caption); }
-  :where(.lab-presenting) { display: grid; gap: var(--bt-space-2); }
-  :where(.lab-presenting-nav) { display: flex; align-items: center; justify-content: space-between; gap: var(--bt-space-2); }
-  :where(.lab-presenting-steps) { display: flex; flex-wrap: wrap; gap: var(--bt-space-1); margin: 0; padding: 0; list-style: none; }
-  :where(.lab-presenting-step) {
-    inline-size: var(--bt-space-6); block-size: var(--bt-space-6); border-radius: 999px; border: 0; cursor: pointer;
-    font-size: var(--bt-text-caption); background: color-mix(in oklab, var(--lab-ink) 10%, var(--lab-ground)); color: inherit;
-  }
-  :where(.lab-presenting-step[aria-current="step"]) { background: var(--lab-ink); color: var(--lab-ground); }
-  :where(.lab-presenting-title) { margin: 0; font-size: var(--bt-text-body); }
-  :where(.lab-mock) { inline-size: 100%; block-size: auto; border-radius: var(--bt-radius-md); border: 1px solid color-mix(in oklab, var(--lab-ink) 15%, var(--lab-ground)); }
   :where(.lab-seat) { margin: 0; font-size: var(--bt-text-caption); opacity: 0.8; }
   :where(.lab-open) { display: grid; justify-items: start; gap: var(--bt-space-2); }
 

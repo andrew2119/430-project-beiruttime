@@ -136,7 +136,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'live-deal-popup',
     title: { en: 'Watch the live pop-up', ar: 'شاهد التنبيه المباشر' },
-    line: { en: 'As the second buyer, reserve another watch: on the watch page scroll down to the Buy now box, press See the total with fees, tick I accept this total of the amount shown, then press Reserve this watch. The shop’s tab should show a pop-up that the watch was just reserved.', ar: 'بصفتك المشتري الثاني، احجز ساعة أخرى: في صفحة الساعة مرّر إلى الأسفل حتى مربع «اشترِ الآن»، ثم اضغط «اعرض المجموع مع الرسوم»، وعلّم «أوافق على هذا المجموع» مع المبلغ الظاهر، ثم اضغط «احجز هذه الساعة». يجب أن تُظهر نافذة المتجر تنبيهًا بأن الساعة حُجزت للتو.' },
+    line: { en: 'As the second buyer, reserve another watch: on the watch page scroll down to the Buy now box, press See the total with fees, tick I accept this total of the amount shown, then press Reserve this watch. The buyer’s tab should show a pop-up that the watch was just reserved.', ar: 'بصفتك المشتري الثاني، احجز ساعة أخرى: في صفحة الساعة مرّر إلى الأسفل حتى مربع «اشترِ الآن»، ثم اضغط «اعرض المجموع مع الرسوم»، وعلّم «أوافق على هذا المجموع» مع المبلغ الظاهر، ثم اضغط «احجز هذه الساعة». يجب أن تُظهر نافذة المشتري تنبيهًا بأن الساعة حُجزت للتو.' },
     sample: rival,
     path: `/watches/${id.rivalWatch}`,
     done: { kind: 'popup', deal: 'watch-reserved' },

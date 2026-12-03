@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Check, FlaskConical, X } from 'lucide-react';
-import { Button, Card, ImageFrame, Segmented, Switch } from '@beirut-time/ui/foundation';
+import { Button, Card, Segmented } from '@beirut-time/ui/foundation';
 import type { Locale } from '@/lib/i18n';
 import { useLocale, useLocaleChange } from '@/shell/locale-context';
 import { switchLocale } from '@/shell/foundation/locale-control';
@@ -12,7 +12,6 @@ import { LIVE_POPUP_SHOWN, type LivePopupShown } from '@/features/live-deals/pop
 import { LAB_COPY } from './copy';
 import { readLabKey, useLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, seatId } from './seats';
-import { backStep, mockPath, nextStep, setPresenting, showStep, usePresenting } from './presenting';
 import { actionDoes, barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, skip, stepPath, tick, useProgress, type Progress } from './progress';
 import { hearLabSignals } from './signal';
 import { labChapters } from './chapters';
@@ -184,7 +183,6 @@ function StartStory({ t }: { t: Copy }) {
 
 function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
   const progress = useProgress();
-  const presenting = usePresenting();
   const tourSteps = tourFor(useStoryRun());
   const current = currentStep(tourSteps, progress);
   // The step whose button was pressed last keeps its line in view, even once its page ticked it.
@@ -198,8 +196,6 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
       <Button raised size="icon-sm" variant="ghost" className="lab-close" aria-label={t.hideHowTo} onClick={() => setHidden(true)}><X aria-hidden="true"/></Button>
     </header>
     <StartStory t={t}/>
-    <Switch className="lab-presenting-switch" label={t.presenting} checked={presenting.on} onCheckedChange={setPresenting}/>
-    {presenting.on ? <PresentingView t={t} locale={locale} steps={tourSteps}/> : <>
     <ol className="lab-dots" aria-hidden="true">
       {tourSteps.map((step, index) => <li key={step.id} data-state={stateOf(step, current, progress)}>{index + 1}</li>)}
     </ol>
@@ -213,31 +209,7 @@ function TourPanel({ t, locale }: { t: Copy; locale: Locale }) {
         </Fragment>;
       })}
     </ol>}
-    </>}
   </section>;
-}
-
-/** The presenter's view: every step one press away, in any order, each as a picture of its screen
- * with the step's own line to say. It sends nothing and leaves the real progress alone. */
-function PresentingView({ t, locale, steps }: { t: Copy; locale: Locale; steps: readonly LabStep[] }) {
-  const { at: stored } = usePresenting();
-  const at = Math.min(stored, steps.length - 1);
-  const step = steps[at]!;
-  return <div className="lab-presenting">
-    <div className="lab-presenting-nav">
-      <Button raised size="sm" disabled={at === 0} onClick={() => backStep(steps)}>{t.back}</Button>
-      <span className="lab-count">{t.step(at + 1, steps.length)}</span>
-      <Button raised size="sm" disabled={at === steps.length - 1} onClick={() => nextStep(steps)}>{t.next}</Button>
-    </div>
-    <ol className="lab-presenting-steps" aria-label={t.pickStep}>
-      {steps.map((entry, index) => <li key={entry.id}>
-        <Button raised size="icon-sm" className="lab-presenting-step" aria-current={index === at ? 'step' : undefined} aria-label={`${index + 1}. ${entry.title[locale]}`} onClick={() => showStep(steps, index)}>{index + 1}</Button>
-      </li>)}
-    </ol>
-    <h3 className="lab-presenting-title">{step.title[locale]}</h3>
-    <ImageFrame className="lab-mock" src={mockPath(at)} alt={step.title[locale]} width={1440} height={900} placeholder={null}/>
-    <p className="lab-line">{step.line[locale]}</p>
-  </div>;
 }
 
 type StepState = 'done' | 'skipped' | 'now' | 'later';

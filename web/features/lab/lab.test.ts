@@ -4,7 +4,6 @@ import { demoLabOn } from './demo-lab';
 import { keepLabKey, readLabKey } from './key';
 import { answerSeat, goToSeat, labDrawn, type SeatPlace } from './seats';
 import { barePath, currentStep, openStep, orderOf, popupDoes, readProgress, restart, routeDoes, seatFits, setHidden, skip, stepPath, tick } from './progress';
-import { backStep, mockPath, nextStep, readPresenting, setPresenting, showStep } from './presenting';
 import { tourIds } from './tour-ids';
 import { reviewItems, tourSteps } from './tour';
 import { LAB_COPY } from './copy';
@@ -97,45 +96,6 @@ describe('tour progress', () => {
     expect(currentStep(steps, readProgress())?.id).toBe('three');
     tick(steps, 'three');
     expect(readProgress()).toEqual({ done: ['one', 'two', 'three'], skipped: [], hidden: true, order, opened: 'two' });
-  });
-  it('presenting mode shows any step in any order and never changes the real progress', () => {
-    tick(steps, 'one');
-    const before = readProgress();
-    expect(readPresenting()).toEqual({ on: false, at: 0 });
-    setPresenting(true);
-    expect(readPresenting().on).toBe(true);
-    nextStep(steps);
-    nextStep(steps);
-    nextStep(steps);
-    expect(readPresenting().at).toBe(2);
-    showStep(steps, 0);
-    backStep(steps);
-    expect(readPresenting().at).toBe(0);
-    showStep(steps, 2);
-    expect(readPresenting().at).toBe(2);
-    showStep(steps, 99);
-    expect(readPresenting().at).toBe(2);
-    expect(readProgress()).toEqual(before);
-    expect(stored.has('bt-lab-presenting')).toBe(true);
-    setPresenting(false);
-    expect(readPresenting().on).toBe(false);
-    expect(readProgress()).toEqual(before);
-    expect(currentStep(steps, readProgress())?.id).toBe('two');
-  });
-  it('presenting mode has one mock picture and one line for each of the 33 steps, in both languages', () => {
-    expect(tourSteps).toHaveLength(33);
-    const pictures = new Set(tourSteps.map((_, at) => mockPath(at)));
-    expect(pictures.size).toBe(33);
-    expect(mockPath(0)).toBe('/lab-mock/step-01.jpg');
-    expect(mockPath(32)).toBe('/lab-mock/step-33.jpg');
-    for (const entry of tourSteps) { expect(entry.line.en.length).toBeGreaterThan(0); expect(entry.line.ar.length).toBeGreaterThan(0); }
-    const popup = tourSteps[13]!;
-    expect(popup.id).toBe('live-deal-popup');
-    expect(popup.line.en).toContain('The shop’s tab should show a pop-up');
-    expect(popup.line.en).not.toContain('buyer’s tab');
-    expect(popup.line.ar).toContain('نافذة المتجر');
-    expect([LAB_COPY.en.presenting, LAB_COPY.en.back, LAB_COPY.en.next]).toEqual(['Presenting mode', 'Back', 'Next']);
-    expect([LAB_COPY.ar.presenting, LAB_COPY.ar.back, LAB_COPY.ar.next]).toEqual(['وضع العرض', 'السابق', 'التالي']);
   });
   it('words the skip button and the skipped label in both languages', () => {
     expect([LAB_COPY.en.skip, LAB_COPY.en.skipped]).toEqual(['Skip this step', 'Skipped']);
