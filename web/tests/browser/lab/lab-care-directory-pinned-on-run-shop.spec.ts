@@ -3,6 +3,7 @@ import {chooseTheme,PREFERENCES} from '../fixtures/worst-case';
 import en from '../../../features/service-directory/en.json';
 import ar from '../../../features/service-directory/ar.json';
 import {tourFor} from '../../../features/lab/tour';
+import {storyRun} from '../../../features/lab/run';
 
 /*
  * The care-request step of a story run opens the care directory pinned on the run's own shop.
@@ -22,7 +23,7 @@ const session={access_token:'test-token',token_type:'Bearer',expires_in:900,acco
 
 /** Signs the run buyer in and serves the directory 20 shops a page; records the choices saved. */
 async function serve(page:Page){
- const saved:any[]=[];
+ const saved:{organization_id?:string}[]=[];
  await page.route('**/api/**',async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname;
   const found=businesses.find(business=>path===`${directory}/businesses/${business.organization_id}`);
@@ -47,7 +48,7 @@ async function serve(page:Page){
 }
 
 test('the care-request step opens the directory on the run shop',()=>{
- const run:any={set:'run-00000001',ids:{staffBusiness:RUN_SHOP}};
+ const run=storyRun({set:'run-00000001',ids:Object.fromEntries(['auctionWatch','buyNowWatch','offerWatch','rivalWatch','staffBusiness'].map(name=>[name,RUN_SHOP]))});
  const step=tourFor(run).find(candidate=>candidate.id==='care-request');
  expect(step?.path).toBe(`/services?business=${RUN_SHOP}`);
 });
