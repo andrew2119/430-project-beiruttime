@@ -58,6 +58,8 @@ for(const {locale,theme} of PREFERENCES){
 
  test(`a run shop on page 3 shows its detail and the save button without loading more in ${locale} ${theme}`,async({page,context,baseURL})=>{
   await chooseTheme(context,baseURL!,theme);
+  // The how to try it panel floats over the page by design; start with it folded so it does not sit on the button.
+  await page.addInitScript(()=>localStorage.setItem('bt-lab-progress',JSON.stringify({done:[],hidden:true})));
   await page.setViewportSize({width:1440,height:900});
   const saved=await serve(page);
   await page.goto(`/${locale}/services?business=${RUN_SHOP}`);
@@ -66,9 +68,6 @@ for(const {locale,theme} of PREFERENCES){
   const choose=detail.getByRole('button',{name:t.choose,exact:true});
   await expect(choose).toBeVisible();
   await expect(page.getByRole('button',{name:t.more,exact:true})).toBeVisible();
-  // The how to try it panel floats over the page by design; close it so it does not sit on the button.
-  const close=page.locator('.lab-panel .lab-close');
-  if(await close.count())await close.click();
   await choose.click();
   await expect.poll(()=>saved.length).toBe(1);
   expect(saved[0].organization_id).toBe(RUN_SHOP);
