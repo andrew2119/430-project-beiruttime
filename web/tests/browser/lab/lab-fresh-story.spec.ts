@@ -31,6 +31,8 @@ function demo(){
  const runs:Run[]=[];
  return {
   runs,
+  /** The shop entries the Start published: the business and the sign-in it used. */
+  profiles:[] as {business:string;bearer:string|undefined}[],
   fail:0 as number,
   /** While set, the demo takes its time: the setup is held until `release` is called. */
   hold:null as Promise<void>|null,
@@ -59,6 +61,8 @@ async function serve(page:Page,server:ReturnType<typeof demo>){
   if(key===`POST ${api}/identity/v1/demo-entry/sessions`)return json({access_token:'made-up-token',token_type:'Bearer',expires_in:900},201);
   const made=/^POST \/api\/web\/v1\/catalog\/v1\/demo-runs\/(run-[0-9a-f]{8})\/watches$/.exec(key);
   if(made){const run=server.runs.find(item=>item.set===made[1]);return run?json(run.ids):json({error:{code:'not_found',request_id:'lab-story'}},404);}
+  const profile=/^PUT \/api\/web\/v1\/service-operations\/v1\/directory\/businesses\/([0-9a-f-]{36})$/.exec(key);
+  if(profile){server.profiles.push({business:profile[1],bearer:request.headers()['authorization']});return json({});}
   return json({error:{code:'unavailable',request_id:'lab-story'}},503);
  });
 }
@@ -113,6 +117,8 @@ for(const locale of ['en','ar'] as const){
    return (await keptRun(page))!;
   }));
   expect(new Set(kept.map(run=>run.set)).size,'five different sets').toBe(5);
+  expect(kept.map(run=>server.profiles.filter(item=>item.business===run.ids.staffBusiness).length),'each run publishes its own shop once').toEqual([1,1,1,1,1]);
+  expect(server.profiles.every(item=>item.bearer==='Bearer made-up-token'),'with the shop staff\'s own sign-in').toBe(true);
   for(const kind of KINDS)expect(new Set(kept.map(run=>run.ids[kind])).size,`five different ${kind} records`).toBe(5);
   for(const [index,page] of pages.entries()){
    const own=kept[index],others=kept.filter((_,other)=>other!==index);
