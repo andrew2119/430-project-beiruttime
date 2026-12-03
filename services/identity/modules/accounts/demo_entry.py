@@ -243,8 +243,8 @@ async def make_run_business(tx, name: str):
     member = await tx.fetchrow('''INSERT INTO l02_memberships
         (id,business_id,subject_id,capabilities,qualifications,intervention_scope)
         VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING *''',
-        business.membership_id, business.id, staff.id, list(demo_seed.STAFF_CAPABILITIES),
-        ['Sample staff for the demonstration'], 'Sample business stock and records only')
+        business.membership_id, business.id, staff.id, list(demo_seed.RUN_STAFF_CAPABILITIES),
+        ['Sample staff for the demonstration'], 'Sample business stock, jobs and records only')
     if member is None:
         raise PublicError('try_later', 'Try again later.', status=503)
     await tx.execute('''INSERT INTO l02_membership_history(membership_id,actor_id,revision,reason,state,snapshot)
@@ -253,7 +253,7 @@ async def make_run_business(tx, name: str):
     # The grant the app's own membership grant writes (membership/identity_store.sync_member) for a new member who
     # has no earlier grant or session to revoke: the staff's capabilities plus the listing permission, role dealer.
     await tx.execute('INSERT INTO identity_access_grants(id,subject_id,organization_id,role,permissions) VALUES($1,$2,$3,$4,$5)',
-                     uuid4(), staff.id, business.id, 'dealer', [*demo_seed.STAFF_CAPABILITIES, 'identity.listings.publish'])
+                     uuid4(), staff.id, business.id, 'dealer', [*demo_seed.RUN_STAFF_CAPABILITIES, 'identity.listings.publish'])
     await tx.execute('UPDATE identity_accounts SET access_revision=access_revision+1 WHERE id=$1', staff.id)
     await enqueue(tx, EventEnvelope(
         type='identity.membership-changed.v1', source='identity', subject=str(staff.id),

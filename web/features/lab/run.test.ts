@@ -55,7 +55,7 @@ describe('starting a story run', () => {
   }
 
   it('starts the run, signs in its own staff, sets up the four watches and keeps the ids', async () => {
-    const { run, calls } = await started(() => [{ set: 'run-0a1b2c3d', business }, { access_token: 'staff-token' }, watches]);
+    const { run, calls } = await started(() => [{ set: 'run-0a1b2c3d', business }, { access_token: 'staff-token' }, watches, {}]);
     const result = await run.startStoryRun();
     expect(result?.set).toBe('run-0a1b2c3d');
     expect(result?.ids).toEqual({ ...watches, staffBusiness: business });
@@ -63,7 +63,13 @@ describe('starting a story run', () => {
       '/api/web/v1/identity/v1/demo-entry/runs',
       '/api/web/v1/identity/v1/demo-entry/sessions',
       `/api/web/v1/catalog/v1/demo-runs/run-0a1b2c3d/watches?organization_id=${business}`,
+      `/api/web/v1/service-operations/v1/directory/businesses/${business}`,
     ]);
+    // The run's shop lists in the care directory with the shop staff's own sign-in and a key fixed per run.
+    expect(calls[3].options.method).toBe('PUT');
+    expect((calls[3].options.headers as Record<string, string>)['Idempotency-Key']).toBe('run-0a1b2c3d-care-profile');
+    expect((calls[3].options.headers as Record<string, string>).Authorization).toBe('Bearer staff-token');
+    expect(JSON.parse(String(calls[3].options.body))).toMatchObject({ expected_revision: 0, published: true, capabilities: ['maintenance'] });
     expect(JSON.parse(String(calls[1].options.body))).toMatchObject({ set: 'run-0a1b2c3d', role: 'staff' });
     expect((calls[2].options.headers as Record<string, string>).Authorization).toBe('Bearer staff-token');
     expect(calls[2].options.deadlineMs).toBe(run.setupDeadlineMs);
@@ -74,12 +80,13 @@ describe('starting a story run', () => {
 
   it('repeats the setup call while the demo says it is still being made, then keeps the run', async () => {
     const { run, calls } = await started(Api => [
-      { set: 'run-0a1b2c3d', business }, { access_token: 't' }, new Api(409, 'try_later', ''), new Api(503, 'try_later', ''), watches,
+      { set: 'run-0a1b2c3d', business }, { access_token: 't' }, new Api(409, 'try_later', ''), new Api(503, 'try_later', ''), watches, new Api(409, 'try_later', ''), {},
     ]);
     const pending = run.startStoryRun();
     await vi.advanceTimersByTimeAsync(10000);
     expect((await pending)?.ids.auctionWatch).toBe(ids.auctionWatch);
     expect(calls.filter(call => call.path.includes('/demo-runs/'))).toHaveLength(3);
+    expect(calls.filter(call => call.path.includes('/directory/businesses/'))).toHaveLength(2);
   });
 
   it('keeps no run when the setup is refused, and says why', async () => {

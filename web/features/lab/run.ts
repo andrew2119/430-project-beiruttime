@@ -57,6 +57,16 @@ export function forgetStoryRun(): void {
 
 const sessions = '/api/web/v1/identity/v1/demo-entry/sessions';
 const setupPath = (set: string, business: string) => `/api/web/v1/catalog/v1/demo-runs/${set}/watches?organization_id=${business}`;
+const profilePath = (business: string) => `/api/web/v1/service-operations/v1/directory/businesses/${business}`;
+/** The run shop's made-up care-directory entry: it lists the shop under care services, so the care steps can choose it. */
+const shopProfile = {
+  expected_revision: 0, capabilities: ['maintenance'], published: true,
+  contact: 'Sample Watch House, a made-up shop for the demonstration (no real contact)',
+  visit_en: 'Made-up sample shop: bring the watch to the counter in the demonstration.',
+  visit_ar: 'متجر تجريبي مُختلق: أحضر الساعة إلى المنضدة في العرض التجريبي.',
+  scope_en: 'Servicing and care for sample watches in the demonstration.',
+  scope_ar: 'صيانة وعناية بالساعات التجريبية في العرض التجريبي.',
+};
 const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 /** How long one setup call may take (it makes four listings with photos), and how often a call that found
  * the setup still going is repeated. */
@@ -92,6 +102,21 @@ export async function startStoryRun(): Promise<StoryRun | null> {
       break;
     } catch (error) {
       // Setup still going, or a service a moment away: ask again, the call is safe to repeat.
+      const again = error instanceof ApiError && (error.status === 409 || error.status === 503);
+      if (!again || attempt >= setupTries) throw error;
+      await pause(2000);
+    }
+  }
+  // The run's shop lists in the care directory, by the app's own publish route and the shop staff's own sign-in. The
+  // key is fixed per run, so a repeat finds the same entry and writes nothing more.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await request<unknown>(profilePath(business), {
+        method: 'PUT', headers: { ...json, Authorization: `Bearer ${staff.access_token}`, 'Idempotency-Key': `${set}-care-profile` },
+        body: JSON.stringify(shopProfile),
+      });
+      break;
+    } catch (error) {
       const again = error instanceof ApiError && (error.status === 409 || error.status === 503);
       if (!again || attempt >= setupTries) throw error;
       await pause(2000);

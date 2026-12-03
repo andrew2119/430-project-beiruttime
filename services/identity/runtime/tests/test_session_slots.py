@@ -1278,11 +1278,11 @@ async def test_each_run_has_its_own_dealer_business_with_its_own_staff_and_grant
         # An invented dealer, marked sample, with the sample ownership record's own no-assurance wording.
         assert business['kind'] == 'dealer' and business['sample'] and business['state'] == 'active'
         assert business['assurance_reference'] == 'DEMO-SEED-NO-ASSURANCE'
-        assert 'sales' in business['capabilities'] and name[4:] in business['public_name']
+        assert list(business['capabilities']) == ['sales', 'servicing'] and name[4:] in business['public_name']
         assert member['business_id'] == business['id'] and member['subject_id'] == staff and member['state'] == 'active'
-        assert list(member['capabilities']) == ['business.stock.write', 'business.records.read']
+        assert list(member['capabilities']) == ['business.stock.write', 'business.records.read', 'business.jobs.write']
         assert len(grants) == 1 and grants[0]['organization_id'] == business['id'] and grants[0]['role'] == 'dealer'
-        assert 'identity.listings.publish' in grants[0]['permissions']
+        assert 'identity.listings.publish' in grants[0]['permissions'] and 'business.jobs.write' in grants[0]['permissions']
         found.append((business['id'], business['public_name'], staff))
     assert len({item[0] for item in found}) == 2 and len({item[1] for item in found}) == 2
     # Each run's staff signs in with that grant, and only for its own run's business.

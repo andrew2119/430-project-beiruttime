@@ -490,6 +490,8 @@ def test_the_brand_has_three_different_job_staff_to_assess_approve_and_check_qua
     assert len({item.account.id for item in team}) == len({item.account.display_name for item in team}) == 3
     # The assessor and the approver each have a sample tab; the quality reviewer needs none, only a place.
     assert {item.account.role for item in team if item.account.role in demo_seed.SAMPLE_STAFF} == {"brand-staff", "approver"}
-    # A run's shop staff hold neither the brand nor the jobs permission.
+    # A run's shop is its own business, never the brand: it lists for care, so its one staff member also works jobs.
     run_staff = demo_seed.run_business("run-0123abcd")
     assert run_staff.id != brand.id and "business.jobs.write" not in demo_seed.STAFF_CAPABILITIES
+    assert run_staff.capabilities == ("sales", "servicing")
+    assert demo_seed.RUN_STAFF_CAPABILITIES == (*demo_seed.STAFF_CAPABILITIES, "business.jobs.write")

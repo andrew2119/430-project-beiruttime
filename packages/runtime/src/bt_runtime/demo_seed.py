@@ -120,6 +120,8 @@ CUSTOMIZATION_NAMES = ('Atelier Arz demonstration brand', 'Atelier Arz')
 CUSTOMIZATION_FILE = 'customization.json'
 # What that staff membership may do: save, open and publish the business's stock and read its records.
 STAFF_CAPABILITIES = ('business.stock.write', 'business.records.read')
+# A story run's own shop also takes care jobs (it lists in the care directory), so its one staff member may also work them.
+RUN_STAFF_CAPABILITIES = (*STAFF_CAPABILITIES, 'business.jobs.write')
 # The demo set's made-up shop staff (decision 307): each is a member of one business only, a profile business or
 # the made-up customization brand, by role key item, made-up name, that business's key item and what the
 # membership may do. Maya Haddad looks after Maison Cadrans's care jobs and stock; Dana Khalil looks after
@@ -328,7 +330,8 @@ def run_business(run_set: str) -> Business:
         raise ValueError('Not a story run')
     key = demo_key(run_set, 'business', 'staff')
     membership = demo_key(run_set, 'membership', 'staff')
-    return Business(run_set, key, seed_id(key), f'Sample Watch House {run_set[4:]}', membership, seed_id(membership))
+    return Business(run_set, key, seed_id(key), f'Sample Watch House {run_set[4:]}', membership, seed_id(membership),
+                    capabilities=('sales', 'servicing'))
 
 
 def sign_in_account(sample_set: str, role: str) -> Account:

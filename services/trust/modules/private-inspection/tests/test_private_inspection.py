@@ -190,6 +190,26 @@ async def test_assigned_expert_records_a_pass_and_the_watch_page_shows_it(api):
 
 
 @pytest.mark.asyncio
+async def test_the_assigned_list_does_not_call_a_result_passed_once_it_no_longer_matches_the_watch(api):
+    """Walk w074 step 21: the card read Passed while the workspace said the earlier result no longer matches."""
+    client, peers = api
+    await upload(client, peers)
+    workspace = (await client.get(f'{BASE}/{peers.subject}/workspace', headers=auth())).json()
+    assert (await client.post(f'{BASE}/results', json=command(workspace, 'passed', ['passed'] * 4), headers=auth())).status_code == 200
+    listed = (await client.get(f'{BASE}/assigned', headers=auth())).json()['items']
+    assert (listed[0]['state'], listed[0]['revision']) == ('passed', 1)
+    peers.return_trip += 100
+    after = (await client.get(f'{BASE}/{peers.subject}/workspace', headers=auth())).json()
+    assert after['current_state'] is None and after['expected_revision'] == 1
+    listed = (await client.get(f'{BASE}/assigned', headers=auth())).json()['items']
+    assert (listed[0]['state'], listed[0]['revision']) == (None, 1)
+    # Nothing says the result changed when Orders cannot report the watch right now, so it stays as recorded.
+    peers.custody = 'returned'
+    listed = (await client.get(f'{BASE}/assigned', headers=auth())).json()['items']
+    assert listed[0]['state'] == 'passed'
+
+
+@pytest.mark.asyncio
 async def test_failure_charges_the_five_percent_commission_only_and_the_return_waits_for_support(api):
     client, peers = api
     await upload(client, peers)

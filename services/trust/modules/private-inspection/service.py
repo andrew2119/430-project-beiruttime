@@ -314,12 +314,30 @@ class Inspection:
             counts = {row['subject_id']: row['count'] for row in await tx.fetch(
                 'SELECT subject_id,count(*)::int AS count FROM l18_inspection_evidence WHERE subject_id=ANY($1::uuid[])'
                 ' AND actor_id=$2 GROUP BY subject_id', subjects, caller.actor_id)}
+        current = await self.still_current(caller, subjects, results)
         items = [{**item.model_dump(mode='json'),
-                  'state': results[item.subject_id]['state'] if item.subject_id in results else None,
+                  'state': results[item.subject_id]['state'] if item.subject_id in current else None,
                   'revision': results[item.subject_id]['revision'] if item.subject_id in results else 0,
                   'evidence_count': min(counts.get(item.subject_id, 0), MAX_EVIDENCE)} for item in page.items]
         return contract.Assigned.model_validate({'schema_version': 'private-inspection.v1', 'items': items,
                                                  'next_offset': page.next_offset}).model_dump(mode='json')
+
+    async def still_current(self, caller, subjects, results):
+        """The assignments whose recorded result still describes the watch as Orders reports it now.
+
+        The workspace shows a result only while it matches the current source, so the list must say the same:
+        a card reading Passed above a form that says the earlier result no longer matches contradicts itself.
+        A source Orders cannot give right now (custody moved on, a refusal, a timeout) leaves the stored result
+        as it is, since nothing says it changed."""
+        async with self.pool.acquire() as tx:
+            bodies = {subject: await self.saved(tx, subject) for subject in subjects if subject in results}
+
+        async def check(subject):
+            try:
+                return subject, self.same_source(bodies[subject], await self.source(caller, subject))
+            except (Refusal, KeyError, TypeError):
+                return subject, True
+        return {subject for subject, same in await asyncio.gather(*(check(subject) for subject in bodies)) if same}
 
     async def assignment_result(self, subject):
         """For Orders (service-signed): the result bound to one assignment, its custody receipt and a short validity."""
