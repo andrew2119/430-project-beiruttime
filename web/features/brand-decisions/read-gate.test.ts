@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Dependency } from '../../gateway/dependency';
-import { ASSIGNMENT_READS_AT_ONCE, assignmentGate, readGate } from './read-gate';
+import { readFileSync } from 'node:fs';
+import { ASSIGNMENT_READS_AT_ONCE, DECISION_READS_AT_ONCE, READINESS_READS_AT_ONCE, assignmentGate, decisionGate, readGate, readinessGate } from './read-gate';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -50,4 +51,23 @@ it('runs no more than the limit at once, in arrival order, and a cancelled wait 
 
 it('keeps the limit below the gateway slots so other reads of the page still get a place', () => {
   expect(ASSIGNMENT_READS_AT_ONCE).toBeLessThanOrEqual(8);
+});
+
+it.each([['decision', decisionGate, DECISION_READS_AT_ONCE], ['decision-readiness', readinessGate, READINESS_READS_AT_ONCE]] as const)(
+  'the %s read of 24 cards never has more than its limit in flight, and every card is answered', async (_name, gate, limit) => {
+    let running = 0, peak = 0;
+    const replies = Promise.all(Array.from({ length: cards }, () => gate(async () => {
+      running++; peak = Math.max(peak, running);
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      running--; return true;
+    })));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect((await replies).every(Boolean)).toBe(true);
+    expect(peak).toBe(limit);
+  });
+
+it('each card asks for its decision and its readiness only through those gates', () => {
+  const source = readFileSync(new URL('./read.ts', import.meta.url), 'utf8');
+  expect(source).toMatch(/decisionGate\(\(\)=>authenticatedRequest<Decision>/);
+  expect(source).toMatch(/readinessGate\(\(\)=>authenticatedRequest<DecisionReadiness>/);
 });

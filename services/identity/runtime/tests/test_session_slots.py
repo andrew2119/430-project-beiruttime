@@ -1216,6 +1216,43 @@ async def test_two_runs_each_start_the_story_from_its_beginning_and_touch_nothin
         assert (await enter(client, 'seller', key, sample_set=name)).status_code == 200
 
 
+@pytest.mark.asyncio
+async def test_a_run_buyer_and_rival_can_bid_and_pay_and_nobody_else_gets_that(environment, sample, monkeypatch):
+    """The auction admits a bid on a demonstration watch only from a sample_bidder, and Pay needs a verified contact.
+    A run's buyer and rival hold exactly the one sample_bidder grant and one verified, sample, example.test contact;
+    its seller and staff, and any account outside a run, hold neither."""
+    import json
+    app, client = environment
+    outsider = await seeded(app, sample, 'seller')
+    key, _ = switch_on(monkeypatch)
+    names = [(await start_run(client, key)).json()['set'] for _ in range(2)]
+    async with app.state.pool.acquire() as tx:
+        for name in names:
+            for role in RUN_ROLES:
+                row = await tx.fetchrow("""SELECT a.id, a.email, a.access_revision FROM identity_accounts a
+                    JOIN identity_demo_run_accounts r ON r.account_id=a.id WHERE r.run=$1 AND r.role=$2""", name, role)
+                grants = await tx.fetch("""SELECT permissions, organization_id FROM identity_access_grants
+                    WHERE subject_id=$1 AND role='sample_bidder' AND revoked_at IS NULL""", row['id'])
+                contact = await tx.fetchrow('SELECT * FROM l02_contacts WHERE subject_id=$1', row['id'])
+                if role in ('buyer', 'rival'):
+                    assert len(grants) == 1 and list(grants[0]['permissions']) == [] and grants[0]['organization_id'] is None
+                    assert row['access_revision'] >= 1
+                    assert contact['email'] == f'{role}.{name}@example.test' and contact['email'] == row['email']
+                    assert contact['email_verified_at'] is not None and contact['email_sample'] is True
+                    sent = [json.loads(item['envelope']) for item in await tx.fetch(
+                        "SELECT envelope::text AS envelope FROM outbox WHERE destination=$1", 'communications')]
+                    assert any(item['type'] == 'identity.contact-verified.v1' and item['data']['subject_id'] == str(row['id'])
+                               and item['data']['sample'] is True for item in sent)
+                else:
+                    assert grants == [] and contact is None
+        # Nothing outside the two runs' buyers and rivals holds the role or a contact.
+        assert await tx.fetchval("SELECT count(*) FROM identity_access_grants WHERE role='sample_bidder'") == 4
+        assert await tx.fetchval("SELECT count(*) FROM l02_contacts WHERE subject_id=$1", outsider.account_id) == 0
+        assert await tx.fetchval("SELECT count(*) FROM identity_access_grants WHERE subject_id=$1 AND role='sample_bidder'",
+                                 outsider.account_id) == 0
+        assert await tx.fetchval("SELECT count(*) FROM l02_contacts WHERE email LIKE '%.run-%@example.test'") == 4
+
+
 async def run_business_state(app, name):
     async with app.state.pool.acquire() as tx:
         link = await tx.fetchrow('SELECT * FROM identity_demo_run_businesses WHERE run=$1', name)

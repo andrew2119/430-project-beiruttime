@@ -3,6 +3,7 @@ import { authenticatedRequest } from '@/features/identity/session';
 import { optionsApi } from '@/features/brand-options/api';
 import { movementPath } from '@/features/service-directory/api';
 import { request } from '@/lib/api/client';
+import { decisionGate, readinessGate } from './read-gate';
 import type { MovementPage } from '@/features/service-directory/reads';
 import type { Movement } from '@contracts/contracts-service/directory';
 import type { BrandRequest } from '@contracts/contracts-catalog/request-drafts/v2';
@@ -29,11 +30,11 @@ export const requestsRead=definePageRead({
 });
 export const decisionRead=definePageRead({
   key:(fingerprint:string,organization:string,id:string,revision:number)=>['brand-decision',fingerprint,organization,id,revision],warm:'open-only',fresh:0,
-  ask:(signal,fingerprint,organization,id)=>authenticatedRequest<Decision>(scoped(`/customization-requests/${id}/decision`,organization),{signal,accessFingerprint:fingerprint}),
+  ask:(signal,fingerprint,organization,id)=>decisionGate(()=>authenticatedRequest<Decision>(scoped(`/customization-requests/${id}/decision`,organization),{signal,accessFingerprint:fingerprint}),signal),
 });
 export const readinessRead=definePageRead({
   key:(fingerprint:string,organization:string,id:string,revision:number)=>['brand-decision-ready',fingerprint,organization,id,revision],warm:'open-only',fresh:0,
-  ask:(signal,fingerprint,organization,id)=>authenticatedRequest<DecisionReadiness>(scoped(`/customization-requests/${id}/decision-readiness`,organization),{signal,accessFingerprint:fingerprint}),
+  ask:(signal,fingerprint,organization,id)=>readinessGate(()=>authenticatedRequest<DecisionReadiness>(scoped(`/customization-requests/${id}/decision-readiness`,organization),{signal,accessFingerprint:fingerprint}),signal),
 });
 export const rulesRead=definePageRead({
   key:(fingerprint:string,organization:string)=>['compatibility-rules',fingerprint,organization],warm:'open-only',fresh:0,

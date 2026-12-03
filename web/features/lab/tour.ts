@@ -31,7 +31,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'seller-applies',
     title: { en: 'Apply as a private seller', ar: 'قدّم طلبك كبائع خاص' },
-    line: { en: 'As the seller, open your seller check and fill in the five required boxes: Made-up identity name, Contact reference and Made-up payout reference, then a made-up text file under each of Made-up identity proof (.txt) and Made-up proof that you have the watch (.txt), each starting with DEMO:. Press Submit for private review. You should see it waiting for review.', ar: 'بصفتك البائع، افتح صفحة التحقق واملأ الخانات الخمس المطلوبة: «اسم هوية مختلَق» و«مرجع التواصل» و«مرجع دفع مختلَق»، ثم ملفاً نصياً مختلَقاً تحت كل من «إثبات هوية مختلَق (.txt)» و«إثبات مختلَق لحيازة الساعة (.txt)»، على أن يبدأ كل منهما بـ DEMO:. ثم اضغط «إرسال للمراجعة الخاصة». سترى أنه بانتظار المراجعة.' },
+    line: { en: 'As the seller, open your seller check and fill in the five required boxes: Made-up identity name, Contact reference and Made-up payout reference (it must start with DEMO- and then have at least four letters, digits or hyphens, such as DEMO-RECIPIENT), then a made-up text file under each of Made-up identity proof (.txt) and Made-up proof that you have the watch (.txt), each starting with DEMO:. Press Submit for private review. You should see it waiting for review.', ar: 'بصفتك البائع، افتح صفحة التحقق واملأ الخانات الخمس المطلوبة: «اسم هوية مختلَق» و«مرجع التواصل» و«مرجع دفع مختلَق» (يجب أن يبدأ بـ DEMO- ثم أربعة أحرف أو أرقام أو شرطات على الأقل، مثل DEMO-RECIPIENT)، ثم ملفاً نصياً مختلَقاً تحت كل من «إثبات هوية مختلَق (.txt)» و«إثبات مختلَق لحيازة الساعة (.txt)»، على أن يبدأ كل منهما بـ DEMO:. ثم اضغط «إرسال للمراجعة الخاصة». سترى أنه بانتظار المراجعة.' },
     sample: seller,
     path: '/seller/verification',
     done: { kind: 'route', path: '/seller/verification' },
@@ -39,7 +39,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'operator-approves-seller',
     title: { en: 'Approve the seller', ar: 'وافق على البائع' },
-    line: { en: 'As the operator, open the seller checks and press Open review on the application. Under Decision choose Approved, type a Reason for this decision of at least 5 characters, and submit it.', ar: 'بصفتك المشرف، افتح طلبات البائعين واضغط «فتح المراجعة» على الطلب. تحت «القرار» اختر «مقبول»، واكتب «سبب هذا القرار» في خمسة أحرف على الأقل، ثم أرسله.' },
+    line: { en: 'As the operator, open the seller checks and scroll down to Assign independent reviewer. Choose the new application under Application and a Reviewer, type a Reason for this decision of at least 5 characters, and save the record. Then press Open review on the application. Under Decision choose Approved, type a Reason for this decision of at least 5 characters, and submit it.', ar: 'بصفتك المشرف، افتح طلبات البائعين ومرّر إلى «تعيين مراجع مستقل». اختر الطلب الجديد تحت «الطلب» ومراجعاً تحت «المراجع»، واكتب «سبب هذا القرار» في خمسة أحرف على الأقل، واحفظ السجل. ثم اضغط «فتح المراجعة» على الطلب. تحت «القرار» اختر «مقبول»، واكتب «سبب هذا القرار» في خمسة أحرف على الأقل، ثم أرسله.' },
     sample: operator,
     path: '/operations/verification',
     done: { kind: 'action', action: 'decision-recorded' },
@@ -128,7 +128,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'dealer-answers',
     title: { en: 'The dealer answers', ar: 'التاجر يرد' },
-    line: { en: 'As the shop staff, set Acting as at the top of Offers to the shop, then press Accept this offer, Reject offer or Send a counter price (a price higher than the one asked). The buyer’s tab shows the answer as it happens.', ar: 'بصفتك موظف المتجر، اضبط «التصرف باسم» أعلى صفحة العروض على المتجر، ثم اضغط «قبول هذا العرض» أو «رفض العرض» أو «إرسال سعر مقابل» (بسعر أعلى من المطلوب). يظهر الرد في نافذة المشتري فورًا.' },
+    line: { en: 'As the shop staff, on Offers tick the shop under Acting as (the round choices at the top; Personal is the default), then press Accept this offer, Reject offer or Send a counter price (a price higher than the one asked). The buyer’s tab shows the answer as it happens.', ar: 'بصفتك موظف المتجر، في «العروض» علّم المتجر تحت «التصرف باسم» (الخيارات الدائرية في الأعلى، والشخصي هو الافتراضي)، ثم اضغط «قبول هذا العرض» أو «رفض العرض» أو «إرسال سعر مقابل» (بسعر أعلى من المطلوب). يظهر الرد في نافذة المشتري فورًا.' },
     sample: staff,
     path: '/offers',
     done: { kind: 'action', action: 'offer-answered' },
@@ -136,7 +136,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'live-deal-popup',
     title: { en: 'Watch the live pop-up', ar: 'شاهد التنبيه المباشر' },
-    line: { en: 'As the second buyer, reserve another watch: press See the total with fees, tick I accept this total of the amount shown, then press Reserve this watch. The buyer’s tab should show a pop-up that the watch was just reserved.', ar: 'بصفتك المشتري الثاني، احجز ساعة أخرى: اضغط «اعرض المجموع مع الرسوم»، وعلّم «أوافق على هذا المجموع» مع المبلغ الظاهر، ثم اضغط «احجز هذه الساعة». يجب أن تُظهر نافذة المشتري تنبيهًا بأن الساعة حُجزت للتو.' },
+    line: { en: 'As the second buyer, reserve another watch: on the watch page scroll down to the Buy now box, press See the total with fees, tick I accept this total of the amount shown, then press Reserve this watch. The buyer’s tab should show a pop-up that the watch was just reserved.', ar: 'بصفتك المشتري الثاني، احجز ساعة أخرى: في صفحة الساعة مرّر إلى الأسفل حتى مربع «اشترِ الآن»، ثم اضغط «اعرض المجموع مع الرسوم»، وعلّم «أوافق على هذا المجموع» مع المبلغ الظاهر، ثم اضغط «احجز هذه الساعة». يجب أن تُظهر نافذة المشتري تنبيهًا بأن الساعة حُجزت للتو.' },
     sample: rival,
     path: `/watches/${id.rivalWatch}`,
     done: { kind: 'popup', deal: 'watch-reserved' },
@@ -160,7 +160,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'care-request',
     title: { en: 'Ask a shop for care', ar: 'اطلب صيانة من متجر' },
-    line: { en: 'As the buyer, ask a service shop to care for your watch: on My care jobs press Find a shop, then Choose a business and Choose a service. Once the shop’s staff have written their diagnosis with Save the diagnosis and sent the price, press Accept exact lines and terms, then Pay now with the practice payment.', ar: 'بصفتك المشتري، اطلب من متجر صيانة أن يعتني بساعتك: في «أعمال العناية بساعاتي» اضغط «ابحث عن متجر»، ثم «اختر مؤسسة» و«اختر خدمة». بعد أن يكتب موظفو المتجر تشخيصهم بـ«احفظ التشخيص» ويرسلوا السعر، اضغط «قبول البنود والشروط الدقيقة»، ثم «ادفع الآن» بالدفع التجريبي.' },
+    line: { en: 'As the buyer, ask a service shop to care for your watch: open Find a shop (the care directory), press Explore services on a shop, then press Save this service choice; this sends a request and books no work yet. Once the shop’s staff have written their diagnosis with Save the diagnosis and sent the price with Send a price, open My care jobs, press Accept exact lines and terms, then Pay now with the practice payment.', ar: 'بصفتك المشتري، اطلب من متجر صيانة أن يعتني بساعتك: افتح «ابحث عن متجر» (دليل العناية)، واضغط «استكشف الخدمات» على متجر، ثم «احفظ اختيار الخدمة»؛ يرسل هذا طلباً ولا يحجز عملاً بعد. بعد أن يكتب موظفو المتجر تشخيصهم بـ«احفظ التشخيص» ويرسلوا السعر بـ«أرسل السعر»، افتح «أعمال العناية بساعاتي» واضغط «قبول البنود والشروط الدقيقة»، ثم «ادفع الآن» بالدفع التجريبي.' },
     sample: buyer,
     path: '/care/jobs',
     done: { kind: 'popup', deal: 'job' },
@@ -168,7 +168,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'business-job-work',
     title: { en: 'Do the job', ar: 'نفّذ العمل' },
-    line: { en: 'As the shop staff, open the work list and press Open job. Press Record watch received, fill in the watch, Where it is kept and Condition on arrival, and press Save arrival. Then fill in What happened (only your shop sees this) and What happens next, and press Record step.', ar: 'بصفتك موظف المتجر، افتح قائمة الأعمال واضغط «فتح المهمة». اضغط «تسجيل استلام الساعة»، واملأ الساعة و«مكان حفظها» و«حالتها عند الوصول»، ثم اضغط «حفظ الاستلام». بعدها املأ «ما الذي حدث (يراه متجرك فقط)» و«ما الذي يحدث بعد ذلك»، ثم اضغط «تسجيل الخطوة».' },
+    line: { en: 'As the shop staff, open the work list. Under Customer requests find the buyer’s request, press Write the diagnosis, fill in What you found, press Save the diagnosis, then press Send a price. When the buyer has accepted and paid, the job appears under Jobs: press Open job. Press Record watch received, fill in the watch, Where it is kept and Condition on arrival, and press Save arrival. Then fill in What happened (only your shop sees this) and What happens next, and press Record step.', ar: 'بصفتك موظف المتجر، افتح قائمة الأعمال. تحت «طلبات العملاء» ابحث عن طلب المشتري، واضغط «اكتب التشخيص»، واملأ «ما وجدته»، واضغط «احفظ التشخيص» ثم «أرسل السعر». حين يقبل المشتري ويدفع تظهر المهمة تحت «المهام»: اضغط «فتح المهمة». اضغط «تسجيل استلام الساعة»، واملأ الساعة و«مكان حفظها» و«حالتها عند الوصول»، ثم اضغط «حفظ الاستلام». بعدها املأ «ما الذي حدث (يراه متجرك فقط)» و«ما الذي يحدث بعد ذلك»، ثم اضغط «تسجيل الخطوة».' },
     sample: staff,
     path: '/business/work',
     done: { kind: 'action', action: 'job-step-saved' },
@@ -176,7 +176,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'business-job-quality',
     title: { en: 'See who may check the work', ar: 'اعرف من يحق له فحص العمل' },
-    line: { en: 'As the shop staff, open the quality check for the job you just worked on. You should see that you recorded work on this job, so another staff member must check it. If the page says The check waits until every agreed line is recorded as done., record the remaining steps first.', ar: 'بصفتك موظف المتجر، افتح فحص الجودة للمهمة التي عملت عليها للتو. سترى أنك سجّلت عملاً على هذه المهمة، لذا يجب أن يفحصها موظف آخر. إذا ظهر «ينتظر الفحص تسجيل إنجاز كل بند متفق عليه.» فسجّل الخطوات المتبقية أولاً.' },
+    line: { en: 'As the shop staff, once the buyer has accepted the price, open the quality check for the job you just worked on. You should see that you recorded work on this job, so another staff member must check it. If the page says The check waits until every agreed line is recorded as done., record the remaining steps first.', ar: 'بصفتك موظف المتجر، بعد أن يقبل المشتري السعر، افتح فحص الجودة للمهمة التي عملت عليها للتو. سترى أنك سجّلت عملاً على هذه المهمة، لذا يجب أن يفحصها موظف آخر. إذا ظهر «ينتظر الفحص تسجيل إنجاز كل بند متفق عليه.» فسجّل الخطوات المتبقية أولاً.' },
     sample: staff,
     path: '/business/quality',
     done: { kind: 'route', path: '/business/quality' },
@@ -192,7 +192,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'inspections',
     title: { en: 'Record an inspection', ar: 'سجّل نتيجة فحص' },
-    line: { en: 'As the operator, open the inspections assigned to you for the privately sold watch. Press Sign the custody receipt if it is asked, then Open inspection. Press Upload evidence with a photo or document, choose a result for each check, write What you found and why, tick I examined this watch and the uploaded evidence, and press Record inspection result.', ar: 'بصفتك المشرف، افتح الفحوصات المسندة إليك للساعة المبيعة بشكل خاص. اضغط «توقيع إيصال الحيازة» إن طُلب منك، ثم «فتح الفحص». اضغط «رفع الدليل» مع صورة أو مستند، واختر نتيجة لكل فحص، واكتب «ما وجدته وسبب القرار»، وعلّم «فحصت هذه الساعة والأدلة المرفوعة»، ثم اضغط «تسجيل نتيجة الفحص».' },
+    line: { en: 'As the operator, open the inspections assigned to you for the privately sold watch. If the watch already shows Passed, press Save handover to buyer, or press Record a new result to record it again. Otherwise press Sign the custody receipt if it is asked, then Open inspection. Press Upload evidence with a photo or document, choose a result for each check, write What you found and why, tick I examined this watch and the uploaded evidence, and press Record inspection result.', ar: 'بصفتك المشرف، افتح الفحوصات المسندة إليك للساعة المبيعة بشكل خاص. إذا ظهرت الساعة «اجتاز» فاضغط «حفظ التسليم إلى المشتري»، أو اضغط «تسجيل نتيجة جديدة» لتسجّلها من جديد. وإلا اضغط «توقيع إيصال الحيازة» إن طُلب منك، ثم «فتح الفحص». اضغط «رفع الدليل» مع صورة أو مستند، واختر نتيجة لكل فحص، واكتب «ما وجدته وسبب القرار»، وعلّم «فحصت هذه الساعة والأدلة المرفوعة»، ثم اضغط «تسجيل نتيجة الفحص».' },
     sample: operator,
     path: '/operations/inspections',
     done: { kind: 'action', action: 'inspection-recorded' },
@@ -208,7 +208,7 @@ function baseStepsFor(run: StoryRun | null): readonly LabStep[] {
   {
     id: 'report-listing',
     title: { en: 'Report a listing', ar: 'أبلغ عن إعلان' },
-    line: { en: 'As the buyer, on the sample watch, press Report this listing, choose a Reason, write What happened and press Submit report. You should see Report sent.', ar: 'بصفتك المشتري، على الساعة التجريبية، اضغط «أبلغ عن هذا الإعلان»، واختر «السبب»، واكتب «ماذا حدث»، ثم اضغط «إرسال البلاغ». سترى «تم إرسال البلاغ».' },
+    line: { en: 'As the buyer, on the sample watch, press Report this listing, press the Reason box once and pick an item from the list that opens, write What happened and press Submit report. You should see Report sent.', ar: 'بصفتك المشتري، على الساعة التجريبية، اضغط «أبلغ عن هذا الإعلان»، واضغط مربع «السبب» مرة واحدة واختر عنصراً من القائمة التي تفتح، واكتب «ماذا حدث»، ثم اضغط «إرسال البلاغ». سترى «تم إرسال البلاغ».' },
     sample: buyer,
     path: `/watches/${id.reportWatch}`,
     done: { kind: 'action', action: 'report-sent' },

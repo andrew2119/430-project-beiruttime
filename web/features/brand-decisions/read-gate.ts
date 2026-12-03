@@ -22,3 +22,9 @@ export function readGate(limit:number){
 /** Every card asks for its people list when the page opens; at most this many of those asks run at once (each takes seconds). */
 export const ASSIGNMENT_READS_AT_ONCE=6;
 export const assignmentGate=readGate(ASSIGNMENT_READS_AT_ONCE);
+
+/** The same holds for each card's decision read and its decision-readiness read (the heavier one), each in a line of its own. */
+export const DECISION_READS_AT_ONCE=6;
+export const READINESS_READS_AT_ONCE=3;
+export const decisionGate=readGate(DECISION_READS_AT_ONCE);
+export const readinessGate=readGate(READINESS_READS_AT_ONCE);

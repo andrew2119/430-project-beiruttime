@@ -188,8 +188,37 @@ async def start_run(request: Request):
             await tx.execute('INSERT INTO identity_demo_run_accounts(account_id,run,role) VALUES($1,$2,$3)', made, name, account.role)
             await audit(tx, request, None, made, 'demo-run.account-create', 'accepted')
             await event(tx, request, made, 'identity.account-registered.v1')
+            if account.role in RUN_BIDDER_ROLES:
+                await make_run_bidder(tx, made, account.email)
         business = await make_run_business(tx, name)
     return {'set': name, 'business': str(business)}
+
+
+# The two run people who bid and pay. Each gets exactly what the fixed sample set's buyer and rival hold.
+RUN_BIDDER_ROLES = ('buyer', 'rival')
+SAMPLE_BIDDER = 'sample_bidder'
+
+
+async def make_run_bidder(tx, subject, email: str):
+    """Make one run buyer or rival able to bid on a demonstration watch and to pay for it, in the run's transaction.
+
+    The sample_bidder grant is the one `mark_sample_bidder` writes: a platform role with no permission, which the
+    auction checks only to admit bids on a listing labelled as a demonstration (it opens nothing on a real listing).
+    The verified contact is made up, on example.test, marked sample, and with the same contact-verified event the
+    deploy seed sends: Communications records a hash of it for a sample contact and sends nothing to anyone."""
+    await tx.execute("""INSERT INTO identity_access_grants(id,subject_id,role,permissions)
+        SELECT $1,$2,$3,'{}' WHERE NOT EXISTS (SELECT 1 FROM identity_access_grants
+            WHERE subject_id=$2 AND organization_id IS NULL AND role=$3 AND revoked_at IS NULL)""", uuid4(), subject, SAMPLE_BIDDER)
+    await tx.execute('UPDATE identity_accounts SET access_revision=access_revision+1 WHERE id=$1', subject)
+    row = await tx.fetchrow("""INSERT INTO l02_contacts(subject_id,email,email_verified_at,email_sample)
+        VALUES($1,$2,now(),true) ON CONFLICT DO NOTHING RETURNING *""", subject, email)
+    if row is None:
+        raise PublicError('try_later', 'Try again later.', status=503)
+    await enqueue(tx, EventEnvelope(
+        type='identity.contact-verified.v1', source='identity', subject=str(subject),
+        request_id=demo_seed.REQUEST_ID,
+        data={'subject_id': str(subject), 'channel': 'email', 'revision': row['revision'], 'sample': True},
+    ), ['communications', 'auction'])
 
 
 async def make_run_business(tx, name: str):
